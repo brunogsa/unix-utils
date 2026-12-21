@@ -5,19 +5,19 @@ lines-budget: off
 
 # How address-pr-comments handles PR review threads
 
-The skill keeps your hand-typed replies when it writes the verdict, groups findings and judges threads automatically. You close a thread by resolving it.
+The skill keeps your replies when it writes the verdict, groups findings and judges threads automatically. It signs the replies it writes. You resolve threads.
 
-The skill signs its own answers. The numbered steps in `SKILL.md` govern execution. Match node IDs to comments in the pseudo-code to compare the two views.
+Follow the numbered steps in `SKILL.md` during execution. Match the node IDs below to the comments in the pseudocode.
 
 ## Glossary
 
 - **Answered exchange** is an open thread with a final signed reply from your account as its latest comment. [Eligibility rules](../../select-review-threads/SKILL.md)
 
-- **Batch review** is the mandatory check a fresh LLM judge performs once per batch on addressed findings, committed fixes and exact replies.
+- A fresh LLM judge performs one mandatory **batch review** of the addressed findings, committed fixes and exact replies.
 
 - **Checkout** is the local copy of the pull request branch used for verification.
 
-- **Cluster** groups findings that share a fix. Each finding keeps its own evidence when sent for repair.
+- A **cluster** groups findings that share a fix. Each finding keeps its own evidence.
 
 - **Current exchange** is an open thread whose history still matches the captured comments, so the saved reply answers the intended comment.
 
@@ -33,7 +33,7 @@ The skill signs its own answers. The numbered steps in `SKILL.md` govern executi
 
 - **Reviewer** is a read-only subagent. Automatic triage and batch review each use a separate, fresh reviewer.
 
-- **Selected reviews** are optional checks of published changes. The developer chooses correctness, test quality and refactoring independently. Reviewers only report findings.
+- **Selected reviews** check published changes. You can choose correctness, test quality and refactoring independently. Reviewers only report findings.
 
 - **Thread owner** is the login that opened the thread. The `by` filter matches that login, and `in` matches a path. Matches keep the whole conversation.
 
@@ -41,7 +41,7 @@ The skill signs its own answers. The numbered steps in `SKILL.md` govern executi
 
 - **Verified commit** is the exact commit that passed the checks.
 
-- **Watch allowlist** lists the eligible thread IDs that `/watch-pr` trusts to drive fixes. It preserves every reply in each selected thread.
+- The **watch allowlist** identifies the threads that `/watch-pr` trusts to authorize fixes. The skill keeps every reply in each selected thread.
 
 ## Flowchart
 
@@ -57,7 +57,7 @@ flowchart TD
   n1 -->|"Complete histories"| n2
   n2 -->|"Findings"| n3
   n3 -->|"Selected findings"| n4
-  n4 -->|"Proved fixes and replies"| n5
+  n4 -->|"Verified fixes and replies"| n5
   n5 -->|"Replies processed"| n6
 
   classDef start fill:#fef3c7,stroke:#d97706,color:#111827
@@ -69,12 +69,12 @@ flowchart TD
 flowchart TD
   n1(["1. Explain that a fresh LLM judge always checks findings, fixes and replies"]):::start
   n2{"2. Automatic mode?"}
-  n2a["2a. Save no optional reviews and use defaults without prompting"]:::state
-  n2b["2b. Ask about checkout, baseline, checker command and repo gate as applicable"]:::gate
+  n2a["2a. Select no optional reviews and use defaults without asking"]:::state
+  n2b["2b. Ask about checkout, baseline, commands and full-repo checks when applicable"]:::gate
   n2c["2c. Check for new bugs or broken behavior? Default No"]:::gate
   n2d["2d. Check for missing or ineffective tests? Default No"]:::gate
   n2e["2e. Look for simpler code with the same behavior? Default No"]:::gate
-  n2f["2f. Ask about CI watch when applicable and save answers including selected_reviews"]:::state
+  n2f["2f. Ask about watching CI if applicable. Save answers including selected_reviews"]:::state
   n3{"3. Invocation and checkout checks pass?"}
   n4{"4. Called by a watch?"}
   n4a["4a. Run /select-review-threads for trusted threads at the watch head"]:::skill
@@ -105,9 +105,9 @@ flowchart TD
 flowchart TD
   n1(["1. Read the selection and exclusions"]):::start
   n2{"2. Watch run?"}
-  n3["3. Consume the verified trusted subset"]
-  n4["4. Consume all selected histories"]
-  n5["5. Create a fresh verdict, including when empty"]:::state
+  n3["3. Use only verified histories of trusted threads"]
+  n4["4. Use all selected thread histories"]
+  n5["5. Write a new verdict even if no threads qualify"]:::state
   n6(["6. Continue to marking"])
 
   n1 --> n2
@@ -126,14 +126,14 @@ flowchart TD
   n1(["1. Fresh verdict file"]):::start
   n2{"2. Contains findings?"}
   n3{"3. Automatic mode?"}
-  n3a["3a. Ask the developer to signal when marks are ready"]:::gate
+  n3a["3a. Ask the developer to confirm when marks are ready"]:::gate
   n3b{"3b. Developer confirmed marks are ready?"}
   n3b1(["3b1. Keep the verdict and pause"])
   n3c["3c. Dispatch reviewer · agent-pinned · serial · background"]:::dispatch
   n4["4. Read developer marks or write reviewer marks"]:::state
   n5{"5. Any selected findings?"}
   n5a(["5a. Report no work"])
-  n6["6. Group shared fixes, retaining each source finding"]
+  n6["6. Group findings that share a fix. Keep each source finding"]
   n7(["7. Continue to apply and draft"])
 
   n1 --> n2
@@ -161,11 +161,11 @@ flowchart TD
 flowchart TD
   n1(["1. Selected fixes and reply decisions"]):::start
   n2["2. Run /address-verdicts only if there are selected fixes"]:::skill
-  n3["3. Run the enabled repo gate and draft signed replies in Markdown"]:::state
+  n3["3. Run full-repo checks if selected. Draft signed replies in Markdown"]:::state
   n4["4. Dispatch fresh reviewer once for findings, fixes and replies · agent-pinned · serial · background"]:::dispatch
-  n5{"5. Valid judgment for every target?"}
+  n5{"5. Valid judgment for every selected finding?"}
   n5a(["5a. Hold publication and report the gap"])
-  n6["6. Apply any required corrections once and run focused checks"]
+  n6["6. Make one round of required corrections and run focused checks"]
   n7{"7. Final checks pass?"}
   n8(["8. Finalize verdict and continue to publication"])
 
@@ -191,12 +191,12 @@ flowchart TD
   n3a{"3a. Verified batch push succeeds?"}
   n2a(["2a. Report pending replies"])
   n4{"4. More drafted replies?"}
-  n4a["4a. Re-read the destination thread"]
+  n4a["4a. Reread the destination thread"]
   n4b{"4b. Open and current, with cited commits on remote?"}
   n4b1["4b1. Post exact draft once"]
   n4b2["4b2. Record delivery, skip or hold"]
   n5{"5. Auto mode?"}
-  n6["6. Verify fresh thread completion"]
+  n6["6. Reread threads to verify completion"]
   n7(["7. Continue to selected reviews"])
 
   n1 --> n2
@@ -226,7 +226,7 @@ flowchart TD
   n2{"2. Any selected reviews?"}
   n2a{"2a. Did the batch push fixes?"}
   n2a1[["2a1. Run /review-fix-diff with selected_reviews on the pushed range"]]:::skill
-  n2a2["2a2. Record only the selected reviewers' results"]
+  n2a2["2a2. Record results for selected reviews only"]
   n2a3["2a3. Record that selected reviews had no changes to check"]
   n3(["3. Continue to optional merge and watch, then report"])
   n1 --> n2
@@ -253,7 +253,7 @@ def address_pr_comments(pr, filters, auto, in_watch, check_completion):
     if auto:  # 2 · Use defaults without asking.
         options.selected_reviews = []  # 2a · No optional reviews
     else:
-        # 2b · Ask the applicable checkout and independent check questions.
+        # 2b · Ask about the checkout and each applicable check.
         ask_checkout_and_check_questions(options)
         options.selected_reviews = choose_independently(default=False, reviews=[
             "correctness",  # 2c · Bugs and regressions

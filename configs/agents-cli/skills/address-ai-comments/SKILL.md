@@ -50,7 +50,7 @@ For a single file, reading and grouping the markers yourself avoids a second rea
 
    Default each read-only review to No. With `--auto`, ask nothing and select none.
 
-   Before recovery or edits, save the targets and `selected_reviews` (a subset of `correctness`, `testing`, `refactor`) in `<scratchpad>/address-ai-comments_<session_id>_<ts>.json`.
+   Before recovery or edits, save the targets and `selected_reviews` in `<scratchpad>/address-ai-comments_<session_id>_<ts>.json`. Include only the selected keys among `correctness`, `testing` and `refactor`.
 
    Use `date +%Y%m%d-%H%M%S` at run start for `<ts>` to distinguish runs. If any review is selected, save `BATCH_BASE_SHA=$(git rev-parse HEAD)` and note pre-existing edits to exclude. Resume with the saved choices and base.
 
@@ -58,9 +58,9 @@ For a single file, reading and grouping the markers yourself avoids a second rea
    - Use `<scratchpad>/address-ai-comments_<session_id>_<ts>.json` from step 1 to save progress. Losing the scan would require repeating every search and read.
    - Append each marker's classification and the topic of its group to that file as you identify them.
    - On resume or after compaction, read the run-state file first. Prefer it over recalled context, which can omit details.
-   - Search the target(s) for `AI!`, `AI?` and `AI:` literally.
+   - Search each target for the literal strings `AI!`, `AI?` and `AI:`.
    - For each hit, `Read` enough surrounding lines to classify it. The matching line alone is insufficient.
-   - The comment's meaning depends on the field/code it annotates and on other parts of the same file (e.g. a design doc's Premises/Decisions/Open-Questions registries).
+   - Check the field or code the comment annotates and any related sections in the file. In a design document, these can include the Premises, Decisions and Open Questions registries.
 
    - Classify `AI!` as an action, `AI?` as a question and `AI:` as a note, per [`judge-and-auto.md`](references/judge-and-auto.md).
    - As you read, group markers yourself by the field, mechanism or section they concern. Ignore file order.
@@ -73,13 +73,9 @@ For a single file, reading and grouping the markers yourself avoids a second rea
 
    - Report parser errors and findings awaiting a decision. Send the recorder only statuses it accepts. If a fix fails, keep its marker so the next run can recover it.
 
-   - Put the cluster's file:line references and each marker's original text in the task's `metadata` field, not the description.
-   - Summarize the theme briefly in the description. Keep machine-checkable state in metadata.
-   - Populate the full tasklist before investigating or executing any single cluster.
-
-     Even a one-grep answer or an obvious fix can tempt you to start early.
-
-     Recording every cluster first preserves the complete plan if work stops mid-run.
+   - Keep the cluster's `file:line` references, each marker's original text and machine-checkable state in the task's `metadata` field.
+   - Use the description only to summarize the theme.
+   - Record every cluster in the tasklist before investigating or acting on any of them. This preserves the complete plan if work stops mid-run.
 
 4. **Batch order.** Answer every `AI?` across the whole run before executing any `AI!`.
    - Dispatch a fresh read-only `reviewer` under [the judge rules](references/judge-and-auto.md) before closing findings in either pass. Include answers without edits.
@@ -88,19 +84,15 @@ For a single file, reading and grouping the markers yourself avoids a second rea
 
    - **Q&A pass.** Answer every `AI?` in one message before touching any `AI!`. Give each question one line with its cluster and `file:line`.
 
-     Batching them lets the human read every answer together instead of finding them scattered between diffs.
-
-     Each answer closes its finding, and the marker strip follows the order in `marker-lifecycle.md`.
+     Close each supported answer's finding and remove its marker in the order in `marker-lifecycle.md`.
    - **Action pass.** Once every question has an answer, execute every `AI!` one cluster at a time.
 
-     Keep this pass in the main session and process clusters sequentially.
-
-     Complete the task only after removing its marker comment from the source in the order given in `marker-lifecycle.md`.
+     Stay in the main session. Complete the task only after removing its marker comment in the order given in `marker-lifecycle.md`.
    - In both passes, leave only unresolved markers in the file.
    - **When you judge an `AI!` marker's request wrong, do not apply it.**
-     - Write `INVALID (<why>)` as a comment line directly above the marker, with evidence directly below it (a `path:line`, command output or doc link).
+     - Write `INVALID (<why>)` as a comment line directly above the marker. Put the evidence directly below the comment. Use a `path:line`, command output or a documentation link.
 
-     - Use an Edit call, so the line lands in the transcript.
+     - Use an Edit call so the transcript includes the line.
 
      - Write the `INVALID` record before stripping anything. Remove only the marker and preserve the record.
      - If an `INVALID (` line appears directly above the marker, skip that marker and never add a second `INVALID`.
@@ -113,7 +105,7 @@ For a single file, reading and grouping the markers yourself avoids a second rea
 
 6. **Report back compactly.** List the tasks you created and completed with their file:line references. Omit transcripts of the regions you read.
    - Report once after resolving all clusters.
-   - Include judge failures. When step 5 ran, append the selected reviews' verdict paths, top findings, failures and applicable apply offer.
+   - Include judge failures. If step 5 ran, append the selected reviews' verdict paths, top findings and failures. Include the offer to fix findings when applicable.
 
 ## When to delegate a large scan
 

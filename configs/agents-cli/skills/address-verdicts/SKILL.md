@@ -1,6 +1,6 @@
 ---
 name: address-verdicts
-description: "Apply verdict_*.md findings, marking each APPLIED/SKIPPED in place; no args applies [AI!]-marked ones. Triggers: /address-verdicts, 'address the verdicts', 'apply the [AI!] findings', 'apply the review findings', 'work through the refactor verdict'."
+description: "Apply verdict_*.md findings and mark each APPLIED/SKIPPED in place. With no arguments, apply findings marked [AI!]. Triggers: /address-verdicts, 'address the verdicts', 'apply the [AI!] findings', 'apply the review findings', 'work through the refactor verdict'."
 ---
 
 ## Usage
@@ -12,10 +12,10 @@ description: "Apply verdict_*.md findings, marking each APPLIED/SKIPPED in place
 Match `<which ones>` against the available findings in this order.
 
 - `all` selects every finding in every located verdict file on the current branch.
-- A lens is the type of review that raised a finding. Naming one selects only its findings. Valid names are `refactor`, `auto-review`, `test-sdd`, `metrics`, `scout` and `quality-gate`.
-  - `quality-gate` selects every finding in the newest merged file. A lens name selects the findings of whichever source §1 picks for it, merged or standalone.
+- A lens is the type of review that raised a finding. Use `refactor`, `auto-review`, `test-sdd`, `metrics` or `scout` to select its findings in the merged or standalone file §1 chooses.
+  - `quality-gate` selects every finding in the newest merged file.
 
-- A severity floor such as `important`/`important+`, `recommended+` or `nit+` selects every finding at or above it. This requires severity labels in the report (see §2).
+- A severity floor such as `important`, `important+`, `recommended+` or `nit+` selects every finding at or above it. The report must include severity labels as described in §2.
 
 - An explicit list selects findings by their numbers, titles, or file:line identifiers in the report.
   - A verdict path selects that exact version. Otherwise §1 chooses the newest file for each lens.
@@ -30,7 +30,7 @@ With `--auto`, follow `references/auto-selection.md` for rulings and explicit li
 
 - If given `--no-verify-fixes`, announce its retirement and continue with mandatory judgment.
 
-## What this is
+## How other skills use verdicts
 
 Use the public [finding grammar](../write-review-verdict/SKILL.md) to read numbered headings, routing tags and previous outcomes.
 
@@ -59,9 +59,9 @@ Tell the user, "A fresh LLM judge always checks the findings and fixes, even if 
 
 For local fixes, include the [Review choices](../review-fix-diff/SKILL.md) with the setup questions. Ask separately about regressions, gaps in test coverage and simpler code with the same behavior.
 
-Default each read-only review to No. With `--auto`, ask nothing and select none. Save `selected_reviews` (a subset of `correctness`, `testing`, `refactor`) in the scratchpad for the run.
+Default each read-only review to No. With `--auto`, ask nothing and select none. Save the chosen subset of `correctness`, `testing` and `refactor` as `selected_reviews` in the run's scratchpad.
 
-If selected, save `BATCH_BASE_SHA=$(git rev-parse HEAD)` per checkout before edits. Note existing changes to exclude them. Reuse the saved choices and base on resume.
+If the user selects any review, save `BATCH_BASE_SHA=$(git rev-parse HEAD)` in each checkout before editing. Note existing changes to exclude them. Reuse the saved choices and base on resume.
 
 Match the argument against the files found in §1. For either marker selection, use [`references/marked-selection.md`](references/marked-selection.md).
 
@@ -80,9 +80,9 @@ Compare the severity floor with the tag in each finding's heading. Rank `Importa
 
 Through 2026-12-31, map legacy `HIGH`/`MEDIUM`/`LOW` tags to `Important`/`Recommended`/`Nit` and record the mapped severity.
 
-After that date only the new tags count (see Legacy severities in [`references/mark-grammar.md`](references/mark-grammar.md)).
+After that date, count only the new tags. See Legacy severities in [`references/mark-grammar.md`](references/mark-grammar.md).
 
-In every mode, exclude findings that have an outcome line and no newer mark (`references/mark-grammar.md`, Marks that are not acted on).
+In every mode, exclude findings with an outcome line and no newer mark. See Marks that are not acted on in [`references/mark-grammar.md`](references/mark-grammar.md).
 
 To reopen a skipped or invalid finding with `AI!:` or `AI:`, follow [outcome reopening](references/outcome-reopening-and-failures.md#reopening-and-missing-evidence).
 
@@ -92,9 +92,9 @@ Test-driven development (TDD) needs a command for the failing (RED) and passing 
 
 If `--auto` lacks a test command, skip only findings that need one. The refactor agent can still apply its findings because it checks tests before and after.
 
-## 3. Seed the whole tasklist upfront - one entry per lens, never one per finding
+## 3. Create one task per lens before applying findings
 
-Before applying findings, create one entry per lens represented in §2's selection. Include the whole run up front so no entry appears later.
+Create all entries for §2's selection up front. Never create one entry per finding.
 
 ```
  <id>. [#<returned-id>][Task] Apply all <N> <lens> findings
@@ -124,10 +124,10 @@ Send document, spec, plan, Markdown prompt, `SKILL.md`, agent file, comment, ren
 
 **Never write a test for prose.** If a `test-sdd` finding proposes one, record `SKIPPED (tests prose)` under [test standards](../test-standards/SKILL.md).
 
-**Carry an `[AI!: <message>]` (or `[AI! <message>]`) into the dispatch verbatim.** Use [marker provenance](references/marked-selection.md#ai-marker-provenance) for attribution.
+**Include `[AI!: <message>]` or `[AI! <message>]` verbatim in the dispatch.** Use [marker provenance](references/marked-selection.md#ai-marker-provenance) for attribution.
 
 - The message wins over the finding's suggested fix.
-- Choose the agent based on what the fix changes after you account for the message. The message can change which agent you need.
+- Choose the agent based on the edit the message requires.
 
 - For a quality-gate required-test fallback, follow the [caller exception](references/auto-selection.md#required-planned-tests).
 
@@ -141,9 +141,9 @@ The agents commit under `commit-standards`. Confirm every reported SHA exists an
 
 **If the agent judges its finding wrong, it makes no change and commits nothing.**
 
-It returns an invalid ruling with a reason and verifiable evidence (a `path:line`, command output or doc link).
+It returns an invalid ruling with a reason and verifiable evidence such as a `path:line`, command output or documentation link.
 
-After §4.1 confirms it, use Edit in the main session to write `INVALID (<why>)` with evidence directly below.
+After §4.1 confirms the ruling, use Edit in the main session to write `INVALID (<why>)` with evidence directly below.
 
 Check every finding against its commit diff and proof. If a result is missing, its SHA is unrelated or the proof misses the case, report failure without a final outcome.
 
@@ -153,7 +153,7 @@ Check every finding against its commit diff and proof. If a result is missing, i
 
 Follow [fix verification](references/fix-verification.md) after the initial batches in each checkout, even for questions alone. Then finish §5.
 
-Send any new scouts from this step or from workers applying fixes to TaskList.
+Send new scouts from the judge or workers to TaskList.
 
 ## 5. Annotate each finding when its outcome is final
 
@@ -182,7 +182,7 @@ Submit the final finding to [the outcome recorder](../record-learning/SKILL.md).
 
 **A selection mark occupies the same slot `[Done]` takes.**
 
-- For an applied fix, replace the mark with `[Done]` (`### 3. [Done]🟡 [Recommended][refactor] ...`).
+- For an applied fix, replace the mark with `[Done]` as in `### 3. [Done]🟡 [Recommended][refactor] ...`.
   - For `[AI!: <message>]` or `[AI! <message>]`, preserve the message in the body as `APPLIED (<sha>) - per the note: <message>`.
 
 - If the fix failed, keep the mark for retry. See §4.1 if the commit succeeded but verification failed.

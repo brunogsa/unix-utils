@@ -10,7 +10,7 @@ The [skill instructions](../SKILL.md) take precedence. Match diagram IDs to the 
 ## Glossary
 
 - **`--auto`** uses the setup defaults without asking the user.
-- **Judge** means a fresh language model reviewer who checks the findings and fixes in the calling workflow.
+- **Judge** refers to a fresh LLM reviewer who checks findings and fixes in the calling workflow, including decisions that require no edits.
 - **`selected_reviews`** lists the optional reviews the user chose for the entire set of changes.
 - **Verdict** means a report that a reviewer writes without editing the source.
 
@@ -29,7 +29,7 @@ flowchart TD
   n4b{"4b. Check for missing tests or weak assertions?"}:::gate
   n4c{"4c. Look for simpler code that preserves behavior?"}:::gate
   n5["5. Save only Yes answers in selected_reviews"]:::state
-  n6["6. Return to the caller for the fixes and mandatory judgment"]
+  n6["6. Return to the caller for fixes and the required judge check"]
   n1 --> n2
   n2 -->|"Yes"| n2a --> n6
   n2 -->|"No"| n3 --> n4
@@ -51,7 +51,7 @@ Each skill links to its own diagram. See [review preparation](../../prepare-revi
 flowchart TD
   n7{"7. Did the caller save any optional reviews?"}:::start
   n7a["7a. Return without preparing a diff"]
-  n8["8. Run /prepare-review-context once for the caller's range and local edits policy"]:::skill
+  n8["8. Run /prepare-review-context once with the caller's range and rules for local edits"]:::skill
   n9["9. Report missing or mismatched inputs and assign distinct verdict paths"]
   n10["10. Dispatch one fresh reviewer per selection · agent-pinned · background · ∥"]:::dispatch
   n10a["10a. Run /correctness-review"]:::skill

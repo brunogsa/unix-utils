@@ -1,10 +1,10 @@
 # Apply PR-comment findings from a pinned verdict
 
-Use this handoff when `address-pr-comments` calls in-session with an exact `verdict_pr-comments_*.md` path, numbered fix IDs and `--auto`. It may include a known test command.
+Use this handoff when `address-pr-comments` calls this skill in the same session with an exact `verdict_pr-comments_*.md` path, numbered fix IDs and `--auto`. The caller may include a known test command.
 
-Read its `pr-comments` context for the mode, repository and PR, branch, expected HEAD, selected IDs, origin of each mark, thread and source IDs, rules and sites.
+Read the caller's `pr-comments` context for the mode, repository, PR, branch, expected HEAD, selected IDs, origin of each mark, thread and source IDs, rules and sites.
 
-The caller owns preflight, optional reviews and publication. Its fresh LLM judge checks findings, fixes and draft replies together, including answers without edits. Do not repeat the questions or either review here.
+The caller handles preflight, optional reviews and publication. Its fresh LLM judge checks findings, fixes and draft replies together, including answers without edits. Do not repeat the questions, judgment or optional reviews here.
 
 ## Pin the selection
 
@@ -24,12 +24,9 @@ The caller owns preflight, optional reviews and publication. Its fresh LLM judge
 
   Pass the full site list. Related IDs can share a unit if they share a patch and proof. Return evidence for each original finding.
 
-- In correct mode, route the exact previously applied IDs the caller sends
-  back. Require each original applied commit and evidence, the reviewer's
-  correction, and current HEAD. Verify the corrective commit and focused proof.
+- In correct mode, handle only applied IDs the caller returns. Require the original commits, evidence, reviewer corrections and current HEAD. Verify each corrective commit and its focused proof.
 
-- Pass any caller-required commit trailer to the worker before it commits. Verify
-  the trailer when accepting the SHA.
+- Give the worker any commit trailer the caller requires before the worker commits. Verify the trailer when accepting the SHA.
 
 - Return each selected ID with its status, applicable SHAs and focused proof. Include final HEAD and the §6 branch validation result. Flag any result without proof.
 

@@ -3,7 +3,7 @@
 words-budget: 2048
 ---
 
-# Stack mode - `[AI!]`-marked findings across a branch tree
+# Apply findings marked `[AI!]` across a branch tree in stack mode
 
 A parent branch can have several child PRs. A linear stack is a tree with no fork, so the same rules apply.
 
@@ -11,18 +11,18 @@ See [`design-rationale.md`](design-rationale.md) for the reasons behind these ru
 
 ## Select the marked findings
 
-Read every `verdict_quality-gate_*.md` in CWD, including older files for the same lens.
+Read every `verdict_quality-gate_*.md` in the current working directory, including older files for the same lens.
 
-- Other verdict files are outside this selection. Ignore `[AI!]` and `[AI!: <message>]` marks in standalone `verdict_test-sdd_*` or other standalone lens files.
+- Ignore `[AI!]` and `[AI!: <message>]` marks in standalone lens files, including `verdict_test-sdd_*`.
   - Quality-gate writes no `verdict_test-sdd_*` in the working directory. It puts planned-test findings in the merged verdict under `[test-sdd]`, where marks do count.
-  - List each such ignored tag in §6's report, so the human knows it never ran.
+  - List each ignored tag in §6's report so the developer knows which findings you skipped.
 
   - To select such a finding, name it in an explicit list. This works only on the current branch.
 
 - Use [parse-ai-markers](../../parse-ai-markers/SKILL.md) on verdict headings outside code fences because a finding may quote a heading. Include notes, questions and reopened findings under [marked selection](marked-selection.md).
 
 - If no file has a marked finding, stop and tell the user to tag a heading `### N. [AI!][...]` first.
-- If two files review the same branch, process both because the human marked both.
+- If the developer marked two files for the same branch, process both.
 
 ## Decisions without edits
 
@@ -30,25 +30,23 @@ Send answers and other decisions without edits through §4.1 and §5. A question
 
 ## Scouts files
 
-Also read every `verdict_scouts*.md` in CWD, with the same heading selection as above.
+Read every `verdict_scouts*.md` in the current working directory. Use the same heading selection as above.
 Findings use `### N. [AI!...]<farol> [<Severity>][scout #id] <target>` under `## ... \`<branch>\`` section headings.
 The farol and severity pairs are 🔴 `[Important]`, 🟡 `[Recommended]` or 🟢 `[Nit]`.
 
 - Read the branch between backticks in the enclosing `##` heading. Ignore the filename.
   - One scouts file covers several PRs, so its name cannot identify the branch.
 
-- For a PR body or title, have the fresh §4.1 reviewer check the proposed edit against the live text before writing. Skip checkout, commit and local reviews.
-  - Only for an authorized edit the judge verified, use `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>`.
-  - The PR body lives on GitHub, outside the checkout.
+- For a PR body or title, have the fresh §4.1 reviewer check the proposed edit against the live text on GitHub before writing. Skip checkout, commit and local reviews.
+  - Use `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>` only for an authorized edit the judge verified.
 
 - For a local section without a branch, leave changes uncommitted. Use the working-tree diff in §4.1 and for selected follow-up reviews.
 
-- Each scouts branch is its own PR, so skip the tree walk and the merge forward from the parent branch.
+- Each scouts branch has its own PR. Skip the tree walk and the merge forward from the parent branch to avoid unrelated changes.
   - Check out the branch, apply fixes through §3-§5, validate, then use the [fast-forward push form](../../commit-standards/SKILL.md).
   - Stop before pushing if §4.1 reports a failure. Skip the push and child merges unless this batch changed the branch.
-  - Scouts branches are independent PRs. Merging a parent into one could introduce unrelated changes.
 
-- Only if the developer requested a merge forward (§"Merge forward is opt-in"), run `gh pr list --base <branch> --state open` after the push. Scouts branches can themselves be stacked.
+- Scouts branches can have children. Run `gh pr list --base <branch> --state open` after the push only if the developer [requested a merge forward](#merge-forward-is-opt-in).
   - For each open direct child PR, merge the branch up into it, as the tree walk does.
   - Push the child with the same fast-forward form, naming the child branch.
   - If no child is open, this branch needs no further work.
@@ -88,7 +86,7 @@ gh pr list --state open --json number,headRefName,baseRefName --limit 1000
 
 - Include every branch with a verdict file. Add direct children only for a merge-forward request. Order parents before children using `baseRefName`.
 
-- Siblings (one shared parent) are ordered by PR number, so a re-run walks the same order.
+- Visit branches with the same parent in PR number order so each run follows the same order.
 
 Stop and name the affected branches if either condition holds.
 
@@ -97,7 +95,7 @@ Stop and name the affected branches if either condition holds.
 
 ## Preflight, once, before the first checkout
 
-- Record the starting branch, to return to on a clean finish.
+- Record the starting branch so you can return to it on a clean finish.
 
 - If `git worktree list` shows a branch in the tree checked out elsewhere, stop. Git would refuse that checkout.
 
@@ -108,13 +106,13 @@ Stop and name the affected branches if either condition holds.
 - Skip the learning run. Each finding's outcome sends a record to the learning store. Only a later `/improve-from-user` batch teaches those lessons.
 
 - Record `git status --porcelain`'s tracked modifications as the **never-stage list**.
-  - Never stash them (the stash stack is shared across worktrees) and never discard them.
+  - Never stash or discard these changes. All worktrees share the stash stack.
 
   - Apply the list in the main session and every worker prompt. Stage only explicit file paths. Never stage a directory such as `docs/` containing a listed file.
 
   - Stop if `git diff --quiet <first branch> <other branch> -- <files>` exits nonzero for any other branch. Checkout cannot carry a listed file that differs between branches.
 
-- Run the repo's documented pre-test setup once (its CLAUDE.md names it, e.g. starting and migrating a test DB).
+- Run the pre-test setup in the repository's `CLAUDE.md` once. This may include starting a test database and running migrations.
 
 - Identify the **gate workflow** by checking which workflow lists the trunk under `on.pull_request.branches`.
   - A workflow with no `branches` filter is never the gate.
@@ -133,9 +131,9 @@ Stop and name the affected branches if either condition holds.
 
 ## Validate
 
-To validate, lint each affected workspace and run its related tests over the changed files (e.g. `jest --findRelatedTests <files>`).
+Lint each affected workspace and run the tests related to the changed files, for example with `jest --findRelatedTests <files>`.
 
-- A changed path no spec covers passes on lint alone.
+- If no spec covers a changed path, lint alone suffices for that path.
 - Stop if infrastructure fails, such as an unreachable database or missing build output. Report the cause separately from any failing test.
 
 ## Per branch, top-down
@@ -144,11 +142,11 @@ Visit parents before children and siblings in PR number order. Each stop below a
 Skip the stopped subtree and continue with siblings and other subtrees.
 
 1. `git checkout <branch>`, then `git merge --ff-only origin/<branch>`. A diverged branch stops its subtree.
-   - Then run the repo's documented build steps (its CLAUDE.md names them, e.g. a library build and a generated client).
+   - Then run the build steps in the repository's `CLAUDE.md`, such as building a library and generating a client.
 
-2. Only on request (§"Merge forward is opt-in"), run `git merge --no-edit <its parent branch>` on each added direct child.
-   - Record HEAD before it as the pre-merge SHA.
-   - The parent is at its new head by now, since the walk finished it first.
+2. Only on [request](#merge-forward-is-opt-in), run `git merge --no-edit <its parent branch>` on each added direct child.
+   - Record HEAD before the merge as the pre-merge SHA.
+   - The parent already has its new head because you processed it first.
 
    - The trunk is never merged into the tree.
 
@@ -158,12 +156,12 @@ Skip the stopped subtree and continue with siblings and other subtrees.
 
    - Conflicts are the most common reason for a merge failure. Local changes can also prevent a merge.
 
-3. When the merge touched paths the build steps cover, re-run them.
+3. Rerun the build steps if the merge changed paths they cover.
 
 4. If the merge changed anything, validate `git diff --name-only <pre-merge-sha>..HEAD` through [the shared receipt procedure](validation-receipts.md). Stop if validation fails or is unavailable.
 
 5. Apply this branch's marked findings through §3-§5. Stop its subtree if §4.1 reports a failure.
-   - When an apply touched paths the build steps cover, re-run them before the next dispatch.
+   - If a fix changed paths the build steps cover, rerun those steps before the next dispatch.
 
 6. Validate `git diff --name-only <branch-start-sha>..HEAD` through the same procedure. Stop if validation fails or is unavailable.
 
@@ -188,7 +186,7 @@ Merge the parent's fixes and push whenever the merge changes HEAD.
 
 ## Stop and finish
 
-On any stop, leave no merge in progress, and record the branch, the step, the cause, and for a conflict the conflicting files.
+On any stop, leave no merge in progress. Record the branch, step, cause and any conflicting files.
 
 - Keep earlier pushes intact. Leave the stopped branch's descendants untouched and list them as skipped.
 - Siblings and other subtrees still run.

@@ -1,31 +1,23 @@
-
 ### 9b. Review the published fixes
 
-If `selected_reviews` is empty, continue to step 9c. Otherwise follow [the selected reviews](opt-in-gates.md#selected-reviews-in-step-9b).
+If `selected_reviews` is empty, continue to step 9c. Otherwise run [the selected reviews](opt-in-gates.md#selected-reviews-in-step-9b).
 
-### 9c. Merge forward into the direct child, only when asked (main)
+### 9c. Merge into the direct child only on request
 
-Merge forward only if the developer requested it in the invocation or conversation. Never prompt for it. `--auto` alone cannot enable it.
-The lowest PR merges next. Syncing children before their turn costs about 6 minutes of revalidation per PR on the integrator repo.
+The main session merges forward only if the developer requested it in the invocation or conversation. Never prompt for it. `--auto` alone cannot enable it.
 
-When asked, run `check-stack-merged-forward.py <n> --json`. On exit 1, load [`references/stack-merge-forward.md`](stack-merge-forward.md).
-Follow "How far to walk" and merge this PR's branch into its direct child PR only.
+The lowest PR merges next. Updating children before their turn costs about 6 minutes of revalidation per PR in the integrator repo.
 
-Under `--in-watch`, merge only when requested and only if the watch includes the child.
+Under `--in-watch`, the watch must also include the child.
 
-### 9d. Watch CI after the last push (main)
+When asked, run `check-stack-merged-forward.py <n> --json`. On exit 1, follow "How far to walk" in [stack merge instructions](stack-merge-forward.md). Merge this PR's branch into its direct child PR only.
 
-Step 0 also asks "Watch CI after pushing?" The default is yes.
+### 9d. Watch CI after the last push
 
-- Under `--auto` with no flag answering it, take the default yes and ask nothing.
-- Under `--in-watch`, the toggle is no, so no watch starts.
+Use the saved answer to "Watch CI" from step 0. With `--auto`, default to Yes without prompting. With `--in-watch`, always skip the watch.
 
-If the answer is yes, start `watch-pr` on this PR only after the last push.
-Use step 9c's merge-forward push when requested, otherwise step 8's push. Skip the watch if the run pushed nothing.
+Skip the watch if the answer is No or the run pushed nothing. Otherwise the main session starts `watch-pr` on this PR after the last push in step 9c or, if there was no merge push, step 8.
 
-- Pass `watch-pr` the auto-solve mode this run used.
-  - A run with `--auto` starts a watch with auto-solve on.
+- With `--auto`, leave auto-solve on.
 
-  - A run without it starts a watch with auto-solve off, which addresses no review thread.
-
-  - This keeps the watch from posting replies when the developer chose to review them by hand.
+- Without `--auto`, pass `--no-auto-solve` so the watch skips review threads and leaves replies to the developer.

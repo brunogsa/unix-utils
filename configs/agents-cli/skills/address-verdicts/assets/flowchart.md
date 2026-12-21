@@ -9,7 +9,7 @@ The [address-verdicts skill](../SKILL.md) governs this workflow. Pseudo-code com
 
 ## Glossary
 
-- **`--auto`** skips prompts. A judge resolves selection ambiguities and every optional review defaults to No.
+- **`--auto`** skips prompts. A judge resolves selection ambiguities. Every optional review defaults to No.
 
 - **Judge** means a fresh read-only LLM reviewer who checks each selected finding, answer and fix against evidence. The retired `--no-verify-fixes` flag cannot disable it.
 
@@ -19,11 +19,11 @@ The [address-verdicts skill](../SKILL.md) governs this workflow. Pseudo-code com
 
 - **Never-stage list** records existing tracked edits to exclude from commits and reviews.
 
-- **Optional reviews** check for regressions, missing tests or opportunities to simplify code. Save each opt-in in `selected_reviews`.
+- **Optional reviews** check for regressions, missing tests or opportunities to simplify code. Save the selected reviews in `selected_reviews`.
 
 - **Scouts** are findings outside the original review scope. They can target PR metadata, local text or a branch.
 
-- **Selection** uses the current branch for explicit findings or a pinned verdict. Empty or `marked` selects across the pull request tree.
+- **Selection** covers the current branch for explicit findings or a pinned verdict. With no selection or with `marked`, check the whole pull request tree.
 
 ## Flowchart
 
@@ -90,7 +90,7 @@ flowchart TD
 
 ### 2. Select current-branch findings
 
-Use `--test-cmd <cmd>` to set the command for test-driven development (TDD) and final validation. Work that needs TDD stops if no command can be resolved.
+Use `--test-cmd <cmd>` to set the command for test-driven development (TDD) and final validation. If you cannot identify a test command, stop work that requires TDD.
 
 After creating the tasks, [apply findings in serial batches](#7-apply-findings-in-serial-batches). This path does not push.
 
@@ -105,7 +105,7 @@ flowchart TD
   n9 -->|"No eligible marks in pinned file"| n9a(["9a. Report no eligible marks and stop"])
   n9 --> n10["10. Resolve the test command from --test-cmd or the repository runner"]
   n10 --> n11{"11. Announce mandatory judgment. Is this an automatic run?"}
-  n11 -->|"Yes"| n11a["11a. Select none. Dispatch reviewer for ambiguities · agent-pinned · serial · foreground"]:::dispatch
+  n11 -->|"Yes"| n11a["11a. Skip optional reviews. Dispatch reviewer for ambiguities · agent-pinned · serial · foreground"]:::dispatch
   n11 -->|"No"| n11b["11b. Clarify selection. Offer correctness, testing and refactor separately, default No"]:::gate
   n11a & n11b --> n11c["11c. Save selected_reviews and any required starting commit before edits"]:::state
   n11c --> n12["12. Step 3 · Seed one task per contributing lens in dispatch order"]:::state
@@ -138,7 +138,7 @@ flowchart TD
   n16 -->|"No"| n19
   n19 --> n20{"20. Any tree branch checked out elsewhere?"}
   n20 -->|"Yes"| n18a
-  n20 -->|"No tree or no conflict"| n21["21. Step 2 · Announce mandatory judgment and save separate choices once. Default none automatically"]:::gate
+  n20 -->|"No tree or no conflict"| n21["21. Step 2 · Announce mandatory judgment. Save separate choices once. With --auto, select none"]:::gate
   n21 --> n22["22. Save the never-stage list and pass it to each worker"]:::state
   n22 --> n23{"23. Any never-stage file differs between tree branches?"}
   n23 -->|"Yes"| n18a
@@ -193,7 +193,7 @@ flowchart TD
 
 ### 5. Validate, push, and watch each branch
 
-Both an ordinary finish and a stopped subtree return to the [branch walk](#4-walk-the-pull-request-tree). A stopped subtree leaves earlier pushes intact and skips its descendants.
+Return to the [branch walk](#4-walk-the-pull-request-tree) after each branch, even if you stopped its subtree. In that case, keep earlier pushes intact and skip the branch's descendants.
 
 ```mermaid
 flowchart TD
@@ -313,7 +313,7 @@ flowchart TD
 
 ### 9. Judge findings and fixes once
 
-Check the committed diff, proof and any decisions without fixes after the initial batches in each checkout. One corrective pass can close gaps. Unresolved fixes hold publication in stack mode and quality-gate.
+After the initial batches in each checkout, have a fresh judge check the committed diff, proof and any decisions without edits. Allow one corrective pass. Stack mode and quality-gate block publication if any fix remains unresolved.
 
 [Fix verification](../references/fix-verification.md#resume-pending-fixes) records the ruling and correction attempt in the verdict so a retry can recheck proof for a correction already started.
 
@@ -348,7 +348,7 @@ flowchart TD
 
 ### 10. Close with validation and a report
 
-[Proof-review flowchart](../../proof-review/SKILL.md) shows how matching receipts are reused and new committed snapshots are checked.
+The [proof-review skill](../../proof-review/SKILL.md) explains how to reuse matching receipts and check new committed snapshots.
 
 Marked runs use their per-branch checks and CI watch.
 A qualifying quality-gate invocation receives the finding outcomes, test command and manifest of checks still due on the final commit.
@@ -402,8 +402,8 @@ def select_and_apply_on_current_branch(arguments):
     if missing_explicitly_requested_lens(files, arguments):             # 7 ·
         return stop_and_name_missing_lens()                            # 7a ·
 
-    # 8 · A stand-alone verdict and a merged source compete by modification time.
-    #     An explicit path pins its generation. Report absent unrequested lenses.
+    # 8 · Choose the newer standalone or merged verdict by modification time.
+    #     An explicit path selects that version. Report missing unrequested lenses.
     sources = select_sources(files, arguments.pinned_paths)
     findings = select_unsettled_findings(sources, arguments)             # 9 · Step 2
     if arguments.marked_in and not findings:
@@ -561,8 +561,8 @@ def finish_marked_flow(selected, starting_branch, result, answers, never_stage):
 
 def apply_serial_batches(findings, test_command, state):
     selected = findings                                                # 40 ·
-    # 41 · Step 4 · Carry a developer's AI! instruction verbatim and let it
-    #      override the proposed patch before choosing a lane.
+    # 41 · Step 4 · Keep the developer's AI! instruction verbatim. It overrides
+    #      the proposed patch and determines which worker to use.
     classified = classify_by_target_after_developer_override(selected)
     eligible, missing_sites = resolve_required_sites(classified)        # 42 ·
     outcomes = keep_open_and_report_missing_sites(missing_sites)         # 42a ·
@@ -632,8 +632,8 @@ def judge_findings_and_fixes(outcomes, state):
 def close_run(arguments, results):
     findings_and_receipts = collect_range_receipts(results)            # 59 ·
     # 60 · Step 6 · For standalone runs, validate or reuse evidence for the
-    #      final range. Report red without fixing it and a missing command as
-    #      failure to run. Marked branches own their checks. Send the command
+    #      final range. Report failures without fixing them. Report a missing command
+    #      as a failure to run. Marked branches use their own checks. Send the command
     #      and deferred integration manifest to a qualified quality-gate caller.
     if owns_final_validation(arguments):                              # 60 ·
         validation = call_proof_review(findings_and_receipts)          # 60a ·

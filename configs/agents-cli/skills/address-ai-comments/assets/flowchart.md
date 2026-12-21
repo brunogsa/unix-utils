@@ -4,7 +4,7 @@ words-budget: off
 lines-budget: off
 ---
 
-# Address AI Comments flow
+# Address AI comments
 
 The [owning skill](../SKILL.md) defines the workflow. Update both views when it changes.
 
@@ -18,7 +18,7 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 - **Held finding** awaits a decision. Its marker stays in place.
 
-- **Judge** means a fresh read-only LLM reviewer who checks each finding, answer and fix against evidence.
+- **Judge** refers to a fresh read-only LLM reviewer who checks the evidence for each finding, answer and fix.
 
 - **Learning record** stores the outcome. Its receipt permits stripping the marker.
 
@@ -30,13 +30,13 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 ## Flowchart
 
-### From sweep setup to the final report
+### Workflow overview
 
 ```mermaid
 flowchart TD
   target{"File path or PR URL?"}:::start
   draft["Check pending review markers without offering local reviews"]
-  setup["Validate flags and persist run setup"]
+  setup["Check flags and save the run settings"]
   gather["Recover interrupted work and gather verdict findings"]
   resolve["Answer questions, decide actions, and strip resolved marks"]
   report["Run selected reviews and report once"]
@@ -52,7 +52,7 @@ flowchart TD
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ```
 
-### Validate flags and persist run setup
+### Check flags and save the run settings
 
 Use [Review choices](../../review-fix-diff/SKILL.md) for the user-facing questions. The required judge also checks answers that need no edit.
 
@@ -61,7 +61,7 @@ flowchart TD
   n1(["1. Invoke /address-ai-comments or ask to sweep AI comments"]):::start
   n1 --> n2{"2. Is a retired flag present?"}
   n2 -->|"Yes"| n2a(["2a. Stop and name --auto"])
-  n2 -->|"No"| n3["3. Announce mandatory judgment even without optional reviews"]
+  n2 -->|"No"| n3["3. Explain that the judge checks every finding even if the user skips all optional reviews"]
   n3 --> n4{"4. Target supplied?"}
   n4 -->|"No, --auto"| n4a(["4a. Stop before writing and name the missing target"])
   n4 -->|"No, interactive"| n4b["4b. Ask for paths or a PR URL"]:::gate
@@ -72,7 +72,7 @@ flowchart TD
   n5 -->|"No, select none"| n6["6. Store targets and selected_reviews in scratchpad run state"]:::state
   n5a --> n6
   n6 -->|"Any selected"| n6a["6a. Persist BATCH_BASE_SHA and pre-existing changes before edits"]:::state
-  n6 -->|"None"| n7["7. Proceed with persisted setup"]
+  n6 -->|"None"| n7["7. Continue with the saved settings"]
   n6a --> n7
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -109,10 +109,10 @@ Search only the targets, including subdirectories of selected folders. Ignore ve
 
 ```mermaid
 flowchart TD
-  n8(["8. Persisted sweep setup"]):::start
+  n8(["8. Start with the saved settings"]):::start
   n8 --> n9["9. Step 2 · Load marker lifecycle and judge rules"]:::skill
   n9 --> n10["10. Recover interrupted records and marker strips before reading new marks"]:::state
-  n10 --> n11{"11. Does the scan fit the main session cheaply?"}
+  n10 --> n11{"11. Does the main session have enough context for the scan?"}
   n11 -->|"Yes"| n11a["11a. Locate AI marks and classify each with its surrounding context"]
   n11 -->|"No, optionally delegate"| n11b[["11b. Dispatch general-purpose per subdirectory · haiku · low · background · ∥"]]:::dispatch
   n11a --> n12["12. Group all hits by theme and append classifications to run state as found"]:::state
@@ -165,11 +165,11 @@ flowchart TD
 
 If a requested action proves invalid, write `INVALID (<why>)` directly above the marker with evidence below. Keep the invalidation in the source when removing the marker.
 
-If the record append fails, preserve the marker and include any affected pushed apply in the warning.
+If the record append fails, keep the marker. If you already pushed the fix, name the file and finding in the warning.
 
 ### Run selected reviews and report once
 
-The [review-fix-diff skill](../../review-fix-diff/SKILL.md) owns the review write guard, report triage, and opt-in apply offer. A failed review leaves the other reports usable.
+Follow [review-fix-diff](../../review-fix-diff/SKILL.md) to enforce the write restrictions, check the reports and offer to fix findings with the user's consent. If a review fails, use the other reports.
 
 ```mermaid
 flowchart TD
@@ -192,7 +192,7 @@ flowchart TD
 
 ## Pseudo-code
 
-These function names describe workflow actions. This pseudo-code is illustrative.
+The function names illustrate each step of the workflow.
 
 ```python
 def address_ai_comments(args):                                   # 1 ·

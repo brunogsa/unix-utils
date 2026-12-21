@@ -20,7 +20,7 @@ Ask each question separately with **No** as the default and **Yes** to opt in. I
 | `testing` | Should a reviewer check for missing test cases or tests that would pass even if the fix failed? |
 | `refactor` | Should a reviewer look for ways to simplify the changed code without changing its behavior? |
 
-Save only the keys with a Yes in the caller's run state as `selected_reviews`, for example `["testing", "refactor"]`. With `--auto`, show the notice and use the defaults without prompting.
+Save `selected_reviews` in the caller's run state. Include only the keys the user chose, for example `["testing", "refactor"]`. With `--auto`, show the notice and use the defaults without prompting.
 
 Reuse saved choices on resume or handoff so the user never answers twice. An empty list skips all optional reviews. The caller still runs its judge.
 
@@ -28,7 +28,7 @@ Reuse saved choices on resume or handoff so the user never answers twice. An emp
 
 Use the caller's repository, comparison range, rules for local changes and any supplied review context, spec or plan.
 
-Run only the [selected reviews](references/code-reviewer-tail-pair.md) once over the fix diff. Return report paths, findings and any failed or skipped checks.
+Run each [selected review](references/code-reviewer-tail-pair.md) once on the fix diff. Skip the rest. Return report paths, findings and any failed or skipped checks.
 
 Reviewers never apply fixes. For new findings, offer a separate [address-verdicts](../address-verdicts/SKILL.md) run on findings the user selects. Never prompt in `--auto`.
 

@@ -1,14 +1,14 @@
 # Select findings for automatic review
 
-- With `--auto`, never prompt. The fresh selection judge decides each finding the developer would otherwise mark. Record outcomes with the AI judge as decider only after §4.1.
+With `--auto`, never prompt. The fresh selection judge decides each finding the developer would otherwise mark. Wait until after §4.1 to record outcomes with the AI judge as decider.
 
-  - A valid finding the judge declines reads `SKIPPED (<why the judge declined it>)` with its evidence below, never `INVALID`.
+- If the judge declines a valid finding, record `SKIPPED (<why the judge declined it>)` with the evidence below. Never mark it `INVALID`.
 
-  - A finding the judge cannot decide reads `SKIPPED (<why the judge could not decide>)` with its evidence below.
+- If the judge cannot decide, record `SKIPPED (<why the judge could not decide>)` with the evidence below.
 
-  - For explicit lists, resolve only §2 ambiguities during selection. Apply the other findings as listed. The §4.1 judge still checks every fix.
+- For explicit lists, resolve only §2 ambiguities during selection. Apply the other findings as listed. The §4.1 judge still checks every fix.
 
-  - With `--marked-in`, read the heading marks as the selection. Use the judge for notes, questions and other ambiguities under the [mark grammar](mark-grammar.md).
+- With `--marked-in`, use the heading marks to select findings. Ask the judge to resolve notes, questions and other ambiguities under the [mark grammar](mark-grammar.md).
 
 ## Required planned tests
 

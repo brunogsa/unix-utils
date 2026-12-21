@@ -2,17 +2,17 @@
 
 Run this check once per checkout after the initial batches, before finalizing outcomes. Every mode still requires the proof in §4. For a [PR handoff](pr-comments-handoff.md), the caller runs this check with the replies.
 
-- As each commit lands, save its SHA and proof or gap in a `Fix verification pending` evidence line. The next run can resume without reapplying it.
+For each new commit, save its SHA and proof or gap in a `Fix verification pending` evidence line. The next run can resume without reapplying the fix.
 
 ## Review each selected finding
 
-Capture the branch and HEAD. Dispatch one fresh, read-only `reviewer` with the exact verdict path and heading ID, original finding, marker instruction and evidence per item. Include the initial SHA, commit diff and proof for fixes.
+Record the branch and HEAD. Dispatch one fresh, read-only `reviewer`. For each finding, send the exact verdict path and heading ID, original finding, marker instruction and evidence. For fixes, include the initial SHA, commit diff and proof.
 
 - Include proposed answers, skips and invalid rulings, even when the batch produced no diff. Check that each resolves the finding and respects the developer's instructions.
 
-  Reuse a fresh selection judge's evidenced answer or ruling if nothing changed. A decision to apply never verifies the resulting fix.
+  If nothing changed, reuse the fresh selection judge's answer or ruling when evidence supports it. A decision to apply never verifies the resulting fix.
 
-- For an insufficient answer or decision, keep the mark and report the gap without recording an outcome. For sufficient ones, follow §5 and the [reopening rules](outcome-reopening-and-failures.md).
+- If an answer or decision is insufficient, keep the mark and report the gap without recording an outcome. Otherwise, follow §5 and the [reopening rules](outcome-reopening-and-failures.md).
 
 - Require one `sufficient` or `insufficient` ruling per finding. Ask for evidence and the smallest correction for each gap.
   - Workers provide evidence for the cases they checked. The judge checks whether those cases and the committed fix satisfy the original finding.
@@ -23,13 +23,13 @@ Capture the branch and HEAD. Dispatch one fresh, read-only `reviewer` with the e
 
 ## Correct once and record the outcome
 
-- Save the accepted ruling with the pending evidence. Before sending an insufficient fix through §4, record that its correction has started.
+- Save the accepted ruling with the pending evidence. Before sending an insufficient fix back through §4, record that its correction has started.
 
   Give workers the finding, initial SHA, HEAD, judge's evidence and requested correction.
 
 - When a correction returns, add its SHA and proof to the pending evidence. Verify the corrective commit and proof per finding, then finish the pass.
 
-- Record `APPLIED` once per sufficient fix or proved correction. For a correction, cite its SHA in the outcome and retain the initial SHA and both rounds' proof below it.
+- Record `APPLIED` once per sufficient fix or verified correction. For a correction, cite its SHA in the outcome. Keep the initial SHA and proof from both rounds below it.
   - Pin the **Fix anchor** to the SHA the outcome cites, so it shows the lines of the final fix.
 
 - If a relevant commit lacks verified proof, leave the finding unresolved. Treat it like an unresolved judge ruling or correction.
@@ -52,4 +52,5 @@ Start a corrective pass for an unresolved gap only if none has started. Replace 
 Report `Fix verification: passed` when all judged results are sufficient, `corrected` when corrections resolve every gap, or `failed` when a ruling or fix remains unresolved.
 
 Report `not applicable` only when nothing required judgment.
-Return the result, SHAs and proof to the caller. Stack and quality-gate block publication on `failed`.
+
+Return the result, SHAs and proof to the caller. Stack mode and quality-gate block publication on `failed`.

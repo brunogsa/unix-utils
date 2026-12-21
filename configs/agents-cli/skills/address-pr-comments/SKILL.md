@@ -1,9 +1,9 @@
 ---
 name: address-pr-comments
-description: "Address GitHub PR review comments in open inline threads. Make a fresh verdict with full thread history, apply selected fixes through address-verdicts, and draft, verify, and post AI-signed replies."
+description: "Address GitHub PR review comments in open inline threads. Write a new verdict with full thread histories. Apply selected fixes through address-verdicts. Draft, verify and post AI-signed replies."
 ---
 
-# Address PR Comments
+# Address PR comments
 
 `/address-pr-comments <PR#> [by <logins>] [in <paths>] [--auto] [--in-watch [--check-completion]]`
 
@@ -21,17 +21,17 @@ For `--check-completion`, check that the live PR and refs match the saved ones, 
 
 Skip checkout validation and optional gates for this read-only operation.
 
-Explain at preflight that a fresh LLM judge always checks each addressed finding, its fix and any draft reply once per batch, regardless of the optional reviews.
+Explain that a fresh LLM judge checks each addressed finding, its fix and any draft reply once per batch. This check always runs, even if the developer declines every optional review.
 
 In manual mode, use the [preflight interview](references/preflight-interview.md) to offer correctness, test quality and refactoring reviews separately. Save the choices as `selected_reviews`.
 
 For `--auto`, save `selected_reviews: []` and use the defaults for the other checks and watch. Ask nothing. Stop on uncommitted changes or the wrong branch.
 
-Run selected checks from [opt-in gates](references/opt-in-gates.md). For approved checkout switches, follow [branch switch](references/branch-switch.md).
+Run the [selected checks](references/opt-in-gates.md) at their scheduled steps. For approved checkout switches, follow [branch switch](references/branch-switch.md).
 
 Record the repo, PR, branch, PR base and head, local HEAD and authenticated GitHub login.
 
-Require a live PR and the correct branch and head so findings and proof describe the same code.
+Verify that the PR is live and the local branch and HEAD match it so the findings and proof cover the same code.
 Use `gh repo view --json nameWithOwner` and `gh api user -q .login` for identity.
 
 Read the live state and refs with `gh pr view <n> --json state,baseRefName,baseRefOid,headRefName,headRefOid`.
@@ -55,25 +55,27 @@ Follow [the marks round](references/mark-round.md) in both modes. In manual mode
 
 In auto mode, a fresh `reviewer` judges the verdict. The main session records the marks the reviewer supports.
 
-For findings without a valid mark, apply nothing and post nothing. If none have valid marks, report the verdict. In auto mode, also verify [thread completion](references/auto-completion.md) before returning.
+Skip fixes and replies for findings without a valid mark. If no finding has a valid mark, report the verdict. In auto mode, also verify [thread completion](references/auto-completion.md) before returning.
 
 ## Steps 5 and 6. Cluster and apply
 
-Use [clustering and handoff](references/cluster-and-propose.md) to group shared fixes, record related finding IDs and send `address-verdicts` the exact verdict path and selected fix IDs.
+Follow [clustering and handoff](references/cluster-and-propose.md) to group findings that share a fix. Record the related finding IDs. Send `address-verdicts` the exact verdict path and selected fix IDs.
 
-If the developer chose the full-repo check, record its baseline before the first edit. Workers return provisional commits and proof. The main session publishes the results.
+If the developer chose the full-repo check, record its baseline before the first edit. Workers return provisional commits and proof. The main session handles publication.
 
 ## Step 7. Draft and check the batch
+
+If the developer chose the full-repo check, run it before drafting replies.
 
 Write the exact signed GitHub replies in a local Markdown file using [reply patterns](references/reply-patterns.md).
 
 Follow [batch judgment and repair](references/verify-thread-fixes.md) with a fresh judge independent of triage. Make at most one round of corrections and record the final proof.
 
-If the developer chose the full-repo check, run it before the batch review. Finalize only outcomes the recorded evidence supports. Hold the rest.
+Finalize only outcomes the recorded evidence supports. Hold the rest.
 
 ## Steps 8 and 9. Push and reply
 
-Follow [publication and pending replies](references/reply-posting-and-pending.md) to check for changes and duplicates, push once after the checks pass and post the exact drafts.
+Follow [publication and pending replies](references/reply-posting-and-pending.md) to check for changes and duplicates. Push once after the checks pass and post the exact drafts.
 
 The main session replies to existing open inline threads. The developer resolves threads.
 
@@ -92,4 +94,4 @@ Include any optional check, merge and watch results. In auto mode, include the c
 
 ## Flowchart
 
-The [Workflow diagram](assets/flowchart.md) helps human readers. Update it when the workflow changes. During execution, load only the skill and the references its steps name.
+The [workflow diagram](assets/flowchart.md) is for human readers. Update it when the workflow changes. During execution, load only the skill and the references its steps name.

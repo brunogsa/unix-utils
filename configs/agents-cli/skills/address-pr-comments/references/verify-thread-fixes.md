@@ -1,18 +1,18 @@
 # Review the fixes and draft once
 
-Run one mandatory batch review for every batch with selected findings, even when `selected_reviews` is empty. Save the attempt before dispatch so a resumed run cannot start another.
+Review each batch with selected findings exactly once, even when `selected_reviews` is empty. Record the attempt before dispatch so a resumed run cannot start another review.
 
-Start one fresh read-only `reviewer` with Opus high in Claude Code or Astra high in Codex. Use a different judge from triage.
+Start one fresh, read-only `reviewer` with Opus high in Claude Code or Astra high in Codex. Choose a different reviewer from the one who handled triage.
 
-Give the reviewer the exact current HEAD, diff from the batch base, SHAs and fresh verdict.
+Give the reviewer the current HEAD, the diff from the batch base, the commit SHAs and the new verdict.
 
-Include full candidate histories, selected marks, Rules and Sites, focused proof, exact local reply draft and developer comments.
+Include the full thread histories, selected marks, Rules and Sites, focused proof, exact local draft and developer comments.
 
-Keep the implementing session's internal reasoning private so the reviewer can judge independently. Evaluate the committed code at HEAD and the exact draft bodies.
+Keep the implementing session's internal reasoning private. Ask the reviewer to judge the committed code at HEAD and the exact draft replies independently.
 
-If the optional [repo-green gate](opt-in-gates.md) ran before drafting, use the HEAD it reported. Refresh focused proof if its edits affect a site or reply claim.
+If the optional [full-repo check](opt-in-gates.md) ran before drafting, use the HEAD it reported. Refresh focused proof if its edits affect a Site or a claim in a reply.
 
-If a correction requires repeating the selected gate to confirm it still passes, run the same suite on the final SHA without another general repair pass.
+If a code correction follows that check, rerun the same suite on the final SHA without another general repair pass.
 
 ## Required result
 
@@ -22,7 +22,7 @@ Require one row per selected finding ID. Check the decision against the thread a
 
 A ruling cannot authorize a fix or reply the developer declined. Hold any unsupported decision.
 
-If one finding gets both a fix and a reply, check both in the same row. The reviewer returns a JSON array in this format.
+Check the fix and reply together in the same row when both apply. Ask the reviewer for a JSON array in this format.
 
 ~~~json
 [
@@ -43,24 +43,24 @@ Hold publication for a missing, duplicate, unexpected or malformed row. Never st
 
 ## One correction round
 
-Group `not solved` code issues by fix. Send them back once with `mode: correct`, exact IDs, current expected HEAD, provisional evidence and the reviewer's corrections.
+Group `not solved` code issues by fix. Send them back to `address-verdicts` once with `mode: correct`, the exact IDs, expected HEAD, provisional evidence and the reviewer's corrections.
 
 If only the reply needs correction, revise the local body once. Update the draft if a code correction changes a link or claim.
 
-Use focused tests or another direct check to prove the correction meets the requirement. For replies, compare the revised body with the source, final code and reviewer's reason.
+Use focused tests or another direct check to prove the correction meets the requirement. Compare each revised reply with its thread, the final code and the reviewer's reason.
 
 Recheck any undisputed requirement or claim the correction touched. Record evidence for the final HEAD and exact final draft bodies.
 
 Hold publication if proof is missing or any gap remains. Never run another batch review after corrections.
 
-## Final outcomes and publishable state
+## Record verified outcomes before publication
 
-Use `mode: finalize` on the same verdict with the proved fix IDs, final applicable SHAs and proof. Save answer-only outcomes and learning records with [record-learning](../../record-learning/SKILL.md).
+Use `mode: finalize` on the same verdict with the verified fix IDs, their final SHAs and proof. Save answer-only outcomes and learning records with [record-learning](../../record-learning/SKILL.md).
 
 For each human mark, include the verbatim annotation, original finding and full answer when present. Include the canonical PR URL.
 For machine triage, retain AI authorship even when a generated mark triggers a reply on a human thread.
 
-The main session appends each settled finding's record once with its original thread provenance and outcome.
+The main session records each settled finding once, including its source thread and outcome.
 Use the opening comment's database ID for the learning record's `proof_key`. Omit the key if there is no database ID.
 Never finalize a finding held for missing proof.
 

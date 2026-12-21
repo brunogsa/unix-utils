@@ -18,9 +18,9 @@ Dispatch one fresh `reviewer` in the background for each key in `selected_review
 
 Give each reviewer the shared context and an exact, timestamped verdict path.
 
-Use `verdict_refactor_*` for structure and `verdict_auto-review_*` with distinct suffixes for correctness and test quality. Keep the reports for human review.
+Use `verdict_refactor_*` for `refactor`. Use `verdict_auto-review_*` with distinct suffixes for `correctness` and `testing`. Keep the reports for human review.
 
-Follow the [leg contract](../../prepare-review-context/SKILL.md) for the evidence reviewers share, the format of their reports and what they may change. Abort if anyone makes an unauthorized change.
+Follow the [review rules](../../prepare-review-context/SKILL.md) for shared evidence, report format and permitted changes. Abort if anyone makes an unauthorized change.
 
 If a reviewer fails, identify the missing report and summarize the usable results. Check findings once and merge duplicates in the summary.
 
@@ -28,7 +28,7 @@ Return the reports to the caller. A Yes authorizes only the review.
 
 ## Report-only preamble
 
-Pass this preamble to each worker, substituting the exact path. [compare-plan-and-tests](../../compare-plan-and-tests/SKILL.md) also uses this with its own verdict format.
+Give each reviewer this preamble with the exact verdict path. [compare-plan-and-tests](../../compare-plan-and-tests/SKILL.md) uses the same preamble with its own verdict format.
 
 ```
 REPORT-ONLY MODE - STRICT CONTRACT
