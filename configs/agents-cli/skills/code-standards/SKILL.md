@@ -275,9 +275,9 @@ AI!: I guess the point on the bullet below should be more like "avoid parsing va
 
 AI!: I guess the tweak to the bullet below is something like "compare values AFTER validation/normalization".
 
-- [Instruction] Before comparing a value with another, run both through the normalizer that produced the first one.
-  - [Why] Two normalizers may handle a character differently and produce a false mismatch.
-  - [Example] Bad: comparing `dOeste` (the mapper strips the apostrophe) with `d oeste` (the warn check's regex turns it into a space). Good: one shared normalizer applied to both sides.
+- [Instruction] Compare values only after both pass validation and the same normalization rules.
+  - [Why] Two normalizers may handle the same character differently and produce a false mismatch.
+  - [Example] Removing the apostrophe in `d'Oeste` gives `dOeste`. Replacing it with a space gives `d Oeste`. Use one spelling rule for both inputs.
 
 - [Instruction] **CRITICAL: Use an enum for a fixed set of related magic values and a named constant for a standalone value. Include repeated string literals, even compiler-checked ones.**
   - [Why] A named constant lets you find and change `10` or `"KIT"` once instead of tracking down every copy.
