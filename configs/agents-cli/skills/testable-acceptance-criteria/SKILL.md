@@ -58,7 +58,8 @@ Put each opening tag, `<summary>` line and closing tag on its own line. Leave bl
 
 Write one scenario per criterion under its short title.
 
-- **Given** states the starting condition, such as seeded records, a feature flag or a prior request. Include any `While` condition. For stateless calls, describe the input.
+- **Given** states the starting condition, such as seeded records or a feature flag. Include any `While` condition. For stateless calls, describe the input.
+
 - **When** names the action or request.
 - **Then** specifies an observable return value, status code, state change or event.
 - **And** adds a second assertion only if it does not fit in `Then`.

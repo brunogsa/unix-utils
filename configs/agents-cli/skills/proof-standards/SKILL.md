@@ -60,7 +60,7 @@ Use these minimums before merge. The plan checker reads each category and score 
 
 ## The proof scale
 
-The score measures how directly the evidence checks the claim. It says nothing about how much work remains.
+The score measures how directly the evidence checks the claim.
 
 | Score | What we have |
 |---|---|
@@ -76,10 +76,11 @@ A caller can use the CLI, API or UI. At 5/7, prefer replaying captured data. At 
 
 Count a stage deployment before merge only where allowed.
 
-- [Example] Emulators at 5/7 include LocalStack, a local DynamoDB and a Docker Postgres.
-  - [Why] Each answers what its authors implemented, not what the real system does, and LocalStack covers only part of AWS.
+LocalStack, local DynamoDB and PostgreSQL in Docker support 5/7. They cannot establish how an external service responds. LocalStack implements only part of AWS.
 
-- [Example] At 6/7, examples include the local service pointed at a sandbox, stage or read-only prod; a pre-prod/UAT/stage deploy; `terraform plan` against the real account, for Infra only.
+Examples at 6/7 include calling a sandbox, staging or read-only production service. A permitted preproduction, user acceptance or staging deployment can also qualify.
+
+For infrastructure only, `terraform plan` against the real account can support 6/7.
 
 - [Instruction] Read [delivery proof](references/delivery-proof.md) when choosing, running, reporting or reviewing delivery checks, recording TDD evidence, or checking a deployment.
   - [Why] These cases need the required score, rules for shortfalls, or the RED and GREEN record.
@@ -91,9 +92,9 @@ Count a stage deployment before merge only where allowed.
 
   - [Example] A reproduction includes the complete redacted command, payload and output, even when the report summarizes them.
 
-  - [Example] A text file at or under 100 lines and 64 KB is pasted whole into the PR; a larger one gets the rows each claim cites plus its CWD path.
+  - [Example] A PR includes the full text up to 100 lines and 64 KB. For larger files, it includes the cited rows and the path in the working directory.
 
-  - [Example] An image or video gets a GitHub upload link plus its CWD path.
+  - [Example] For an image or video, the PR includes the GitHub upload link and the path in the working directory.
 
 - [Instruction] Before saving evidence to `proofs/` or sharing it in a PR, mask secrets, tokens, personal data, authorization headers and cookie headers.
   - [Why] A PR body and a shared folder outlive the session, so an unmasked secret leaks to every later reader.
@@ -103,9 +104,9 @@ Count a stage deployment before merge only where allowed.
 - [Instruction] Name each entry `proofs/<slug>/<commit7>-<what>-<session8>.<ext>`. Use `<commit7>-dirty` when tracked files had uncommitted changes.
   - [Why] The filename identifies the tested commit or shows that the check included uncommitted changes.
 
-  - [Example] `a1b2c3d-dirty-api-call-1a2b3c4d.json`; the `-dirty` suffix is the one `git describe --dirty` appends, and untracked files do not count.
+  - [Example] In `a1b2c3d-dirty-api-call-1a2b3c4d.json`, `-dirty` matches `git describe --dirty`. Untracked files do not count.
 
-  - [Example] Stale, so `NOT PROVEN` until re-run: a non-test, non-doc path changed since the stamped commit; captured dirty; or the stamped commit is not an ancestor of HEAD.
+  - [Example] Evidence stays `NOT PROVEN` until rerun if captured dirty, if HEAD lacks the stamped commit or if later changes include anything beyond tests and docs.
 
   - [Example] A commit is test- or doc-only when every path matches a test glob (`**/tests/**`, `*.test.*`, `test-*.sh`) or a doc glob (repo-root `*.md`, `docs/**`, `README*`).
 
@@ -117,7 +118,7 @@ Count a stage deployment before merge only where allowed.
 - [Instruction] Before claiming a fix or comparing results, reproduce the original behavior twice for intermittent symptoms and once otherwise. Identify missing evidence in a `NOT PROVEN` line.
   - [Why] Without a reproduced symptom there is no baseline, so a fix claim has nothing to compare against.
 
-  - [Example] The missing half is the before-state, the after-state, or the agreed path; proof through a different path than the agreed one is `NOT PROVEN`, not a pass.
+  - [Example] A missing before-state, missing after-state or check through a different path than agreed leaves the claim `NOT PROVEN`.
 
 - [Instruction] Check each proof against all six questions below.
   - [Why] A missing check can hide a failure, an unexpected write or interference with another session.
@@ -128,5 +129,5 @@ Count a stage deployment before merge only where allowed.
 | Action and result | Does the record show both the action and the resulting state? A final screen alone omits the action. |
 | Side effects | Did the check cover visible results and side effects such as files, database rows or messages? |
 | Dry runs | For a dry run or test mode, did the observer verify which file, network and Git operations it skipped? |
-| Measurements | For latency, counts or coverage, how many runs support the result, how far apart were they and what limits a twofold improvement? |
+| Measurements | For latency, counts or coverage, how many runs support the result, how much did the values vary and what limits a twofold improvement? |
 | Cleanup | Did the local run stop only processes it started, without killing processes by name? |

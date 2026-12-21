@@ -6,14 +6,14 @@ Write user criteria as `#### UTAC-n: title`. Use the spec template's scenario an
 
 ## Coverage checklists
 
-Put the boundary and failure-category checklists under Coverage Checklists in the Appendix. Use the canonical coverage taxonomy in `test-standards` for both.
+In the Appendix, put the boundary and failure-category checklists under Coverage Checklists. Use the `test-standards` coverage categories for both.
 
-Give each corner case one boundary checklist row. Examples include empty/single/many/max-size/overflow, null/undefined/missing and boundary numbers.
+Give each corner case its own boundary checklist row. Include cases such as empty, single, many, maximum size, overflow, null, undefined, missing values and numeric boundaries.
 
-Give each failure mode one failure-category checklist row. Examples include validation errors (4xx), downstream timeouts or 5xx responses, and partial failures.
+Give each failure mode its own failure-category checklist row. Examples include 4xx validation errors, downstream timeouts or 5xx responses, and partial failures.
 
 Mark each row either `covered (<recap of the covering AC>)` or `N/A - <one-word reason>`.
 
-Self-review fails if either checklist has missing or unevaluated rows.
+Fail self-review if either checklist has missing or unevaluated rows.
 
-For a trivial change such as a one-line config edit, or when a whole checklist is inapplicable, you may replace it with `**DECISION:** Skip <boundary|failure-category> checklist because <reason>`.
+For a trivial change such as a one-line config edit, or if an entire checklist is inapplicable, you may replace that checklist with `**DECISION:** Skip <boundary|failure-category> checklist because <reason>`.

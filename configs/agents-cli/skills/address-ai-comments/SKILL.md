@@ -3,9 +3,9 @@ name: address-ai-comments
 description: "Address human AI markers in files or the authenticated user's pending PR review. Writes local fixes for file targets or verified GitHub draft edits for a PR URL. Saves feedback before stripping marks."
 ---
 
-# Address AI Comments
+# Address AI comments
 
-Sweep `AI!`/`AI?`/`AI:` markers left in code or docs, turn them into tracked work, and leave no marker behind once resolved.
+Track each `AI!`, `AI?` or `AI:` marker in code or documents. Remove it once resolved and recorded.
 
 ## Usage
 
@@ -40,15 +40,9 @@ Skip every `verdict_*.md` file, even inside a named folder. An `[AI!]` tag in a 
 
 ## Workflow
 
-Handle markers inline, subject to the large-scan exception below. The optional follow-up reviews use the dispatch workflow in review-fix-diff.
+Handle markers inline, subject to the large-scan exception below. Use `review-fix-diff` for optional reviews.
 
-Earlier versions delegated gathering, classification and clustering to a Haiku subagent. This added tokens, tool calls and latency.
-
-The main session had to reread the same lines to verify the results.
-
-Delegation failed to "keep main context light" for a single small or medium file with markers in one span.
-
-See "When a subagent might still help" below for the large-scan exception.
+For a single file, reading and grouping the markers yourself avoids a second read to verify another agent's interpretation.
 
 1. **Preflight.** Ask for missing targets and the optional review decision in one message.
    - Use the files or recursive folder the user names. If the target is missing, ask which files or folders to scan.
@@ -64,7 +58,7 @@ See "When a subagent might still help" below for the large-scan exception.
 
    - Save the SHA in the run-state JSON immediately so it survives compaction.
 
-2. **Gather every marker with `grep -n`, then read each hit's surrounding context directly.**
+2. **Find every marker with `grep -n` and read its context.**
    - Use `<scratchpad>/address-ai-comments_<session_id>_<ts>.json` from step 1 to save progress. Losing the scan would require repeating every search and read.
    - Append each marker's classification and cluster theme to that same file as you produce them, not at the end.
    - On resume or after compaction, read the run-state file first. Prefer it over recalled context, which can omit details.
@@ -72,14 +66,14 @@ See "When a subagent might still help" below for the large-scan exception.
    - For each hit, `Read` enough surrounding lines to classify it. The matching line alone is insufficient.
    - The comment's meaning depends on the field/code it annotates and on other parts of the same file (e.g. a design doc's Premises/Decisions/Open-Questions registries).
 
-   - Classify `AI!` as an action, `AI?` as a question and `AI:` as a note every time, per [`judge-and-auto.md`](references/judge-and-auto.md).
+   - Classify `AI!` as an action, `AI?` as a question and `AI:` as a note, per [`judge-and-auto.md`](references/judge-and-auto.md).
    - As you read, group markers yourself by the field, mechanism or section they concern. Ignore file order.
 
    - Read every hit, including those beyond the default read window. For a single-file target, read the entire file.
 
 3. **Create one tasklist task per cluster.** Keep all markers for the same theme in one task.
-   - This step opens no lateral window and starts no `/improve-from-user` run.
-   - Each marker's learning reaches the learning store through its outcome record, and only `/improve-from-user`'s batch run teaches it.
+   - Keep the work in this session. Skip `/improve-from-user` during this step.
+   - The outcome record saves the feedback for a later `/improve-from-user` batch.
 
    - Report parser errors and held findings. Send only supported outcomes to the recorder. A failed apply leaves its marker available for recovery.
 
@@ -94,7 +88,7 @@ See "When a subagent might still help" below for the large-scan exception.
 4. **Batch order.** Answer every `AI?` across the whole run before executing any `AI!`.
    - Split mixed clusters across both passes. Finish the questions in every cluster before starting actions.
 
-   - **Q&A pass.** Answer every `AI?` in one message before touching any `AI!`. Give each question one line with its cluster/file:line reference.
+   - **Q&A pass.** Answer every `AI?` in one message before touching any `AI!`. Give each question one line with its cluster and `file:line`.
 
      Batching them lets the human read every answer together instead of finding them scattered between diffs.
 

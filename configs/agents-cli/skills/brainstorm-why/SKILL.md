@@ -5,7 +5,7 @@ description: "Interview the user on the why/what (business and product framing, 
 
 # Brainstorm Why
 
-Ask who needs what, why now, and how the user will recognize success. Hand the agreed answers to `to-spec`.
+Ask who needs what, why now and how the user will recognize success. Pass the agreed answers to `to-spec`.
 
 Do not produce a document such as `spec_<slug>.md` or a plan. Do not dispatch a writer, editor, or reviewer.
 
@@ -30,7 +30,7 @@ Use [tasklist](../tasklist/SKILL.md) to add one `[Reminder]` per step. Follow th
 Run `~/unix-utils/configs/agents-cli/scripts/get-enabled-modules.py` through the `~/.claude` symlink and read its `arco=` line. Never edit the symlink target to change the result.
 
 - If `arco=false`, skip to step 2 with no module selected. Never show the opt-in question.
-- If `arco=true`, use the [client question tool](../personal-environment/SKILL.md) once to offer `sdd:sdd-grill` at interview end. Recommend an answer first and allow free text.
+- If `arco=true`, use the [client question tool](../personal-environment/SKILL.md) once to offer to run `sdd:sdd-grill` after the interview. Put your recommendation first and allow free text.
 
 Ask only when the module is installed so the user can choose an option the machine can run.
 
@@ -38,13 +38,13 @@ If the user declines, skip all Arco calls for this run.
 
 ### 2. Run the interview
 
-Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) with the problem-framing objective, seed, notes path and brief path below.
+Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) to define the problem. Supply the starting context, notes path and brief path below.
 
-- Seed: use the raw request and what you learned by inspecting the relevant code.
-- Notes: `<scratchpad>/notes.md` throughout, in the scratchpad directory named in this session's system prompt.
-- Brief: `<scratchpad>/brainstorm-why-brief.md`, composed once when interview-for-decisions returns.
+- **Seed** the interview with the original request and what you learned by inspecting the relevant code.
+- Keep notes in `<scratchpad>/notes.md` throughout the interview. Use the scratchpad directory named in this session's system prompt.
+- Write `<scratchpad>/brainstorm-why-brief.md` once, when `interview-for-decisions` returns.
 
-Ask only why/what questions: problem, goal and success metrics, who benefits, constraints, the user criteria the end user would observe, and their failure modes.
+Limit questions to the problem, goal, success metrics, beneficiaries and constraints. Include the acceptance criteria end users can observe and how each could fail.
 
 List user-visible failure scenarios and corner cases before drafting UTACs. Record the list, IDs and covered outcomes in the brief using the criterion groups in [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md).
 
@@ -52,11 +52,11 @@ Ask only about unresolved decisions that affect the requirements.
 
 If the user or your draft raises a solution, design, layout or tool choice, identify it as a HOW in one line.
 
-Park it under `## Open questions` in `notes.md` for the brief, then ask the unresolved WHY.
+Record the deferred HOW under `## Open questions` in `notes.md` for the brief, then ask the unresolved WHY.
 
-`to-spec` puts parked HOW questions under `### Deferred to brainstorm-how` so `brainstorm-how` can address them once the problem is clear.
+`to-spec` lists deferred HOW questions under `### Deferred to brainstorm-how`. Once the problem is clear, `brainstorm-how` addresses them.
 
-When the user answers a HOW now, record only the HOW as parked and ask the WHY again. When a draft mixes WHY and HOW, split off the HOW.
+If the user answers a HOW during this interview, record only the deferred question and ask the WHY again. Separate the HOW from any draft that mixes WHY and HOW.
 
 When success is settled, ask what the end user observes that proves it, and record the answer in the brief.
 
@@ -70,7 +70,7 @@ If the request appears to contain separable parts, follow [`references/decompose
 
 With no module selected, go straight to step 4.
 
-If selected, call `sdd:sdd-grill` last. A nested skill can return control to the main context without resuming this skill (Claude Code bug https://github.com/anthropics/claude-code/issues/17351).
+If selected, call `sdd:sdd-grill` last. A nested skill can return control to the main context without resuming this skill. See [Claude Code issue 17351](https://github.com/anthropics/claude-code/issues/17351).
 
 Do not schedule anything after that call that depends on this text remaining loaded.
 
@@ -78,7 +78,7 @@ The nested invocation experiment in unix-utils commit `b0f41b385b4961ae1528d4b92
 
 Keep the precautions because the real module takes longer and requires interaction.
 
-Before the call, in this order:
+Complete these steps in order before handing over control.
 
 1. Create two tasklist `[Reminder]` entries. Include each full instruction inline with the resolved absolute scratchpad path.
 
@@ -86,13 +86,13 @@ Before the call, in this order:
 
    - Offer: "Ask in an ask-me call, recommended first, whether to run `to-spec` next, with a free-text 'something else' option always open. Do not run it until the user picks it."
 
-2. Refer to the user's `AGENTS.md` and own skills. State that they take precedence wherever they conflict with the nested skill's instructions.
+2. Cite the user's `AGENTS.md` and personal skills. State that their instructions take precedence over conflicting instructions in the nested skill.
 
-   Never copy the preferences inline, since a copy drifts from `AGENTS.md`.
+   Never copy the preferences inline. Copies can become outdated when `AGENTS.md` changes.
 
 3. Invoke `sdd:sdd-grill` (the glossary's "load a skill").
 
-This skill must record its own findings. Never delegate this to `to-spec`. The Persist reminder covers a return to the main context.
+Record this skill's findings yourself. Never delegate that work to `to-spec`. The Persist reminder preserves this instruction if control returns to the main context.
 
 Continue the interview if the module is unavailable or fails. This includes a rename, removal, timeout, no response, 5xx, authentication failure or permission denial.
 
@@ -102,7 +102,7 @@ Continue the interview if the module is unavailable or fails. This includes a re
 
 ### 4. Offer `to-spec`
 
-With no module selected, ask in an ask-me call, recommended answer first: write the spec with `to-spec`, or something else. Keep a free-text "something else" option always open.
+With no module selected, use one ask-me call to offer `to-spec` to write the spec. Put the recommended answer first and always allow a free-text "something else" response.
 
 Do not run `to-spec` until the user picks it.
 

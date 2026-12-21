@@ -11,9 +11,9 @@ Do not write a document such as `plan_<slug>.md` or dispatch a writer, editor or
 
 Leave the working tree unchanged.
 
-`brainstorm-why` defines the problem. Start with the agreed problem and leave those decisions closed.
+Start with the agreed problem. Keep decisions made in `brainstorm-why` closed.
 
-For a small change, an investigation document, ticket or thread can establish what to change and why without running `brainstorm-why` and `to-spec`.
+For a small change, an investigation document, ticket or thread can establish what to change and why. In that case, you can skip `brainstorm-why` and `to-spec`.
 
 A spec can inform the interview but is optional.
 
@@ -48,31 +48,31 @@ Use [tasklist](../tasklist/SKILL.md) to add one `[Reminder]` per step below. Cre
 
 ### 1. Run the interview
 
-This skill uses no module. Skip module selection and never run `get-enabled-modules.py`.
+Skip module selection. This skill uses no modules, so never run `get-enabled-modules.py`.
 
 Never offer `sdd-grill-tech`, even with the Acme plugin installed.
 
 `sdd-grill-tech` requires an Acme `domains/**/<initiative>/prd.md` with `status != draft`. This workflow never produces that file. A `spec_<slug>.md` in the current directory cannot satisfy the requirement.
 
-Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) with the solution-design objective, seed, notes path and brief path below.
+Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) to settle how the solution will work. Supply the starting context, notes path and brief path below.
 
-- Seed: use the approved spec if available. Otherwise use the conversation and any investigation documents, tickets or threads the user identifies. In both cases, inspect the affected code.
+- **Seed** the interview with the approved spec if available. Otherwise use the conversation and any investigation documents, tickets or threads the user identifies. In both cases, inspect the affected code.
 
-- Agenda: address every `**HOW:**` entry under the spec's `### Deferred to brainstorm-how` subsection. Earlier stages left these questions for this interview.
-- Notes: `<scratchpad>/notes.md` throughout, in the scratchpad directory named in this session's system prompt.
-- Brief: `<scratchpad>/brainstorm-how-brief.md`, composed once when interview-for-decisions returns.
+- Address every `**HOW:**` entry under `### Deferred to brainstorm-how` in the spec. Earlier stages deferred these questions to this interview.
+- Keep notes in `<scratchpad>/notes.md` throughout the interview. Use the scratchpad directory named in this session's system prompt.
+- Write `<scratchpad>/brainstorm-how-brief.md` once, when `interview-for-decisions` returns.
 
 Limit the interview to how the solution works, including architecture, approach, alternatives, risks, mitigations and failure modes.
 
 Base every question on the user's conventions in `AGENTS.md`, skills and code. Never import outside conventions.
 
-For consequential designs, use the [plan-standards](../plan-standards/SKILL.md) comparison during the interview before approval.
+For consequential designs, compare the options during the interview as [plan-standards](../plan-standards/SKILL.md) requires. Finish the comparison before approval.
 
 Compare at least two viable options, including the chosen one, or explain why only one is feasible.
 
 If a workaround recurs, reconsider the boundaries that made it necessary. For large or contested designs, obtain independent competing proposals before comparing them with the user.
 
-Record the context, actual options and trade-offs, accepted choice, rationale and consequences in the brief for the Technical Decisions appendix. Record which decisions remain open.
+For the Technical Decisions appendix, record the context, options considered, trade-offs, choice, rationale and consequences in the brief. Identify any decisions still open.
 
 List technical failure scenarios and corner cases before drafting delivery criteria. Record risks, IDs and covered outcomes in the brief using the criterion groups in [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md).
 
@@ -94,18 +94,18 @@ Build the proof list from the Proofs tree of each spec UTAC and each DTAC agreed
 
 Use the spec's answers to the following questions. Ask once for any missing answers.
 
-- Read the **final-user verification** from the UTAC Proofs trees. It describes what the end user observes that proves the delivery succeeded.
+- Read the **final-user verification** from the UTAC Proofs trees. It states what the end user can observe to verify success.
 
 - For each missing item in the **proof list**, propose a specific artifact and describe what to look for in it.
   - Give its Planned Evidence Score out of 7, the planned method, and its Required Score from the applicable category in the proof catalog. Ask the user to confirm them.
 
 - Read the **prod-check intent** from `Prod check after deploy: yes|no` in the spec's Executive Summary. If missing, ask regardless of risk tier.
 
-Ask these in one ask-me call, recommended answer first. Ask the prod-check question only in this call, never again in the run.
+Use one ask-me call for all missing answers. Give the recommended answer first. Ask about the production check only in this call, never again during the run.
 
-Add each confirmed proof with its criterion and the prod-check answer to `<scratchpad>/brainstorm-how-brief.md`.
+In `<scratchpad>/brainstorm-how-brief.md`, pair each confirmed proof with its criterion and record the prod-check answer.
 
-`to-plan` copies each proof to its criterion's Proofs tree and the answer to the plan's Executive Summary line `Prod check after deploy: yes|no`.
+`to-plan` copies each proof to its criterion's Proofs tree. It records the answer on the `Prod check after deploy: yes|no` line in the plan's Executive Summary.
 
 Reusing answers here and in `to-plan` spares the user a repeat decision.
 
@@ -113,7 +113,7 @@ Reusing answers here and in `to-plan` spares the user a repeat decision.
 
 ### 3. Offer `to-plan`
 
-Use an ask-me call to offer the recommended choice first. Offer to write the plan with `to-plan` and always allow a free-text "something else" answer.
+Use one ask-me call to offer `to-plan` to write the plan. Put the recommended choice first and always allow a free-text "something else" answer.
 
 Do not run `to-plan` until the user picks it.
 

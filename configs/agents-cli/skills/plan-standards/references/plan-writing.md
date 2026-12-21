@@ -7,6 +7,7 @@ words-budget: 2048
 # Writing the implementation plan
 
 Use this reference to turn an approved `spec_<slug>.md` into `plan_<slug>.md`.
+
 `to-plan` dispatches `plan-writer`, which reads this file by path. Anyone filling in `assets/plan-template.md` needs these rules because the template omits them.
 
 During self-review, `to-plan` sends the plan to a `plan-reviewer` with no prior session context.
@@ -19,12 +20,12 @@ Read `references/plan-tasks-and-appendix.md` when writing criterion tests, Task 
 
 The caller supplies the spec path. Use the caller's plan output path if provided. Otherwise derive it from the slug using the naming convention in `SKILL.md`.
 
-You may receive a planning-conventions file (ADR/HLD/LLD or other naming constraints) the plan must respect.
+Follow any planning conventions the caller supplies, including ADR, HLD, LLD or other naming constraints.
 
 ## Sources and tools
 
 - `assets/plan-template.md` and the checks returned by `check-spec-and-plan`.
-- The `task-breakdown` skill, which emits a prioritized breakdown artifact in your scratchpad directory.
+- The `task-breakdown` skill writes a prioritized breakdown to the scratchpad directory.
 - The relevant existing code the spec references.
 
 ## Procedure
@@ -33,7 +34,7 @@ You may receive a planning-conventions file (ADR/HLD/LLD or other naming constra
 
 2. Read `assets/plan-template.md` and `check-spec-and-plan`. Your plan must pass checks for criterion format and count, criterion-to-test coverage, PR and task coverage lists, section limits, test distribution and DAGs.
 
-   Load `task-breakdown` over the spec's work per `references/plan-tasks-and-appendix.md`'s Task Breakdown section.
+   Use `task-breakdown` for the work in the spec. Follow the Task Breakdown section of `references/plan-tasks-and-appendix.md`.
 
 3. Read the existing code the spec references before planning changes to it.
 
@@ -50,13 +51,14 @@ You may receive a planning-conventions file (ADR/HLD/LLD or other naming constra
 ## Body/appendix contract
 
 The main text ends at the literal `# Appendix` heading. Keep each appendix `## ` heading outside `<details>` blocks so scripts can match its exact text and level.
+
 Put the template's task headings directly under Task Breakdown.
 
 ## Size guideline
 
-Use [design-docs](../../design-docs/SKILL.md) as a guideline for the length of the main text above `# Appendix`.
+Follow the [design-docs](../../design-docs/SKILL.md) length guidelines for the main text above `# Appendix`.
 
-Load `proof-standards` when writing the plan's verification or proof list, and use its catalog as the guide.
+Load `proof-standards` and follow its catalog when writing the plan's verification or proof list.
 
 Keep each appendix task entry to at most 256 words across all its fields. A compact entry gives the executing agent one place to find the work, proof and files.
 
@@ -64,29 +66,29 @@ Keep each appendix task entry to at most 256 words across all its fields. A comp
 
 The body opens with `Spec: <link or reference to the paired spec file>`. On a plan-only run with no spec, write `Spec: N/A - plan-only run` instead.
 
-An `Issues: <tracker> \`<container URL>\`` line follows `Spec:`, naming the tracker (`linear`, `jira` or `github`) and the backtick-wrapped container link; `plan-to-issue-tracker` fills it.
+`plan-to-issue-tracker` adds `Issues: <tracker> \`<container URL>\`` after `Spec:`. The line names the tracker (`linear`, `jira` or `github`) and wraps the container link in backticks.
 
-Plans written before 2026-12-19 carry a `Linear: \`<URL>\`` line instead. Readers take it as tracker `linear` until 2027-03-19, then drop that legacy read.
+Plans written before 2026-12-19 use `Linear: \`<URL>\``. Readers interpret it as tracker `linear` until 2027-03-19, then stop accepting the legacy format.
 
 ## N/A escapes
 
 Keep every heading. For sections that do not apply, write `N/A - <reason>` as the body.
 
-- AS-IS: when there is genuinely no prior affected system.
+- AS-IS does not apply if the change affects no existing system.
 
-- Architecture: for a trivial change.
+- Architecture does not apply to trivial changes.
 
-- Interfaces & Boundaries: when there are no relevant interface or boundary changes.
+- Interfaces & Boundaries does not apply if the change affects no relevant interface or boundary.
 
-- General Flow: for a trivial or no-flow change.
+- General Flow does not apply to trivial changes or changes with no flow.
 
-- Threat Model: no trust boundary crossed.
+- Threat Model does not apply if the change crosses no trust boundary.
 
-- Task Breakdown: when every task is independent, or there's only one task, write `N/A - no task dependencies` in place of the dependency DAG.
+- In Task Breakdown, replace the dependency DAG with `N/A - no task dependencies` when all tasks are independent or there is only one task.
 
 - PR Breakdown defaults to one PR per plan. In that case write only `Single PR.` because parsers match it exactly.
 
-- PR Breakdown DAG: for a multi-PR plan where every PR is independent, write `N/A - no PR dependencies`.
+- In a multi-PR plan with independent PRs, replace the PR Breakdown DAG with `N/A - no PR dependencies`.
 
 ## Reading order and prose
 
@@ -106,15 +108,15 @@ State the facts first, then explain the solution they support.
 
 - Leave exhaustive detail to the appendix tasks.
 
-- Keep every paragraph to 5 lines or fewer. Write a list of three or more items as bullets, and same-shape items as a table.
+- Limit each paragraph to five lines. Use bullets for lists of three or more items and tables for items with the same structure.
 
 When readers know the facts first, they can check each design choice against the constraints that justify it.
 
 ## Criterion proofs and production checks
 
-Use the template's criterion trees for tests and proof, and its Executive Summary line for the post-deploy decision. Omit the standalone Test Design, Verification and Verification per TAC sections.
+Use the template's criterion blocks for tests and proof. Record the post-deploy decision in the Executive Summary. Omit the standalone Test Design, Verification and Verification per TAC sections.
 
-Use [testable-acceptance-criteria](../../testable-acceptance-criteria/SKILL.md) for criterion groups, titles, scenarios and proof entries. Keep copied UTACs in their original groups with their titles and scenarios verbatim.
+Follow [testable-acceptance-criteria](../../testable-acceptance-criteria/SKILL.md) for groups, titles, scenarios and proof entries. Keep copied UTACs in their original groups. Copy titles and scenarios verbatim.
 
 Give each criterion an `Automated tests` block between `Scenario in Gherkin` and `Proofs`. For review-only criteria, explain why no automated test applies and put the review check in `Proofs`.
 
@@ -122,28 +124,30 @@ Record the checks agreed in the `to-plan` interview so reviewers can spot missin
 
 ## Glossary
 
-- Write the Glossary immediately after the Executive Summary. Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify terms first, select up to eight essential terms and link to an optional Extended Glossary in the Appendix.
-  - Why: a reader unfamiliar with the project needs the terms to understand the diagrams, design decisions and acceptance criteria.
+- Write the Glossary immediately after the Executive Summary. Follow [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify terms first, select up to eight essential terms and link to an optional Extended Glossary in the Appendix.
+  - Readers unfamiliar with the project need these terms to interpret the diagrams, design decisions and acceptance criteria.
 
 ## Diagram conventions
 
 Follow `mermaid-diagrams`. Start AS-IS, Architecture and General Flow with one main Mermaid diagram each. Place the optional Interfaces & Boundaries diagram first if used.
+
 Write only `N/A - <reason>` in any section that does not apply.
 
-- **AS-IS**: map the affected systems, existing interfaces and dependencies.
+- **AS-IS** maps affected systems, existing interfaces and dependencies.
 
-- **Architecture**: simple flowchart or C4L1 diagram showing proposed pieces and their relationships.
+- **Architecture** uses a simple flowchart or C4L1 diagram to show proposed components and their relationships.
 
-- **Interfaces & Boundaries**: show the chosen contracts, types, state owners and trust boundaries, using a diagram only if it clarifies the relationships.
+- **Interfaces & Boundaries** shows the chosen contracts, types, state owners and trust boundaries. Use a diagram only if it clarifies the relationships.
 
-- **General Flow**: sequence diagram or flowchart showing execution start, data carried, module order and branches. Keep it legible without codebase knowledge, with no code.
+- **General Flow** uses a sequence diagram or flowchart to show where execution starts, what data moves, module order and branches. Readers should need no codebase knowledge. Omit code.
 
 In all four sections, use prose for context the diagram cannot convey clearly, including evidence, exceptions and non-obvious limits or consequences. Link consequential choices to their Technical Decisions entries.
 
 Follow the explanatory section limits in `doc-sections-standards`. Count each section separately, with a maximum of 256 rendered words across all formats, including lists, nested lists, tables and code blocks.
+
 Count Mermaid content in AS-IS. Exclude it only in TO-BE.
 
-Move implementation details beyond these limits to the relevant appendix tasks so readers can assess the design without reading the implementation instructions.
+Move implementation details that exceed these limits to the relevant appendix tasks. Readers can then assess the design without reading implementation instructions.
 
 Omit prose recaps and numbered walkthroughs of information already clear in the diagram. If there is no additional context, the diagram alone is enough.
 
@@ -152,16 +156,18 @@ Keep diagrams legible by leaving explanatory prose outside them.
 ## Design comparison
 
 During the interview before approval, compare at least two viable options for each consequential design choice, including the chosen option.
+
 If only one is feasible, record why. Sketch concrete module boundaries, proposed types and interface signatures.
 
 Check that each piece of state has one owner and each operation has one implementation path. Trace an operation through the modules. Compare what each caller needs to know.
 
 Compare trade-offs and recommend an option. Check whether repeated workarounds indicate a misplaced boundary.
+
 Record only options actually considered in the collapsed Technical Decisions appendix. Link the selected design to its decision and mark unresolved decisions as open.
 
 For each alternative, trace every raw input to its adapter, validation, type narrowing, error mapping and typed domain interface.
 
-Keep framework types outside domain logic. Validate fresh boundary crossings and avoid duplicate guards within trusted domain logic. Ask which crossing each guard protects.
+Keep framework types outside domain logic. Validate data whenever it crosses a new boundary. Avoid duplicate guards within trusted domain logic. Ask which crossing each guard protects.
 
 Keep I/O adapters thin and business rules pure. Ask whether each rule could run without I/O. This exposes designs where callers must repeat validation or understand transport details.
 
@@ -170,6 +176,7 @@ Adapted from [architect](https://github.com/cursor/plugins/blob/main/pstack/skil
 ## Threat Model
 
 Place this section between Files to Create or Modify and Technical Decisions in the appendix. Leave the heading visible.
+
 Collapse the checklist under a `Security checklist` summary for the executing agent.
 
 Use the template's five checkboxes. Mark trust boundaries as dashed subgraphs in the Architecture diagram.
@@ -182,13 +189,15 @@ subgraph trust_db["trust: service account"]
 Tick every applicable box and append its mitigation on the same line. Put unmitigated threats in Open Questions, never in checklist bullets. They block approval.
 
 Use the security terms from `security-review`. Untrusted input covers injection, XSS/output-encoding gaps and unsafe deserialization. Permissions cover authentication and authorization.
+
 Personal data covers the data-handling aspects of secret and credential exposure. A secret/credential covers exposure of those values.
+
 Code, shell or SQL built from input covers SSRF/RCE, unsafe eval or dynamic execution.
 
 A second taxonomy could diverge from the terms reviewers use.
 ## Reliability checklist
 
-When the change touches a retry, migration, queue, timeout, idempotency or persisted-schema area, use `correctness-review` to select the applicable reliability checks for the plan. Cite each matched check.
+When a change affects retries, migrations, queues, timeouts, idempotency or persisted schemas, use `correctness-review` to select the plan's reliability checks. Cite each applicable check.
 
 ## Boundaries
 
