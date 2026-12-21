@@ -12,6 +12,8 @@ instructions-budget: 7
 
 For manual checks in a checkout, use the [manual proof template](assets/manual-proof-template.md). The [catalog](references/catalog.md) shows examples and explains what falls short.
 
+The [evidence collector](scripts/get-manual-evidence.py) lists manual evidence in a checkout. Its [tests](scripts/tests/) show which files qualify.
+
 ## What counts as evidence
 
 Evidence is a record another person can inspect. A proof connects that record to a claim by showing the starting conditions, action, expected result and observed result.

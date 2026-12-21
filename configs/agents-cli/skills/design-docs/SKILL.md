@@ -167,15 +167,15 @@ Copy the matching `assets/` template and read its `references/` example. Follow 
 
 The examples passed diagram validation with `mermaid-diagrams`. Load it before pasting your own diagrams.
 
-- Start an HLD with the TODOs and authoring notes in `assets/template-hld.md`.
-  - See `references/example-good-hld.md` for MoSCoW scope, numbered premises, decisions and risks, sequence and state diagrams, and an appendix.
+- Start an HLD with the TODOs and authoring notes in [HLD template](assets/template-hld.md).
+  - See [HLD example](references/example-good-hld.md) for MoSCoW scope, numbered premises, decisions and risks, sequence and state diagrams, and an appendix.
 
-- Start an ADR with the TODOs in `assets/template-adr.md`. See `references/example-good-adr.md` for a decision, alternatives with +/-/~ trade-offs and consequences.
+- Start an ADR with the TODOs in [ADR template](assets/template-adr.md). See [ADR example](references/example-good-adr.md) for a decision, alternatives with +/-/~ trade-offs and consequences.
   - State each fact once. Decision states the choice, Rationale explains why the costs are acceptable and Consequences lists the costs.
 
   - Say whether each alternative breaks existing behavior or adds to it. Identify discarded alternatives and explain why you rejected them.
 
-- Use `assets/template-experiment-report.md` to report an eval, A/B comparison, spike or benchmark.
+- Use [experiment report template](assets/template-experiment-report.md) to report an eval, A/B comparison, spike or benchmark.
 
   - [Instruction] **CRITICAL: Never fabricate an experiment report's data or results.**
     - [Why] Invented evidence can make an untested decision look justified.
@@ -189,8 +189,8 @@ The examples passed diagram validation with `mermaid-diagrams`. Load it before p
   - [Instruction] If the required evidence cannot be obtained, withhold the experiment report and tell the requester what blocked measurement.
     - [Why] The requester needs to know why the evidence is missing to resolve the problem.
 
-- Start an LLD with `assets/template-lld.md`. Describe one component's code design, data model, contracts, de/para mappings, error handling, concurrency and observability in enough detail to implement it.
-  - See `references/example-good-lld.md` for numbered premises, decisions, risks and open questions with `PR-`/`D-`/`R-`/`OQ-` tokens.
+- Start an LLD with [LLD template](assets/template-lld.md). Describe one component's code design, data model, contracts, de/para mappings, error handling, concurrency and observability in enough detail to implement it.
+  - See [LLD example](references/example-good-lld.md) for numbered premises, decisions, risks and open questions with `PR-`/`D-`/`R-`/`OQ-` tokens.
     It focuses on de/para mappings, shows the call sequence in a diagram and includes source and destination schemas in the appendix.
 
   - The template's opening comment explains which details belong in the HLD and which belong in the LLD.
@@ -200,7 +200,7 @@ The examples passed diagram validation with `mermaid-diagrams`. Load it before p
 - Write the plan following the rules in [plan-standards](../plan-standards/SKILL.md).
   - Never infer either template from the guidelines above. They explain where information belongs but omit the required document structure.
 
-- Render request, response and event payloads as annotated JSONC. Copy `references/example-good-schema.jsonc`.
+- Render request, response and event payloads as annotated JSONC. Copy [schema example](references/example-good-schema.jsonc).
   - Use real values. Give each field its type, required status, constraints and an optional description.
   - See [`references/schema-jsonc-rules.md`](./references/schema-jsonc-rules.md) for line-length, description, and enum formatting rules.
 

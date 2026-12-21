@@ -16,6 +16,8 @@ The caller handles any required preparation.
 
 ## 1. Prepare the review context
 
+The [preparation script](scripts/prepare-review-context.py) writes the comparison files. See the [tests](scripts/tests/) for supported inputs.
+
 Have the caller identify the repository, merge base, comparison start and reviewed commit.
 
 Start a full review at the merge base and an incremental review at the previously reviewed commit. Reuse the caller's fixed intent and risk inputs.

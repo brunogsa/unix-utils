@@ -2,7 +2,7 @@
 
 ## Codex session audit
 
-Run the following from the directory that should receive the report. Omit `"<sid>"` to use the current Codex thread ID.
+Run the [Codex audit](../scripts/audit-codex-session.py) from the directory that should receive the report. Omit `"<sid>"` to use the current Codex thread ID.
 
 ```bash
 python3 ~/unix-utils/configs/agents-cli/skills/audit-session/scripts/audit-codex-session.py "<sid>"

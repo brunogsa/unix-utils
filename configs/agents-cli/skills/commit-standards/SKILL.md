@@ -11,7 +11,7 @@ These rules apply to every Git commit. Each instruction includes its rationale. 
 
 Open [`references/guarded-git-forms.md`](references/guarded-git-forms.md) before the first guarded command other than `commit` in a task and whenever the guard blocks a command.
 
-It lists the allowed forms and alternatives for blocked commands.
+For a blocked command, look up its [allowed alternatives](references/guard-rejections.md).
 
 See [commit message arguments](references/guarded-git-forms.md#commit-message-arguments) when the message contains shell metacharacters or you are considering a message file.
 

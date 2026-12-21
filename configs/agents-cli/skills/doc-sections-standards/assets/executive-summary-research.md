@@ -2,7 +2,7 @@
 
 ## Executive summary
 
-This record lists the outside sources behind the executive-summary rules in doc-sections-standards, so a later reader can check each rule against what its source says. The skill does not link here. In December 2026 we searched the web for university writing-center guidance and the BLUF (Bottom Line Up Front) style, then read each page listed under Sources.
+This record lists the outside sources behind the executive-summary rules in doc-sections-standards, so a later reader can check each rule against what its source says. In December 2026 we searched the web for university writing-center guidance and the BLUF (Bottom Line Up Front) style, then read each page listed under Sources.
 
 Every adopted rule but one has a source that states it, quoted in its bullet below. No source says outright that the summary adds no new information. Colorado State's call for "the same information and terms/concepts" as the report comes closest.
 

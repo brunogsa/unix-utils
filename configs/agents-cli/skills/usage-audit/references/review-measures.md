@@ -1,6 +1,18 @@
 
 ## Review-skill measures report
 
+For missing runs, check [transcript extraction](../scripts/review_transcript_runs.py), [run durations](../scripts/review_runs.py), [grouping](../scripts/group_runs.py) and [PR links](../scripts/review_run_links.py).
+
+For differences across PRs, trace the [GitHub reader](../scripts/github_reader.py), [round counts](../scripts/review_rounds.py), [PR measures](../scripts/pr_catch_measures.py) and [backfill baseline](../scripts/review_baseline.py).
+
+For unexpected counts, compare [human comments](../scripts/review_comment_catches.py), [session findings](../scripts/review_session_catches.py), [invalid suggestions](../scripts/review_store_invalid.py) and [verdict counts](../scripts/review_verdict_counts.py).
+
+For stage decisions, see [additional findings per run](../scripts/review_run_yield.py) and [the rule for keeping a stage](../scripts/review_stage_keep_rule.py).
+
+For display issues, compare the [stored measures](../scripts/review_measures_stores.py) with the [rendered report](../scripts/review_measures_report.py).
+
+The [capture script](../scripts/capture-review-measures.py) collects review measurements. To rebuild older results, see the [backfill script](../scripts/backfill-review-measures.py). The [comment classifier](../scripts/comment_classifier.py) evaluates merged PR discussions.
+
 Run this report separately from audit Steps 0-7. It counts issues that review skills missed (escapes).
 
 ```bash

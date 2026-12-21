@@ -9,7 +9,13 @@ instructions-budget: 1
 
 Accept the objective, feature slug and optional spec.
 
-Return the [plan template](assets/plan-template.md), [writing rules and limits](references/plan-writing.md), [task and PR breakdown format](references/plan-tasks-and-appendix.md), and [task details and decisions](references/plan-task-details-and-decisions.md).
+For a full draft, use the [plan template](assets/plan-template.md) and all three guides. For focused work, follow the guides for the sections you touch.
+
+- Use [writing rules and limits](references/plan-writing.md) for the plan body, diagrams and overall structure.
+
+- Use the [task and PR breakdown format](references/plan-tasks-and-appendix.md) for criterion tests, tasks and PRs.
+
+- Consult [task details and decisions](references/plan-task-details-and-decisions.md) for task fields, test exceptions and decision logs.
 
 When the caller asks for a Clarify task, return the full heading, body, task details and links to the tasks that depend on the answer.
 

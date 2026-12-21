@@ -607,7 +607,7 @@ O Tradutor chama o ERP 1.0 diretamente via HTTP síncrono; a Fundação emite o 
 
 A garantia de anti-OLD sob concorrência (nunca gravar uma versão anterior depois de uma posterior, processando 1 evento por chave por vez) tem ADR própria.
 
-Ver: [Controle de concorrência e anti-OLD no Sync de Acordos PIC 1.9](../adrs/7%20-%20Controle%20de%20concorr%C3%AAncia%20e%20anti-OLD%20no%20Sync%20de%20Acordos%20PIC%201.9.md).
+Ver: [Controle de concorrência e anti-OLD no Sync de Acordos PIC 1.9](example-good-adr.md).
 
 **Decisão**: lease-lock no DynamoDB (chave `customerDocNumber#agreementId#brandSlug`) + re-check do anti-OLD dentro do lock antes do PUT ao ERP; lease via atributo de timestamp expirável.
 

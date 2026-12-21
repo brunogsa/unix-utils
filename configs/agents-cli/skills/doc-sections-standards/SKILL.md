@@ -15,6 +15,8 @@ For section limits and glossary placement, follow [spec-standards](../spec-stand
 
 For the executive summary, [Garner](https://www.abajournal.com/columns/article/should-the-bottom-line-be-up-front-only-with-context-says-bryan-garner) explains why readers need context before a decision.
 
+For the sources behind these choices, see the [executive summary research](assets/executive-summary-research.md).
+
 [Northwestern](https://www.nuwrite.northwestern.edu/communities/design/docs/report-writing-in-design/Executive%20Summary_KC.doc) explains why the summary must stand alone.
 
 [Colorado State](https://writing.colostate.edu/guides/pdfs/guide76.pdf) recommends drafting it last.

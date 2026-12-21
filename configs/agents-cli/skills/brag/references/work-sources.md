@@ -62,7 +62,7 @@ Use ToolSearch `select:mcp__claude_ai_Slack__slack_search_public_and_private,mcp
 
 ## Issue tracker
 
-If you are checking the issue tracker, read `work-tracker.md`.
+If you are checking the issue tracker, read [the tracker instructions](work-tracker.md).
 
 ## GitHub
 

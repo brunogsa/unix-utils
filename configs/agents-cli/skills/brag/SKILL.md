@@ -96,6 +96,8 @@ Use the calendar export for the weekly BRAG review, typically on Friday.
 
 ### Step 1 - Parse & deduplicate
 
+Use the [Google Calendar parser](scripts/parse_gcal_mcp.py) for connector results and the [iCalendar parser](scripts/parse_ics.py) for exports. For maintenance, see the [helper modules](scripts/), [type checker settings](scripts/pyrightconfig.json) and [tests](scripts/tests/).
+
 Try the Google Calendar connector (MCP) first. If it fails or is unavailable, use the iCalendar export (ICS).
 
 **Path A - Google Calendar MCP (preferred):**
@@ -135,7 +137,7 @@ Assign one each to **Slack**, the **issue tracker** (Linear, or Jira if Linear i
 
 - Reading all pages can take minutes. The user can check each day's events while the agents work.
 
-Pass each agent the inclusive date range (`YYYY-MM-DD`), any source limits from the request and the main scratchpad path. Tell it to follow `references/work-sources.md`.
+Pass each agent the inclusive date range (`YYYY-MM-DD`), any source limits from the request and the main scratchpad path. Tell it to follow [the source-specific instructions](references/work-sources.md).
 
 Each subagent checks its tools and writes possible accomplishments (leads), dates and links to `<scratchpad>/brag-sources/<source>.md`. If it cannot access its source, it reports why.
 

@@ -6,6 +6,8 @@ user-invocable: true
 
 # Audit Session
 
+For discrepancies, check [transcript selection](scripts/session_transcripts.py), [usage calculations](scripts/usage_report_core.py), [timing helpers](scripts/) and [tests](scripts/tests/).
+
 ## Usage
 
 ```

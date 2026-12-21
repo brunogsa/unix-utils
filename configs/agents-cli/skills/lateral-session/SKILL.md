@@ -83,6 +83,8 @@ A refused or failed launch leaves the tasks only in the file. Tell the user, and
 
 ## Launch
 
+The [session launcher](scripts/lateral-session.py) starts the selected client. See [launcher tests](scripts/tests/) for supported arguments.
+
 ```
 ~/.claude/skills/lateral-session/scripts/lateral-session.py [--tool claude|codex] <repo-dir> <prompt-file>
 ```

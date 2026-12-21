@@ -11,7 +11,7 @@ Use the feature brief as input and return the template and writing rules. The wr
 
 Follow [design-docs](../design-docs/SKILL.md) for where to keep the spec, which language and filename to use, and how to organize the appendix.
 
-See [doc-standards](../doc-standards/SKILL.md) for page limits.
+See [doc-standards](../doc-standards/SKILL.md) for page limits and [doc-sections-standards](../doc-sections-standards/SKILL.md) for glossary terms.
 
 Use the [spec template](assets/spec-template.md). Keep the template instructions and this guidance out of the finished spec.
 
@@ -29,7 +29,7 @@ Put each `<details>` block inside its Appendix section, below the `## ` heading.
 
 ### Size limits
 
-For everything above `# Appendix`, use [design-docs](../design-docs/SKILL.md) as a flexible size guide.
+For everything above `# Appendix`, use `design-docs` as a flexible size guide.
 
 Do not repeat details in the Appendix. For example, record each rejected alternative only in the Functional Decisions log.
 
@@ -67,7 +67,7 @@ Keep every heading. When a section does not apply, write `N/A - <reason>` in its
 
 ### Glossary
 
-- Place the Glossary immediately after the Executive Summary. Follow [doc-sections-standards](../doc-sections-standards/SKILL.md) to simplify terms first, select up to eight essential terms and link to an optional Extended Glossary in the Appendix.
+- Place the Glossary immediately after the Executive Summary. Follow `doc-sections-standards` to simplify terms first, select up to eight essential terms and link to an optional Extended Glossary in the Appendix.
   - Readers new to the project need these terms to understand the diagrams and acceptance criteria.
 
 ### Background and context

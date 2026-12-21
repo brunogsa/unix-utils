@@ -6,7 +6,7 @@ words-budget: 2048
 ---
 # Plan criterion tests and appendix sections
 
-Read this reference with `plan-writing.md` when writing criterion tests, Task Breakdown, PR Breakdown or decision logs.
+For a full plan, follow the [plan writing rules](plan-writing.md). For focused edits, check the [task size limit](plan-writing.md#size-guideline) and [single-PR wording](plan-writing.md#na-escapes) when they apply.
 
 ## Criterion tests
 

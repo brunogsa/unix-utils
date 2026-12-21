@@ -13,6 +13,8 @@ For a full ADR, HLD, LLD, spec, plan or JSONC payload schema, use [design-docs](
 
 Use [doc-sections-standards](../doc-sections-standards/SKILL.md) for the executive summary, glossary and appendix.
 
+For long paragraphs and bullets, see [density limits and rewrite examples](references/density-rules.md).
+
 - [Instruction] Before handing over a document, edit the prose with [unslop](../unslop/SKILL.md), then run [check-doc-format](../check-doc-format/SKILL.md) on the final text.
   - [Why] Even a small rewrite can change line lengths, links or list formatting.
 

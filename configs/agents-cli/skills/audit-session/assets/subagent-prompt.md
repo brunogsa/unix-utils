@@ -2,6 +2,8 @@
 
 Read the entire procedure first. The only input is the session ID (`sid`). Read everything else from disk.
 
+The [timeline extractor](../scripts/extract-session-timeline.py) supplies the session history. The [renderer](../scripts/render-session-audit.py) fills the [report template](audit-template.html).
+
 ## Working directory (D15)
 
 Rebuild `/tmp/audit-session-<sid>/` from scratch at the start of every run.

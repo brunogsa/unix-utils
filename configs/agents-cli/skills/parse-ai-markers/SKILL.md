@@ -6,6 +6,8 @@ user-invocable: false
 
 # Parse AI markers
 
+The [marker parser](scripts/parse_markers.py) reads the JSON request below. For maintenance, see the [finding tags](scripts/finding_tags.py) and [tests](scripts/tests/).
+
 Accept the source type and the text the human wrote. For an edited GitHub comment, also require the original staged body for that exact comment ID.
 
 Return one entry per marker with its kind, exact text, message and source line. Preserve the caller's record of each marker's origin. Generated triage marks still count as AI-authored.

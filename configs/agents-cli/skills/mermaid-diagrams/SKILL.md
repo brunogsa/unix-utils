@@ -190,6 +190,8 @@ Reviewers should check who performs each write and compare the arrows with relat
 
 ## Readability Rules
 
+The [complexity check](scripts/check-mermaid-complexity.py) measures diagram size. For maintenance, see the [helper modules](scripts/) and [tests](scripts/tests/).
+
 - Answer one question per diagram.
 - Aim for 5-10 nodes. Above 15, consider the [overview-first split](#split-diagrams-with-the-overview-first).
 - Label edges when the relationship isn't obvious from node names alone.

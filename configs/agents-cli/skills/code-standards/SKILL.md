@@ -10,6 +10,8 @@ instructions-budget: 54
 
 See [worked examples](references/more-examples.md) for array operations, components, names and domain rules.
 
+The [scan configuration](sgconfig.yml) loads rules for [unnecessary async functions](rules/async.yml) and [named inputs](rules/named-inputs.yml). See the [rule tests](scripts/tests/) for cases that should trigger each warning.
+
 For comments and docstrings, see [code-comment-standards](../code-comment-standards/SKILL.md). For logs, tracing and progress on jobs over one minute, see [logging-standards](../logging-standards/SKILL.md).
 
 Use [design-checks](../design-checks/SKILL.md) before choosing a design, even when the change needs no interview.

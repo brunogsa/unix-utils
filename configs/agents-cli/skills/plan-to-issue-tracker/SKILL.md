@@ -119,7 +119,41 @@ Each group accepts one value. Other PRs can proceed while the user resolves an a
 
 ### 5. Write one issue per PR
 
-Before the first write, read [`references/issue-write-rules.md`](references/issue-write-rules.md) for the issue format, how to match existing issues on repeat runs, and which statuses allow updates.
+#### Match each issue before writing
+
+Translate titles into PT-BR before lookup. Use the same title for creation. Check each PR in this order.
+
+- **The PR has an `**Issue**:` field, or a legacy `**Linear**:` field until 2027-03-19.** Read that issue by the URL and treat it as the match. Never create a second one.
+
+- **The field is absent.** Search by title within the chosen container, through issue-tracker's List or search issues, before creating anything.
+
+- **The search finds one issue.** Treat it as the match and write its URL into the field.
+
+- **The search finds none.** Create the issue.
+
+- **The search finds several.** List each issue with its status and ask the user which one belongs to this PR.
+
+- **Several matches under `--auto`.** Report the candidates and write nothing for that PR. Choosing the wrong match would overwrite another issue.
+
+A clarify issue matches in the same order, using the task's own `**Issue**:` field first, then a title search.
+
+A tracker title can change. The URL in the plan still identifies the issue.
+
+#### Check whether you can update the match
+
+Check the matched issue's status before making any changes.
+
+- **Backlog, Todo, or another status before work starts.** Update it from the plan, or skip it when the plan's content already matches.
+
+- **In Progress, In Review, Done, or a tracker's equivalent such as a closed GitHub issue.** Never assume and never overwrite.
+
+- **Handing it back.** Flag the issue to the user with its URL and status, and write nothing to it.
+
+Updating an issue from the plan can erase work that someone added in the tracker.
+
+If you do not recognize the status, treat the issue as work in progress. Give the user its URL and status and leave it unchanged.
+
+#### Issue titles and bodies
 
 Work through PRs in plan order. Use issue-tracker's Create issue or Update fields so each PR has exactly one issue.
 
@@ -139,11 +173,13 @@ Use the following rules for each clarify issue.
 
 Set the container, the team where the tracker has teams, the labels from step 4, and the milestone where the PR is a feature.
 
-Use the PR's tasks in the user's format for the body. Never substitute Acme's suggested body.
+Use the PR title from the plan. Copy the full plan entry for each task listed under `**Tasks**:`, preserving its structure. Never substitute Acme's suggested body.
+
+Keep the decision log, dependency graph and appendix out of the issue body.
 
 Write every issue in PT-BR. For a plan entry in another language, finalize the translated title and body before export.
 
-Use the same translated title for lookup and creation. Preserve tags, identifiers and task structure.
+Preserve tags, identifiers and task structure.
 
 After creating each issue, write its URL in backticks in the PR's `**Issue**:` field in the plan.
 
@@ -154,6 +190,8 @@ Without backticks, the parser stops at the first period and reads `https://linea
 After writing the first issue, set the plan's document-level line to `Issues: <tracker> \`<container URL>\``, replacing a legacy `Linear:` line.
 
 Leave `Issues:` untouched if the run writes no issues.
+
+#### Dependencies and decisions
 
 Once all issues exist, use issue-tracker's Link blocked-by to copy each PR's `Depends on` relations to its issue. Add links only to issues you may update.
 

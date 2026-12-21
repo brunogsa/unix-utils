@@ -10,6 +10,8 @@ Wait for the user during file review. Keep working while they watch streaming ou
 
 ## How to invoke
 
+The [pane launcher](scripts/open-in-tmux.py) handles commands. Use the [diff viewer](scripts/diffview-in-tmux.py) for Git comparisons. See the [tests](scripts/tests/) for examples.
+
 ```
 ~/.claude/skills/open-in-tmux/scripts/open-in-tmux.py <mode> <command>
 ```

@@ -9,6 +9,8 @@ instructions-budget: 12
 
 See [skill-standards](../skill-standards/SKILL.md) for ownership and placement of scripts in the agent tools. For a skill’s scripts, put tests in `scripts/tests/`.
 
+Check names against the [naming lexicon](scripts/naming-rule-lexicon.json). For migration decisions, use the [conversion classifier](scripts/classify-conversion.py) and its [test cases](scripts/tests/).
+
 ## Scripts
 
 ### Help and exit codes

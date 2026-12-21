@@ -127,7 +127,7 @@ A key alone cannot identify the platform. `ACME-3160` (Jira) and `ABC-399` (Line
 - A key whose team prefix was already resolved earlier in the session → that platform.
 - Otherwise, ask the user which platform.
 
-Read only the reference for the chosen platform, `references/jira.md` or `references/linear.md`.
+Read only the reference for the chosen platform, [Jira](references/jira.md) or [Linear](references/linear.md).
 The reference maps rubric levels to platform values. The [issue-tracker skill](../issue-tracker/SKILL.md) makes the calls.
 
 ## Workflow

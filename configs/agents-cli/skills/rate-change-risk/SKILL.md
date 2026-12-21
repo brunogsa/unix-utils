@@ -38,6 +38,8 @@ Here the tier determines how much the developer reads and whether the change req
 
 ## Scoring failure scenarios
 
+The [rating tool](scripts/risk-tier-file.py) scores scenarios and checks saved ratings. Its [tests](scripts/tests/) cover both operations.
+
 Rate the full PR diff against its base. A docs-only change that affects neither runtime nor harness behavior is Low.
 
 For other changes, describe each failure scenario and score its likelihood and consequences.

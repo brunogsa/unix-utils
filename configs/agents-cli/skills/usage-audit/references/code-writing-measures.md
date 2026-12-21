@@ -1,6 +1,8 @@
 
 ## Code-writing skills report
 
+Use the [code-writing reporter](../scripts/code-writing-report.py) to generate this report.
+
 Run this report on code-writing skills separately from audit Steps 0-7.
 
 ```bash

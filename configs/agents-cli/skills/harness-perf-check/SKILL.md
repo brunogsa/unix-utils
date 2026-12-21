@@ -149,7 +149,7 @@ Rewrite the definition as a directive or leave it as a fact without a marker. Ex
 
 ## How to Run
 
-Run the script included with this skill.
+Run the [audit script](scripts/check.py). For maintenance, see the [helper modules](scripts/) and [tests](scripts/tests/).
 
 ```bash
 scripts/check.py           # user mode

@@ -5,13 +5,19 @@ description: Audit Claude Code and Codex CLI cost and usage from local transcrip
 
 # Usage Audit
 
-Track how long the agent works on its own per user message. Also track daily spending, user messages and interruptions. See `usage-history/README.md` for definitions.
+Track how long the agent works on its own per user message. Also track daily spending, user messages and interruptions. See [the history guide](usage-history/README.md) for definitions.
+
+The [history directory](usage-history/) holds snapshots, counts and experiment decisions. For the scripts, see the [helper modules](scripts/), [type checker settings](scripts/pyrightconfig.json) and [tests](scripts/tests/).
+
+For discrepancies, trace [transcript scanning](scripts/usage_report_scan.py), [Codex totals](scripts/usage_report_codex.py) and [pricing](scripts/usage_report_core.py).
 
 ## Single-session cost report
 
-Run `scripts/claude-usage-report.py --session <sid> --json` for one Claude session's cost. Return the JSON the script produces from the transcript.
+Run the [usage reporter](scripts/claude-usage-report.py) with `scripts/claude-usage-report.py --session <sid> --json` for one Claude session's cost. Return the JSON the script produces from the transcript.
 
 ## Usage audit run order
+
+The [configuration ledger](scripts/config-change-ledger.py) tracks harness changes. The [delivery ledger](scripts/delivered-work-ledger.py) tracks work that shipped. The [viewer builder](scripts/build-usage-viewer.py) combines the data with the [viewer template](assets/viewer-template.html).
 
 - Run Steps 0-7 in order, even when a step seems empty. Tell the user you ignored any arguments. Step 1 determines the date range from committed snapshots.
 
@@ -215,8 +221,9 @@ Apply these rules to every figure you quote in Steps 2, 5 and 6.
 
   - Subscription coverage and corporate rates change absolute costs while preserving proportions.
 
-For a report on review skills, read `references/review-measures.md`.
-For a code-writing report, read `references/code-writing-measures.md`.
+For a report on review skills, read [review measures](references/review-measures.md).
+
+For a code-writing report, read [code-writing measures](references/code-writing-measures.md).
 
 ## Context: the history and the repertoire
 

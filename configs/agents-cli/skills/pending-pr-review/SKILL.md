@@ -27,6 +27,8 @@ All operations leave the review pending. None submits it.
 
 ## Request fields for the script
 
+The [pending review client](scripts/pending_review.py) handles reads, revisions and removals. Its [tests](scripts/tests/) cover the request and response checks.
+
 - `operation` is `read`, `revise` or `remove`, and `review_id` names the pending review.
 
 - `reviewed_sha` defaults to the snapshot's head SHA. If the PR head moved, keep `reviewed_sha` and pass the live `current_head_sha` from a verified read for writes.

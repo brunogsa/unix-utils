@@ -54,6 +54,8 @@ The images survive conversion because `.docx` stores them as separate media file
 
 ## Workflow
 
+The [document builder](scripts/render_and_build.py) creates the local file. The [Drive client](scripts/gdoc_upload.py) handles requested uploads and exports.
+
 ### 1. Build the `.docx` (no auth needed - do this first)
 
 ```bash
@@ -71,19 +73,19 @@ It prints `image refs: N; embedded media in docx: M`. If the counts differ, the 
 
 The command applies the bundled reference document and two Python filters for consistent formatting.
 
-- Pandoc uses `assets/reference.docx` as its reference document. It comes from a Google Doc in the house style.
+- Pandoc uses [the house style](assets/reference.docx) as its reference document. It comes from a Google Doc in the house style.
   - The body uses Poppins Light with 1.12 line spacing. Side margins are 0.5 inches. Top and bottom margins are 0.75 inches.
 
   - Each paragraph or list has 6 points of space after it. There are no gaps within a list.
 
-- `scripts/tablebullets.py` converts tables to bullets and rejects merged cells.
+- [The table filter](scripts/tablebullets.py) converts tables to bullets and rejects merged cells.
   - The first cell of each row becomes a top-level bullet. Each remaining nonempty cell becomes a sub-bullet in the form `<header>: <value>`.
 
   - A table caption becomes a paragraph before the list.
 
   - Lists make rows easier to scan and edit when the page is too narrow for the table.
 
-- `scripts/listend.py` tags the last paragraph of each top-level list item as "List End", including nested bullets.
+- [The list filter](scripts/listend.py) tags the last paragraph of each top-level list item as "List End", including nested bullets.
   - This adds space between items without adding gaps inside them.
 
 Table conversion runs first so the list filter can tag items created from tables.
@@ -91,7 +93,7 @@ Table conversion runs first so the list filter can tag items created from tables
 - Use `--reference-doc PATH` to replace the default reference document and `--lua-filter PATH` to replace the default filters. You can repeat the filter option.
   - If a path does not point to a file, the script exits with `house-style file not found: ...`.
 
-- **To regenerate the reference document**, run `pandoc -o default-ref.docx --print-default-data-file reference.docx`, then `python3 <skill>/scripts/mkref.py default-ref.docx out.docx [body]`. Give the body font size in half-points.
+- **To regenerate the [reference document](scripts/mkref.py)**, run `pandoc -o default-ref.docx --print-default-data-file reference.docx`, then `python3 <skill>/scripts/mkref.py default-ref.docx out.docx [body]`. Give the body font size in half-points.
 
 ### 2. Use the requested delivery method or ask when it remains open
 
@@ -147,6 +149,10 @@ grep -o '<table' <scratchpad>/final.html | wc -l          # expected 0: every ta
 Delete any scratch docs you created during verification so the user's Drive stays clean.
 
 `gdoc_upload.py delete` moves a document to the Drive trash. If you use the wrong ID, you can restore the document for 30 days.
+
+## Maintenance
+
+For changes to the conversion process, check the tests for the [builder](scripts/test_render_and_build.py), [Pandoc filters](scripts/test_pandoc_filters.py), [style generator](scripts/test_mkref.py) and [Drive client](scripts/test_gdoc_upload.py).
 
 ## Gotchas worth remembering
 
