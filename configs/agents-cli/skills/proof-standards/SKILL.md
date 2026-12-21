@@ -123,6 +123,7 @@ For infrastructure only, `terraform plan` against the real account can support 6
 - [Instruction] Check each proof against all six questions below.
   - [Why] A missing check can hide a failure, an unexpected write or interference with another session.
 
+
 | Check | What a reviewer verifies |
 |---|---|
 | User path | Did the check use the actual interface a user calls, without internal setters or test-only endpoints? |
