@@ -34,7 +34,7 @@ Open `references/more-examples.md` when you need a worked example to understand 
   - [Why] Readers can scan a list faster than a long paragraph.
 
 - [Instruction] Restructure a function if it needs a long or complex comment to explain it.
-  - [Example] Clearer name, narrower params, or a pure return over a mutated accumulator.
+  - [Example] Rename the function, narrow its parameters or return a new result without changing the previous one.
   - [Why] Restructuring makes the function understandable even if readers skip the comment.
 
 ### Extraction: helpers, components, wrappers
@@ -62,8 +62,8 @@ Open `references/more-examples.md` when you need a worked example to understand 
 
 ### Name by purpose, clearly
 
-- [Instruction] **CRITICAL: Name functions and variables by what the caller gets, in words a reader new to the change already knows, not how it works.**
-  - [Why] A refactor can preserve the contract but make a name based on implementation details misleading.
+- [Instruction] **CRITICAL: Name functions and variables for what the caller gets. Avoid implementation details. Use words a reader new to the change already knows.**
+  - [Why] How a function works can change even when it returns the same result.
 
 - [Instruction] Name the operation precisely. Avoid vague or overloaded verbs such as `resolve`, `handle`, `process` and `manage`.
   - [Why] If a verb names several operations, readers must open the function to find out which one it performs.
@@ -93,7 +93,7 @@ Open `references/more-examples.md` when you need a worked example to understand 
 - [Instruction] Prefix booleans with `is`/`has`/`should`/`can`.
   - [Why] An affirmative prefix tells readers the value is boolean and what `true` means.
 
-- [Instruction] **CRITICAL: When a condition spans 3+ clauses or negates a quantifier over a collection, extract it into a named boolean used at the if site.**
+- [Instruction] **CRITICAL: Use a named boolean in the if statement for conditions with 3+ clauses or a negated collection test such as "not all" or "not any".**
   - [Why] A name explains what the condition means without making readers unpack each clause or negation.
 
 - [Instruction] Use plural names for arrays and the suffix `Set` or `Map` for the corresponding collection type.
@@ -110,12 +110,12 @@ Open `references/more-examples.md` when you need a worked example to understand 
   - [Why] When one function does two jobs, changing one risks breaking the other.
 
 - [Instruction] Let the controller own logging. Avoid duplicate `info` across layers. Helpers may log at `debug`, or at `info` only for facts the controller cannot observe.
-  - [Why] One owner per log line keeps the output deduplicated and tells the reader which layer to trust for each fact.
+  - [Why] When only one layer logs each fact, readers know where to look and see each event once.
 
 - [Instruction] Report failures as typed errors in low-level clients. Leave business decisions about those errors to the caller.
-  - [Why] A policy in the protocol client would force the same business response on callers with different needs.
+  - [Why] Callers may need to handle the same error differently.
   - [Example] Instead of throwing "no contract for this ERP", return `[]` and let the sync caller choose an error callback.
-  - [Example] One queue contract has the consumer send an error callback and acknowledge a business rejection. The consumer retries a dependency outage.
+  - [Example] One queue consumer sends an error callback and acknowledges the message when a business rule rejects it. If a dependency is down, the consumer retries.
 
 - [Instruction] Never import a feature-specific module from shared code. Move symbols both need into a shared location.
   - [Why] Importing a feature from shared code ties every consumer to that feature's lifetime.
@@ -139,11 +139,11 @@ Open `references/more-examples.md` when you need a worked example to understand 
 - [Instruction] **Preserve backward compatibility** for shared code, APIs, schemas and configs unless you have explicit approval to break existing callers.
   - [Why] A change to shared code can break consumers whose code never appears in the diff.
 
-- [Instruction] Never add a dependency as optional only so callers that don't use it keep compiling.
-  - [Why] Every use of an optional dependency must branch on "not configured", a mode the callers it protects never need.
+- [Instruction] Never make a dependency optional just so code that doesn't use it will still compile.
+  - [Why] Every use then needs a check for a missing dependency, even though the callers you protected never use it.
   - [Example] Bad: `routing?: Routing` plus `if (!this.routing) throw`, kept so a bare `super(logger)` compiles. Good: `deps: Deps` required, and that consumer implements its handler interface with its own check.
 
-- [Instruction] Use an explicit flag the consumer sets for optional behavior. Never infer intent from incidental state.
+- [Instruction] Use an explicit flag the consumer sets for optional behavior. Never guess what the caller wants from unrelated data.
   - [Why] An unrelated data change could trigger behavior the consumer never chose.
 
 - [Example] Bad: `hasReadableDetail: detail !== undefined` - inferred from whether a field happened to parse. Good: a `shouldPrintResponse` flag the caller sets deliberately.
@@ -151,20 +151,20 @@ Open `references/more-examples.md` when you need a worked example to understand 
 - [Instruction] Pass request ID, user, trace and other values needed only for logging or tracing in one `ctx` object.
   - [Why] Separate parameters for these values complicate every layer, even where the business logic ignores them.
 
-- [Instruction] Use worker threads for CPU-bound parallelism. Reserve async for I/O.
+- [Instruction] Use worker threads to run CPU-intensive work in parallel. Reserve async for I/O.
   - [Why] CPU-bound tasks still block the event loop when marked async.
 
 - [Instruction] Start with the simplest correct version. Require profiling evidence or a clear Big-O argument before memoizing or caching.
   - [Why] Without evidence, you can add complexity without speeding up the code that limits performance.
 
-- [Instruction] Split a hard-to-follow filter/dedup/build pipeline into named steps, even at a performance cost, unless profiling shows the combined pass is necessary.
+- [Instruction] If filtering, removing duplicates and building results are hard to follow, name each step separately. Accept the slowdown unless profiling shows you need a single pass.
   - [Why] Readers can verify one named step at a time. A combined pass requires tracking every stage at once.
   - [Example] Deduplicating by owner and local event ID collapses a replay for one owner and keeps both events when two owners use the same local ID.
 
 ## Functions, purity & side effects
 
 - [Instruction] Don't mark a function `async` or return a `Promise` unless the function performs asynchronous work.
-  - [Why] Wrapping already-resolved or purely synchronous logic in `async` forces every caller to `await` for nothing.
+  - [Why] Adding `async` when the result is already available forces every caller to `await` it.
 
 - [Example] `buildLines(payload)` became `async buildLines(payload): Promise<Line[]>` only to call an `async` mapper with nothing to await, and the async spread to every caller.
 
@@ -175,7 +175,7 @@ Open `references/more-examples.md` when you need a worked example to understand 
 - [Instruction] **Name a helper for its result. Use `get` followed by a noun for a new immutable value and a verb like `append` for mutation.**
   - [Why] The name is the only clue whether a result is fresh or mutated.
 
-- [Instruction] Inject hard-to-mock dependencies by passing I/O collaborators as parameters.
+- [Instruction] When an I/O dependency is hard to mock, pass it to the function as a parameter.
   - [Why] Tests can pass a fake dependency. An imported singleton binds at load time.
 
 - [Instruction] **Use an object with named parameters for any function that takes 2+ parameters.**
@@ -185,7 +185,7 @@ Open `references/more-examples.md` when you need a worked example to understand 
   - [Why] A bare `true` at the call site says nothing, and the function hides two behaviors behind one name.
   - [Example] Bad: `render(user, true)`. Good: `renderCompact(user)`.
 
-- [Instruction] **CRITICAL: In the signature, list the specific fields the function needs rather than passing whole config objects.**
+- [Instruction] **CRITICAL: List the fields the function needs in its signature. Don't pass the whole config object.**
   - [Why] A whole config object hides which fields a caller must provide.
 
 ## Error handling & resilience
@@ -207,7 +207,7 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 }
 ```
 
-- [Instruction] **CRITICAL: Propagate or explicitly log errors. Fail immediately when an internal invariant breaks. Never hide the violation with coercion, suppression or a default.**
+- [Instruction] **CRITICAL: Pass errors on or log them explicitly. Fail immediately if an internal assumption breaks. Never hide the failure with a type conversion, suppression or default.**
   - [Why] Continuing after a hidden error can corrupt downstream data and obscure the cause.
 
 - [Instruction] Include the affected entity's identifying key (SKU, order id, user id) in the error message itself, not only in surrounding logs.
@@ -225,7 +225,7 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 - [Instruction] Retry transient failures such as timeouts, rate limits and dropped connections at least once before escalating.
   - [Why] A transient failure often clears on its own, so escalating the first one reports a gap that does not exist.
 
-- [Instruction] On fatal failure, emit a best-effort report of what completed before aborting.
+- [Instruction] If a failure forces you to stop, try to report what finished before you exit.
   - [Why] A report shows which work finished before the crash and which work still needs attention.
   - [Example] A report keeps rows from readable sources, names each source it could not read, and lists successfully read sources with zero rows as empty.
 
@@ -266,10 +266,10 @@ See [skill-standards](../skill-standards/SKILL.md) for ownership and placement o
 ### Scripts: human-friendly
 
 - [Instruction] Give every script a `--help` option.
-  - [Why] Users need the invocation forms and I/O contract at the command line.
+  - [Why] Users need to know how to run the script, what input it accepts and what it prints.
 
-- [Instruction] Put the help text in a dedicated function as the string it prints directly.
-  - [Why] Help stops depending on source comments or docstrings that an editor can reformat.
+- [Instruction] Give the script a dedicated help function. Put the help string in that function and print it directly.
+  - [Why] An editor can reformat comments and docstrings, which would change help text taken from them.
 
 - [Instruction] Print help to stdout and exit 0. Report bad input to stderr and exit 1. If exit 1 reports a result, use exit 2 for bad input.
   - [Why] Callers tell success from misuse by exit code, and must also tell "found something" from "could not look".

@@ -23,7 +23,7 @@ For example, a receipt proves the service accepted an order. To prove delivery, 
 | Logs and traces | The environment, time window, query and matching events. Follow a request or job ID through the final outcome. | A log saying "job started" cannot prove the job finished. |
 | Data and metrics | A read-only query and its results, or a graph with the metric, units, filters and time range. Compare with the baseline. | A traffic spike alone cannot identify which request caused it. |
 
-Apply the redaction rules below before saving or sharing any of these records. An artifact's format alone never determines its score.
+Apply the redaction rules below before saving or sharing any of these records. The format alone never determines the score.
 
 ## Manual proof in a checkout
 
@@ -35,7 +35,7 @@ Run `python3 scripts/get-manual-evidence.py <checkout>` from this skill's direct
 
 The array lists `proof_*.md` files first, then legacy `evidence_*.md` and `manual-tests-evidences.md` files from earlier runs.
 
-An empty list means the script found no local manual evidence. The caller selects evidence relevant to its pinned change.
+An empty list means the script found no local manual evidence. The caller selects the evidence that applies to the exact change under review.
 
 When automating a manual check, follow the manual-verification checklist rule in `test-standards`.
 
@@ -74,7 +74,7 @@ The score measures how directly the evidence checks the claim.
 
 A caller can use the CLI, API or UI. At 5/7, prefer replaying captured data. At 6/7, require a response from the external system.
 
-Count a stage deployment before merge only where allowed.
+Count a deployment to staging before merge only where allowed.
 
 LocalStack, local DynamoDB and PostgreSQL in Docker support 5/7. They cannot establish how an external service responds. LocalStack implements only part of AWS.
 
@@ -106,19 +106,19 @@ For infrastructure only, `terraform plan` against the real account can support 6
 
   - [Example] In `a1b2c3d-dirty-api-call-1a2b3c4d.json`, `-dirty` matches `git describe --dirty`. Untracked files do not count.
 
-  - [Example] Evidence stays `NOT PROVEN` until rerun if captured dirty, if HEAD lacks the stamped commit or if later changes include anything beyond tests and docs.
+  - [Example] Evidence stays `NOT PROVEN` until you rerun the check if tracked changes were uncommitted, HEAD lacks the recorded commit or later changes go beyond tests and docs.
 
   - [Example] A commit is test- or doc-only when every path matches a test glob (`**/tests/**`, `*.test.*`, `test-*.sh`) or a doc glob (repo-root `*.md`, `docs/**`, `README*`).
 
   - [Example] Skill, agent, reference, `AGENTS.md` and `CLAUDE.md` files count as code, since the harness loads them.
 
-- [Instruction] Show that a check, gate, script or manual probe fails on a broken variant of what it guards. Until then, mark the item `NOT PROVEN`.
+- [Instruction] For each check, gate, script or manual probe, show that it fails when you introduce the problem it should catch. Until then, mark the item `NOT PROVEN`.
   - [Why] A check that always passes cannot detect a regression.
 
 - [Instruction] Before claiming a fix or comparing results, reproduce the original behavior twice for intermittent symptoms and once otherwise. Identify missing evidence in a `NOT PROVEN` line.
-  - [Why] Without a reproduced symptom there is no baseline, so a fix claim has nothing to compare against.
+  - [Why] Without the original symptom, you have no way to compare behavior before and after the fix.
 
-  - [Example] A missing before-state, missing after-state or check through a different path than agreed leaves the claim `NOT PROVEN`.
+  - [Example] The claim stays `NOT PROVEN` if you omit the state before or after the change or use a different path than agreed.
 
 - [Instruction] Check each proof against all six questions below.
   - [Why] A missing check can hide a failure, an unexpected write or interference with another session.
