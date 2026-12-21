@@ -32,7 +32,31 @@ Use `--working-tree` only when a standalone local skill or the final comment rev
 
 For incremental reviews, use `--exclude-through <base-tip-sha>` to exclude history imported from the base branch. For full PR reviews, use `--diff-file <patch>` after verifying that the adapter's snapshot matches the pinned review.
 
-Follow [the leg contract](references/leg-contract.md) to finish preparation and record the inputs. Share the context once before starting reviewers. A standalone review follows the same rules with one reviewer.
+Share the context once before starting reviewers. A standalone review follows the same rules with one reviewer.
+
+### Required files and evidence
+
+- Give each reviewer the same pinned repository root and context directory. Require `context.json` to identify the merge base, comparison start, reviewed commit and snapshot mode.
+
+- Require `diff.patch`, `changed-paths.txt` with both sides of renames, `commit-messages.txt`, and `base-rules.md`. Record missing artifacts explicitly.
+
+- Pass the resolved intent, docs, focus, risk tier, and evidence inventory when applicable. Reuse the PR snapshot and CI evidence from the adapter.
+
+- Give the assigned tasks, Scout export and metrics to the active reviewers who use them.
+
+### Shared checks and permissions
+
+- Before starting reviewers, use [proof-review](../proof-review/SKILL.md) to complete shared checks and establish baselines. Supply the results and explain any missing outputs.
+
+- Run `/check-doc-format comments --skip-unknown` once on the source paths under local review. Send the result or failure to the documentation reviewer.
+
+  For PR reviews, mark this check unavailable unless an approved local fallback authorizes it in the separate test clone. The check can load a project dependency.
+
+- For PRs, workers use trusted tools to read Git objects, metadata, source and prepared evidence.
+
+  Only the coordinator may run checks permitted by the [local fallback](../pr-review/SKILL.md). Run them in a separate test clone.
+
+- A working-tree diff needs separate evidence for uncommitted edits.
 
 ## 2. Supply context to reviewers
 
@@ -42,6 +66,28 @@ Repeat preparation only if the scope or inputs change. On retry, reuse the conte
 
 Return the context directory and missing inputs to each caller. The caller owns its verdict and can request [verdict writing](../write-review-verdict/SKILL.md) separately.
 
-## Flowchart (human-facing)
+### Reviewer responsibilities
+
+- Each worker applies one set of review criteria to the assigned scope. Read the source to verify possible findings. Record gaps in the evidence for the coordinator.
+
+- Write the complete [Markdown verdict](../write-review-verdict/SKILL.md) at the assigned path, including a no-findings result when appropriate. Return the path and count.
+
+- Report-only workers leave the source and GitHub untouched and never ask other agents to review the work.
+
+- Preserve the existing routing tags `[auto-review]`, `[refactor]`, `[test-sdd]`, `[metrics]`, and `[scout]`. Place any specialist source tag after the routing tag.
+
+  A behavior change uses `[auto-review]`. A structure-only suggestion uses `[refactor]`.
+
+- Treat missing or malformed results as incomplete reviews. Reuse all preparation on retry. For another judgment, use a separate output path and the same completed evidence.
+
+## 3. Validate findings
+
+Assign one owner to each underlying defect. Correctness owns runtime failures, testing owns weak tests, security owns secret exposure, and refactor owns unnecessary wrappers.
+
+One reviewer's measurements can support another reviewer's finding. Merge similar symptoms at different sites only when a single fix addresses them.
+
+Validate the proposed findings once using the [shared rubric](../write-review-verdict/SKILL.md). Record each rejection and its reason.
+
+## Workflow diagram
 
 [`assets/flowchart.md`](assets/flowchart.md) shows the workflow to human readers. Don't load it. Follow the steps above and regenerate the diagram when the workflow changes.
