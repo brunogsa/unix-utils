@@ -79,7 +79,7 @@ Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score 
 
 ## Evidence data and quality
 
-- [Instruction] Keep raw evidence data in the untracked CWD folder `proofs/` for the worktree's lifetime, never in /tmp or the scratchpad.
+- [Instruction] Keep raw evidence in the untracked `proofs/` folder for the worktree's lifetime so another reader can open and check it without your help.
   - [Why] A reviewer sees only the PR body, so proof must survive until the PR merges and stay checkable after cleanup.
 
   - [Example] It holds request cURLs, `.json` payloads, `.csv` files, videos, images, and the TDD chain's RED logs.

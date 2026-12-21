@@ -67,8 +67,7 @@ AI!: I think the why below miss a nuance. Batching questions to me gain us wall 
 
 AI!: The instruction below should be part of proof-standards, out of here
 
-- [Instruction] Accept evidence only if another person can open it and check it without your help.
-  - [Why] A log summary requires trust. The raw log lets readers draw their own conclusions.
+
 
 AI!: I think the why of the bullet below is more about allowing human to verify with you the assumption, and to be aware it's an assumption, not a fact. THAT allow him to course-correct sooner than later.
 
