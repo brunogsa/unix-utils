@@ -1,5 +1,7 @@
 # Routing discoveries
 
+When a missing or incorrect document, test or script costs time and blocks the task, repair it during the task. Apply the category rules below. During implementation, use [implement](../../implement/SKILL.md) for Drift.
+
 A discovery is a pre-existing issue, test gap, or wrong text noticed during other work. Classify it with the rules below, then record it with [tasklist](../../tasklist/SKILL.md).
 
 - [Instruction] **Scout rule**. Automatically add a pre-existing issue to the task list as `[Scout]` when no other discovery rule below applies.

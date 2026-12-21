@@ -160,8 +160,7 @@ AI!: I feel the bullet below embodies multiple things at once and should probabl
 
 AI!: I think the instruction below is either a Drift or Harness task, that we already tackle as they appear. We probably should remove it in favor of that
 
-- [Instruction] Fix a missing or incorrect document, test or script during the task when it both costs you time and blocks the task.
-  - [Why] The fix saves the next reader time. The "blocks the task" condition keeps the repair in scope.
+
 
 AI!: I think the instruction below is either a Drift or Harness task, that we already tackle as they appear. We probably should remove it in favor of that
 
