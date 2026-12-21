@@ -216,8 +216,8 @@ AI!: I am not completelly sure about the bullet below. Use your web search. Revi
 
 AI!: A good point in bullet in below is also that a more realistic fixture enable the user (thus AI too) to have a better feel locally, of what it is going to see in production. That is generally useful when debugging too
 
-- [Instruction] Use realistic names, emails, IDs and dates in mock data. Avoid placeholder fragments.
-  - [Why] A placeholder like `name: "x"` can hide bugs in encoding, length or casing.
+- [Instruction] Use realistic, invented names, emails, IDs and dates in fixtures.
+  - [Why] A name like “Ana Gonçalves” can expose encoding bugs that “x” hides. Realistic values also make local output easier to compare with production when debugging.
 
 - [Instruction] **CRITICAL: Use production enums and constants in assertions, mock factories and fixture defaults.**
   - [Why] Hardcoding the literal means an enum rename silently breaks production while the test still passes on the old value.
