@@ -45,13 +45,33 @@ language: Python
 severity: warning
 message: Group multiple inputs in one object with named fields so callers can see what each value means.
 utils:
+  class-body:
+    kind: block
+    inside: {kind: class_definition}
+  method:
+    kind: function_definition
+    inside:
+      any:
+        - matches: class-body
+        - kind: decorated_definition
+          inside: {matches: class-body}
+          not:
+            has: {kind: decorator, regex: '@(builtins\.)?staticmethod\b'}
+  receiver:
+    regex: '^(self|cls)(\s*:.*)?$'
+    not:
+      follows: {regex: '^,$', stopBy: end}
+    inside:
+      kind: parameters
+      inside: {matches: method}
   input:
     not:
       any:
         - kind: comment
         - kind: keyword_separator
         - kind: positional_separator
-        - regex: '^([(),]|(self|cls)(\s*:.*)?)$'
+        - regex: '^[(),]$'
+        - matches: receiver
 rule:
   kind: parameters
   has:

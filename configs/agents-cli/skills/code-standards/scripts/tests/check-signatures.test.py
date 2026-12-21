@@ -28,6 +28,11 @@ def _scan(path: Path, *, source: str) -> list[tuple[str, str, int]]:
     ("ts", "function resize(width: number, height: number) {}"),
     ("tsx", "const Box = (width: number, height: number) => <div />;"),
     ("py", "def resize(width, height): pass"),
+    ("py", "def register(cls, name): pass"),
+    ("py", "def register(self, name): pass"),
+    ("py", "def register(name, cls): pass"),
+    ("py", "class Registry:\n    @staticmethod\n    def register(cls, name): pass"),
+    ("py", "class Registry:\n    def register(self, cls, name): pass"),
     ("py", "class Box:\n    def resize(self, width, height): pass"),
     ("py", "class Box:\n    @classmethod\n    def create(cls, width, height): pass"),
     ("go", "package box\nfunc resize(width, height int) {}"),
@@ -43,7 +48,9 @@ def test_should_warn_for_multiple_inputs(tmp_path, extension, source):
     ("ts", "const resize = ({ width, height }: Size) => width * height;"),
     ("tsx", "function Box({ width, height }: Size) { return <div />; }"),
     ("py", "class Box:\n    def resize(self, size): pass"),
+    ("py", "class Box:\n    def resize(self: 'Box', size): pass"),
     ("py", "class Box:\n    @classmethod\n    def create(cls, size): pass"),
+    ("py", "class Box:\n    @classmethod\n    def create(cls: 'type[Box]', size): pass"),
     ("go", "package box\nfunc dimensions(size Size) (int, int) { return size.width, size.height }"),
 ])
 def test_should_allow_one_input_even_with_multiple_fields_or_results(tmp_path, extension, source):
