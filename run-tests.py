@@ -232,6 +232,8 @@ def main():
     stop_status = stop_request.get_exit_status()
     if stop_status is not None:
         return stop_status
+    if -gate_status in EXIT_STATUS_BY_STOP_SIGNAL:
+        return EXIT_STATUS_BY_STOP_SIGNAL[-gate_status]
     if gate_status != 0:
         return refuse_to_run(headroom_gate, gate_stdout)
 
