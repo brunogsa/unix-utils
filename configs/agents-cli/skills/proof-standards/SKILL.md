@@ -84,8 +84,6 @@ Count a stage deployment before merge only where allowed.
 - [Instruction] Read [delivery proof](references/delivery-proof.md) when choosing, running, reporting or reviewing delivery checks, recording TDD evidence, or checking a deployment.
   - [Why] These cases need the required score, rules for shortfalls, or the RED and GREEN record.
 
-AI!: This section should be in the file that defines the TAC format, not here.
-
 ## Evidence data and quality
 
 - [Instruction] Keep raw evidence in the untracked `proofs/` folder for the worktree's lifetime.
@@ -121,8 +119,6 @@ AI!: This section should be in the file that defines the TAC format, not here.
 
   - [Example] The missing half is the before-state, the after-state, or the agreed path; proof through a different path than the agreed one is `NOT PROVEN`, not a pass.
 
-AI!: The bullet below mentions an external skill. Not sure that should be necessary here or not
-
 - [Instruction] Check each proof against all six questions below.
   - [Why] A missing check can hide a failure, an unexpected write or interference with another session.
 
@@ -134,5 +130,3 @@ AI!: The bullet below mentions an external skill. Not sure that should be necess
 | Dry runs | For a dry run or test mode, did the observer verify which file, network and Git operations it skipped? |
 | Measurements | For latency, counts or coverage, how many runs support the result, how far apart were they and what limits a twofold improvement? |
 | Cleanup | Did the local run stop only processes it started, without killing processes by name? |
-
-AI!: I am missing definitions here of what I consider proper evidences/proofs, cURLs (request + response), logs, screenshots and basically everything a user would see to check if something works, or as a fallback, what an oncall engineer would see to verify something
