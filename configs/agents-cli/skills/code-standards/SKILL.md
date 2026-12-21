@@ -217,11 +217,11 @@ Use [design-checks](../design-checks/SKILL.md) before choosing a design, even wh
 
 AI!: The bullet below feels CRITICAL. We should validate those at the "borders" / trust boundaries everything, launch proper errors, or returning proper domain level objects, so the internal can work without reverifying everything. Also, it's better to have a clear error of "something we received is wrong" at trust boundaries, that have a subtle bug due that deep down in the workload that will be hard to debug.
 
-- [Instruction] Always validate data at trust boundaries, including user input, external APIs, queue payloads and runtime-derived enum values. Trust internal data.
-  - [Why] Checking at entry catches invalid data before use. Rechecking trusted data repeats that work.
-  - [Example] An export contract accepts recognized formats, defaults an omitted format to CSV, and rejects unknown values before passing a narrowed format to the exporter.
+- [Instruction] **CRITICAL: Validate every untrusted value at entry. Return a valid domain value or raise a specific error. Trust that value inside the application.**
+  - [Why] An error at entry identifies the bad input. A failure several calls later can hide its cause.
+  - [Example] Check user input, API responses, queue messages and enum values obtained at runtime. An exporter can default an omitted format to CSV but must reject an unknown format.
 
-- [Example] A runtime-derived enum value checked at the boundary, throwing a domain error on mismatch:
+  - [Example] This check rejects an unknown level before any business rule uses it.
 ```ts
 const SGE_SIGLAS_NIVEL: readonly string[] = Object.values(SgeSiglaNivel);
 
