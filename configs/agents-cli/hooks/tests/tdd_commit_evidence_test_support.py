@@ -177,7 +177,7 @@ def payload(command, transcript_path, agent_type="tdd-green-coder", agent_id=AGE
 # The machine's own git config must not decide a test, and
 # rg's config file can add --pre, so a test sets that variable
 # only on purpose.
-GIT_ENV = {key: value for key, value in os.environ.items() if key != "RIPGREP_CONFIG_PATH"}
+GIT_ENV = {key: os.environ[key] for key in ("PATH", "HOME", "TMPDIR") if key in os.environ}
 GIT_ENV.update(
     {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "AGENT_CLI_TDD_RED_PIN_DIR": str(RED_PIN_DIR)}
 )
