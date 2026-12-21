@@ -81,25 +81,7 @@ AI!: I dont know, it feels to me that this coverage taxonomy is a reusable check
 - [Instruction] **Cover every distinct case.** List the fields, operations, variants and paths into shared code. Exercise each with examples or properties that reach it.
   - [Why] A generator can miss a rare branch. One working filter tells you nothing about the others.
 
-[Example]
-```ts
-// A case is any field, filter, param, tab, entity type, view mode, union
-// branch, or path a shared shape can arrive through.
-
-// Bad - one filter tested, the other two ship unverified
-it('should filter by status', ...);
-
-// Bad - materiais[].professores[] asserted, suplementares[].professores[] not:
-// the same shape arrives through two paths, so both need the assertion.
-
-// Bad - the professor branch's accept case asserted, the student branch's
-// reject case missing: a union needs every branch tested, both ways.
-
-// Good - every case covered
-it('should filter by status', ...);
-it('should filter by date range', ...);
-it('should filter by assignee', ...);
-```
+  - [Example] Check each filter separately. For a union, test acceptance and rejection for each variant. If two paths return the same shape, check both.
 
 AI!: The instructions below seems actually many. 1.) In example-based testing, prefer realistic fixtures; 2.) Prefer equality assertions over rounded assertions; 3.) In example-based testing, prefer fixtures that exercise more of the code.
 
@@ -142,62 +124,17 @@ AI!: I guess the main concern below is that the full test suite might required T
   - [Why] Together, titles document the rules. A group label alone leaves readers guessing which rules apply.
   - [Example] The title `should pick the address of each of the four scenarios` hides the rule. Give each scenario a test whose title says which address wins and when.
 
-**A generic name can refer to more than one thing**
-
 - [Instruction] When a system has multiple instances of the same kind, name the specific one in the test title, such as the search field, filter, query parameter or endpoint.
   - [Why] When a page has two searches, a generic title leaves readers guessing which search failed.
 
-[Example]
-```ts
-// Bad - generic noun; page has two searches (school name + externalId); which one?
-it('should NOT re-fire schoolsAgreements when search changes (cache hit)', ...);
-
-// Good - names the specific control:
-it('should NOT re-fire schoolsAgreements when externalId search changes (cache hit)', ...);
-```
+  - [Example] The title “Changing the school ID search reuses cached results” distinguishes it from the school name search.
 
 AI!: The phrase below seems out of format here. Let's remove that and proses in similar conditions. Phrases that link/references or this file introductions is fine. But prose between instructions seems weird and out of shape
-
-**A title about internal state can hide what the operator sees**
-
-[Example]
-```ts
-// Bad - internal-state expressed as a logical formula
-it('should enable Aplicar when pending is empty but applied is non-empty (clear-to-zero is a real commit, not a no-op)', ...);
-
-// Bad - codebase token leaks into the title
-it('should render the filtered table sourced from list-with-IDs once the school batch resolves', ...);
-
-// Bad - clean-code assertion (not behavior)
-it('should keep the fast-default empty placeholder name distinct from the school-scoped one', ...);
-
-// Good - behavior in operator/domain language
-it('should enable Aplicar after the operator clears the school selection so the cleared state can be committed back to no filter', ...);
-it('should filter the active-tab table by agreementIds once the school batch resolves in slow mode', ...);
-```
-
-The form `should X when Y` implies Y is the only precondition.
 
 - [Instruction] If an assertion holds only when `Y AND Z`, name both conditions in the title or split the tests if that reads better.
   - [Why] An incomplete title promises behavior even when a required condition is absent.
 
-[Example]
-```ts
-// Bad - incomplete precondition (only true when loading=false)
-it('should enable Apply after operator toggles a school off then back on', ...);
-
-// Good - full precondition
-it('should enable Apply after operator toggles a school off then back on, only when not loading', ...);
-it('should disable Apply while loading (loading dominates dirty state)', ...);
-
-// Bad - holds only while a feature flag is on, and the title hides it
-it('should send the delivery address to the ERP', ...);
-
-// Good - the flag state lives in a describe block (or in the title)
-describe('with FEAT_FLAG_DELIVERY_ADDRESS_ENABLED on', () => {
-  it('should send the delivery address to the ERP', ...);
-});
-```
+  - [Example] “Apply becomes available after the operator clears the selection and loading finishes” names both conditions. A group title can name a shared condition such as a feature being on.
 
 - [Instruction] **CRITICAL: In a test title, name only behavior the test actually exercises and checks.**
 
@@ -331,15 +268,7 @@ AI!: I think we need to refactor bullet below. The main points here are, 1.) In 
 
   - [Example] The check `f(X) === f(X)` always passes when `f` is deterministic, even with a wrong result. Comparing `f(X)` with a hand-written value can catch the mistake.
 
-[Example]
-```ts
-// Bad -- reproduces filtering logic:
-const filtered = items.filter(...);
-expect(myFunc(filtered)).toEqual(...);
-
-// Good -- let the system under test do the work:
-expect(myFunc(items)).toEqual(expectedFiltered);
-```
+  - [Example] Pass all items to the filter under test. If you remove the unwanted rows first, a broken filter can pass.
 
 AI!: I think we need to revisit the bullet below. Having logs is an invalid part of the delivery, and today in the AI era, a default way of ensuring that is having a test for it. However, there are good practices. Testing the entire log string makes a britle test, that crashes when the log message change a little. Better is a test that ensure we "log when a user is created, with its ID" and similar.
 
