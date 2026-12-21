@@ -6,7 +6,17 @@ user-invocable: false
 
 # Instruction and why pairs
 
-These rules govern every file that uses the `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` marker system. The global AGENTS.md (`~/unix-utils/configs/agents-cli/AGENTS.md`) defines the four markers.
+## Counting conventions
+
+Each bullet has one marker so `grep` can count it without an LLM. Headings, introductory prose and factual notes have no markers.
+
+- **`[Instruction]`** states one constraint that makes sense without its heading. If you can obey one part while breaking another, you have two constraints.
+
+- **`[Why]`** gives one rationale per instruction and adds no constraint. Include only reasons that affect decisions. Combine them in one nested bullet that reads naturally after "because."
+
+- **`[Example]`** illustrates a rule or rationale with a snippet, table, comparison or list clarifying a term. Exclude abstract restatements, aphorisms, pointers and directives relabeled to escape the count.
+
+- **`CRITICAL`** is an optional prefix for instructions that break ties. Use it sparingly. The script caps the percentage of instructions that carry it.
 
 The global AGENTS.md, `*-standards` skills and this file use markers. A repo's own AGENTS.md or CLAUDE.md never uses them, including in unix-utils and its companion repos.
 

@@ -4,15 +4,7 @@
 
 AI!: I think this entire heading could be somewhere else, and here we just keep a link allowing progressive disclosure. The markers are intuitive by themselves. Pretty sure skill-standards has something similar to it, or at least should.
 
-Each bullet has one marker so `grep` can count it without an LLM. Headings, introductory prose and factual notes have no markers.
-
-- **`[Instruction]`** states one constraint that makes sense without its heading. If you can obey one part while breaking another, you have two constraints.
-
-- **`[Why]`** gives one rationale per instruction and adds no constraint. Include only reasons that affect decisions. Combine them in one nested bullet that reads naturally after "because."
-
-- **`[Example]`** illustrates a rule or rationale with a snippet, table, comparison or list clarifying a term. Exclude abstract restatements, aphorisms, pointers and directives relabeled to escape the count.
-
-- **`CRITICAL`** is an optional prefix for instructions that break ties. Use it sparingly. The script caps the percentage of instructions that carry it.
+[Counting conventions](skills/instruct-why-pairs/SKILL.md#counting-conventions)
 
 ## Foundations
 
