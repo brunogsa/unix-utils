@@ -82,13 +82,13 @@ Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score 
 - [Instruction] Keep raw evidence in the untracked `proofs/` folder for the worktree's lifetime so another reader can open and check it without your help.
   - [Why] A reviewer sees only the PR body, so proof must survive until the PR merges and stay checkable after cleanup.
 
-  - [Example] It holds request cURLs, `.json` payloads, `.csv` files, videos, images, and the TDD chain's RED logs.
+  - [Example] A reproduction includes the complete redacted command, payload and output, even when the report summarizes them.
 
   - [Example] A text file at or under 100 lines and 64 KB is pasted whole into the PR; a larger one gets the rows each claim cites plus its CWD path.
 
   - [Example] An image or video gets a GitHub upload link plus its CWD path.
 
-- [Instruction] Mask tokens, `Authorization:` and cookie headers, secrets and PII before writing them to `proofs/` or pasting them into a PR.
+- [Instruction] Redact secrets, tokens, authorization and cookie headers and personal data before sharing complete commands, payloads and outputs in verification records or PRs.
   - [Why] A PR body and a shared folder outlive the session, so an unmasked secret leaks to every later reader.
 
   - [Example] Cleanup leaves proof intact. When a delivery report is due, re-check that its evidence links resolve. A dead link counts as `NOT PROVEN`.

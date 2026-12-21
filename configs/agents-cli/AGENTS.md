@@ -102,8 +102,7 @@ AI!: The instruction bellow feels like something the unslop skill description/tr
 
 AI!: The one bellow belongs probably in proof-standards, not here.
 
-- [Instruction] Include complete payloads, commands and outputs in evidence, verification and reproduction artifacts. Brevity rules do not apply there.
-  - [Why] Readers cannot check a truncated payload against the original behavior.
+
 
 AI!: We need to update the headings of this file, probably. Some instructions feels out of their proper category/heading
 

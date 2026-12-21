@@ -2,6 +2,9 @@
 
 ## Proof before merge
 
+- [Instruction] Preserve complete redacted commands, payloads and outputs in evidence, verification and reproduction artifacts regardless of prose limits.
+  - [Why] A reader cannot reproduce a check from a truncated command or result.
+
 - [Instruction] Before merge, run the service and infrastructure locally. Use prod-like environments or mocks for external systems.
   - [Why] Mocking or emulating every external system caps the score at 5/7 because the responses reflect the mock's design.
 
