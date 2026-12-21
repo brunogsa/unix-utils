@@ -269,9 +269,9 @@ AI!: Yes, normalization should also happen at the border layer / trust boundarie
 
 AI!: I guess the point on the bullet below should be more like "avoid parsing values from strings" if we can receive the extracted value directly. If you need to extract it, do it once at a central place, generally at the trust boundaries.
 
-- [Instruction] Keep the original value alongside any string the codebase builds from it. Never parse that string to recover the value.
-  - [Why] The parser repeats work and can silently return the wrong value when the string format changes.
-  - [Example] Bad: `parseBimestreFromBimester(bimester, anoVigencia)` slicing `${bimestre}${anoVigencia}` back apart. Good: pass `bimestre` through beside the composed field.
+- [Instruction] Pass the original value directly when available. If an external system supplies only a formatted string, extract the value once at the boundary.
+  - [Why] A display format can change without warning and break every caller that parses it.
+  - [Example] Pass the term and year separately. Do not recover the term by slicing the label you built from both.
 
 AI!: I guess the tweak to the bullet below is something like "compare values AFTER validation/normalization".
 
