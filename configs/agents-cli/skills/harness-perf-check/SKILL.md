@@ -56,7 +56,16 @@ The report counts dense lines separately for CLAUDE.md, every `SKILL.md`, `refer
 
 Use the [counting conventions](../instruct-why-pairs/SKILL.md) for the instruction count and CRITICAL ratio.
 
-Seven skills have individual budgets and do not count toward the shared 200-instruction totals. They are `skill-standards`, `agent-standards`, `agents-md-standards`, `doc-sections-standards`, `plan-standards`, `spec-standards` and `slack-standards`.
+The checker excludes these skills from both shared 200-instruction totals and enforces each skill's own budget.
+
+- `skill-standards`
+- `agent-standards`
+- `agents-md-standards`
+- `doc-sections-standards`
+- `plan-standards`
+- `spec-standards`
+- `slack-standards`
+- `script-standards`
 
 A CLAUDE.md or *-standards skill with zero [Instruction] markers fails the check.
 

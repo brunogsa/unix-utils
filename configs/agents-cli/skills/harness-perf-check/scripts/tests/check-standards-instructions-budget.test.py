@@ -17,7 +17,7 @@ MISSING_BUDGET_SECTION = r"^## \*-standards skills with no `instructions-budget`
 OVER_BUDGET_SECTION = r"^## Skills over their `instructions-budget`"
 EXCLUDED = (
     "skill-standards agent-standards agents-md-standards doc-sections-standards"
-    " plan-standards spec-standards slack-standards"
+    " plan-standards spec-standards slack-standards script-standards"
 )
 INSTRUCTION_PAIR = (
     "- [Instruction] Never bundle unrelated changes into one commit.\n"
@@ -129,6 +129,7 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
         "doc-sections-standards": 4,
         "plan-standards": 1,
         "spec-standards": 1,
+        "script-standards": 2,
     }
     for name, budget in budgets.items():
         write_standards(fixture, name, f"instructions-budget: {budget}")
@@ -157,18 +158,26 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
     assert lines_containing(report, "| spec-standards [Instruction] count |") == (
         "| spec-standards [Instruction] count | 1 | 1 | OK |"
     )
+    assert lines_containing(report, "| script-standards [Instruction] count |") == (
+        "| script-standards [Instruction] count | 1 | 2 | OK |"
+    )
     assert lines_containing(report, "- agents-md-standards: 2 [Instruction] (>1 budget)") == (
         "- agents-md-standards: 2 [Instruction] (>1 budget)"
     )
 
 
-def test_a_specialized_standards_skill_with_no_budget_keeps_the_declared_total_ok(
-    fixture, fake_home
+@pytest.mark.parametrize("name", ["skill-standards", "script-standards"])
+def test_a_missing_specialized_budget_fails_only_the_individual_check(
+    fixture, fake_home, name
 ):
     write_standards(fixture, "foo-standards", "instructions-budget: 200")
-    write_standards(fixture, "skill-standards", "")
+    write_standards(fixture, name, "")
 
-    assert declared_total_cells(run_check(fixture, fake_home).stdout) == "200 OK"
+    result = run_check(fixture, fake_home)
+
+    assert declared_total_cells(result.stdout) == "200 OK"
+    assert section_lines(result.stdout, MISSING_BUDGET_SECTION) == [f"- {name}"]
+    assert result.returncode == 1
 
 
 def test_declared_budgets_summing_to_201_fail(fixture, fake_home):
@@ -213,9 +222,15 @@ def test_a_standards_skill_at_its_own_budget_is_not_listed_over_it(fixture, fake
     assert section_lines(run_check(fixture, fake_home).stdout, OVER_BUDGET_SECTION) == []
 
 
-def test_a_standards_skill_past_its_own_budget_is_listed_over_it(fixture, fake_home):
-    write_standards(fixture, "foo-standards", "instructions-budget: 0")
+@pytest.mark.parametrize("name", ["foo-standards", "script-standards"])
+def test_a_standards_skill_past_its_own_budget_is_listed_and_fails(
+    fixture, fake_home, name
+):
+    write_standards(fixture, name, "instructions-budget: 0")
 
-    assert section_lines(run_check(fixture, fake_home).stdout, OVER_BUDGET_SECTION) == [
-        "- foo-standards: 1 [Instruction] (>0 budget)"
+    result = run_check(fixture, fake_home)
+
+    assert section_lines(result.stdout, OVER_BUDGET_SECTION) == [
+        f"- {name}: 1 [Instruction] (>0 budget)"
     ]
+    assert result.returncode == 1
