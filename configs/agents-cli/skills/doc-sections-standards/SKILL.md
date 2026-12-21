@@ -85,8 +85,6 @@ For example, a flowchart can say "Wait for enough memory" in a node and reserve 
 - [Instruction] Link to every prior study that a research or evaluation record builds on.
   - [Why] Months later, readers who missed the session may struggle to find an unlinked study.
 
-AI!: Dont know, this section feel like it should live in spec/plan-standards, not here
-
 ## Appendix
 
 - [Instruction] Move details readers need only for reference, including proof, into an appendix marked as optional reading.
