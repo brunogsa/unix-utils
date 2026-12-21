@@ -9,37 +9,21 @@ The [address-verdicts skill](../SKILL.md) governs this workflow. Pseudo-code com
 
 ## Glossary
 
-- **Agent dispatch** starts an agent with its specified model. Serial dispatch runs one at a time. The main session waits for foreground agents and continues working during background runs.
+- **`--auto`** skips prompts. A judge resolves selection ambiguities and every optional review defaults to No.
 
-- **Apply proof** links a fix commit to the requested behavior.
+- **Judge** means a fresh read-only LLM reviewer who checks each selected finding, answer and fix against evidence. The retired `--no-verify-fixes` flag cannot disable it.
 
-- **`--auto`** uses the judge in place of questions. For a caller's explicit list, only ambiguities go to the judge. `--no-ask` and `--auto-solve` are retired. [Automatic selection](../references/auto-selection.md).
+- **Lens** identifies the kind of review that raised a finding.
 
-- **Fast-forward**. Advance a branch to a descendant commit without a merge commit. A fast-forward-only push rejects a remote branch that would need rewritten history.
+- **Marks** request fixes with `[AI!]`, add notes with `[AI: …]` or ask questions with `[AI?: …]`. See the [mark grammar](../references/mark-grammar.md).
 
-- **Lens**. The source of a finding, such as refactor or planned-test review. A merged quality-gate verdict carries findings from several lenses.
+- **Never-stage list** records existing tracked edits to exclude from commits and reviews.
 
-- **`--marked-in <verdict-file>`** reads only marked findings in that file and applies them on the current branch. This path skips stack traversal and publication.
+- **Optional reviews** check for regressions, missing tests or opportunities to simplify code. Save each opt-in in `selected_reviews`.
 
-- **Marks**. `[AI!]` requests a fix and can include an instruction. `[AI: …]` provides a note and `[AI?: …]` asks a question. [Mark grammar and reopening rules](../references/mark-grammar.md).
+- **Scouts** are findings outside the original review scope. They can target PR metadata, local text or a branch.
 
-- **Never-stage list**. Tracked changes present on entry. Keep them out of the run's commits and stop if switching tree branches would overwrite them.
-
-- **`--no-verify-fixes`** skips the independent review of landed fixes. Ordinary commit, proof, and test checks still apply.
-
-- **Outcomes**. `APPLIED` pairs with a fix commit and `[Done]`. `SKIPPED` records a decision to skip. `INVALID` records an incorrect finding. If a fix fails, keep its mark for retry.
-
-- **Pull request tree**. The set of stacked PRs. The trunk is the branch they ultimately target. A subtree is a branch and its descendants.
-
-- **Scouts**. Findings noticed during review but outside the current fix's scope. Marked scouts can target PR metadata, local text, or a branch.
-
-- **Selection**. No argument or `marked` selects across branches. `all`, a lens, a severity floor or explicit IDs select on the current branch. A verdict path selects that exact version.
-
-- **Severity floor**. `Important`, `Recommended`, and `Nit` rank findings from highest to lowest. A floor includes findings at that severity and higher.
-
-- **Sites file**. A separate inventory of locations a finding covers. A missing required file leaves the finding open for retry.
-
-- **Validation receipt**. A record tying a check result to a command and commit range.
+- **Selection** uses the current branch for explicit findings or a pinned verdict. Empty or `marked` selects across the pull request tree.
 
 ## Flowchart
 
@@ -55,7 +39,7 @@ flowchart TD
   scouts["6. Process scouts and restore the checkout"]
   applyFindings["7. Apply findings in serial batches"]
   outcomes["8. Record finding outcomes"]
-  verifyFixes["9. Verify landed fixes once"]
+  verifyFixes["9. Judge findings and fixes once"]
   finish["10. Close with validation and a report"]
   stopped(["Report why the run stopped"])
 
@@ -87,9 +71,12 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  n1(["1. Run address-verdicts"]):::start --> n2{"2. Retired flag present?"}
-  n2 -->|"Yes"| n2a(["2a. Stop and name --auto as the replacement"])
-  n2 -->|"No"| n3{"3. Step 1 · Empty or marked selection without --marked-in?"}
+  n1(["1. Run address-verdicts"]):::start --> n2{"2. Which flag or handoff applies?"}
+  n2 -->|"--no-ask or --auto-solve"| n2a(["2a. Stop and name --auto as the replacement"])
+  n2 -->|"--no-verify-fixes"| n2b["2b. Explain retirement and ignore the flag"]
+  n2b --> n2
+  n2 -->|"PR handoff"| n2c(["2c. Return evidence to /address-pr-comments for judgment and selected reviews"]):::skill
+  n2 -->|"Standalone"| n3{"3. Step 1 · Empty or marked selection without --marked-in?"}
   n3 -->|"Yes"| n3a(["3a. Prepare a marked run"])
   n3 -->|"No"| n4(["4. Select current-branch findings"])
 
@@ -117,12 +104,11 @@ flowchart TD
   n8 --> n9["9. Step 2 · Select marked headings or match the positional selection"]
   n9 -->|"No eligible marks in pinned file"| n9a(["9a. Report no eligible marks and stop"])
   n9 --> n10["10. Resolve the test command from --test-cmd or the repository runner"]
-  n10 --> n11{"11. Ambiguity or required test command missing?"}
-  n11 -->|"Yes, --auto"| n11a["11a. Rule automatically and continue with remaining findings"]
-  n11 -->|"Yes, interactive"| n11b["11b. Ask one batched question with recommended readings"]:::gate
-  n11 -->|"No"| n12["12. Step 3 · Seed one task per contributing lens in dispatch order"]:::state
-  n11a --> n12
-  n11b --> n12
+  n10 --> n11{"11. Announce mandatory judgment. Is this an automatic run?"}
+  n11 -->|"Yes"| n11a["11a. Select none. Dispatch reviewer for ambiguities · agent-pinned · serial · foreground"]:::dispatch
+  n11 -->|"No"| n11b["11b. Clarify selection. Offer correctness, testing and refactor separately, default No"]:::gate
+  n11a & n11b --> n11c["11c. Save selected_reviews and any required starting commit before edits"]:::state
+  n11c --> n12["12. Step 3 · Seed one task per contributing lens in dispatch order"]:::state
   n12 --> n13["13. Add a final-report reminder so it survives compaction"]:::state
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -152,7 +138,7 @@ flowchart TD
   n16 -->|"No"| n19
   n19 --> n20{"20. Any tree branch checked out elsewhere?"}
   n20 -->|"Yes"| n18a
-  n20 -->|"No tree or no conflict"| n21["21. Step 2 · Settle all marked questions before the first checkout"]:::gate
+  n20 -->|"No tree or no conflict"| n21["21. Step 2 · Announce mandatory judgment and save separate choices once. Default none automatically"]:::gate
   n21 --> n22["22. Save the never-stage list and pass it to each worker"]:::state
   n22 --> n23{"23. Any never-stage file differs between tree branches?"}
   n23 -->|"Yes"| n18a
@@ -193,7 +179,7 @@ flowchart TD
   n27j -->|"Failed or unavailable"| n27e
   n27j -->|"Green or unchanged"| n27k{"27k. Branch has marked findings?"}
   n27g -->|"No"| n27k
-  n27k -->|"Yes"| n27l["27l. Steps 3 to 5 · Apply marked findings and rebuild affected outputs"]
+  n27k -->|"Yes"| n27l["27l. Save the base before edits. Apply findings, judge results and run selected reviews"]
   n27l --> n27m(["27m. Continue to branch validation and push"])
   n27k -->|"No"| n27m
 
@@ -214,7 +200,7 @@ flowchart TD
   n29(["29. Branch after merge or apply"]):::start --> n30{"30. Fix review clear and applicable branch checks green?"}
   n30 -->|"Failed or unavailable"| n30a["30a. Record cause and stop this subtree"]:::state
   n30a --> n36(["36. Advance the branch walk"])
-  n30 -->|"Green or skipped"| n31{"31. HEAD equals origin branch?"}
+  n30 -->|"Green or skipped"| n31{"31. No batch changes or HEAD equals origin branch?"}
   n31 -->|"Yes"| n36
   n31 -->|"No"| n32{"32. Clean apart from never-stage files?"}
   n32 -->|"No"| n30a
@@ -244,12 +230,14 @@ flowchart TD
   n38 -->|"No"| n39["39. Restore the starting branch if no subtree stopped"]
   n38 -->|"Yes"| n38a["38a. Read the branch from the enclosing verdict heading"]
   n38a --> n38b{"38b. What does the finding target?"}
-  n38b -->|"PR title or body"| n38b1["38b1. Patch the live PR metadata and annotate the finding"] --> n38
-  n38b -->|"Local section without a branch"| n38b2["38b2. Apply and annotate locally without committing"] --> n38
-  n38b -->|"Branch"| n38b3["38b3. Check out the scouts branch and run serial batches"]
+  n38b -->|"No edit"| n38b0["38b0. Judge and annotate without publication. Keep prior rulings on questions."] --> n38
+  n38b -->|"Authorized PR title or body edit"| n38b1["38b1. Judge proposed PR metadata before patching and annotating"] --> n38
+  n38b -->|"Local section without a branch"| n38b2["38b2. Save base, apply locally, judge and run selected reviews without committing"] --> n38
+  n38b -->|"Branch"| n38b3["38b3. Check out the scouts branch, save its base and run serial batches"]
   n38b3 --> n38c{"38c. Fix review clear and lint and related tests pass?"}
   n38c -->|"No"| n38d(["38d. Stop the run, clear any active merge, and report the failure"])
-  n38c -->|"Yes"| n38e{"38e. Explicit fast-forward push accepted?"}
+  n38c -->|"Yes, no batch change"| n38
+  n38c -->|"Yes, batch changed branch"| n38e{"38e. Explicit fast-forward push accepted?"}
   n38e -->|"No"| n38d
   n38e -->|"Yes"| n38f{"38f. Direct-child merge forward requested?"}
   n38f -->|"No"| n38
@@ -276,7 +264,8 @@ flowchart TD
   n41 --> n42{"42. Required Sites file available?"}
   n42 -->|"No"| n42a["42a. Keep finding open and report the missing Sites file"]
   n42 -->|"Yes"| n43{"43. Edit route?"}
-  n43 -->|"Planned test covers prose"| n43a["43a. Skip and annotate the planned prose test"]
+  n43 -->|"Planned test covers prose"| n43a["43a. Propose skipping the planned prose test"]
+  n43 -->|"No edit"| n43a1["43a1. Prepare an answer, skip or invalid ruling with evidence"] --> n45
   n43 -->|"Other non-code change"| n43b["43b. Dispatch direct-coder (agent-pinned · serial · background)"]:::dispatch
   n43 -->|"Structural change"| n43c["43c. Dispatch refactor (agent-pinned · serial · background)"]:::dispatch
   n43 -->|"Behavior or test"| n43d["43d. Preserve planned titles and batch compatible TDD units across lenses"]
@@ -298,24 +287,21 @@ flowchart TD
 
 ### 8. Record finding outcomes
 
-Repeat the [batch loop](#7-apply-findings-in-serial-batches) while work remains. Then [verify landed fixes](#9-verify-landed-fixes-once).
+Repeat the [batch loop](#7-apply-findings-in-serial-batches) while work remains. Then [judge findings and fixes](#9-judge-findings-and-fixes-once).
 
 ```mermaid
 flowchart TD
   n46(["46. Findings from a completed batch"]):::start --> n47{"47. Verified outcome per finding?"}
   n47 -->|"Landed with proof"| n47a["47a. Save pending evidence for independent verification"]:::state
-  n47 -->|"Skipped or invalid"| n47b["47b. Step 5 · Write reason and evidence, and consume the mark"]:::state
+  n47 -->|"Answer, skip or invalid"| n47b["47b. Hold the decision and evidence for judgment"]:::state
   n47 -->|"Failed"| n47c["47c. Keep the mark for retry and record the apply failure"]:::state
-  n47a --> n49
-  n47b --> n48["48. Append final outcome to the learning queue"]:::hook
-  n48 -->|"Append fails"| n48a["48a. Save finding and append error for the report"]
-  n48 -->|"Appended"| n49{"49. More findings in the batch?"}
-  n48a --> n49
+  n47a & n47b --> n48["48. Preserve the mark and defer final records until judgment"]:::state
+  n48 --> n49{"49. More findings in the batch?"}
   n47c --> n49
   n49 -->|"Yes"| n47
   n49 -->|"No"| n50{"50. More batches remain?"}
   n50 -->|"Yes"| n50a(["50a. Return to serial batches"])
-  n50 -->|"No"| n51(["51. Settle landed fixes"])
+  n50 -->|"No"| n51(["51. Judge findings and fixes"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -325,27 +311,32 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ```
 
-### 9. Verify landed fixes once
+### 9. Judge findings and fixes once
 
-Review the committed diff and ordinary apply proof after the initial batches in each checkout. One corrective pass can close gaps. Unresolved fixes hold publication in stack mode and quality-gate.
+Check the committed diff, proof and any decisions without fixes after the initial batches in each checkout. One corrective pass can close gaps. Unresolved fixes hold publication in stack mode and quality-gate.
 
 [Fix verification](../references/fix-verification.md#resume-pending-fixes) records the ruling and correction attempt in the verdict so a retry can recheck proof for a correction already started.
 
 ```mermaid
 flowchart TD
-  n52(["52. Step 4.1 · Read apply proof and saved rulings"]):::start --> n53{"53. Judge enabled and any initial fix still needs a ruling?"}
+  n52(["52. Step 4.1 · Read apply proof and saved rulings"]):::start --> n53{"53. Does any finding, answer or fix need a ruling?"}
   n53 -->|"Yes"| n53a["53a. Dispatch reviewer once (agent-pinned · serial · foreground)"]:::dispatch
   n53a --> n53b["53b. Verify rulings at the recorded HEAD and save them"]:::state
-  n53b --> n54{"54. Judge found gaps or opt-out has a known pending gap?"}
+  n53b --> n54{"54. Any fix with a verified gap to correct?"}
   n53 -->|"No"| n54
   n54 -->|"Yes, pass still unused"| n54a["54a. Record the attempt and apply one correction pass"]
   n54a --> n55["55. Add new scouts to TaskList"]:::state
   n54 -->|"No gap or pass already started"| n55
-  n55 --> n56{"56. Any landed fix still unresolved?"}
+  n55 --> n56{"56. Any unresolved finding or fix?"}
   n56 -->|"Yes"| n56a["56a. Keep its mark and record pending evidence"]:::state
-  n56a --> n57["57. Step 5 · Finalize proved fixes and append their records"]:::state
+  n56a --> n57["57. Step 5 · Finalize verified outcomes and append eligible records"]:::state
   n56 -->|"No"| n57
-  n57 --> n58(["58. Return to branch validation or close the run"])
+  n57 -->|"Append failed"| n57a["57a. Save finding and append error for the report"]
+  n57a --> n58{"58. Local fixes and selected reviews?"}
+  n57 -->|"Recorded or no record due"| n58
+  n58 -->|"Yes"| n58a["58a. Run /review-fix-diff with selected_reviews and the saved base"]:::skill
+  n58a --> n58b(["58b. Return to branch validation or close the run"])
+  n58 -->|"No"| n58b
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -388,8 +379,12 @@ Function names describe what the main session does. Numbered comments match flow
 
 ```python
 def address_verdicts(arguments):                                     # 1 ·
-    if arguments.has_retired_flag():                                  # 2 ·
+    if arguments.has_retired_auto_alias():                            # 2 ·
         return stop_with_flag_replacement("--auto")                   # 2a ·
+    if arguments.has_retired_judge_opt_out():
+        announce_mandatory_judgment_and_ignore_flag()                  # 2b ·
+    if arguments.pinned_pr_handoff:
+        return follow_pr_handoff_with_caller_judgment(arguments)       # 2c ·
 
     if not arguments.marked_in and arguments.selection in ("", "marked"):  # 3 · Step 1
         results = run_marked_flow(arguments)                           # 3a ·
@@ -414,13 +409,16 @@ def select_and_apply_on_current_branch(arguments):
     if arguments.marked_in and not findings:
         return report_no_eligible_marks()                             # 9a ·
     test_command = arguments.test_cmd or infer_declared_test_runner()    # 10 ·
+    announce_mandatory_judge()
     issues = collect_selection_ambiguities_and_missing_test_command(findings)  # 11 ·
     if arguments.auto:
         # 11a · An explicit list from a caller sends only ambiguities to the judge.
         #       A missing test command skips only work that needs that command.
         rule_automatically(findings, issues, arguments.selection)
-    elif issues:
-        settle_one_batched_question_with_recommended_readings(issues)  # 11b ·
+        selected_reviews = []
+    else:
+        selected_reviews = ask_setup_and_separate_review_questions(issues)  # 11b ·
+    state = save_choices_and_base_if_selected(selected_reviews)         # 11c ·
 
     # 12 · Step 3 · Use the source lens in merged verdict headings. The order
     #      breaks dispatch ties after prerequisites, and empty lenses get no task.
@@ -428,7 +426,7 @@ def select_and_apply_on_current_branch(arguments):
         findings, order=["test-sdd", "auto-review", "refactor", "metrics", "scout"]
     )
     tasklist.add_reminder("Close with the final report")                # 13 ·
-    return apply_serial_batches(findings, test_command, arguments.no_verify_fixes)
+    return apply_serial_batches(findings, test_command, state)
 
 
 def run_marked_flow(arguments):
@@ -454,7 +452,7 @@ def run_marked_flow(arguments):
     # 21 · Step 2 · Resolve questions for all marked branches before switching.
     #      Automatic mode uses the judge for setup that would prompt.
     answers = resolve_marked_questions_upfront(selected, arguments.auto)
-    answers.no_verify_fixes = arguments.no_verify_fixes
+    answers.selected_reviews = save_separate_review_choices_or_auto_defaults(answers)
     never_stage = tracked_modifications()                              # 22 ·
     if tree and differs_between_tree_branches(tree, never_stage):       # 23 ·
         return halt_run("modified files differ between tree branches")  # 18a ·
@@ -501,6 +499,7 @@ def walk_tree(tree, selected, answers, never_stage, gate):
         marked = selected.for_branch(branch)
         if marked:                                                     # 27k ·
             # 27l · Steps 3 to 5 · Rebuild affected outputs before the next dispatch.
+            answers.save_base_if_selected(start_sha)
             result.findings += apply_marked_batches(marked, answers, never_stage)
         advance_after_branch_validation(branch, start_sha, marked, never_stage, gate, result)  # 27m ·
     return result                                                       # 28 ·
@@ -508,11 +507,11 @@ def walk_tree(tree, selected, answers, never_stage, gate):
 
 def advance_after_branch_validation(branch, start_sha, marked, never_stage, gate, result):
     result.save_branch_validation_range(branch, start_sha, head())     # 29 ·
-    if result.has_unresolved_landed_fix(branch):                      # 30 ·
+    if result.has_unresolved_judgment_or_fix(branch):                      # 30 ·
         return result.stop_subtree(branch, "fix verification failed")  # 30a ·
     if marked and not validate_with_matching_receipt(start_sha).passed: # 30 ·
         return result.stop_subtree(branch, "apply validation failed")  # 30a ·
-    if head() == origin_head(branch):                                 # 31 ·
+    if not result.changed_branch(branch) or head() == origin_head(branch):                                 # 31 ·
         return result.advance()                                        # 36 ·
     if not clean_apart_from(never_stage):                              # 32 ·
         return result.stop_subtree(branch, "leftover changes")          # 30a ·
@@ -531,17 +530,23 @@ def finish_marked_flow(selected, starting_branch, result, answers, never_stage):
     for finding in scouts:                                             # 38 ·
         branch = branch_from_enclosing_heading(finding)                 # 38a ·
         target = classify_scout_target(finding)                         # 38b ·
+        if not finding.authorizes_edit:
+            judge_and_annotate_without_publication(finding)            # 38b0 ·
+            continue
         if target.is_pr_title_or_body:
-            patch_live_pr_and_annotate(finding)                         # 38b1 ·
+            judge_then_patch_live_pr_and_annotate(finding)                         # 38b1 ·
             continue
         if branch is None:
-            apply_locally_without_commit_and_annotate(finding)          # 38b2 ·
+            judge_local_change_and_run_selected_reviews(finding, answers)          # 38b2 ·
             continue
 
         checkout(branch)                                               # 38b3 ·
+        answers.save_base_if_selected(head())
         result.findings += apply_scout_batches(finding, answers, never_stage)
-        if result.has_unresolved_landed_fix(branch) or not lint_and_related_tests_pass(branch): # 38c ·
+        if result.has_unresolved_judgment_or_fix(branch) or not lint_and_related_tests_pass(branch): # 38c ·
             return halt_run("scouts branch fix verification or validation failed") # 38d ·
+        if not result.changed_branch(branch):
+            continue
         if not push_explicit_fast_forward_refspec(branch):              # 38e ·
             return halt_run("scouts branch push rejected")              # 38d ·
         if merge_forward_explicitly_requested():                        # 38f ·
@@ -554,7 +559,7 @@ def finish_marked_flow(selected, starting_branch, result, answers, never_stage):
     return result
 
 
-def apply_serial_batches(findings, test_command, no_verify_fixes):
+def apply_serial_batches(findings, test_command, state):
     selected = findings                                                # 40 ·
     # 41 · Step 4 · Carry a developer's AI! instruction verbatim and let it
     #      override the proposed patch before choosing a lane.
@@ -566,6 +571,8 @@ def apply_serial_batches(findings, test_command, no_verify_fixes):
         match batch.route:
             case "prose test":
                 results = skip_planned_tests_that_cover_prose(batch)    # 43a ·
+            case "no edit":
+                results = prepare_answers_and_decisions(batch)         # 43a1 ·
             case "non-code":
                 results = dispatch_direct_coder(batch)                  # 43b ·
             case "structure only":
@@ -583,7 +590,7 @@ def apply_serial_batches(findings, test_command, no_verify_fixes):
         if not any_batches_remain():                                   # 50 ·
             break
         advance_to_next_ready_batch()                                  # 50a ·
-    return settle_landed_fixes(outcomes, no_verify_fixes)               # 51 ·
+    return judge_findings_and_fixes(outcomes, state)               # 51 ·
 
 
 def record_batch_outcomes_and_hold_fixes(results):
@@ -594,30 +601,32 @@ def record_batch_outcomes_and_hold_fixes(results):
             case "LANDED_WITH_PROOF":
                 outcomes.append(finding.save_pending_evidence())       # 47a ·
                 continue
-            case "SKIPPED" | "INVALID":
-                consume_mark_and_write_outcome_reason_and_evidence(finding)  # 47b · Step 5
+            case "ANSWER" | "SKIPPED" | "INVALID":
+                outcomes.append(finding.save_proposed_decision())      # 47b ·
             case "failed":
                 outcomes.append(finding.keep_mark_for_retry())          # 47c ·
                 continue
-        outcomes.append(finding)
-        if not append_final_outcome_record(finding):                    # 48 ·
-            record_append_problem_for_report(finding)                    # 48a ·
+        defer_final_record_and_keep_mark(finding)                      # 48 ·
     return outcomes
 
 
-def settle_landed_fixes(outcomes, no_verify_fixes):
-    work = collect_fixes_proof_and_saved_rulings(outcomes)              # 52 · Step 4.1
-    unjudged_initial_fixes = work.initial_fixes_needing_a_ruling()
-    if unjudged_initial_fixes and not no_verify_fixes:                  # 53 ·
-        rulings = dispatch_one_read_only_reviewer(unjudged_initial_fixes, head())  # 53a ·
+def judge_findings_and_fixes(outcomes, state):
+    work = collect_answers_proof_and_saved_rulings(outcomes)            # 52 · Step 4.1
+    pending = work.findings_answers_and_fixes_needing_a_ruling()
+    if pending:                                                        # 53 ·
+        rulings = dispatch_one_read_only_reviewer(pending, head())      # 53a ·
         verify_and_save_rulings(work, rulings, head())                  # 53b ·
     if work.has_proved_gaps_with_unused_correction():                   # 54 ·
         work = record_attempt_and_apply_corrections(work)              # 54a ·
     tasklist.add_scouts_from_workers_and_judges()                       # 55 ·
-    if work.has_unresolved_landed_fixes():                              # 56 ·
+    if work.has_unresolved_judgments_or_fixes():                              # 56 ·
         keep_marks_and_record_pending_evidence(work)                   # 56a ·
-    write_final_applied_outcomes_and_records(work.proved_fixes)         # 57 · Step 5
-    return results_for_caller(outcomes, work)                           # 58 ·
+    failures = finalize_verified_results_and_append_eligible_records(work)  # 57 · Step 5
+    if failures:
+        record_append_problems_for_report(failures)                    # 57a ·
+    if work.has_local_fixes and state.selected_reviews:                 # 58 ·
+        work.reports = review_fix_diff(state.base, state.selected_reviews)  # 58a ·
+    return results_for_caller(outcomes, work)                           # 58b ·
 
 
 def close_run(arguments, results):
@@ -635,5 +644,4 @@ def close_run(arguments, results):
     if arguments.invoked_by_skill:                                      # 63 ·
         return hand_back_ledger_and_evidence(report, validation)         # 63a ·
     print_final_report(report)                                         # 64 ·
-    print_done_marker_with_known_commit_range()                         # 65 · Step 7
 ```

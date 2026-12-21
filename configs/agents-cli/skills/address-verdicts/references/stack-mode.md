@@ -19,33 +19,33 @@ Read every `verdict_quality-gate_*.md` in CWD, including older files for the sam
 
   - To select such a finding, name it in an explicit list. This works only on the current branch.
 
-- List marked findings outside code fences because a finding may quote a heading. Exclude findings with a `SKIPPED` or `INVALID` line.
-
-```bash
-awk '/^[[:space:]]*[`][`][`]/{f=!f; next} f{next} /^##+ /{if(h!=""&&!k)print h; h=""; k=0} /^### [0-9]+\. \[AI!([: ][^]]*)?\]/{h=$0} /^SKIPPED \(/{k=1} /^INVALID \(/{k=1} END{if(h!=""&&!k)print h}' <file>
-```
+- Use [parse-ai-markers](../../parse-ai-markers/SKILL.md) on verdict headings outside code fences because a finding may quote a heading. Include notes, questions and reopened findings under [marked selection](marked-selection.md).
 
 - If no file has a marked finding, stop and tell the user to tag a heading `### N. [AI!][...]` first.
 - If two files review the same branch, process both because the human marked both.
 
+## Decisions without edits
+
+Send answers and other decisions without edits through §4.1 and §5. A question about a prior ruling leaves that outcome intact. Never publish a change for these decisions.
+
 ## Scouts files
 
-Also read every `verdict_scouts*.md` in CWD, with the same `[AI!]` heading test as above.
+Also read every `verdict_scouts*.md` in CWD, with the same heading selection as above.
 Findings use `### N. [AI!...]<farol> [<Severity>][scout #id] <target>` under `## ... \`<branch>\`` section headings.
 The farol and severity pairs are 🔴 `[Important]`, 🟡 `[Recommended]` or 🟢 `[Nit]`.
 
 - Read the branch between backticks in the enclosing `##` heading. Ignore the filename.
   - One scouts file covers several PRs, so its name cannot identify the branch.
 
-- Edit a PR body or title (e.g. "PR #2873 body, line 27") using the live PR body. Skip checkout and commit.
-  - Use `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>`.
+- For a PR body or title, have the fresh §4.1 reviewer check the proposed edit against the live text before writing. Skip checkout, commit and local reviews.
+  - Only for an authorized edit the judge verified, use `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>`.
   - The PR body lives on GitHub, outside the checkout.
 
-- If a section has no branch (e.g. "Local planning docs (uncommitted, no branch)"), apply its findings in the current directory and leave them uncommitted.
+- For a local section without a branch, leave changes uncommitted. Use the working-tree diff in §4.1 and for selected follow-up reviews.
 
 - Each scouts branch is its own PR, so skip the tree walk and the merge forward from the parent branch.
   - Check out the branch, apply fixes through §3-§5, validate, then use the [fast-forward push form](../../commit-standards/SKILL.md).
-  - Stop before pushing if §4.1 leaves a landed fix unresolved.
+  - Stop before pushing if §4.1 reports a failure. Skip the push and child merges unless this batch changed the branch.
   - Scouts branches are independent PRs. Merging a parent into one could introduce unrelated changes.
 
 - Only if the developer requested a merge forward (§"Merge forward is opt-in"), run `gh pr list --base <branch> --state open` after the push. Scouts branches can themselves be stacked.
@@ -101,7 +101,9 @@ Stop and name the affected branches if either condition holds.
 
 - If `git worktree list` shows a branch in the tree checked out elsewhere, stop. Git would refuse that checkout.
 
-- In one ask-me call, ask all §2 questions for every marked finding across all files.
+- Run §2 once across all files, including the mandatory judge notice and separate review choices for local fixes. With `--auto`, use defaults without prompting.
+
+  Save the review base per checkout after any merge and before its first edit. Run §5's selected reviews before leaving that checkout.
 
 - Skip the learning run. Each finding's outcome sends a record to the learning store. Only a later `/improve-from-user` batch teaches those lessons.
 
@@ -160,7 +162,7 @@ Skip the stopped subtree and continue with siblings and other subtrees.
 
 4. If the merge changed anything, validate `git diff --name-only <pre-merge-sha>..HEAD` through [the shared receipt procedure](validation-receipts.md). Stop if validation fails or is unavailable.
 
-5. Apply this branch's marked findings through §3-§5. Stop its subtree if §4.1 reports an unresolved landed fix.
+5. Apply this branch's marked findings through §3-§5. Stop its subtree if §4.1 reports a failure.
    - When an apply touched paths the build steps cover, re-run them before the next dispatch.
 
 6. Validate `git diff --name-only <branch-start-sha>..HEAD` through the same procedure. Stop if validation fails or is unavailable.
@@ -170,7 +172,7 @@ Skip the stopped subtree and continue with siblings and other subtrees.
 
    - Use the fast-forward push form. The human authorized marked-mode pushes without a confirmation.
 
-   - Skip the push when HEAD equals `origin/<branch>`. A rejected push stops the subtree.
+   - Skip the push unless this batch added a fix or requested merge. Also skip it when HEAD equals `origin/<branch>`. A rejected push stops the subtree.
 
 8. Watch CI only if step 7 pushed and the PR targets the trunk that triggers the gate workflow. Never watch a PR targeting another branch.
    - Poll `gh run list --workflow <gate file> --commit <pushed sha> --json databaseId --jq '.[0].databaseId'` until it prints an id, timing out after 10 minutes.
@@ -214,4 +216,5 @@ STOPPED <branch> (#<pr>) at <step>: <cause> [conflicts: <files>] · skipped: <de
 List every `[AI!]` tag §"Select the marked findings" ignored, with its file and finding number.
 
 Explain that the next marked run retries each remaining `[AI!]` tag. Deleting the tag drops the finding.
-Findings with a `SKIPPED` or `INVALID` line stay excluded until the human deletes that line.
+
+For findings with `SKIPPED` or `INVALID` lines, follow the [reopening rules](outcome-reopening-and-failures.md).

@@ -12,31 +12,21 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 ## Glossary
 
-- **`AI!`** - A requested action. Resolve it in the action pass.
-
-- **`AI?`** - A question. Answer in its verdict finding during the batch-wide question pass.
-
-- **`AI:`** - A note for the judge to assess before recording an outcome.
-
-- **`--auto`** - Use setup defaults, stop when required setup has no default, and send held findings to the judge without prompting.
+- **`--auto`** uses setup defaults and sends held findings to the judge without prompting.
 
 - **Cluster** groups related findings.
 
-- **Held finding** - A finding with evidence against the request and no outcome yet. An interactive run waits for the developer to mark it.
+- **Held finding** awaits a decision. Its marker stays in place.
 
-- **Judge** assesses ambiguous findings.
+- **Judge** means a fresh read-only LLM reviewer who checks each finding, answer and fix against evidence.
 
-- **Learning record** - The outcome saved by record-learning. Its receipt permits stripping the marker.
+- **Learning record** stores the outcome. Its receipt permits stripping the marker.
 
-- **Outcome labels** are `APPLIED` for a committed fix, `SKIPPED` for a declined request, and `INVALID` for an invalid marker.
+- **Markers** request action with `AI!`, ask a question with `AI?` or add a note with `AI:`.
 
-- **Retired flags** - `--auto-solve` and `--no-ask` stop the run before any edits. Use `--auto` for unattended sweeps.
+- **Optional reviews** check for regressions, missing tests or simpler code. Each defaults to No.
 
-- **Review tails** are optional read-only follow-up reviews for code structure, correctness, and test quality. They compare against `BATCH_BASE_SHA`, the starting commit.
-
-- **Run state** records setup and progress in the session scratchpad so the sweep can resume.
-
-- **Verdict** tracks one finding per source mark.
+- **Run state** saves progress, the selected reviews and their starting commit in the session scratchpad.
 
 ## Flowchart
 
@@ -45,16 +35,14 @@ The numbered pseudo-code comments match the diagram node IDs.
 ```mermaid
 flowchart TD
   target{"File path or PR URL?"}:::start
-  draft["Read the authenticated user's pending review and compare staged originals"]
-  capture["Prepare changes and capture each human marker before a write"]
-  verify["Apply the draft edit and complete outcomes after readback"]
+  draft["Check pending review markers without offering local reviews"]
   setup["Validate flags and persist run setup"]
   gather["Recover interrupted work and gather verdict findings"]
   resolve["Answer questions, decide actions, and strip resolved marks"]
-  report["Run optional review tails and report once"]
+  report["Run selected reviews and report once"]
   stopped(["Stop before editing"])
 
-  target -->|"PR URL"| draft --> capture --> verify
+  target -->|"PR URL"| draft
   target -->|"File path"| setup
   setup -->|"Setup saved"| gather
   setup -->|"Retired flag or missing automatic target"| stopped
@@ -66,22 +54,25 @@ flowchart TD
 
 ### Validate flags and persist run setup
 
-Ask about missing targets and whether to run the optional reviews in one message. Reviews are off by default. Save the answers and starting commit in the scratchpad for recovery.
+Use [Review choices](../../review-fix-diff/SKILL.md) for the user-facing questions. The required judge also checks answers that need no edit.
 
 ```mermaid
 flowchart TD
   n1(["1. Invoke /address-ai-comments or ask to sweep AI comments"]):::start
   n1 --> n2{"2. Is a retired flag present?"}
   n2 -->|"Yes"| n2a(["2a. Stop and name --auto"])
-  n2 -->|"No"| n3{"3. Step 1 · Is this an --auto run?"}
-  n3 -->|"No"| n3a["3a. Ask once for missing targets and the optional review toggle"]:::gate
-  n3 -->|"Yes"| n4{"4. Is a target available?"}
-  n4 -->|"No"| n4a(["4a. Stop before writing and name the missing target"])
-  n4 -->|"Yes, reviews off"| n5["5. Store targets and the review toggle in scratchpad run state"]:::state
-  n3a --> n5
-  n5 --> n6{"6. Are the review tails enabled?"}
-  n6 -->|"Yes"| n6a["6a. Persist BATCH_BASE_SHA from the current Git HEAD"]:::state
-  n6 -->|"No"| n7["7. Proceed with persisted setup"]
+  n2 -->|"No"| n3["3. Announce mandatory judgment even without optional reviews"]
+  n3 --> n4{"4. Target supplied?"}
+  n4 -->|"No, --auto"| n4a(["4a. Stop before writing and name the missing target"])
+  n4 -->|"No, interactive"| n4b["4b. Ask for paths or a PR URL"]:::gate
+  n4b --> n4
+  n4 -->|"PR URL"| n4c(["4c. Check pending review markers without offering local reviews"])
+  n4 -->|"Paths"| n5{"5. Step 1 · Interactive local run?"}
+  n5 -->|"Yes"| n5a["5a. Offer correctness, testing and refactor separately, each defaulting to No"]:::gate
+  n5 -->|"No, select none"| n6["6. Store targets and selected_reviews in scratchpad run state"]:::state
+  n5a --> n6
+  n6 -->|"Any selected"| n6a["6a. Persist BATCH_BASE_SHA and pre-existing changes before edits"]:::state
+  n6 -->|"None"| n7["7. Proceed with persisted setup"]
   n6a --> n7
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -90,6 +81,24 @@ flowchart TD
   classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
   classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### Check pending review markers without offering local reviews
+
+```mermaid
+flowchart TD
+  n4c1["4c1. Read the authenticated user's draft with /pending-pr-review"]:::skill
+  n4c1 --> n4c2["4c2. Match staged originals, recover pending records and prepare precise operations"]
+  n4c2 --> n4c3["4c3. Dispatch reviewer on marks, answers and edits · agent-pinned · serial · foreground"]:::dispatch
+  n4c3 --> n4c4["4c4. Hold unsupported operations and capture each plan with /record-learning"]:::skill
+  n4c4 -->|"Capture succeeded"| n4c5["4c5. Apply supported edits in safe order through /pending-pr-review"]:::skill
+  n4c5 -->|"Concurrent change"| n4c2
+  n4c5 -->|"Readback verified"| n4c6["4c6. Complete verified outcomes and report remaining markers without submitting"]:::state
+  n4c4 -->|"Capture failed"| n4c7(["4c7. Stop before writing"])
+
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
 ```
 
 ### Recover interrupted work and gather verdict findings
@@ -130,16 +139,15 @@ Reuse existing findings for duplicates. Act only on findings without an outcome.
 flowchart TD
   n16(["16. Recorded findings and complete tasklist"]):::start
   n16 --> n17{"17. Step 4 · Does any AI? question remain?"}
-  n17 -->|"Yes"| n17a["17a. Answer in its finding with evidence, then close and record it"]:::state
-  n17a --> n17b["17b. Strip only after the learning record exists"]:::state
-  n17b --> n17
-  n17 -->|"No"| n18["18. Report all answers in one message with cluster and file locations"]
+  n17 -->|"Yes"| n17a["17a. Dispatch reviewer on all proposed answers · agent-pinned · serial · foreground"]:::dispatch
+  n17a --> n17b["17b. Close supported answers, record them, then strip. Keep unresolved marks"]:::state
+  n17b --> n18["18. Report all answers and gaps with cluster and file locations"]
+  n17 -->|"No"| n18
   n18 --> n19{"19. Does a cluster still have an action or note to resolve?"}
-  n19 -->|"Yes"| n19a{"19a. Is the finding held in interactive mode without a developer ruling?"}
-  n19a -->|"Yes"| n19a1["19a1. Keep the marker and report the held finding with evidence"]
-  n19a1 --> n19
-  n19a -->|"No"| n19b["19b. Decide each action or note using the developer mark or judge rules"]
-  n19b --> n19c["19c. Commit each applied change alone and record its outcome"]:::state
+  n19 -->|"Yes"| n19a["19a. Prepare decisions and actual changes using developer marks and hold rules"]
+  n19a --> n19b["19b. Dispatch reviewer on the cluster and its diff · agent-pinned · serial · foreground"]:::dispatch
+  n19b -->|"Held or unsupported"| n19b1["19b1. Keep the marker and report the reason"] --> n19
+  n19b -->|"Supported"| n19c["19c. Commit each applied change alone and record its outcome"]:::state
   n19c --> n19d["19d. Append the learning record for the closed finding"]:::state
   n19d -->|"Append succeeds"| n19e["19e. Strip only the handled marker line"]:::state
   n19d -->|"Append fails"| n19f["19f. Retain the marker and report the failed append"]
@@ -159,19 +167,19 @@ If a requested action proves invalid, write `INVALID (<why>)` directly above the
 
 If the record append fails, preserve the marker and include any affected pushed apply in the warning.
 
-### Run optional review tails and report once
+### Run selected reviews and report once
 
 The [review-fix-diff skill](../../review-fix-diff/SKILL.md) owns the review write guard, report triage, and opt-in apply offer. A failed review leaves the other reports usable.
 
 ```mermaid
 flowchart TD
   n21(["21. Resolved clusters and recorded holds or failures"]):::start
-  n21 --> n22{"22. Were optional review tails enabled?"}
-  n22 -->|"Yes"| n22a[["22a. Step 5 · Call /review-fix-diff"]]:::skill
-  n22a --> n22b{"22b. Did a tail violate the review mutation contract?"}
+  n21 --> n22{"22. Did files change and is selected_reviews nonempty?"}
+  n22 -->|"Yes"| n22a[["22a. Step 5 · Call /review-fix-diff with selected_reviews and the saved base"]]:::skill
+  n22a --> n22b{"22b. Did a reviewer change protected files?"}
   n22b -->|"Yes"| n22b1(["22b1. Abort and report the contract violation"])
-  n22b -->|"No"| n22c["22c. Collect usable findings and note any missing tail"]
-  n22c --> n23["23. Step 6 · Report tasks, file locations, holds, failures, and any tail findings"]
+  n22b -->|"No"| n22c["22c. Collect usable findings and note failed reviews"]
+  n22c --> n23["23. Step 6 · Report tasks, file locations, holds, failures, and selected review results"]
   n22 -->|"No"| n23
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -191,21 +199,36 @@ def address_ai_comments(args):                                   # 1 ·
     if args.uses_retired_flag:                                    # 2 ·
         return stop_and_name_auto()                              # 2a ·
 
-    if args.auto:                                                # 3 · Step 1 ·
-        targets = args.targets
-        if not targets:                                          # 4 ·
-            return stop_before_writing("target path")            # 4a ·
-        review_tails = False
-    else:
-        targets, review_tails = batch_missing_setup_questions(args)  # 3a ·
+    announce_mandatory_judge()                                    # 3 ·
+    targets = args.targets                                        # 4 ·
+    if not targets and args.auto:
+        return stop_before_writing("target path or PR URL")         # 4a ·
+    if not targets:
+        targets = ask_for_paths_or_pr_url()                       # 4b ·
+    if is_pr_url(targets):
+        return check_pending_review(targets)                      # 4c ·
+    selected_reviews = []                                         # 5 · Step 1
+    if not args.auto:
+        selected_reviews = ask_separately_with_default_no()        # 5a ·
+    state = persist_run_setup(targets, selected_reviews)           # 6 ·
+    if selected_reviews:
+        state.save_batch_base_and_existing_changes()               # 6a ·
+    confirm_persisted_setup(state)                                # 7 ·
+    findings = gather_findings_from_persisted_setup(state)         # 8 ·
+    results = resolve_clusters(findings)                           # 16 ·
+    return finish_sweep(state, results)                            # 21 ·
 
-    state = persist_run_setup(targets, review_tails)              # 5 ·
-    if review_tails:                                             # 6 ·
-        state.save_batch_base_sha(git_head())                     # 6a ·
-    confirm_persisted_setup(state)                               # 7 ·
-    findings = gather_findings_from_persisted_setup(state)       # 8 ·
-    results = resolve_clusters(findings)                         # 16 ·
-    return finish_sweep(state, results)                          # 21 ·
+
+def check_pending_review(url):
+    draft = read_authenticated_draft(url)                         # 4c1 ·
+    while True:
+        plans = recover_and_prepare_operations(draft)             # 4c2 ·
+        judgments = dispatch_reviewer_for_new_or_changed_plans(plans)  # 4c3 ·
+        if not hold_unsupported_and_capture(plans, judgments):    # 4c4 ·
+            return stop_before_writing("capture failed")          # 4c7 ·
+        draft = apply_supported_operations_and_read_back(plans)   # 4c5 ·
+        if not draft.concurrent_change:
+            return complete_verified_results_and_report(draft)   # 4c6 ·
 
 
 def gather_findings_from_persisted_setup(state):
@@ -225,37 +248,33 @@ def gather_findings_from_persisted_setup(state):
 
 def resolve_clusters(findings):
     answers = []
-    while findings.has_unanswered_questions():                   # 17 · Step 4 ·
-        finding = findings.next_question()
-        answers.append(answer_close_and_record(finding))         # 17a ·
-        strip_if_learning_record_exists(finding)                 # 17b ·
-    report_all_answers_with_locations(answers)                   # 18 ·
+    if findings.has_unanswered_questions():                       # 17 · Step 4
+        rulings = dispatch_reviewer_for_answers(findings.questions)  # 17a ·
+        answers = record_supported_answers_then_strip(rulings)    # 17b ·
+    report_answers_and_gaps_with_locations(answers)               # 18 ·
 
-    while findings.has_more_actions_or_notes():                   # 19 ·
-        finding = findings.next_by_cluster()
-        if interactive_hold_without_developer_ruling(finding):   # 19a ·
-            retain_marker_and_report_hold(finding)               # 19a1 ·
-            continue
-
-        # 19b · Record invalidation and evidence above the source mark when applicable.
-        outcome = decide_using_developer_mark_or_judge(finding)
-        commit_applied_change_alone_and_record_outcome(outcome)  # 19c ·
-        if append_learning_record(outcome):                     # 19d ·
-            strip_only_handled_marker(finding)                    # 19e ·
-        else:
-            retain_marker_and_report_append_failure(finding)     # 19f ·
+    for cluster in findings.action_and_note_clusters():           # 19 ·
+        changes = prepare_decisions_and_changes(cluster)          # 19a ·
+        rulings = dispatch_reviewer_for_changes(changes)          # 19b ·
+        for finding, outcome in rulings:
+            if outcome.held_or_unsupported:
+                retain_marker_and_report_hold(finding)           # 19b1 ·
+                continue
+            commit_applied_change_alone_and_record_outcome(outcome)  # 19c ·
+            if append_learning_record(outcome):                  # 19d ·
+                strip_only_handled_marker(finding)               # 19e ·
+            else:
+                retain_marker_and_report_append_failure(finding)  # 19f ·
 
     return commit_eligible_strips_together(findings)              # 20 ·
 
 
 def finish_sweep(state, results):
-    if state.review_tails:                                       # 22 ·
-        # 22a · Step 5 · Review working tree against the persisted batch base.
-        tails = call_review_common_tails(state.batch_base_sha)
-        if tails.has_mutation_contract_violation():               # 22b ·
-            return abort_and_report_violation(tails)             # 22b1 ·
-        results.collect_usable_tails_and_offer_opt_in_apply(tails)  # 22c ·
+    if results.files_changed and state.selected_reviews:           # 22 ·
+        reviews = review_fix_diff(state.batch_base_sha, state.selected_reviews)  # 22a · Step 5
+        if reviews.has_mutation_contract_violation():             # 22b ·
+            return abort_and_report_violation(reviews)            # 22b1 ·
+        results.collect_reports_and_offer_opt_in_apply(reviews)  # 22c ·
 
-    report_once(results)                                         # 23 · Step 6 ·
-    print_done_marker(results.applied_commit_scope_if_known)     # 24 · Step 7 ·
+    report_once(results)                                         # 23 · Step 6
 ```

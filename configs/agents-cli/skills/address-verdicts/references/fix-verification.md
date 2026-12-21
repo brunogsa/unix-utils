@@ -1,23 +1,25 @@
-# Verify landed fixes
+# Verify findings and fixes
 
-Run this check once per checkout after the first batches of fixes and before finalizing those commits. Every mode still requires the proof in §4.
+Run this check once per checkout after the initial batches, before finalizing outcomes. Every mode still requires the proof in §4. For a [PR handoff](pr-comments-handoff.md), the caller runs this check with the replies.
 
 - As each commit lands, save its SHA and proof or gap in a `Fix verification pending` evidence line. The next run can resume without reapplying it.
 
-- With `--no-verify-fixes`, skip the judge. Finalize fixes that passed the normal checks and have no earlier unresolved gap.
+## Review each selected finding
 
-  If no commits need verification and no gap remains, report `not applicable`.
+Capture the branch and HEAD. Dispatch one fresh, read-only `reviewer` with the exact verdict path and heading ID, original finding, marker instruction and evidence per item. Include the initial SHA, commit diff and proof for fixes.
 
-## Review the current fix
+- Include proposed answers, skips and invalid rulings, even when the batch produced no diff. Check that each resolves the finding and respects the developer's instructions.
 
-Capture the branch and HEAD. Dispatch one fresh, read-only `reviewer` with the exact verdict path and heading ID, original finding, marker instruction, initial SHA, commit diff, and proof.
+  Reuse a fresh selection judge's evidenced answer or ruling if nothing changed. A decision to apply never verifies the resulting fix.
+
+- For an insufficient answer or decision, keep the mark and report the gap without recording an outcome. For sufficient ones, follow §5 and the [reopening rules](outcome-reopening-and-failures.md).
 
 - Require one `sufficient` or `insufficient` ruling per finding. Ask for evidence and the smallest correction for each gap.
   - Workers provide evidence for the cases they checked. The judge checks whether those cases and the committed fix satisfy the original finding.
 
 - Before accepting rulings, verify identity, coverage, evidence and the recorded HEAD. If a ruling is missing, unreadable, stale or incomplete, leave the affected fixes unresolved.
 
-  Report the failure without starting another judge.
+  Report the affected findings as failures without starting another judge.
 
 ## Correct once and record the outcome
 
@@ -42,12 +44,12 @@ On retry, inspect the listed commits and current diff. Request a new initial fix
 
 If a correction started, recheck its commit and ordinary proof. Keep the finding unresolved if evidence is missing. Never send a resumed correction for another judgment or correction.
 
-For initial fixes still present, reuse a valid recorded ruling. If verification is enabled, judge initial fixes that have proof but lack a usable ruling.
+For initial fixes still present, reuse a valid recorded ruling. Judge initial fixes that have proof but lack a usable ruling.
 Start a corrective pass for an unresolved gap only if none has started. Replace pending evidence when the finding closes.
 
 ## Report the result
 
-Report `Fix verification: passed` when all judged fixes are sufficient, `corrected` when corrections resolve every gap, or `failed` when a landed fix is still unresolved.
+Report `Fix verification: passed` when all judged results are sufficient, `corrected` when corrections resolve every gap, or `failed` when a ruling or fix remains unresolved.
 
-For a successful opt-out, report `disabled` and list any corrections alongside the findings.
+Report `not applicable` only when nothing required judgment.
 Return the result, SHAs and proof to the caller. Stack and quality-gate block publication on `failed`.

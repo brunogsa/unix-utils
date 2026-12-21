@@ -21,7 +21,7 @@ Each file marker returned by [parse-ai-markers](../../parse-ai-markers/SKILL.md)
 
 ## Order of writes
 
-1. Write the finding.
+1. Write the finding. Obtain the [judge's ruling](judge-and-auto.md) on the answer, disposition or actual fix before finalizing the outcome.
 
 2. If applying the finding this run, commit its change separately from all other markers. Record `APPLIED (<sha>)` with that commit.
 

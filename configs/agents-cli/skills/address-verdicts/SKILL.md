@@ -6,7 +6,7 @@ description: "Apply verdict_*.md findings, marking each APPLIED/SKIPPED in place
 ## Usage
 
 ```
-/address-verdicts [<which ones> | --marked-in <verdict-file>] [--auto] [--test-cmd <cmd>] [--no-verify-fixes]
+/address-verdicts [<which ones> | --marked-in <verdict-file>] [--auto] [--test-cmd <cmd>]
 ```
 
 Match `<which ones>` against the available findings in this order.
@@ -28,7 +28,7 @@ With `--auto`, follow `references/auto-selection.md` for rulings and explicit li
 
 - `--test-cmd <cmd>` supplies the test command so §2 can use it without guessing or asking.
 
-- `--no-verify-fixes` skips the independent fix review in §4.1. The normal proof and validation checks still run.
+- If given `--no-verify-fixes`, announce its retirement and continue with mandatory judgment.
 
 ## What this is
 
@@ -53,7 +53,15 @@ The caller identifies one verdict, lists the finding IDs and specifies when to r
 
 Other selections work on the current branch. Use [`references/locate-lens-files.md`](references/locate-lens-files.md) to locate lens files. Only stack mode can push.
 
-## 2. Resolve `<which ones>`, and the test command
+## 2. Preflight
+
+Tell the user, "A fresh LLM judge always checks the findings and fixes, even if you skip every optional review. This includes answers without edits."
+
+For local fixes, include the [Review choices](../review-fix-diff/SKILL.md) with the setup questions. Ask separately about regressions, gaps in test coverage and simpler code with the same behavior.
+
+Default each read-only review to No. With `--auto`, ask nothing and select none. Save `selected_reviews` (a subset of `correctness`, `testing`, `refactor`) in the scratchpad for the run.
+
+If selected, save `BATCH_BASE_SHA=$(git rev-parse HEAD)` per checkout before edits. Note existing changes to exclude them. Reuse the saved choices and base on resume.
 
 Match the argument against the files found in §1. For either marker selection, use [`references/marked-selection.md`](references/marked-selection.md).
 
@@ -80,7 +88,7 @@ To reopen a skipped or invalid finding with `AI!:` or `AI:`, follow [outcome reo
 
 Test-driven development (TDD) needs a command for the failing (RED) and passing (GREEN) tests in §4. Use the repo's declared runner. If missing, ask with the other §2 questions.
 
-**Under `--auto`, ask no questions.** The AI judge resolves each ambiguity. Record the outcome under the `--auto` rules in Usage and continue.
+**Under `--auto`, ask no questions.** Dispatch a fresh read-only `reviewer` to resolve ambiguities under [automatic selection](references/auto-selection.md).
 
 If `--auto` lacks a test command, skip only findings that need one. The refactor agent can still apply its findings because it checks tests before and after.
 
@@ -135,21 +143,21 @@ The agents commit under `commit-standards`. Confirm every reported SHA exists an
 
 It returns an invalid ruling with a reason and verifiable evidence (a `path:line`, command output or doc link).
 
-In the main session, use Edit to write `INVALID (<why>)` in the finding's body with evidence directly below. This records the ruling in the transcript. Never count it as failed.
+After §4.1 confirms it, use Edit in the main session to write `INVALID (<why>)` with evidence directly below.
 
 Check every finding against its commit diff and proof. If a result is missing, its SHA is unrelated or the proof misses the case, report failure without a final outcome.
 
-**Evaluate each finding separately in a partial batch.** Send only committed fixes with verified evidence to §4.1.
+**Evaluate partial batches per finding.** Send verified commits and decisions without edits to §4.1. Include questions and skips from §2, even if no worker ran.
 
-### 4.1. Judge the landed fixes once
+### 4.1. Judge findings and fixes once
 
-Follow [fix verification](references/fix-verification.md) after the initial batches in each checkout. Then finish §5 for those fixes.
+Follow [fix verification](references/fix-verification.md) after the initial batches in each checkout, even for questions alone. Then finish §5.
 
 Send any new scouts from this step or from workers applying fixes to TaskList.
 
 ## 5. Annotate each finding when its outcome is final
 
-Record final skips and invalid rulings as each batch returns. Save evidence for committed fixes until §4.1 settles them.
+Wait for §4.1 before recording any outcome.
 
 - **In the finding's heading**, put `[Done]` immediately after the number and before the severity and lens tags. Follow `task-status-markers`, as in `### 1. [Done]🔴 [Important][refactor] <title>`.
 
@@ -184,6 +192,8 @@ Submit the final finding to [the outcome recorder](../record-learning/SKILL.md).
 - For a skipped finding, remove the mark. The `SKIPPED` line makes the finding final.
 
 [`references/design-rationale.md`](references/design-rationale.md) explains why there are two marks.
+
+After local fixes, call [review-fix-diff](../review-fix-diff/SKILL.md) once per changed checkout with only `selected_reviews` and the diff from its saved base. Skip empty selections. Report returned paths, findings and failures in §6.
 
 ## 6. Close with a report
 

@@ -10,7 +10,7 @@ At step 0, load this file first in the main session. Gather the following inform
 
 Ask only applicable questions with the [client question tool](../../personal-environment/SKILL.md).
 
-In `--auto`, use defaults without prompting. Stop on any unapproved branch switch or dirty tree.
+In `--auto`, save `selected_reviews: []` and take the other defaults without prompting. Stop on any unapproved branch switch or dirty tree.
 
 Explain each option's trade-offs. When previews are available, show files with uncommitted changes, candidate commands and check steps in each option's preview.
 
@@ -18,7 +18,11 @@ Otherwise, include those details in the prompt or option text.
 
 ## Candidate questions
 
-Ask the applicable questions in priority order.
+Ask the applicable questions in priority order. For each group containing rows 5a, 5b or 5c, include the [Review choices](../../review-fix-diff/SKILL.md) notice.
+
+> A fresh LLM judge always checks the findings and fixes, even if you skip every optional review. Optional reviewers only report findings.
+
+Explain that the judge also checks the exact replies before publication. Each optional review covers the batch's changes after the push.
 
 | # | Header | Condition | Question | Options (default first) |
 |---|---|---|---|---|
@@ -27,7 +31,9 @@ Ask the applicable questions in priority order.
 | 2 | `Baseline` | always | "Record a lint+test baseline before any cluster edit, to catch pre-existing breakage?" | **No - skip (Rec.)** - faster, only worth it if the repo might already be red, and step 7 honors your green gate choice / **Yes - capture baseline** - runs 1c's probe now, aborts if red, and previews the runner table from `opt-in-gates.md`. |
 | 3 | `Checker cmd` | Baseline is enabled, no command was supplied, and 1c's table matched multiple markers or none | "Which lint/test commands should establish the baseline?" | One option per matched candidate (or best guess when none matched), each previewing its exact command; "Other" always lets the user type a custom command. |
 | 4 | `Green gate` | always | "Gate the push on a green full-repo lint+test run, fixing any batch-caused regression?" | **No - skip (Rec.)** - omits the full-repo run while retaining focused proof and the batch judgment / **Yes - gate before push** - blocks push until green, pre-existing red reported; preview: gate mechanics from `opt-in-gates.md`. |
-| 5 | `Tails` | always | "After pushing, run the structure, correctness, and test-quality reviews over this batch's commit range?" | **No - skip (Rec.)** - continue to the optional merge and watch / **Yes - run reviews** - pass the batch range to review-fix-diff and return its findings. |
+| 5a | `Correctness` | always | "Should a reviewer check whether the fixes introduce bugs or break existing behavior?" | **No** / **Yes** |
+| 5b | `Test quality` | always | "Should a reviewer check for missing test cases or tests that would pass even if the fix failed?" | **No** / **Yes** |
+| 5c | `Refactoring` | always | "Should a reviewer look for ways to simplify the changed code without changing its behavior?" | **No** / **Yes** |
 | 6 | `Watch CI` | no flag pre-answers it, the run has no `--auto`, and no `--in-watch` is passed (under `--auto` it takes the default yes, under `--in-watch` it reads no; neither asks) | "After the last push, watch CI with `watch-pr` on this PR?" | **Yes - watch (Rec.)** - step 9d starts `watch-pr` after the last push, with the auto-solve mode this run used; preview: "a run that pushed nothing starts no watch" / **No - skip** - step 9d starts nothing. |
 
 ## Row 4 vs row 2
@@ -48,4 +54,6 @@ After each batch of answers, check which questions now apply. If the developer e
 
 If the user declines the baseline, skip that question.
 
-Save each answer as it arrives. Steps 1a through 1d use those answers without asking again.
+Save each answer as it arrives. Rows 5a, 5b and 5c default independently to No. Save only Yes choices in `selected_reviews` as `correctness`, `testing` and `refactor`, respectively.
+
+Reuse the saved answers without asking again, including when the run resumes.

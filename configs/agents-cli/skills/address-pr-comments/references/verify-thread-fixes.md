@@ -1,6 +1,10 @@
 # Review the fixes and draft once
 
-Use one batch review whenever a run includes a fix or reply. Give the reviewer the exact current HEAD, diff from the batch base, SHAs and fresh verdict.
+Run one mandatory batch review for every batch with selected findings, even when `selected_reviews` is empty. Save the attempt before dispatch so a resumed run cannot start another.
+
+Start one fresh read-only `reviewer` with Opus high in Claude Code or Astra high in Codex. Use a different judge from triage.
+
+Give the reviewer the exact current HEAD, diff from the batch base, SHAs and fresh verdict.
 
 Include full candidate histories, selected marks, Rules and Sites, focused proof, exact local reply draft and developer comments.
 
@@ -10,17 +14,13 @@ If the optional [repo-green gate](opt-in-gates.md) ran before drafting, use the 
 
 If a correction requires repeating the selected gate to confirm it still passes, run the same suite on the final SHA without another general repair pass.
 
-Unless `--skip-batch-judge` is set, start one new read-only `reviewer` with Opus high (Claude Code) or Astra high (Codex). Use a different reviewer from triage.
-
-Save the review attempt before starting the reviewer so a resumed run cannot start another.
-
-With `--skip-batch-judge`, keep worker proof, evidence for reply claims and checks on the exact draft and current state. Report that the caller opted out of batch review.
-
 ## Required result
 
 Ask whether each fix fully satisfies its Rule at every affected Site and whether each exact draft answers its thread accurately.
 
-Include fixes without replies and replies without fixes. Require one row per intended fix or reply, keyed by the stable finding ID.
+Require one row per selected finding ID. Check the decision against the thread and mark even when the developer declines both a fix and a reply.
+
+A ruling cannot authorize a fix or reply the developer declined. Hold any unsupported decision.
 
 If one finding gets both a fix and a reply, check both in the same row. The reviewer returns a JSON array in this format.
 

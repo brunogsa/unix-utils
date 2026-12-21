@@ -5,11 +5,11 @@ description: "Address GitHub PR review comments in open inline threads. Make a f
 
 # Address PR Comments
 
-`/address-pr-comments <PR#> [by <logins>] [in <paths>] [--auto] [--skip-batch-judge] [--in-watch [--check-completion]]`
+`/address-pr-comments <PR#> [by <logins>] [in <paths>] [--auto] [--in-watch [--check-completion]]`
 
 [Fetch and eligibility](references/fetch-cluster-propose.md) defines both filters.
 
-With `--auto`, a reviewer decides how to handle each thread before the main session writes the marks. `--skip-batch-judge` skips only the batch review.
+If a caller passes the retired `--skip-batch-judge`, explain that the batch judgment remains mandatory. Ignore the flag.
 
 Reserve `--in-watch` for `watch-pr` with `--auto` so a watch can handle trusted threads without starting another watch.
 `--check-completion` requires `--auto --in-watch`. It checks completion without making changes.
@@ -21,9 +21,11 @@ For `--check-completion`, check that the live PR and refs match the saved ones, 
 
 Skip checkout validation and optional gates for this read-only operation.
 
-Use the [preflight interview](references/preflight-interview.md) for manual runs.
+Explain at preflight that a fresh LLM judge always checks each addressed finding, its fix and any draft reply once per batch, regardless of the optional reviews.
 
-For `--auto`, use its defaults for optional checks and the watch. Ask nothing. Stop if the checkout has uncommitted changes or is on the wrong branch.
+In manual mode, use the [preflight interview](references/preflight-interview.md) to offer correctness, test quality and refactoring reviews separately. Save the choices as `selected_reviews`.
+
+For `--auto`, save `selected_reviews: []` and use the defaults for the other checks and watch. Ask nothing. Stop on uncommitted changes or the wrong branch.
 
 Run selected checks from [opt-in gates](references/opt-in-gates.md). For approved checkout switches, follow [branch switch](references/branch-switch.md).
 
@@ -65,7 +67,7 @@ If the developer chose the full-repo check, record its baseline before the first
 
 Write the exact signed GitHub replies in a local Markdown file using [reply patterns](references/reply-patterns.md).
 
-Follow [batch judgment and repair](references/verify-thread-fixes.md) to verify fixes and replies together once, make at most one round of corrections and record the final proof.
+Follow [batch judgment and repair](references/verify-thread-fixes.md) with a fresh judge independent of triage. Make at most one round of corrections and record the final proof.
 
 If the developer chose the full-repo check, run it before the batch review. Finalize only outcomes the recorded evidence supports. Hold the rest.
 
@@ -84,7 +86,9 @@ Follow [after replies](references/after-replies.md) for optional follow-up revie
 Report the verdict and draft paths, applied commits, push status, batch judgment and focused proof.
 Link each posted or held reply to its target. List unmarked findings and remaining open threads.
 
-In auto mode, include the completion result. Include any results from optional checks, follow-up reviews, merges and watches.
+For each review in `selected_reviews`, list the report path and findings or explain why it failed or was skipped. Omit unselected reviews.
+
+Include any optional check, merge and watch results. In auto mode, include the completion result.
 
 ## Flowchart
 

@@ -7,13 +7,13 @@ lines-budget: off
 
 The skill keeps your hand-typed replies when it writes the verdict, groups findings and judges threads automatically. You close a thread by resolving it.
 
-The skill signs its own answers. The numbered steps in `SKILL.md` govern execution.
+The skill signs its own answers. The numbered steps in `SKILL.md` govern execution. Match node IDs to comments in the pseudo-code to compare the two views.
 
 ## Glossary
 
 - **Answered exchange** is an open thread with a final signed reply from your account as its latest comment. [Eligibility rules](../../select-review-threads/SKILL.md)
 
-- **Batch review** is one pass over addressed findings, committed fixes, and exact replies. `--skip-batch-judge` skips this pass while preserving ordinary checks.
+- **Batch review** is the mandatory check a fresh LLM judge performs once per batch on addressed findings, committed fixes and exact replies.
 
 - **Checkout** is the local copy of the pull request branch used for verification.
 
@@ -31,7 +31,9 @@ The skill signs its own answers. The numbered steps in `SKILL.md` govern executi
 
 - **Review thread** is an inline GitHub conversation on a pull request. The skill reads comment bodies only for open threads.
 
-- **Reviewer** is a fresh, read-only subagent used for automatic triage and the combined fix and reply review.
+- **Reviewer** is a read-only subagent. Automatic triage and batch review each use a separate, fresh reviewer.
+
+- **Selected reviews** are optional checks of published changes. The developer chooses correctness, test quality and refactoring independently. Reviewers only report findings.
 
 - **Thread owner** is the login that opened the thread. The `by` filter matches that login, and `in` matches a path. Matches keep the whole conversation.
 
@@ -48,15 +50,15 @@ flowchart TD
   n1["1. Validate and fetch open threads"]:::start
   n2["2. Filter threads and save a fresh verdict"]
   n3["3. Turn verdict marks into decisions"]
-  n4["4. Apply fixes and review the draft once"]
+  n4["4. Apply fixes and judge the batch once"]
   n5["5. Push the verified head and post replies"]
-  n6["6. Verify which threads still need an answer"]
+  n6["6. Run selected reviews after publication"]
 
   n1 -->|"Complete histories"| n2
   n2 -->|"Findings"| n3
-  n3 -->|"Selected fixes or replies"| n4
+  n3 -->|"Selected findings"| n4
   n4 -->|"Proved fixes and replies"| n5
-  n5 -->|"Auto mode"| n6
+  n5 -->|"Replies processed"| n6
 
   classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
@@ -65,23 +67,35 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  n1(["1. Run address-pr-comments"]):::start
-  n2{"2. Invocation and checkout checks pass?"}
-  n3{"3. Called by a watch?"}
-  n4["4. Request a verified selection from select-review-threads"]
-  n4a["4a. Request a trusted selection for the watch head"]
+  n1(["1. Explain that a fresh LLM judge always checks findings, fixes and replies"]):::start
+  n2{"2. Automatic mode?"}
+  n2a["2a. Save no optional reviews and use defaults without prompting"]:::state
+  n2b["2b. Ask about checkout, baseline, checker command and repo gate as applicable"]:::gate
+  n2c["2c. Check for new bugs or broken behavior? Default No"]:::gate
+  n2d["2d. Check for missing or ineffective tests? Default No"]:::gate
+  n2e["2e. Look for simpler code with the same behavior? Default No"]:::gate
+  n2f["2f. Ask about CI watch when applicable and save answers including selected_reviews"]:::state
+  n3{"3. Invocation and checkout checks pass?"}
+  n4{"4. Called by a watch?"}
+  n4a["4a. Run /select-review-threads for trusted threads at the watch head"]:::skill
+  n4b["4b. Run /select-review-threads for all eligible threads"]:::skill
   n5{"5. Complete and valid for this scope?"}
   n5a(["5a. Report a failed check or stale selection"])
   n6(["6. Continue with verified histories"])
 
   n1 --> n2
-  n2 -->|"Yes"| n3
-  n2 -->|"No"| n5a
-  n3 -->|"Yes"| n4a --> n5
-  n3 -->|"No"| n4 --> n5
+  n2 -->|"Yes"| n2a --> n3
+  n2 -->|"No"| n2b --> n2c --> n2d --> n2e --> n2f --> n3
+  n3 -->|"No"| n5a
+  n3 -->|"Yes"| n4
+  n4 -->|"Yes"| n4a --> n5
+  n4 -->|"No"| n4b --> n5
   n5 -->|"Yes"| n6
   n5 -->|"No"| n5a
 
+  classDef gate fill:#fef3c7,stroke:#d97706,color:#111827
+  classDef state fill:#f3f4f6,stroke:#6b7280,color:#111827
+  classDef skill fill:#dbeafe,stroke:#2563eb,color:#111827
   classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
 
@@ -117,7 +131,7 @@ flowchart TD
   n3b1(["3b1. Keep the verdict and pause"])
   n3c["3c. Dispatch reviewer · agent-pinned · serial · background"]:::dispatch
   n4["4. Read developer marks or write reviewer marks"]:::state
-  n5{"5. Any selected fixes or replies?"}
+  n5{"5. Any selected findings?"}
   n5a(["5a. Report no work"])
   n6["6. Group shared fixes, retaining each source finding"]
   n7(["7. Continue to apply and draft"])
@@ -139,27 +153,27 @@ flowchart TD
   classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
 
-### 4. Apply fixes and review the draft once
+### 4. Apply fixes and judge the batch once
 
 [Address-verdicts flowchart](../../address-verdicts/SKILL.md)
 
 ```mermaid
 flowchart TD
   n1(["1. Selected fixes and reply decisions"]):::start
-  n2["2. Run /address-verdicts on selected fixes"]:::skill
+  n2["2. Run /address-verdicts only if there are selected fixes"]:::skill
   n3["3. Run the enabled repo gate and draft signed replies in Markdown"]:::state
-  n4{"4. Batch review enabled?"}
-  n4a["4a. Dispatch reviewer once · agent-pinned · serial · background"]:::dispatch
-  n4b["4b. Apply any required corrections and run focused checks"]
-  n5{"5. Final checks pass?"}
+  n4["4. Dispatch fresh reviewer once for findings, fixes and replies · agent-pinned · serial · background"]:::dispatch
+  n5{"5. Valid judgment for every target?"}
   n5a(["5a. Hold publication and report the gap"])
-  n6(["6. Finalize verdict and continue to publication"])
+  n6["6. Apply any required corrections once and run focused checks"]
+  n7{"7. Final checks pass?"}
+  n8(["8. Finalize verdict and continue to publication"])
 
-  n1 --> n2 --> n3 --> n4
-  n4 -->|"Yes"| n4a --> n4b --> n5
-  n4 -->|"No"| n5
-  n5 -->|"Yes"| n6
+  n1 --> n2 --> n3 --> n4 --> n5
+  n5 -->|"Yes"| n6 --> n7
   n5 -->|"No"| n5a
+  n7 -->|"Yes"| n8
+  n7 -->|"No"| n5a
 
   classDef skill fill:#dbeafe,stroke:#2563eb,color:#111827
   classDef state fill:#f3f4f6,stroke:#6b7280,color:#111827
@@ -183,7 +197,7 @@ flowchart TD
   n4b2["4b2. Record delivery, skip or hold"]
   n5{"5. Auto mode?"}
   n6["6. Verify fresh thread completion"]
-  n7(["7. Run enabled follow-up and report outcomes"])
+  n7(["7. Continue to selected reviews"])
 
   n1 --> n2
   n2 -->|"Yes"| n3
@@ -202,18 +216,27 @@ flowchart TD
   classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
 
-### 6. Run optional reviews after publication
+### 6. Run selected reviews after publication
 
-[Shared review flowchart](../../prepare-review-context/SKILL.md)
+[Review choices](../../review-fix-diff/SKILL.md)
 
 ```mermaid
 flowchart TD
-  n1(["1. Replies processed"]) --> n2{"2. Review tails enabled?"}
-  n2 -->|"Yes"| n3[["3. Call /review-fix-diff"]]:::skill
-  n2 -->|"No"| n4(["4. Continue to optional follow-up and report"])
-  n3 --> n4
+  n1(["1. Replies processed"]):::start
+  n2{"2. Any selected reviews?"}
+  n2a{"2a. Did the batch push fixes?"}
+  n2a1[["2a1. Run /review-fix-diff with selected_reviews on the pushed range"]]:::skill
+  n2a2["2a2. Record only the selected reviewers' results"]
+  n2a3["2a3. Record that selected reviews had no changes to check"]
+  n3(["3. Continue to optional merge and watch, then report"])
+  n1 --> n2
+  n2 -->|"Yes"| n2a
+  n2a -->|"Yes"| n2a1 --> n2a2 --> n3
+  n2a -->|"No"| n2a3 --> n3
+  n2 -->|"No"| n3
 
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef start fill:#fef3c7,stroke:#d97706,color:#111827
+  classDef skill fill:#dbeafe,stroke:#2563eb,color:#111827
 ```
 
 ## Pseudo-code
@@ -221,32 +244,58 @@ flowchart TD
 Function names describe workflow actions.
 
 ```python
-def address_pr_comments(pr, filters, auto, in_watch, skip_batch_judge, check_completion):
+def address_pr_comments(pr, filters, auto, in_watch, check_completion):
     if check_completion:
         return read_live_thread_completion(pr, filters, trusted_only=True)
-    options = preflight(pr, auto, in_watch)
-    selection = select_review_threads(pr, filters, options, trusted_only=in_watch)
+    # 1 · Explain that the batch judge always checks findings, fixes and replies.
+    explain_mandatory_batch_judgment()
+    options = gather_preflight_inputs(pr, auto, in_watch)
+    if auto:  # 2 · Use defaults without asking.
+        options.selected_reviews = []  # 2a · No optional reviews
+    else:
+        # 2b · Ask the applicable checkout and independent check questions.
+        ask_checkout_and_check_questions(options)
+        options.selected_reviews = choose_independently(default=False, reviews=[
+            "correctness",  # 2c · Bugs and regressions
+            "testing",  # 2d · Missing or ineffective tests
+            "refactor",  # 2e · Simpler code with the same behavior
+        ])
+        ask_watch_if_applicable_and_save(options)  # 2f · Save the choices
+    validate_invocation_and_checkout(options)  # 3 · Validate preflight
+    if in_watch:  # 4 · Watch scope
+        selection = select_trusted_threads(pr, filters, options)  # 4a · Trusted only
+    else:
+        selection = select_review_threads(pr, filters, options)  # 4b · Eligible threads
+    if not selection.valid:  # 5 · Verify scope
+        return report_failed_selection(selection)  # 5a · Stop
     while True:
-        batch = address_selected_batch(pr, selection, options, auto, skip_batch_judge)
-        completion = refresh_and_verify_threads(pr, filters, options) if auto else None
+        batch = address_selected_batch(pr, selection, options, auto)  # 6 · Verified histories
+        completion = refresh_and_verify_threads(pr, filters, options) if auto else None  # 5 · Check auto mode
+        if options.selected_reviews:  # 2 · Review only published fixes.
+            if batch.pushed_fixes:  # 2a · Check for a published range
+                reports = review_fix_diff(batch.base, batch.pushed_head, options.selected_reviews)  # 2a1 · Dispatch
+                record_selected_results(reports, options.selected_reviews)  # 2a2 · Save results
+            else:
+                record_no_changes(options.selected_reviews)  # 2a3 · No changes to check
         if in_watch or not can_continue(completion, batch):
-            run_enabled_follow_up(options, batch)
+            run_requested_merge_and_enabled_watch(options, batch)
             return report_outcomes(batch, completion)
         selection = completion.selection
 
 
-def address_selected_batch(pr, selection, options, auto, skip_batch_judge):
+def address_selected_batch(pr, selection, options, auto):
     eligible = selection.actionable_threads
     verdict = create_new_verdict(pr, eligible.with_full_history())
     if not verdict.findings:
         return report_no_findings(verdict)
 
     if auto:
-        rulings = reviewer_triage(verdict, options.pr_head)
+        rulings = reviewer_triage(verdict, options.pr_head)  # 3c · Fresh triage
         require_complete_evidenced_rulings(rulings, verdict)
         write_ruling_marks_and_reply_decisions(verdict, rulings)
-    elif not ask_when_marks_are_ready(verdict):
-        return report_marking_paused(verdict)
+    # 3a · Ask for confirmation in manual mode.
+    elif not ask_when_marks_are_ready(verdict):  # 3b · Check readiness
+        return report_marking_paused(verdict)  # 3b1 · Pause
 
     selected = read_settled_verdict_decisions(verdict)
     if not selected:
@@ -259,37 +308,33 @@ def address_selected_batch(pr, selection, options, auto, skip_batch_judge):
         applied = apply_exact_verdict_fixes(verdict, clustered_fixes, options)
     applied = run_enabled_repo_gate(options, applied)
     draft = write_signed_reply_draft(verdict, selected, applied)
-    if not skip_batch_judge:
-        review = reviewer_check_batch_once(verdict, applied, draft)
-        if not review.valid:
-            return hold_publication(verdict, draft, review.errors)
-        if review.corrections:
-            applied = correct_exact_verdict_fixes_once(verdict, applied, review)
-            revise_exact_reply_draft(draft, applied, review)
-            prove_corrections_with_focused_checks(applied, draft, review)
+    review = fresh_reviewer_check_batch_once(verdict, selected, applied, draft)  # 4 · Mandatory judgment
+    if not review.valid:  # 5 · Check coverage
+        return hold_publication(verdict, draft, review.errors)  # 5a · Hold
+    if review.corrections:  # 6 · Correct once
+        applied = correct_exact_verdict_fixes_once(verdict, applied, review)
+        revise_exact_reply_draft(draft, applied, review)
+        prove_corrections_with_focused_checks(applied, draft, review)
 
-    final = check_final_batch(applied, draft, options)
-    finalize_settled_verdict_fixes(verdict, final)
+    final = check_final_batch(applied, draft, options)  # 7 · Final checks
+    finalize_settled_verdict_fixes(verdict, final)  # 8 · Finalize
     if not final.can_publish:
         return hold_publication(verdict, draft, final.errors)
 
     if not check_live_pr_and_fix_sources(final):
-        return report_pending_replies(verdict, draft)
-    if final.commits and not push_verified_head_once(final):
+        return report_pending_replies(verdict, draft)  # 2a · Hold stale work
+    if final.commits and not push_verified_head_once(final):  # 3a · Push verified fixes
         return report_pending_replies(verdict, draft)
     for reply in draft:
-        current = refetch_open_exchange(reply.thread_id)
-        if same_reply_already_exists(current, reply):
-            record_already_posted(reply)
+        current = refetch_open_exchange(reply.thread_id)  # 4a · Read live history
+        if same_reply_already_exists(current, reply):  # 4b · Check the exchange
+            record_already_posted(reply)  # 4b2 · Skip duplicate
         elif differs_from_captured_exchange(current, reply):
             record_pending_reply(reply)
         elif cited_commits_are_on_remote(reply):
-            post_exact_draft_body_and_record_result(reply)
+            post_exact_draft_body_and_record_result(reply)  # 4b1 · Publish
         else:
             record_pending_reply(reply)
 
-    # 6.1 to 6.4 · Run the enabled report-only tails over the batch range.
-    if options.review_tails:
-        call_review_common_tails(options.start_commit, final)
     return record_batch_outcomes(verdict, draft)
 ```

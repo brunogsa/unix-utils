@@ -10,7 +10,7 @@
 
 2. Recover outstanding captures through [record-learning](../../record-learning/SKILL.md). Compare the saved source and target requests with the current draft.
 
-   Complete a record once you verify both intended results. Resume the first unverified operation in the saved order if the current body still matches the original body saved for that operation.
+   Complete a record once you verify both intended results. Resume the first unverified operation in the saved order only if the current body matches its saved original and step 5's ruling covers it.
 
    Preserve changed human text and prepare a fresh decision from the live draft.
 
@@ -43,6 +43,12 @@
    For an explicit parent deletion, process the source reply first to prevent cascading deletions. Hold any deletion that could remove unrelated replies or a question's Q&A.
 
    Keep other decisions about the mark in the reply when the parent is outside the pending review or the mark has no staged finding.
+
+   Dispatch a fresh read-only `reviewer` to check every finding, answer and planned change against the original mark, pinned evidence, live bodies and exact proposed operations.
+
+   Require evidence per mark, even for answers without a fix. Hold the affected operation if a ruling is missing, stale, unsupported or identifies a gap. Preserve the mark and report the reason.
+
+   Check any revised plan before writing, including a changed plan during recovery. Reuse a verified ruling only while its inputs match. The judge cannot authorize deletion or submission.
 
 6. Before the first remote write, capture these facts for each mark through record-learning:
 

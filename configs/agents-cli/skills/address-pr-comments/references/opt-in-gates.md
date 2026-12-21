@@ -1,12 +1,12 @@
-# Opt-in gates: green baseline, repo-green gate, and the review tails
+# Optional checks and follow-up reviews
 
-All three gates default to off. Read each setting from the run-state file after step 0's preflight interview. Never ask again.
+The baseline, repo-green gate and each follow-up review default to off. Read the saved preflight answers from the run-state file. Never ask again.
 
 Read this file when writing the step 0 questions and again at the step that uses each answer.
 
 ## Green baseline check - step 1c
 
-Run this check only if the developer answered yes to step 0's "Green baseline check?" Otherwise skip to step 1d.
+Run this check only if the developer answered Yes to the baseline question in row 2.
 
 Use the following markers to identify runners without scanning the full project.
 
@@ -88,10 +88,10 @@ If the baseline dispatch halted or timed out, the gate has no basis for comparis
 
 If the single batch judgment leads to a code correction, rerun the same checks at final HEAD without a second review or general repair pass.
 
-## Review tails - step 9b
+## Selected reviews in step 9b
 
-If step 1d's saved answer is no, skip to step 9c. Run the [shared review tails](../../review-fix-diff/SKILL.md) only if the user chose yes.
+Skip to step 9c if `selected_reviews` is empty. If the batch pushed no fixes, record that the selected reviews had no changes to check and continue to step 9c.
 
-Pass `<BASE_REF>` = `<BATCH_BASE_SHA>` and no `<SPEC_PLAN_PATHS>`, since this flow has no spec/plan.
+Call [review-fix-diff](../../review-fix-diff/SKILL.md) once with the saved `selected_reviews` and the range from `<BATCH_BASE_SHA>` to the verified pushed HEAD. Omit `<SPEC_PLAN_PATHS>` because this flow has no spec or plan.
 
-The `check-reviewer-writes.py` PreToolUse hook lets these reviewers report findings only, so no new lint or test gate is needed.
+Collect results only for the selected reviews. The `check-reviewer-writes.py` hook limits reviewers to reporting findings, so no new lint or test gate is needed.

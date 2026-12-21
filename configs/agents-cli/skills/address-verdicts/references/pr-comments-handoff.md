@@ -4,7 +4,7 @@ Use this handoff when `address-pr-comments` calls in-session with an exact `verd
 
 Read its `pr-comments` context for the mode, repository and PR, branch, expected HEAD, selected IDs, origin of each mark, thread and source IDs, rules and sites.
 
-The caller reviews fixes and replies together and publishes the results. Skip the standalone fix review.
+The caller owns preflight, optional reviews and publication. Its fresh LLM judge checks findings, fixes and draft replies together, including answers without edits. Do not repeat the questions or either review here.
 
 ## Pin the selection
 
@@ -37,7 +37,7 @@ The caller reviews fixes and replies together and publishes the results. Skip th
 
 ## Finalize settled fixes
 
-- In finalize mode, accept only requested IDs with final results and evidence. Check that commits and proof match each finding and still exist at the expected HEAD.
+- In finalize mode, accept only requested IDs with the caller's verified judgment, final results and evidence. Check that commits and proof match each finding and still exist at the expected HEAD.
 
   Annotate settled results once under §5. If a correction was committed, use its final SHA. Keep unresolved IDs marked.
 

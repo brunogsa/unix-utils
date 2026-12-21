@@ -1,7 +1,7 @@
 
-### 9b. Optional review tails (main, when step 1d's toggle is on)
+### 9b. Review the published fixes
 
-When the toggle is off, skip to step 9c. Otherwise load [`references/opt-in-gates.md`](opt-in-gates.md).
+If `selected_reviews` is empty, continue to step 9c. Otherwise follow [the selected reviews](opt-in-gates.md#selected-reviews-in-step-9b).
 
 ### 9c. Merge forward into the direct child, only when asked (main)
 

@@ -788,7 +788,9 @@ Review verdict files default to `verdict_<skill>_<branch>_<timestamp>.md` in the
 
 Posted threads carry provenance, source links, and quoted history. Planned-test findings carry their own test details. The applicable mark, pending verification evidence, and final outcome can be added in place. [Verdict writer](skills/write-review-verdict/SKILL.md) · [Verdict validator](skills/validate-review-verdict/SKILL.md) · [Apply verdicts](skills/address-verdicts/SKILL.md)
 
-The per-finding judge checks the original defect, applied commit, and verification evidence. The optional batch review checks correctness, test quality, and refactoring across the diff. Additional findings require the applicable selection before they are applied. Local file marker mode applies its own marked changes. Posted eligible threads enter through `address-pr-comments`, which hands selected findings to the verdict applier. [Batch review](skills/review-fix-diff/SKILL.md)
+A fresh LLM judge always checks the findings and fixes, even when the user declines every optional review. For posted threads, `address-pr-comments` sends selected findings to `address-verdicts` and owns the joint check of fixes and replies.
+
+At preflight, the user can choose [optional reviews](skills/review-fix-diff/SKILL.md#review-choices) of behavior, tests and code structure independently. Each defaults to No. Reviewers report findings only. The user can select additional fixes separately.
 
 ```mermaid
 flowchart TB
@@ -805,9 +807,11 @@ flowchart TB
     threads -->|"3. Passes the exact verdict path and selected IDs"| apply
     human -->|"4. Invokes with the verdict path or marked selection"| apply
     apply -->|"5. Reads findings and updates verification and outcome"| verdict
-    apply -->|"6. Passes original finding, commit and proof for a ruling"| judge
-    judge -->|"7. Checks the landed commit against the original defect"| git
-    threads -->|"8. Passes the changed range if batch review is requested"| batch
+    apply -->|"6a. In standalone runs, sends the original finding, commit and proof"| judge
+    threads -->|"6b. For posted threads, sends all fixes and draft replies together"| judge
+    judge -->|"7. Checks the fixes against the original findings"| git
+    threads -->|"8a. After pushing, passes the range for selected reviews only"| batch
+    apply -->|"8b. In standalone runs, passes the range for selected reviews only"| batch
     batch -->|"9. Writes report-only findings for selection"| verdict
     apply -->|"10. Passes finalized finding and proof for learning"| outcomes
     classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -838,19 +842,20 @@ flowchart TB
     n1 -->|"Read notes, questions and instructions"| n2
     n1 -->|"Read or edit only the pending review"| n3
     n1 -->|"Save human feedback before editing the draft"| n4
-    n1 -->|"Verify changes made in response to comments"| n5
+    n1 -->|"Run only the selected reviews of local changes"| n5
     n6 -->|"Select eligible threads with their full history"| n7
     n6 -->|"Pin the comparison before judging findings"| n8
     n6 -->|"Read the marks that choose the fixes"| n2
     n6 -->|"Save findings and their outcomes for learning"| n4
     n6 -->|"Apply the selected fixes"| n9
-    n6 -->|"Optionally review the commit range after pushing fixes"| n5
+    n6 -->|"Run only the selected reviews after pushing fixes"| n5
     n6 -->|"Use the verified GitHub thread operations"| n10
     n6 -->|"Commit and push the fixes using the shared rules"| n11
     n9 -->|"Select marked findings using the shared grammar"| n2
     n9 -->|"Save applied and skipped outcomes for learning"| n4
     n9 -->|"Mark finding progress using the shared Done convention"| n12
     n9 -->|"Commit each applied fix using the shared rules"| n11
+    n9 -->|"Run only the selected reviews of standalone fixes"| n5
     n3 -->|"Validate the finding structure before staging"| n13
     n9 -->|"Updates selected task work"| n14
     n9 -->|"Routes discoveries to session tasks"| n15
@@ -860,7 +865,7 @@ flowchart TB
     n1 -->|"Resolves marker decisions without writing"| n4
 ```
 
-### Post-fix reviewers check behavior, tests and refactoring
+### Selected reviewers report findings about the fixes
 
 ```mermaid
 flowchart TB
@@ -869,7 +874,7 @@ flowchart TB
     n3["correctness-review"]
     n4["testing-review"]
     n5["refactor-check"]
-    n6["compare-plan-and-tests"]
+    n6[("Review reports")]
     n7["watch-pr"]
     n8["select-review-threads"]
     n9["address-pr-comments"]
@@ -878,14 +883,14 @@ flowchart TB
     n12["implement"]
     n13["pr-review"]
     n1 -->|"Pin the comparison that contains the fixes"| n2
-    n1 -->|"Check behavior after the fixes"| n3
-    n1 -->|"Check the tests added or changed by the fixes"| n4
-    n1 -->|"Find simpler implementations after the fixes"| n5
-    n1 -->|"Confirm that required planned tests were added"| n6
+    n1 -->|"If selected, check for bugs and regressions"| n3
+    n1 -->|"If selected, check coverage and assertions"| n4
+    n1 -->|"If selected, find ways to simplify the code"| n5
+    n1 -->|"Read the selected reviewers' reports and merge duplicate findings"| n6
     n7 -->|"Identify eligible threads while polling a PR"| n8
     n7 -->|"Hand off eligible threads for auto-solve"| n9
     n7 -->|"Push check fixes with the prescribed Git route"| n10
-    n1 -->|"Apply only the findings the user selects"| n11
+    n11 -->|"Read findings the user selects for a separate fix run"| n6
     n9 -->|"Resume monitoring after the last push when requested"| n7
     n7 -->|"Pass the verified deployment run to the after-deploy workflow"| n12
     n8 -->|"Recognize the staged review signature"| n13

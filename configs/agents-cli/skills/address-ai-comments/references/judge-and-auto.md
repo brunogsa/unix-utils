@@ -6,6 +6,14 @@ Follow the [local lifecycle](marker-lifecycle.md). Use the read-only `resolve` o
 
 ## The judge closes every finding before its strip
 
+Batch the questions together. For actions and notes, send each cluster's proposed decisions and actual changes before committing. This lets the judge check the fix while the marker still identifies the request.
+
+Give the fresh `reviewer` each finding ID, original mark, developer ruling if present, evidence, answer or disposition and exact diff if any. Ask whether each result satisfies the request. Preserve developer attribution and the hold rules below.
+
+Verify each ruling against the current evidence. If the judge reports a gap or a ruling is missing, stale or unreadable, leave that finding open.
+
+Keep its marker, report the gap and omit its commit and record. Keep any unverified edits out of later commits and reviews.
+
 - Treat `AI?` as `AI?:`. Answer in the finding with evidence. The AI judge closes it according to the grammar's `AI?:` rows.
   - Why: the answer is the developer's reply, and the marker may leave only once that reply and its record exist.
 
@@ -53,7 +61,7 @@ Hold the finding when evidence suggests the marker is wrong and the AI applied n
 
   - Example: `# AI!: drop the lock here` on a function two threads call is converted, the two callers are written into the finding as evidence, and the judge rules it.
 
-- Take the default for a setup question that has one, so the optional follow-up reviews are off.
+- Take the default for a setup question that has one, so `selected_reviews` is empty. The judge still checks every finding.
   - Why: the skill's own default is what the developer gets by pressing enter.
 
 - Stop the run with an error naming any setup question that has no default, such as `target path` when none was given.

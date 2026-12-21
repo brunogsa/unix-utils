@@ -19,11 +19,13 @@ Stop before any work if given `--auto-solve` or `--no-ask`. Name `--auto` in the
 
 The skill also recognizes requests like "raise/gather/check/find/see the AI? / AI! comments I left on `<path>`".
 
-## Select the target
+## Preflight
 
-A GitHub pull request URL selects [pending review markers](references/pending-review.md).
+Tell the user, "A fresh LLM judge always checks the findings and fixes, even if you skip every optional review. This includes answers without edits."
 
-Finish that workflow and return. Paths select the local workflow below.
+Use the supplied target. If missing, ask for files, folders or a PR URL. With `--auto`, stop on a missing target without asking.
+
+A PR URL selects [pending review markers](references/pending-review.md). Return after that workflow. Draft edits have no local fix diff, so skip the optional review questions.
 
 ## Local marker semantics
 
@@ -40,23 +42,17 @@ Skip every `verdict_*.md` file, even inside a named folder. An `[AI!]` tag in a 
 
 ## Workflow
 
-Handle markers in the main session, except for the large scans described below. Use `review-fix-diff` for optional reviews.
+Keep local resolution in the main session. Delegate independent judgment and, for large scans, marker discovery.
 
 For a single file, reading and grouping the markers yourself avoids a second read to verify another agent's interpretation.
 
-1. **Preflight.** Ask for missing targets and the optional review decision in one message.
-   - Use the files or recursive folder the user names. If the target is missing, ask which files or folders to scan.
-   - Ask "After the marker fixes, run three read-only reviews for correctness, test quality and opportunities to simplify the code? They report findings without changing files."
+1. **Local preflight.** Show the judge notice with the [Review choices](../review-fix-diff/SKILL.md). Use its separate questions about regressions, gaps in test coverage and simpler code with the same behavior.
 
-   - Save the answer for step 5. Default to no if the user leaves the question unanswered.
-   - With `--auto`, use setup defaults without asking. Stop if a question has no default, per [`references/judge-and-auto.md`](references/judge-and-auto.md).
-   - As soon as both answers arrive, save them in a new run-state file at `<scratchpad>/address-ai-comments_<session_id>_<ts>.json`.
-     - `<ts>` = run-start timestamp `date +%Y%m%d-%H%M%S`, because the skill can run several times per session.
+   Default each read-only review to No. With `--auto`, ask nothing and select none.
 
-   - Saving the answers lets you recover them after compaction.
-   - If the user requests reviews, capture `BATCH_BASE_SHA=$(git rev-parse HEAD)` now. Follow-up reviews compare against this commit even if the batch remains uncommitted.
+   Before recovery or edits, save the targets and `selected_reviews` (a subset of `correctness`, `testing`, `refactor`) in `<scratchpad>/address-ai-comments_<session_id>_<ts>.json`.
 
-   - Save the SHA in the run-state JSON immediately so it survives compaction.
+   Use `date +%Y%m%d-%H%M%S` at run start for `<ts>` to distinguish runs. If any review is selected, save `BATCH_BASE_SHA=$(git rev-parse HEAD)` and note pre-existing edits to exclude. Resume with the saved choices and base.
 
 2. **Find every marker with `grep -n` and read its context.**
    - Use `<scratchpad>/address-ai-comments_<session_id>_<ts>.json` from step 1 to save progress. Losing the scan would require repeating every search and read.
@@ -86,6 +82,8 @@ For a single file, reading and grouping the markers yourself avoids a second rea
      Recording every cluster first preserves the complete plan if work stops mid-run.
 
 4. **Batch order.** Answer every `AI?` across the whole run before executing any `AI!`.
+   - Dispatch a fresh read-only `reviewer` under [the judge rules](references/judge-and-auto.md) before closing findings in either pass. Include answers without edits.
+
    - Split mixed clusters across both passes. Finish the questions in every cluster before starting actions.
 
    - **Q&A pass.** Answer every `AI?` in one message before touching any `AI!`. Give each question one line with its cluster and `file:line`.
@@ -107,7 +105,7 @@ For a single file, reading and grouping the markers yourself avoids a second rea
      - Write the `INVALID` record before stripping anything. Remove only the marker and preserve the record.
      - If an `INVALID (` line appears directly above the marker, skip that marker and never add a second `INVALID`.
 
-5. **Optional follow-up reviews.** If the user chose yes in step 1, call [review-fix-diff](../review-fix-diff/SKILL.md).
+5. **Optional follow-up reviews.** Only if this batch changed files and `selected_reviews` is nonempty, call [review-fix-diff](../review-fix-diff/SKILL.md) with exactly that selection.
    - Set `<BASE_REF>` = `BATCH_BASE_SHA`, diffing against the working tree since this batch may be uncommitted.
    - Omit `<SPEC_PLAN_PATHS>` because this workflow has no spec or plan.
    - These reviews only produce reports. This skill adds no lint or test gate.
@@ -115,9 +113,9 @@ For a single file, reading and grouping the markers yourself avoids a second rea
 
 6. **Report back compactly.** List the tasks you created and completed with their file:line references. Omit transcripts of the regions you read.
    - Report once after resolving all clusters.
-   - When step 5 ran, append the three review verdict paths, top findings, and the applicable apply offer to this report.
+   - Include judge failures. When step 5 ran, append the selected reviews' verdict paths, top findings, failures and applicable apply offer.
 
-## When a subagent might still help
+## When to delegate a large scan
 
 Use the main session by default.
 

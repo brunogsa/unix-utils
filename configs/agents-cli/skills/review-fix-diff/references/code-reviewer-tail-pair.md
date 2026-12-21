@@ -1,6 +1,6 @@
-# Optional comment review tails
+# Optional reviews of the fix diff
 
-[address-ai-comments](../../address-ai-comments/SKILL.md) and [address-pr-comments](../../address-pr-comments/SKILL.md) call this report-only workflow when the user enables it.
+Read the caller's saved [review choices](../SKILL.md#review-choices). If `selected_reviews` is empty, return before preparing the diff.
 
 Use [prepare-review-context](../../prepare-review-context/SKILL.md) to reuse the caller's supplied context. Report missing or mismatched inputs before dispatch.
 
@@ -8,7 +8,13 @@ If the caller supplies only a batch range, prepare it once. Use the pinned start
 
 Include tracked uncommitted edits only if the caller selected the working-tree option. Supply the caller's resolved spec and plan when available.
 
-Dispatch [refactor-check](../../refactor-check/SKILL.md), [correctness-review](../../correctness-review/SKILL.md), and [testing-review](../../testing-review/SKILL.md) in parallel.
+Dispatch one fresh `reviewer` in the background for each key in `selected_reviews`. Run the selected reviews in parallel and skip the rest.
+
+| Key | Review skill |
+|---|---|
+| `correctness` | [correctness-review](../../correctness-review/SKILL.md) |
+| `testing` | [testing-review](../../testing-review/SKILL.md) |
+| `refactor` | [refactor-check](../../refactor-check/SKILL.md) |
 
 Give each reviewer the shared context and an exact, timestamped verdict path.
 
@@ -18,7 +24,7 @@ Follow the [leg contract](../../prepare-review-context/SKILL.md) for the evidenc
 
 If a reviewer fails, identify the missing report and summarize the usable results. Check findings once and merge duplicates in the summary.
 
-Apply only findings the user selects through [address-verdicts](../../address-verdicts/SKILL.md).
+Return the reports to the caller. A Yes authorizes only the review.
 
 ## Report-only preamble
 
