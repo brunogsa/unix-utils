@@ -85,7 +85,7 @@ cloud-deploy/
 
 ## Maintaining the local tools
 
-The validator and packager come from Anthropic's `skill-creator`. The [license](LICENSE.txt) covers the bundled code.
+The validator and packager come from Anthropic's `skill-creator`. See their [license](scripts/LICENSE.txt).
 
 - [Instruction] Use this skill directly when writing or editing SKILL.md. Never load `skill-creator` first.
   - [Why] A plugin update can replace the cached instructions and tools without preserving local fixes.
