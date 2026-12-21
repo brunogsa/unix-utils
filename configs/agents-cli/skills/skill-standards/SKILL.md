@@ -22,8 +22,6 @@ For agent dispatch, see [dispatch-and-verify-agents](../dispatch-and-verify-agen
 
 Use the [skill taxonomy](references/skill-taxonomy.md) when creating or splitting a skill, assigning ownership, placing a format or choosing a reference example.
 
-Open [authoring examples](references/more-examples.md) when you need a model for naming, client differences, file placement or delegation.
-
 ## Anatomy of a skill folder
 
 ```
@@ -96,11 +94,15 @@ cloud-deploy/
 - [Instruction] Name a callable skill for what the caller wants it to return or do.
   - [Why] Callers choose a skill by name before reading how it works.
 
+  - [Example] `read-plan-tasks` returns the tasks in a plan. `measure-code-changes` measures a diff.
+
 - [Instruction] Check a proposed name alongside the existing names nearest in meaning.
   - [Why] Two names can each read clearly alone and still send a caller to the wrong skill.
 
 - [Instruction] Say what the skill writes by default in its description.
   - [Why] The caller decides whether to invoke the skill before loading its body.
+
+  - [Example] The name `watch-pr` suggests observation. Its description tells callers that it pushes base updates and CI fixes by default.
 
 ## Public entry points
 
@@ -112,6 +114,8 @@ Use `--show-data` for history and fixtures. Manually check unresolved runtime pa
 
 - [Instruction] CRITICAL: Call another skill only through its public entry point.
   - [Why] The skill can then reorganize its files and steps without breaking callers.
+
+  - [Example] A writer links to [doc-sections-standards](../doc-sections-standards/SKILL.md). That skill chooses which supporting files to load.
 
 - [Instruction] Put code that independent callers use in a named shared package.
   - [Why] Changing one caller's private files should leave the others working.
@@ -150,6 +154,8 @@ ALWAYS use this exact template:
 - [Instruction] Make every supporting resource reachable from `SKILL.md`. Add a relative Markdown link where readers need it, including in another linked document. Explain when to follow it.
   - [Why] Readers can miss a rule or tool when the only way to find it is to browse the folder.
 
+  - [Example] A workflow step links to a worked example. The example links to its diagrams.
+
 - [Instruction] Link individual references, assets, script aliases and runnable tools. Group tests, internal helpers and history by directory. Exclude licenses, generated state and ignored files.
   - [Why] Readers need the exact tool for a task. A folder can guide maintainers to related implementation files.
 
@@ -172,11 +178,15 @@ ALWAYS use this exact template:
 - [Instruction] Split a bundled file if no run ever needs both of its topics.
   - [Why] Every run otherwise loads a section it never uses.
 
+  - [Example] A review reads either a local diff or a GitHub PR. Separate guides let each run skip the other mode's setup.
+
 - [Instruction] Keep topics used together in one file. Split only if skipping one topic saves enough to justify another Read call and a pointer.
   - [Why] A split adds a call and gives the reader a chance to miss a required step.
 
 - [Instruction] Name bundled files and headings by content, never by position or number.
   - [Why] Numbers hide the subject and go stale when steps move.
+
+  - [Example] Renaming `batch-end-2.md` to `batch-end-review.md` tells readers which file covers review even if the steps change order.
 
 ### Sizing and budget overrides
 
@@ -209,6 +219,8 @@ ALWAYS use this exact template:
 
 - [Instruction] If agents rush a step, first describe what counts as complete so someone else can check every item.
   - [Why] A clear definition can prevent skipped work without slowing future runs.
+
+  - [Example] Replace "produce a review" with "list each modified function and the test that covers it, or mark it untested."
 
 - [Instruction] Add checks, subagents with fresh context or steps in separate contexts only if the revised rule still requires judgment and agents still skip work.
   - [Why] Every future run incurs the cost of those extra checks.
