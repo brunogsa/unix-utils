@@ -160,12 +160,11 @@ AI!: The phrase below seems out of format here. Let's remove that and proses in 
 
 AI!: I think the main point below is actually about "leverage" parametrized tests in example-based testing. But also, parametrized tests might be a sympton that a property-based testing could be better, I guess.
 
-- [Instruction] **CRITICAL: Write one test per code path. Combine cases that follow the same path even when their inputs differ.**
-  - [Why] Repeated tests of one path add maintenance and run time without increasing coverage.
-  - [Example] For a maximum of 10, a test at 11 checks the first forbidden value. Tests at 12, 15 and 100 repeat that check.
-
-- [Instruction] If different events trigger the same outcome through independent paths, test each path. Use a parameterized test for the shared assertion when useful.
+- [Instruction] **CRITICAL: Test every independent path, even when different events trigger the same outcome.**
   - [Why] One event can stop triggering the outcome while the others still work.
+
+- [Instruction] When examples share a setup and assertion, use named parameters for distinct cases. If one rule explains the whole table, prefer a property test.
+  - [Why] Repeating the same check for arbitrary inputs adds work. A property can explore that range while named examples pin down important boundaries.
 
 ### Splitting & grouping by behavior
 
