@@ -68,6 +68,8 @@ Count a stage deployment before merge only where allowed.
 
 ## Evidence in acceptance criteria
 
+AI!: This section should be in the file that defines the TAC format, not here.
+
 Start Testable Acceptance Criteria with the collapsed scale from the template. For each proof, name the artifact and the specific result a reader should see.
 
 Use two short sentences at most. Apply [bro](../bro/SKILL.md) and [unslop](../unslop/SKILL.md) to each item.
@@ -119,6 +121,8 @@ Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score 
 
   - [Example] The missing half is the before-state, the after-state, or the agreed path; proof through a different path than the agreed one is `NOT PROVEN`, not a pass.
 
+AI!: The bullet below mentions an external skill. Not sure that should be necessary here or not
+
 - [Instruction] Meet the six proof-quality standards in every proof, taken from the Evidence and Cleanup sections of `pstack/skills/create-verification-skill/SKILL.md`.
   - [Why] Skipping one can hide an untested user path, an unchecked write or interference with another session's process.
 
@@ -133,3 +137,5 @@ Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score 
   - [Example] (e) For latency, counts or coverage, report the run count, spread and limiting factor. Answer "why not double?".
 
   - [Example] (f) A local run kills only the processes it started, never by process name.
+
+AI!: I am missing definitions here of what I consider proper evidences/proofs, cURLs (request + response), logs, screenshots and basically everything a user would see to check if something works, or as a fallback, what an oncall engineer would see to verify something
