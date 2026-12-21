@@ -8,11 +8,7 @@ instructions-budget: 52
 
 # Test Standards
 
-## Local and CI runs
-
-Prefer focused local tests and use PR CI for the full suite when available. Local full runs cost time and machine capacity. Follow repository guidance when CI is unavailable or the user requests a local run.
-
-Open `references/more-examples.md` only when a case falls outside the inline examples.
+[More examples](references/more-examples.md) covers additional cases and platform-specific test doubles.
 
 See [Skipped and redundant tests](references/skipped-and-redundant-tests.md) when encountering a skipped test or considering deleting or combining tests.
 
@@ -100,6 +96,11 @@ it('should filter by assignee', ...);
 
 - [Instruction] For filter or transition tests (UI or API), start with an observable non-empty baseline and assert the expected final state, including an empty result when no items should remain.
   - [Why] An empty starting state cannot show that a filter removed existing items.
+
+## Local and CI runs
+
+- [Instruction] Prefer focused local tests and use PR CI for the full suite when available. Follow project guidance for requested local runs or when CI is unavailable.
+  - [Why] Focused tests give fast feedback without the cost of a full local run.
 
 A full suite covers every reachable test tier across the workspace, including unit, integration, contract and end-to-end tests.
 
@@ -294,11 +295,7 @@ An assertion about a committed repo document tests the wording. An assertion abo
 
   - [Example] Bad: `buildSaeOrder()`, then asserting the CNPJ its default supplies. Good: `buildSaeOrder({ schoolDocNumber: '12345678000195' })` before that assertion.
 
-- [Instruction] Write a fake executable that receives a prompt or another long argument as a `#!/bin/sh` script, never one with a Python shebang.
-
-  - [Why] On macOS a Python-shebang stub got SIGKILL (exit -9) on a 2000-byte argument; a `/bin/sh` stub ran fine.
-
-  - [Example] The lateral-session suite's agent stub, which receives the hand-off prompt, is a `#!/bin/sh` script; its tmux stub receives only short window arguments.
+The [fake executable guidance](references/more-examples.md#mocking-fixtures--test-data) covers long arguments on macOS.
 
 ## Test integrity & maintenance
 
