@@ -56,7 +56,7 @@ Keep skills in a flat list. Classify each by what a caller expects by default.
 
   - [Example] Trace imports and actual calls from agents, hooks, people or the CLI. Mentions in diagrams and examples do not count.
 
-For a single workflow, use the [placement rules](../SKILL.md#earning-the-move-out-of-skillmd) to decide what stays inline. A reference explains a conditional case. An asset supplies something the workflow uses, such as a template.
+For a single workflow, use the [optional reading rules](../SKILL.md#optional-reading) to decide what stays inline. A reference explains a conditional case. An asset supplies something the workflow uses, such as a template.
 
 ## Example
 
