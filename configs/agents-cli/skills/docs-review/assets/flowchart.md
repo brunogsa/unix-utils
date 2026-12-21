@@ -31,8 +31,10 @@ flowchart TD
   n3a(["3a. Report invalid or missing inputs"])
   n4["4. Step 2 · Load /code-standards"]:::skill
   n5["5. Load /doc-standards"]:::skill
-  n6["6. Judge changed text and diagnostic context, then filter supplied formatting rows"]
-  n7["7. Step 3 · Write the verdict and report the path"]:::state
+  n6["6. Load /code-comment-standards for changed comments and docstrings"]:::skill
+  n7["7. Load /logging-standards for changed logs"]:::skill
+  n8["8. Judge changed text and diagnostic context, then filter supplied formatting rows"]
+  n9["9. Step 3 · Write the verdict and report the path"]:::state
 
   n1 --> n2
   n2 -->|"Standalone"| n2a
@@ -45,6 +47,8 @@ flowchart TD
   n4 --> n5
   n5 --> n6
   n6 --> n7
+  n7 --> n8
+  n8 --> n9
 
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
   classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
@@ -69,6 +73,10 @@ def review(request):  # 1 · Request a review.
 
     load_skill("code-standards")  # 4 · Step 2
     load_skill("doc-standards")  # 5 ·
-    findings = judge_documentation_and_filter_comment_format_rows(request)  # 6 ·
-    return write_and_report_verdict(findings, request.verdict_path)  # 7 · Step 3
+    if request.changes_comments_or_docstrings():
+        load_skill("code-comment-standards")  # 6 ·
+    if request.changes_logs():
+        load_skill("logging-standards")  # 7 ·
+    findings = judge_documentation_and_filter_comment_format_rows(request)  # 8 ·
+    return write_and_report_verdict(findings, request.verdict_path)  # 9 · Step 3
 ```

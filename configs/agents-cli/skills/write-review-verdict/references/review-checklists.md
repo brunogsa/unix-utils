@@ -69,7 +69,7 @@ Use these checklists alongside `review-principles.md` for code review.
 - Outdated comments referencing removed/renamed code
 - Any TODO/FIXME/HACK comment, even if tracked. Keep deferred work in the tracker.
 - Misleading descriptions of functions or parameters in docstrings
-- Comments outside the list that `doc-standards` explicitly allows
+- Comments outside the [code-comment-standards](../../code-comment-standards/SKILL.md) keep-list
 - Comments explaining unexpected behavior in our code that a rename, extraction or type could clarify
 - Side effects and critical assumptions explained only in a comment. Ask for a name, type, test or check, never for more comments.
 - Comments likely to become stale as the code changes. Prefer tests or logs.

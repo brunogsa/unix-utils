@@ -18,7 +18,7 @@ const segmentedSkus = parentSkus.map(sku => ({ ...sku, segment: toSegment(sku) }
 const placedSkus = segmentedSkus.filter(sku => sku.grade);
 ```
 
-A nested callback makes the reader follow two things at once, the batch and the individual lookup.
+A nested callback makes the reader follow the batch and the individual lookup at the same time.
 
 ```ts
 const results = await Promise.all(schools.map(async school => {
@@ -126,7 +126,7 @@ async function saveLine({ client, itemId }: SaveLineInputs) {
 }
 ```
 
-One property to test is that every free item has a zero price, regardless of its original price. Another is that every other item keeps its original price.
+Test both properties. Every free item costs zero. Every other item keeps its original price.
 
 ## Inputs and results
 

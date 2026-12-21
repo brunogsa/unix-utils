@@ -19,7 +19,7 @@ Load /code-standards and /doc-standards. Start with the exact diff selected for 
 Compare changed docs, comments, docstrings and log statements with the changed code and its interfaces.
 Skip unchanged comment text even when the code on the same line changed.
 
-Check each changed source comment against the keep-list first. If it fails, recommend deletion and any needed change to a name, type, test or guard. Skip formatting issues for that comment.
+Load /code-comment-standards for changed comments and docstrings. Check each against the keep-list first. If it fails, recommend deletion and any needed change to a name, type, test or guard. Skip formatting issues for that comment.
 
 For each comment you keep, read the formatting check results for its file. Include only defects and fixes limited to that comment and the spacing around it.
 
@@ -27,7 +27,7 @@ Group those results into one Recommended finding that cites the changed lines. I
 
 The coordinator uses [shared preparation](../prepare-review-context/SKILL.md) to get the formatting results. The reviewer bases formatting findings on the supplied results and records what went unchecked if the checker was unavailable.
 
-Check that logs and error messages tell readers which operation ran, what they can act on and which cause the code confirmed.
+Load /logging-standards for changed logs. Check that logs and error messages tell readers which operation ran, what they can act on and which cause the code confirmed.
 
 Flag excessive logging, unsuitable levels, missing details that would safely link related events and departures from established structured logging. Use the shared proof for claims about runtime behavior.
 

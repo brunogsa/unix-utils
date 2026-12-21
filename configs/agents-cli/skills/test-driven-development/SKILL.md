@@ -38,7 +38,8 @@ If the existing checks fail, follow `debug-standards` to stash the suspect files
 
 4. **GREEN**. Implement just enough to pass. If you need a helper, write its failing test first (RED), then implement the helper (GREEN).
    - Load `code-standards` before editing production code to check for magic values, premature abstractions and missing constants.
-   - Load `doc-standards` if the change adds a comment, docstring, or log line.
+   - Load `code-comment-standards` when adding a comment or docstring.
+   - Load `logging-standards` when adding a log statement.
 
 5. **Repeat** for the next case, building on what exists.
 

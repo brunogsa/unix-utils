@@ -367,21 +367,30 @@ flowchart TB
     n8[["Explore"]]
     n9[["direct-coder"]]
     n10[["comment-gatekeeper"]]
+    n11["code-comment-standards"]
+    n12["logging-standards"]
     n1 -->|"Claude preloads the test-first workflow"| n2
     n1 -->|"Loads before writing the first test"| n3
     n1 -->|"Loads before editing production code"| n4
-    n1 -->|"Loads when editing docs or comments"| n5
+    n1 -->|"Loads before editing Markdown"| n5
+    n1 -->|"Loads before editing comments or docstrings"| n11
+    n1 -->|"Loads before editing logs"| n12
     n1 -->|"Loads at the commit phase"| n6
     n1 -->|"Loads for an unexpected test failure"| n7
     n1 -->|"Can dispatch read-only searches"| n8
-    n9 -->|"Loads before editing prose"| n5
+    n9 -->|"Loads before editing Markdown"| n5
+    n9 -->|"Loads before editing comments or docstrings"| n11
+    n9 -->|"Loads before editing logs"| n12
     n9 -->|"Loads before changing executable code"| n4
     n9 -->|"Loads before the first commit"| n6
     n1 -->|"Gates a staged diff that adds comments before committing"| n10
     n9 -->|"Gates a staged diff that adds comments before committing"| n10
+    n10 -->|"Reads the eight allowed comment kinds"| n11
 ```
 
-Before a commit that adds a code comment or docstring, each coder dispatches `comment-gatekeeper`. The agent is read-only: it reads `git diff --cached` and returns `BLOCK` for any added comment outside the [doc-standards](skills/doc-standards/SKILL.md) keep-list, else `ALLOW`. `implement` dispatches nothing here. [Comment gate](skills/implement/references/comment-gate.md)
+Before a commit that adds a code comment or docstring, each coder dispatches `comment-gatekeeper`. The read-only agent checks `git diff --cached` against the [code-comment-standards](skills/code-comment-standards/SKILL.md) keep-list.
+
+It returns `BLOCK` if it cannot complete the check or any addition fails. Otherwise it returns `ALLOW`. `implement` dispatches nothing here. [Comment gate](skills/implement/references/comment-gate.md)
 
 ### Claude stop checks
 
@@ -572,8 +581,8 @@ flowchart TB
     n4 -->|"Apply code rules for changed trust boundaries"| n3
     n5 -->|"Apply code rules to test source"| n3
     n5 -->|"Judge behavioral coverage and assertions"| n6
-    n7 -->|"Check diagnostics against the implementation"| n3
-    n7 -->|"Apply rules for meaningful logs and comments"| n8
+    n7 -->|"Check proposed code changes against coding rules"| n3
+    n7 -->|"Apply prose rules to changed documentation"| n8
     n5 -->|"Review the tests in the pinned comparison"| n2
     n4 -->|"Review the trust boundaries in the pinned comparison"| n2
     n7 -->|"Review docs and logs against the pinned code"| n2
@@ -646,9 +655,14 @@ flowchart TB
     n8["metrics-review"]
     n9["address-verdicts"]
     n10["refactor-check"]
+    n11["code-comment-standards"]
+    n12["logging-standards"]
     n1 -->|"Collect baselines before dispatching review legs"| n2
     n1 -->|"Limit local PR checks to the fallback route"| n3
-    n4 -->|"Use the comment keep rules to identify reportable defects"| n5
+    n4 -->|"Report formatting defects in comments retained by the review"| n5
+    n4 -->|"Identify comments outside the keep-list"| n11
+    n5 -->|"Check changed comments and docstrings against the keep-list"| n11
+    n5 -->|"Check the diagnostic value of changed logs"| n12
     n2 -->|"Use its resource and concurrency limits on shared checks"| n6
     n2 -->|"Pass remaining proof gaps to targeted local checks"| n3
     n7 -->|"Leave repository validation to the shared proof run"| n2
@@ -722,6 +736,7 @@ flowchart TB
     n14[["markdown-standards-fixer"]]
     n15["doc-standards"]
     n16[["comment-format-fixer"]]
+    n17["code-comment-standards"]
     n1 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
     n3 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
     n4 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
@@ -729,7 +744,7 @@ flowchart TB
     n6 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
     n12 -->|"Claude Bash PreToolUse allows rendering"| n13
     n14 -->|"Claude Bash PreToolUse allows the Markdown format checkers"| n15
-    n16 -->|"Claude Bash PreToolUse allows the comment checker"| n15
+    n16 -->|"Claude Bash PreToolUse allows the comment checker"| n17
 ```
 
 The TDD chain's commit gate runs for both agents that commit: `tdd-red-verifier` makes the RED commit and `tdd-green-coder` the GREEN commit. `tdd-test-writer` commits nothing and declares no hooks.
@@ -983,13 +998,24 @@ flowchart TB
     n6["doc-sections-standards"]
     n7["docs-review"]
     n8["design-docs"]
+    n9["code-comment-standards"]
+    n10["logging-standards"]
+    n11["code-standards"]
     n1 -->|"Publish Markdown when the chosen format is Google Docs"| n2
     n1 -->|"Check the density of converted HTML"| n3
     n1 -->|"Apply authoring constraints to the output"| n4
     n1 -->|"Split dense diagrams into smaller charts"| n5
     n4 -->|"Select and order terms for reader-facing docs"| n6
     n4 -->|"Measure Markdown formatting violations"| n3
-    n4 -->|"Check changed comments at batch end"| n7
+    n4 -->|"Apply the keep-list to comments and docstrings"| n9
+    n4 -->|"Use logging rules for logs and progress reports"| n10
+    n11 -->|"Apply the keep-list to comments and docstrings"| n9
+    n11 -->|"Choose logging, tracing and progress details"| n10
+    n9 -->|"Explain unfamiliar terms and cite sources"| n4
+    n10 -->|"Explain project terms"| n4
+    n10 -->|"Apply runtime message rules"| n11
+    n9 -->|"Check changed comments at batch end"| n7
+    n8 -->|"Apply comment rules to code examples"| n9
     n5 -->|"Define the terms needed to read the charts"| n6
     n4 -->|"Select the template and ownership rules for a full design document"| n8
 ```
@@ -1084,9 +1110,10 @@ flowchart TB
     n10["test-standards"]
     n11["debug-standards"]
     n12["commit-standards"]
-    n13["doc-standards"]
+    n13["code-comment-standards"]
     n14["agents-md-standards"]
     n15["instruct-why-pairs"]
+    n16["logging-standards"]
     n1 -->|"Use the shared description-writing rules"| n2
     n2 -->|"Write marker pairs in a *-standards skill"| n15
     n14 -->|"Write marker pairs in a personal instruction file"| n15
@@ -1101,7 +1128,8 @@ flowchart TB
     n8 -->|"Use the shared test design and naming rules"| n10
     n8 -->|"Diagnose failures that do not prove the intended behavior"| n11
     n8 -->|"Commit the tested change using the shared rules"| n12
-    n8 -->|"Apply documentation conventions to changed comments"| n13
+    n8 -->|"Check new comments and docstrings"| n13
+    n8 -->|"Apply logging rules to new log statements"| n16
 ```
 
 ### Skill and agent checks use shared authoring and diagram rules
@@ -1382,6 +1410,7 @@ flowchart TB
     n1["offload-tasklist"]
     n2[["tasklist-sweeper"]]
     n3["import-tasklist"]
+    n4["code-comment-standards"]
     n5[["comment-format-fixer"]]
     n6[["markdown-standards-fixer"]]
     n7["doc-standards"]
@@ -1391,7 +1420,7 @@ flowchart TB
     n11["check-spec-and-plan"]
     n1 -->|"Dispatches to deduplicate and renumber saved work"| n2
     n3 -->|"Dispatches to remove imported entries"| n2
-    n5 -->|"Reads rules for retained comments"| n7
+    n5 -->|"Reads formatting rules for retained comments"| n4
     n6 -->|"Reads safe prose rewrite rules"| n7
     n7 -->|"Dispatches to verify and retarget rule citations"| n6
     n8 -->|"Dispatches to repair a failed review-guide diagram"| n9

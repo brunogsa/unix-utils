@@ -8,7 +8,9 @@ user-invocable: false
 
 Load the companion skills that apply to the document.
 
-- **`doc-standards`** for prose, comments, and density checks.
+- **`doc-standards`** for prose and density checks.
+
+- **`code-comment-standards`** for comments and docstrings in code examples.
 
 - **`mermaid-diagrams`** to validate diagrams, check renderer versions and avoid syntax that the parser rejects.
 

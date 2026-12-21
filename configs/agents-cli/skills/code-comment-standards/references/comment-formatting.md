@@ -1,15 +1,15 @@
-# Comment formatting - fix shapes & worked examples
+# Comment formatting examples
 
 Read this when [check-doc-format](../../check-doc-format/SKILL.md) flags a comment or when a comment contains bullets.
 
-This file pairs fixes with examples for each cap in `SKILL.md`.
+First check that the comment qualifies under [the keep-list](../SKILL.md).
 
 ## Contents
 
 - [What the script reads](#what-the-script-reads)
-- [WIDTH - over-64-char lines](#width---over-64-char-lines)
-- [CODE-GAP - a comment block glued to the code above](#code-gap---a-comment-block-glued-to-the-code-above)
-- [PARAGRAPH and SENTENCE-BREAK - where a break may land](#paragraph-and-sentence-break---where-a-break-may-land)
+- [WIDTH for lines over 64 characters](#width-for-lines-over-64-characters)
+- [CODE-GAP for standalone comments](#code-gap-for-standalone-comments)
+- [PARAGRAPH and SENTENCE-BREAK for long paragraphs](#paragraph-and-sentence-break-for-long-paragraphs)
 - [Bullets inside comments](#bullets-inside-comments)
 - [ASCII-only separators](#ascii-only-separators)
 
@@ -21,7 +21,7 @@ A Python docstring is the first statement of a module, class or function body. O
 
 The script ignores other triple-quoted strings as data.
 
-## WIDTH - over-64-char lines
+## WIDTH for lines over 64 characters
 
 - [Instruction] When a trailing comment makes a line exceed 64 characters, move the comment above the code. Keep its full text and wrap it as needed.
   - [Why] An overflowing end-of-line comment stays out of sight at the right margin.
@@ -36,7 +36,7 @@ quantidadeVenda: 7, // 1058.33 / 7 = 151.19 exactly (LLD formula) vs 1058.33 (th
 quantidadeVenda: 7,
 ```
 
-## CODE-GAP - a comment block glued to the code above
+## CODE-GAP for standalone comments
 
 - [Instruction] If the line immediately above a standalone comment block contains code, insert a blank line between them.
   - [Why] A blank line separates the comment from the code above and associates it with the code below.
@@ -66,13 +66,13 @@ const envOverrides = {
 };
 ```
 
-## PARAGRAPH and SENTENCE-BREAK - where a break may land
+## PARAGRAPH and SENTENCE-BREAK for long paragraphs
 
 - [Instruction] If a paragraph still exceeds 4 lines after you break it between sentences, shorten or split a sentence. Never break a sentence just to reach a line count.
   - [Why] Breaking a sentence to hit four lines makes the paragraph harder to read.
 
 ```ts
-Bad (7-line paragraph, no break):
+This six-line paragraph exceeds the limit.
 /**
  * Line 1
  * Line 2
@@ -82,7 +82,7 @@ Bad (7-line paragraph, no break):
  * Line 6
  */
 
-Good (blank comment line splits it into two 3-line paragraphs):
+A blank comment line separates two three-line paragraphs.
 /**
  * Line 1
  * Line 2
@@ -93,7 +93,7 @@ Good (blank comment line splits it into two 3-line paragraphs):
  * Line 6
  */
 
-Bad (break lands mid-sentence - "still" / "depends on." is one clause):
+The break splits "still depends on" across paragraphs.
 /**
  * `createDynamoTable` is idempotent (checks `ListTablesCommand`
  * first), so calling it here is safe either way - but this spec
@@ -103,7 +103,7 @@ Bad (break lands mid-sentence - "still" / "depends on." is one clause):
  * depends on.
  */
 
-Good (rewritten as two complete sentences, break lands on the period):
+Here the first sentence ends before the break.
 /**
  * `createDynamoTable` is idempotent (checks `ListTablesCommand`
  * first), so calling it here is safe either way.
@@ -116,9 +116,6 @@ Good (rewritten as two complete sentences, break lands on the period):
 
 ## Bullets inside comments
 
-- [Instruction] Limit explanatory prose in an allowed code comment to four sentences. For longer explanations, use a list with one sentence per bullet.
-  - [Why] Readers can scan separate points without rereading a long paragraph.
-
 - [Instruction] When a bullet spans 2 or more lines, leave a blank comment line before the next bullet or paragraph.
   - [Why] A wrapped bullet's last line blurs into the next bullet without a gap.
 
@@ -129,13 +126,13 @@ Good (rewritten as two complete sentences, break lands on the period):
   - [Why] Inconsistent indentation can make bullets at the same level look nested.
 
 ```ts
-Bad (bullet over-indented; no blank line after a 2-line-wrapped bullet):
+The first bullet has extra indentation and no blank line after it.
  *   - Material 1 has 6 kits spread unevenly across all 4
  *     bimestres (3/1/1/1) - proves per-kit/bimestre line
  *     generation across an uneven split.
  *   - Material 2 carries a `suplementar` item.
 
-Good (single space before the dash; blank line after the wrapped bullet):
+Use one space before the dash and a blank line after the wrapped bullet.
  * - Material 1 has 6 kits spread unevenly across all 4
  *   bimestres (3/1/1/1) - proves per-kit/bimestre line
  *   generation across an uneven split.
