@@ -2,6 +2,15 @@
 
 Read this before you create, convert, rename, or add tests for a standalone script. The help, exit-code and composition rules stay in `SKILL.md`.
 
+## Shell arguments
+
+- [Instruction] Check the running shell before relying on word splitting. In zsh, test for a nonempty `$ZSH_VERSION` instead of assuming `$SHELL` identifies the current interpreter.
+  - [Why] A tool can launch a different shell from the login shell.
+
+- [Instruction] In zsh, pass paths as separate quoted arguments or a quoted array expansion.
+  - [Why] By default, zsh passes an unquoted, space-separated scalar as one argument.
+  - [Example] Replace `git add $FILES` with `files=("one file.md" b.md)` followed by `git add "${files[@]}"`.
+
 ## Language and conversion
 
 - [Instruction] Use Python by default. Choose `.js` only when `# Requires-npm: <package> - <stdlib gap>` names a package Python's standard library cannot replace.

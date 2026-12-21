@@ -304,10 +304,7 @@ AI!: The instruction bellow should not live here, but probably where Harness is 
 
 AI!: The bullet below should live in code-standards, and we should verify if we are on zsh first, instead of assuming it is a zsh
 
-- [Instruction] This machine's Bash tool runs zsh. Never rely on an unquoted `$VAR` to split a space-separated list of paths. Use an array or literal paths.
-  - [Why] By default, zsh disables word splitting. An unquoted variable containing multiple paths becomes one argument.
 
-  - [Example] `FILES="a.md b.md"; git add $FILES` fails because the pathspec matches nothing. Use `files=(a.md b.md); git add "${files[@]}"`.
 
 AI!: I feel the bullet below be more about: 1.) Review should be always fresh eyes subagents; 2.) Main session are generally good as orchestrators. Try to always delegate to a proper subagent when one is available and the task in hands makes sense to use it. The dispatch-and-verify-agents skill still feels a little confusing for me, but it's description should cover when it should be used by itself, without needing a line here.
 

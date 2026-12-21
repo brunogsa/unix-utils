@@ -257,6 +257,8 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 
 ## Scripts
 
+For shell commands, check the [active shell and argument boundaries](references/script-authoring.md#shell-arguments).
+
 Open `references/script-authoring.md` before creating, converting, renaming or adding tests for a standalone script. It covers language defaults, `.sh` conversion criteria, naming and test layout.
 
 For harness script ownership and placement, see [skill-standards](../skill-standards/SKILL.md). Tests follow the owning script, including `scripts/tests/` inside a skill.
