@@ -203,8 +203,9 @@ AI!: The bullet below is tricky, let's discuss about it. I guess the main point 
 
 AI!: The bullet below I guess is more about "functions receive as parameter only what they need". Passing an entire jungle if only need a banana makes everyones like difficult. That together with "maximize pure functions" should help us.
 
-- [Instruction] **CRITICAL: List the fields the function needs in its signature. Don't pass the whole config object.**
-  - [Why] A whole config object hides which fields a caller must provide.
+- [Instruction] **CRITICAL: Give each function only the inputs it uses. Name them in the signature.**
+  - [Why] Passing an entire order hides which fields affect the result and makes tests build unrelated data.
+  - [Example] A tax calculation that uses only the amount and tax rate needs neither the order nor the customer record.
 
 ## Error handling & resilience
 
