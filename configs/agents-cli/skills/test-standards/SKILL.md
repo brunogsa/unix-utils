@@ -124,8 +124,8 @@ AI!: I guess the main point below is that a filter or sort behavior in example-b
 
 AI!: I guess the main concern below is that the full test suite might required TOO LONG, which rinders we progressing. It also might consume too much resources on a local machine. So, leveraging CI or cloud environment in general is a smart move. The full run is still recommended at the end of a PR, but again: if you can do that in the CI (via opening a draft PR or something like that), prefer that over running on the local machine.
 
-- [Instruction] Run focused tests locally and rely on PR CI for the full suite when available. Follow project guidance for requested local runs or when CI is unavailable.
-  - [Why] Focused tests give fast feedback without the cost of a full local run.
+- [Instruction] Run focused tests locally. Prefer CI or cloud runners for the full suite at PR completion. Get permission before opening a draft PR.
+  - [Why] A long run can tie up the machine while you work. Follow project limits and explicit requests for local runs.
 
 - [Instruction] **Hold tests to the limits `metrics-review` measures, reading each from its constant in `quality_metrics/`, and check them once the tests pass.**
   - [Why] Copied limits go stale. Coverage and mutation limits can reveal gaps even when all tests pass.
