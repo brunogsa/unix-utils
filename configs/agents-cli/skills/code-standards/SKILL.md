@@ -258,9 +258,9 @@ AI!: Not sure if we have one, but I will leave this here in case I forget about 
 
 AI!: I guess the bullet below could be bro-fied. And I feel that is true for batch processing cases, not sure it's valid for single transactions.
 
-- [Instruction] If a failure forces you to stop, try to report what finished before you exit.
-  - [Why] A report shows which work finished before the crash and which work still needs attention.
-  - [Example] A report keeps rows from readable sources, names each source it could not read, and lists successfully read sources with zero rows as empty.
+- [Instruction] When a batch stops, report what finished, what failed and what remains. For a single transaction, report whether it committed, rolled back or has an unknown outcome.
+  - [Why] Treating rolled-back work as complete makes a retry skip work that never took effect.
+  - [Example] Keep rows from readable sources. List unreadable sources separately from sources that returned no rows.
 
 ## Data handling
 
