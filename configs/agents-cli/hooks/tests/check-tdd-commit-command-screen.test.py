@@ -52,11 +52,23 @@ class TestFailClosedCommitScreen:
         assert "GREEN" in reason
 
 
+GIT_USAGE_STATUS = 129
+GIT_FATAL_STATUS = 128
+
+
 def list_git_commands(group):
     result = subprocess.run(
-        ["git", f"--list-cmds={group}"], check=True, capture_output=True, text=True, env=GIT_ENV
+        ["git", f"--list-cmds={group}"], check=True, capture_output=True, text=True, env={**GIT_ENV, "LC_ALL": "C"}
     )
     return set(result.stdout.split())
+
+
+def assert_alias_cannot_override_builtin(command, directory):
+    result = subprocess.run(
+        ["git", "-c", f"alias.{command}=unavailable-alias-target", command, "-h"],
+        cwd=directory, capture_output=True, env=GIT_ENV,
+    )
+    assert result.returncode == GIT_USAGE_STATUS, (command, result.stderr)
 
 
 class TestGitSubcommandAllowlist:
@@ -121,13 +133,21 @@ class TestGitSubcommandAllowlist:
 
         possible_commit_reason(tmp_path, "git st --short", cwd=str(repo))
 
-    def test_should_allow_only_built_in_subcommands_an_alias_cannot_hide(self):
+    def test_should_allow_only_built_in_subcommands_an_alias_cannot_hide(self, tmp_path):
         # git ignores an alias that hides a built-in, except a
         # deprecated one, so no allowed name can be redirected.
         allowed = load_hook_module().NO_COMMIT_GIT_SUBCOMMANDS
 
         assert allowed <= list_git_commands("builtins")
-        assert not allowed & list_git_commands("deprecated")
+        try:
+            deprecated = list_git_commands("deprecated")
+        except subprocess.CalledProcessError as error:
+            if error.returncode != GIT_FATAL_STATUS or "unsupported command listing type 'deprecated'" not in error.stderr:
+                raise
+            for command in allowed:
+                assert_alias_cannot_override_builtin(command, tmp_path)
+        else:
+            assert not allowed & deprecated
 
     def test_should_deny_running_a_script_whose_text_runs_another_git_subcommand(self, tmp_path):
         (tmp_path / "release.sh").write_text("#!/bin/sh\ngit merge feature\n", encoding="utf-8")
