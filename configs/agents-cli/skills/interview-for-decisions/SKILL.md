@@ -1,10 +1,12 @@
 ---
 name: interview-for-decisions
-description: "Interview the user about a scoped objective. Write the decisions, their rationale and unresolved questions to the caller's notes and brief."
+description: "Use before asking the user a question or offering choices. For interviews, write decisions, reasons and unresolved questions to the requested notes and brief."
 user-invocable: false
 ---
 
 # Interview for decisions
+
+For a single clarification, use only [the question rules](#group-independent-numbered-questions). The interview steps apply when the caller requests a series of decisions.
 
 For open questions in a written spec or plan, use [document questions](references/document-questions.md) and return the decisions for its editor. For an exploratory interview, use the brief workflow below.
 
@@ -33,7 +35,9 @@ Cite the relevant primary sources when professional practice informs the decisio
 
 Number each question. Group open decisions whose prerequisites are settled up to the ask-me tool's limit. Present genuine alternatives with the cost and benefit of each.
 
-Put the recommended option first and explain why its trade-offs fit the objective. Follow AGENTS.md's question-tool rules and keep free-text answers available for options the user wishes to challenge or add.
+Lead with your recommendation and explain why it fits. Allow a free-text alternative.
+
+Use the available question tool. Keep the turn open until the user answers, skips or supersedes each required question. A queued question can disappear when the turn ends.
 
 When expanded Codex terminal questions capture scrolling and show these shortcuts, tell the user once with the first question. Use `Shift+Right for chat scrollback, Shift+Left to return`.
 

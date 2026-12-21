@@ -41,8 +41,7 @@ AI!: I think the instruction/why pair bellow is about 2 things: 1.) I dont wanna
 - [Instruction] **CRITICAL: Ask me when my intent remains unclear.** Only while I am away may you make an informed, reversible assumption.
   - [Why] A mistaken assumption can commit us to work I never wanted.
 
-- [Instruction] Use the available question tool. Keep the turn open until someone answers, skips or supersedes each required asynchronous question.
-  - [Why] The tool queues accepted questions. Ending the turn or leaving the picker collapsed can hide a pending decision.
+
 
 AI!: The bullet bellow feels like a repetition on the "Ask when only the user can resolve".
 
@@ -50,8 +49,7 @@ AI!: The bullet bellow feels like a repetition on the "Ask when only the user ca
 
 AI!: I feel that all these instructions about the "ask user" tool good practices, could be lazy loaded, when LLM wants to ask me something.
 
-- [Instruction] Put your recommendation first in each set of options and explain why you prefer it.
-  - [Why] You've already considered the options. An unranked list makes me repeat the analysis.
+
 
 AI!: Make it clear the bullet below is about when AI ask me something
 
