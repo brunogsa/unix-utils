@@ -171,8 +171,11 @@ AI!: I think the instruction below is either a Drift or Harness task, that we al
 
 AI!: I think the bullet below should be more about colocality of related things, not only code. Also, we should have a principle for progressive disclosure/information hierarchy
 
-- [Instruction] Keep rules, code, configuration and documentation on the same topic next to each other.
-  - [Why] Readers can scan one group in place. Scattered details force them to reconstruct the topic from memory.
+- [Instruction] Keep related material together, whether it is code, rules, configuration or documentation.
+  - [Why] Scattered details force readers to reconstruct the relationship.
+
+- [Instruction] Put what readers need to act first. Link to supporting detail where it becomes relevant.
+  - [Why] Readers can make a decision without reading every exception or example.
 
 - [Instruction] **CRITICAL: Trace and remove all unused artifacts.** These include code, configurations, mocks, environment variables, scripts and documentation. Follow the deletion rule under Editing & permissions.
   - [Why] Unused artifacts make every reader investigate "is this still used?" again.
