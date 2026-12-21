@@ -9,7 +9,7 @@ Number Decisions, Premises, Risks and Open Questions in HLDs and LLDs.
 
   - Use `### <TOKEN> - <summary>`, as in `### OQ-08 - Preço do item: unitário vs total`.
   - Keep the stable `<TOKEN>` (OQ-/PR-/D-/R-N) in the heading as the cross-reference anchor.
-  - Cite items only by `<TOKEN>`. A `§N.M` reference can break when adding or removing an item changes the `§` numbers.
+  - Cite the item by its stable `<TOKEN>`. When the format supports links, link that text to the heading's actual anchor. A section number can change when an item moves.
 
 ## Choosing which of the four sections an item belongs in
 
@@ -65,7 +65,7 @@ Review Premises, Risks and discarded alternatives too. Remove entries that no lo
 - Group items by theme. Order the groups consistently across the four sections, regardless of when you assigned the tokens.
   - Follow the document's order. For example, start with the project's scope or follow the calls from the authoritative source through the header, items, response and read-back.
 
-  - Moving a `### OQ-08` block preserves every `(OQ-08)` reference because the stable `<TOKEN>` identifies the item.
+  - Keep the token when moving an item. If the heading or its anchor changes, update the links to it.
   - **Never renumber a token to fit the new order.** Renumbering breaks every reference to it.
 
   - Open the section with a **roadmap**. Name each group and list its tokens in reading order, one group per line. Match the order of the `###` items to the roadmap.

@@ -44,7 +44,7 @@ Choose the document by the diagram's level of detail. A flow, sequence or state 
 
 ## Relating docs: recap + link by file, let sections flex
 
-When citing a related document, give a **brief summary that makes sense on its own**. Link by **file path, URL, or named anchor**. Section and page numbers can change.
+Summarize the relevant point so readers can understand it without opening the other document. Cite a file path, URL or named anchor. Avoid section and page numbers that can change.
 
 If an OpenAPI or AsyncAPI parameter or field introduces a domain concept, define it in 1-2 sentences in its `description` and link to the LLD.
 
@@ -60,7 +60,11 @@ Apply this rule to every related pair, including HLD↔ADR, HLD↔LLD, LLD↔LLD
 
 ## Within a doc: sections reference only what the reader already read
 
-References between documents can point anywhere. Within a document, assume readers read sections in order.
+References between documents can point anywhere. Within a document, follow the reading order below.
+
+Link each permitted reference to its actual anchor when possible. Use a step number only if it identifies an anchor.
+
+Keep the stable ID as link text for a decision, premise, risk or open question.
 
 - **A section may reference only earlier sections.** A forward reference forces readers to skip ahead mid-sentence.
 

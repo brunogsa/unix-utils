@@ -13,13 +13,12 @@ For comments and docstrings, see [code-comment-standards](../code-comment-standa
 
 AI!: In the bullet bellow I think a document mentioning its own step number is fine, if that is an anchor too. Also, the anchors, when mentioned, should be a link if possible too, even in the same document. Update design-docs if necessary so they are consistent.
 
-- [Instruction] Cite sources by file path, URL or named anchor. Avoid symbol names alone and IDs readers must look up, except for a document's own step numbers and anchors.
-  - [Why] Readers must search for bare names, and a lookup number can point to the wrong item after renumbering.
+- [Instruction] Cite a file path, URL or named anchor. Avoid bare symbols and IDs readers must look up. Link anchors whenever possible. Cite local step numbers only as anchors.
+  - [Why] A bare name makes readers search. A number can point to a different step after an edit.
 
-  - [Example] Spell out the behavior instead of citing `UTAC-N`, `DTAC-N`, `Req-N`, `Task-N`, `XYZ-X`, `BR-N` rules, `PR-N` premises, `D-N` decisions, `R-N` risks or `OQ-N` open questions.
+  - [Example] Cite `handleRetry` in `src/net/retry.ts`. If the heading is "Step 2. Retry", use `[Step 2](#step-2-retry)` where that link resolves.
 
-  - [Example] Replace `see handleRetry` with `handleRetry` in `src/net/retry.ts`, or `[HLD → Riscos](./hld.md#riscos)`.
-  - [Example] An HLD or LLD may cite its own `D-`/`PR-`/`R-`/`OQ-` items within that document, as `design-docs` allows.
+  - [Example] Link local decisions, premises, risks and questions by their stable IDs. Outside that document, describe the behavior instead of citing `D-2` or `UTAC-3`.
 
 AI!: About the bullet below, untracked evidence might not even be openable by the author, since I might delete it (specially if a temporary file etc)
 
