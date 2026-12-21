@@ -214,12 +214,8 @@ class TestClassifyConversionCorner(_TempDirTestCase):
         payload = _single_result(_run(script))
         self.assertEqual(payload["target_language"], "py")
 
-    def test_should_classify_excluded_for_the_vendored_cluster_node_modules_and_the_stale_worktree(self):
+    def test_should_classify_excluded_for_the_vendored_viewer_node_modules_and_the_stale_worktree(self):
         tmp_path = self._tmp()
-        vendored = _write_script(
-            tmp_path, "skill-standards/scripts/vendored.sh",
-            ["#!/usr/bin/env bash", "echo vendored"],
-        )
         viewer = _write_script(tmp_path, "evaluate-skill/scripts/generate_review.py", ["pass"])
         bundled = _write_script(
             tmp_path, "doc-standards/scripts/node_modules/typescript/lib/tsc.js",
@@ -230,7 +226,7 @@ class TestClassifyConversionCorner(_TempDirTestCase):
             ["#!/usr/bin/env bash", "echo stale"],
         )
 
-        for path in (vendored, viewer, bundled, stale):
+        for path in (viewer, bundled, stale):
             payload = _single_result(_run(path))
             self.assertEqual(
                 payload["verdict"], "excluded",

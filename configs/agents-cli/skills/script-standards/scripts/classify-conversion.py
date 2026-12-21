@@ -15,7 +15,6 @@ RISKY_CONSTRUCT_PATTERNS = (
     re.compile(r"<<[-~]?\s*['\"]?[A-Za-z_][A-Za-z0-9_]*"),
 )
 
-VENDORED_DIR_MARKER = "skill-standards/scripts/"
 EVAL_DIR_MARKER = "evaluate-skill/scripts/"
 VENDORED_EVAL_SCRIPTS = {
     "aggregate_benchmark.py", "generate_report.py", "generate_review.py",
@@ -32,8 +31,6 @@ def is_excluded(path: Path) -> bool:
     if path.name == "install.sh":
         return True
     if EVAL_DIR_MARKER in posix and path.name in VENDORED_EVAL_SCRIPTS:
-        return True
-    if VENDORED_DIR_MARKER in posix:
         return True
     if "node_modules" in path.parts:
         return True

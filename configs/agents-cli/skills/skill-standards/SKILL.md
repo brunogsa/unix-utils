@@ -1,6 +1,6 @@
 ---
 name: skill-standards
-description: "Use when writing, editing, validating or packaging a skill, including its description and supporting files. For evaluations use evaluate-skill. For AGENTS.md or CLAUDE.md use agents-md-standards."
+description: "Use when writing or editing a skill, including its description and supporting files. For evaluations use evaluate-skill. For AGENTS.md or CLAUDE.md use agents-md-standards."
 user-invocable: false
 words-budget: 2048
 instructions-budget: 64
@@ -13,13 +13,7 @@ instructions-budget: 64
 
 For trigger tests, grading, comparisons or description optimization, use [evaluate-skill](../evaluate-skill/SKILL.md).
 
-For maintenance, see the [validator and packager](scripts/), [type checker settings](scripts/pyrightconfig.json) and [tests](scripts/tests/).
-
 For overages, follow [budget overrides and trimming](references/budget-overrides.md).
-
-Before distribution, run [validation](scripts/quick_validate.py) with `python3 -m scripts.quick_validate <skill-path>` from this skill's directory. It accepts Claude Code frontmatter and local budget fields. Check the destination's requirements separately.
-
-To [package a skill](scripts/package_skill.py), run `python3 -m scripts.package_skill <skill-path> <output-directory>` from here. Choose an output directory outside the skill. The command validates the skill and writes a `.skill` zip without caches, dependencies in `node_modules` or the skill's top-level `evals/`.
 
 - [Instruction] Read [flowchart authoring](references/flowchart-authoring.md) before writing or regenerating a flowchart.
   - [Why] It defines node IDs, skill calls, and render checks so both views describe the same workflow.
@@ -83,17 +77,10 @@ cloud-deploy/
 - [Instruction] Keep SKILL.md tool-neutral. Put tool-specific steps in `references/claude-code.md` or `references/codex.md` and explain when to read each.
   - [Why] Each session needs instructions for just one tool.
 
-## Maintaining the local tools
-
-The validator and packager come from Anthropic's `skill-creator`.
+## Before editing a skill
 
 - [Instruction] Use this skill directly when writing or editing SKILL.md. Never load `skill-creator` first.
-  - [Why] A plugin update can replace the cached instructions and tools without preserving local fixes.
-
-- [Instruction] Review upstream changes individually. Never replace the entire local copy.
-  - [Why] A full replacement would erase changes such as support for this repo's budget fields.
-
-## Before editing a skill
+  - [Why] The upstream guidance can conflict with this repo's rules for budgets and shared formats.
 
 - [Instruction] Group links at the start of each `*-standards` skill, before its first section. Say when to follow each one. Keep literal examples of link syntax with their rules.
   - [Why] Readers can find the right guidance before starting work without opening every linked file.
