@@ -15,29 +15,33 @@ When the caller asks for a Clarify task, return the full heading, body, task det
 
 The writer or editor manages the plan in the checkout. Follow [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md) for the shared criterion format, with or without a spec.
 
+Follow [design-docs](../design-docs/SKILL.md) for where to keep the plan, which language and filename to use, and how to organize the appendix.
+
+See [doc-standards](../doc-standards/SKILL.md) for page limits.
+
+See [word limits and diagram conventions](references/plan-writing.md#diagram-conventions) for AS-IS and the three TO-BE subsections.
+
+Before plan approval, use the [design comparison](references/plan-writing.md#design-comparison) to evaluate alternatives and check module boundaries.
+
+Use [task-breakdown](../task-breakdown/SKILL.md) for commit-sized work, dependencies and ordering. Follow the same order in the PR breakdown.
+
+For a plan without a spec, use [test-driven-development](../test-driven-development/SKILL.md) by default. A task can opt out with `**Tests (planned)**: N/A - <reason>`.
+
+For a plan without a spec, use [task-status-markers](../task-status-markers/SKILL.md) to keep the tasklist and plan aligned. Record deviations after each task.
+
 Put `## AS-IS` and `## TO-BE` at the same level. Under TO-BE, use `### Architecture`, `### Interfaces & Boundaries`, and `### General Flow`, in that order.
 
 In AS-IS and the three TO-BE subsections, show relationships, steps and branches in diagrams. Use prose only to explain what the diagrams leave unclear.
 
-Apply the [word limits and diagram conventions](references/plan-writing.md#diagram-conventions) independently to each of the four sections.
-
-Before plan approval, use the [design comparison](references/plan-writing.md#design-comparison) to evaluate alternatives and check module boundaries.
-
-Follow [design-docs](../design-docs/SKILL.md) for where to keep the plan, which language and filename to use, how to organize the appendix and how long to keep the document.
+Apply the word limits and diagram conventions independently to each of the four sections.
 
 Put Threat Model in the appendix as a collapsed security checklist for the agent doing the work. Keep threats without mitigations visible in Open Questions for approval.
 
 Run `~/unix-utils/configs/agents-cli/scripts/get-authoring-template.py plan` to get the template path. Read the template for its canonical headings.
 
-Use [task-breakdown](../task-breakdown/SKILL.md) for commit-sized work, dependencies and ordering. Follow the same order in the PR breakdown.
-
 ## Plan without a spec
 
 Write `N/A - plan-only run` on the `Spec:` line. Include each task's acceptance criteria in its appendix entry so reviewers can check its test requirements.
-
-Use [test-driven-development](../test-driven-development/SKILL.md) by default. A task can opt out with `**Tests (planned)**: N/A - <reason>`.
-
-Keep the tasklist and plan status aligned using [task-status-markers](../task-status-markers/SKILL.md) and record deviations after each task.
 
 During `implement`, track parent tasks in the live tasklist. Each worker keeps its own substep checklist.
 

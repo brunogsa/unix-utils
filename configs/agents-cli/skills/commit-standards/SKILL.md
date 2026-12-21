@@ -9,6 +9,12 @@ instructions-budget: 14
 
 These rules apply to every Git commit. Each instruction includes its rationale. Fenced examples start at the left margin.
 
+Open [`references/guarded-git-forms.md`](references/guarded-git-forms.md) before the first guarded command other than `commit` in a task and whenever the guard blocks a command.
+
+It lists the allowed forms and alternatives for blocked commands.
+
+See [commit message arguments](references/guarded-git-forms.md#commit-message-arguments) when the message contains shell metacharacters or you are considering a message file.
+
 ## Commit decomposition
 
 ### One logical change per commit
@@ -69,8 +75,6 @@ git commit -q -m "fix(sync): skip schools without a CNPJ" -m "A school with no C
 A second paragraph goes inside the same quotes." -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 ```
 
-See [commit message arguments](references/guarded-git-forms.md#commit-message-arguments) when the message contains shell metacharacters or you are considering a message file.
-
 ## How to commit
 
 - [Instruction] Inspect once with separate `git status` and `git diff` calls, then run the stage-and-commit chain.
@@ -111,7 +115,3 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
 ## Guarded git commands
 
 The guard applies to explicit `git` and `git-hunk` invocations. Run each allowed standalone command separately.
-
-Open [`references/guarded-git-forms.md`](references/guarded-git-forms.md) before the first guarded command other than `commit` in a task and whenever the guard blocks a command.
-
-It lists the allowed forms and alternatives for blocked commands.

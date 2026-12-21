@@ -9,6 +9,13 @@ instructions-budget: 32
 
 These rules apply to agent files in `configs/agents-cli/agents/*.md` and to skills that dispatch agents.
 
+Follow [skill-standards](../skill-standards/SKILL.md) when writing descriptions.
+
+See [task standards](../task-standards/SKILL.md) for task categories and priorities.
+
+- [Instruction] Use [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) to dispatch agents. Specify the model if the agent has no file or the file sets no `model:`.
+  - [Why] An unpinned agent would inherit the session's model and cost. The dispatch hook blocks that implicit choice.
+
 ## The six-heading contract
 
 Every agent file uses these six `## ` headings in order unless it only changes settings for a built-in agent (a shadow file).
@@ -80,7 +87,7 @@ slice of subagent spend in usage telemetry and had no native turn cap.
 - [Instruction] Add `allowedModelOverrides:` only if fewer than half of the calls need a different model tier. List each override by family alias.
   - [Why] The hook permits every listed override, so each alias allows future calls at that model’s cost.
 
-  - [Example] `tdd-green-coder.md` pins `model: sonnet` for ordinary tasks. It declares `allowedModelOverrides: opus` for `[Harness]` code changes that [task standards](../task-standards/SKILL.md) route through the TDD chain.
+  - [Example] `tdd-green-coder.md` pins `model: sonnet` for ordinary tasks. It declares `allowedModelOverrides: opus` for `[Harness]` code changes that task standards route through the TDD chain.
 
 - [Instruction] Use `allowedSubagents:` to list each `subagent_type` the agent may dispatch via `Agent`. Never grant unrestricted access by removing `Agent` from `disallowedTools` alone.
   - [Why] Removing `Agent` alone allows every subagent type. The list restricts dispatch to named types.
@@ -103,8 +110,6 @@ The checker flags empty `allowedSubagents:` lists and any `allowedSubagents:` de
 `tdd-green-coder.md` allows `Explore` for searches and `custom-advisor` for consultations.
 
 ## Descriptions
-
-Follow [skill-standards](../skill-standards/SKILL.md) when writing descriptions.
 
 - [Instruction] Describe the agent's purpose and when to dispatch it. Omit the list of internal steps.
   - [Why] Callers rely on the description alone to decide whether to dispatch.
@@ -136,9 +141,6 @@ Any other exception requires adding the agent to the script’s `DESC_BUDGET_EXE
 
 - [Instruction] Give recurring, repeatable work its own agent type.
   - [Why] A separate report row lets you compare and budget costs that would otherwise count only toward the session total.
-
-- [Instruction] Use [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) to dispatch agents. Specify the model if the agent has no file or the file sets no `model:`.
-  - [Why] An unpinned agent would inherit the session's model and cost. The dispatch hook blocks that implicit choice.
 
 - [Instruction] Omit the model when dispatching a pinned agent so its `model:` setting applies.
   - [Why] Repeating the pin adds nothing and can cause the guard to reject the call when the pin changes.

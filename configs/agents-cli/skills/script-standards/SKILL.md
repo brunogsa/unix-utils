@@ -7,13 +7,13 @@ instructions-budget: 5
 
 # Script standards
 
-## Scripts
-
 Before creating, converting, renaming or testing a script, read [script authoring](references/script-authoring.md). It covers shell arguments, language choice, conversion, naming and tests.
 
 The [conversion report](references/conversion-verdicts.md) records the original shell script inventory.
 
 See [skill-standards](../skill-standards/SKILL.md) for ownership and placement of scripts in the agent tools. Keep tests with the script, including `scripts/tests/` inside a skill.
+
+## Scripts
 
 ### Help and exit codes
 
@@ -36,7 +36,6 @@ import fileinput
 import json
 import sys
 
-
 def print_help():
     usage = """extract-field.py - Extract a field from JSON lines
 
@@ -48,7 +47,6 @@ stdin: JSON lines, when no file argument is given
 stdout: the extracted field value, one per line
 exit: 0 on success, 1 on bad input"""
     print(usage)
-
 
 def main(args):
     if args == ["--help"]:
@@ -67,7 +65,6 @@ def main(args):
         print(error, file=sys.stderr)
         return 1
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

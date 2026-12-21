@@ -12,6 +12,12 @@ See [worked examples](references/more-examples.md) for array operations, compone
 
 For comments and docstrings, see [code-comment-standards](../code-comment-standards/SKILL.md). For logs, tracing and progress on jobs over one minute, see [logging-standards](../logging-standards/SKILL.md).
 
+Use [design-checks](../design-checks/SKILL.md) before choosing a design, even when the change needs no interview.
+
+For standalone scripts and hooks, use [script-standards](../script-standards/SKILL.md) before writing, reviewing, converting, renaming or testing them.
+
+For dependency checks, see [metrics-review](../metrics-review/SKILL.md). Its limits come from [quality metrics](../../scripts/quality_metrics/).
+
 ## Readability
 
 ### Code review and static checks
@@ -19,7 +25,7 @@ For comments and docstrings, see [code-comment-standards](../code-comment-standa
 - [Instruction] **CRITICAL: Make every name, helper, literal and test clear to a reader who has never seen the spec, the plan or terms coined for this change.**
   - [Why] AI writes code in seconds. A reviewer can spend minutes reconstructing the context on every read.
 
-- [Instruction] Follow the limits `metrics-review` measures. Read each limit from its constant in [`quality_metrics/`](../../scripts/quality_metrics/). Never use a copied number.
+- [Instruction] Follow the limits `metrics-review` measures. Read each limit from its constant in `quality_metrics/`. Never use a copied number.
   - [Why] A copied limit can go stale and cause avoidable rework when the check fails.
   - [Example] `grep -n '^[A-Z_]*LIMIT' ~/unix-utils/configs/agents-cli/scripts/quality_metrics/*.py` prints each limit beside its module.
 
@@ -87,8 +93,6 @@ ast-grep scan -c "$HOME/unix-utils/configs/agents-cli/skills/code-standards/sgco
 
 ## Architecture
 
-Use [design-checks](../design-checks/SKILL.md) before choosing a design, even when the change needs no interview.
-
 ### Layer responsibilities
 
 - [Instruction] **CRITICAL: Give each function one job at one level of abstraction. Classifying input, checking it and building the result are separate jobs.**
@@ -98,7 +102,7 @@ Use [design-checks](../design-checks/SKILL.md) before choosing a design, even wh
   - [Why] Callers may need to handle the same error differently.
   - [Example] Return `[]` when a successful ERP lookup finds no contracts. Return a typed error if the ERP is unreachable. The sync caller decides how to respond.
 
-- [Instruction] Keep shared code independent of features. Put common definitions in shared code. Check imports with [metrics-review](../metrics-review/SKILL.md) when the layer map distinguishes the two. Otherwise inspect them directly.
+- [Instruction] Keep shared code independent of features. Put common definitions in shared code. Check imports with `metrics-review` when the layer map distinguishes the two. Otherwise inspect them directly.
   - [Why] Importing one feature forces every user of the shared code to depend on that feature.
 
 - [Instruction] Give builders and factories the values to assemble. Have the caller compute them with pure domain functions, including any conditions, calculations and transformations.
@@ -251,7 +255,3 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 - [Instruction] Give an empty collection one meaning. Use a typed error for failure or a named result for a distinct absence. Avoid returning both `[]` and `null` or `undefined`.
   - [Why] A caller using `brands ?? []` can hide a missing account and report that it has no brands.
   - [Example] Return `[]` when the account has no brands. Return `AccountNotFound` when the account does not exist.
-
-## Scripts
-
-For standalone scripts and hooks, use [script-standards](../script-standards/SKILL.md) before writing, reviewing, converting, renaming or testing them.

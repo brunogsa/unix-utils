@@ -11,6 +11,8 @@ For comments and docstrings, see [code-comment-standards](../code-comment-standa
 
 For a full ADR, HLD, LLD, spec, plan or JSONC payload schema, use [design-docs](../design-docs/SKILL.md). It covers document choice, templates, examples, ownership and level of detail.
 
+Use [doc-sections-standards](../doc-sections-standards/SKILL.md) for the executive summary, glossary, appendix and section limits.
+
 - [Instruction] Before handing over a document, edit the prose with [unslop](../unslop/SKILL.md), then run [check-doc-format](../check-doc-format/SKILL.md) on the final text.
   - [Why] Even a small rewrite can change line lengths, links or list formatting.
 
@@ -50,14 +52,12 @@ AI!: I think the one below has a nuance too. In AI era, every human is basically
 
 AI!: The phrase below seems like an instruction. And it seems it should mention unslop skill, maybe even the bro skill, for some cases.
 
-
 AI!: The link below seems like It could be in the beginning of the document, together with the other links/references.
 
 - [Instruction] Find and update related documentation as part of the same change.
   - [Why] Reviewers need current docs to assess the change. Updates left for "later" often never happen.
 
 AI!: I think the instruction below could probably be removed, if markedown-standards-fixer subagent has a proper "trigger" and description, that mentions the pair above.
-
 
 ### Document length and sections
 

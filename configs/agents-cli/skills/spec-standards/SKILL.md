@@ -9,7 +9,9 @@ instructions-budget: 1
 
 Use the feature brief as input and return the template and writing rules. The writer or editor makes changes to the spec in the checkout.
 
-Follow [design-docs](../design-docs/SKILL.md) for where to keep the spec, which language and filename to use, how to organize the appendix and how long to keep the document.
+Follow [design-docs](../design-docs/SKILL.md) for where to keep the spec, which language and filename to use, and how to organize the appendix.
+
+See [doc-standards](../doc-standards/SKILL.md) for page limits.
 
 Use the [spec template](assets/spec-template.md), [writing rules](references/spec-writing.md) and [user criterion rules](references/spec-acceptance-criteria.md).
 

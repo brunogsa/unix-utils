@@ -7,6 +7,10 @@ instructions-budget: 15
 
 # Code comment standards
 
+For unfamiliar terms or source citations, see [doc-standards](../doc-standards/SKILL.md).
+
+[docs-review](../docs-review/SKILL.md) runs the batch-end check. [Comment formatting](references/comment-formatting.md) explains the fixes, supported languages and Python docstring exception.
+
 ## What a comment may say
 
 ### Allowed comments
@@ -66,8 +70,6 @@ const q = useQuery({}, { enabled: view === 'landing' });
 
 ### Purpose and sources
 
-For unfamiliar terms or source citations, see [doc-standards](../doc-standards/SKILL.md).
-
 - [Instruction] Describe the *purpose* or the case a guard prevents. Avoid *current state* wording such as "stays", "now", "currently", "as of today", and "we just".
   - [Why] The purpose can stay the same through a refactor. A description of the current state can quickly become inaccurate.
 
@@ -95,5 +97,3 @@ For unfamiliar terms or source citations, see [doc-standards](../doc-standards/S
 
 - [Instruction] Use ASCII separators such as `=`, `-` and `|` in code comments. Avoid Unicode box-drawing characters.
   - [Why] Box-drawing characters can render incorrectly in terminals and make text searches harder.
-
-[docs-review](../docs-review/SKILL.md) runs the batch-end check. [Comment formatting](references/comment-formatting.md) explains the fixes, supported languages and Python docstring exception.

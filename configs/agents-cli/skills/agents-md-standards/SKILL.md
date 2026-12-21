@@ -8,10 +8,16 @@ instructions-budget: 16
 
 Use these rules when writing repository instructions. [agents-md-review](../agents-md-review/SKILL.md) uses the same rules to review them.
 
-## Instruction format
-
 - [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing the global AGENTS.md.
   - [Why] The global instruction count misses rules without markers.
+
+- [Instruction] Consult [client loading](references/client-loading.md) when adding or moving an instruction file, supporting another client, or investigating a loading problem.
+  - [Why] Clients resolve instruction files differently.
+
+- [Instruction] Consult [examples and evidence](references/examples-and-evidence.md) when deciding what belongs in an unfamiliar repository type or justifying a guideline.
+  - [Why] The examples record the evidence behind the repository-specific choices.
+
+## Instruction format
 
 - [Instruction] Write every repo's AGENTS.md or CLAUDE.md in plain prose without `[Instruction]`/`[Why]` markers, unix-utils and its companion repos included.
   - [Why] Repo files have no marker budget, so markers add noise and can conflict with the team's format.
@@ -59,9 +65,3 @@ Use these rules when writing repository instructions. [agents-md-review](../agen
 
 - [Instruction] Preserve local conventions unless they obscure or duplicate the instruction.
   - [Why] Familiar conventions reduce reading time, and unnecessary rules compete with the decisions that matter.
-
-- [Instruction] Consult [client loading](references/client-loading.md) when adding or moving an instruction file, supporting another client, or investigating a loading problem.
-  - [Why] Clients resolve instruction files differently.
-
-- [Instruction] Consult [examples and evidence](references/examples-and-evidence.md) when deciding what belongs in an unfamiliar repository type or justifying a guideline.
-  - [Why] The examples record the evidence behind the repository-specific choices.

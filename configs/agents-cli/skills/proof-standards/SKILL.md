@@ -7,6 +7,11 @@ instructions-budget: 7
 
 # Proof standards
 
+- [Instruction] Read [delivery proof](references/delivery-proof.md) when choosing, running, reporting or reviewing delivery checks, recording TDD evidence, or checking a deployment.
+  - [Why] These cases need the required score, rules for shortfalls, or the RED and GREEN record.
+
+For manual checks in a checkout, use the [manual proof template](assets/manual-proof-template.md). The [catalog](references/catalog.md) shows examples and explains what falls short.
+
 ## What counts as evidence
 
 Evidence is a record another person can inspect. A proof connects that record to a claim by showing the starting conditions, action, expected result and observed result.
@@ -29,7 +34,7 @@ Apply the redaction rules below before saving or sharing any of these records. T
 
 Record multi-step, environment-dependent or irreversible manual checks in `proof_<slug>.md` in the current working directory. Keep the file untracked through PR handoff even when a delivery report exists.
 
-Use the [manual proof template](assets/manual-proof-template.md) to append each dated check and its redacted evidence under its task. Leave existing artifacts for the human to clean up.
+Use the template to append each dated check and its redacted evidence under its task. Leave existing artifacts for the human to clean up.
 
 Run `python3 scripts/get-manual-evidence.py <checkout>` from this skill's directory. Return its JSON array of root-relative filenames.
 
@@ -41,7 +46,7 @@ When automating a manual check, follow the manual-verification checklist rule in
 
 ## Required scores by category
 
-Use these minimums before merge. The plan checker reads each category and score here. The [catalog](references/catalog.md) gives examples and explains what falls short.
+Use these minimums before merge. The plan checker reads each category and score here.
 
 | Delivery type | Required score |
 |---|---|
@@ -82,9 +87,6 @@ Examples at 6/7 include calling a sandbox, staging or read-only production servi
 
 For infrastructure only, `terraform plan` against the real account can support 6/7.
 
-- [Instruction] Read [delivery proof](references/delivery-proof.md) when choosing, running, reporting or reviewing delivery checks, recording TDD evidence, or checking a deployment.
-  - [Why] These cases need the required score, rules for shortfalls, or the RED and GREEN record.
-
 ## Evidence data and quality
 
 - [Instruction] Keep raw evidence in the untracked `proofs/` folder for the worktree's lifetime.
@@ -122,7 +124,6 @@ For infrastructure only, `terraform plan` against the real account can support 6
 
 - [Instruction] Check each proof against all six questions below.
   - [Why] A missing check can hide a failure, an unexpected write or interference with another session.
-
 
 | Check | What a reviewer verifies |
 |---|---|

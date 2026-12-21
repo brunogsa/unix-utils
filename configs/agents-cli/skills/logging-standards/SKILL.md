@@ -7,6 +7,8 @@ instructions-budget: 15
 
 # Logging standards
 
+For runtime messages, see [code-standards](../code-standards/SKILL.md). For project terms, see [doc-standards](../doc-standards/SKILL.md).
+
 ## Responsibility and progress
 
 - [Instruction] Let the controller own logging. Avoid duplicate `info` across layers. Helpers may log at `debug`, or at `info` only for facts the controller cannot observe.
@@ -41,8 +43,6 @@ instructions-budget: 15
   - [Why] Including a field by default can expose personal data. Omitting it by default also skips the decision.
 
 ## Levels and messages
-
-For runtime messages, see [code-standards](../code-standards/SKILL.md). For project terms, see [doc-standards](../doc-standards/SKILL.md).
 
 - [Instruction] Choose the log level by cause. Use `warn` for system degradation and `info` for invalid caller input.
   - [Why] If each bad request generates a warning, the warning rate tracks traffic and obscures system health.

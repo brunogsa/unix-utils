@@ -11,6 +11,9 @@ The [tasklist](../tasklist/SKILL.md), [task-breakdown](../task-breakdown/SKILL.m
 
 See [task-status-markers](../task-status-markers/SKILL.md) for status markers.
 
+- [Instruction] Read [discovery routing](references/routing-discoveries.md) before you classify or assign an issue you find, or resolve an approved Scout.
+  - [Why] The discovery type decides who approves the fix and where it belongs.
+
 Small tasks help agents do good work without the original conversation. Agents can work in parallel on independent tasks. Agreeing on shared interfaces and testing risky assumptions early prevents rework.
 
 ## Task shape
@@ -73,6 +76,3 @@ Small tasks help agents do good work without the original conversation. Agents c
   - [Example] `[Recommended]` when a doc, code comment or PR text is outdated or wrong, or a test is missing or flaky.
 
   - [Example] Use `[Nit]` for improvements to structure, naming, duplication, readability, or wording when behavior stays the same and nothing is outdated.
-
-- [Instruction] Read [discovery routing](references/routing-discoveries.md) before you classify or assign an issue you find, or resolve an approved Scout.
-  - [Why] The discovery type decides who approves the fix and where it belongs.

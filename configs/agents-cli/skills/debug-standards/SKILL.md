@@ -9,6 +9,10 @@ instructions-budget: 14
 
 Each debugging principle includes a workflow or example.
 
+Open [`references/non-deterministic-bugs.md`](references/non-deterministic-bugs.md) when the bug does not reproduce on every run, or before trusting a `git bisect` verdict on a flaky test.
+
+Open [`references/no-root-cause.md`](references/no-root-cause.md) when you conclude a bug has no single root cause, before you accept it as environmental, timing-dependent, or external.
+
 ## The Iron Law
 
 - [Instruction] Reproduce the bug and explain why it happens before you call anything a fix.
@@ -43,8 +47,6 @@ failing test → curl script → CLI + fixture file → headless-browser script
 
 - [Instruction] Simplify the steps to reproduce the bug until removing any remaining part makes it disappear.
   - [Why] Fewer variables narrow the search, and the minimal reproduction can become the regression test.
-
-Open [`references/non-deterministic-bugs.md`](references/non-deterministic-bugs.md) when the bug does not reproduce on every run, or before trusting a `git bisect` verdict on a flaky test.
 
 ## Gathering evidence
 
@@ -110,5 +112,3 @@ The secrets reached the workflow but never reached the build script.
   - [Why] Three failures challenge the shared premise, especially if each fix produces a new symptom.
 
   - [Example] Then search the web for the exact symptom, such as the error message, a stack trace fragment, the library and version, or the framework and error code.
-
-Open [`references/no-root-cause.md`](references/no-root-cause.md) when you conclude a bug has no single root cause, before you accept it as environmental, timing-dependent, or external.

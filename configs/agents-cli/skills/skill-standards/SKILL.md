@@ -8,6 +8,20 @@ instructions-budget: 64
 
 # Skill Standards
 
+- [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing a `*-standards` skill, but not an ordinary skill.
+  - [Why] Those skills carry `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` markers ordinary prose lacks.
+
+See [`references/eval-workflow.md`](references/eval-workflow.md) for how to test a skill, grade the results and improve it.
+
+See [`references/ab-eval.md`](references/ab-eval.md) before designing or running an A/B eval of a skill or agent variant.
+
+When a file exceeds its budget, apply [budget overrides and trimming](references/budget-overrides.md).
+
+- [Instruction] Read [`references/flowchart-authoring.md`](references/flowchart-authoring.md) before writing or regenerating a flowchart.
+  - [Why] It defines node IDs, skill calls, and render checks so both views describe the same workflow.
+
+For agent dispatch, see [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
+
 ## Anatomy of a skill folder
 
 ```
@@ -75,17 +89,13 @@ This skill includes local copies of Anthropic's `skill-creator` resources in `sc
 - [Instruction] Use `scripts/run_loop.py` and `scripts/run_eval.py` with `--model claude-sonnet-5` to decide whether a skill passes.
   - [Why] Opus and Fable trigger skills more reliably than Sonnet, so they can hide failures Sonnet users would see.
 
-See [`references/eval-workflow.md`](references/eval-workflow.md) for how to test a skill, grade the results and improve it.
-
-See [`references/ab-eval.md`](references/ab-eval.md) before designing or running an A/B eval of a skill or agent variant.
-
 ## Before editing a skill
+
+- [Instruction] Group links at the start of each `*-standards` skill, before its first section. Say when to follow each one. Keep literal examples of link syntax with their rules.
+  - [Why] Readers can find the right guidance before starting work without opening every linked file.
 
 - [Instruction] Load `personal-environment` before editing any skill file.
   - [Why] `~/.claude/skills/` links to `~/unix-utils/`. Committing from the wrong directory fails.
-
-- [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing a `*-standards` skill, but not an ordinary skill.
-  - [Why] Those skills carry `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` markers ordinary prose lacks.
 
 - [Instruction] Explain why each directive matters.
   - [Why] Readers need the reason to handle cases the examples omit.
@@ -197,8 +207,6 @@ ALWAYS use this exact template:
 - [Instruction] Break bundled files past ~512 words into `## ` sections, except `assets/flowchart.md`.
   - [Why] Without headings, readers must scan the whole file to locate one topic.
 
-When a file exceeds its budget, apply [budget overrides and trimming](references/budget-overrides.md).
-
 ## Procedural skills
 
 - [Instruction] Include `assets/flowchart.md` in every skill with a sequence of steps.
@@ -207,12 +215,9 @@ When a file exceeds its budget, apply [budget overrides and trimming](references
 - [Instruction] Order procedural flowchart sections `## Glossary`, `## Flowchart`, then `## Pseudo-code`.
   - [Why] Readers need definitions before following decision branches or checking the same steps in pseudo-code.
 
-- [Instruction] Read [`references/flowchart-authoring.md`](references/flowchart-authoring.md) before writing or regenerating a flowchart.
-  - [Why] It defines node IDs, skill calls, and render checks so both views describe the same workflow.
-
 - [Instruction] Cite shared session rules instead of repeating them.
   - [Why] When a rule changes, readers may find two versions and be unable to tell which applies.
-  - [Example] Give [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) a clearly defined task and use the result it returns.
+  - [Example] Give `dispatch-and-verify-agents` a clearly defined task and use the result it returns.
 
 ## Shared names and modes
 

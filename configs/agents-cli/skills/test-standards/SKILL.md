@@ -12,6 +12,10 @@ The [examples](references/more-examples.md) include platform-specific test doubl
 
 See [Skipped and redundant tests](references/skipped-and-redundant-tests.md) when encountering a skipped test or considering deleting or combining tests.
 
+The [fake executable guidance](references/more-examples.md#mocking-fixtures--test-data) covers long arguments on macOS.
+
+The [quality metrics constants](../../scripts/quality_metrics/) define the limits that `metrics-review` checks.
+
 When asked for the coverage taxonomy, return the checklists of corner cases and failure modes from `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py`. Automated checks also use this read-only operation.
 
 ## Test types
@@ -105,7 +109,7 @@ A full suite runs every available kind of test across the workspace, including u
 - [Instruction] Prefer the project's ci/agentic test variant when available.
   - [Why] The ci/agentic variant signals failures with a nonzero exit code, so automation can skip parsing runner output.
 
-- [Instruction] **Hold tests to the limits `metrics-review` measures, reading each from its constant in [`quality_metrics/`](../../scripts/quality_metrics/), and check them once the tests pass.**
+- [Instruction] **Hold tests to the limits `metrics-review` measures, reading each from its constant in `quality_metrics/`, and check them once the tests pass.**
   - [Why] Copied limits go stale. Coverage and mutation limits can reveal gaps even when all tests pass.
   - [Example] `grep -n '^[A-Z_]*LIMIT' ~/unix-utils/configs/agents-cli/scripts/quality_metrics/*.py` prints each limit beside its module, test-file limits included.
 
@@ -290,8 +294,6 @@ A test can verify how a checker handles a temporary Markdown fixture created wit
   - [Why] Readers have to open the helper to see where the expected value came from.
 
   - [Example] Calling `buildSaeOrder()` hides the CNPJ the test checks. Calling `buildSaeOrder({ schoolDocNumber: '12345678000195' })` before the assertion makes that value visible.
-
-The [fake executable guidance](references/more-examples.md#mocking-fixtures--test-data) covers long arguments on macOS.
 
 ## Test integrity & maintenance
 

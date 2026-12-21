@@ -9,6 +9,9 @@ instructions-budget: 5
 
 Follow the language rule in the global AGENTS.md. Use PT-BR for the user's team.
 
+- [Instruction] Use the [shared JSON rule](../check-doc-format/SKILL.md) to format JSON payloads you write in Slack.
+  - [Why] Short payloads fit on one line and longer payloads remain easy to scan field by field.
+
 ## Layout
 
 - [Instruction] In Slack messages, replace every Markdown table with one bullet per row.
@@ -22,9 +25,6 @@ Follow the language rule in the global AGENTS.md. Use PT-BR for the user's team.
   - [Example] Split ```` ```{"status": "FAILED"}``` ```` across lines. Put the opening fence on its own line, then the JSON, then the closing fence on its own line.
 
 ## JSON payloads
-
-- [Instruction] Use the [shared JSON rule](../check-doc-format/SKILL.md) to format JSON payloads you write in Slack.
-  - [Why] Short payloads fit on one line and longer payloads remain easy to scan field by field.
 
 - [Instruction] Keep only the JSON fields needed to answer the question in the Slack message.
   - [Why] Readers must skip each extra field to find the evidence.
