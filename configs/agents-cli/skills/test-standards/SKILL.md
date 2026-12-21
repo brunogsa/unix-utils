@@ -236,8 +236,8 @@ AI!: The case below is an exception for our "no typecast in tests" above. Howeve
 
 AI!: Additional points for bullet below. In the current AI era, human code review is most needed in tests than in the code itself. The volume is so high, that a obscure test is jsut scanned. We need to minimize this.
 
-- [Instruction] Parametrize inputs only when tests stay readable or writing separate tests becomes impractical. Split them again when their bodies diverge.
-  - [Why] Once the bodies differ, shared setup can obscure what each case asserts.
+- [Instruction] Make each case easy for a human to verify from its name, inputs and expected result. Split parameterized tests when their steps diverge.
+  - [Why] A reviewer scanning dozens of generated cases can miss a wrong expectation buried in conditional setup.
 
 AI!: I think we need to refactor bullet below. The main points here are, 1.) In test files, we must prioritize the test beeing easy to verify by a human over DRY; 2.) Drift and DRY in test files are still important. Not sure if we can make this 100% concrete; 3.) We need to avoid premature optimization for DRY though
 
