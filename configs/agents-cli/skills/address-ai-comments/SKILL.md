@@ -50,15 +50,17 @@ Delegation failed to "keep main context light" for a single small or medium file
 
 See "When a subagent might still help" below for the large-scan exception.
 
-1. **Pre-flight batch (one message).** Ask about missing targets and the review tails toggle together. The answers are independent.
+1. **Preflight.** Ask for missing targets and the optional review decision in one message.
    - Use the files or recursive folder the user names. If the target is missing, ask which files or folders to scan.
-   - Ask "Run review tails after this batch? (default no)". Keep the answer for the optional reviews and default to no if unanswered.
+   - Ask "After the marker fixes, run three read-only reviews for correctness, test quality and opportunities to simplify the code? They report findings without changing files."
+
+   - Save the answer for step 5. Default to no if the user leaves the question unanswered.
    - With `--auto`, use setup defaults without asking. Stop if a question has no default, per [`references/judge-and-auto.md`](references/judge-and-auto.md).
    - As soon as both answers arrive, save them in a new run-state file at `<scratchpad>/address-ai-comments_<session_id>_<ts>.json`.
      - `<ts>` = run-start timestamp `date +%Y%m%d-%H%M%S`, because the skill can run several times per session.
 
    - Saving the answers lets you recover them after compaction.
-   - If the toggle is on, capture `BATCH_BASE_SHA=$(git rev-parse HEAD)` now. Follow-up reviews compare against this commit even if the batch remains uncommitted.
+   - If the user requests reviews, capture `BATCH_BASE_SHA=$(git rev-parse HEAD)` now. Follow-up reviews compare against this commit even if the batch remains uncommitted.
 
    - Save the SHA in the run-state JSON immediately so it survives compaction.
 
@@ -111,11 +113,11 @@ See "When a subagent might still help" below for the large-scan exception.
      - Write the `INVALID` record before stripping anything. Remove only the marker and preserve the record.
      - If an `INVALID (` line appears directly above the marker, skip that marker and never add a second `INVALID`.
 
-5. **Optional follow-up reviews (only when step 1's toggle is on).** Call [review-fix-diff](../review-fix-diff/SKILL.md).
+5. **Optional follow-up reviews.** If the user chose yes in step 1, call [review-fix-diff](../review-fix-diff/SKILL.md).
    - Set `<BASE_REF>` = `BATCH_BASE_SHA`, diffing against the working tree since this batch may be uncommitted.
    - Omit `<SPEC_PLAN_PATHS>` because this workflow has no spec or plan.
    - These reviews only produce reports. This skill adds no lint or test gate.
-   - Follow the shared tail-pair workflow after dispatch, including triage and the offer to apply fixes.
+   - After dispatch, follow the shared workflow to triage findings and offer fixes.
 
 6. **Report back compactly.** List tasks created and executed with their file:line references. Omit transcripts of the regions you read.
    - Report once after resolving all clusters.
