@@ -213,7 +213,7 @@ AI!: The bullet below I guess is more about "functions receive as parameter only
 
 AI!: The reference on brainstorm-how below should be more granular, the specific file we need, never reference a section of a file. In this case, since that part seems important here and on that skill, that is a signal a new skill must be created for it.
 
-[Design checks](../brainstorm-how/SKILL.md) cover scope, failure modes and recovery even when the change requires no interview.
+Use [design-checks](../design-checks/SKILL.md) before choosing a design, even when the change needs no interview.
 
 AI!: The bullet below feels CRITICAL. We should validate those at the "borders" / trust boundaries everything, launch proper errors, or returning proper domain level objects, so the internal can work without reverifying everything. Also, it's better to have a clear error of "something we received is wrong" at trust boundaries, that have a subtle bug due that deep down in the workload that will be hard to debug.
 

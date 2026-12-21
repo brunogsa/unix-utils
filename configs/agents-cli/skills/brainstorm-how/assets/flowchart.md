@@ -80,7 +80,10 @@ flowchart TD
 ### Interview on the solution and agree on proof
 
 Use `interview-for-decisions` for architecture, alternatives, risks and failure modes. Include each deferred HOW question from the spec.
-The skill records notes in the session scratchpad and decides when to close the interview.
+
+Use [design-checks](../../design-checks/SKILL.md) to agree on scope and recovery before closing the interview.
+
+The interview skill records notes in the session scratchpad and decides when to close the interview.
 
 ```mermaid
 flowchart TD

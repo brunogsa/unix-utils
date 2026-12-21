@@ -17,15 +17,9 @@ For a small change, an investigation document, ticket or thread can establish wh
 
 A spec can inform the interview but is optional.
 
-## Design checks
-
-Keep only the features, abstractions, configuration, tests and documentation the request requires. Each addition should meet a requirement or address a specific risk.
-
-For each proposed user flow, script, process or integration, identify what can fail, which inputs sit at the limits and what unexpected states can arise.
-
-Before committing to the design, define how the system should respond and recover in each case.
-
 ## Skills to load
+
+- Use [design-checks](../design-checks/SKILL.md) to settle scope, failure handling and recovery before agreeing on a design.
 
 - Load `proof-standards` at step 2 for the proof catalog and the rules that apply across categories.
 
