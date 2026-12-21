@@ -328,8 +328,7 @@ AI!: The bullet below should not live here.
 
 AI!: The bullet below should not live here. 
 
-- [Instruction] Close each `[Harness]` task in the session that identified it. Never defer it to a later batch.
-  - [Why] Feature work keeps taking priority over deferred fixes, so each future session pays the same cost.
+
 
 AI!: The instruction bellow should not live here, but probably where Harness is defined
 
