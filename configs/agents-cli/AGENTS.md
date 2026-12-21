@@ -46,8 +46,7 @@ AI!: I think the instruction/why pair bellow is about 2 things: 1.) I dont wanna
 
 AI!: The bullet bellow feels like a repetition on the "Ask when only the user can resolve".
 
-- [Instruction] Never ask for an answer you can infer from the invocation context, a previous answer or a pattern the user has corrected. Act on it.
-  - [Why] Asking whenever you feel uncertain makes me repeat information you could have read.
+
 
 AI!: I feel that all these instructions about the "ask user" tool good practices, could be lazy loaded, when LLM wants to ask me something.
 
