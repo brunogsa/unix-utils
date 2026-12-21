@@ -165,7 +165,7 @@ Use this list as input for steps 2 through 7. If subagents handled the read stag
    - Put high-level principles and workflow rules in the appropriate AGENTS.md section.
    - Put detailed code examples and patterns in `skills/code-standards/SKILL.md`.
    - Put test examples and strategies in `skills/test-standards/SKILL.md`.
-   - Put review process improvements in `write-review-verdict`.
+   - Put review process improvements in `write-review-report`.
    - For spec or plan writing, review, or design principles about the specified system, follow [`references/spec-plan-lesson-targets.md`](references/spec-plan-lesson-targets.md).
    - Put domain knowledge in the relevant domain skill.
    - Propose a new skill if no existing skill covers the topic.

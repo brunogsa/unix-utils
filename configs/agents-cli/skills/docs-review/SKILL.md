@@ -7,10 +7,11 @@ description: "Review changed documentation, comments, and logs for accuracy and 
 
 ## 1. Accept or prepare the review inputs
 
-If a coordinator assigned you part of a review, check the prepared context and verdict path against the [review leg contract](../prepare-review-context/SKILL.md). Report that part as failed if any input is missing or unusable.
+If a coordinator assigned you part of a review, check the prepared context and report path against the [review leg contract](../prepare-review-context/SKILL.md). Report that part as failed if any input is missing or unusable.
 
-For a standalone review, run /prepare-review-context to get the current scope and verdict path. Send the inputs to one fresh reviewer.
-Run /validate-review-verdict on the result, then report the verdict path or the failure.
+For a standalone review, run /prepare-review-context for the current scope and report path. Give both to one reviewer with a fresh context.
+
+Run /validate-review-report on the result. Return the report path or explain why validation failed.
 
 ## 2. Review the evidence
 
@@ -35,7 +36,7 @@ Security-review checks for exposure of sensitive data. Correctness-review checks
 
 ## 3. Write the verdict
 
-Use [write-review-verdict](../write-review-verdict/SKILL.md) to write one Markdown verdict at the supplied path, even with zero findings.
+Use [write-review-report](../write-review-report/SKILL.md) to write one Markdown report at the supplied path, even with zero findings.
 Use `[docs]` as the source tag. Return the verdict path and finding count or report the failure.
 
 The [flowchart](assets/flowchart.md) is for human review. Skip loading it during a run.

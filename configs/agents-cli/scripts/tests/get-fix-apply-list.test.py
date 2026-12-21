@@ -95,7 +95,7 @@ def run_apply_list(monkeypatch, capsys):
 
 
 def _write(tmp_path, body):
-    verdict = tmp_path / "verdict_quality-gate_master_2026-11-17_10:00.md"
+    verdict = tmp_path / "review_quality-gate_master_2026-11-17_10:00.md"
     verdict.write_text(body, encoding="utf-8")
     return verdict
 

@@ -26,7 +26,7 @@ Deciding what may be cut, merged, or extracted without losing a rule is judgment
 
 - The `check.py` report the caller's dispatch prompt carries (or, if none is given, run `check.py` yourself first) - the offending files and lines.
 - The repo path (defaults to CWD if the caller does not name one).
-- Optional: a verdict path such as `verdict_performance-check_judge-2.md`, given when main runs 3 judges in parallel, so no judge overwrites another's menu.
+- Optional: a verdict path such as `review_performance-check_judge-2.md`, given when main runs 3 judges in parallel, so no judge overwrites another's menu.
 
 ## Sources and tools
 
@@ -37,7 +37,7 @@ Deciding what may be cut, merged, or extracted without losing a rule is judgment
 
 - Load the `skill-standards` skill before judging any `SKILL.md` candidate - it holds the marker-splitting/nesting rules a trim must not violate.
 
-- Read and Grep on the files the report names. Write reaches only your `verdict_*.md` file and paths under `/tmp`; every other write is denied at the tool layer.
+- Read and Grep on the files the report names. Write reaches only your `review_*.md` file and paths under `/tmp`; every other write is denied at the tool layer.
 
 ## Procedure
 
@@ -63,7 +63,7 @@ Deciding what may be cut, merged, or extracted without losing a rule is judgment
 
 ## Report format
 
-Persist the menu to the caller's verdict path, else `verdict_performance-check.md`, in the repo path. The `verdict_` prefix is load-bearing: `check-reviewer-writes.py` denies every other basename at the tool layer, and the harness swallows a `report_`- or `findings_`-stemmed write before that hook ever runs.
+Persist the menu to the caller's verdict path, else `review_performance-check.md`, in the repo path. The `review_` prefix is load-bearing: `check-reviewer-writes.py` denies every other basename at the tool layer, and the harness swallows a `report_`- or `findings_`-stemmed write before that hook ever runs.
 
 Per offending file, give its measured count against budget, then the candidates in the skill's width, grouping and quoting terms. Each carries the verified count it lands, why you suggest it, and what the user misses if they apply it.
 

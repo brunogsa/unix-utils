@@ -96,7 +96,7 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/agents
 
 The `check-reviewer-writes.py` hook enforces report-only mode. See [follow-up review](../../review-fix-diff/SKILL.md) for the rules.
 
-Tell each leg it can write under `/tmp` as well as to `verdict_*`. Otherwise it may skip saving the `$work_dir` state it needs after compaction.
+Tell each leg it can write under `/tmp` as well as to `review_*`. Otherwise it may skip saving the `$work_dir` state it needs after compaction.
 
 ## Shell portability
 

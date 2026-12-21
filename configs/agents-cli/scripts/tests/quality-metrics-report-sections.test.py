@@ -352,11 +352,11 @@ class TestNoGitVerdict:
 
         assert (
             report.verdict_filename("2026-11-15_22-30", in_git=False)
-            == "verdict_quality-gate_no-git_2026-11-15_22-30.md"
+            == "review_quality-gate_no-git_2026-11-15_22-30.md"
         )
         assert (
             report.verdict_filename("2026-11-15_22-30", in_git=True)
-            == "verdict_metrics_2026-11-15_22-30.md"
+            == "review_metrics_2026-11-15_22-30.md"
         )
         skipped = section(verdict, "Skipped")
         assert "removed-code check" in skipped

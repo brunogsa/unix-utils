@@ -105,7 +105,7 @@ class TestAtomicVerdictWrite:
 
         assert killed.returncode == -9
         assert old_verdict.read_text() == "old verdict body\n"
-        assert list(tmp_path.glob("verdict_*")) == [old_verdict]
+        assert list(tmp_path.glob("review_*")) == [old_verdict]
         leftovers = [p for p in tmp_path.iterdir() if p != old_verdict]
         assert leftovers, "the kill must have landed after the temp write began"
 

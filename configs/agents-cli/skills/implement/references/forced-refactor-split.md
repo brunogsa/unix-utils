@@ -31,7 +31,7 @@ Run `scripts/split-forced-refactors.py` (next to this skill's `SKILL.md`) with t
 
   - The feature branch itself never moves, so no push needs a lease.
 
-- Use `--finding-out verdict_metrics-split_<branch>_<ts>.md` in CWD to record a conflict. Replace every `/` in `<branch>` with `-` so the write cannot fail on a missing subdirectory.
+- Use `--finding-out review_metrics-split_<branch>_<ts>.md` in CWD to record a conflict. Replace every `/` in `<branch>` with `-` so the write cannot fail on a missing subdirectory.
 
 - `--plan <plan-file> --feature-pr <PR-N>` only on a PR-label run, because only then does the plan have a PR Breakdown for the script to extend.
 

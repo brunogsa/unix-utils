@@ -1,6 +1,6 @@
 ---
 name: address-verdicts
-description: "Apply verdict_*.md findings and mark APPLIED/SKIPPED in place. With no arguments, apply only [AI!]. Use for /address-verdicts, 'address the verdicts', 'apply the [AI!] findings', 'apply the review findings', 'work through the refactor verdict'."
+description: "Apply review_*.md findings and mark APPLIED/SKIPPED in place. With no arguments, apply only [AI!]. Use for /address-verdicts, 'address the verdicts', 'apply the [AI!] findings', 'apply the review findings', 'work through the refactor verdict'."
 ---
 
 ## Usage
@@ -32,7 +32,7 @@ With `--auto`, follow `references/auto-selection.md` for rulings and explicit li
 
 ## How other skills use verdicts
 
-Use the public [finding grammar](../write-review-verdict/SKILL.md) to read numbered headings, routing tags and previous outcomes.
+Use the public [finding grammar](../write-review-report/SKILL.md) to read numbered headings, routing tags and previous outcomes.
 
 Skills such as `/refactor-check`, `/compare-plan-and-tests`, and `/quality-gate` use this skill's routing, commit and annotation rules.
 
@@ -46,7 +46,7 @@ The caller identifies one verdict, lists the finding IDs and specifies when to r
 
 **Marked mode** applies when the argument is empty or `marked`. Read [`references/stack-mode.md`](references/stack-mode.md) now and follow it.
 
-- Skip the rest of this section. Include every `verdict_quality-gate_*.md`, even older files for the same lens.
+- Skip the rest of this section. Include every `review_quality-gate_*.md`, even older files for the same lens.
 - Repeat §2-§5 for each branch with the stack's merge, validation, push and CI watch steps.
 
 **`--marked-in <verdict-file>`** uses one file on the current branch. Follow [single-file selection](references/marked-selection.md#one-verdict-file) before §2.

@@ -71,8 +71,8 @@ def verdict_filename(timestamp, in_git=True):
     """The verdict's file name; a run outside git is named so a
     reader sees it."""
     if in_git:
-        return f"verdict_metrics_{timestamp}.md"
-    return f"verdict_quality-gate_no-git_{timestamp}.md"
+        return f"review_metrics_{timestamp}.md"
+    return f"review_quality-gate_no-git_{timestamp}.md"
 
 
 def write_verdict(directory, timestamp, text, in_git=True):
@@ -81,7 +81,7 @@ def write_verdict(directory, timestamp, text, in_git=True):
     The text goes to a hidden temp file in the same directory,
     then a rename, so a reader sees no verdict or the whole one.
     A killed run leaves only the temp file, whose name never
-    matches `verdict_*`.
+    matches `review_*`.
     """
     target = Path(directory) / verdict_filename(timestamp, in_git)
     write_text_atomically(target, text, temp_prefix=".verdict-tmp-")

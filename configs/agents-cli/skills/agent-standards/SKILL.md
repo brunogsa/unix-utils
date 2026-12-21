@@ -164,7 +164,7 @@ Any other exception requires adding the agent to the script’s `DESC_BUDGET_EXE
 
 - [Instruction] When a subagent saves a file, avoid reserved filename prefixes. Alternatively, have the orchestrator save the text the subagent returns.
   - [Why] Write intercepts .md names starting with report, findings, analysis or summary, regardless of case.
-  - [Example] Write returns "return as text" without an error for `report_x.md`, `Findings.md`, `ANALYSIS.md`. It accepts other extensions (`.txt`, `.html`) and other prefixes (`verdict_`, `plan_`, `spec_`).
+  - [Example] Write returns "return as text" without an error for `report_x.md`, `Findings.md`, `ANALYSIS.md`. It accepts other extensions (`.txt`, `.html`) and other prefixes (`review_`, `plan_`, `spec_`).
 
 - [Instruction] Keep updates to the session tasklist with the orchestrator.
   - [Why] The orchestrator can record findings from each worker's report without losing concurrent updates.

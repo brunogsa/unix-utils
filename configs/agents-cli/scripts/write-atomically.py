@@ -19,7 +19,7 @@ from quality_metrics.atomic_write import write_text_atomically
 
 # A leading dot keeps a temp file that a killed run leaves
 # behind from matching the target's own glob, such as
-# verdict_quality-gate_*.
+# review_quality-gate_*.
 TEMP_PREFIX = ".write-atomically-"
 
 

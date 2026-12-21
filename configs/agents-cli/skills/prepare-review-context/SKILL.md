@@ -10,7 +10,7 @@ user-invocable: false
 
 If the caller supplies a prepared context directory, read its receipts. Compare the repository, comparison range and working-tree policy with the requested scope.
 
-Return the existing directory, any caller-supplied verdict path and any missing or mismatched inputs. Stop here so every reviewer sees the same snapshot even if HEAD moves.
+Return the existing directory, any caller-supplied report path and any missing or mismatched inputs. Stop here so every reviewer sees the same snapshot even if HEAD moves.
 
 The caller handles any required preparation.
 
@@ -26,7 +26,7 @@ For a standalone review without a pinned scope, run `resolve-base-ref.py` and re
 
 A base-only request returns the validated base, common ancestor and reviewed commit.
 
-Use the caller's verdict path if supplied. Otherwise use `verdict_<skill>_<branch>_<timestamp>.md` in the current directory. Pass the exact path to `/address-verdicts`.
+Use the caller's report path if supplied. Otherwise use `review_<skill>_<branch>_<timestamp>.md` in the current directory. Pass the exact path to `/address-verdicts`.
 
 Run `scripts/prepare-review-context.py --repo <root> --base-sha <merge-base> --start-sha <comparison-start> --reviewed-sha <head> --out-dir <run-dir>/context`.
 
@@ -62,17 +62,17 @@ Share the context once before starting reviewers. A standalone review follows th
 
 ## 2. Supply context to reviewers
 
-Give each reviewer the same context, its skill name and its exact verdict path. Each reviewer applies its own criteria and writes its own result.
+Give each reviewer the same context, its skill name and its exact report path. Each reviewer applies its own criteria and writes its own result.
 
 Repeat preparation only if the scope or inputs change. On retry, reuse the context and supply a fresh output path.
 
-Return the context directory and missing inputs to each caller. The caller owns its verdict and can request [verdict writing](../write-review-verdict/SKILL.md) separately.
+Return the context directory and missing inputs to each caller. The caller owns its report and can request [report writing](../write-review-report/SKILL.md) separately.
 
 ### Reviewer responsibilities
 
 - Each worker applies one set of review criteria to the assigned scope. Read the source to verify possible findings. Record gaps in the evidence for the coordinator.
 
-- Write the complete [Markdown verdict](../write-review-verdict/SKILL.md) at the assigned path, including a no-findings result when appropriate. Return the path and count.
+- Write the complete [Markdown report](../write-review-report/SKILL.md) at the assigned path, including a no-findings result when appropriate. Return the path and count.
 
 - Report-only workers leave the source and GitHub untouched and never ask other agents to review the work.
 
@@ -88,7 +88,7 @@ Assign one owner to each underlying defect. Correctness owns runtime failures, t
 
 One reviewer's measurements can support another reviewer's finding. Merge similar symptoms at different sites only when a single fix addresses them.
 
-Validate the proposed findings once using the [shared rubric](../write-review-verdict/SKILL.md). Record each rejection and its reason.
+Validate the proposed findings once using the [shared rubric](../write-review-report/SKILL.md). Record each rejection and its reason.
 
 ## Workflow diagram
 

@@ -92,7 +92,7 @@ Check tasks regardless of status. Include markers in the report so readers can d
 
 ## 3. Mint the verdict path
 
-Reserve a fresh `verdict_test-sdd_<branch-slug>_<timestamp>.md` under `--out-dir` or CWD. Replace branch-name slashes with hyphens. Keep the prefix so `address-verdicts` can find the file.
+Reserve a fresh `review_test-sdd_<branch-slug>_<timestamp>.md` under `--out-dir` or CWD. Replace branch-name slashes with hyphens. Keep the prefix so `address-verdicts` can find the file.
 
 ## 4. Dispatch one test-reviewer
 
@@ -110,7 +110,7 @@ Give the reviewer the absolute path to [the matching procedure](references/match
 
 ## 6. Report schema
 
-Use the planned-test variant from [write-review-verdict](../write-review-verdict/SKILL.md) at `$VERDICT_PATH`. Supply the checked tasks and counts, each missing literal title with its search evidence, and any unplanned tests.
+Use the planned-test variant from [write-review-report](../write-review-report/SKILL.md) at `$VERDICT_PATH`. Supply the checked tasks and counts, each missing literal title with its search evidence, and any unplanned tests.
 
 Follow these rules so the tools can read the report.
 

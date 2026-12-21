@@ -3,7 +3,7 @@ words-budget: off
 lines-budget: off
 ---
 
-# Write a review verdict
+# Write a review report
 
 The [skill entrypoint](../SKILL.md) defines this procedure. The pseudo-code comments identify the corresponding diagram nodes.
 
@@ -18,7 +18,7 @@ flowchart TB
     n1{"1. Request for grammar or evaluation rubric only?"}
     n1 -->|"Yes"| n1a["1a. Return the applicable contract"]
     n1 -->|"No"| n2["2. Evaluate candidate findings against pinned code and evidence"]
-    n2 --> n3["3. Write the requested verdict, including an explicit empty result"]
+    n2 --> n3["3. Write the requested report, including an explicit empty result"]
     n3 --> n4["4. Return the path, count and evidence gaps"]
 ```
 

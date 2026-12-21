@@ -1,6 +1,6 @@
 # Marker lifecycle
 
-Before creating a finding, search earlier `verdict_address-ai-comments_<branch-slug>_*` files by marker path and text. Reuse matches under the [held finding rules](judge-and-auto.md#held-findings). Never create a second finding or reapply a settled outcome.
+Before creating a finding, search earlier `review_address-ai-comments_<branch-slug>_*` files by marker path and text. Reuse matches under the [held finding rules](judge-and-auto.md#held-findings). Never create a second finding or reapply a settled outcome.
 
 Each new file marker returned by [parse-ai-markers](../../parse-ai-markers/SKILL.md) becomes one finding. Remove it only after [record-learning](../../record-learning/SKILL.md) has durably recorded the result.
 
@@ -37,8 +37,8 @@ For a disputed finding or unattended run, see [held findings and automatic decis
 
 ## The verdict file
 
-- Create the path once per run with `date "+verdict_address-ai-comments_<branch-slug>_%Y-%m-%d_%H:%M.md"`. Replace each `/` in the branch name with `-` for `<branch-slug>`.
-  - SKILL.md skips files prefixed with `verdict_`. This skill applies its own findings because this filename does not match the search patterns in `/address-verdicts`.
+- Create the path once per run with `date "+review_address-ai-comments_<branch-slug>_%Y-%m-%d_%H:%M.md"`. Replace each `/` in the branch name with `-` for `<branch-slug>`.
+  - SKILL.md skips files prefixed with `review_`. This skill applies its own findings because this filename does not match the search patterns in `/address-verdicts`.
 
 - Write one finding per marker, raised by `developer`. Include the original mark and text. Stamp each finding with the result of `git rev-parse --short HEAD` at run start.
   - Why: the stamp tells a later reader which code the developer wrote the marker against.

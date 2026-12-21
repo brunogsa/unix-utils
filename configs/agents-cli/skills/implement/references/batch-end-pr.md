@@ -58,7 +58,7 @@ The push runs even when the developer wants no PR.
 
 - **CRITICAL: Reread this entire section immediately before dispatch.** Never rely on a compacted summary. A paraphrase like "follow create-pr conventions" omits the requirements below.
 
-- Never dispatch `reviewer`, `spec-reviewer`, `plan-reviewer` or `test-reviewer`. Their shared hook allows writes only to `verdict_*.md` and `/tmp`, blocking `pr_*.final.md` in CWD.
+- Never dispatch `reviewer`, `spec-reviewer`, `plan-reviewer` or `test-reviewer`. Their shared hook allows writes only to `review_*.md` and `/tmp`, blocking `pr_*.final.md` in CWD.
 
 ## Dispatch prompt requirements
 

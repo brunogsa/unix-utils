@@ -3,16 +3,16 @@
 Loaded by `SKILL.md` §1 for every selection except marked mode.
 
 ```bash
-ls -1 verdict_refactor_*.md verdict_auto-review_*.md verdict_test-sdd_*.md verdict_quality-gate_*.md verdict_metrics_*.md 2>/dev/null
+ls -1 review_refactor_*.md review_auto-review_*.md review_test-sdd_*.md review_quality-gate_*.md review_metrics_*.md 2>/dev/null
 ```
 
-Each lens can have multiple versions across branches. Files use `verdict_<lens>_<branch>_YYYY-MM-DD_HH:MM.md`. Treat `quality-gate` as another lens.
+Each lens can have multiple versions across branches. Files use `review_<lens>_<branch>_YYYY-MM-DD_HH:MM.md`. Treat `quality-gate` as another lens.
 
-A `verdict_quality-gate_*.md` file can supply all five lenses, `refactor`, `auto-review`, `test-sdd`, `metrics` and `scout`.
+A `review_quality-gate_*.md` file can supply all five lenses, `refactor`, `auto-review`, `test-sdd`, `metrics` and `scout`.
 For each lens, choose only the more recent of the following sources by modification time (`ls -t`). Never sort by filename.
 
 - Findings tagged with that lens in the newest merged file, including `[test-sdd]`, `[metrics]` and `[scout]` entries.
-- The newest standalone `verdict_<lens>_*.md`.
+- The newest standalone `review_<lens>_*.md`.
 
 `/quality-gate` moves standalone files out of the working directory. Using both sources could repeat work from an older file left behind.
 Only `/compare-plan-and-tests` run alone writes the standalone `test-sdd` fallback.
@@ -27,7 +27,7 @@ The `scout` lens has no standalone source. On that fallback, `scout-leg_<ts>.md`
 
 - **By default**, use the newest source for each lens. Under `all`, use the merged file for a lens if it's the only source or newer than the standalone file.
 
-- **Specific report** - Name its exact path and the finding IDs. This covers specialist verdicts such as `verdict_correctness-review_*` and older verdicts.
+- **Specific report** - Name its exact path and the finding IDs. This covers specialist verdicts such as `review_correctness-review_*` and older verdicts.
 
 - **If a lens has no source**, continue with the others and report the missing lens in §6. A merged file counts as a source.
   - If `<which ones>` explicitly named a missing lens, stop and tell the user that the lens has no report.

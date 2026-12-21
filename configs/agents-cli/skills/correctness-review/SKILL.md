@@ -7,10 +7,11 @@ description: "Review a branch for behavior that diverges from intent or breaks a
 
 ## 1. Accept or prepare the review inputs
 
-If a coordinator assigned you this review, check the supplied context and verdict path against the [review leg contract](../prepare-review-context/SKILL.md). Report this review as failed if any input is missing or unusable.
+If a coordinator assigned you this review, check the supplied context and report path against the [review leg contract](../prepare-review-context/SKILL.md). Report this review as failed if any input is missing or unusable.
 
-For standalone use, run /prepare-review-context to get the current scope and verdict path. Give the inputs to one reviewer with a fresh context.
-Use /validate-review-verdict to check the verdict, then report its path or the failure.
+For a standalone review, run /prepare-review-context for the current scope and report path. Give both to one reviewer with a fresh context.
+
+Run /validate-review-report on the result. Return the report path or explain why validation failed.
 
 ## 2. Review the evidence
 
@@ -48,7 +49,7 @@ Base claims about runtime behavior on the shared proof.
 
 ## 3. Write the verdict
 
-Use [write-review-verdict](../write-review-verdict/SKILL.md) to write one Markdown verdict at the supplied path, even when there are no findings.
+Use [write-review-report](../write-review-report/SKILL.md) to write one Markdown report at the supplied path, even when there are no findings.
 Use `[correctness]` as the source tag. Return the verdict path and finding count or report the failure.
 
 The [flowchart](assets/flowchart.md) is for human review. Skip loading it during a run.

@@ -24,7 +24,7 @@ Ignore headings inside code fences when counting findings. A finding may quote a
 
 Choose the verdict path in the current directory. Run `git branch --show-current` separately and replace each `/` with `-`.
 
-Run `date "+verdict_quality-gate_<branch-slug>_%Y-%m-%d_%H:%M.md"` with that slug written literally. Record the result as `<merged path>`.
+Run `date "+review_quality-gate_<branch-slug>_%Y-%m-%d_%H:%M.md"` with that slug written literally. Record the result as `<merged path>`.
 
 Before dispatch, write the stamp with the [reviewed commit](../SKILL.md#record-the-reviewed-commit) from §3 so the merge agent can pin each Anchor to it.
 

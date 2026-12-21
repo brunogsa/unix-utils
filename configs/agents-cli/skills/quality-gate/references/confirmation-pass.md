@@ -6,7 +6,7 @@ Read this in §4.1 after a leg finishes its verdict file and before merging. It 
 
 For each leg's verdict file, assign one background confirmation per attempt to an agent who did not raise the findings.
 
-Use the [verdict writer's candidate evaluation rubric](../../write-review-verdict/SKILL.md) against the prepared diff and evidence. This is the independent confirmation pass for quality-gate.
+Use the [report writer's candidate evaluation rubric](../../write-review-report/SKILL.md) against the prepared diff and evidence. This is the independent confirmation pass for quality-gate.
 
 - Give every finding in the file a verdict, evidence and a confidence score between 0.0 and 1.0.
 

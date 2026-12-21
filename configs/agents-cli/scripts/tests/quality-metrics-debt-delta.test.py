@@ -142,7 +142,7 @@ class TestDebtDeltaInVerdict:
     # checkers on every source of that cat before the write.
     @pytest.mark.parametrize("checker", PROSE_CHECKERS)
     def test_should_render_a_debt_delta_verdict_every_prose_checker_passes(self, tmp_path, checker):
-        verdict_path = tmp_path / "verdict_metrics.md"
+        verdict_path = tmp_path / "review_metrics.md"
         verdict_path.write_text(report.build_verdict({**measured(), "debt": {"delta": self.DELTA}}))
 
         result = subprocess.run([str(DOC_SCRIPTS_DIR / checker), str(verdict_path)],

@@ -2161,7 +2161,7 @@ class RunsInTranscriptReaderTest(unittest.TestCase):
             "".join(json.dumps(record) + "\n" for record in records))
 
     def test_should_record_each_quality_gate_run_s_tier_run_count_and_whether_runs_2_to_N_added_a_unique_important_finding_when_it_reads_the_verdict_file_that_run_s_transcript_names(self):
-        verdict_name = "verdict_quality-gate_main_2026-11-22_09:30.md"
+        verdict_name = "review_quality-gate_main_2026-11-22_09:30.md"
         with tempfile.TemporaryDirectory() as cwd:
             (Path(cwd) / verdict_name).write_text(
                 "# Verdict\n\nTier: High\nRuns: 3\n\n## Findings\n\n"
@@ -2182,8 +2182,17 @@ class RunsInTranscriptReaderTest(unittest.TestCase):
 
         self.assertEqual(run["extra_run_yield"], saved["extra_run_yield"])
 
+    def test_reads_the_last_quality_gate_report_even_when_another_review_mentions_the_skill_in_its_branch(self):
+        cwd = "/work/retry"
+        for folder in ("", "reports/", "/tmp/reports/"):
+            with self.subTest(folder=folder):
+                report = f"{folder}review_quality-gate_main_2026-11-22_09:30.md"
+                self.write_quality_gate_run(
+                    cwd, f"review_quality-gate_earlier.md {report} review_auto-review_quality-gate_main.md")
+                self.assertEqual(Path(cwd) / report, capture.verdict_path_named_in(self.transcript, cwd))
+
     def test_should_record_the_run_as_left_out_of_the_yield_naming_the_verdict_path_when_the_verdict_file_the_transcript_names_is_gone(self):
-        verdict_name = "verdict_quality-gate_main_2026-11-22_09:30.md"
+        verdict_name = "review_quality-gate_main_2026-11-22_09:30.md"
         with tempfile.TemporaryDirectory() as cwd:
             self.write_quality_gate_run(cwd, f"Verdict written to {verdict_name}")
 
@@ -2201,7 +2210,7 @@ class RunsInTranscriptReaderTest(unittest.TestCase):
         self.assertIn("verdict", run["extra_run_yield"]["left_out"])
 
 
-VERDICT_NAME = "verdict_quality-gate_main_2026-11-22_09:30.md"
+VERDICT_NAME = "review_quality-gate_main_2026-11-22_09:30.md"
 SEVERITY_MARKS = {"Important": "🔴", "Recommended": "🟡", "Nit": "🟢"}
 
 

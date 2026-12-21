@@ -9,7 +9,7 @@ cap-harness-minutes-runs: 7
 
 # Quality Gate
 
-Review the branch in parallel. Each review is a leg. §3 defines each leg's scope. §4.1 merges findings into `verdict_quality-gate_<branch>_<ts>.md` in the current directory, with metrics first.
+Review the branch in parallel. Each review is a leg. §3 defines each leg's scope. §4.1 merges findings into `review_quality-gate_<branch>_<ts>.md` in the current directory, with metrics first.
 
 Time each §3 leg, §4.1, §4.2 and each dispatch to apply fixes in §6 using `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end`.
 Use distinct labels such as `3-refactor` and `6-apply-1`. Pair each end with its start or the command exits 2.

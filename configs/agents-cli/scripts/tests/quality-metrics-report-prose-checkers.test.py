@@ -111,7 +111,7 @@ RUNS = {
 
 
 def _check(tmp_path, checker, verdict):
-    verdict_path = tmp_path / "verdict_metrics.md"
+    verdict_path = tmp_path / "review_metrics.md"
     verdict_path.write_text(verdict)
     return run_python_cli(DOC_SCRIPTS_DIR / checker, verdict_path)
 

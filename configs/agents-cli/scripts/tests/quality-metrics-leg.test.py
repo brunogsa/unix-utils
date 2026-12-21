@@ -87,12 +87,12 @@ class TestKilledAtomicWrite:
     def test_should_leave_no_partial_merged_verdict_quality_gate_file_when_its_write_is_killed_mid_way(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_quality-gate_master_2026-11-16_00:07.md"
+        verdict = tmp_path / "review_quality-gate_master_2026-11-16_00:07.md"
 
         killed = write_killed_before_rename(verdict, COMPLETE_SPLIT_DIFF)
 
         assert killed.returncode == -signal.SIGKILL
-        assert list(tmp_path.glob("verdict_quality-gate_*")) == []
+        assert list(tmp_path.glob("review_quality-gate_*")) == []
         leftovers = list(tmp_path.iterdir())
         assert leftovers, "the kill must have landed after the temp write began"
 

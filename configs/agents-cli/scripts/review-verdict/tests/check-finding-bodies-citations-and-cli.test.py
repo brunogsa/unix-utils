@@ -55,27 +55,27 @@ class TestExitCodesAndFiles:
         assert "usage" in result.stderr.lower()
 
     def test_unreadable_path_exits_two_naming_it_on_stderr(self, tmp_path):
-        missing = tmp_path / "verdict_missing.md"
+        missing = tmp_path / "review_missing.md"
         result = run_script(missing)
         assert result.returncode == 2
         assert str(missing) in result.stderr
 
     def test_one_unreadable_path_among_valid_ones_still_exits_two(self, tmp_path):
         good = write_file(tmp_path, make_verdict(make_finding()))
-        result = run_script(good, tmp_path / "verdict_missing.md")
+        result = run_script(good, tmp_path / "review_missing.md")
         assert result.returncode == 2
 
     def test_violations_in_two_files_are_each_reported_under_their_own_path(self, tmp_path):
-        first = write_file(tmp_path, make_verdict(make_finding(prefix="[Nit]")), "verdict_a.md")
-        second = write_file(tmp_path, make_verdict(make_finding(prefix="[Recommended]")), "verdict_b.md")
+        first = write_file(tmp_path, make_verdict(make_finding(prefix="[Nit]")), "review_a.md")
+        second = write_file(tmp_path, make_verdict(make_finding(prefix="[Recommended]")), "review_b.md")
         lines = violations_of(run_script(first, second))
         assert len(lines) == 2
         assert lines[0].startswith(f"{first}: finding 1: ")
         assert lines[1].startswith(f"{second}: finding 1: ")
 
     def test_clean_file_beside_a_failing_one_contributes_no_lines(self, tmp_path):
-        clean = write_file(tmp_path, make_verdict(make_finding()), "verdict_clean.md")
-        failing = write_file(tmp_path, make_verdict(make_finding(prefix="[Nit]")), "verdict_bad.md")
+        clean = write_file(tmp_path, make_verdict(make_finding()), "review_clean.md")
+        failing = write_file(tmp_path, make_verdict(make_finding(prefix="[Nit]")), "review_bad.md")
         lines = violations_of(run_script(clean, failing))
         assert len(lines) == 1
         assert lines[0].startswith(f"{failing}: ")

@@ -12,7 +12,7 @@ The skills tell each leg to dispatch a reviewer. `SKILL.md` requires an explicit
 
 ## Why applying belongs to `/address-verdicts`
 
-`/address-verdicts` applies fixes to every `verdict_*.md` on disk, regardless of author. Quality-gate selects findings for it to fix.
+`/address-verdicts` applies fixes to every `review_*.md` on disk, regardless of author. Quality-gate selects findings for it to fix.
 
 Repeating that loop here would create two versions of lens routing, commit rules and annotation format. Readers could lose track of which version produced their report.
 
@@ -64,7 +64,7 @@ The merge agent writes only `<RUN_DIR>/merged-findings.md`. Main then runs `cat 
 
 This preserves the script's tooling file byte for byte without relying on a model to reproduce it. An interrupted atomic write leaves no partial merged verdict in CWD.
 
-The `compare-plan-and-tests` leg writes its verdict in `<RUN_DIR>` so the current directory contains only the merged verdict. A quality-gate run leaves no `verdict_test-sdd_*` file there.
+The `compare-plan-and-tests` leg writes its verdict in `<RUN_DIR>` so the current directory contains only the merged verdict. A quality-gate run leaves no `review_test-sdd_*` file there.
 
 ## Why the merge count is checked as an equality
 

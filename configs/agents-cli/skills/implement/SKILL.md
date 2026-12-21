@@ -723,7 +723,7 @@ The human reviews this package once every task is `[Done]`. Unfinished units hal
 - **Per-task outcomes** - every task, all `done`, with its commit SHAs.
 - **Dropped full-suite checks** (only when §8.3 was skipped) - each full-suite or repo-wide command from the plan that §4.1 removed from a task's instructions because the gate would normally run it.
 
-- **Every verdict file path** `/quality-gate` produced (the merged `verdict_quality-gate_<branch>_<ts>.md`, carrying the metrics and planned-test entries, or the separate leg files when its merge failed).
+- **Every verdict file path** `/quality-gate` produced (the merged `review_quality-gate_<branch>_<ts>.md`, carrying the metrics and planned-test entries, or the separate leg files when its merge failed).
   - Plus any leg it flagged as failed.
 
 - **The quality-gate outcome** - one line per finding, never a bare id or count, plus its outcome and a one-line recap.

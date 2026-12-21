@@ -30,7 +30,7 @@
 
 - Preserve the pre-existing marker in the bold severity line, for example `**🟡 [Recommended] [Pre-Existing]**`.
 
-- Pass the text of the findings selected for posting as a JSON array to [validate-review-verdict](../../validate-review-verdict/SKILL.md) for validation.
+- Pass the text of the findings selected for posting as a JSON array to [validate-review-report](../../validate-review-report/SKILL.md) for validation.
 
 - On exit 1, rewrite only the flagged bodies and recheck up to twice.
 

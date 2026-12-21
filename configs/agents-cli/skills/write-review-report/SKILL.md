@@ -1,10 +1,10 @@
 ---
-name: write-review-verdict
-description: Evaluate candidate findings against pinned review evidence and write a Markdown verdict at the caller's path. Supply the finding grammar or evaluation rubric on request.
+name: write-review-report
+description: Evaluate candidate findings against pinned review evidence and write a Markdown review report at the caller's path. Supply the finding grammar or evaluation rubric on request.
 user-invocable: false
 ---
 
-# Write a review verdict
+# Write a review report
 
 For a format or rubric request, return only the requested material. Skip evaluation and file writes.
 
@@ -23,6 +23,6 @@ Start each code finding's body with the template's **Anchor** line, pinned to th
 
 Explain why you dropped or merged each proposed finding. If none remain, say explicitly that the review found no issues.
 
-Before returning the result, run [validate-review-verdict](../validate-review-verdict/SKILL.md). Fix reported problems in your prose and JSON examples. Return the path, number of findings and any gaps in the evidence.
+Before returning the result, run [validate-review-report](../validate-review-report/SKILL.md). Fix reported problems in your prose and JSON examples. Return the path, number of findings and any gaps in the evidence.
 
 The [flowchart](assets/flowchart.md) shows the input and return paths for human review.

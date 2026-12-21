@@ -3,7 +3,7 @@
 # check-subagent-scratchpad-writes.py denies writes to the main
 # session's notes.md.
 #
-# Why `verdict_` and not `report_`/`findings_`: the Claude Code
+# Why `review_` and not `report_`/`findings_`: the Claude Code
 # harness itself intercepts a subagent Write whose basename
 # matches a reserved stem, before this hook ever runs, and
 # silently returns the findings as text instead.
@@ -19,8 +19,8 @@ import sys
 from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, get_field_text, get_tool_input_text, read_hook_call
 
 WRITE_TARGET_DENIAL = (
-    "Blocked: this reviewer may write only verdict_*.md or verdict_*.html at the top level of a git worktree "
-    "of this repo, verdict_*.md, verdict_*.html or layers_inferred_*.yaml in the working directory, or scratch "
+    "Blocked: this reviewer may write only review_*.md or review_*.html at the top level of a git worktree "
+    "of this repo, review_*.md, review_*.html or layers_inferred_*.yaml in the working directory, or scratch "
     "under /tmp (attempted: {})"
 )
 BASH_TARGET_DENIAL = "Blocked: this reviewer's Bash may write only to /dev/null or scratch under /tmp (attempted: {})"
@@ -37,7 +37,7 @@ SED_SCRIPT_DENIAL = (
     "spell a search for the word sed as [s]ed"
 )
 
-VERDICT_FILE_NAME = re.compile(r"verdict_.*\.(md|html)", re.DOTALL)
+REVIEW_REPORT_NAME = re.compile(r"review_.*\.(md|html)", re.DOTALL)
 LAYER_MAP_FILE_NAME = re.compile(r"layers_inferred_.*\.yaml", re.DOTALL)
 SCRATCH_ROOTS = ("/tmp/", "/private/tmp/")
 WORKTREE_LINE_PREFIX = "worktree "
@@ -100,12 +100,12 @@ REDIRECT_WORD = ">"
 
 
 def print_help():
-    print("""check-reviewer-writes.py - Keep a reviewer agent's writes to its verdict, layer map and /tmp scratch
+    print("""check-reviewer-writes.py - Keep a reviewer agent's writes to its review report, layer map and /tmp scratch
 
 Usage (Claude Code PreToolUse hook, Write|Edit|Bash matcher, in a reviewer's frontmatter):
   python3 check-reviewer-writes.py < payload.json
 
-Auto-approved: a Write/Edit of verdict_*.md or verdict_*.html in the working directory or at the top
+Auto-approved: a Write/Edit of review_*.md or review_*.html in the working directory or at the top
   level of a git worktree of its repo, of layers_inferred_*.yaml in the working directory, or under /tmp
 Blocked: every other Write/Edit, and a Bash redirect, tee or sed that can write outside /dev/null and
   /tmp scratch
@@ -169,9 +169,9 @@ def is_at_a_worktree_top_level(path, cwd):
 
 def get_allowed_write_reason(path, cwd):
     base = path.rsplit("/", 1)[-1]
-    is_verdict_spot = is_directly_in_working_directory(path, cwd) or is_at_a_worktree_top_level(path, cwd)
-    if VERDICT_FILE_NAME.fullmatch(base) and is_verdict_spot:
-        return f"this reviewer may persist its verdict to its verdict file ({base})"
+    allowed_directory = is_directly_in_working_directory(path, cwd) or is_at_a_worktree_top_level(path, cwd)
+    if REVIEW_REPORT_NAME.fullmatch(base) and allowed_directory:
+        return f"this reviewer may persist its review report ({base})"
     if LAYER_MAP_FILE_NAME.fullmatch(base) and is_directly_in_working_directory(path, cwd):
         return f"this reviewer may persist its inferred layer map ({base})"
     if not has_parent_step(path) and path.startswith(SCRATCH_ROOTS):

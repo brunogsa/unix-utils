@@ -15,7 +15,7 @@ Use the exact paths the main agent supplies per [Merge the legs' files](merge-an
 
 ## Layout
 
-Use the [verdict format](../../write-review-verdict/SKILL.md) with its four-part body and budget. Omit the template header.
+Use the [report format](../../write-review-report/SKILL.md) with its four-part body and budget. Omit the template header.
 
 - Use one numbered list, `### k+1.`, `### k+2.`, ..., in the template's severity order. When `k` is 0, start at `### 1.`.
 
@@ -85,7 +85,7 @@ The checker below skips `[test-sdd]` findings, which follow test-sdd's own schem
 
 ## Check and return
 
-Request validation of <RUN_DIR>/merged-findings.md from [validate-review-verdict](../../validate-review-verdict/SKILL.md) and save its exit status.
+Request validation of <RUN_DIR>/merged-findings.md from [validate-review-report](../../validate-review-report/SKILL.md) and save its exit status.
 
 - On exit 1, rewrite only the flagged findings, at most twice, then report any leftovers.
 

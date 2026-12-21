@@ -11,10 +11,10 @@ See [`design-rationale.md`](design-rationale.md) for the reasons behind these ru
 
 ## Select the marked findings
 
-Read every `verdict_quality-gate_*.md` in the current working directory, including older files for the same lens.
+Read every `review_quality-gate_*.md` in the current working directory, including older files for the same lens.
 
-- Ignore `[AI!]` and `[AI!: <message>]` marks in standalone lens files, including `verdict_test-sdd_*`.
-  - Quality-gate writes no `verdict_test-sdd_*` in the working directory. It puts planned-test findings in the merged verdict under `[test-sdd]`, where marks do count.
+- Ignore `[AI!]` and `[AI!: <message>]` marks in standalone lens files, including `review_test-sdd_*`.
+  - Quality-gate writes no `review_test-sdd_*` in the working directory. It puts planned-test findings in the merged verdict under `[test-sdd]`, where marks do count.
   - List each ignored tag in §6's report so the developer knows which findings you skipped.
 
   - To select such a finding, name it in an explicit list. This works only on the current branch.
@@ -30,7 +30,7 @@ Send answers and other decisions without edits through §4.1 and §5. A question
 
 ## Scouts files
 
-Read every `verdict_scouts*.md` in the current working directory. Use the same heading selection as above.
+Read every `review_scouts*.md` in the current working directory. Use the same heading selection as above.
 Findings use `### N. [AI!...]<farol> [<Severity>][scout #id] <target>` under `## ... \`<branch>\`` section headings.
 The farol and severity pairs are 🔴 `[Important]`, 🟡 `[Recommended]` or 🟢 `[Nit]`.
 

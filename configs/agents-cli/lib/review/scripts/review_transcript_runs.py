@@ -117,13 +117,15 @@ def skills_invoked(path):
 def verdict_path_named_in(path, cwd, skill=QUALITY_GATE_SKILL):
     """The last verdict path of the skill the transcript prints,
     made absolute against cwd; None when it prints none."""
-    verdict_path_pattern = re.compile(
-        rf"[^\s`'\"()<>]*verdict_{re.escape(skill)}_[^\s`'\"()<>]*\.md")
+    markdown_path = re.compile(r"[^\s`'\"()<>]+\.md")
+    report_prefix = f"review_{skill}_"
     named = None
     for record in usage_report_core.iter_records(path):
         for text in record_texts(record):
-            for match in verdict_path_pattern.finditer(text):
-                named = match.group(0)
+            for match in markdown_path.finditer(text):
+                candidate = Path(match.group(0))
+                if candidate.name.startswith(report_prefix):
+                    named = candidate
     if named is None:
         return None
     return Path(cwd or ".") / named

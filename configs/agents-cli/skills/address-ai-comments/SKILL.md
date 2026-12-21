@@ -38,7 +38,7 @@ Follow the local [marker lifecycle](references/marker-lifecycle.md) for commits 
 
 Ignore `TODO` and `XXX` comments even when they sit next to an `AI?` or `AI!` marker. They follow a separate convention.
 
-Skip every `verdict_*.md` file, even inside a named folder. An `[AI!]` tag in a verdict heading selects a finding for `/address-verdicts`, which applies it.
+Skip every `review_*.md` file, even inside a named folder. An `[AI!]` tag in a verdict heading selects a finding for `/address-verdicts`, which applies it.
 
 ## Workflow
 

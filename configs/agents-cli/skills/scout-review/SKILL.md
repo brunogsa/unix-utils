@@ -40,7 +40,7 @@ The caller supplies the run directory, reviewed revision and diff, intent source
   - You have no task tools. The main agent manages the tasklist. A second reviewer would add a level of delegation for an opinion nobody requested.
 
 - Write both files in `<RUN_DIR>`, never in the current working directory (CWD).
-  - An older `/address-verdicts` workflow searches CWD for `verdict_scouts*.md`. The `scout-leg_` prefix keeps your file out of that search.
+  - An older `/address-verdicts` workflow searches CWD for `review_scouts*.md`. The `scout-leg_` prefix keeps your file out of that search.
   - Keep the file in `<RUN_DIR>` even if the merge falls back.
 
 - Read the whole export file, never a summary of it.
@@ -102,7 +102,7 @@ The main agent merges this file. Use `date +%Y-%m-%d_%H:%M` for `<ts>`.
 **Scout task**: #<id>
 ```
 
-- For each in-goal Scout that still reproduces, write one finding in the four-part [verdict format](../write-review-verdict/SKILL.md). Put the lens tag `[scout]` after the severity tag.
+- For each in-goal Scout that still reproduces, write one finding in the four-part [report format](../write-review-report/SKILL.md). Put the lens tag `[scout]` after the severity tag.
 
 - Choose `Important`, `Recommended` or `Nit` by the kind of finding, using the template's severity rule. Never choose by perceived severity.
   - [Why] A shared scale gives `/address-verdicts` the same severity threshold across all reviews in the merged file.
@@ -116,7 +116,7 @@ The main agent merges this file. Use `date +%Y-%m-%d_%H:%M` for `<ts>`.
 - With no in-goal scout that reproduces, still write `## Findings`, then the line `No in-goal scout still reproduces among <N> pending scouts.`, with `<N>` the exported count.
   - An empty file triggers another dispatch.
 
-- The caller's shared verdict validation checks finding bodies. When standalone, request validation of <RUN_DIR>/scout-leg_<ts>.md from [validate-review-verdict](../validate-review-verdict/SKILL.md) and report any failures.
+- The caller's shared report validation checks finding bodies. When standalone, request validation of <RUN_DIR>/scout-leg_<ts>.md from [validate-review-report](../validate-review-report/SKILL.md) and report any failures.
 
 #### `<RUN_DIR>/scout-classification.md`
 

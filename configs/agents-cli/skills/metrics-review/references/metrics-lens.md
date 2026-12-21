@@ -8,7 +8,7 @@ Write only to the run directory. The coordinator sets up tools and runs measurem
 
 Use the prepared JSON for a numeric report. Include omitted measurements in the availability summary.
 
-If the report is unavailable, write `<RUN_DIR>/verdict_metrics_<timestamp>.md` with the reviewed scope, reason, and change-coupling status.
+If the report is unavailable, write `<RUN_DIR>/review_metrics_<timestamp>.md` with the reviewed scope, reason, and change-coupling status.
 
 Write the judge file below in both cases. Unmeasured values never count as passes.
 
@@ -115,7 +115,7 @@ Return the coupling output and exit status unchanged. The coordinator reports th
 
 Write `<RUN_DIR>/metrics-judge_<timestamp>.md` with a `## Findings` section. A result without findings says `No metrics findings.` beneath that heading.
 
-Every applicable numeric record gets one finding or one dismissal. Use the [verdict format](../../write-review-verdict/SKILL.md) and list the record keys after the finding heading.
+Every applicable numeric record gets one finding or one dismissal. Use the [report format](../../write-review-report/SKILL.md) and list the record keys after the finding heading.
 
 ```markdown
 ### N. <farol> [<Severity>][metrics] <title>

@@ -1,6 +1,6 @@
 # Apply PR-comment findings from a pinned verdict
 
-Use this handoff when `address-pr-comments` calls this skill in the same session with an exact `verdict_pr-comments_*.md` path, numbered fix IDs and `--auto`. The caller may include a known test command.
+Use this handoff when `address-pr-comments` calls this skill in the same session with an exact `review_pr-comments_*.md` path, numbered fix IDs and `--auto`. The caller may include a known test command.
 
 Read the caller's `pr-comments` context for the mode, repository, PR, branch, expected HEAD, selected IDs, origin of each mark, thread and source IDs, rules and sites.
 

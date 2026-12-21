@@ -1,6 +1,6 @@
 """Blackbox CLI tests for get-test-sdd-dispatch-list.py.
 
-Fixtures: each test writes a throwaway verdict_test-sdd_*.md
+Fixtures: each test writes a throwaway review_test-sdd_*.md
 under tmp_path and runs the script on it. Nothing reads the
 live repo.
 
@@ -93,7 +93,7 @@ def dispatch_list(monkeypatch):
 
 
 def test_main_prints_dispatchable_headings_and_reports_expired_headings(dispatch_list, monkeypatch, tmp_path, capsys):
-    verdict = tmp_path / "verdict_quality-gate_example.md"
+    verdict = tmp_path / "review_quality-gate_example.md"
     eligible = "### 1. 🔴 [Important][test-sdd] Cover quoted fields"
     expired = "### 2. [Important] Cover invalid delimiters"
     verdict.write_text(
@@ -158,7 +158,7 @@ def _assert_nothing_dispatched(verdict, findings):
 
 class TestTestSddFindingsSentToTddCoder:
     def test_keeps_required_tests_with_notes_and_questions(self, tmp_path):
-        verdict = tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md"
+        verdict = tmp_path / "review_quality-gate_master_2026-11-16_10:00.md"
         note = "### 1. [AI: use the csv fixture]🔴 [Important][test-sdd] Cover quoted fields"
         question = "### 2. [AI?: which delimiter is valid?]🟡 [Recommended][test-sdd] Cover invalid delimiters"
         unrelated = "### 3. [AI: keep this visible]🔴 [Important][auto-review] Preserve quoted fields"
@@ -179,7 +179,7 @@ class TestTestSddFindingsSentToTddCoder:
 
     def test_excludes_a_planned_test_with_an_applied_outcome(self, tmp_path):
         _assert_nothing_dispatched(
-            tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md",
+            tmp_path / "review_quality-gate_master_2026-11-16_10:00.md",
             "### 1. [Done]🔴 [Important][test-sdd] Cover quoted fields\n\n"
             "APPLIED (0123456789ab)\n",
         )
@@ -187,7 +187,7 @@ class TestTestSddFindingsSentToTddCoder:
     def test_should_keep_the_unplanned_tests_finding_off_the_tdd_green_coder_dispatch_list_while_a_missing_planned_test_stays_on_it(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
+        verdict = tmp_path / "review_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(VERDICT_BODY, encoding="utf-8")
 
         completed = _run(verdict)
@@ -201,7 +201,7 @@ class TestTestSddFindingsSentToTddCoder:
     def test_should_keep_a_finding_the_human_marked_for_address_verdicts_on_the_dispatch_list_whether_the_mark_carries_a_message_or_not(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
+        verdict = tmp_path / "review_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
             "### 1. [AI!]🔴 [Important] Some planned test\n\n"
@@ -223,14 +223,14 @@ class TestTestSddFindingsSentToTddCoder:
         self, tmp_path
     ):
         _assert_nothing_dispatched(
-            tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md",
+            tmp_path / "review_test-sdd_master_2026-11-15_10:00.md",
             "### 3. [AI!]🟢 [Nit] Unplanned tests added by the branch\n",
         )
 
     def test_should_list_only_the_test_sdd_finding_from_a_merged_verdict_holding_one_finding_per_review_source(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md"
+        verdict = tmp_path / "review_quality-gate_master_2026-11-16_10:00.md"
         verdict.write_text(MERGED_VERDICT_BODY, encoding="utf-8")
 
         completed = _run(verdict)
@@ -244,7 +244,7 @@ class TestTestSddFindingsSentToTddCoder:
         self, tmp_path
     ):
         _assert_nothing_dispatched(
-            tmp_path / "verdict_quality-gate_master_2026-11-17_10:00.md",
+            tmp_path / "review_quality-gate_master_2026-11-17_10:00.md",
             "### 7. 🟡 [Recommended][scout] Stale retry comment in the invoice parser\n\n"
             "**Scout task**: #43\n",
         )
@@ -252,7 +252,7 @@ class TestTestSddFindingsSentToTddCoder:
     def test_should_keep_the_unplanned_tests_finding_off_the_list_when_the_merged_verdict_tags_it_test_sdd(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md"
+        verdict = tmp_path / "review_quality-gate_master_2026-11-16_10:00.md"
 
         _assert_nothing_dispatched(
             verdict,
@@ -262,7 +262,7 @@ class TestTestSddFindingsSentToTddCoder:
     def test_should_list_a_merged_test_sdd_finding_the_human_marked_done_or_marked_for_address_verdicts(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md"
+        verdict = tmp_path / "review_quality-gate_master_2026-11-16_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
             "### 4. [Done]🔴 [Important][test-sdd] Missing planned test - task 5\n\n"
@@ -285,7 +285,7 @@ class TestTestSddFindingsSentToTddCoder:
         self, tmp_path
     ):
         _assert_nothing_dispatched(
-            tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md",
+            tmp_path / "review_quality-gate_master_2026-11-16_10:00.md",
             '### 1. 🔴 [Important][test-sdd][Pre-Existing] Missing planned test - task 3: "old gap"\n',
         )
 
@@ -293,7 +293,7 @@ class TestTestSddFindingsSentToTddCoder:
         self, tmp_path
     ):
         _assert_nothing_dispatched(
-            tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md",
+            tmp_path / "review_quality-gate_master_2026-11-16_10:00.md",
             '### 1. 🔴 [Important][test-sdd][Harness] Missing planned test - task 3: "gate gap"\n\n'
             '### 2. 🟡 [Recommended][Harness] Missing planned test - task 4: "lens-less gap"\n',
         )
@@ -302,7 +302,7 @@ class TestTestSddFindingsSentToTddCoder:
         self, tmp_path
     ):
         _assert_nothing_dispatched(
-            tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md",
+            tmp_path / "review_quality-gate_master_2026-11-16_10:00.md",
             '### 1. 🔴 [Important][test-sdd][Intent] Missing planned test - task 3: "intended gap"\n\n'
             '### 2. 🟡 [Recommended][Intent] Missing planned test - task 4: "lens-less gap"\n',
         )
@@ -310,7 +310,7 @@ class TestTestSddFindingsSentToTddCoder:
     def test_should_list_only_the_finding_the_branch_introduced_when_another_finding_is_tagged_pre_existing(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
+        verdict = tmp_path / "review_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
             '### 1. 🔴 [Important][Pre-Existing] Missing planned test - task 3: "old gap"\n\n'
@@ -328,7 +328,7 @@ class TestTestSddFindingsSentToTddCoder:
     def test_should_keep_listing_findings_after_an_indented_fence_line_since_only_a_fence_at_column_zero_opens_a_code_block(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
+        verdict = tmp_path / "review_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
             "- an indented fence inside a list item:\n"
@@ -347,7 +347,7 @@ class TestTestSddFindingsSentToTddCoder:
     def test_should_leave_a_finding_off_the_dispatch_list_once_its_body_holds_a_skipped_annotation_line_while_an_unannotated_sibling_stays_listed(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
+        verdict = tmp_path / "review_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
             '### 1. 🔴 [Important] Missing planned test - task 3: "already ruled"\n\n'
@@ -368,7 +368,7 @@ class TestTestSddFindingsSentToTddCoder:
     def test_should_leave_a_skipped_test_sdd_finding_off_the_list_when_the_merged_verdict_tags_it_test_sdd(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md"
+        verdict = tmp_path / "review_quality-gate_master_2026-11-16_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
             '### 1. 🟢 [Nit][test-sdd] Missing planned test - task 2: "ruled"\n\n'
@@ -388,7 +388,7 @@ class TestTestSddFindingsSentToTddCoder:
     def test_should_leave_a_test_sdd_finding_off_the_list_when_its_body_carries_an_invalid_line_at_column_zero_while_an_unannotated_sibling_stays_listed(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
+        verdict = tmp_path / "review_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
             '### 1. 🔴 [Important] Missing planned test - task 3: "judged wrong"\n\n'
@@ -409,7 +409,7 @@ class TestTestSddFindingsSentToTddCoder:
     def test_should_keep_listing_a_finding_whose_only_skipped_line_is_quoted_inside_a_fenced_code_block(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
+        verdict = tmp_path / "review_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
             '### 1. 🔴 [Important] Missing planned test - task 3: "quotes a ruling"\n\n'
@@ -429,7 +429,7 @@ class TestTestSddFindingsSentToTddCoder:
     def test_should_still_list_findings_of_a_verdict_written_before_the_scale_moved_off_high_medium_and_low(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_test-sdd_master_2026-11-10_10:00.md"
+        verdict = tmp_path / "review_test-sdd_master_2026-11-10_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
             '### 1. [HIGH] Missing planned test - task 3: "parses a quoted field"\n\n'
@@ -450,7 +450,7 @@ class TestTestSddFindingsSentToTddCoder:
     def test_fails_with_a_stderr_message_when_the_verdict_file_is_unreadable(
         self, tmp_path
     ):
-        completed = _run(tmp_path / "verdict_test-sdd_missing.md")
+        completed = _run(tmp_path / "review_test-sdd_missing.md")
 
         assert completed.returncode != 0
         assert completed.stderr.strip() != ""
@@ -461,7 +461,7 @@ class TestHeadingWithNoFarolReadUntilItsRemovalDay:
     def test_should_list_both_a_farol_heading_and_a_heading_with_no_farol_while_today_is_before_the_removal_day(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
+        verdict = tmp_path / "review_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(FAROL_AND_NO_FAROL_VERDICT_BODY, encoding="utf-8")
 
         completed = _run(verdict, today=A_DAY_WITHIN_LEGACY_READ)
@@ -475,7 +475,7 @@ class TestHeadingWithNoFarolReadUntilItsRemovalDay:
     def test_should_still_list_both_headings_on_the_removal_day_itself(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
+        verdict = tmp_path / "review_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(FAROL_AND_NO_FAROL_VERDICT_BODY, encoding="utf-8")
 
         completed = _run(verdict, today=LEGACY_LAST_DAY)
@@ -489,7 +489,7 @@ class TestHeadingWithNoFarolReadUntilItsRemovalDay:
     def test_should_report_the_heading_with_no_farol_as_unparsed_on_stderr_from_the_day_after_the_removal_day_while_the_farol_heading_stays_listed(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
+        verdict = tmp_path / "review_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(FAROL_AND_NO_FAROL_VERDICT_BODY, encoding="utf-8")
 
         completed = _run(verdict, today=DAY_AFTER_LEGACY_LAST_DAY)
@@ -534,7 +534,7 @@ class TestLensFindingsOpeningWithAnAnchorLine:
     def test_should_list_only_the_test_sdd_finding_when_the_lens_findings_around_it_open_with_anchor_lines(
         self, tmp_path
     ):
-        verdict = tmp_path / "verdict_quality-gate_master_2026-12-03_10:00.md"
+        verdict = tmp_path / "review_quality-gate_master_2026-12-03_10:00.md"
         verdict.write_text(ANCHORED_MERGED_VERDICT_BODY, encoding="utf-8")
 
         completed = _run(verdict, today=DAY_AFTER_LEGACY_LAST_DAY)

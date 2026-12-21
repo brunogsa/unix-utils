@@ -18,7 +18,7 @@ Dispatch one fresh `reviewer` in the background for each key in `selected_review
 
 Give each reviewer the shared context and an exact, timestamped verdict path.
 
-Use `verdict_refactor_*` for `refactor`. Use `verdict_auto-review_*` with distinct suffixes for `correctness` and `testing`. Keep the reports for human review.
+Use `review_refactor_*` for `refactor`. Use `review_auto-review_*` with distinct suffixes for `correctness` and `testing`. Keep the reports for human review.
 
 Follow the [review rules](../../prepare-review-context/SKILL.md) for shared evidence, report format and permitted changes. Abort if anyone makes an unauthorized change.
 

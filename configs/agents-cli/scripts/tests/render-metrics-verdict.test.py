@@ -105,7 +105,7 @@ class TestRenderedVerdict:
         completed = _render(repo, "--report", str(report_path), "--out-dir", str(out_dir))
 
         assert completed.returncode == 0, completed.stderr
-        [written] = out_dir.glob("verdict_metrics_*.md")
+        [written] = out_dir.glob("review_metrics_*.md")
         assert completed.stdout.strip() == str(written)
         text = written.read_text(encoding="utf-8")
         assert "## Open violations (1)" in text
@@ -127,8 +127,8 @@ class TestRenderedVerdict:
         )
 
         assert completed.returncode == 0, completed.stderr
-        assert len(list(out_dir.glob("verdict_quality-gate_no-git_*.md"))) == 1
-        assert list(out_dir.glob("verdict_metrics_*")) == []
+        assert len(list(out_dir.glob("review_quality-gate_no-git_*.md"))) == 1
+        assert list(out_dir.glob("review_metrics_*")) == []
 
 
 class TestToolingOnlyVerdict:
@@ -147,7 +147,7 @@ class TestToolingOnlyVerdict:
         completed = _check_render(repo, "--report", str(report_path), "--out-dir", str(out_dir))
 
         assert completed.returncode == 0, completed.stderr
-        [full] = out_dir.glob("verdict_metrics_*.md")
+        [full] = out_dir.glob("review_metrics_*.md")
         [tooling] = out_dir.glob("tooling_metrics_*.md")
         assert completed.stdout.splitlines() == [str(full)]
         text = tooling.read_text(encoding="utf-8")

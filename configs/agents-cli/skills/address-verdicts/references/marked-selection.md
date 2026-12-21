@@ -1,6 +1,6 @@
 # Select marked findings
 
-- With no argument or `marked`, use **marked mode**. Select every finding whose heading the developer tagged `[AI!]` (`### 3. [AI!]🟡 [Recommended][refactor] ...`) across all `verdict_quality-gate_*.md` and `verdict_scouts*.md` files.
+- With no argument or `marked`, use **marked mode**. Select every finding whose heading the developer tagged `[AI!]` (`### 3. [AI!]🟡 [Recommended][refactor] ...`) across all `review_quality-gate_*.md` and `review_scouts*.md` files.
   - `[AI!: <message>]` in the same slot selects the finding too, and its message is the human's instruction for the fix (§4).
 
   - The colon is optional. `[AI! <message>]` works the same.

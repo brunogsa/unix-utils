@@ -28,7 +28,7 @@ The human can reopen a skipped finding with `AI!:` or `AI:`. A wrong guess creat
 
 ## Why newest-by-modification-time and a mandatory recap
 
-The branch in `verdict_<lens>_<branch>_YYYY-MM-DD_HH:MM.md` sorts before the timestamp, so filename order can differ from chronological order.
+The branch in `review_<lens>_<branch>_YYYY-MM-DD_HH:MM.md` sorts before the timestamp, so filename order can differ from chronological order.
 
 A bare finding id in the closing report forces the human to open the verdict file to learn what was decided.
 
@@ -63,7 +63,7 @@ The reviewer wrote the finding without the human's context, and the note is the 
 
 The note stays in the body after `[Done]` replaces the tag, so readers can see why the fix differs from the reviewer's suggestion.
 
-## Why marked mode reads only `verdict_quality-gate_*` files
+## Why marked mode reads only `review_quality-gate_*` files
 
 Each quality-gate file combines one branch's reviews. A standalone file can contain older versions of the same findings.
 

@@ -38,7 +38,7 @@ With `--metrics`, call [measure-code-changes](../measure-code-changes/SKILL.md) 
 
 If the repository declares no layers, prepare the [inferred layer map](../measure-code-changes/SKILL.md) before dispatch. If no usable map or inference exists, report the gap and review observable structure.
 
-Reserve a new path in the current directory named `verdict_refactor_<branch-slug>_<timestamp>.md`. Replace slashes in the branch name with hyphens. Keep the prefix so `address-verdicts` can find the file.
+Reserve a new path in the current directory named `review_refactor_<branch-slug>_<timestamp>.md`. Replace slashes in the branch name with hyphens. Keep the prefix so `address-verdicts` can find the file.
 
 ## 2. Review and write the verdict
 
@@ -72,7 +72,7 @@ Propose changes within the reviewed scope that preserve behavior. Cite the exact
 
 A duplication finding can name copies outside the diff if fixing only the changed copy would leave the same maintenance problem.
 
-Write to the exact output path in English using the [verdict format](../write-review-verdict/SKILL.md). Preserve the severity tag before the routing tag.
+Write to the exact output path in English using the [report format](../write-review-report/SKILL.md). Preserve the severity tag before the routing tag.
 
 Add `[LINTER GAP]` after those tags for gaps a lint rule could catch. When the verdict is empty, put `No findings.` under `## Findings`.
 
@@ -82,7 +82,7 @@ Return the verdict path, count, one title per finding, and one `Scout:` line per
 
 If the verdict is missing or empty, retry the reviewer once. If the retry fails, report that the findings are unavailable.
 
-Run [validate-review-verdict](../validate-review-verdict/SKILL.md) on the verdict file. Revise any finding text it flags and recheck at most twice.
+Run [validate-review-report](../validate-review-report/SKILL.md) on the report file. Revise any finding text it flags and recheck at most twice.
 
 Read the entire verdict. Print its path, one line per finding, and any remaining violations in the finding text. Record each Scout about competing conventions in the tasklist. Stop after the report.
 

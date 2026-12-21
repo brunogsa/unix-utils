@@ -106,7 +106,7 @@ Classify by the kind of finding so two reviewers can assign the same tag indepen
   - [Example] A local variable name that could read better, with no rule behind it.
   - Drop comments of the [low-value kinds](#skip-low-value-comments) entirely. These cover formatting, linting and subjective refactors.
 
-Use exactly three severities. Questions have no severity of their own. If confirmation puts a candidate in the old 60-80% range, record it on a Dropped line in the verdict.
+Use exactly three severities. Questions have no severity of their own. If confirmation puts a candidate in the old 60-80% range, record it on a Dropped line in the report.
 
 Mark defects the change did not introduce `[Pre-Existing]`. Security review covers categories the built-in `/security-review` skips. Read `pre-existing-and-security-findings.md` for both rules and for deleting standalone documents.
 

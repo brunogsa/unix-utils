@@ -1,6 +1,6 @@
 # Local Review Output Template
 
-Use this structure for the exact Markdown verdict path supplied by the coordinator. Standalone paths include the skill, branch, and timestamp.
+Use this structure for the exact Markdown report path supplied by the coordinator. Standalone paths include the skill, branch, and timestamp.
 
 The agent coordinating the review fills in the placeholders and orders the results.
 - `<branch>`, `<base-branch>`: current and base branch names

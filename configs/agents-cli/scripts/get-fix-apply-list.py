@@ -8,8 +8,6 @@
 # Modes: --candidates, --check, or --sites. The --check mode
 # accepts --candidates-file <path>.
 #
-# verdict-path: a merged verdict_quality-gate_*.md.
-#
 # stdin: none.
 #
 # stdout: default - the number of each in-scope entry the judge
@@ -328,7 +326,7 @@ def parse_arguments():
         "--candidates-file",
         help="with --check, require a ruling for every number from saved --candidates output",
     )
-    parser.add_argument("verdict", help="path to a merged verdict_quality-gate_*.md")
+    parser.add_argument("verdict", help="path to a merged review_quality-gate_*.md")
     arguments = parser.parse_args()
     if arguments.candidates_file and not arguments.check:
         parser.error("--candidates-file requires --check")

@@ -431,7 +431,7 @@ flowchart TB
 
 The review context directory belongs to the run. `prepare-review-context` publishes `context.json` after writing the pinned diff and changed-path inputs. The JSON records the repository, base, start and reviewed commit, and artifact paths.
 
-Reviewers receive the directory path and read it after publication. `quality-gate` places leg outputs under the run directory and assembles a `verdict_quality-gate_<branch>_<timestamp>.md` in the checkout. Standalone callers can supply a different verdict path. [Context contract](skills/prepare-review-context/SKILL.md) · [Quality gate](skills/quality-gate/SKILL.md)
+Reviewers receive the directory path and read it after publication. `quality-gate` places leg outputs under the run directory and assembles a `review_quality-gate_<branch>_<timestamp>.md` in the checkout. Standalone callers can supply a different verdict path. [Context contract](skills/prepare-review-context/SKILL.md) · [Quality gate](skills/quality-gate/SKILL.md)
 
 ```mermaid
 flowchart TB
@@ -442,7 +442,7 @@ flowchart TB
     ctx[("Run context directory")]
     judge[["reviewer"]]
     legs[("Review-leg verdict files")]
-    merged[("verdict_quality-gate_#lt;branch#gt;_#lt;timestamp#gt;.md")]
+    merged[("review_quality-gate_#lt;branch#gt;_#lt;timestamp#gt;.md")]
     stage["pending-pr-review"]
     draft[("Pending GitHub review")]
     gh[/"GitHub"/]
@@ -540,7 +540,7 @@ flowchart TB
     n11["code-standards"]
     n12["test-standards"]
     n13["review-fix-diff"]
-    n14["validate-review-verdict"]
+    n14["validate-review-report"]
     n1 -->|"Check logic against the pinned behavior and intent"| n2
     n1 -->|"Find coverage and assertion gaps"| n3
     n1 -->|"Check changed trust boundaries"| n4
@@ -572,7 +572,7 @@ flowchart TB
     n10["read-plan-tasks"]
     n11["scout-review"]
     n12["agents-md-review"]
-    n13["write-review-verdict"]
+    n13["write-review-report"]
     n14["agents-md-standards"]
     n15["dispatch-and-verify-agents"]
     n16["tasklist"]
@@ -600,7 +600,7 @@ flowchart TB
 ```mermaid
 flowchart TB
     n1["correctness-review"]
-    n2["validate-review-verdict"]
+    n2["validate-review-report"]
     n3["docs-review"]
     n4["security-review"]
     n5["testing-review"]
@@ -618,7 +618,7 @@ flowchart TB
 flowchart TB
     n1["refactor-check"]
     n2["prepare-review-context"]
-    n3["write-review-verdict"]
+    n3["write-review-report"]
     n4["measure-code-changes"]
     n5["metrics-review"]
     n6["proof-review"]
@@ -648,7 +648,7 @@ flowchart TB
     n1["prepare-review-context"]
     n2["proof-review"]
     n3["pr-review"]
-    n4["write-review-verdict"]
+    n4["write-review-report"]
     n5["docs-review"]
     n6["quality-gate"]
     n7["measure-code-changes"]
@@ -684,7 +684,7 @@ flowchart TB
     n8["address-pr-comments"]
     n9["address-verdicts"]
     n10["prepare-review-context"]
-    n11["write-review-verdict"]
+    n11["write-review-report"]
     n12["measure-code-changes"]
     n13[["Explore"]]
     n1 -->|"Dispatches independent review and merge judgments"| n2
@@ -799,9 +799,9 @@ flowchart TB
 
 ### Selected verdict findings become verified fixes
 
-Review verdict files default to `verdict_<skill>_<branch>_<timestamp>.md` in the checkout. Caller-owned paths can also point into a scratch directory. Standard findings use a numbered heading with rank and location plus a priority tag, summary, suggestion, and trade-off.
+Review verdict files default to `review_<skill>_<branch>_<timestamp>.md` in the checkout. Caller-owned paths can also point into a scratch directory. Standard findings use a numbered heading with rank and location plus a priority tag, summary, suggestion, and trade-off.
 
-Posted threads carry provenance, source links, and quoted history. Planned-test findings carry their own test details. The applicable mark, pending verification evidence, and final outcome can be added in place. [Verdict writer](skills/write-review-verdict/SKILL.md) · [Verdict validator](skills/validate-review-verdict/SKILL.md) · [Apply verdicts](skills/address-verdicts/SKILL.md)
+Posted threads carry provenance, source links, and quoted history. Planned-test findings carry their own test details. The applicable mark, pending verification evidence, and final outcome can be added in place. [Report writer](skills/write-review-report/SKILL.md) · [Report validator](skills/validate-review-report/SKILL.md) · [Address findings](skills/address-verdicts/SKILL.md)
 
 A fresh LLM judge always checks the findings and fixes, even when the user declines every optional review. For posted threads, `address-pr-comments` sends selected findings to `address-verdicts` and owns the joint check of fixes and replies.
 
@@ -811,7 +811,7 @@ At preflight, the user can choose [optional reviews](skills/review-fix-diff/SKIL
 flowchart TB
     human(("Human")):::start
     threads["address-pr-comments"]
-    verdict[("verdict_*.md")]
+    verdict[("review_*.md")]
     apply["address-verdicts"]
     judge[["reviewer"]]
     batch["review-fix-diff"]
@@ -850,7 +850,7 @@ flowchart TB
     n10["gh-cli-usage"]
     n11["commit-standards"]
     n12["task-status-markers"]
-    n13["validate-review-verdict"]
+    n13["validate-review-report"]
     n14["tasklist"]
     n15["task-standards"]
     n16["watch-pr"]
@@ -920,7 +920,7 @@ flowchart TB
     n3["improve-from-user"]
     n5["address-verdicts"]
     n6["proof-review"]
-    n7["write-review-verdict"]
+    n7["write-review-report"]
     n8["code-standards"]
     n9["test-standards"]
     n10["check-spec-and-plan"]
@@ -973,7 +973,7 @@ flowchart TB
     n6["proof-standards"]
     n7["commit-standards"]
     n8["quality-gate"]
-    n9["write-review-verdict"]
+    n9["write-review-report"]
     n1 -->|"Use the shared PR evidence section"| n2
     n1 -->|"Update the body through the verified GitHub route"| n3
     n1 -->|"Size the reading and proof sections from the diff"| n4

@@ -7,11 +7,11 @@ description: "Review changed tests and behavioral coverage for gaps and weakened
 
 ## 1. Accept or prepare the review inputs
 
-If a coordinator assigned you this review, check the supplied context and verdict path against the [review leg contract](../prepare-review-context/SKILL.md). Report this review as failed if any input is missing or unusable.
+If a coordinator assigned you this review, check the supplied context and report path against the [review leg contract](../prepare-review-context/SKILL.md). Report this review as failed if any input is missing or unusable.
 
-For standalone use, run /prepare-review-context for the current scope and obtain a verdict path. Give the inputs to one reviewer with a fresh context.
+For a standalone review, run /prepare-review-context for the current scope and report path. Give both to one reviewer with a fresh context.
 
-Run /validate-review-verdict on the result, then report the path or the failure.
+Run /validate-review-report on the result. Return the report path or explain why validation failed.
 
 ## 2. Review the evidence
 
@@ -41,7 +41,7 @@ This review covers weak assertions in existing tests and missing scenarios the p
 
 ## 3. Write the verdict
 
-Use [write-review-verdict](../write-review-verdict/SKILL.md) to write one Markdown verdict at the supplied path, even when there are no findings.
+Use [write-review-report](../write-review-report/SKILL.md) to write one Markdown report at the supplied path, even when there are no findings.
 
 Use `[testing]` as the source tag. Return the verdict path and finding count or report the failure.
 

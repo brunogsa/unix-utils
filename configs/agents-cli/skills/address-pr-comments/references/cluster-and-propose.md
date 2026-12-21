@@ -26,7 +26,7 @@ For a watched fix, recheck its head and selected threads through [select-review-
 If the head, resolution, comment order or comment content changed, hold the affected work for a fresh selection and ruling.
 
 ~~~text
-address-verdicts <absolute verdict_pr-comments_*.md> #1 #3 --auto [--test-cmd <cmd>]
+address-verdicts <absolute review_pr-comments_*.md> #1 #3 --auto [--test-cmd <cmd>]
 ~~~
 
 Pass `pr-comments` context with `mode: apply`, repository and PR, branch, batch base, expected HEAD, verdict path and selected IDs.

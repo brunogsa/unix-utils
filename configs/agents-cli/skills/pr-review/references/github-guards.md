@@ -12,7 +12,7 @@ While holding the publication lock, recheck the head, reported base, current tar
 
 - Read previous verdicts from this pull request's work directory history.
 
-- Copy the newest complete `verdict_quality-gate_*.md` into the new clone.
+- Copy the newest complete `review_quality-gate_*.md` into the new clone.
 
 - If it is an intent-only verdict, also copy the newest earlier complete code verdict when available.
 

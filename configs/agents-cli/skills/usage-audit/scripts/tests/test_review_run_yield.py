@@ -85,7 +85,7 @@ class ReviewRunYieldTest(unittest.TestCase):
 
     def test_should_leave_a_review_out_of_the_yield_and_name_its_path_when_its_verdict_file_is_gone(self):
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "verdict_quality-gate_main_2026-11-24_12:13.md"
+            path = Path(folder) / "review_quality-gate_main_2026-11-24_12:13.md"
 
             read = review_run_yield.read_verdict_file(path)
 

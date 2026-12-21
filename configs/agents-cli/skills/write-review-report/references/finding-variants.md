@@ -1,8 +1,8 @@
 # Finding variants
 
-## Posted-thread verdict
+## Posted-thread report
 
-Start the verdict with `# address-pr-comments: <head branch> vs <base branch> (<owner/repo>#<PR>)`. Record the reviewed PR head SHA below it. The next step checks both.
+Start the report with `# address-pr-comments: <head branch> vs <base branch> (<owner/repo>#<PR>)`. Record the reviewed PR head SHA below it. The next step checks both.
 
 Create a numbered `### N. [auto-review] <finding title>` section for each proposed finding. Use a consistent order so the same inputs always produce the same sequence.
 Record the thread ID, source comment IDs and links, `path:line` when available, and a summary grounded in the latest exchange and cited code.
@@ -18,7 +18,7 @@ Prefix every line of remote text with a Markdown blockquote marker. GitHub text 
 
 The tool that collected the comments keeps the originals in `candidates.json`. Keep marks outside the quoted history.
 
-## Planned-test verdict
+## Planned-test report
 
 Write the complete report to `$VERDICT_PATH`. Every missing title is one numbered finding.
 

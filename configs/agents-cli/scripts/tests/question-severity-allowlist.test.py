@@ -116,11 +116,11 @@ class TestSeverityEnumHoldsNoQuestion:
 
     def test_should_flag_a_file_on_no_allowlist_even_before_the_removal_date(self):
         flagged = list_disallowed_hits(
-            ["skills/write-review-verdict/references/validator.md"],
+            ["skills/write-review-report/references/validator.md"],
             date(2026, 11, 25),
         )
 
-        assert flagged == ["skills/write-review-verdict/references/validator.md"]
+        assert flagged == ["skills/write-review-report/references/validator.md"]
 
     def test_should_pin_the_dated_allowlist_to_the_removal_date_written_inside_get_fix_apply_list(
         self,

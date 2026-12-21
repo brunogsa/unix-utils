@@ -117,7 +117,7 @@ Reserve follow-up turns for checks that depend on earlier output, such as readin
 - Judge only the plan. Report a spec flaw as a plan finding only if it makes the plan wrong.
 
 - Regardless of tool access, never modify the plan, spec, source, tests or other repository files. Only two write exceptions apply.
-  - Exception 1. If the caller assigns a `verdict_*.md` path, you MAY create or overwrite that file alone to save the verdict.
+  - Exception 1. If the caller assigns a `review_*.md` path, you MAY create or overwrite that file alone to save the verdict.
   - Exception 2. You MAY write scratch files anywhere under `/tmp`. Never write to any other path.
 
 - If the artifact or context you need to answer the question is missing or unreachable, say so explicitly.

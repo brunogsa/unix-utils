@@ -31,8 +31,8 @@ SESSION_CWD = "/work/repo"
 HOOK_SCRATCH_ROOTS = ("/tmp/", "/private/tmp/")
 SCRATCH_FREE_TEMP_ROOT = "/dev/shm"
 WRITE_TARGET_DENIAL = (
-    "Blocked: this reviewer may write only verdict_*.md or verdict_*.html at the top level of a git worktree "
-    "of this repo, verdict_*.md, verdict_*.html or layers_inferred_*.yaml in the working directory, or scratch "
+    "Blocked: this reviewer may write only review_*.md or review_*.html at the top level of a git worktree "
+    "of this repo, review_*.md, review_*.html or layers_inferred_*.yaml in the working directory, or scratch "
     "under /tmp (attempted: {})\n"
 )
 BASH_TARGET_DENIAL = "Blocked: this reviewer's Bash may write only to /dev/null or scratch under /tmp (attempted: {})\n"
@@ -121,11 +121,11 @@ class TestWriteToolTargets:
     @pytest.mark.parametrize("path", [
         "/work/repo/layers_inferred_2026-11-16_01-19.yaml",
         "layers_inferred_x.yaml",
-        "/work/repo/verdict_metrics_2026-11-16_01-19.md",
-        "/work/repo/verdict_x.md",
-        "verdict_x.html",
+        "/work/repo/review_metrics_2026-11-16_01-19.md",
+        "/work/repo/review_x.md",
+        "review_x.html",
         "/tmp/auto-review.abc123/wave2.json",
-        "/tmp/agent-cli/codex/run/scratchpad/quality-gate/verdict_correctness-review.md",
+        "/tmp/agent-cli/codex/run/scratchpad/quality-gate/review_correctness-review.md",
         "/private/tmp/agent-cli/codex/run/scratchpad/quality-gate/merged-findings.md",
     ])
     def test_auto_approves_a_verdict_layer_map_or_scratch_write_in_the_working_directory_or_under_tmp(
@@ -141,13 +141,15 @@ class TestWriteToolTargets:
         "/work/other/layers_inferred_x.yaml",
         "sub/layers_inferred_x.yaml",
         "/work/repo/merged-findings.md",
+        "/work/repo/verdict_x.md",
+        "/work/repo/review_x.py",
         "/work/repo/context.json",
         "/work/repo/config.yaml",
         "/work/repo/layers_inferred_2026-11-16.sh",
-        "/work/repo/.github/verdict_x.md",
-        "sub/verdict_x.md",
-        "/work/other/verdict_x.md",
-        "/work/repo/sub/../verdict_x.md",
+        "/work/repo/.github/review_x.md",
+        "sub/review_x.md",
+        "/work/other/review_x.md",
+        "/work/repo/sub/../review_x.md",
         "/tmp/../work/repo/src/a.py",
     ])
     def test_blocks_a_write_outside_the_verdict_layer_map_and_scratch_spots(self, guard, path):
@@ -158,9 +160,9 @@ class TestWriteToolTargets:
         assert result.stdout == ""
 
     def test_names_the_verdict_file_when_auto_approving_it(self, guard):
-        result = guard(write_payload("/work/repo/verdict_metrics.md"))
+        result = guard(write_payload("/work/repo/review_metrics.md"))
 
-        assert allow_reason(result) == "this reviewer may persist its verdict to its verdict file (verdict_metrics.md)"
+        assert allow_reason(result) == "this reviewer may persist its review report (review_metrics.md)"
 
     def test_names_the_layer_map_when_auto_approving_it(self, guard):
         result = guard(write_payload("layers_inferred_x.yaml"))
@@ -179,14 +181,14 @@ class TestWriteToolTargets:
         assert result.stderr == WRITE_TARGET_DENIAL.format("<no path>")
 
     def test_ignores_one_trailing_slash_on_the_working_directory(self, guard):
-        result = guard(write_payload("/work/repo/verdict_x.md", cwd="/work/repo/"))
+        result = guard(write_payload("/work/repo/review_x.md", cwd="/work/repo/"))
 
         assert result.returncode == ALLOWED
 
     def test_auto_approves_an_edit_of_a_verdict_file_sent_in_the_codex_payload_shape(self, guard):
-        result = guard(write_payload("/work/repo/verdict_x.md", codex=True))
+        result = guard(write_payload("/work/repo/review_x.md", codex=True))
 
-        assert allow_reason(result) == "this reviewer may persist its verdict to its verdict file (verdict_x.md)"
+        assert allow_reason(result) == "this reviewer may persist its review report (review_x.md)"
 
 
 def is_under_hook_scratch_roots(path):
@@ -241,28 +243,28 @@ def repos(repos_base):
 
 class TestRepoAndWorktreeTopLevels:
     @pytest.mark.parametrize(("target", "cwd"), [
-        ("repo/verdict_x.md", "repo/sub/dir"),
-        ("repo/verdict_x.html", "repo/sub/dir"),
-        ("sibling/verdict_x.md", "repo"),
-        ("sibling/verdict_x.html", "repo"),
-        ("repo/verdict_x.md", "sibling"),
+        ("repo/review_x.md", "repo/sub/dir"),
+        ("repo/review_x.html", "repo/sub/dir"),
+        ("sibling/review_x.md", "repo"),
+        ("sibling/review_x.html", "repo"),
+        ("repo/review_x.md", "sibling"),
     ])
     def test_auto_approves_a_verdict_file_at_the_top_level_of_any_worktree_of_the_working_directorys_repo(
             self, guard, repos, target, cwd):
         result = guard(write_payload(resolve(repos, target), cwd=resolve(repos, cwd)))
 
         assert result.returncode == ALLOWED
-        assert allow_reason(result).startswith("this reviewer may persist its verdict")
+        assert allow_reason(result).startswith("this reviewer may persist its review report")
 
     @pytest.mark.parametrize(("target", "cwd"), [
-        ("repo/other/verdict_x.md", "repo/sub/dir"),
-        ("repo/sub/dir/../../verdict_x.md", "repo/sub/dir"),
+        ("repo/other/review_x.md", "repo/sub/dir"),
+        ("repo/sub/dir/../../review_x.md", "repo/sub/dir"),
         ("repo/layers_inferred_x.yaml", "repo/sub/dir"),
         ("repo/config.md", "repo/sub/dir"),
-        ("plain/verdict_x.md", "plain/sub"),
-        ("sibling/core/verdict_x.md", "repo"),
-        ("sibling/core/../verdict_x.md", "repo"),
-        ("unrelated/verdict_x.md", "repo"),
+        ("plain/review_x.md", "plain/sub"),
+        ("sibling/core/review_x.md", "repo"),
+        ("sibling/core/../review_x.md", "repo"),
+        ("unrelated/review_x.md", "repo"),
         ("sibling/config.md", "repo"),
         ("sibling/layers_inferred_x.yaml", "repo"),
     ])
@@ -280,7 +282,7 @@ class TestRepoAndWorktreeTopLevels:
     # root passed whenever the hook ran from a worktree top.
     def test_blocks_a_verdict_file_at_the_filesystem_root_even_when_the_hook_runs_from_a_worktree_top(
             self, repos, home):
-        result = run_raw(write_payload("/verdict_x.md", cwd=str(repos["repo"])), repos["repo"], home)
+        result = run_raw(write_payload("/review_x.md", cwd=str(repos["repo"])), repos["repo"], home)
 
         assert result.returncode == BLOCKED
 
@@ -342,15 +344,15 @@ BLOCKED_BASH_WRITES = [
     "find . -name f -exec sed -n 'w src/a.py' {} +",
     "sed -n '/A\\/p'\\/'w src/p' f",
     "echo x | tee '\\'/tmp/x",
-    "echo done > /work/repo/verdict_x.md",
-    "cd src && echo x > verdict_a.md",
+    "echo done > /work/repo/review_x.md",
+    "cd src && echo x > review_a.md",
     "echo x > layers_inferred_a.yaml",
     "echo x >| src/a.py",
     "echo x &> src/a.py",
     "echo x &>> src/a.py",
     "echo x >",
     "echo x > | cat",
-    "echo done > .github/verdict_x.md",
+    "echo done > .github/review_x.md",
     'echo x > "src/a.py"',
     'echo x > "/tmp/a b/../../x"',
     'echo x > "$f"',
@@ -503,7 +505,7 @@ class TestBashWrites:
 
 
 class TestPayloadShapes:
-    @pytest.mark.parametrize("stdin", ["", "echo x > src/a.py", "[1, 2]", '"verdict_x.md"'])
+    @pytest.mark.parametrize("stdin", ["", "echo x > src/a.py", "[1, 2]", '"review_x.md"'])
     def test_blocks_stdin_that_is_no_json_object(self, tmp_path, home, stdin):
         result = run_raw(stdin, tmp_path, home)
 
@@ -524,14 +526,14 @@ class TestPayloadShapes:
 
     def test_judges_a_relative_verdict_name_against_the_hooks_own_directory_when_the_payload_has_no_cwd(
             self, guard):
-        stdin = json.dumps({"tool_name": "Write", "tool_input": {"file_path": "verdict_x.md"}})
+        stdin = json.dumps({"tool_name": "Write", "tool_input": {"file_path": "review_x.md"}})
 
         assert guard(stdin).returncode == ALLOWED
 
     def test_judges_an_absolute_verdict_path_against_the_hooks_own_directory_when_the_payload_has_no_cwd(
             self, repo_base, home):
         base = repo_base.resolve()
-        stdin = json.dumps({"tool_name": "Write", "tool_input": {"file_path": f"{base}/verdict_x.md"}})
+        stdin = json.dumps({"tool_name": "Write", "tool_input": {"file_path": f"{base}/review_x.md"}})
 
         assert run_raw(stdin, base, home).returncode == ALLOWED
 
@@ -540,7 +542,7 @@ class TestPayloadShapes:
         stale_pwd = repo_base.resolve() / "stale-pwd"
         base.mkdir()
         stale_pwd.mkdir()
-        stdin = json.dumps({"tool_name": "Write", "tool_input": {"file_path": f"{base}/verdict_x.md"}})
+        stdin = json.dumps({"tool_name": "Write", "tool_input": {"file_path": f"{base}/review_x.md"}})
 
         result = run_raw(stdin, base, home, pwd=stale_pwd)
 

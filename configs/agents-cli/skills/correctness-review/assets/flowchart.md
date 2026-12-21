@@ -27,7 +27,7 @@ flowchart TD
   n2{"2. Step 1 · Caller assigned a review leg?"}
   n2a["2a. Run /prepare-review-context to prepare one review"]:::skill
   n2b["2b. Dispatch reviewer · agent-pinned · background · serial"]:::dispatch
-  n2c["2c. Run /validate-review-verdict to validate the returned verdict"]:::skill
+  n2c["2c. Run /validate-review-report to validate the returned report"]:::skill
   n2d(["2d. Report the verified path or failure"])
   n3{"3. Inputs match the review scope and assigned output?"}
   n3a(["3a. Report invalid or missing inputs"])

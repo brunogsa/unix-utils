@@ -7,9 +7,6 @@
 #   get-test-sdd-dispatch-list.py <verdict-path>
 #     [--today YYYY-MM-DD]
 #
-# verdict-path: a verdict_test-sdd_*.md, or a merged
-#   verdict_quality-gate_*.md (only [test-sdd] findings listed).
-#
 # stdin: none.
 #
 # stdout: heading line of each finding to dispatch, verbatim,
@@ -156,8 +153,8 @@ def main():
     )
     parser.add_argument(
         "verdict",
-        help="path to a verdict_test-sdd_*.md or a merged "
-        "verdict_quality-gate_*.md",
+        help="path to review_test-sdd_*.md or a merged "
+        "review_quality-gate_*.md (only [test-sdd] findings are listed)",
     )
     parser.add_argument(
         "--today",

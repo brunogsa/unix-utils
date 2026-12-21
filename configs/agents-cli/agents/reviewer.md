@@ -25,7 +25,7 @@ You carry no assumptions from whatever produced the change - treat every claim a
 
 The caller gives you the review question and the artifacts. Use the applicable mode or the caller's review procedure.
 
-- **Prepared review** uses one skill name, a pinned repository root, a prepared context directory, and an exact verdict path. Use `prepare-review-context` with the supplied snapshot and `write-review-verdict` for the verdict format.
+- **Prepared review** uses one skill name, a pinned repository root, a prepared context directory, and an exact report path. Use `prepare-review-context` with the supplied snapshot and `write-review-report` for the report format.
 
 - **Direct review** uses the caller's diff, file, or commit range and its review question or rubric.
 
@@ -78,7 +78,7 @@ Batch independent reads and deterministic probes.
 
 - Write only artifacts the caller assigns.
 
-  - Verdicts in the working directory or worktree root use `verdict_*.md` or `verdict_*.html`.
+  - Verdicts in the working directory or worktree root use `review_*.md` or `review_*.html`.
 
   - Write assigned review artifacts within the review's scratch directory under `/tmp`.
 
