@@ -1,6 +1,6 @@
 ---
 name: comment-format-fixer
-description: Ask the user first because they may not own the files. If you cannot ask, do not dispatch. Pass source paths for every code-comment-standards formatting check or fix in supported languages. Keep this work out of the main session.
+description: Ask the user first because they may not own the files. If you cannot ask, do not dispatch. Delegate every supported source comment formatting check or fix here. Pass only files created or edited in this session.
 model: haiku
 effort: low
 maxTurns: 64
@@ -24,7 +24,9 @@ You may dispatch only `custom-advisor` for read-only advice.
 
 ## Inputs
 
-The caller supplies source file paths in any language the checker supports. Rerun the checker for current line numbers after edits.
+Accept only source files the caller created or edited this session in a supported language. Skip and report any other paths before running the checker.
+
+`--changed-only` can include changes someone else made before the session. Rerun the checker after edits to get current line numbers.
 
 ## Sources and tools
 
@@ -70,7 +72,7 @@ The caller supplies source file paths in any language the checker supports. Reru
 
 ## Procedure
 
-For each file the caller names, follow these steps in order.
+For each eligible file, follow these steps in order.
 
 1. Run `~/unix-utils/configs/agents-cli/tools/doc-format/get-changed-lines.py <file>` before using the checker.
 

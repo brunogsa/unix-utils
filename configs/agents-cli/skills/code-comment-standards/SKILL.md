@@ -97,9 +97,6 @@ AI!: The point below is "make the code understandable over commenting it"
 
 AI!: The bullet below should be removed in favor of describing that directly at the comment-format-fixer subagent
 
-- [Instruction] Give `comment-format-fixer` only source files this session created or edited.
-  - [Why] `--changed-only` limits lines, but an untouched file can still make old violations look like this session's work.
-
 - [Instruction] Use ASCII separators such as `=`, `-` and `|` in code comments. Avoid Unicode box-drawing characters.
   - [Why] Box-drawing characters can render incorrectly in terminals and make text searches harder.
 
