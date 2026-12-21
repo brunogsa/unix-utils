@@ -178,7 +178,7 @@ Why two marks: [`references/design-rationale.md`](references/design-rationale.md
 
 ## 6. Close with a report
 
-Choose the §2 validation command under the global local-suite eligibility rules.
+Choose the §2 validation command under [test standards](../test-standards/SKILL.md#local-and-ci-runs).
 After §4.1, validate the §2 test command using [`references/validation-receipts.md`](references/validation-receipts.md).
 The quality-gate handoff and stack mode handle their own final validation under [`references/lens-dispatch.md`](references/lens-dispatch.md) and [`references/stack-mode.md`](references/stack-mode.md).
 

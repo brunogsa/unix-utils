@@ -258,8 +258,7 @@ AI!: The below should be in the skill description, not here.
 
 AI!: The bullet below should be lazy loaded.
 
-- [Instruction] Run focused tests locally and rely on PR CI when available.
-  - [Why] Focused tests give quick feedback while CI checks regressions outside the edited paths. The full suite locally is generally too expensive.
+
 
 - [Instruction] For every command taking 4+ seconds, redirect all output to a stable scratchpad path you reuse. Filter and verify the saved output.
   - [Why] Reruns cost time. A runner with partial failures and a trailing `echo` can each return 0.

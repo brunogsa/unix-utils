@@ -1,6 +1,6 @@
 ---
 name: test-standards
-description: "USE PROACTIVELY whenever you write, edit, or review tests - choosing test type (unit/integration/e2e), mocking, flakes, coverage gaps, regression tests, test titles. Any test edit, not pure reading."
+description: "Use to select local or CI runs and when writing, editing or reviewing tests, including test type, coverage, mocks, flakes and regression cases."
 user-invocable: false
 words-budget: 4096
 instructions-budget: 52
@@ -8,7 +8,9 @@ instructions-budget: 52
 
 # Test Standards
 
-Each rule explains why it matters. Examples appear beside the rule they illustrate.
+## Local and CI runs
+
+Prefer focused local tests and use PR CI for the full suite when available. Local full runs cost time and machine capacity. Follow repository guidance when CI is unavailable or the user requests a local run.
 
 Open `references/more-examples.md` only when a case falls outside the inline examples.
 
@@ -99,7 +101,7 @@ it('should filter by assignee', ...);
 - [Instruction] For filter or transition tests (UI or API), start with an observable non-empty baseline and assert the expected final state, including an empty result when no items should remain.
   - [Why] An empty starting state cannot show that a filter removed existing items.
 
-The [global test policy](../../AGENTS.md#slow-commands) sets the local and CI run conditions. A full suite covers every reachable test tier across the workspace, including unit, integration, contract and end-to-end tests.
+A full suite covers every reachable test tier across the workspace, including unit, integration, contract and end-to-end tests.
 
 - [Instruction] Prefer the project's ci/agentic test variant when available.
   - [Why] The ci/agentic variant signals failures with a nonzero exit code, so automation can skip parsing runner output.
