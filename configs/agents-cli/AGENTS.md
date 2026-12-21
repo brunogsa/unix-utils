@@ -308,4 +308,8 @@ AI!: The bullet below should live in code-standards, and we should verify if we 
 
 AI!: I feel the bullet below be more about: 1.) Review should be always fresh eyes subagents; 2.) Main session are generally good as orchestrators. Try to always delegate to a proper subagent when one is available and the task in hands makes sense to use it. The dispatch-and-verify-agents skill still feels a little confusing for me, but it's description should cover when it should be used by itself, without needing a line here.
 
-- [Instruction] Follow the subagent rules before splitting work, dispatching agents or verifying your own or a subagent's output. Use `dispatch-and-verify-agents` for dispatch.
+- [Instruction] Delegate a task to a suitable specialist when it can work independently. Coordinate the work and verify the result.
+  - [Why] Independent work can proceed in parallel without losing sight of the whole request.
+
+- [Instruction] Assign reviews to a fresh-context subagent.
+  - [Why] The author can overlook errors that follow from the same mistaken assumption.

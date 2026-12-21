@@ -1,6 +1,6 @@
 ---
 name: dispatch-and-verify-agents
-description: "Choose, dispatch, or verify a subagent for a scoped task. Accepts prepared inputs and returns the dispatch result or verification evidence."
+description: "Use before splitting work, choosing or dispatching a specialist, requesting an independent review or verifying agent output. Return the dispatch result or fresh verification evidence."
 user-invocable: false
 ---
 
