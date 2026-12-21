@@ -1,6 +1,6 @@
 ---
 name: address-verdicts
-description: "Apply verdict_*.md findings and mark each APPLIED/SKIPPED in place. With no arguments, apply findings marked [AI!]. Triggers: /address-verdicts, 'address the verdicts', 'apply the [AI!] findings', 'apply the review findings', 'work through the refactor verdict'."
+description: "Apply verdict_*.md findings and mark APPLIED/SKIPPED in place. With no arguments, apply only [AI!]. Use for /address-verdicts, 'address the verdicts', 'apply the [AI!] findings', 'apply the review findings', 'work through the refactor verdict'."
 ---
 
 ## Usage

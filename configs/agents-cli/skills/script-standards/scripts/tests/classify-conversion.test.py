@@ -18,8 +18,6 @@ LINE_CAP = 128
 
 
 def _write_script(tmp_path, name, lines):
-    """Write a fixture script from physical lines, return its
-    path."""
     path = tmp_path / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -27,10 +25,6 @@ def _write_script(tmp_path, name, lines):
 
 
 def _script_with_line_count(tmp_path, name, line_count, body_lines=()):
-    """Build a fixture with an exact physical line count, padded
-    with plain echo lines that carry none of the four risky
-    constructs, so only the line count itself can trigger
-    convert."""
     lines = ["#!/usr/bin/env bash", *body_lines]
     while len(lines) < line_count:
         lines.append(f"echo 'padding line {len(lines)}'")
@@ -56,12 +50,6 @@ def _single_result(result):
 
 
 class _TempDirTestCase(unittest.TestCase):
-    """Gives each test its own temp dir, reachable as
-    `self._tmp()`. Written once and inherited by all three
-    classes here, so a change to how the temp dir is created or
-    torn down can't land in one class and silently miss the
-    other two."""
-
     def setUp(self):
         self._tmpdir = tempfile.TemporaryDirectory()
 
@@ -75,11 +63,6 @@ class _TempDirTestCase(unittest.TestCase):
 class TestClassifyConversionHappy(_TempDirTestCase):
     def test_should_return_py_as_the_target_language_when_the_script_carries_no_requires_npm_header(self):
         tmp_path = self._tmp()
-
-        # Also embeds awk so this row's verdict is convert -
-        # only a convert row keeps its target_language (a
-        # stays-sh row gets None regardless of what
-        # get_target_language would have returned).
         script = _write_script(tmp_path, "plain.sh", [
             "#!/usr/bin/env bash",
             "awk '{print}' x",
@@ -91,9 +74,6 @@ class TestClassifyConversionHappy(_TempDirTestCase):
 
     def test_should_return_js_as_the_target_language_when_the_scripts_requires_npm_header_names_an_npm_package_pythons_stdlib_cannot_replace(self):
         tmp_path = self._tmp()
-
-        # Also embeds awk so this row's verdict is convert - see
-        # the sibling py-target test above for why that matters.
         script = _write_script(tmp_path, "needs-lexer.sh", [
             "#!/usr/bin/env bash",
             "# Requires-npm: typescript - needs a real TS lexer to tell",
@@ -172,11 +152,6 @@ class TestClassifyConversionHappy(_TempDirTestCase):
 
     def test_should_classify_excluded_when_the_file_is_install_sh_in_any_covered_repo(self):
         tmp_path = self._tmp()
-
-        # Body deliberately carries a risky construct and
-        # exceeds the cap - proving the exclusion overrides the
-        # ordinary triggers rather than happening to agree with
-        # them.
         body = ["awk '{print}' x"] + [f"echo {i}" for i in range(LINE_CAP)]
         script = _write_script(tmp_path, "install.sh", ["#!/usr/bin/env bash", *body])
         payload = _single_result(_run(script))
@@ -234,9 +209,6 @@ class TestClassifyConversionCorner(_TempDirTestCase):
 
     def test_should_return_py_when_the_script_carries_no_requires_npm_header_regardless_of_workload_shape(self):
         tmp_path = self._tmp()
-
-        # Heavy workload - over the cap AND carrying a risky
-        # construct - but still no Requires-npm header.
         body = ["awk '{print}' x"] + [f"echo {i}" for i in range(LINE_CAP)]
         script = _write_script(tmp_path, "heavy-no-header.sh", ["#!/usr/bin/env bash", *body])
         payload = _single_result(_run(script))
@@ -316,11 +288,6 @@ class TestClassifyConversionFailure(_TempDirTestCase):
 
     def test_should_exit_non_zero_when_the_requires_npm_header_is_empty_even_if_a_later_comment_line_contains_an_em_dash(self):
         tmp_path = self._tmp()
-
-        # The header line has nothing after the colon. A regex
-        # that lets \s* cross the newline reads the em-dash
-        # comment below as the header's own content instead of
-        # treating the header as empty.
         script = _write_script(tmp_path, "leaks-into-next-line.sh", [
             "#!/usr/bin/env bash",
             "# Requires-npm:",
@@ -351,9 +318,6 @@ class TestClassifyConversionFailure(_TempDirTestCase):
 
         result = _run("--tree", tmp_path)
 
-        # The malformed header must still fail the run - losing
-        # this signal would trade one silent failure for
-        # another.
         self.assertNotEqual(
             result.returncode, 0,
             msg=f"expected non-zero exit but got 0: {result.stdout}",

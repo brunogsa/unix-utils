@@ -9,7 +9,7 @@ instructions-budget: 5
 
 ## Scripts
 
-Read [script authoring](references/script-authoring.md) for shell arguments, language choice, conversion, naming and tests before creating, converting, renaming or testing a standalone script.
+Before creating, converting, renaming or testing a script, read [script authoring](references/script-authoring.md). It covers shell arguments, language choice, conversion, naming and tests.
 
 The [conversion report](references/conversion-verdicts.md) records the original shell script inventory.
 
@@ -24,7 +24,7 @@ See [skill-standards](../skill-standards/SKILL.md) for ownership and placement o
   - [Why] An editor can reformat comments and docstrings, which would change help text taken from them.
 
 - [Instruction] Print help to stdout and exit 0. Report bad input to stderr and exit 1. If exit 1 reports a result, use exit 2 for bad input.
-  - [Why] Callers tell success from misuse by exit code, and must also tell "found something" from "could not look".
+  - [Why] Callers need distinct exit codes for success, a finding and a failed check.
 
   - [Example] `diff` exits 0 for identical files, 1 for differences and 2 for trouble.
 

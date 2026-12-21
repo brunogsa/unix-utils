@@ -7,8 +7,6 @@ import unittest
 from io import StringIO
 from pathlib import Path
 
-# unix-utils repo root: this test file's own checkout,
-# seven levels above scripts/tests/.
 UNIX_UTILS_ROOT = Path(__file__).resolve().parents[6]
 SKILL_MD = (
     UNIX_UTILS_ROOT
@@ -17,10 +15,6 @@ SKILL_MD = (
 
 
 def _read_scripts_section():
-    """Return the `## Scripts` section's raw text, from its own
-    heading up to (not including) the next top-level `## `
-    heading, or end of file if `## Scripts` is the last
-    section."""
     text = SKILL_MD.read_text()
     match = re.search(r"^## Scripts$", text, re.MULTILINE)
     if match is None:

@@ -1,42 +1,38 @@
 ---
-# performance-check budget override, not prose a trim could reach.
-# This file is the committed, verbatim output of classify-conversion.py that
-# the script-overhaul conversion batches (hooks, skill scripts, oh-my-zsh
-# shell scripts) scope themselves from. Trimming would falsify the
-# reproduction it exists to be. Words doubled twice from the 1024
-# bundled default, lines once from 256.
+# The inventory preserves the original rows for all five conversion batches.
+# It needs four times the default word budget and twice the default line budget.
 words-budget: 4096
 lines-budget: 512
 ---
 
-# Conversion verdicts - classify-conversion.py swept across both repos
+# Shell script conversion inventory
 
-This is the committed input the script-overhaul conversion batches scope themselves from. Per row, the `Path`, `Verdict`, and `Target` columns are exactly what `classify-conversion.py` returned - none of those three was hand-adjusted.
+Use this snapshot to identify which scripts the five conversion batches covered. Match the paths to the working tree before sizing a batch.
 
-The `Triggering reason` and `Harness fate` columns are hand-derived: the classifier emits only four keys (`path`, `target_language`, `tree_root`, `verdict`) and has no reason or harness-fate field, so a human wrote those two columns' cell values - and the explanatory notes around the tables, including the harness-fate note above the `unix-utils` table - by reading the classifier's evidence, not by copying its output.
+`classify-conversion.py` supplied `Path`, `Verdict` and `Target`. The report's author added `Triggering reason`, `Harness fate` and the notes around the tables.
 
-## How this was generated
+## Capture command
 
 ```bash
 python3 configs/agents-cli/skills/script-standards/scripts/classify-conversion.py \
   --tree ~/unix-utils --tree ~/oh-my-zsh
 ```
 
-Exit code 0, no crash, on both trees.
+The command exited with status 0. Each output line contained a JSON object with `path`, `verdict`, `target_language` and `tree_root`. Passing a single script path instead of `--tree` omits `tree_root`.
 
 ## Snapshot provenance
 
-`unix-utils` HEAD at capture time: `96fd600bef36a06a4f9b5818f79ba1f5ce300618`.
+At capture, `unix-utils` was at commit `96fd600bef36a06a4f9b5818f79ba1f5ce300618`. Another Claude Code session was committing changes about once a minute. These four scripts and their four new `test-*.sh` files had uncommitted changes.
 
-A second Claude Code session commits to this same working tree roughly once a minute, so this table is a point-in-time snapshot, not a value the classifier will reproduce byte-for-byte on a later run. Four of the files below (`post-skill-reload-reminder.sh`, `post-tmux-retitle-reminder-after-compaction.sh`, `post-tmux-title-reminder.sh`, `tmux-window-title.sh`, and their four new paired `test-*.sh` files) were mid-edit or newly-added and uncommitted in that session at capture time.
+- `post-skill-reload-reminder.sh`
 
-The `Target` column is stale in a second, narrower way: at capture time `classify-conversion.py` unconditionally emitted `py` for every row, `stays-sh` rows included.
+- `post-tmux-retitle-reminder-after-compaction.sh`
 
-Commit `d012ceb9` (landed after capture) changed that function to emit `None` for any non-`convert` verdict, since a script that stays `.sh` is never converted and a target language is moot for it.
+- `post-tmux-title-reminder.sh`
 
-Every `stays-sh` row below still shows `py` in `Target` - that was the tool's real output at capture time, not a hand-adjustment - but a fresh run today would emit no target for those rows.
+- `tmux-window-title.sh`
 
-Read `Target` on a `stays-sh` row as "what the classifier said before `d012ceb9`," not as what the classifier says now.
+The tables preserve the `py` target that the classifier reported for `stays-sh` scripts. Commit `d012ceb9` changed the classifier to return JSON `null` for every verdict except `convert`.
 
 ## Summary
 
@@ -45,21 +41,17 @@ Read `Target` on a `stays-sh` row as "what the classifier said before `d012ceb9`
 | `unix-utils` (real tree, excludes the stale `worktrees/stacked-prs-pr2` duplicate) | 99 | 1 (`install.sh`) | 87 | 11 |
 | `oh-my-zsh` | 29 | 1 (`install.sh`) | 9 | 19 |
 
-`unix-utils` also has 54 files under the stale `.claude/worktrees/stacked-prs-pr2` duplicate worktree (53 excluded by the `STALE_WORKTREE_MARKER` rule, plus that worktree's own `install.sh` excluded by the `install.sh` rule first). None of those 54 are listed below - they are a byte-for-byte duplicate of a worktree, not scripts anyone edits, and the classifier already routes every one of them out at the first check.
+The tables omit 54 duplicate files under `.claude/worktrees/stacked-prs-pr2`. The classifier excluded 53 through `STALE_WORKTREE_MARKER` and one through the `install.sh` rule.
 
-Every `convert` verdict below targets `py` - no script in either repo carries a `Requires-npm` header, so none opted into `js`.
+Every conversion targeted `py`. Neither repository had a script with a `Requires-npm` header to select `js`.
 
-## `unix-utils` - 98 non-excluded scripts
+## The 98 included scripts in `unix-utils`
 
-- **Harness fate** (last column, `test-*.sh` rows only): delete alongside the subject's conversion, or port cases to pytest when the subject stays `.sh`.
+The `Harness fate` column records conversion updates and the plan for each `test-*.sh` file. The script under test determines what happens to the test file.
 
-- Converting the harness itself to Python is neither fate.
+- When converting a script, delete its shell test in the same commit. Use the new language's test runner. This includes the three `stays-sh` tests for converted scripts.
 
-- A converted subject's own runner replaces its harness, and a ported harness becomes a pytest suite that drives the `.sh` subject through `subprocess`.
-
-- The fate follows the *subject's* verdict, not the harness's own: three rows below carry their own `stays-sh` verdict but still say delete, because their subject converts.
-
-- Non-harness rows leave the column as `-`.
+- If the script stays in shell, port its tests to pytest and run the script through `subprocess`.
 
 | Path | Verdict | Target | Triggering reason | Harness fate |
 |---|---|---|---|---|
@@ -161,7 +153,7 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/agents-cli/tests/test-global-config-invariants.sh` | convert | py | awk+jq; 302 lines (>128) | Delete - ported to pytest as `global-config-invariants.test.py` |
 | `run-tests.sh` | stays-sh | py | no risky construct, <=128 lines | - |
 
-## `oh-my-zsh` - all 29 scripts
+## All 29 scripts in `oh-my-zsh`
 
 | Path | Verdict | Target | Triggering reason |
 |---|---|---|---|
@@ -195,35 +187,33 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `perf-check.sh` | convert | py | awk; 278 lines (>128) |
 | `profiler.sh` | convert | py | awk; 313 lines (>128) |
 
-## Divergence from the 54-convert / 28-stay baseline
+## Why the earlier count differed
 
-The measured split here is **87 convert / 11 stays-sh** (98 non-excluded), not the earlier 54/28 (82) baseline. Every extra file is explained below; none is a classifier defect.
+The `unix-utils` scan classified 87 scripts as `convert` and 11 as `stays-sh`. Commit `6ab6ed88` recorded a manual count of 82 scripts in `code-standards/SKILL.md`, with 54 to convert and 28 to keep in shell.
 
-- **The 54/28 baseline was never generated by this classifier.** It was written into `code-standards/SKILL.md` by commit `6ab6ed88`, which predates `classify-conversion.py` itself (shipped later by `3e6501fa`, the classifier-shipping work).
-  - It was a manual/eyeballed count, not a reproducible run - there is no prior script output to diff this table against line-for-line.
+Commit `3e6501fa` introduced the classifier later. The manual count has no corresponding classifier output, so we cannot tell which tests it included.
 
-- **The repo grew between that baseline and this sweep.**
-  - Of the 93 in-scope files that existed at or before commit `6ab6ed88`, 36 are `test-*.sh` / `tests/`-directory harnesses and 57 are the scripts they test - together already exceeding 82.
+The scan covered 98 files.
 
-  - One more file, `configs/agents-cli/hooks/tests/test-post-implement-progress-reminder.sh`, was added afterward at commit `fbd8480f`.
+- By commit `6ab6ed88`, the repository already had 93 of those files, including 36 shell tests and the 57 scripts they tested.
 
-- **Four more files are in-flight in the concurrent session** at capture time and were never committed at all when `6ab6ed88` ran:
+- Commit `fbd8480f` added `configs/agents-cli/hooks/tests/test-post-implement-progress-reminder.sh`.
+
+- The scan included four tests that the other session had yet to commit.
+
   - `configs/agents-cli/hooks/tests/test-post-skill-reload-reminder.sh`
+
   - `configs/agents-cli/hooks/tests/test-claude-tmux-compact-bump.sh`
+
   - `configs/agents-cli/hooks/tests/test-post-tmux-retitle-reminder-after-compaction.sh`
+
   - `configs/agents-cli/skills/spec-driven-development/scripts/tests/test-check-ac-coverage.sh`
 
-- **`test-*.sh` harnesses inflate the count on both sides of the split.**
-  - 38 of the 87 `convert` verdicts and 3 of the 11 `stays-sh` verdicts are bash test files for other scripts, not production scripts themselves.
-  - The classifier does not special-case them, since it classifies every `.sh` file under the tree by design.
-  - A `test-<stem>.sh` is deleted, not converted, once its companion script converts.
-  - Whether the manual 82-count included these is unrecoverable, since no script produced it.
+The classifier treats shell tests like any other `.sh` file. Tests accounted for 38 of the 87 `convert` verdicts and 3 of the 11 `stays-sh` verdicts.
 
-Going forward, this table (not the prose 54/28 baseline) is the number the five conversion batches should scope against - it is the one that is regeneratable.
+## Review limits for the five original batches
 
-## Review-cap check against the five conversion batches (the five conversion batches)
-
-The cap in this task's acceptance criteria is ~6 scripts / ~600 diff lines per batch. The counts below use each convert-verdict script's *current* line count as a footprint proxy - a rewrite typically touches the whole file, so the real diff (old lines removed + new lines added) runs higher than this number, not lower.
+All five batches exceeded both review limits of about six scripts and 600 changed lines per batch. The table counts existing lines in scripts marked `convert`. A diff also counts the lines in the replacement.
 
 | Batch | Files scope | Convert scripts in scope | Current-line footprint | Vs. cap |
 |---|---|---|---|---|
@@ -233,41 +223,26 @@ The cap in this task's acceptance criteria is ~6 scripts / ~600 diff lines per b
 | 19 - remaining unix-utils | `usage-audit/` + `brag/` (0 scripts) + `configs/agents-cli/scripts/` (2) + remaining marked skill trees (5) | 7 | 1,353 + 1,621 = 2,974 | over on script count (marginal), over on lines |
 | 20 - oh-my-zsh | `commands/`, `lib/` | 9 | 1,488 | over on both axes; expected to split into peer batches |
 
-**Every one of the five already-scoped batches exceeds the ~6-script cap** once measured against the real verdict counts.
+The original directory lists also missed `configs/agents-cli/tests/test-global-config-invariants.sh`. The classifier marked this 302-line script for conversion because it used `awk` and `jq` and exceeded 128 lines.
 
-One more gap: `configs/agents-cli/tests/test-global-config-invariants.sh` carries a `convert` verdict (302 lines, `awk`+`jq`) but sits outside every directory named in the five conversion batches' original hand-listed Files entries - it is not `hooks/`, not any named skill's `scripts/`, and not `configs/agents-cli/scripts/`. No hand-listed batch would pick it up.
+## How to split a conversion batch
 
-## The re-partition rule the five conversion batches resolve against
+Use the inventory and each batch's directory filter to find the scripts in the working tree. Include a script when it meets all three conditions.
 
-Both findings above have the same root cause: the batches were written from a hand-listed set of directories, while the classifier walks the tree.
+1. The verdict is `convert`.
 
-Re-listing directories reproduces the bug on the next directory anyone adds.
+2. The `Harness fate` entry, if present, does not start with `Delete`.
 
-So the five conversion batches no longer carry a frozen file list at all - each carries a tree filter, and resolves its own scope from this table at execution time, against the paths that exist then.
+3. The path matches the batch's directory filter.
 
-**Scope query.** A script is in a batch's scope when all three hold:
+Estimate the number of changed lines by doubling each script's line count. Replacing a 300-line shell script with 300 lines of Python uses the whole 600-line review budget.
 
-1. its row in the table above carries verdict `convert`;
-2. its row's Harness-fate cell does **not** begin with `Delete` - a `Delete alongside subject's conversion` row is a `test-<stem>.sh` removed by its subject's commit, never itself converted;
+If a batch exceeds either limit, split it into smaller batches under the same task ID. For each batch, first commit tests that capture the existing behavior, then commit the conversion.
 
-3. its path falls under that batch's tree filter.
+If a single script exceeds the line limit, give it a batch of its own. Explain the exception in the commit body. Keep the limits for other batches so a reviewer can finish each in one sitting.
 
-**Cap reading - diff lines, not current lines.** The cap is ~6 scripts / ~600 **diff** lines. A conversion removes the whole `.sh` and adds a whole `.py`, so estimate diff lines as `current lines x 2`. That makes ~300 current lines the practical per-script ceiling, and it is the line cap - not the script cap - that binds nearly everywhere.
+### Original estimates
 
-**Sub-batches.** A task whose scope exceeds either axis splits into ordered sub-batches inside that same task, one characterize+convert commit pair each, every sub-batch under both caps. The task id does not change; only the number of commits under it does.
+The original estimate excluded 33 shell tests marked for deletion from the 96 `convert` rows. The remaining 63 scripts included 54 in `unix-utils` and 9 in `oh-my-zsh`. They totaled 11,448 lines, or about 38 batches after doubling the line count. Nine scripts exceeded 300 lines each.
 
-**Named exception for an unsplittable script.**
-
-A single script whose own estimated diff already exceeds ~600 lines cannot fit any sub-batch.
-
-It ships as a sub-batch of one, with the exception named in that commit's body.
-
-Do not raise the cap to accommodate it - the cap exists to bound one reviewer's sitting, and a raised threshold drops that guard for every other batch too.
-
-**As-of snapshot, for sizing only - recompute at execution.**
-
-At the time this rule was written the table held 96 `convert` rows, 33 of them delete-fate harnesses, leaving 63 real conversions (54 unix-utils, 9 oh-my-zsh) totalling 11,448 current lines.
-
-Under the diff reading that lands near 38 sub-batches, and 9 scripts already exceed ~300 current lines on their own.
-
-Treat those as magnitudes, not as a batch schedule: the three rename batches rename these same trees first, so every path here is a pre-rename path by the time a conversion batch runs.
+Recalculate the estimates when the work starts. Three earlier batches rename files in the same directories, so the paths in this inventory can change.
