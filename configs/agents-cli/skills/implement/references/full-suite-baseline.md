@@ -24,7 +24,7 @@ The runner makes no fixes in `baseline` mode. A fix would erase the failure sign
 ## Where its report goes
 
 - Save only the runner's **Log path** in `baseline.log_path`.
-  - This follows the skill's general "record the path, not the content" convention (see `batch-end-review.md`'s verdict-file handling for the same pattern).
+  - This follows the skill's general "record the path, not the content" convention (see [the batch-end procedure](../SKILL.md)'s verdict-file handling for the same pattern).
 
 - Copy **Failure signatures** verbatim into `baseline.failures`. Each signature pairs a file with a test name or lint rule.
   - §8.3 compares final failures against these signatures to identify failures the batch caused.

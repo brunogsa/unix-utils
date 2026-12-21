@@ -5,7 +5,7 @@ Read this only for PR-label runs where `pr_label` differs from `""`. Skip plain 
 Both edits apply to the entire unit, including stacked runs. For a stack, record the topmost branch here.
 In the same pass, record each task's layer per [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md).
 
-**Record the branch immediately after the §8.1 push** at step 2 of `batch-end-review.md`. Open the optional PR later, after both gates, per [`batch-end-pr.md`](batch-end-pr.md) at §8.4.
+**Record the branch immediately after the §8.1 push** at step 2 of [the batch-end procedure](../SKILL.md). Open the optional PR later, after both gates, per [`batch-end-pr.md`](batch-end-pr.md) at §8.4.
 
 ## Branch record & PR-level status marker
 

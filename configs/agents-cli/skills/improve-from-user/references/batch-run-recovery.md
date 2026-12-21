@@ -1,7 +1,8 @@
 # Batch run recovery
 
 Use these rules when a run stops early, the developer postpones a decision, a change fails or you need to find a change from an earlier run.
-For the normal sequence, see "Batch run" in `learn-ledger.md` in this folder.
+
+For the normal sequence, see the [batch procedure](learning-batch.md).
 
 ## Presenting and deferring
 

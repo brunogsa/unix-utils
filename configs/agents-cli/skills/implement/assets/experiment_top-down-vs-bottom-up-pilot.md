@@ -71,3 +71,5 @@ Decision: on 2026-12-19 the user reviewed this report and decided to retire top-
 - [Data loss, limitations and next steps](experiment_top-down-vs-bottom-up-pilot_limitations.md)
 
 - [Rerun procedure and raw data](experiment_top-down-vs-bottom-up-pilot_rerun.md)
+
+- [Raw results for each pair](experiment_top-down-vs-bottom-up-pilot_data.json)

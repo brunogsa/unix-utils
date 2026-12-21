@@ -23,7 +23,7 @@ Keep working the task loop (see the implement skill and implement-loop-state.py)
 
 BATCH_END_DIRECTIVE = """A /implement batch for '{slug}' has {unit} mid-flight (state phase: '{phase}'). This compaction may have dropped the §8 batch-end steps from working memory - do NOT let the batch end at the last task's commit.
 
-Resume the §8 batch-end procedure (implement skill §8, detail in references/batch-end-review.md - re-read it, do not work from this summary). Remaining steps, in order:
+Resume the §8 batch-end procedure. Reread §8 of implement/SKILL.md before continuing. Follow its link to references/batch-end-review.md for enabled gates. Remaining steps, in order:
 §8.1 push with 'git push -u origin refs/heads/<branch>:refs/heads/<branch>', using the literal checked-out branch (ALWAYS, no toggle) → record it as the Branch: clause on the plan's PR line → §8.2 quality-gate tail, always --report-only (only when quality_gate.wanted) → §8.3 repo-green gate: full suite + full lint, fix-loop until green (only when repo_green_gate.wanted) → §8.4 Finalize: re-push when §8.2/§8.3 landed commits → write the delivery report{pr_step} → print the batch-end package, closing with the review notification (review starts at {base_sha}).
 {remaining}
 

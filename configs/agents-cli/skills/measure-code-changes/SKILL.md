@@ -10,6 +10,8 @@ Accept the repository, base, reviewed SHA, run directory, session ID, execution 
 
 Let the metrics command decide whether an earlier report is reusable. Reuse change coupling results for the same commits.
 
+The [coupling check](scripts/find-change-coupling.py) identifies files that often change together. Its [tests](scripts/tests/) cover the comparison.
+
 If the caller asks only for a layer map, return the [declared or inferred layers](references/layer-map.md) without running measurements.
 
 Follow [measurement preparation](references/metrics-leg.md) for full, source-only or non-Git inputs.

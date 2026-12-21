@@ -26,7 +26,7 @@ Use the delivery's plan and report. Skip implement's task execution, gates and p
 
    - Leave human-owned actions in Attention. If a check needs a human action or a remote write, record the prerequisite and leave the check pending.
 
-4. Save the commands, outputs and resulting state with [delivery evidence](delivery-evidence.md).
+4. Save the commands, outputs and resulting state with [delivery evidence](../SKILL.md#delivery-evidence).
 
    - Record the deployed commit and environment. Update the local report with each result and evidence link.
 

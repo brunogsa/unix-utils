@@ -90,7 +90,7 @@ gh pr list --state open --json number,headRefName,baseRefName   # map the chain
 
 ## Appendix: rebase - only for rewriting history
 
-Read `rewrite-stack-history.md` only for an explicit history rewrite.
+Read [the history rewrite procedure](rewrite-stack-history.md) only for an explicit history rewrite.
 ## Native mode: GitHub's native stacked PRs (public preview)
 
 When §1.5 selects `Mode: native` in the plan's PR Breakdown per `pr-awareness.md`, GitHub handles every sync above.

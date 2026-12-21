@@ -23,7 +23,7 @@ Keep Scouts discovered during triage, application, fix review or correction on t
 
 ## Lock each item first
 
-Before converting an item, take its lock with `scripts/lock-task.py take --store skills/quality-gate/task-review-locks/ --item <id> --owner <run id> --rule heartbeat`.
+Before converting an item, take its [item lock](../scripts/lock-task.py) with `scripts/lock-task.py take --store skills/quality-gate/task-review-locks/ --item <id> --owner <run id> --rule heartbeat`.
 - Skip the item if another run holds the lock.
 
 - Renew the lock with `beat` during every silent wait. Treat the lock as released 30 minutes after the last heartbeat.

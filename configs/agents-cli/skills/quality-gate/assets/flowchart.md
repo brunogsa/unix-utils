@@ -113,7 +113,7 @@ For new commits, review the diff after the stamp, excluding changes from base-br
 
 An intent-only verdict can advance the stamp while the last complete code verdict preserves prior findings and posting receipts.
 
-Retry each failed [intent-source fetch](../references/intent-sources.md) once. Continue with available sources and one Important finding if an expected source remains unavailable or none establish intent.
+Retry each failed [intent-source fetch](../SKILL.md#intent-sources) once. Continue with available sources and one Important finding if an expected source remains unavailable or none establish intent.
 Record a broken reference if an authenticated request confirms a missing ticket.
 
 ~~~mermaid
@@ -287,7 +287,7 @@ flowchart TD
 
 [Publication](../references/unreviewed-commits-and-refresh.md) requires the developer to start the run directly and confirm publication for an open PR. Their own `--auto` confirms publication in auto-solve mode. Interactive runs ask once.
 
-Check the local commit, PR state, and the latest review stamp before pushing. Recheck the PR head before refreshing the description and mention any local-only commits in the [report](../references/final-report.md).
+Check the local commit, PR state, and the latest review stamp before pushing. Recheck the PR head before refreshing the description and mention any local-only commits in the [report](../SKILL.md#7-close-with-a-report).
 
 ~~~mermaid
 flowchart TD

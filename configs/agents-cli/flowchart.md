@@ -259,7 +259,7 @@ A `proof_<slug>.md` in the checkout records commands, expected and observed beha
 
 Before cleanup or retry, `implement` copies returned `proof_<slug>.md` or a legacy `evidence_<slug>.md` or `manual-tests-evidences.md` and its linked proof to the delivery checkout. It rewrites the links for that checkout, reuses identical copies, and assigns `proof_<unit>-<task>-<attempt>.md` to legacy or colliding reports.
 
-If any source or link cannot be verified, the worker checkout stays available and the delivery report records the gap. Downstream evidence validation reads the relevant reports together and preserves the execution commit, date, and outcome of each. [Delivery evidence](skills/implement/references/delivery-evidence.md)
+If any source or link cannot be verified, the worker checkout stays available and the delivery report records the gap. Downstream evidence validation reads the relevant reports together and preserves the execution commit, date, and outcome of each. [Delivery evidence](skills/implement/SKILL.md#delivery-evidence)
 
 ```mermaid
 flowchart TB

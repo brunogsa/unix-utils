@@ -1,6 +1,6 @@
 # Batch-end - split forced refactors out of the feature PR
 
-Read this only from the first step of `batch-end-review.md`'s Finalize section (§8.4).
+Read this only from the first step of [the batch-end procedure](../SKILL.md)'s Finalize section (§8.4).
 
 ## When it runs
 

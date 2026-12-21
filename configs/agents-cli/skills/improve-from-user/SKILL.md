@@ -40,16 +40,16 @@ Use `/improve-from-user last <n> weeks` for a time window or `/improve-from-user
 
 Group lessons by the kind of problem they describe. Propose one rule per group and commit each accepted rule separately.
 
-Follow the "Batch run" steps in [`references/learn-ledger.md`](references/learn-ledger.md) in order. Capture, list and group lessons, then propose rules and commit approved changes.
+Follow the [batch procedure](references/learning-batch.md) in order. Capture, list and group lessons, then propose rules and commit approved changes.
 
-Its "Batch run recovery" section links to [`references/batch-run-recovery.md`](references/batch-run-recovery.md) for crashes, groups the developer postponed and changes that earlier runs made.
+Use [`references/batch-run-recovery.md`](references/batch-run-recovery.md) for crashes, groups the developer postponed and changes that earlier runs made.
 
 ## Scope
 
 - **AGENTS.md** (`~/.claude/CLAUDE.md`) contains high-level principles, workflow rules and summaries.
 - **Skills** (`~/.claude/skills/*/SKILL.md`) contain detailed examples, domain knowledge and tool documentation.
 
-Before any write, `scripts/resolve-repo-targets.py` rejects an existing path at `~/.claude/CLAUDE.md` or `~/.claude/skills` unless it is a symlink.
+Before any write, the [target resolver](scripts/resolve-repo-targets.py) rejects an existing path at `~/.claude/CLAUDE.md` or `~/.claude/skills` unless it is a symlink.
 
 Verify the specific tracked target before writing.
 
@@ -71,9 +71,60 @@ If step 1 finds no feedback worth quoting, report zero items and stop before ana
 
 ## Step 1: Extract User Feedback Items (main context)
 
-For session-sweep mode with no argument or `this session`, follow [`references/session-sweep-mode.md`](references/session-sweep-mode.md).
+For session-sweep mode with no argument or `this session`, follow the [session sweep](references/session-sweep-mode.md) with the [feedback extractor](scripts/extract-session-feedback.py).
 
-Then drop items an earlier run already decided, per [`references/learn-ledger.md`](references/learn-ledger.md).
+### Skip previously decided items
+
+The [local ledger](scripts/learn-ledger.py) tracks earlier decisions. Both commands read a JSON array on stdin with elements of the form `{"origin", "verbatim", ...}`.
+
+- `learn-ledger.py unseen` prints the items not yet in the ledger, in input order, and reports `learn-ledger: dropped N already-handled item(s)` on stderr.
+- `learn-ledger.py add --verdict <applied|rejected|covered|dropped>` appends the items. Running it again adds no duplicates.
+
+The script computes a SHA-256 key from `origin` and `verbatim` after normalizing whitespace in the quote. Changing a marker's or comment's wording makes it eligible for review again.
+
+The ledger defaults to `~/.claude/state/learn-ledger.jsonl`. Set the environment variable `LEARN_LEDGER` to choose another path.
+
+- Keep the ledger local and unversioned because it contains work-repo PR URLs and this repo is public.
+
+#### Origin per mode
+
+Keep line numbers in the item's `Source` field. Omit them from the origin so moving lines leaves the key unchanged.
+
+| Mode | Origin |
+|---|---|
+| Session-sweep | `<session-id>#<turn timestamp>` - the transcript file name without `.jsonl`, plus the `#### turn @ <ts>` value from the extractor |
+
+- In session-sweep mode the extractor gives you the session file path and each turn's timestamp. It provides no message UUID.
+  - Both values stay the same across runs because compaction only appends to the transcript.
+
+#### Filter at the end of step 1
+
+Pipe every item through `unseen` using its origin and Verbatim text as the key. Keep only the items it returns.
+
+Report the dropped count. When nothing is left, SKILL.md's zero-items rule stops the run.
+
+- A repeat run on the same session must skip lessons the user already decided.
+
+#### Record at each final verdict
+
+Run `add` the moment an item gets its final verdict. Never wait to record all verdicts at the end.
+
+- `applied`: the user approved the item and the edit landed.
+- `rejected`: the user declined it.
+- `covered`: filed as Already Covered.
+- `dropped`: dropped in step 2 or 4 as a one-off, or as repo-specific in a unix-utils sweep.
+
+Record every feedback item in the cluster, including those the title omits.
+
+- If the session stops early, the next run can pick up every undecided item.
+
+Never record items awaiting approval or deferred by the user.
+
+#### Script failure
+
+On a nonzero exit, report the error. If filtering failed, continue with unfiltered items. If recording failed, skip that call.
+
+- Treating everything as seen would silently discard feedback.
 
 Use the same format for feedback you found yourself and feedback that subagents found. Steps 2 through 7 process them together.
 
@@ -155,7 +206,7 @@ Use this list as input for steps 2 through 7. If subagents handled the read stag
    - Which findings you left out of the edits during a unix-utils sweep and which repo each came from
 
 7. **Apply changes only with approval.** Wait for user confirmation before modifying any file.
-   - Record each item's verdict the moment it is final, per [`references/learn-ledger.md`](references/learn-ledger.md).
+   - Record each item's verdict the moment it is final, using the [ledger rules](#record-at-each-final-verdict).
 
 ## Step 8: Post-edit audit reminder (main context)
 
@@ -217,3 +268,7 @@ Number these alongside the additions above so they share the same approve-by-num
 - Explain what to do and why it applies across languages.
 - Keep each guideline to one or two sentences.
 - Put principles in AGENTS.md and examples and domain knowledge in skills.
+
+## Ledger maintenance
+
+For older records without a landing date, see the [date backfill](scripts/backfill-landed-at.py). For input selection, see [learning sources](scripts/learning_sources.py). For maintenance, see the [helpers](scripts/), [type checking settings](scripts/pyrightconfig.json) and [tests](scripts/tests/).

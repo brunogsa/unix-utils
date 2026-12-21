@@ -50,7 +50,7 @@ Invocations through skills such as `/pr-review` or `/implement`'s batch-end step
 - When that read shows the PR merged or closed, push nothing and write no description.
   - Pushing to a merged PR's branch never brings those fixes into the base branch. Reporting only "pending" hides that loss.
 
-  - §7 opens with the merged-or-closed warning in `final-report.md` and offers a follow-up PR from the base branch, never creating it.
+  - §7 opens with the merged-or-closed warning in [the final report](../SKILL.md#7-close-with-a-report) and offers a follow-up PR from the base branch, never creating it.
 
   - Distinguish this from "no PR exists" because the PR shipped or was dropped without the fixes.
 

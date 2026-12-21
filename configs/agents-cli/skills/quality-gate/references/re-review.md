@@ -1,26 +1,6 @@
-# Re-review: review only what changed since the stamp
+# Re-review a stamped change
 
-In §3, record `<REVIEWED>` and [collect intent](intent-sources.md) first.
-
-## 1. Find the stamp and classify it
-
-The stamp is a `Reviewed commit: <sha>` line.
-
-- **Your own branch with an open PR.** Run `python3 scripts/pr-review-stamp.py read <body-file>` on the PR description. It reads the hidden completion marker, with the legacy section as fallback.
-  Fall back to the newest complete verdict for the branch in CWD if there is no stamp or open PR.
-
-- **A colleague's PR.** [PR review's checkpoint discovery](../../pr-review/SKILL.md) restores a complete verdict from a previous run for the same repository and PR.
-
-  If the remote review includes a completion marker, it can supply a signed stamp identifying the reviewer. If no complete verdict matches the remote stamp, follow the missing-verdict rule below.
-  Suppress duplicate comments for posted findings.
-
-A complete verdict has the stamp and `## Unreviewed commits`. To exclude interrupted runs, check the end of the file, then write that section last in one editor operation.
-
-Use a complete `Review scope: intent only` verdict for the range and intent fingerprint.
-Read the latest earlier complete code verdict for code findings and receipts.
-PR review restores both files when available.
-
-Without a stamp, run the full review in §3 through §6.2.
+Use this after [checking for a stamp](../SKILL.md#determine-review-scope).
 
 When you find a stamp, use the table to decide what to review.
 

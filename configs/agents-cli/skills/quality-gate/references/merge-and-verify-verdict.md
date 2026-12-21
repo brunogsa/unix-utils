@@ -31,7 +31,41 @@ Only the stamp, tooling problems and failed runs precede `## Findings`. Omit `le
 Then write `<RUN_DIR>/assembled.md`'s content to `<merged path>` with the Write tool.
 - `check-shell-file-writes.py` blocks Bash writes in the repository worktree, including CWD. It allows the Write tool.
 
-Write `<RUN_DIR>/stamp.md` first, following "Write the stamp file" in [`reviewed-commit-and-stamp.md`](reviewed-commit-and-stamp.md). If writing the assembled verdict fails, follow "A failed verdict write" there.
+Use the [reviewed commit](../SKILL.md#record-the-reviewed-commit) recorded in §3.
+
+### Write the stamp file
+
+Write `<RUN_DIR>/stamp.md` first, starting with `Reviewed commit: <REVIEWED>` followed by a blank line.
+- The line sits above every finding, so each finding in the file was reviewed at that commit.
+
+- Readers looking at a later head need to know which commit the finding concerns.
+
+Below that line, add `Tier: <tier>` and `Runs: <N>` per [Risk tier](../SKILL.md#risk-tier). Read the commit only from `Reviewed commit:` and ignore other lines.
+
+Use the PR description stamp recorded in [review scope](../SKILL.md#determine-review-scope).
+
+For each commit `git log --format='%h %s' <description stamp>..<REVIEWED>` prints, add `Unreviewed before this run: <short SHA> <subject>` to `stamp.md`.
+- A full review checks those commits again. An incremental review includes them in the new diff. They may include fix commits from a run that crashed.
+
+- List nothing for a missing stamp. If the stamp is not an ancestor of `<REVIEWED>`, follow `re-review.md`. Never silently overwrite it.
+
+When the PR title and description are available, add `Intent: <digest>` to `stamp.md`. Compute `shasum -a 256` over the title and the description's `## Context` section.
+
+If the fetch failed, carry forward the prior complete verdict's `Intent:` line when present.
+- The next run compares the digest to see whether the goal changed since this stamp.
+
+Add `Intent context: <digest>` for an Important intent context finding. Compute the digest as described in [Re-review](re-review.md#2-nothing-to-review). Omit it when intent is available and sufficient.
+
+Save the digest in the local verdict so the next run can deduplicate the finding.
+
+Write `Review scope: intent only` when the run writes a verdict after skipping code legs on the same head or a diff containing only base merges.
+
+The next run uses this verdict's stamp for the range and retains the latest earlier code verdict for finding history and pending posts.
+
+### A failed verdict write
+
+When that write fails, exit non-zero and print `<RUN_DIR>/merged-findings.md` to stdout.
+- Returning the findings and a failure status preserves the review even when the current directory rejects the file.
 
 ## Verify the merged file
 

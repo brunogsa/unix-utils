@@ -12,7 +12,7 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
 
    If the comparison is empty, carry forward any new intent finding.
 
-2. Resolve the risk tier once. Agree on the proof and metrics inputs before scheduling work. Apply the [headroom rules](leg-dispatch-details.md#machine-headroom-before-each-leg).
+2. Resolve the risk tier once. Agree on the proof and metrics inputs before scheduling work. Apply the [headroom rules](#machine-headroom-before-each-leg).
 
    Require a successful `risk-tier-file.py check` for the exact reviewed SHA, concern and evidence basis before confirming the assessment.
 
@@ -53,8 +53,55 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
 5. Use [scout-review](../../scout-review/SKILL.md) to snapshot pending Scouts once before dispatch. Pass the active vendor and session ID. Use its export outcomes to decide whether the worker starts.
 
 Prepare the comment-format result once using the [leg contract](../../prepare-review-context/SKILL.md). Give each worker its prepared inputs, including any concern text.
-For PRs, also give correctness-review the [plan and PR rules](intent-sources.md#4-plan-and-pr-rules-for-correctness-review). Record exact paths and run numbers before dispatch.
+
+For PRs, also give correctness-review the [plan and PR rules](../SKILL.md#4-plan-and-pr-rules-for-correctness-review). Record exact paths and run numbers before dispatch.
 If evidence is missing, the worker records the gap and checks what the supplied artifacts establish.
+
+## Machine headroom before each leg
+
+Before starting each leg, retry or checker run, run `~/unix-utils/configs/agents-cli/scripts/check-machine-headroom.py --wait && <start the leg>`.
+
+- Wait for exit 0 (GO) before starting. `--wait` pauses longer after each failed check. Allow up to 3 consecutive calls over 30 minutes. Start only on GO.
+  - One foreground Bash call is killed at 10 minutes, so a single `--wait` (default 540 seconds) cannot cover the 30 minutes.
+
+  - If the third `--wait` call still gives no GO, count the blocked leg or run as one failed run for §4.
+
+  - A subagent that waited includes the script's stderr retry lines in its report. The main agent shows them to the user, who cannot see the subagent's Bash output.
+
+  - Starting a leg on a saturated machine stalls both the run and the developer's work.
+
+- A GO covers every leg spawned in the same turn.
+
+- Tell every leg to run each heavy command (test runner, type checker, linter, build) under the same `<RUN_DIR>/heavy.lock`.
+  - Hold the lock for one command only. Use one Bash call per heavy command. This form works on BSD and GNU.
+
+    ```sh
+    until mkdir <RUN_DIR>/heavy.lock 2>/dev/null; do sleep 15; done
+    trap 'rm -rf <RUN_DIR>/heavy.lock' EXIT
+    printf '%s %s ' '<leg label>' $$ > <RUN_DIR>/heavy.lock/owner; date -u +%Y-%m-%dT%H:%M:%SZ >> <RUN_DIR>/heavy.lock/owner
+    <cmd> > <out> 2>&1
+    ```
+
+  - A headroom check measures one moment. The lock prevents overlap between heavy commands, and `trap` releases it even on failure.
+
+- Tell every leg to wait for locks it did not create. Never remove another leg's lock based on age.
+  - Only the main agent may clear a lock, and only after `kill -0 <pid>` fails for the PID in its `owner` file.
+
+  - On 2026-11-26 a leg removed a 13-minute-old lock that Jest still held. The overlapping runs forced a machine reset.
+
+- Tell every leg to report a stall in its return after waiting 30 minutes. Never take over the lock.
+  - The main agent can check the owner's PID. Taking over the lock risks running two heavy commands at once.
+
+## What to tell each leg about writes
+
+The `check-reviewer-writes.py` hook enforces report-only mode. See [follow-up review](../../review-fix-diff/SKILL.md) for the rules.
+
+Tell each leg it can write under `/tmp` as well as to `verdict_*`. Otherwise it may skip saving the `$work_dir` state it needs after compaction.
+
+## Shell portability
+
+Use only commands and flags available on both BSD (macOS) and GNU (Linux).
+- The run must finish and write its verdict on both systems. GNU-only flags such as `date -d` or `readlink -f` fail on macOS.
 
 ## Dispatch the reviews
 

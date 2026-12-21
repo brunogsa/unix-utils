@@ -17,7 +17,7 @@ Handle `retry`, `stuck` and `halt-budget` here for failed or blocked attempts. T
 | `next-chunk` | a `pass` attempt on a task still `in_progress` - more of its chunks remain | §4 - dispatch that task's next chunk |
 | `next-task` | a `pass` attempt, with another non-terminal task still pending | §3.4 - activate that task |
 | `wait` | a `pass` attempt, no pending task eligible yet, another task still `in_progress` | §5.4 - dispatch nothing until its report lands |
-| `gates` | a `pass` attempt, every task now `done`, none `blocked` | [`batch-end-review.md`](batch-end-review.md)'s §8.1 |
+| `gates` | a `pass` attempt, every task now `done`, none `blocked` | [the implementation workflow](../SKILL.md), §8.1 |
 | `halted` | a `pass` attempt, either every task terminal with at least one `blocked`, or pending tasks remain with none `depends_on`-eligible | §5.5 below |
 | `halt-budget` | non-pass dispatches (`attempts` not `pass`, + `gate_dispatches`) hit the batch cap, checked before anything else | §5.5 below |
 
@@ -77,9 +77,9 @@ Use this halt procedure for all of the following cases.
 
 - A `halted` or `halt-budget` verdict (§5.2 above, or §5.4).
 - §5.3 finds no runnable task and at least one terminal task lacks `[Done]`.
-- [`batch-end-review.md`](batch-end-review.md)'s §8.3 repo-green gate exhausting its fix attempts with a batch-caused failure still red.
-- [`batch-end-review.md`](batch-end-review.md)'s §8.1 push failing - no remote, a rejected non-fast-forward, missing credentials.
-- [`batch-end-review.md`](batch-end-review.md)'s §8.4 PR dispatch failing when a PR was requested.
+- [the implementation workflow](../SKILL.md), §8.3 repo-green gate exhausting its fix attempts with a batch-caused failure still red.
+- [the implementation workflow](../SKILL.md), §8.1 push failing - no remote, a rejected non-fast-forward, missing credentials.
+- [the implementation workflow](../SKILL.md), §8.4 PR dispatch failing when a PR was requested.
 
 Follow the same steps in every case.
 

@@ -1,29 +1,6 @@
 # Watch CI after the last push
 
-Read at §1.2 when stating the watch defaults, at §8.4 step 6 once the package has printed, and at §2.3 when a leftover state file has phase `watching`.
-
-## The two questions and their flags
-
-State both defaults in §1.2 without asking. Explicit developer choices and flags override them.
-
-- **Watch CI after pushing** by default. `--no-watch` disables it and `--watch` enables it.
-- **Watch auto-solve** addresses review threads during the watch by default. `--no-watch-auto-solve` disables it and `--watch-auto-solve` enables it.
-  - Auto-solve is independent of quality-gate auto-fix. Disabling auto-fix alone still allows auto-solve.
-  - Read this setting only when watching.
-
-- With `--auto` and no watch flags, watch with auto-solve by default and ask nothing.
-
-## When no watch starts
-
-- The developer disabled watching.
-  - The run finishes with no watch and no CI outcome block, and writes phase `presented` at §8.4 step 7.
-
-- `get-push-route.py` prints `by-hand`. This route runs no remote CI.
-
-- A unit with `pr.wanted: false` adds no PR to the watched set, even when its branch push starts CI.
-  - There is no PR to watch or report.
-
-  - A run where no unit has a PR to watch starts no watch.
+Read this when §1.2 enables a watch for eligible PRs or when §2.3 finds a state file in phase `watching`.
 
 ## What the watch covers and when it starts
 
@@ -39,7 +16,7 @@ State both defaults in §1.2 without asking. Explicit developer choices and flag
 
 ## Running it
 
-- Run `watch-pr` nested, on the watched set, with the auto-solve answer above.
+- Run `watch-pr` nested, on the watched set, with the auto-solve setting from §1.2.
   - `watch-pr`'s own first message says that closing the session ends the watch.
 
 - Set the last unit's `phase` to `watching` before the first poll.
