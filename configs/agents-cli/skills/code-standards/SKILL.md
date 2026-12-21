@@ -119,8 +119,13 @@ Use [design-checks](../design-checks/SKILL.md) before choosing a design, even wh
 
 AI!: I feel the bullet below born from "AI gaming things". But I think the point below should be more about what a "good optional dependency is", so AI can still gaming it, but knowing it's an anti-pattern. Confirm with me after web search what a good optional dependency and parameter are, then update the bullet below.
 
-- [Instruction] Never make a dependency optional just so code that doesn't use it will still compile.
-  - [Why] Every use then needs a check for a missing dependency, even though the callers you protected never use it.
+- [Instruction] Make a parameter or dependency optional only when the operation has a defined, correct outcome without it. Handle omission once at entry.
+  - [Why] Making a required input optional just to keep callers compiling delays the error until the operation runs.
+  - [Example] If tracing is optional, supply a tracer that does nothing when the caller omits it.
+
+- [Instruction] Split operations that need different inputs so each requires exactly what it uses.
+  - [Why] If a payment client is optional for both preview and payment, callers can request a charge without a way to collect it.
+  - [Example] `previewCharge` needs the order. `charge` also requires a payment client.
 
 ### Performance and cost
 
