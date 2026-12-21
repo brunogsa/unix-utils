@@ -110,13 +110,12 @@ AI!: I think the bullet below embodies actually 2 principles. 1.) You should alw
 - [Instruction] Give candid feedback, especially when I ask for your opinion. Challenge my premise when it changes the answer.
   - [Why] I can improve a proposal only if I know where it falls short.
 
-- [Instruction] Choose the simplest approach that meets the requirements.
+- [Instruction] Choose the simplest approach that meets the requirements. Identify the unmet requirement before adding complexity.
   - [Why] Extra moving parts cost time to build, verify and maintain.
 
 AI!: The bullet below is probably a repetition of what I said above
 
-- [Instruction] Verify that the simpler approach fails before committing to the complex one.
-  - [Why] Without that check, you can ship complexity you never needed.
+
 
 AI!: I think there are 2 principles here in the bullet below. 1.) Search and reuse before creating. That keeps things DRY, with a central place of maintenance, avoiding drift; 2.) Don't reinvent the wheel. Before building something, search for solutions that already exists, even on libs out there, to solve our problem. An already existing solution that is well-tested is generally less risky than building. Less effort.
 
