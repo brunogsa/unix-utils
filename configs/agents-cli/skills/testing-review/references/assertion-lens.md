@@ -20,7 +20,7 @@ Flag a test if any of these conditions hold.
 
 - It contains zero assertions.
 
-- Its only assertions check that a mock was called, such as `toHaveBeenCalled` or `assert_called_once`.
+- Its only assertions check that a mock was called, such as `toHaveBeenCalled` or `assert_called_once`. For required logs, check the event and its required fields. A call count alone proves neither.
 
 - Its only assertions compare a literal to a literal, so the code under test cannot change the result.
 

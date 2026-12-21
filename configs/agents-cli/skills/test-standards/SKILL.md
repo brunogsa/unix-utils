@@ -270,8 +270,9 @@ AI!: I think we need to refactor bullet below. The main points here are, 1.) In 
 
 AI!: I think we need to revisit the bullet below. Having logs is an invalid part of the delivery, and today in the AI era, a default way of ensuring that is having a test for it. However, there are good practices. Testing the entire log string makes a britle test, that crashes when the log message change a little. Better is a test that ensure we "log when a user is created, with its ID" and similar.
 
-- [Instruction] Never assert that the code emitted a log.
-  - [Why] Callers observe the behavior directly. Testing the log too adds failures when only the wording changes.
+- [Instruction] For required business, operational and audit logs, check the trigger, event and safe fields. Skip debug noise. Match exact wording only if required.
+  - [Why] A logger call alone can hide a missing ID. Matching the whole message can break a test after a harmless edit.
+  - [Example] After a successful signup, check that the user creation event carries the new user’s ID.
 
 ### Durable regression coverage
 
