@@ -34,7 +34,7 @@ A narrower audit can claim files it skipped had no findings.
 
 [Instruction] **If the user specifies a scope, dispatch only shards whose identifiers (slugs) match the supplied skill names or paths. Accept multiple skills at once.**
 
-`gen-shard-manifest.py` cannot filter by name. Select shards when dispatching.
+The [manifest generator](scripts/gen-shard-manifest.py) cannot filter by name. Select shards when dispatching.
 
 [Instruction] **Run at most 4 shard-orchestrators at once. Dispatch a replacement as soon as each digest arrives.**
 
@@ -52,10 +52,16 @@ Four orchestrators and 12 children fill all 16 slots under `CLAUDE_CODE_MAX_CONC
 
 1. Run `gen-shard-manifest.py [path]` to list one `[SHARD] <slug>` block per skill directory and a separate `claude-md` shard. Apply the scope rules at dispatch.
 
+   - Run the [resource check](scripts/check-resource-links.py) once per round for the selected skills. Use `python3 scripts/check-resource-links.py <skills-root> [skill-name ...]` from this skill’s directory.
+
+   - Pass the manifest’s skills directory and all selected skill slugs, even in full audits. Exclude `claude-md`. Skip the check only for a `claude-md`-only audit.
+
+   - On exit 1, cite each finding as blocking #6a. On exit 2 or missing output, mark the audit incomplete and withhold automatic edits.
+
 2. Start one `consistency-shard-orchestrator` per selected shard, up to 4 at once. Pass its file list. For this skill’s shard, include the checks below for its children.
    - Reserve `<scratchpad>/consistency_{runid}_{shard-slug}.md` and give the orchestrator its absolute path for the report.
 
-   - Save the manifest to `<scratchpad>/consistency_{runid}_manifest.txt` and pass its path for `scripts/check-read-receipt.py`.
+   - Save the manifest to `<scratchpad>/consistency_{runid}_manifest.txt` and pass its path for the [read receipt check](scripts/check-read-receipt.py).
 
 3. Collect each shard's digest with STATUS, BLOCKING count and lines, ADVISORY count and GOVERNS. Follow the agent's Report format.
 
@@ -67,7 +73,9 @@ Four orchestrators and 12 children fill all 16 slots under `CLAUDE_CODE_MAX_CONC
 
 **Merge and report.**
 
-6. Add BLOCKING counts from OK digests and print `[BLOCKING] count=N`. In report-only mode, rerun after the user applies blocking fixes. Stop after five rounds.
+6. Merge resource findings with OK digests. Count each broken link once per source and target. Include every unreachable path. Print `[BLOCKING] count=N`.
+
+   - In report-only mode, rerun after the user applies blocking fixes. Stop after five rounds.
 
 7. Rank ADVISORY findings from all shards and pairs by confidence, then heuristic priority. Keep the top 5 across the run.
 8. Check for shards or pairs where all children failed, the digest has the wrong format, the read receipt remains INCOMPLETE or every BLOCKING citation failed verification.
@@ -93,7 +101,9 @@ Cite each conflicting rule’s `[Instruction]` line. Avoid `[Why]` and `[Example
 
 [Instruction] **CRITICAL: Cite the verification script and its result for every BLOCKING finding (#1, #6a).**
 
-For #1 cite `verify-quote.py <file>` with exit 0 for both quotes. For #6a cite a `check-refs.py` output line.
+For #1 cite the [quote checker](scripts/verify-quote.py) with exit 0 for both quotes. For #6a cite the [link checker](scripts/check-refs.py) or resource check output.
+
+The [flowchart check](scripts/check-flowchart-links.py) verifies reciprocal links for human readers. The [tests](scripts/tests/) cover the audit tools.
 
 ## What this skill does NOT flag
 
@@ -115,7 +125,7 @@ In a medical-chatbot study, "non-essential gaps" accounted for about 77% of LLM 
 - **MEDIUM** means scenarios overlap and the interpretation is debatable. Report it as **REVIEW**.
 - **LOW** means a style preference without a specific defect. **Drop it silently.**
 
-See [references/research.md](references/research.md) for the research citations.
+See [research citations](references/research.md) for background. The [comparison of voting and merging](assets/vote-vs-union-eval.md) and [supporting data](assets/vote-vs-union-eval-data.md) explain the merge choice.
 
 ## Heuristics (priority order)
 
@@ -192,7 +202,9 @@ For HIGH confidence, cite the rules that defer to it.
 
 References across files ("see `<skill>`/`<section>`") can break after moves or renames. Some create unnecessary dependencies.
 
-**6a. Broken refs, BLOCKING.** Run `check-refs.py <file>...` over the shard's files. Report each `<file>:<line> -> <target>` line as a BLOCKING finding and cite that line.
+**6a. Broken links and unreachable resources, BLOCKING.** Main checks reachability from each `SKILL.md` through local links. Follow [skill-standards](../skill-standards/SKILL.md) when fixing an omission. Keep mandatory guidance inline.
+
+Children run `check-refs.py <file>...` over the shard's files. Report each `<file>:<line> -> <target>` line as a BLOCKING finding and cite that line.
 
 **6b. Unnecessary coupling (ADVISORY, judgment).** Look for dependencies the skill could remove without changing its behavior.
 

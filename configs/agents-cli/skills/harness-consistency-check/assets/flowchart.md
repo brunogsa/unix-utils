@@ -68,7 +68,7 @@ flowchart TD
   n2["2. Step 1 · Generate and save the complete shard manifest"]:::hook
   n3{"3. Did the user specify a scope?"}
   n3a["3a. Select shards matching the named skills or paths"]
-  n4["4. Mint a scratchpad report path for each selected shard"]:::state
+  n4["4. Check selected skills for unreachable files and reserve each shard’s report path"]:::state
   n5["5. Step 2 · Dispatch shard orchestrators · agent-pinned · ∥ up to four"]:::dispatch
   n6{"6. Child read receipt passes?"}:::gate
   n6a["6a. Retry child once with MISSING files"]:::dispatch
@@ -158,6 +158,7 @@ def audit_consistency(arguments):                                  # 1 ·
         shards = manifest                                          # 3 ·
         if scope:
             shards = match_shard_slugs(manifest, scope)              # 3a ·
+        resources = check_selected_skill_links(shards)             # 4 ·
         report_paths = mint_scratchpad_report_paths(shards)          # 4 ·
         in_flight = start_shard_orchestrators(                       # 5 · Step 2
             shards, report_paths, manifest.path,
@@ -172,10 +173,10 @@ def audit_consistency(arguments):                                  # 1 ·
         digests = shard_digests + pair_digests                       # 11 ·
         # 12 · Merge both waves.
 
-        blocking = sum_ok_blocking_counts_and_emit_trailer(digests)  # 13 · Step 6
-        failures = find_failed_digests(digests)                     # 14 ·
+        blocking = count_unique_blockers_and_emit_trailer(digests, resources)  # 13 · Step 6
+        failures = find_failed_digests(digests) + resources.errors                     # 14 ·
         advisory = rank_advisory(digests, limit=5)                   # 15 · Step 7
-        report = merge_report_without_key_lines(blocking, advisory) # 16 ·
+        report = merge_report_without_key_lines(blocking, advisory, resources.findings) # 16 ·
         if failures:
             report.mark_incomplete_with_missing_lines(failures)     # 14a · Step 8
         applied_blocking = False

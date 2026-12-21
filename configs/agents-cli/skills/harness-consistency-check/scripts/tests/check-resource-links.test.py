@@ -1,0 +1,250 @@
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+
+CHECKER = Path(__file__).resolve().parents[1] / "check-resource-links.py"
+
+
+def run_check(*args):
+    return subprocess.run(
+        [sys.executable, str(CHECKER), *args], capture_output=True, text=True, timeout=15, check=False
+    )
+
+
+def write(root, path, content=""):
+    destination = root / path
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(content)
+
+
+def test_reaches_resources_through_nested_links_and_a_cycle(tmp_path):
+    root = tmp_path / "example"
+    write(root, "SKILL.md", "[Guide](./references/guide.md#start)")
+    write(root, "references/guide.md", "# Start\n[More](more.md) ![Picture](../assets/a%20b.png)")
+    write(root, "references/more.md", "[Back](guide.md) [`run`](../scripts/run.py)")
+    write(root, "assets/a b.png")
+    write(root, "scripts/run.py")
+    result = run_check(tmp_path)
+    assert result.returncode == 0, result
+    assert "example" in result.stdout
+    assert not result.stderr
+
+
+def test_disconnected_cycle_and_dangling_link_report_each_path(tmp_path):
+    write(tmp_path, "a/SKILL.md", "[Missing](missing.md)")
+    write(tmp_path, "a/a.md", "[B](b.md)")
+    write(tmp_path, "a/b.md", "[A](a.md)")
+    result = run_check(tmp_path)
+    assert result.returncode == 1
+    assert "a: unreachable a.md" in result.stdout
+    assert "a: unreachable b.md" in result.stdout
+    assert "a: broken SKILL.md -> missing.md" in result.stdout
+
+
+def test_examples_and_other_skills_cannot_connect_a_resource(tmp_path):
+    write(tmp_path, "a/SKILL.md", """
+`[Inline](hidden.md)`
+```md
+[Example](hidden.md)
+```
+~~~
+[Example](hidden.md)
+~~~
+<!-- [Comment](hidden.md) -->
+[Remote](https://example.org/hidden.md)
+[Placeholder]({BLOB}/{SPEC_PATH})
+[Other](../b/SKILL.md)
+""")
+    write(tmp_path, "a/hidden.md")
+    write(tmp_path, "b/SKILL.md", "[Foreign](../a/hidden.md)")
+    result = run_check(tmp_path, "a")
+    assert result.returncode == 1
+    assert "a: unreachable hidden.md" in result.stdout
+    assert "b:" not in result.stdout
+    assert "broken" not in result.stdout
+
+
+def test_directory_links_group_only_support_files(tmp_path):
+    root = tmp_path / "example"
+    write(root, "SKILL.md", "[Code](scripts/) [History](usage-history/) [Guides](references/)")
+    write(root, "scripts/support/types.py", "class Data: pass")
+    write(root, "scripts/tests/test.py")
+    write(root, "usage-history/notes.md")
+    write(root, "scripts/run.py", "if __name__ == '__main__': main()")
+    write(root, "scripts/check.py", "#!/usr/bin/env python3")
+    write(root, "references/guide.md")
+    result = run_check(tmp_path)
+    assert result.returncode == 1
+    gaps = [line for line in result.stdout.splitlines() if "unreachable " in line]
+    assert gaps == [
+        "example: unreachable references/guide.md",
+        "example: unreachable scripts/check.py",
+        "example: unreachable scripts/run.py",
+    ]
+
+
+def test_a_grouped_helper_with_markdown_cannot_create_links(tmp_path):
+    write(tmp_path, "a/SKILL.md", "[Code](scripts/) [History](usage-history/)")
+    write(tmp_path, "a/scripts/a.py", "text = '[Asset](../hidden.md)'")
+    write(tmp_path, "a/usage-history/README.md", "[Asset](../hidden.md)")
+    write(tmp_path, "a/hidden.md")
+    result = run_check(tmp_path)
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == ["a: unreachable hidden.md", "a: 3/4 files reachable"]
+
+
+def test_scoped_audit_excludes_ignored_files_and_keeps_untracked_resources(tmp_path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    write(tmp_path, ".gitignore", "private/\n")
+    write(tmp_path, "a/SKILL.md")
+    for name in ["private/keys", "__pycache__/tmp.pyc", "LICENSE.txt", "LICENSE"]:
+        write(tmp_path, "a/" + name)
+    write(tmp_path, "synced/x/SKILL.md")
+    write(tmp_path, "synced/x/missing.md")
+    write(tmp_path, "b/SKILL.md")
+    write(tmp_path, "b/assets/new.txt")
+    assert run_check(tmp_path, "a").returncode == 0
+    result = run_check(tmp_path)
+    assert result.returncode == 1
+    assert "b: unreachable assets/new.txt" in result.stdout
+    assert "synced" not in result.stdout
+
+
+@pytest.mark.parametrize("name", ["missing", "../a", "synced"])
+def test_bad_scope_is_an_error(tmp_path, name):
+    write(tmp_path, "a/SKILL.md")
+    result = run_check(tmp_path, name)
+    assert result.returncode == 2
+    assert "ERROR: unknown skill" in result.stderr
+    assert not result.stdout
+
+
+def test_empty_audit_is_an_error(tmp_path):
+    for args in [(tmp_path,), (tmp_path / "missing",), ()]:
+        result = run_check(*args)
+        assert result.returncode == 2
+        assert "ERROR:" in result.stderr
+
+
+def test_help_explains_results():
+    result = run_check("--help")
+    assert result.returncode == 0
+    assert "skills-root" in result.stdout
+    assert "exit:" in result.stdout
+
+
+def test_yaml_examples_neither_create_links_nor_hide_body_links(tmp_path):
+    write(tmp_path, "a/SKILL.md", """---
+description: >-
+  [Sample](sample.md)
+  ```mermaid``` diagrams
+---
+[Real](real.md)
+""")
+    write(tmp_path, "a/sample.md")
+    write(tmp_path, "a/real.md")
+    result = run_check(tmp_path)
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == ["a: unreachable sample.md", "a: 2/3 files reachable"]
+
+
+def test_external_symlink_counts_as_a_leaf_without_following_its_links(tmp_path):
+    write(tmp_path, "a/SKILL.md", "[Linked](alias.md)")
+    write(tmp_path, "a/hidden.md")
+    write(tmp_path, "shared.md", "[Hidden](hidden.md) [Broken](missing.md)")
+    (tmp_path / "a/alias.md").symlink_to("../shared.md")
+    result = run_check(tmp_path)
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == ["a: unreachable hidden.md", "a: 2/3 files reachable"]
+
+
+def test_dangling_symlink_reports_a_broken_target(tmp_path):
+    write(tmp_path, "a/SKILL.md", "[Run](run.py)")
+    (tmp_path / "a/run.py").symlink_to("../missing.py")
+    result = run_check(tmp_path)
+    assert result.returncode == 1
+    assert "a: broken SKILL.md -> run.py" in result.stdout
+
+
+@pytest.mark.parametrize("mode", [0o644, 0o755])
+def test_script_symlink_needs_its_own_link_regardless_of_target_permissions(tmp_path, mode):
+    write(tmp_path, "a/SKILL.md", "[Helpers](scripts/)")
+    write(tmp_path, "run.py")
+    (tmp_path / "run.py").chmod(mode)
+    scripts = tmp_path / "a/scripts"
+    scripts.mkdir()
+    (scripts / "run.py").symlink_to("../../run.py")
+    result = run_check(tmp_path)
+    assert result.returncode == 1
+    assert "a: unreachable scripts/run.py" in result.stdout
+
+
+def test_regular_file_with_directory_slash_is_broken(tmp_path):
+    write(tmp_path, "a/SKILL.md", "[Guide](references/guide.md/)")
+    write(tmp_path, "a/references/guide.md")
+    result = run_check(tmp_path)
+    assert result.returncode == 1
+    assert "a: broken SKILL.md -> references/guide.md/" in result.stdout
+    assert "a: unreachable references/guide.md" in result.stdout
+
+
+def test_markdown_extension_can_route_readers_to_nested_assets(tmp_path):
+    write(tmp_path, "a/SKILL.md", "[Guide](guide.markdown)")
+    write(tmp_path, "a/guide.markdown", "[Example](example.json)")
+    write(tmp_path, "a/example.json")
+    result = run_check(tmp_path)
+    assert result.returncode == 0
+    assert "a: 3/3 files reachable" in result.stdout
+
+
+def test_grouped_test_symlinks_must_have_live_targets(tmp_path):
+    write(tmp_path, "a/SKILL.md", "[Tests](scripts/tests/)")
+    write(tmp_path, "shared.py")
+    tests = tmp_path / "a/scripts/tests"
+    tests.mkdir(parents=True)
+    (tests / "shared.py").symlink_to("../../../shared.py")
+    (tests / "missing.py").symlink_to("../../../missing.py")
+    result = run_check(tmp_path)
+    assert result.returncode == 1
+    assert "a: broken symlink scripts/tests/missing.py" in result.stdout
+    assert "shared.py" not in result.stdout
+
+
+def test_missing_skill_document_is_reported_even_beside_a_valid_skill(tmp_path):
+    write(tmp_path, "a/SKILL.md")
+    write(tmp_path, "b/references/guide.md")
+    write(tmp_path, "cache/__pycache__/module.pyc")
+    write(tmp_path, ".pytest_cache/info")
+    result = run_check(tmp_path)
+    assert result.returncode == 1
+    assert "b: missing SKILL.md" in result.stdout
+    assert "cache" not in result.stdout
+    assert run_check(tmp_path, "a").returncode == 0
+
+
+def test_angle_brackets_allow_a_link_to_a_filename_with_spaces(tmp_path):
+    write(tmp_path, "a/SKILL.md", "[Example](<sample file.md#heading>)")
+    write(tmp_path, "a/sample file.md", "# Heading")
+    result = run_check(tmp_path)
+    assert result.returncode == 0
+    assert "a: 2/2 files reachable" in result.stdout
+
+
+def test_indented_examples_cannot_mask_missing_links_but_list_prose_counts(tmp_path):
+    write(tmp_path, "a/SKILL.md", """
+    [Code](code.md)
+
+- Read this guide
+
+    [Guide](guide.md)
+
+      [Code in a list](code.md)
+""")
+    write(tmp_path, "a/guide.md")
+    write(tmp_path, "a/code.md")
+    result = run_check(tmp_path)
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == ["a: unreachable code.md", "a: 2/3 files reachable"]
