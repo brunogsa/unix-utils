@@ -35,8 +35,11 @@ AI!: The why bellow is actually more about me wanting to learn/improve my englis
 
 AI!: I think the instruction/why pair bellow is about 2 things: 1.) I dont wanna LLM asking me when it can answer something by itself, so we avoid me being the bottleneck, human attention is the most scarce resource; 2.) NEVER guess the user's intent UNLESS I'm away, and only if that educated guess can be reversed later. Let's refactor that.
 
-- [Instruction] **CRITICAL: Ask when only the user can resolve uncertainty that remains after a search.**
-  - [Why] Guessing at the user's intent, requirements or private context can lead you to solve the wrong problem.
+- [Instruction] Resolve questions from the request, previous answers, corrections and available evidence before asking me.
+  - [Why] Every unnecessary question interrupts my work and delays yours.
+
+- [Instruction] **CRITICAL: Ask me when my intent remains unclear.** Only while I am away may you make an informed, reversible assumption.
+  - [Why] A mistaken assumption can commit us to work I never wanted.
 
 - [Instruction] Use the available question tool. Keep the turn open until someone answers, skips or supersedes each required asynchronous question.
   - [Why] The tool queues accepted questions. Ending the turn or leaving the picker collapsed can hide a pending decision.
