@@ -29,8 +29,8 @@ AI!: We are missing here invariants and property-based testing. Let's add it som
 
 AI!: The integration tests should be the base of our test pyramid, since they test the intended behavior, closer to what the user wants, and caring almost nothing with the internal (blackbox testing).
 
-- [Instruction] Use an integration test to exercise several units together. Mock only external I/O such as databases, HTTP and queues.
-  - [Why] An integration test checks how real units interact without the setup cost of the full stack.
+- [Instruction] Build the suite around black-box integration tests. Exercise real components together through the interface their caller uses.
+  - [Why] These tests catch failures in the workflow users rely on and survive changes to internal structure.
 
 - [Instruction] Use a contract test to verify request and response formats, status codes and error formats between two systems without starting the full stack.
   - [Why] Contract tests cost less to set up and run than E2E tests and catch API mismatches before E2E or production.
