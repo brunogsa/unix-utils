@@ -241,11 +241,9 @@ AI!: Additional points for bullet below. In the current AI era, human code revie
 
 AI!: I think we need to refactor bullet below. The main points here are, 1.) In test files, we must prioritize the test beeing easy to verify by a human over DRY; 2.) Drift and DRY in test files are still important. Not sure if we can make this 100% concrete; 3.) We need to avoid premature optimization for DRY though
 
-- [Instruction] When the same setup appears 3+ times in a test file, move it into a helper or factory in that file.
-
-  - [Why] Repeated setup hides differences between tests and forces you to update every copy when a fixture changes.
-
-  - [Example] Pasting a 13-line order into 24 tests hides the fields that vary. With `buildSaeOrder({ externalId, schoolDocNumber })`, each test passes only the fields it changes.
+- [Instruction] Prefer a little repetition when it makes a test easier to verify. Extract stable setup into a local helper when copies risk drifting and the differences stay visible.
+  - [Why] A helper saves upkeep only if readers can still see what each test changes.
+  - [Example] When many tests repeat a long order, `buildSaeOrder({ externalId, schoolDocNumber })` shows which fields vary.
 
 - [Instruction] Move a test helper to a shared module only once a second test file needs it.
 
