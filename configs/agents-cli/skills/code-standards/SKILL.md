@@ -188,8 +188,8 @@ AI!: I feel that the bullet below embodies 2 principles. 1.) The name of a funct
 
 AI!: The bullet below is about Dependency Injection. We generally want to have tests that are e2e-like, mocking some external services, to ensure behavior and invariants. True e2e tests is basically impossible to maintain, so we never do those. If a external service is hard to mock, everything falls down. so this is critical.
 
-- [Instruction] When an I/O dependency is hard to mock indirectly, pass it to the function as a parameter.
-  - [Why] Tests can pass a fake dependency. An imported singleton binds at load time.
+- [Instruction] **CRITICAL: When an external service is hard to replace in tests, pass its client to the function that performs the I/O.**
+  - [Why] An integration test can run the whole workflow with a fake client and check its rules without calling the service.
 
 AI!: I dont know, I feel that the instruction below could be a rule on a linter for js, ts, py and go. IF we can do a personal lint rule for me on that, do it and remove the bullet below.
 
