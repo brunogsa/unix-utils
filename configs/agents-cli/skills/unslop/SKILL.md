@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: "All writers and subagents use this before final checks and delivery of human-facing drafts, including chat-only plans, docs, reports, reviews, tickets and PR text. Skip commit messages and routine chat."
+description: "Edit or rewrite prose for clarity. Use before delivering PR descriptions, review comments, reports, tickets, docs or plans, even in chat. All writers and subagents run this before final checks. Skip commits and routine chat."
 ---
 
 # Unslop
