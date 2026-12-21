@@ -5,9 +5,9 @@ description: "Apply a user correction, rejection or hand edit across related out
 
 # Improve from User
 
-For a correction during a task, infer the rule behind the edit and apply it to matching cases in this work and later responses. This saves the user from repeating the correction.
+When the user corrects your work, infer the rule behind the edit. Apply it to every matching case in this task and later responses so the user needn't repeat the correction.
 
-Stop there unless the user requested a learning review. A correction alone does not authorize a permanent change to their instructions.
+Stop there unless the user requested a learning review. A correction alone does not authorize permanent changes to the user's instructions.
 
 Review feedback in the current session's transcripts and identify lessons to add to AGENTS.md or skills.
 
@@ -15,7 +15,7 @@ Run steps 2 through 7 inline. Only the read stage of step 1 in session-sweep mod
 
 Treat input artifacts as **read-only**. Leave AI markers, PR comments and the questions they raise untouched.
 
-Those downstream actions belong to the `address-ai-comments` and `address-pr-comments` skills.
+`address-ai-comments` and `address-pr-comments` handle those actions.
 
 With user approval in step 7, edit AGENTS.md and skill files (SKILL.md, references/, scripts/, assets/) at the tracked paths behind their symlinks. See Scope.
 
@@ -37,9 +37,10 @@ Examples:
 ## Batch run
 
 Use `/improve-from-user last <n> weeks` for a time window or `/improve-from-user <PR>` for one PR.
-Group learnings by finding class, propose one rule per cluster and commit each accepted rule separately.
 
-Follow the "Batch run" steps in [`references/learn-ledger.md`](references/learn-ledger.md) in order for capture, listing, clustering, proposals and landings.
+Group lessons by finding class, propose one rule per group and commit each accepted rule separately.
+
+Follow the "Batch run" steps in [`references/learn-ledger.md`](references/learn-ledger.md) in order. Capture, list and group lessons, then propose rules and commit approved changes.
 
 Its "Batch run recovery" section links to [`references/batch-run-recovery.md`](references/batch-run-recovery.md) for crashes, deferred clusters and earlier landings.
 
@@ -49,6 +50,7 @@ Its "Batch run recovery" section links to [`references/batch-run-recovery.md`](r
 - **Skills** (`~/.claude/skills/*/SKILL.md`) contain detailed examples, domain knowledge and tool documentation.
 
 Before any write, `scripts/resolve-repo-targets.py` rejects an existing path at `~/.claude/CLAUDE.md` or `~/.claude/skills` unless it is a symlink.
+
 Verify the specific tracked target before writing.
 
 `/config` or `update-config` can replace a symlink with a regular file when renaming a temporary file. The resolver stops before editing that untracked copy.
@@ -65,11 +67,11 @@ These write rules apply to every run. Only session-sweep mode limits which `~/.c
 
 ## Execution
 
-If step 1 finds no session moments worth quoting, report zero items and stop before analysis.
+If step 1 finds no feedback worth quoting, report zero items and stop before analysis.
 
 ## Step 1: Extract User Feedback Items (main context)
 
-Run session-sweep mode (empty arg / `this session`): [`references/session-sweep-mode.md`](references/session-sweep-mode.md).
+For session-sweep mode with no argument or `this session`, follow [`references/session-sweep-mode.md`](references/session-sweep-mode.md).
 
 Then drop items an earlier run already decided, per [`references/learn-ledger.md`](references/learn-ledger.md).
 
@@ -108,21 +110,21 @@ Use this list as input for steps 2 through 7. If subagents handled the read stag
 
 3. **Generalize to language-agnostic principles.** Explain why each principle applies across languages. Omit language-specific syntax.
 
-4. **Determine target file** - For each candidate:
-   - High-level principle or workflow rule → AGENTS.md (appropriate section)
-   - Detailed code example or pattern → `skills/code-standards/SKILL.md`
-   - Test example or strategy → `skills/test-standards/SKILL.md`
-   - Review process improvement → `write-review-verdict`
-   - How a spec or plan is authored or reviewed, or a design principle about the system it specifies → see [`references/spec-plan-lesson-targets.md`](references/spec-plan-lesson-targets.md)
-   - Domain-specific knowledge → relevant domain skill
-   - New topic not covered by existing skills → propose a new skill
+4. **Choose a target file for each candidate.**
+   - Put high-level principles and workflow rules in the appropriate AGENTS.md section.
+   - Put detailed code examples and patterns in `skills/code-standards/SKILL.md`.
+   - Put test examples and strategies in `skills/test-standards/SKILL.md`.
+   - Put review process improvements in `write-review-verdict`.
+   - For spec or plan writing, review, or design principles about the specified system, follow [`references/spec-plan-lesson-targets.md`](references/spec-plan-lesson-targets.md).
+   - Put domain knowledge in the relevant domain skill.
+   - Propose a new skill if no existing skill covers the topic.
 
    If the target repo lacks `CLAUDE.md`, propose creating one at its root. Require the same per-item approval as for any edit.
 
-   In every mode, choose the [narrowest scope](../instruct-why-pairs/SKILL.md) that reaches the intended readers.
-   - Cross-cutting and always-needed → the global AGENTS.md.
-   - Domain knowledge or a how-to that holds across repos → a global skill.
-   - A repo-specific gotcha, convention, or how-to → the current repo's own `CLAUDE.md` or `.claude/skills/*`.
+   In every mode, choose the [narrowest scope](../instruct-why-pairs/SKILL.md) that reaches everyone who needs the rule.
+   - Use the global AGENTS.md for rules that apply across projects in every session.
+   - Use a global skill for domain knowledge or procedures shared across repositories.
+   - Use the current repo's `CLAUDE.md` or `.claude/skills/*` for its pitfalls, conventions and procedures.
 
    The global AGENTS.md loads in every session. A fact about one client repo would consume context in every other project.
 
@@ -130,21 +132,21 @@ Use this list as input for steps 2 through 7. If subagents handled the read stag
 
    A global edit made from another repo lands in `~/unix-utils`, outside CWD's `git status`, so name each edited unix-utils path in the closing report.
 
-5. **Check against existing content** - Read the target file(s) and verify:
+5. **Check existing content.** Read each target file and answer these questions.
    - Does this learning already exist?
    - Is there a related guideline that needs clarification?
    - Would this contradict any existing content?
    - **When it already exists, don't file it as "Already Covered" and drop it.**
    - A repeated correction shows that the existing wording failed to guide behavior.
    - Identify why the rule failed. Propose a **Strengthen** candidate with the same per-item approval as a new addition in step 7.
-     - Wording didn't cover this exact case → reword the `[Instruction]` (or the relevant sentence, in a skill without markers) to close that gap.
-     - No concrete illustration → add an `[Example]` showing the missed case.
-     - It's been missed more than once, or the cost of missing it is high → promote it to `CRITICAL`.
-     - Several near-misses point at the same root cause → fold them into one strengthened bullet rather than stacking near-duplicates.
+     - If the wording missed this case, revise the `[Instruction]` or the relevant sentence in a skill without markers.
+     - If the rule lacks a concrete illustration, add an `[Example]` showing the missed case.
+     - If the rule failed more than once or a failure is costly, promote it to `CRITICAL`.
+     - If several near-misses share a cause, combine them in one stronger bullet.
 
    - Use "Already Covered" without a proposed edit only for a passing mention or question. A correction of behavior that violated the rule requires a proposal.
 
-6. **Present findings** - Show the user:
+6. **Present findings.** Show the user the following details.
    - What learnings were identified
    - How they were generalized
    - Target file for each (AGENTS.md or which skill), and whether it is in the global or the repo set
@@ -152,7 +154,7 @@ Use this list as input for steps 2 through 7. If subagents handled the read stag
    - Each proposed addition or strengthening, with current and proposed wording side by side
    - Repo-specific findings dropped from a unix-utils sweep (not written), each labeled with its originating repo
 
-7. **Apply changes only with approval** - Wait for user confirmation before modifying any file.
+7. **Apply changes only with approval.** Wait for user confirmation before modifying any file.
    - Record each item's verdict the moment it is final, per [`references/learn-ledger.md`](references/learn-ledger.md).
 
 ## Step 8: Post-edit audit reminder (main context)

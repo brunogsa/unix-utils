@@ -20,7 +20,7 @@ Open `references/more-examples.md` when you need a worked example to understand 
 - [Instruction] Review code nested more than two levels deep. If it exceeds the measured limit below, extract inner units or use early returns.
   - [Why] Each nesting level adds conditions to remember. "I don't understand" can mean a bug went unnoticed.
 
-- [Instruction] Write code within the limits `metrics-review` measures, reading each from its constant in [`quality_metrics/`](../../scripts/quality_metrics/), never from a copied number.
+- [Instruction] Follow the limits `metrics-review` measures. Read each limit from its constant in [`quality_metrics/`](../../scripts/quality_metrics/). Never use a copied number.
   - [Why] A copied limit can go stale and cause avoidable rework when the check fails.
   - [Example] `grep -n '^[A-Z_]*LIMIT' ~/unix-utils/configs/agents-cli/scripts/quality_metrics/*.py` prints each limit beside its module.
 
@@ -54,7 +54,7 @@ Open `references/more-examples.md` when you need a worked example to understand 
   - [Why] A confusing API invites mistakes at each call site. Wrapping `Date.now()` just adds a lookup.
   - [Example] Bad: `const getKitBimestre = (kit) => kit.bimestre;`, or a body that is one call to what it wraps. Good: `kit.bimestre` at the call site, and call the callee directly.
 
-- [Instruction] When unifying duplicated code, normalize outputs only when callers' existing contracts permit it - never add a parameter whose only job is to preserve a caller's existing wording or formatting.
+- [Instruction] When merging duplicate code, normalize outputs only if existing caller contracts allow it. Never add a parameter solely to preserve one caller's wording or formatting.
   - [Why] Every caller inherits a branch for a formatting difference no caller needs.
   - [Example] Bad: `formatRateioViolation(sum, { prefix })`, whose body branches `const kit = options.prefix ? 'KIT' : 'Kit'`. Good: `formatRateioViolation(sum)`, one message for both callers.
 
@@ -66,7 +66,7 @@ Open `references/more-examples.md` when you need a worked example to understand 
   - [Why] A refactor can preserve the contract but make a name based on implementation details misleading.
 
 - [Instruction] Name the operation precisely. Avoid vague or overloaded verbs such as `resolve`, `handle`, `process` and `manage`.
-  - [Why] A vague verb could mean any of several operations, forcing the reader to open the body to learn which one happens.
+  - [Why] If a verb names several operations, readers must open the function to find out which one it performs.
 
 - [Instruction] Rename when a name implies the wrong concept, even when it computes the right value.
   - [Why] A reader can misuse a correct value if the name suggests a different meaning.
@@ -114,17 +114,17 @@ Open `references/more-examples.md` when you need a worked example to understand 
 
 - [Instruction] Report failures as typed errors in low-level clients. Leave business decisions about those errors to the caller.
   - [Why] A policy in the protocol client would force the same business response on callers with different needs.
-  - [Example] Bad: a contract-lookup use case throwing a terminal "no contract for this ERP" error. Good: it returns `[]`, and the sync caller decides that empty means an error callback.
+  - [Example] Instead of throwing "no contract for this ERP", return `[]` and let the sync caller choose an error callback.
   - [Example] One queue contract has the consumer send an error callback and acknowledge a business rejection. The consumer retries a dependency outage.
 
 - [Instruction] Never import a feature-specific module from shared code. Move symbols both need into a shared location.
   - [Why] Importing a feature from shared code ties every consumer to that feature's lifetime.
   - [Example] Bad: a shared use case importing `ERP_TIMEOUT_ERROR` from the listing module's `errors/`. Good: generic codes live in a shared `errors/`, imported by both.
 
-- [Instruction] Builder/factory functions should only assemble data from explicit parameters. Business decisions (conditionals, calculations, transformations) belong at the use-case/caller level.
+- [Instruction] Builders and factories should only assemble data from explicit parameters. Keep business decisions, including conditionals, calculations and transformations, in the use case or caller.
   - [Why] Callers can see the rules they apply and reuse the same builder with different rules.
 
-- [Instruction] Design one pipeline for all N spec cases. Redesign it for a new requirement instead of adding a branch for each case.
+- [Instruction] Design one pipeline for all cases in the spec. When requirements change, redesign the pipeline instead of adding a branch for each case.
   - [Why] Tying each branch to a spec case forces code changes when cases change and risks inconsistent behavior.
 
 - [Instruction] When working around another system's broken guarantee, state in code that your data covers only records you handled and cannot serve as the source of truth.
@@ -163,7 +163,7 @@ Open `references/more-examples.md` when you need a worked example to understand 
 
 ## Functions, purity & side effects
 
-- [Instruction] Don't mark a function `async` (or return a `Promise`) unless it performs genuine asynchronous work.
+- [Instruction] Don't mark a function `async` or return a `Promise` unless the function performs asynchronous work.
   - [Why] Wrapping already-resolved or purely synchronous logic in `async` forces every caller to `await` for nothing.
 
 - [Example] `buildLines(payload)` became `async buildLines(payload): Promise<Line[]>` only to call an `async` mapper with nothing to await, and the async spread to every caller.
@@ -190,7 +190,7 @@ Open `references/more-examples.md` when you need a worked example to understand 
 
 ## Error handling & resilience
 
-[Design checks](../brainstorm-how/SKILL.md) cover scope, failure modes and recovery, including changes that need no interview.
+[Design checks](../brainstorm-how/SKILL.md) cover scope, failure modes and recovery even when the change requires no interview.
 
 - [Instruction] Always validate data at trust boundaries, including user input, external APIs, queue payloads and runtime-derived enum values. Trust internal data.
   - [Why] Checking at entry catches invalid data before use. Rechecking trusted data repeats that work.
@@ -232,7 +232,7 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 ## Data handling
 
 - [Instruction] **Normalize data at entry. Convert string dates and numeric strings to their proper types immediately after validation.**
-  - [Why] Defer normalization and you scatter `parseInt`/`new Date` across the codebase.
+  - [Why] Delaying normalization forces callers to repeat `parseInt` or `new Date` wherever they need the value.
   - [Example] A daily completions report uses completion time. A job starting before midnight and completing at midnight belongs to the new day when its start cutoff is inclusive.
 
 - [Instruction] Keep the original value alongside any string the codebase builds from it. Never parse that string to recover the value.
@@ -257,11 +257,11 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 
 ## Scripts
 
-[Shell arguments](references/script-authoring.md#shell-arguments) covers interpreter detection and passing paths with spaces.
+See [Shell arguments](references/script-authoring.md#shell-arguments) for how to identify the running shell and pass paths that contain spaces.
 
 Open `references/script-authoring.md` before creating, converting, renaming or adding tests for a standalone script. It covers language defaults, `.sh` conversion criteria, naming and test layout.
 
-For harness script ownership and placement, see [skill-standards](../skill-standards/SKILL.md). Tests follow the owning script, including `scripts/tests/` inside a skill.
+See [skill-standards](../skill-standards/SKILL.md) for ownership and placement of scripts in the agent tools. Keep tests with the script, including `scripts/tests/` inside a skill.
 
 ### Scripts: human-friendly
 

@@ -38,7 +38,7 @@ These rules apply to every Git commit. Each instruction includes its rationale. 
 
   - [Example] A migration that moves code, updates references and deletes the original belongs in one refactor commit.
 
-- [Instruction] Land an over-limit metric fix as its own structure-only commit, before the behavior change.
+- [Instruction] If a metric exceeds its limit, fix it in a separate structure-only commit before changing behavior.
   - [Why] Reviewers can check structure separately, and the behavior change starts with code under the limit.
 
   - [Example] `buildReport` at CRAP 42 against a limit of 16: split it in its own structure-only commit first, then commit the behavior change on top.
@@ -56,7 +56,7 @@ git-hunk show <id>             # inspect a hunk before staging
 
 ## Message format
 
-- [Instruction] Explain why the change matters and why any directive in the commit body applies. Skip details the diff already records.
+- [Instruction] In the commit body, explain why the change matters and why each directive applies. Skip details the diff already records.
   - [Why] Later readers can rarely infer the spec or business reason from code alone.
 
 - [Instruction] Write an imperative Conventional Commits subject (`type(scope): subject`) of at most 64 characters.
@@ -69,8 +69,7 @@ git commit -q -m "fix(sync): skip schools without a CNPJ" -m "A school with no C
 A second paragraph goes inside the same quotes." -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 ```
 
-See [commit message arguments](references/guarded-git-forms.md#commit-message-arguments)
-when the message contains shell metacharacters or you are considering a message file.
+See [commit message arguments](references/guarded-git-forms.md#commit-message-arguments) when the message contains shell metacharacters or you are considering a message file.
 
 ## How to commit
 
@@ -81,7 +80,7 @@ when the message contains shell metacharacters or you are considering a message 
 - [Instruction] Before any operation that reads and then acts on the index, confirm you own its current state or abort.
   - [Why] Sessions share the index, so another session can change it between the read and the action.
 
-- [Instruction] As soon as checks pass, commit without asking in one uninterrupted stage-and-commit chain, including any `git-hunk stage <id>` steps.
+- [Instruction] As soon as checks pass, commit without asking. Run all staging steps, including `git-hunk stage <id>`, and the commit in one uninterrupted chain.
   - [Why] Another session could commit your staged files between calls.
 
 - [Example]
@@ -102,7 +101,7 @@ git diff --cached --quiet && git-hunk stage a1b2c3 && git commit -q -m "fix(sync
 git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 4-11 && git-hunk stage d4e5f6 -l 2,5 && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 ```
 
-- [Instruction] When the chain stops on files you did not stage that are still staged 4 seconds later, run `git restore --staged <those paths>`, then run the chain again.
+- [Instruction] If files you didn't stage stop the chain, wait 4 seconds. Run `git restore --staged <those paths>` for any still staged, then retry the chain.
   - [Why] Waiting can deadlock. Unstaging preserves the owner's edits for restaging.
 
 - [Example] Wait with a standalone background `sleep 4` when Claude Code blocks foreground sleep. Then run `git diff --cached --name-only` in its own call.
@@ -114,4 +113,5 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
 The guard applies to explicit `git` and `git-hunk` invocations. Run each allowed standalone command separately.
 
 Open [`references/guarded-git-forms.md`](references/guarded-git-forms.md) before the first guarded command other than `commit` in a task and whenever the guard blocks a command.
+
 It lists the allowed forms and alternatives for blocked commands.

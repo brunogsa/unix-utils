@@ -8,14 +8,17 @@ At step 0, load this file first in the main session. Gather the following inform
 
 - The live PR head and local HEAD. A preflight commit is available only when leaving a different branch, so the PR starts at the exact remote head.
 
-Use the global glossary's "ask me" mapping for the questions whose condition holds. In `--auto` use defaults without prompting and stop on any unapproved branch switch or dirty tree.
+Ask only applicable questions with the [client question tool](../../personal-environment/SKILL.md).
+
+In `--auto`, use defaults without prompting. Stop on any unapproved branch switch or dirty tree.
 
 Describe what each option gains and gives up. Show the dirty file list, candidate commands and gate steps in the option preview when supported.
+
 Otherwise, include those details in the prompt or option text.
 
 ## Candidate questions
 
-Candidate questions, in priority order (only those whose condition holds are sent):
+Ask eligible questions in priority order.
 
 | # | Header | Condition | Question | Options (default first) |
 |---|---|---|---|---|
@@ -30,15 +33,19 @@ Candidate questions, in priority order (only those whose condition holds are sen
 ## Row 4 vs row 2
 
 Row 4 runs independently of row 2. A "yes" to row 4 never repeats step 1c's selected commands.
+
 The pre-push gate needs its own full-repo baseline for comparison. See the "Repo-green gate" section of `opt-in-gates.md`.
+
 Never ask a second baseline question.
 
 ## Batching rule
 
 Send eligible rows in table order within the question tool's limit. `AskUserQuestion` allows four questions per call and `request_user_input` allows three.
+
 In the numbered chat fallback, bundle all eligible rows in one message.
 
 Recheck eligibility after each answer batch. If the user enables the baseline, include the checker command question in the next batch if it qualifies.
+
 If the user declines the baseline, skip that question.
 
 Save each answer as it arrives. Steps 1a through 1d use those answers without asking again.

@@ -48,7 +48,7 @@ Four orchestrators and their 12 children fill the 16-agent `CLAUDE_CODE_MAX_CONC
 
 ### Two-wave flow
 
-**Wave 1 - shard and sample.**
+**Wave 1. Shard and sample.**
 
 1. Run `gen-shard-manifest.py [path]`. It produces one `[SHARD] <slug>` block per skill directory and a dedicated `claude-md` shard. Apply the scope rules above at dispatch.
 
@@ -57,9 +57,9 @@ Four orchestrators and their 12 children fill the 16-agent `CLAUDE_CODE_MAX_CONC
 
    - Save the manifest to `<scratchpad>/consistency_{runid}_manifest.txt` and pass its path for `scripts/check-read-receipt.py`.
 
-3. Collect each shard's digest: STATUS, BLOCKING count + lines, ADVISORY count, GOVERNS (see the agent's own Report format).
+3. Collect each shard's digest with STATUS, BLOCKING count and lines, ADVISORY count and GOVERNS. Follow the agent's Report format.
 
-**Wave 2 - cross-shard pairs.**
+**Wave 2. Compare shard pairs.**
 
 4. Use wave 1 GOVERNS fields to pair shards with overlapping activities or paths. Limit each run to 5 pairs.
 5. Dispatch `consistency-shard-orchestrator` for each pair using the union of both file lists. Merge the 3 child reports as in wave 1.
@@ -79,7 +79,7 @@ Four orchestrators and their 12 children fill the 16-agent `CLAUDE_CODE_MAX_CONC
 
 Children emit a `[KEY]` line under each finding. Only the shard-orchestrator deduplicates findings, following its agent file and [references/union-merge.md](references/union-merge.md).
 
-Required emission (full per-finding template in §Report Format):
+Use this format for each finding. See §Report Format for the full template.
 
 ```
 **<section>.<index>** - <human-readable header>
@@ -97,7 +97,7 @@ For #1 cite `verify-quote.py <file>` with exit 0 for both quotes. For #6a cite a
 
 ## What this skill does NOT flag
 
-Anything `performance-check` counts deterministically (marker counts, char budgets, density, CRITICAL ratio), or `skill-creator` already states (frontmatter/folder/description shape).
+Skip checks `performance-check` automates (marker counts, character budgets, density, CRITICAL ratio) and rules `skill-creator` already states about frontmatter, folders and descriptions.
 
 ## Default state: no findings
 
@@ -119,18 +119,18 @@ See [references/research.md](references/research.md) for the research citations.
 
 ## Heuristics (priority order)
 
-**BLOCKING** (script-verified, fixes trigger a rerun): #1, #6a. **ADVISORY** (fixes never trigger a rerun): #2, #3, #4, #5, #6b, #7, #8.
+**BLOCKING** checks #1 and #6a require script verification. Their fixes trigger a rerun. Fixes for **ADVISORY** checks #2, #3, #4, #5, #6b, #7 and #8 never trigger one.
 
 ### 1. Contradictions - BLOCKING
 
-Two rules that disagree without a reconciling condition.
+Two rules conflict when no condition reconciles them.
 
 Look for:
 - "Always X" vs "never X" with shared scope.
 - A skill says "do Y" while AGENTS.md says "do not Y" (or vice versa).
 - Two skills give opposing guidance on the same situation.
 
-Contradictions cause **behavioral drift**.
+Contradictory rules can lead to different actions in the same situation.
 
 ### 2. Unresolved trade-off tensions - ADVISORY
 
@@ -143,11 +143,11 @@ Look for:
 - Scenario overlap (would both fire during the same refactor?).
 - No `UNLESS` / `when X prefer Y` / `BUT when` clause naming the other rule.
 
-Models default to the higher-salience rule absent explicit arbitration (ConInstruct, arXiv:2511.14342).
+Without explicit precedence, models favor the more prominent rule (ConInstruct, arXiv:2511.14342).
 
-Example of a *correctly* arbitrated pair (does NOT flag): "Centralize repeated artifacts (DRY) ... UNLESS extraction fails the readability + cognitive-load bars" - the `UNLESS` clause names exactly when DRY yields.
+Do not flag "Centralize repeated artifacts (DRY) ... UNLESS extraction fails the readability + cognitive-load bars". The `UNLESS` clause specifies when to set DRY aside.
 
-**Sub-check:** `UNLESS X` only counts as arbitration when X is testable - a glossary entry, measurable criterion, or concrete example (CNL-P, arXiv:2508.06942). Flag ambiguous prose like "UNLESS it's reasonable".
+**Sub-check.** Accept `UNLESS X` only if a glossary entry, measurable criterion or concrete example makes X testable (CNL-P, arXiv:2508.06942). Flag ambiguous prose like "UNLESS it's reasonable".
 
 ### 3. Hidden instructions on AGENTS.md or *standards skills - ADVISORY
 
@@ -162,7 +162,7 @@ Look for:
 
 Let the user choose. Suggest **generalize/merge** when sub-bullets share a mechanism and **split** when they differ.
 
-**Coherent-recipe carve-out** (do NOT flag): sub-`[Instruction]`s forming a coherent recipe under one parent mechanism may stay nested.
+**Exception for related steps.** Do not flag nested sub-`[Instruction]`s that describe one procedure under a single parent mechanism.
 
 ### 4. Merge or generalization opportunities - ADVISORY
 
@@ -175,34 +175,34 @@ Look for:
 - One principle with two distinct `[Why]` clauses on different mechanisms.
 
 Do NOT flag:
-- Progressive disclosure - same idea at different detail levels, intentionally layered.
+- Progressive disclosure repeats an idea at different levels of detail by design.
 
 Merging duplicates reduces instruction counts. Adherence drops past about 200 instructions (Jaroslawicz 2025).
 
 ### 5. Misplaced CRITICAL marker - ADVISORY
 
-Perf-check counts the CRITICAL ratio; this heuristic asks *whether the right rules carry it* (Control Illusion, arXiv:2502.15851).
+Perf-check counts the CRITICAL ratio. This heuristic checks which rules carry it (Control Illusion, arXiv:2502.15851).
 
 Look for **under-marked** rules. Other rules defer to them, yet they lack CRITICAL.
 
 Leave missing `[Why]` checks under CRITICAL `[Instruction]` markers to harness-perf-check's `check.py`.
 
-HIGH confidence cites the other rule(s) that defer to it.
+For HIGH confidence, cite the rules that defer to it.
 
 ### 6. Stale or unnecessary references - split
 
 Cross-file references ("see `<skill>`/`<section>`") can break when targets move or change names. Some create unnecessary dependencies.
 
-**6a. Broken refs - BLOCKING, scripted.** Run `check-refs.py <file>...` over the shard's files: every `<file>:<line> -> <target>` line is a BLOCKING finding, citation = that line.
+**6a. Broken refs, BLOCKING.** Run `check-refs.py <file>...` over the shard's files. Report each `<file>:<line> -> <target>` line as a BLOCKING finding and cite that line.
 
 **6b. Unnecessary coupling (ADVISORY, judgment).** Look for dependencies the skill could remove without changing its behavior.
 
 ### 7. Term consistency / glossary - ADVISORY
 
-Same concept named differently across files breaks the prompt-as-API contract (CNL-P, arXiv:2508.06942).
+Different names for the same concept can change how a model interprets instructions across files (CNL-P, arXiv:2508.06942).
 
 Look for:
-- Synonym proliferation in *imperative* contexts ("task" / "sub-step" / "work-item").
+- Multiple names for the same action or object in *imperative* contexts ("task" / "sub-step" / "work-item").
 - Drift between a defined term and its loose use elsewhere (e.g. `[Why]` marker vs casual "why" prose).
 - Term collisions (same word, different meaning across files).
 
@@ -210,17 +210,17 @@ Flag synonyms only when distinguishing them changes what the model must do. Cite
 
 ### 8. Harness opportunities - automation over AI - ADVISORY
 
-Apply [task standards](../task-standards/SKILL.md) to gaps in the instructions themselves. Look for judgments Claude could replace with a deterministic script, hook or linter.
+Apply [task standards](../task-standards/SKILL.md) to gaps in the instructions. Identify checks a script, hook or linter could perform deterministically in place of Claude.
 
 Look for:
-- Steps that count, diff, or check presence/format - a `grep`/`awk`/script settles those for free.
-- A rule kept only by the model remembering it, where a `PreToolUse`/`Stop` hook would enforce it.
-- One manual procedure repeated across ≥2 skills - one shared `scripts/` entry replaces N prose copies.
+- Steps where `grep`, `awk` or a script can count, compare or check presence or format.
+- Rules that rely on the model's memory even though a `PreToolUse` or `Stop` hook could enforce them.
+- A manual procedure repeated across two or more skills that one shared `scripts/` entry could replace.
 - Prose restating a check an existing script already runs (e.g. `check-density.py`) instead of invoking it.
 
 Exclude judgment calls such as which rule wins or which example to prune. Automation can require those decisions but cannot make them.
 
-HIGH confidence names the mechanism and plug-in point: script path, hook event, or settings key.
+For HIGH confidence, name the mechanism and where to add it, such as a script path, hook event or settings key.
 
 ## Lifecycle
 
@@ -237,13 +237,13 @@ Only the **ensemble child** runs the heuristics, and only on its assigned shard 
 
    - Counters the 88% over-flag rate under adversarial framing (arXiv:2603.00539).
 
-5. Apply gates from §"Default state: no findings": drop LOW; survivors (MEDIUM/HIGH) need file:line + 1-line diff or drop.
+5. Apply §"Default state: no findings". Drop LOW findings. Keep MEDIUM and HIGH findings only with a file:line citation and a one-line diff.
 6. Write `(no findings)` for sections with no surviving findings. **Number findings as `<section>.<index>`**.
    - `<section>` is the §Heuristics number, `<index>` starts at `.1` within it (e.g. `2.1`, `2.2`). User references IDs to direct fixes (`apply 1.2, 3.1`).
 
 ## Report Format
 
-Summary table + per-heuristic sections, each in the same fixed order as the §Heuristics list.
+Write a summary table and one section per heuristic. Follow the §Heuristics order in both.
 
 **Example with findings** (the `[KEY]` line is mandatory in child reports - see §"`[KEY]` line and BLOCKING citations"):
 

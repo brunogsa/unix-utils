@@ -54,7 +54,7 @@ Density covers CLAUDE.md, every `SKILL.md`, `references/*.md`, `assets/*.md` and
 
 ### Instruction-density measurement (markers)
 
-The instruction count and CRITICAL ratio follow [counting conventions](../instruct-why-pairs/SKILL.md).
+Use the [counting conventions](../instruct-why-pairs/SKILL.md) for the instruction count and CRITICAL ratio.
 
 Seven specialized skills use individual budgets outside the shared 200-instruction totals: `skill-standards`, `agent-standards`, `agents-md-standards`, `doc-sections-standards`, `plan-standards`, `spec-standards`, and `slack-standards`.
 
@@ -80,9 +80,9 @@ The `SKILL.md` cap for `words-budget` is 4096, based on 5,000 re-attach tokens a
 
 Higher values fail the check, which names the file and budget. `references/` and `assets/` overrides have no cap.
 
-The report mentions an override only when the skill exceeds its effective word budget, annotating the line `words=N(>budget (override; default=2048))`.
+The report shows `words=N(>budget (override; default=2048))` only when the skill exceeds its effective word budget.
 
-`references/*.md` and `assets/*.md` take the same keys in their own frontmatter: `words-budget:` against 1024, `lines-budget:` against 256. Description, name, and count budgets stay global.
+`references/*.md` and `assets/*.md` accept `words-budget:` and `lines-budget:` in their own frontmatter. The defaults are 1024 words and 256 lines. Description, name and count budgets stay global.
 
 Double the default until the file fits, for example 1024, 2048, then 4096. Override only an exceeded limit. An unnecessary `lines-budget` suggests an exemption the file never needed.
 
@@ -120,7 +120,7 @@ Outside `*-standards`, skills without a declared limit count toward neither budg
 
 When the instruction count exceeds its limit, collect candidates in this order.
 
-1. **Proper file**. Move each misplaced rule to the skill, `references/` file, or repo CLAUDE.md where it belongs. Never copy it.
+1. **Move misplaced rules** to the appropriate skill, `references/` file or repo CLAUDE.md. Never copy them.
 
 2. **Lossless merge**. Combine two rules that say the same thing.
 
@@ -147,8 +147,8 @@ scripts/check.py           # user mode
 scripts/check.py <path>    # repo mode
 ```
 
-- Both modes also audit `agents/*.md` against the canonical `~/.claude/agents` dir (resolved via `readlink -f`), hard-failing if unresolvable.
-- Exit code is 0 when all budgets are met, 1 otherwise.
+- Both modes audit `agents/*.md` against the canonical `~/.claude/agents` directory. The audit fails if `readlink -f` cannot resolve it.
+- The script exits 0 if all budgets pass and 1 otherwise.
 
 ## Full suite
 
@@ -196,9 +196,9 @@ Without `--auto`, main prints the menu before asking the user to choose. Include
 
 ### Trim hierarchy (preference order)
 
-Before applying an item, word or length limit, rank candidates by usefulness. Cut the least useful first, regardless of where they appear.
+Rank candidates by usefulness before applying any item, word or length limit. Cut the least useful first, regardless of their position.
 
-Apply top to bottom, each step less destructive than the next. On an instruction-count overage, steps 1-4 are the four instruction-count moves above.
+Start with the least destructive step and work down the list. For excess instructions, use the four instruction-count steps above in place of steps 1-4.
 
 1. **Drop redundant content** such as repeated rules, decorative examples, or details already recorded elsewhere.
 
@@ -219,15 +219,15 @@ Keep mandatory checks, "how to use this skill" content and verification matrices
 
 ### Per-overage moves
 
-- **Lines or words per line over in CLAUDE.md**: drop duplicate principles; collapse multi-example sub-bullets into one comma-separated line.
+- **CLAUDE.md exceeds its line or words-per-line limit**. Drop duplicate principles and combine example sub-bullets into one comma-separated line.
 
-- **Skill lines or words over**: apply the trim hierarchy above.
+- **Skill exceeds its line or word limit**. Apply the trim hierarchy above.
 
-- **Skill description over 250 chars**: front-load triggers within the first 250, since only those route the `/skills` listing; move long trigger-phrase enumerations into the body.
+- **Skill description exceeds 250 characters**. Put triggers in the first 250 characters because only those affect `/skills` routing. Move long trigger lists into the body.
 
-- **Skill name over 64 chars**: rename the skill directory (what Claude Code reads as `name`), keeping the replacement descriptive in gerund form.
+- **Skill name exceeds 64 characters**. Rename the skill directory with a descriptive gerund. Claude Code reads the directory name as `name`.
 
-- **Skill count over**: merge near-duplicate skills or fold rare ones into a broader sibling.
+- **Too many skills**. Merge near duplicates or combine rarely used skills with a broader sibling.
 
 ## Why These Numbers
 

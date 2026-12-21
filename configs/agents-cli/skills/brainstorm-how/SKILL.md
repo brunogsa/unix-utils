@@ -19,13 +19,15 @@ A spec can inform the interview but is optional.
 
 ## Design checks
 
-Keep only features, abstractions, configuration, tests and documentation needed for the request. Every addition should serve a requirement or address a concrete risk.
+Keep only the features, abstractions, configuration, tests and documentation the request requires. Each addition should meet a requirement or address a specific risk.
 
-For each proposed user flow, script, process or integration, identify failure modes, boundary inputs and unexpected states. Define the response and recovery path before committing to the design.
+Identify failure modes, boundary inputs and unexpected states for each proposed user flow, script, process or integration.
+
+Before committing to the design, define how the system should respond and recover in each case.
 
 ## Skills to load
 
-- `proof-standards`, for the proof catalog and its cross-cutting rules, at step 2.
+- Load `proof-standards` at step 2 for the proof catalog and the rules that apply across categories.
 
 ## Usage
 
@@ -33,16 +35,16 @@ For each proposed user flow, script, process or integration, identify failure mo
 
 Prefer an approved `spec_<slug>.md` in the current working directory.
 
-Resolve it before step 1:
+Choose the source before step 1.
 
-- **Exactly one `spec_*.md`** → use it, printing the resolved path.
-- **Several**. Use the spec named in the invocation. Otherwise, number the options and ask the user to choose in an ask-me call (the glossary's "ask me").
+- **Exactly one `spec_*.md`**. Use it and print the resolved path.
+- **Several**. Use the spec named in the invocation. Otherwise, number the options and ask the user to choose with the [client question tool](../personal-environment/SKILL.md).
 - **None**. Use the settled problem from the conversation and any investigation documents, tickets or threads the user identifies.
-  - If the why/what is genuinely still open, say so and suggest `brainstorm-why` instead of interviewing on it.
+  - If the problem or its purpose remains open, say so and suggest `brainstorm-why`. Do not interview the user about it here.
 
 ## Process
 
-Add one `[Reminder]` tasklist entry per step below, as [tasklist](../tasklist/SKILL.md) specifies. Creating the entries does not authorize starting a step early.
+Use [tasklist](../tasklist/SKILL.md) to add one `[Reminder]` per step below. Creating a reminder does not authorize starting the step early.
 
 ### 1. Run the interview
 
@@ -54,25 +56,30 @@ Never offer `sdd-grill-tech`, even with the Acme plugin installed.
 
 Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) with the solution-design objective, seed, notes path and brief path below.
 
-- Seed: the approved spec when one exists, otherwise the settled-problem sources (conversation and user-pointed investigation docs, tickets, threads), plus your own codebase read of where the change lands.
-- Agenda: every `**HOW:**` entry under the spec's `### Deferred to brainstorm-how` subsection, each one a how-question earlier stages left for this interview to settle.
+- Seed: use the approved spec if available. Otherwise use the conversation and any investigation documents, tickets or threads the user identifies. In both cases, inspect the affected code.
+
+- Agenda: address every `**HOW:**` entry under the spec's `### Deferred to brainstorm-how` subsection. Earlier stages left these questions for this interview.
 - Notes: `<scratchpad>/notes.md` throughout, in the scratchpad directory named in this session's system prompt.
 - Brief: `<scratchpad>/brainstorm-how-brief.md`, composed once when interview-for-decisions returns.
 
 Limit the interview to how the solution works, including architecture, approach, alternatives, risks, mitigations and failure modes.
+
 Base every question on the user's conventions in `AGENTS.md`, skills and code. Never import outside conventions.
 
 For consequential designs, use the [plan-standards](../plan-standards/SKILL.md) comparison during the interview before approval.
+
 Compare at least two viable options, including the chosen one, or explain why only one is feasible.
 
-Revisit recurring workarounds as evidence that existing boundaries deserve reconsideration. For large or contested designs, obtain independent competing proposals before comparing them with the user.
+If a workaround recurs, reconsider the boundaries that made it necessary. For large or contested designs, obtain independent competing proposals before comparing them with the user.
 
 Record the context, actual options and trade-offs, accepted choice, rationale and consequences in the brief for the Technical Decisions appendix. Record which decisions remain open.
 
 List technical failure scenarios and corner cases before drafting delivery criteria. Record risks, IDs and covered outcomes in the brief using the [spec-standards](../spec-standards/SKILL.md) criterion groups.
+
 Reuse the spec's IDs and coverage. Ask only about unresolved decisions that affect the design.
 
 Ask what the system must do for the chosen approach to count as delivered. Write each delivery criterion as a plan DTAC (`#### DTAC-n`).
+
 In a plan-only run, list user-visible failure scenarios and corner cases before drafting UTACs.
 
 `brainstorm-why` defines the user criteria. Asking again after a spec would reopen a settled decision.
@@ -84,18 +91,20 @@ In a plan-only run, list user-visible failure scenarios and corner cases before 
 Use `proof-standards` to select the applicable proof rows.
 
 Build the proof list from the Proofs tree of each spec UTAC and each DTAC agreed in step 1.
+
 Use the spec's answers to the following questions. Ask once for any missing answers.
 
-- **The final-user verification:** what the end user observes that proves the delivery succeeded, read from the UTAC Proofs trees.
+- Read the **final-user verification** from the UTAC Proofs trees. It describes what the end user observes that proves the delivery succeeded.
 
-- **The proof list:** propose each missing item as a concrete artifact and what to look for in it.
+- For each missing item in the **proof list**, propose a specific artifact and describe what to look for in it.
   - Give its Planned Evidence Score out of 7, the planned method, and its Required Score from the applicable category in the proof catalog. Ask the user to confirm them.
 
-- **The prod-check intent:** `Prod check after deploy: yes|no`, read from the spec's Executive Summary line when present, else asked on every tier.
+- Read the **prod-check intent** from `Prod check after deploy: yes|no` in the spec's Executive Summary. If missing, ask regardless of risk tier.
 
 Ask these in one ask-me call, recommended answer first. Ask the prod-check question only in this call, never again in the run.
 
 Add each confirmed proof with its criterion and the prod-check answer to `<scratchpad>/brainstorm-how-brief.md`.
+
 `to-plan` copies each proof to its criterion's Proofs tree and the answer to the plan's Executive Summary line `Prod check after deploy: yes|no`.
 
 Reusing answers here and in `to-plan` spares the user a repeat decision.

@@ -36,7 +36,7 @@ Every non-shadow agent file uses the following six `## ` headings in order.
 
 `~/unix-utils/configs/agents-cli/scripts/check-agent-contract.py <agents-directory>` validates frontmatter, heading order, heading level and non-empty content.
 
-The `check-agent-contracts-before-stop.py` Stop gate checks each edited agent file automatically. A violation blocks the session from stopping, so the next `performance-check` audit needn't catch it.
+The `check-agent-contracts-before-stop.py` Stop gate checks each edited agent file. It blocks the session from stopping on a violation, so detection need not wait for the next `performance-check` audit.
 
 ## Shadow-file carve-out
 
@@ -80,21 +80,21 @@ slice of subagent spend in usage telemetry and had no native turn cap.
 - [Instruction] Add `allowedModelOverrides:` only when a minority of dispatches need a different tier. List each override by family alias.
   - [Why] The dispatch hook permits every listed override, so each alias authorizes future spend.
 
-  - [Example] `tdd-green-coder.md` pins `model: sonnet` for ordinary task execution and declares `allowedModelOverrides: opus` for the `[Harness]`-task dispatches [task standards](../task-standards/SKILL.md) route through the TDD chain.
+  - [Example] `tdd-green-coder.md` pins `model: sonnet` for ordinary tasks. It declares `allowedModelOverrides: opus` for `[Harness]` code changes that [task standards](../task-standards/SKILL.md) route through the TDD chain.
 
 - [Instruction] Use `allowedSubagents:` to list each `subagent_type` the agent may dispatch via `Agent`. Never grant unrestricted access by removing `Agent` from `disallowedTools` alone.
   - [Why] Removing `Agent` alone allows every subagent type. The list restricts dispatch to named types.
 
 - [Instruction] Treat `allowedSubagents:` as fail-closed. Deny dispatch unless you can confirm the requested `subagent_type` appears in the list.
   - [Why] Accepting an ambiguous request could grant access to a type the author never approved.
-  - [Example] The guard denies an absent `subagent_type`, a missing `tool_input.subagent_type`, an empty list, or an unparseable value -- the same posture as malformed `disallowedTools:`.
+  - [Example] The guard denies dispatch for an absent `subagent_type`, missing `tool_input.subagent_type`, empty list or unparseable value. It treats malformed `disallowedTools:` the same way.
 
 - [Instruction] Declare a cap only where it can be measured reliably, in the optional keys `cap-usd`, `cap-developer-minutes` and `cap-harness-minutes`, each a positive number with no unit sign.
   - [Why] The cap checker rejects malformed values before an audit compares them.
 
   - [Example] `cap-usd` takes at most 2 decimals, and each minutes cap takes whole minutes.
 
-  - [Example] Each minutes cap sits beside `cap-developer-minutes-runs` or `cap-harness-minutes-runs`, a positive integer: the run count the cap was picked from.
+  - [Example] Each minutes cap pairs with `cap-developer-minutes-runs` or `cap-harness-minutes-runs`. This positive integer counts the runs used to set the cap.
 
 `check-agent-contract.py` checks these restrictions at build time. The Stop hook runs it automatically.
 
@@ -114,7 +114,7 @@ Use [skill-standards](../skill-standards/SKILL.md) for description authoring.
 - [Instruction] Limit non-shadow agent descriptions to 250 characters. Exempt only safeguards callers must read before dispatch, such as an ask-the-user-first rule.
   - [Why] Skill routing ignores text after 250 characters, but agent descriptions load in full.
 
-  - [Example] That exempt guard cannot move to the body: `## Boundaries` loads only after the dispatch decision the guard exists to gate.
+  - [Example] A caller must see an ask-the-user-first rule before dispatch. The caller reads `## Boundaries` only after dispatch.
 
 `check-agent-contract.py` enforces the limit except for shadow files. Their descriptions must match the built-in agents' descriptions to preserve routing.
 
@@ -143,12 +143,12 @@ Any other exemption is a deliberate edit to that script's `DESC_BUDGET_EXEMPT` l
 - [Instruction] Omit the model when dispatching a pinned agent so its `model:` setting applies.
   - [Why] Repeating the pin adds nothing and can cause the guard to reject the call when the pin changes.
 
-  - [Example] `agent(subAgent=reviewer, …)` - pinned, so no `model=`. `agent(subAgent=general-purpose, …, model=sonnet)` - unpinned, so the tier must be named.
+  - [Example] `agent(subAgent=reviewer, …)` omits `model=` because the agent has a pin. `agent(subAgent=general-purpose, …, model=sonnet)` names the tier because the agent has no pin.
 
 - [Instruction] Name a model on a dispatch to a pinned agent type only when that file's `allowedModelOverrides:` lists it, and only for the dispatch that needs the other tier.
   - [Why] The guard permits only the pin and listed tiers. Using a costlier override by habit raises routine costs.
 
-  - [Example] `agent(subAgent=tdd-green-coder, …)` runs its sonnet pin; `agent(subAgent=tdd-green-coder, …, model=opus)` is legal only because that file declares `allowedModelOverrides: opus`.
+  - [Example] `agent(subAgent=tdd-green-coder, …)` uses the sonnet pin. The guard permits `agent(subAgent=tdd-green-coder, …, model=opus)` only because the file declares `allowedModelOverrides: opus`.
 
 - [Instruction] State in each agent's file whether that agent may spawn a worker of its own.
   - [Why] `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` limits the chain to 4 levels. Each dispatch uses one level.
@@ -161,7 +161,7 @@ Any other exemption is a deliberate edit to that script's `DESC_BUDGET_EXEMPT` l
   - [Example] The agent writes its assigned files. The orchestrator owns publication and session-global state such as the tmux title.
 
 - [Instruction] Choose a basename outside the reserved stems for artifacts a subagent saves. Alternatively, have the orchestrator save the text the subagent returns.
-  - [Why] Write silently intercepts a basename starting, case-insensitive, with report/findings/analysis/summary, ending .md.
+  - [Why] Write intercepts .md names starting with report, findings, analysis or summary, regardless of case.
   - [Example] Interception raises no error and substitutes a "return as text" message. Blocked: `report_x.md`, `Findings.md`, `ANALYSIS.md`. Allowed: other extensions (`.txt`, `.html`), non-reserved stems (`verdict_`, `plan_`, `spec_`).
 
 - [Instruction] Keep updates to the session tasklist with the orchestrator.

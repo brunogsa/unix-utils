@@ -4,23 +4,23 @@ Read this before you create, convert, rename, or add tests for a standalone scri
 
 ## Shell arguments
 
-- [Instruction] Check the running shell before relying on word splitting. In zsh, test for a nonempty `$ZSH_VERSION` instead of assuming `$SHELL` identifies the current interpreter.
-  - [Why] A tool can launch a different shell from the login shell.
+- [Instruction] Identify the running shell before relying on word splitting. To detect zsh, check whether `$ZSH_VERSION` is nonempty. Never assume `$SHELL` identifies the current interpreter.
+  - [Why] A tool can run commands in a shell other than your login shell.
 
 - [Instruction] In zsh, pass paths as separate quoted arguments or a quoted array expansion.
-  - [Why] By default, zsh passes an unquoted, space-separated scalar as one argument.
+  - [Why] By default, zsh passes an unquoted string of space-separated paths as one argument.
   - [Example] Replace `git add $FILES` with `files=("one file.md" b.md)` followed by `git add "${files[@]}"`.
 
 ## Language and conversion
 
 - [Instruction] Use Python by default. Choose `.js` only when `# Requires-npm: <package> - <stdlib gap>` names a package Python's standard library cannot replace.
-  - [Why] A named stdlib gap justifies the cost of maintaining a second script language.
+  - [Why] A second language adds maintenance work that only a missing Python capability can justify.
 
 - [Instruction] Convert a `.sh` script to its target language when it embeds `awk`, `jq`, `sed -E`, or a here-doc, or when it exceeds 128 lines with none of those four.
   - [Why] Either condition suggests junior readers may struggle to follow the script. The rule flagged 54 of 82 repo scripts.
 
 - [Instruction] Exempt scripts with a measurable cold start per invocation, such as per-tool-call hooks or ccstatusline widget commands. Always exclude `install.sh`.
-  - [Why] Repeated invocations incur startup costs each time. `install.sh` installs interpreters a conversion would need.
+  - [Why] Startup delays add up across repeated calls. `install.sh` installs the interpreters a conversion would need.
 
 ## Naming
 

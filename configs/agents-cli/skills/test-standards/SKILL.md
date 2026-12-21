@@ -8,7 +8,7 @@ instructions-budget: 52
 
 # Test Standards
 
-[More examples](references/more-examples.md) covers additional cases and platform-specific test doubles.
+The [examples](references/more-examples.md) include platform-specific test doubles.
 
 See [Skipped and redundant tests](references/skipped-and-redundant-tests.md) when encountering a skipped test or considering deleting or combining tests.
 
@@ -60,8 +60,6 @@ For a coverage-taxonomy request, return the corner-case and failure-mode checkli
 - [Instruction] Check corner cases and failure modes against this skill's coverage taxonomy.
   - [Why] Using the same taxonomy for probes, checklists and test design prevents gaps as the lists change.
 
-The following rules cover cases, fixtures and guards.
-
 - [Instruction] **Cover all cases.** List every case the code can take, then test each directly or through parametrization.
   - [Why] Cases of the same kind can behave differently. A passing test for one tells you little about the others.
 
@@ -99,7 +97,7 @@ it('should filter by assignee', ...);
 
 ## Local and CI runs
 
-- [Instruction] Prefer focused local tests and use PR CI for the full suite when available. Follow project guidance for requested local runs or when CI is unavailable.
+- [Instruction] Run focused tests locally and rely on PR CI for the full suite when available. Follow project guidance for requested local runs or when CI is unavailable.
   - [Why] Focused tests give fast feedback without the cost of a full local run.
 
 A full suite covers every reachable test tier across the workspace, including unit, integration, contract and end-to-end tests.
@@ -199,15 +197,13 @@ describe('with FEAT_FLAG_DELIVERY_ADDRESS_ENABLED on', () => {
 
 ### Tests that should not exist
 
-- [Instruction] Never write a test whose system under test is human-readable text - prose in a committed `.md`, or a `description`/`summary` field in a committed OpenAPI/AsyncAPI spec.
+- [Instruction] Never test the wording of committed Markdown or the `description` and `summary` fields in committed OpenAPI or AsyncAPI specs.
   - [Why] It catches only a wording edit, never behavior, since the reader of that text is a human or an LLM.
   - [Example] Bad: asserting a `.md`'s heading order or frontmatter values, or `expect(schema.errorCode.description).toContain('NO_AGREEMENT_FOUND')`. Good: asserting the schema's `type`, `required` or `enum`.
 
   - [Example] A committed doc that must hold a shape: Bad: a test reading that one `.md`. Good: a checker over every file of its kind, tested on fixtures.
 
-A test that writes a temporary `.md` fixture and runs a checker against it tests the checker's behavior.
-
-An assertion about a committed repo document tests the wording. An assertion about a checker's response to a `mktemp` or `TemporaryDirectory` fixture tests behavior.
+A test can verify how a checker handles a temporary Markdown fixture created with `mktemp` or `TemporaryDirectory`.
 
 ### One test per distinct cause
 
@@ -260,17 +256,17 @@ An assertion about a committed repo document tests the wording. An assertion abo
 ## Mocking, fixtures & test data
 
 - [Instruction] Use realistic names, emails, IDs and dates in mock data. Avoid placeholder fragments.
-  - [Why] Cryptic mock data (`name: "x"`) hides bugs that surface only with realistic shapes (encoding, length, casing).
+  - [Why] A placeholder like `name: "x"` can hide bugs in encoding, length or casing.
 
 - [Instruction] When a test file has a factory, use its overrides for every state. Never monkey-patch fixture internals or use object spread to patch a base object in the test.
   - [Why] Local patches can diverge from the factory and make setup harder to follow.
 
-- [Instruction] **CRITICAL: Reference the same enums/constants as production code - in assertions, in mock factory bodies, and in fixture defaults.**
+- [Instruction] **CRITICAL: Use production enums and constants in assertions, mock factories and fixture defaults.**
   - [Why] Hardcoding the literal means an enum rename silently breaks production while the test still passes on the old value.
 
   - [Example] A mock factory that hardcodes `'PLENO'` while production uses `BrandSlugs.PLENO = 'pleno'` passes against its own mock but never matches production's shape - and TypeScript can't catch it.
 
-- [Instruction] Never use an `as` cast in a test to inject a value the type or contract forbids; pass a valid domain value instead.
+- [Instruction] Never use an `as` cast in a test to inject a value the type or contract forbids. Pass a valid domain value.
   - [Why] A forced cast fabricates an input production can never receive, so the test guards a case that can't happen.
 
 - [Instruction] When a test deliberately exercises an out-of-domain or otherwise-unexpected value, name that intent in its title.

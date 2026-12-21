@@ -8,7 +8,8 @@ instructions-budget: 20
 # Doc sections standards
 
 Return the rules for the requested section and the document as a whole.
-The [global instructions](../../AGENTS.md) cover how to quantify vague judgments.
+
+Follow the [global instructions](../../AGENTS.md) to replace vague judgments with specific facts and measurements.
 
 ## Glossary
 
@@ -18,11 +19,11 @@ Given the artifact and its candidate terms, return the selected glossary entries
   - [Why] Unexplained terms force readers to reconstruct relationships before evaluating the design.
   - [Example] Include unfamiliar component names from diagrams and workflows, domain concepts from acceptance criteria, and terms that distinguish possible outcomes.
 
-- [Instruction] Prefer everyday language and explanations at first use before giving a concept its own glossary entry.
+- [Instruction] Try everyday language or explain a concept at first use before adding a glossary entry.
   - [Why] A reader should not need to memorize an abstraction that ordinary words can express.
 
 - [Instruction] Select at most eight distinct recurring terms for the main Glossary by their importance to reading diagrams, following workflows, or making decisions.
-  - [Why] Eight is a ceiling, and unnecessary definitions slow readers down.
+  - [Why] Readers spend time on every definition, so include fewer than eight when that is enough.
 
 - [Instruction] Put further necessary definitions in an alphabetized `## Extended Glossary` under `# Appendix`.
   - [Example] End the main Glossary with the standalone line "See the [Extended Glossary](#extended-glossary) for additional definitions."
@@ -52,7 +53,7 @@ For example, a flowchart can say "Wait for enough memory" in a node and reserve 
 - [Instruction] Write the executive summary as prose using the section limits below.
   - [Why] Bullets can leave new readers guessing how one finding leads to the next.
 
-- [Instruction] State nothing in the summary that the body does not support.
+- [Instruction] Include only claims the body supports in the executive summary.
   - [Why] The summary is often read or forwarded alone, so an unsupported claim spreads with no body to correct it.
 
 - [Instruction] Never refer to the body in the summary, as in "see Results". External links are allowed.
@@ -78,7 +79,7 @@ For example, a flowchart can say "Wait for enough memory" in a node and reserve 
 
 ## Explanatory sections
 
-Keep each of the following sections to at most four short prose paragraphs of at most four sentences each. Use fewer whenever sufficient.
+Limit each section below to four short prose paragraphs of at most four sentences each. Use fewer when they suffice.
 
 | Spec | Plan |
 |---|---|
@@ -89,7 +90,9 @@ Keep each of the following sections to at most four short prose paragraphs of at
 | | General Flow |
 
 Diagrams, tables, code blocks, lists and link definitions do not count toward the prose limit.
+
 A diagram can stand alone if it explains the relevant facts. Use prose to supplement it and move details beyond the limit to the appendix.
+
 Use visible legends for custom markers per `mermaid-diagrams`.
 
 For plans, use [plan-standards](../plan-standards/SKILL.md) for the additional word limits across all rendered formats in AS-IS and the three TO-BE subsections.
@@ -107,7 +110,7 @@ For paged documents, count rendered pages, as in a Google Doc's PDF export. For 
   - [Why] A pilot doc hit 17 pages, and past that length even the appendix stops being searched.
 
 - [Instruction] Move every detail the reader only consults, proof included, into an appendix marked optional reading.
-  - [Why] A paged doc cannot fold, so the appendix is its only way to keep detail without lengthening the core.
+  - [Why] Readers cannot collapse content on a printed page. The appendix keeps details available without extending the core.
 
   - [Example] Diagrams not vital to the reading, diagram sources, per-environment detail, code `path:line` pointers, long reference lists, a glossary.
 

@@ -12,7 +12,7 @@ Accept the approved plan or task entries, the running CLI, and the requested sta
   - [Why] It holds the Task tool calls and subject shape that only Claude Code uses.
 
 - [Instruction] Read [references/codex.md](references/codex.md) before changing tasks when running under Codex.
-  - [Why] It holds the tasklist CLI commands that own the Codex file format.
+  - [Why] The tasklist CLI preserves the Codex file format.
 
 ## TaskList discipline
 
@@ -33,12 +33,12 @@ Accept the approved plan or task entries, the running CLI, and the requested sta
   - [Why] It defines task format, order, categories, priorities and how to route discoveries wherever you record tasks.
 
 - [Instruction] Mark a task `in_progress` when its work starts.
-  - [Why] The task view then reflects what the agent is actively working on.
+  - [Why] Readers can tell which tasks have started.
 
 - [Instruction] Mark a task `completed` as soon as its completion condition passes and its commits land, if it has any.
   - [Why] Waiting until batch end makes finished tasks look open while later work proceeds.
 
-- [Instruction] Track each remaining step of a multi-step procedure as a `[Reminder]` and close it when complete. Reuse entries that already track the step.
+- [Instruction] For each remaining step in a multi-step procedure, reuse an existing entry or add a `[Reminder]`. Close the entry when the step is complete.
   - [Why] Steps held only in conversation can disappear after compaction.
 
 ## Progress checkpoint
@@ -56,7 +56,7 @@ The checkpoint shows verified outcomes with evidence links, remaining work, and 
 ## Notes and execution
 
 - [Instruction] Keep narrative findings, evidence, and decision rationale in the session scratchpad through [scratchpad](../scratchpad/SKILL.md).
-  - [Why] Tasklist notes load every turn. Scratchpad notes load on demand (https://code.claude.com/docs/en/memory).
+  - [Why] Tasklist notes load every turn. [Scratchpad notes load on demand](https://code.claude.com/docs/en/memory).
 
 - [Instruction] Link the tasklist and scratchpad by task ID and file path. Never duplicate their contents.
   - [Why] An edit to one copy can leave the other out of date.

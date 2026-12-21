@@ -2,7 +2,7 @@
 
 All three gates default to off. Read each setting from the run-state file after step 0's preflight interview. Never ask again.
 
-Read this file at step 0, when phrasing those questions, and again at the step that consumes each answer.
+Read this file when writing the step 0 questions and again at the step that uses each answer.
 
 ## Green baseline check - step 1c
 
@@ -17,7 +17,7 @@ Use the following markers to identify runners without scanning the full project.
 | `pyproject.toml` | `ruff check .` / `flake8` | `pytest` |
 | `Cargo.toml` | `cargo clippy` | `cargo test` |
 
-If multiple or no markers matched, use the persisted step-0 answer instead. Run lint then test:
+If no marker matches or more than one matches, use the saved answer from step 0. Run lint first, then tests.
 
 ```bash
 (<lint-cmd> > <scratchpad>/apc-lint.txt 2>&1; rc=$?; echo "exit: $rc" >> <scratchpad>/apc-lint.txt; tail -20 <scratchpad>/apc-lint.txt; exit "$rc")
@@ -28,61 +28,67 @@ If either check fails, stop. Fix pre-existing failures first so the cluster comm
 
 ## Repo-green gate - step 6 baseline and step 7 gate
 
-Run both the internal baseline and the pre-push gate only on a yes to step 0 row 4.
+Run both the internal baseline and the pre-push gate only if the user answered yes to row 4 in step 0.
+
 Ask the user only about the pre-push outcome. Never ask separately about baseline capture.
 
 Row 2 controls step 1c, which runs selected commands and stops before work begins if any fail.
 
 Row 4 controls the repo-wide gate. It fixes regressions the batch introduced and blocks the push until the repo is green.
+
 A "no" to row 2 has no effect on row 4's internal baseline dispatch.
 
-Check [test standards](../../test-standards/SKILL.md) before either dispatch. If ineligible, report the requested gate unavailable and hold publication.
+Before either dispatch, use [test standards](../../test-standards/SKILL.md) to check whether you can run the full suite locally.
+
+If you cannot, report that the requested gate is unavailable and hold publication.
+
 For both dispatches, use the **full** repo-wide lint and test commands you would run before opening a PR.
 
-**Baseline - dispatched at the start of step 6, before the first cluster edit.**
+**Dispatch the baseline at the start of step 6, before the first cluster edit.**
 
 Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green baseline)` in the background. Pass `mode: baseline` and the repo-wide lint and test commands. Request checker launch counts. Wait for the baseline before editing.
 
 In baseline mode, the runner records failures for comparison without fixing them.
 
-Record its **Log path** (never the log content), **Failure signatures**, and **Suite inventory** into the run-state file's `repo_green.baseline`.
+Save the **Log path**, **Failure signatures**, and **Suite inventory** in the run-state file's `repo_green.baseline`. Never copy the log content there.
 
-**Gate - dispatched after provisional fixes and before drafting and batch judgment.**
+**Dispatch the gate after provisional fixes and before drafting and judging the batch.**
 
 Skip the gate when the run created no commits. Capture HEAD before dispatch so main can identify changes that invalidate thread evidence.
 
 Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green gate)` in the background.
+
 Pass `mode: gate`, the same repo-wide lint and test commands, and the baseline failures, log path and inventory.
+
 Request the last checked SHA and checker launch counts, including focused retries.
+
 The runner identifies the SHA from the tree it checked, including when it commits a repair after checking that tree.
 
 `~/.claude/agents/repo-green-runner.md` defines how to classify failures and fix them within 3 cycles per signature. The runner reports pre-existing failures without fixing them.
 
 Never manually fix a failure the runner returns.
 
-Require the runner's verdict to name the exact checked HEAD. Hold the push and
-replies if the checkout differs, the SHA is missing, or the check used tracked
-edits absent from that SHA. Persist the runner's SHA for the recheck and push.
+Save the exact HEAD from the runner's verdict for the recheck and push.
+
+Hold the push and replies if the checkout differs, the SHA is missing or the check included tracked edits absent from that SHA.
+
 Record checker launches and reuses from the runner and from step 1c for step 10.
 
-What step 7 does with the verdict:
+Use the runner's verdict to decide whether to proceed in step 7.
 
-- `GREEN` - return to step 7 and collect focused evidence for any changed target before drafting and judging the batch.
+- For `GREEN`, return to step 7 and collect focused evidence for any changed target before drafting and judging the batch.
 
-- `GREEN-WITH-EXCEPTIONS` - hold publication if a required suite entry is missing. Otherwise perform the same recheck and carry the Scout and Unclassifiable lists into step 10.
+- For `GREEN-WITH-EXCEPTIONS`, hold publication if a required suite entry is missing. Otherwise perform the same recheck and include the Scout and Unclassifiable lists in step 10.
 
-- `HALT` - hold publication and report the runner's surviving red set.
+- For `HALT`, hold publication and report the failures the runner could not resolve.
 
 If the baseline dispatch halted or timed out, the gate has no basis for comparison. Treat this as `HALT` and stop before pushing.
 
-If the single batch judgment leads to a code correction, rerun the same
-checks at final HEAD without a second review or general repair pass.
+If the single batch judgment leads to a code correction, rerun the same checks at final HEAD without a second review or general repair pass.
 
 ## Review tails - step 9b
 
-Runs only on a yes to step 1d's persisted toggle. When it is off, skip straight to step 9c.
-
-Otherwise dispatch the [shared review tails](../../review-fix-diff/SKILL.md).
+If the saved toggle from step 1d is off, skip to step 9c. Dispatch the [shared review tails](../../review-fix-diff/SKILL.md) only if the user selected yes.
 
 Pass `<BASE_REF>` = `<BATCH_BASE_SHA>` and no `<SPEC_PLAN_PATHS>`, since this flow has no spec/plan.
 

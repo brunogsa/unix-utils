@@ -12,11 +12,11 @@ Each bullet has one marker so `grep` can count it without an LLM. Headings, intr
 
 - **`[Instruction]`** states one constraint that makes sense without its heading. If you can obey one part while breaking another, you have two constraints.
 
-- **`[Why]`** gives one rationale per instruction and adds no constraint. Include only reasons that affect decisions. Combine them in one nested bullet that reads naturally after "because."
+- **`[Why]`** gives one rationale per instruction and adds no constraint. Keep only reasons that affect decisions. Combine them in one nested bullet that reads naturally after "because".
 
-- **`[Example]`** illustrates a rule or rationale with a snippet, table, comparison or list clarifying a term. Exclude abstract restatements, aphorisms, pointers and directives relabeled to escape the count.
+- **`[Example]`** illustrates a rule or rationale with a snippet, table, comparison or list that clarifies a term. Exclude abstract restatements, aphorisms, pointers and directives relabeled to escape the count.
 
-- **`CRITICAL`** is an optional prefix for instructions that break ties. Use it sparingly. The script caps the percentage of instructions that carry it.
+- **`CRITICAL`** is an optional prefix for instructions that break ties. Use it sparingly. The script limits the percentage of instructions with this prefix.
 
 The global AGENTS.md, `*-standards` skills and this file use markers. A repo's own AGENTS.md or CLAUDE.md never uses them, including in unix-utils and its companion repos.
 
@@ -24,10 +24,10 @@ Place each instruction at the left margin. Indent its [Why] and [Example] marker
 
 ## Audience and scope
 
-- [Instruction] Put each rule in the narrowest scope that reaches everyone who needs it.
+- [Instruction] For each rule, choose the narrowest scope that reaches everyone who needs it.
   - [Why] Global rules use context in every session. Skills and repository files use it only when loaded.
 
-  - [Example] Put rules you always need in the global AGENTS.md, procedures you load on demand in a skill, and repository pitfalls, conventions and architecture in that repository's CLAUDE.md or agents.md.
+  - [Example] The global AGENTS.md holds rules every session needs. Skills hold on-demand procedures. Each repository's CLAUDE.md or agents.md covers its pitfalls, conventions and architecture.
 
 ## Splitting a fused constraint
 
@@ -44,7 +44,7 @@ Place each instruction at the left margin. Indent its [Why] and [Example] marker
   - [Why] Each instruction allows only one why, so a shorter rationale needs a narrower constraint.
 
 - [Instruction] Never compress distinct constraints to lower the count. Accept the increase after splitting and recover space only by merging duplicates or cutting rules.
-  - [Why] Combining distinct constraints improves the count at the expense of readability.
+  - [Why] Combining distinct constraints lowers the count but makes each rule harder to follow.
 
 - [Instruction] Cut instructions that Claude Code's system prompt, a tool description or a hook already enforces.
   - [Why] A redundant rule spends an instruction slot and reduces adherence without changing behavior.
@@ -54,26 +54,26 @@ Place each instruction at the left margin. Indent its [Why] and [Example] marker
 - [Instruction] Never nest one instruction under another.
   - [Why] A nested rule hides inside a parent the reader skims as a single rule.
 
-- [Instruction] If a parent states an independently violable constraint, keep its tag and make its child instructions top-level siblings.
+- [Instruction] If readers can violate a parent constraint independently, keep its tag and make its child instructions top-level siblings.
   - [Why] The parent is itself a constraint, so flattening keeps each sub-constraint visible and separately counted.
 
 - [Instruction] When a parent names only a topic, turn it into an untagged heading above its instructions.
   - [Why] A heading groups related rules without adding a false constraint to the count.
 
-- [Instruction] Keep related instructions together in sequence.
+- [Instruction] Keep related instructions together.
   - [Why] Once instructions are flat, their order shows which rules belong together.
 
 ## Where rationale lives
 
-In [Anthropic's training experiment](https://alignment.anthropic.com/2026/teaching-claude-why/), demonstrations alone yielded 15% agentic misalignment. The best reasoning examples yielded about 3%.
+In [Anthropic's training experiment](https://alignment.anthropic.com/2026/teaching-claude-why/), the agentic misalignment rate was 15% with demonstrations alone and about 3% with the best reasoning examples.
 
 The study measured training outcomes. It did not test instruction files.
 
 - [Instruction] Use a why marker for text that reads after "because". Never append it after `--`. Keep restatements of the action in the instruction.
-  - [Why] Inline rationale is untagged, so the count silently misses it.
+  - [Why] The count misses rationales without a marker.
 
 - [Instruction] Check untagged prose under a marker. Give each hidden instruction its own instruction/why pair and fold any extra rationale into the existing why.
-  - [Why] An unmarked directive escapes the count. An unmarked second rationale hides a stacked why.
+  - [Why] The count misses unmarked directives, and a second unmarked rationale hides an extra why.
 
 - [Instruction] Give every instruction exactly one why. Combine multiple reasons in that bullet.
   - [Why] One rationale per instruction keeps its reasons together and countable.
@@ -87,7 +87,7 @@ The study measured training outcomes. It did not test instruction files.
 ## Placing whys, examples, and code fences
 
 - [Instruction] Indent the single why and any examples one level under their instruction, with the why first.
-  - [Why] Nesting binds each entry to the instruction it explains.
+  - [Why] Indentation shows which instruction each entry explains.
 
 - [Instruction] Start each code-fence example at the left margin.
   - [Why] A left-aligned fence stays readable and parseable. Order binds it to the preceding instruction.

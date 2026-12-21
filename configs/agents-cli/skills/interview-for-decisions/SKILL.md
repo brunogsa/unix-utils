@@ -10,12 +10,13 @@ For a single clarification, use only [the question rules](#group-independent-num
 
 For open questions in a written spec or plan, use [document questions](references/document-questions.md) and return the decisions for its editor. For an exploratory interview, use the brief workflow below.
 
-Accept the caller's objective, initial context, notes path, and brief path.
+Accept the caller's objective, initial context, notes path and brief path.
+
 Return the brief path and remaining open questions to the caller after the exploratory interview.
 
 ## Build the design tree
 
-Build a design tree from the seed. Each node represents an open decision. Its children depend on that decision.
+Build a design tree from the initial request. Each node represents an open decision. Its children depend on that decision.
 
 Before drafting the tree, check the relevant code, configuration and git history. Omit questions those sources answer.
 
@@ -29,17 +30,17 @@ Asking too early forces the user to assume an answer to a prerequisite. If that 
 
 ## Group independent numbered questions
 
-Before opening the question picker, explain in plain language in chat what the implementation does, what's missing and why it matters. Define unfamiliar terms before asking.
+Before opening the question picker, explain in chat what the implementation does, what is missing and why it matters. Use plain language and define unfamiliar terms.
 
 Cite the relevant primary sources when professional practice informs the decision.
 
-Number each question. Group independent decisions up to the question tool's limit. One round saves elapsed time because the user can answer them together.
+Number each question. Group independent decisions up to the question tool's limit so the user can answer them in one round.
 
-Dispatch independent work before waiting for the answers so the pause delays only work that depends on those decisions.
+Dispatch independent work before waiting for answers. Only work that depends on the decisions needs to wait.
 
-When asking the user to choose, state the decision and what they gain and give up with each option in the question itself.
+Include the decision and each option's benefits and costs in the question itself.
 
-Lead with your recommendation and explain why it fits. Allow a free-text alternative.
+Put your recommendation first and explain how it fits the objective. Allow a free-text alternative.
 
 Use the available question tool. Keep the turn open until the user answers, skips or supersedes each required question. A queued question can disappear when the turn ends.
 
@@ -57,7 +58,7 @@ Split facts from decisions before asking. A fact is anything the codebase, confi
 
 Dispatch a background subagent to check the facts. Keep the lookup out of the interview and the main session.
 
-Questions to the user are reserved for preferences, priorities, and context only they hold.
+Ask the user only about preferences, priorities and context that only they know.
 
 Asking the user to look up a fact costs an interview round an agent could save.
 
@@ -75,7 +76,7 @@ Remove it and its children from the frontier and carry the question into the bri
 
 Each question left open costs the user another round later.
 
-Then compose the caller's brief once, at the path the caller named. Composing it earlier hands off unfinished results.
+Write the brief once at the path the caller named. Writing it earlier would give the caller incomplete results.
 
 Include the verbatim seed, every finding with its `file:line` evidence and every decision with its rejected alternatives.
 

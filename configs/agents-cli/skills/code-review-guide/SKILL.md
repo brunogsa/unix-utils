@@ -7,9 +7,9 @@ description: "Verify and post a PT-BR PR reading guide as a GitHub discussion co
 
 Use the same [Evidências section](../pr-proof-section/SKILL.md) for an authored PR description and a review comment.
 
-The evidence standard defines proof levels. The rate-change-risk skill sets the tier. This skill prepares, verifies and publishes the review comment.
+`proof-standards` defines proof levels. The rate-change-risk skill sets the tier. This skill prepares, verifies and publishes the review comment.
 
-When asking someone to review code, use the [read list](../pr-proof-section/SKILL.md) and its code file limit for the risk tier. Reserve time to inspect the proof.
+When asking someone to review code, limit the [read list](../pr-proof-section/SKILL.md) to the number of code files allowed for the risk tier. Leave the reviewer time to inspect the proof.
 
 ## Modes
 
@@ -43,11 +43,7 @@ Follow [the intent source order](references/intent-dir-sources.md).
 
 Use the PR's direct base for tests and file ranking, including in a stack.
 
-Resolve the risk through `rate-change-risk` at this snapshot.
-
-Reuse the supplied rating for an in-progress run.
-
-Otherwise validate the current risk basis.
+Use `rate-change-risk` to assess this snapshot. Reuse the supplied rating for an in-progress run. Otherwise validate the basis for the current rating.
 
 Use only metrics tied to this snapshot.
 
@@ -101,7 +97,7 @@ Compute a SHA-256 digest of the pinned rating basis, concern and intent sources.
 
 Under the PR lock, call `python3 scripts/publish-review-guide.py` with the repo, PR number, head, digest and verified draft path.
 
-The script checks the head and reuses the authenticated account's matching comment or posts and reads back a new one. It checks the head again before returning.
+The script checks the head, then reuses the authenticated account's matching comment or posts and reads back a new one. It checks the head again before returning.
 
 Pass `--snapshot <snapshot.json>` for a prepared PR snapshot so the helper checks all its refs before the write and during readback.
 

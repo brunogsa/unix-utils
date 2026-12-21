@@ -6,7 +6,7 @@ user-invocable: false
 
 # Dispatch and verify agents
 
-Accept the scoped task and prepared inputs for dispatch, or the agent report and its artifacts for verification. Apply the rules below and return the dispatch result or fresh verification evidence.
+For dispatch, take the scoped task and prepared inputs. For verification, take the agent report and its artifacts. Apply the rules below and return the dispatch result or fresh verification evidence.
 
 - [Instruction] Read [references/claude-code.md](references/claude-code.md) before dispatching when running under Claude Code.
   - [Why] It holds the `Agent` description format that only Claude Code uses.
@@ -23,8 +23,8 @@ Accept the scoped task and prepared inputs for dispatch, or the agent report and
 - [Instruction] Delegate TaskList items outside the main goal, including `[Side]` and `[Scout]`, to a subagent. Use `lateral-session` only on request for a new session, window or tmux.
   - [Why] Files for unrelated work take up context the main task needs.
 
-- [Instruction] Route a change to the [TDD chain](../test-driven-development/SKILL.md) when you can name an input for which the pre- and post-change versions behave differently, and to `direct-coder` when you cannot.
-  - [Why] With no such input there is no RED to write, so a TDD cycle manufactures a test that asserts the text you typed.
+- [Instruction] Use the [TDD chain](../test-driven-development/SKILL.md) if you can name an input that produces different behavior before and after the change. Otherwise use `direct-coder`.
+  - [Why] Without such an input, a test can only check the text you typed. There is no RED to verify.
 
 - [Instruction] Never use the TDD chain for documents, specs, plans or other non-code edits, even when you can name a distinguishing input.
   - [Why] Writing and maintaining tests for prose costs more than the regressions they catch.
@@ -41,7 +41,7 @@ Accept the scoped task and prepared inputs for dispatch, or the agent report and
 - [Instruction] Treat 32 minutes as a soft limit. When an agent exceeds it, decide whether to split its task or treat it as stuck.
   - [Why] Half of all subagents finish within 3.3 minutes, so a run past 32 means a scope too big or a stall.
 
-- [Instruction] Identify each dispatch using its brief goal, task number if assigned, and effective model and effort in your tool's format from its reference.
+- [Instruction] Use the dispatch format in your tool's reference. Include a brief goal, the task number if assigned, and the effective model and effort.
   - [Why] The user can audit what each agent is doing and the tier it uses as it starts.
 
 - [Instruction] **CRITICAL: Use a fresh-context subagent when author bias could distort verification, a semantic comparison or a quality judgment about your own work.**
@@ -60,5 +60,5 @@ Accept the scoped task and prepared inputs for dispatch, or the agent report and
 - [Instruction] Send all findings you accept in one round to the fixer in a single dispatch.
   - [Why] Each extra dispatch makes the fixer reread the whole artifact, as the 282 editor runs above show.
 
-- [Instruction] Give every review loop a round cap, and at the cap report what is left to the user instead of starting another round.
-  - [Why] Loops ran past to-spec's "2 reviews, no loop" line, and only the user can decide leftovers are worth more rounds.
+- [Instruction] Set a round limit for every review loop. At the limit, report outstanding findings to the user and stop.
+  - [Why] Loops exceeded to-spec's "2 reviews, no loop" limit. Only the user can decide whether more rounds are worth it.

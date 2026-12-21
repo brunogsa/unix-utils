@@ -10,7 +10,7 @@ Bruno's workstation setup and the rules for editing its configuration.
 
 ## Client tools
 
-For tool names, fallbacks, nested sessions or a worktree base, use the [client guide](references/client-tools.md). The session context identifies the running client without a shell probe.
+Identify the running client from the session context without a shell command. Use the [client guide](references/client-tools.md) for tool names, fallbacks, nested sessions and worktree bases.
 
 ## Dev stack
 
@@ -23,7 +23,7 @@ Each of these five repos supports macOS and Linux and has its own `CLAUDE.md`.
 - `~/oh-my-zsh/` holds zsh settings, aliases and CLI commands Bruno runs in the terminal. Agents may also call these commands.
 - `~/neovim/` configures neovim, including LSP, Treesitter, hotkeys and plugins.
 - `~/unix-utils/` handles system setup and tracks CLI helpers, their configuration and global Claude Code settings, including AGENTS.md, skills and hooks.
-  - Package scripts only agents use as self-contained skills in `~/unix-utils/`. Keep them out of `~/oh-my-zsh/`.
+  - If only agents use a script, package it as a self-contained skill in `~/unix-utils/`. Keep it out of `~/oh-my-zsh/`.
 
 ## Configs are symlinked from repos to system locations - always edit the source repo
 

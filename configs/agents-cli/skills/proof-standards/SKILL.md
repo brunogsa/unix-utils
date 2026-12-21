@@ -9,11 +9,14 @@ instructions-budget: 7
 
 ## Manual proof in a checkout
 
-Write multi-step, environment-dependent or irreversible manual checks to `proof_<slug>.md` in CWD. Keep this file untracked through PR handoff even when a delivery report exists.
+Record multi-step, environment-dependent or irreversible manual checks in `proof_<slug>.md` in the current working directory. Keep the file untracked through PR handoff even when a delivery report exists.
+
 Use the [manual proof template](assets/manual-proof-template.md) to append each dated check and its redacted evidence under its task. Leave existing artifacts for the human to clean up.
 
 Run `python3 scripts/get-manual-evidence.py <checkout>` from this skill's directory. Return its JSON array of root-relative filenames.
-It lists `proof_*.md` files first, then legacy `evidence_*.md` and `manual-tests-evidences.md` files from earlier runs.
+
+The array lists `proof_*.md` files first, then legacy `evidence_*.md` and `manual-tests-evidences.md` files from earlier runs.
+
 An empty list means the script found no local manual evidence. The caller selects evidence relevant to its pinned change.
 
 When automating a manual check, follow the manual-verification checklist rule in `test-standards`.
@@ -39,7 +42,7 @@ Use these minimums before merge. The plan checker reads each category and score 
 
 ## The proof scale
 
-A score describes how directly the evidence checks the claim. It is not a percentage of work completed.
+The score measures how directly the evidence checks the claim. It says nothing about how much work remains.
 
 | Score | What we have |
 |---|---|
@@ -51,7 +54,9 @@ A score describes how directly the evidence checks the claim. It is not a percen
 | 6/7 | We exercise the behavior against real external systems outside production. |
 | 7/7 | We verify the behavior in production after deployment. |
 
-A caller can use the CLI, API or UI. At 5/7, prefer replaying captured data. At 6/7, the external system must actually answer. A stage deployment counts before merge only where allowed.
+A caller can use the CLI, API or UI. At 5/7, prefer replaying captured data. At 6/7, require a response from the external system.
+
+Count a stage deployment before merge only where allowed.
 
 - [Example] Emulators at 5/7 include LocalStack, a local DynamoDB and a Docker Postgres.
   - [Why] Each answers what its authors implemented, not what the real system does, and LocalStack covers only part of AWS.
@@ -64,6 +69,7 @@ A caller can use the CLI, API or UI. At 5/7, prefer replaying captured data. At 
 ## Evidence in acceptance criteria
 
 Start Testable Acceptance Criteria with the collapsed scale from the template. For each proof, name the artifact and the specific result a reader should see.
+
 Use two short sentences at most. Apply [bro](../bro/SKILL.md) and [unslop](../unslop/SKILL.md) to each item.
 
 - Logs showing the slow command stopped after two seconds and left no child processes.
@@ -73,14 +79,15 @@ Use two short sentences at most. Apply [bro](../bro/SKILL.md) and [unslop](../un
 Use the category minimum above. Explain the planned method after its score. If that method falls short, flag the gap before approval. Keep the agreed scores intact during implementation.
 
 For prose, start with `Review check` and keep the task tag, named questions and `**Answer**` slot after the scores.
+
 For production, start with `After deploy:`, name the owner and timing, and plan for 7/7.
 
 Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score from checked artifacts. Keep it in the review record. Missing or stale evidence stays unassessed.
 
 ## Evidence data and quality
 
-- [Instruction] Keep raw evidence in the untracked `proofs/` folder for the worktree's lifetime so another reader can open and check it without your help.
-  - [Why] A reviewer sees only the PR body, so proof must survive until the PR merges and stay checkable after cleanup.
+- [Instruction] Keep raw evidence in the untracked `proofs/` folder for the worktree's lifetime.
+  - [Why] Reviewers need to check evidence independently through merge and from the PR body after cleanup.
 
   - [Example] A reproduction includes the complete redacted command, payload and output, even when the report summarizes them.
 
@@ -88,12 +95,12 @@ Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score 
 
   - [Example] An image or video gets a GitHub upload link plus its CWD path.
 
-- [Instruction] Mask secrets, tokens, authorization and cookie headers and personal data before writing evidence to `proofs/` or sharing it in a PR.
+- [Instruction] Before saving evidence to `proofs/` or sharing it in a PR, mask secrets, tokens, personal data, authorization headers and cookie headers.
   - [Why] A PR body and a shared folder outlive the session, so an unmasked secret leaks to every later reader.
 
   - [Example] Cleanup leaves proof intact. When a delivery report is due, re-check that its evidence links resolve. A dead link counts as `NOT PROVEN`.
 
-- [Instruction] Name each entry `proofs/<slug>/<commit7>-<what>-<session8>.<ext>`, writing the commit part as `<commit7>-dirty` when tracked files had uncommitted changes.
+- [Instruction] Name each entry `proofs/<slug>/<commit7>-<what>-<session8>.<ext>`. Use `<commit7>-dirty` when tracked files had uncommitted changes.
   - [Why] The filename identifies the tested commit or shows that the check included uncommitted changes.
 
   - [Example] `a1b2c3d-dirty-api-call-1a2b3c4d.json`; the `-dirty` suffix is the one `git describe --dirty` appends, and untracked files do not count.
@@ -107,13 +114,13 @@ Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score 
 - [Instruction] Show that a check, gate, script or manual probe fails on a broken variant of what it guards. Until then, mark the item `NOT PROVEN`.
   - [Why] A check that always passes cannot detect a regression.
 
-- [Instruction] Reproduce the before-state, twice where the symptom is intermittent, before any before/after or bug-fix claim, and name the missing half in a `NOT PROVEN` line.
+- [Instruction] Before claiming a fix or comparing results, reproduce the original behavior twice for intermittent symptoms and once otherwise. Identify missing evidence in a `NOT PROVEN` line.
   - [Why] Without a reproduced symptom there is no baseline, so a fix claim has nothing to compare against.
 
   - [Example] The missing half is the before-state, the after-state, or the agreed path; proof through a different path than the agreed one is `NOT PROVEN`, not a pass.
 
 - [Instruction] Meet the six proof-quality standards in every proof, taken from the Evidence and Cleanup sections of `pstack/skills/create-verification-skill/SKILL.md`.
-  - [Why] A proof that skips one can look green while the user's path, a write, or another session's process was never checked.
+  - [Why] Skipping one can hide an untested user path, an unchecked write or interference with another session's process.
 
   - [Example] (a) Exercise the real user path, never internal setters or test-only endpoints.
 

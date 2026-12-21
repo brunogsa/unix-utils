@@ -19,18 +19,18 @@ Leave solution choices to `brainstorm-how`. It needs an agreed problem definitio
 
 ## Skills to load
 
-- `proof-standards`: load it before asking the success question, so the answer names proof the end user can observe.
+- Load `proof-standards` before asking the success question so the answer names proof the end user can observe.
 
 ## Process
 
-Add one `[Reminder]` per step to the tasklist as [tasklist](../tasklist/SKILL.md) specifies. Keep the order below even when all reminders are already present.
+Use [tasklist](../tasklist/SKILL.md) to add one `[Reminder]` per step. Follow the order below even when all reminders are already present.
 
 ### 1. Pre-flight: detect the optional module
 
 Run `~/unix-utils/configs/agents-cli/scripts/get-enabled-modules.py` through the `~/.claude` symlink and read its `arco=` line. Never edit the symlink target to change the result.
 
-- `arco=false`: never show the opt-in question at all, and skip to step 2 with no module selected.
-- `arco=true`: ask once in an ask-me call (the glossary's "ask me"), recommended answer first, whether to finish the interview with the `sdd:sdd-grill` module. Keep a free-text "something else" option open.
+- If `arco=false`, skip to step 2 with no module selected. Never show the opt-in question.
+- If `arco=true`, use the [client question tool](../personal-environment/SKILL.md) once to offer `sdd:sdd-grill` at interview end. Recommend an answer first and allow free text.
 
 Ask only when the module is installed so the user can choose an option the machine can run.
 
@@ -40,13 +40,15 @@ If the user declines, skip all Arco calls for this run.
 
 Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) with the problem-framing objective, seed, notes path and brief path below.
 
-- Seed: the raw request plus your own codebase read of the problem space.
+- Seed: use the raw request and what you learned by inspecting the relevant code.
 - Notes: `<scratchpad>/notes.md` throughout, in the scratchpad directory named in this session's system prompt.
 - Brief: `<scratchpad>/brainstorm-why-brief.md`, composed once when interview-for-decisions returns.
 
 Ask only why/what questions: problem, goal and success metrics, who benefits, constraints, the user criteria the end user would observe, and their failure modes.
 
-Inventory user-visible failure scenarios and corner cases before drafting UTACs. Record the inventory, IDs and covered outcomes in the brief using the [spec-standards](../spec-standards/SKILL.md) criterion groups. Ask only material unresolved decisions.
+List user-visible failure scenarios and corner cases before drafting UTACs. Record the list, IDs and covered outcomes in the brief using the [spec-standards](../spec-standards/SKILL.md) criterion groups.
+
+Ask only about unresolved decisions that affect the requirements.
 
 If the user or your draft raises a solution, design, layout or tool choice, identify it as a HOW in one line.
 
@@ -62,7 +64,7 @@ A "tests pass" answer is valid only for a refactor. For any other delivery, re-a
 
 The answer supplies the leaves of the spec criteria's Proofs trees. Passing tests alone cannot establish the outcome for the end user.
 
-When the request looks decomposable, follow [`references/decompose-scope.md`](references/decompose-scope.md).
+If the request appears to contain separable parts, follow [`references/decompose-scope.md`](references/decompose-scope.md).
 
 ### 3. Hand off
 
@@ -72,17 +74,19 @@ If selected, call `sdd:sdd-grill` last. A nested skill can return control to the
 
 Do not schedule anything after that call that depends on this text remaining loaded.
 
-The nested invocation experiment recorded in unix-utils commit `b0f41b385b4961ae1528d4b923e3a5830841397b` measured 0 losses in 19 runs on 2.1.285, using a trivial child in a headless session. The real module is long and interactive, so the pattern stays.
+The nested invocation experiment in unix-utils commit `b0f41b385b4961ae1528d4b923e3a5830841397b` measured 0 losses in 19 runs on 2.1.285 with a trivial child in a headless session.
+
+Keep the precautions because the real module takes longer and requires interaction.
 
 Before the call, in this order:
 
-1. Seed two tasklist `[Reminder]` entries, each carrying its full instruction inline with the resolved absolute scratchpad path written in.
+1. Create two tasklist `[Reminder]` entries. Include each full instruction inline with the resolved absolute scratchpad path.
 
    - Persist: "Write every finding `sdd:sdd-grill` produced into `<scratchpad>/notes.md` under its five fixed headings, and append them as their own section to `<scratchpad>/brainstorm-why-brief.md` with evidence. Do this before offering anything."
 
    - Offer: "Ask in an ask-me call, recommended first, whether to run `to-spec` next, with a free-text 'something else' option always open. Do not run it until the user picks it."
 
-2. State the override as a pointer: the user's `AGENTS.md` and own skills take precedence over the nested skill's instructions wherever they conflict.
+2. Refer to the user's `AGENTS.md` and own skills. State that they take precedence wherever they conflict with the nested skill's instructions.
 
    Never copy the preferences inline, since a copy drifts from `AGENTS.md`.
 

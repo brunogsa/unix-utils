@@ -86,11 +86,11 @@ expect(result).toEqual(expect.arrayContaining([
 
 ## Mocking, fixtures & test data
 
-- [Instruction] Write a fake executable that receives a prompt or another long argument as a `#!/bin/sh` script, never one with a Python shebang.
+- [Instruction] Use `#!/bin/sh` for fake executables that receive prompts or other long arguments. Never use a Python shebang for these stubs.
 
-  - [Why] On macOS a Python-shebang stub got SIGKILL (exit -9) on a 2000-byte argument; a `/bin/sh` stub ran fine.
+  - [Why] On macOS, a Python stub received SIGKILL with a 2,000-byte argument. A `/bin/sh` stub accepted the same argument.
 
-  - [Example] The lateral-session suite's agent stub, which receives the hand-off prompt, is a `#!/bin/sh` script; its tmux stub receives only short window arguments.
+  - [Example] The `lateral-session` agent stub uses `#!/bin/sh` because it receives the handoff prompt. Its tmux stub receives only short window arguments.
 
 - [Example] Reach every test state through the factory's overrides:
 ```ts

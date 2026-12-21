@@ -6,6 +6,7 @@ description: "Run independent items concurrently, one git worktree each, then me
 # Parallel execution in per-item worktrees
 
 Give concurrent tasks separate worktrees so each uses its own Git index. To provision an existing checkout, use the standalone operation below.
+
 Dispatch a single item in the main tree. Sequential runs need no new worktrees.
 
 The caller identifies independent items from its dependency data. Never ask the user which items can run in parallel.
@@ -17,10 +18,11 @@ Require only these four inputs.
 - **The candidate set** contains IDs of items whose dependencies the caller has verified. This skill never reads a dependency graph.
 
 - **One file list per candidate** names the paths that item expects to touch. Both checks below use these lists.
-- **A base commit** supplies the SHA for every worktree. Resolve HEAD once for the whole set so every sibling starts from the same revision.
+- **A base commit** supplies the SHA for every worktree. Resolve HEAD once so all worktrees in the set start at the same commit.
 - **A slug** uniquely identifies the run in branch names and worktree paths so concurrent runs cannot collide.
 
 This skill handles the remaining checks and operations.
+
 Each extra input would add another requirement for every new caller.
 
 ## Eligibility - two file predicates the caller has not checked
@@ -32,6 +34,7 @@ Run both checks on the candidate set.
 - **Check for shared files between candidates** by comparing each pair of file lists.
 
 - **Exclude items that touch uncommitted paths in the main tree.** Find those paths with `git status --porcelain`.
+
   A fast-forward merge would stop to avoid overwriting local changes.
 
 When candidates overlap, keep the lowest ID. Reconsider the others in a later round after the conflicting item merges.
@@ -58,17 +61,22 @@ Each worktree starts clean at that commit. Its diff contains only that item's ed
 
 ### Provision an existing checkout
 
-Accept the original checkout, the existing destination worktree and the relative paths of required untracked inputs.
+Accept the original checkout, existing destination worktree and relative paths of required untracked inputs.
+
 Parallel tasks may also need local dependency directories. A per-unit caller supplies its plan and optional spec. Return the destination path and any missing inputs.
 
 For each required untracked input, create a symlink at the same relative path in the destination. Use the absolute source path.
+
 Both worktrees then see edits to a plan, spec or shared note. Use the checked-out commit for tracked inputs already present.
 
 Copy checkout `.env*` files, including nested project environments, as independent files at the same relative paths.
+
 On retry, preserve existing destination files and links. Report conflicting destinations before dispatch.
 
 For parallel tasks, inspect `git ls-files --others --ignored --exclude-standard --directory` in the source checkout.
+
 Link the ignored dependency directories that tests or hooks require, including nested `node_modules`. Strip trailing slashes before linking.
+
 If a task changes a dependency manifest or lockfile, unlink the dependency directory and install a private copy before modifying it.
 
 The caller retains ownership of creation, dispatch, merge and cleanup. Provisioning an existing worktree performs none of those operations.
@@ -83,7 +91,8 @@ If the caller has no ledger, dispatch the wave once and skip top-up rounds.
 
 ## Dispatch - one message for the whole set
 
-Spawn every agent in the set in a single message, so they run concurrently.
+Spawn every agent in the set in a single message so they run concurrently.
+
 Separate messages would serialize dispatch and waste the time saved by parallel work.
 
 Add the required worktree path and branch name to each item's usual prompt.
@@ -91,13 +100,14 @@ Add the required worktree path and branch name to each item's usual prompt.
 ## Asking for a top-up while the wave runs
 
 When checking eligibility during a wave, account for items already in flight.
+
 Otherwise the query may mistake active work for a stalled run and wait for human intervention.
 
 Run both file checks on every new candidate. Include files used by **active** siblings as well as finished ones.
 
 ## Merge-back - rebase in the worktree, fast-forward in the main tree
 
-After every item reports a terminal outcome, merge only the items the caller accepted, one at a time in ascending ID order, unless the caller’s chain-abort rule halts the wave.
+Wait for a final outcome from every item. Unless the caller's chain-abort rule halts the wave, merge only accepted items, one at a time in ascending ID order.
 
 Ascending ID order keeps the commits in the same linear order as a sequential run.
 
@@ -110,20 +120,23 @@ Rebase inside the worktree because Git refuses to rebase a branch checked out el
 
 Rebase every branch, including the first. The first rebase does nothing, but using the same two commands avoids a special case.
 
-A rebase conflict means the file-disjointness predicate was wrong for that pair.
+A rebase conflict means the check for overlapping files missed a conflict between those items.
+
 Run `git rebase --abort`. Preserve the worktree and branch, then follow the caller's halt procedure and name the branch.
+
 This lets a human inspect the conflicting changes before resolving them.
 
 ## Cleanup, and the exception it carves
 
 After each merge, inspect the worktree root for `proofs/` or manual proof files returned by [proof-standards](../proof-standards/SKILL.md).
+
 Until 2027-03-18, also treat the legacy `evidences/` folder and `evidence_*.md` files as proof.
+
 If you find any proof, retain the worktree and branch. Report both for human cleanup after proof handoff.
 
-Otherwise, run `git worktree remove "<worktree-path>"`. If it succeeds, run
-`git branch -d "parallel/<slug>/t<id>"` in a separate call.
+Otherwise, run `git worktree remove "<worktree-path>"`. If it succeeds, run `git branch -d "parallel/<slug>/t<id>"` in a separate call.
 
-`git branch -d` refuses an unmerged branch, so the delete cannot outrun the merge.
+`git branch -d` refuses to delete a branch that has not merged.
 
 If removal fails, retain the worktree and branch and report both with Git's error for the user's batch cleanup. Never use `--force`, because it can erase local files.
 
@@ -133,11 +146,11 @@ Leave caller-created worktrees alone. They may hold material the user still need
 
 ## What parallelism does not change
 
-- The orchestrator stays the only role that creates a branch or a worktree, and the only role that spawns agents. A dispatched agent never checks anything out.
+- Only the orchestrator creates branches or worktrees and spawns agents. A dispatched agent never checks anything out.
 
 - Run the caller's acceptance check for each report as it arrives. Retry a failed item in its own worktree while the others continue.
 
-- A failure or block inside a set is that item's alone. Its siblings finish and merge normally, and the caller's retry and chain-abort rules apply exactly as in a sequential run.
+- A failure or block affects only that item. Other items finish and merge normally. Apply the caller's retry and chain-abort rules as in a sequential run.
 
 An agent may see little or no history in `git log <base-sha>..HEAD` because other agents commit to their own branches.
 

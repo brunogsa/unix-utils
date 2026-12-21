@@ -87,7 +87,7 @@ See [`references/ab-eval.md`](references/ab-eval.md) before designing or running
 - [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing a `*-standards` skill, but not an ordinary skill.
   - [Why] Those skills carry `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` markers ordinary prose lacks.
 
-- [Instruction] Explain the decision behind each directive in a skill.
+- [Instruction] Explain why each directive matters.
   - [Why] Readers need the reason to handle cases the examples omit.
 
 ## Descriptions
@@ -145,8 +145,8 @@ Use `--show-data` to inspect historical and fixture references separately. Revie
 
 ## Output formats and examples
 
-- [Instruction] Give a literal template to reproduce exactly when the skill's job is to produce a specific format.
-  - [Why] A literal template lets the caller reproduce the format without guessing how to interpret a description.
+- [Instruction] Provide an exact template when a skill requires a specific output format.
+  - [Why] A caller can copy a template without guessing where each field belongs.
 
 ```markdown
 ## Report structure
@@ -201,7 +201,7 @@ When a file exceeds its budget, apply [budget overrides and trimming](references
 
 ## Procedural skills
 
-- [Instruction] Ship an `assets/flowchart.md` with every step-shaped skill.
+- [Instruction] Include `assets/flowchart.md` in every skill with a sequence of steps.
   - [Why] Mermaid can fall out of sync with the steps. Keeping the diagram in assets saves context on each trigger.
 
 - [Instruction] Order procedural flowchart sections `## Glossary`, `## Flowchart`, then `## Pseudo-code`.
@@ -230,9 +230,9 @@ When a file exceeds its budget, apply [budget overrides and trimming](references
 - [Instruction] Before adding process to a rushed step, rewrite its completion criterion so a third party can check every item it covers.
   - [Why] A precise criterion can prevent skipped work without adding runtime.
 
-  - [Example] "produce a review" → "list every modified function, each with its covering test or explicitly marked untested."
+  - [Example] Replace "produce a review" with "list every modified function and its test, or mark the function untested."
 
-- [Instruction] Add gates, fresh-context subagents or steps in separate contexts only if the rewritten criterion remains inherently subjective AND the rushing continues.
+- [Instruction] Add gates, fresh-context subagents or steps in separate contexts only if the rewritten criterion still requires judgment and agents still skip work.
   - [Why] Every future run incurs the cost of those extra checks.
 
 - [Instruction] When someone reports a missed trigger or ignored instruction, test the report with `scripts/run_eval.py` before rewriting the skill.
