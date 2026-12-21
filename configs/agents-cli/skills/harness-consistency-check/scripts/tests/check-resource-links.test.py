@@ -233,6 +233,14 @@ def test_angle_brackets_allow_a_link_to_a_filename_with_spaces(tmp_path):
     assert "a: 2/2 files reachable" in result.stdout
 
 
+def test_percent_encoded_colon_allows_a_link_to_a_filename_with_colon(tmp_path):
+    write(tmp_path, "a/SKILL.md", "[Notes](references/12%3A30.md)")
+    write(tmp_path, "a/references/12:30.md")
+    result = run_check(tmp_path)
+    assert result.returncode == 0
+    assert result.stdout.splitlines() == ["a: 2/2 files reachable"]
+
+
 def test_indented_examples_cannot_mask_missing_links_but_list_prose_counts(tmp_path):
     write(tmp_path, "a/SKILL.md", """
     [Code](code.md)
