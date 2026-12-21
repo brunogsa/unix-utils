@@ -7,7 +7,12 @@ instructions-budget: 5
 
 # Script standards
 
+
+AI!: It seems to me the reference below should be inlined here, since it always load, basically.
+
 Before creating, converting, renaming or testing a script, read [script authoring](references/script-authoring.md). It covers shell arguments, language choice, conversion, naming and tests.
+
+AI!: Do we need this one below?
 
 The [conversion report](references/conversion-verdicts.md) records the original shell script inventory.
 
