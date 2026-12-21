@@ -7,10 +7,6 @@ instructions-budget: 12
 
 # Script standards
 
-AI!: It seems to me the reference below should be inlined here, since it always load, basically.
-
-AI!: Do we need this one below?
-
 See [skill-standards](../skill-standards/SKILL.md) for ownership and placement of scripts in the agent tools. For a skill’s scripts, put tests in `scripts/tests/`.
 
 ## Scripts
