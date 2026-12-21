@@ -77,8 +77,7 @@ AI!: I think the why of the bullet below is more about allowing human to verify 
 
 AI!: The instruction below feels like a lazy loadable thing, that could be out of AGENTS.md
 
-- [Instruction] **CRITICAL: When I tweak, edit, reject, reword or hand-edit your output, infer the rule behind my change. Apply it across our changes and to every later case.**
-  - [Why] When you postponed checking similar cases, I had to repeat the same comment four times in one review.
+
 
 ### Scannable output
 

@@ -1,9 +1,13 @@
 ---
 name: improve-from-user
-description: "Mine the current session's user turns, or a batch window of stored learnings, for AGENTS.md / skill updates."
+description: "Apply a user correction, rejection or hand edit across related output. On request, review session feedback or stored decisions and propose changes to AGENTS.md or skills."
 ---
 
 # Improve from User
+
+For a correction during a task, infer the rule behind the edit and apply it to matching cases in this work and later responses. This saves the user from repeating the correction.
+
+Stop there unless the user requested a learning review. A correction alone does not authorize a permanent change to their instructions.
 
 Review feedback in the current session's transcripts and identify lessons to add to AGENTS.md or skills.
 
