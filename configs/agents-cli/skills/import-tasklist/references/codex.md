@@ -10,6 +10,6 @@ In Codex, `~/unix-utils/configs/agents-cli/scripts/run-tasklist.py` manages the 
 
 - **Update a task** with `run-tasklist.py start <id>` for an `in_progress` entry. Use `run-tasklist.py block <id> --by <blocker-id>` for a resolved dependency.
 
-- **List tasks** with `run-tasklist.py list`. Each line reads `#<id> [<status>] [<category>] <title>`. Everything after the category is the title.
+- **List tasks** with `run-tasklist.py list`. Each line reads `#<id> [<status>] [<category>] <title>`. For blocked tasks, exclude the trailing blocker list when matching titles.
 
 - **Failure** returns a nonzero exit code. An unknown ID returns 2. In step 6, treat a failed `add` as a failed create and a failed `start` as a failed update.

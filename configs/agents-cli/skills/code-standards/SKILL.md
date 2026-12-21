@@ -93,7 +93,7 @@ Open `references/more-examples.md` when you need a worked example to understand 
 - [Instruction] Prefix booleans with `is`/`has`/`should`/`can`.
   - [Why] An affirmative prefix tells readers the value is boolean and what `true` means.
 
-- [Instruction] **CRITICAL: Use a named boolean in the if statement for conditions with 3+ clauses or a negated collection test such as "not all" or "not any".**
+- [Instruction] **CRITICAL: Use a named boolean in the if statement when a condition has 3+ clauses or negates a quantifier over a collection, such as "not all".**
   - [Why] A name explains what the condition means without making readers unpack each clause or negation.
 
 - [Instruction] Use plural names for arrays and the suffix `Set` or `Map` for the corresponding collection type.
@@ -207,7 +207,7 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 }
 ```
 
-- [Instruction] **CRITICAL: Pass errors on or log them explicitly. Fail immediately if an internal assumption breaks. Never hide the failure with a type conversion, suppression or default.**
+- [Instruction] **CRITICAL: Pass errors on or log them explicitly. Fail immediately when an internal invariant breaks. Never hide the failure with a type conversion, suppression or default.**
   - [Why] Continuing after a hidden error can corrupt downstream data and obscure the cause.
 
 - [Instruction] Include the affected entity's identifying key (SKU, order id, user id) in the error message itself, not only in surrounding logs.

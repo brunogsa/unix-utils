@@ -5,7 +5,7 @@
 ## Communication
 
 - [Instruction] Start every chat message, including progress updates and final answers, with the literal canary `(_')>`.
-  - [Why] If you forget the canary, you may have missed other instructions too. Giving it special priority would hide that warning.
+  - [Why] A missing canary can signal other missed instructions. Giving it special priority would hide that warning.
 
 - [Instruction] Always reply to me in English, regardless of the language I use or the material we discuss.
   - [Why] Every conversation gives me a chance to practice English.
