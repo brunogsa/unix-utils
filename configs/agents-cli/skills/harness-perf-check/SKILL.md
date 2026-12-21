@@ -1,11 +1,11 @@
 ---
 name: harness-perf-check
-description: "Audit CLAUDE.md and skills against research-backed performance budgets. USE PROACTIVELY after editing CLAUDE.md or any SKILL.md to catch drift. Trigger on 'performance check' / 'check budget'. Report-only unless --auto."
+description: "Audit instructions, skills and unix-utils test runtime. Run after editing CLAUDE.md or a skill, or on 'performance check' or 'check budget'. Report only unless --auto."
 ---
 
 # Harness performance check
 
-Report instruction and skill budgets. Apply cuts only with `--auto`.
+Apply prose cuts only with `--auto`.
 
 ## Usage
 
@@ -25,6 +25,7 @@ Examples:
 
 | Target | Budget | Rationale |
 |---|---|---|
+| Full unix-utils suite | Wall time below 125% of baseline | Compare runs on the same machine with the same number of workers. |
 | CLAUDE.md non-blank lines | 260 | [Marker-convention re-derivation: [Why] pairs double lines-per-instruction; count is the real gate](references/research-claudemd-budgets.md#claudemd-length) |
 | CLAUDE.md characters | 40,000 | [Floor of Claude Code's "Large CLAUDE.md" startup warning](references/research-claudemd-budgets.md#claudemd-chars) |
 | CLAUDE.md `@path` imports | 0 | [Each import loads at launch but escapes every CLAUDE.md budget above](references/research-claudemd-budgets.md#claudemd-imports) |
@@ -144,43 +145,28 @@ scripts/check.py <path>    # repo mode
 - Both modes also audit `agents/*.md` against the canonical `~/.claude/agents` dir (resolved via `readlink -f`), hard-failing if unresolvable.
 - Exit code is 0 when all budgets are met, 1 otherwise.
 
-## What the Report Looks Like
+## Full suite
 
-A status table, one `Measured | Budget | OK`-or-`OVER` row per budget, then a section per failing budget naming the offenders, plus a per-skill CRITICAL-ratio table and the density total.
+User and unix-utils audits run the entire suite once through `run-tests.py`. The clock covers the runner, including its headroom check. Ordinary test runs have no time limit.
 
-## Who Triages
+Use the actual worker count to look up [the baseline](suite-baselines.json). Report workers, seconds, baseline, limit, percentage change and verdict.
+A missing or incompatible measurement, incomplete run or test failure fails the audit.
 
-- Fixes need judgment: which rule to merge, prune, split or move.
-- Blind consolidation damages intent, so by default the user triages.
-- `--auto` replaces that triage with 3 independent judges, below.
+For an explicit calibration, time one successful full run per count with `./run-tests.py -- -n N`. Verify the actual allocation and record the machine, commit and seconds.
+Keep the shared worker limits. Never update a baseline automatically.
 
-### Offer to run the audit on an opus subagent
+## Report and triage
 
-The subagent stays report-only.
+Report each measurement, limit and verdict, then list offenders, per-skill CRITICAL ratios and density totals.
 
-When the report shows overages, end it with an offer: delegate the **candidate hunt**.
+For prose overages, offer to delegate the candidate search. With approval, spawn `agent(subAgent=performance-check-auditor, title=Audit performance-check overages)`.
+The auditor only reports. Apply only the user's picks because cuts can change intent.
 
-On the user's go-ahead, main spawns `agent(subAgent=performance-check-auditor, title=Audit performance-check overages)`, which returns a ranked menu:
+**Pin performance-check-auditor to opus.** A cheaper model once combined two independent instructions and hid one from the count.
 
-- Walk trim-hierarchy steps 1-4 over every offending file, collecting candidates rather than stopping at the first that clears the overage.
+With `--auto`, run three independent auditors in parallel with separate verdict paths. Apply agreed cuts without asking. Resolve splits by the stronger quoted reason. Report each cut and why.
 
-- Verify each candidate's arithmetic on a scratchpad copy - the script measures, the auditor proposes, neither edits the source.
-
-- Never the override step (`words-budget`/`instructions-budget`) - that's a budget trade-off the user owns, not a trim.
-
-**`performance-check-auditor` is pinned to opus, never a cheaper tier.** Delegation moves the *reading* off main, not the judgment.
-
-A sonnet run merged two separately-violable instructions with an "and": the count drops, the hidden-instruction defect ships.
-
-By default the user judges the menu and main applies only their picks.
-
-- Why: every cut loses rule text, so that judgment is the user's.
-
-With `--auto`, main runs 3 `performance-check-auditor` judges in parallel, each with its own verdict path, applies the cuts unasked - agreement wins, a split goes to the stronger quoted reason - and reports each cut and why.
-
-- Why: the user need not explain or review the judgment each run; three independent judges stand in for that review.
-
-Both modes keep the trim order and never re-mark a directive as an `[Example]`.
+In both modes, collect candidates across all offending files through steps 1 to 4. Verify the arithmetic on scratchpad copies. Never propose an override as a cut or relabel a directive as an `[Example]`.
 
 ### Quote both sides, never cite by line number
 

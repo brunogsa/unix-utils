@@ -1,0 +1,54 @@
+{
+  "machine": {
+    "os": "Darwin",
+    "arch": "arm64",
+    "cpu": "Apple M2 Pro",
+    "logical_cores": 12
+  },
+  "samples": {
+    "1": {
+      "seconds": 629.675544208,
+      "commit": "ae974911172704ae9000a05da8107e45e2a102df"
+    },
+    "2": {
+      "seconds": 310.5682785,
+      "commit": "ae974911172704ae9000a05da8107e45e2a102df"
+    },
+    "3": {
+      "seconds": 210.862694958,
+      "commit": "ae974911172704ae9000a05da8107e45e2a102df"
+    },
+    "4": {
+      "seconds": 166.25573625,
+      "commit": "ae974911172704ae9000a05da8107e45e2a102df"
+    },
+    "5": {
+      "seconds": 143.806817709,
+      "commit": "ae974911172704ae9000a05da8107e45e2a102df"
+    },
+    "6": {
+      "seconds": 132.236827125,
+      "commit": "ae974911172704ae9000a05da8107e45e2a102df"
+    },
+    "7": {
+      "seconds": 124.80703925,
+      "commit": "ae974911172704ae9000a05da8107e45e2a102df"
+    },
+    "8": {
+      "seconds": 123.560341166,
+      "commit": "ae974911172704ae9000a05da8107e45e2a102df"
+    },
+    "9": {
+      "seconds": 122.674511084,
+      "commit": "ae974911172704ae9000a05da8107e45e2a102df"
+    },
+    "10": {
+      "seconds": 124.5696545,
+      "commit": "ae974911172704ae9000a05da8107e45e2a102df"
+    },
+    "11": {
+      "seconds": 121.099725208,
+      "commit": "ae974911172704ae9000a05da8107e45e2a102df"
+    }
+  }
+}
