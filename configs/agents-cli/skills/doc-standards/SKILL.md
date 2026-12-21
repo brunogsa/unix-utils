@@ -22,10 +22,10 @@ AI!: In the bullet bellow I think a document mentioning its own step number is f
 
 AI!: About the bullet below, untracked evidence might not even be openable by the author, since I might delete it (specially if a temporary file etc)
 
-- [Instruction] Cite only sources the reader can open. Summarize uncommitted scratch files inline, including any task names or terms defined only there.
-  - [Why] Only the author can open an untracked evidence file.
+- [Instruction] Cite only sources the reader can open. Summarize untracked or temporary evidence in the document, including any tasks or terms defined only there.
+  - [Why] A local file may never reach other readers. Once someone deletes it, even the author can lose the evidence.
 
-  - [Example] Replace the untracked reference `// see proof_erp-empty-stage.md §9` with `// Stage proved the ERP rejects an all-bonused, kit-less payload.`
+  - [Example] Replace the untracked reference `// see proof_erp-empty-stage.md §9` with `// In staging, the ERP rejected a payload with only bonus items and no kits.`
 
   - [Example] Omit `// until the schoolErrors task reports it`. The ticket already tracks the deferred work.
 
