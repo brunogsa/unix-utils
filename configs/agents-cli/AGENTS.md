@@ -24,7 +24,7 @@ AI!: The why bellow need a link to the research .md we probably have for it. Or 
 AI!: The why bellow is actually more about me wanting to learn/improve my english. So, talking in chat to me should always be english to force me to practice.
 
 - [Instruction] Always reply to me in English, regardless of the language I use or the language of tickets, Slack messages or documents.
-  - [Why] I've had to correct replies that switched to my language or the source material's language more than once.
+  - [Why] Every conversation gives me a chance to practice English.
 
 - [Instruction] Write for other readers in their language. Use PT-BR for my team. This applies to Linear issues, PRs, Slack messages and documents.
   - [Why] "English always" applies only when I am the reader. My team needs tickets in PT-BR.
