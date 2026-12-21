@@ -22,9 +22,11 @@ See [commit message arguments](references/guarded-git-forms.md#commit-message-ar
 - [Instruction] Split unrelated changes into small commits, each with one purpose.
   - [Why] Reviewers can then check and revert each change without undoing unrelated work.
 
-- [Instruction] Ensure every commit builds on its own wherever the language has a build step.
-  - [Why] A commit that doesn't build breaks `git bisect` and any rollback that lands on it.
-  - [Example] Commit a migration's move, reference updates and deletion together. Separate commits would break the build between steps.
+- [Instruction] Keep each commit buildable when the project has a build step.
+  - [Why] A broken build can prevent a rollback or make a revision impossible to test during `git bisect`.
+
+- [Instruction] When moving code, commit the move, all caller updates and removal of the old code together.
+  - [Why] A partial migration can leave callers pointing to missing code.
 
 - [Instruction] Require passing tests for the whole PR at the final repo-green check. Never require them for each commit along the way.
   - [Why] Reviewers need to see the order of work, including the TDD RED commit where tests fail by design.
