@@ -10,6 +10,8 @@ Personal workstation setup and configuration.
 
 - [Testing](AGENTS.md#testing)
 
+- [Harness diary, backlog and reading list](docs/harness/README.md)
+
 ## Companion repos
 
 [oh-my-zsh](https://github.com/brunogsa/oh-my-zsh) · [tmux](https://github.com/brunogsa/tmux) · [neovim](https://github.com/brunogsa/neovim) · [ghostty](https://github.com/brunogsa/ghostty)

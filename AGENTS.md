@@ -24,6 +24,8 @@ Prefer OS-independent paths. If a tool requires literal home paths, cover both `
 
 - `configs/agents-cli/` holds the installed instructions, skills, hooks, and client configuration. Changes here can affect other repos.
 
+- Edit the [harness diary and backlog](docs/harness/README.md) only when Bruno requests the change or approves it in advance.
+
 ## Editing configuration
 
 - Edit the versioned source under `configs/`. Commands such as Claude Code's `/config`, `git config --global`, and `gh auth setup-git` can replace an installed symlink with a regular file.

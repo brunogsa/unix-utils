@@ -1,0 +1,93 @@
+Yes, in phase 8 we are going to address that. I probably will adopt the principle* shape. About the format, I like it when multiple skills mentions it, over a skill mentioning a reference (internal, hurting information hiding) of another skill. A format should also live in agents-cli/formats/ (like we do with scripts there already), and that would have the benefit of not count as a line/skill on the harness context, just being accessed as a link/reference. The disadvantage is that my skills arent self-contained, if I wanna distribute them eventually. A symlink (agents-cli/formats/ -> skill/**/references/) could probably solve that problem while keep it DRY, I guess. In phase 8 I will probably adopt swarm, arena and interrogate, yeah, but one step at a time. Since we are already talking about his, here are my notes that will shape phase 8:
+
+```
+pstack useful skills: bro, correct, automate-me, create-formal-verification-skill, create-verification-skill, in-your-own-words, interrogate, ketchup, ketchup-video, no-prose, principle-attack-the-premise, principle-boundary-discipline, principle-encode-lessons-in-structure, principle-exhaust-the-design-space,
+principle-foundational-thinking, principle-laziness-protocol, principle-make-operations-idempotent, principle-migrate-callers-then-delete-legacy-apis, principle-minimize-reader-load, principle-model-the-domain, principle-never-block-on-the-human, principle-prove-it-works, principle-redesign-from-first-principles, principle-separate-before-serializing-shared-state, principle-test-behavior-not-implementation, principle-type-system-discipline, recall, reframe, teach, technical-writing, unslop, why, how, blast-radius, swarm, arena (the cross vendor/model might not be my thing), worktree-cleanup
+
+Matt pocock useful skills, https://github.com/mattpocock/skills: to-questionnaire, writing-for-agents (specially the information hierarchy part), domain-modeling, research (specially for web searching reliable sources, research backed information, and to note that as an asset in skills they affect),
+to-tickets (probably it should link to my issue-tracker skill and plan-to-issue-tracker should use it, it should have a good practices for issues tracker in general, having that idea that we write it for humans-first, AI second, via details in appendix), triage, wizard
+
+
+Humanlayer useful skills and agents, https://github.com/humanlayer/skills: describe-pr,  show-me,  build-iterated-agentic-loop, design-control-loop (maybe I can improve my own loops with this), codebase-analyzer, codebase-locator, codebase-pattern-finder, web-search-researcher, rpi (this one I'm really interested)
+
+gstack useful skills and agents, https://github.com/garrytan/gstack: canary, ci-audit, complexity-killer, design-html, design-motion, design-consultation, design-review, devex-review (not exactly the skill, but the intent), eval-plan, health, office-hours
+
+obra/superpowers useful skills and agents: their git worktree skill only
+
+Useful hooks to understand and evaluate if we adopt or not, from karanb192/claude-code-hooks and yurukusa/cc-safe-setup: config-guard, dead-end-registry, git-safety, protect-secrets, protect-tests,
+no-ask-human
+
+This one is VERY IMPORTANT to me. The idea of a principle being a skill is actually interesting, because you say when that apply, when it does, you provide richer details. Should I convert my global AGENTS.md and core *standards into this format? Maybe for CORE principles at least? This probably deserves an eval
+
+In the same line of idea, should I consider each skill invocable by a model as an extra instruction in AGENTS.md to be budgeted, instead of limiting skills per se?
+
+I'm curious about the poteto-mode organization, where it has multiple playbooks that are basically "orchestrators" and flows, like my implement skill. Is it better than have flow/orchestration skills for that? We should discuss about it. Any playbooks I should absorb somehow? This probably deserves an eval
+
+I should deep dive in this:
+HumanLayer
+(Dex Horthy): Explicitly critiques pure SDD ("Why 'spec is the new code' is not enough"). They use RPI / QRSPI (Question → Research → Specify → Plan → Implement) combined with Frequent Intentional Compaction. Rather than treating a static spec as the source of truth, they isolate codebase research into subagents and require human alignment on small, compressed context windows before costly implementation steps.
+
+Do I really do SDD by generating the specs and plan? Or SDD is bigger than that? I'm seeing that "my SDD" way of doing things is more close to RPI (humanlayer workflow) than SDD per se, since my spec/plan is a discardable artifact for human mental alignment and proper AI execution, instead of "specs are the source of truth"
+
+How does RPI research.md and plan.md compare to my spec/plan.md files?
+
+Since the plan is ephemeral and we don't care to reconcile it, and considering I have a skill to sync a plan into Linear (and issue trackers), what should I save in issue trackers' tasks? Which format?
+
+What's the differences and similarities between RPI research and pstack why/how? How does that compare to the grill-me skill from matt pocock? Should my brainstorm skills absorb any of that, specially the code research part? Anything that my spec/plan files should absorb from RPI research.md and plan.md or pstack architect skill?
+
+Do I do proper adversarial review?
+
+I don't like the "human manual verification" phase on RPI. I'm more inclined to "review the proof" philosophy of pstack
+
+I should probably adopt some techniques from RPI to stay out of the "dumb zone" context. Let's find its research backed info and note/improve on that. See too: https://github.com/humanlayer/advanced-context-engineering-for-coding-agents
+
+My harness still lacks proper git worktree isolation and parallelism for wall clock speed
+
+Deep dive on QRSPI / CRISPY
+
+Web search to improve my skill, agent and agents-md-standards
+
+Absorb: Instead, concentrate human reading on high-leverage boundaries (data shapes, public interfaces, plan.md, and security/state mutations) and rely on deterministic runtime harnesses to verify the implementation details
+
+My interview skill should trigger automatically more times by itself. My brainstorm skills should ALWAYS be brutal honest and critique with me, so the idea is really stressed. That also trains my brain to deal with this brutally in meetings. The brainstorm should act as a decision tree that starts top and goes down, breadth first like, since that is the way my human mind generally works better, top-down
+
+Some project repos might use spec-kit and such, and my global configs should allow me with in these too seamlessly
+
+I should remove the Arco grill skill from my setup. Unnecessary complexity
+
+I should link the pstack, gstack, Matt skills and humanlayer skills links in the repo, as other YouTube channels that I have been using our watching, as references that I can more commonly refer, or remember later when presenting to younger engineers
+
+We should have this noted / committed in the repo as a specie of backlog and diary. My notes are gold for us. You never note there by yourself. You always ask me before it, or I request you to do so
+
+The dota2 changelog / patch notes skill should be brainstormed further to be used
+
+I probably need some strong skill for slide design/creation, since I intend to do more presentations from now on. See: https://github.com/zarazhangrui/frontend-slides
+
+I should see a table of metrics measured in metrics-review and quality-gate runs somehow, to understand what was run or not, like a summary. That should probably appear locally, in the verdict file I guess, I don't know. Not sure if it should appear in code-review-guide when I run pr-review in other people code to. Probably. Let's brainstorm this.
+
+This one is CRITICAL: invariants and property based testing are things that I need INTEGRATED in my brainstorm skills and spec/plan. I need first to properly learn about it, then I should probably have a dedicated skill for it, and then my harness must help me think more about it as we do tasks together. We should probably have a leg for this inside metrics-review or similar
+
+I value more the pstack easy of doing a good domain modeling, than the theoretical DDD way. Even though thinking about layers, boundaries, domains, interfaces seems CRITICAL and should be encoded into my own harness and skills
+
+Linus Torvalds’ Data-Structures-First Rule: "Bad programmers worry about the code. Good programmers worry about data structures and their relationships."
+If you get the data types and state transitions right, the module boundaries almost draw themselves.
+
+John Ousterhout’s Deep Modules: The best module is a simple, narrow public interface hiding a rich, complex implementation - with zero pass-through wrappers and single-owner state.
+
+This is CRITICAL: business logic should ALWAYS be a pure function, unless it's proven that is impossible
+
+All the principle* skills I selected above from pstack ARE CRITICAL to me and MUST be absorbed, discussed, learned. Especially: Data-Shape-First Modeling, Parse at the Edge, Trust Inside, Caller-First Sketches, Red-Flag Audit (Split Ownership, Information Leakage, Shallow Wrappers)
+
+explicit todo items that block implementation until Data Shape → Caller Sketch → Boundary Check are completed
+
+I MUST have good git worktree from out there Agnostic to vendors, and to use it on unix-utils to refine it overtime and gather the results in project repos. Wall clock time is being a problem, that this probably will help solving
+
+My wall clock time is awful currently, specially in the brainstorm, implement, review workflow. I MUST learn from these software factories, specially pstack, what to do to fix that. Here we probably need an eval, I guess.
+
+I probably need a skill manager tool: vercel-labs/skills. Let's integrate that, and brainstorm why and how it is going to integrate with my personal skills, agents and hooks
+
+How does kiro use/enforce property based testing? Does it has something to do with the EARS format, that try to fit the rules into invariants? Let's deep dive in this
+
+I inted to have a substep for each skill, so I can understand each one, if absorbing that in my harness makes sense or not and how. principle* skills seems a GOOD idea. Both adopting pstack's ones, and maybe creating some from my *standards skills.
+
+``` Finally, is there a better name for `standards`? What is your brutal honest opinion on this?
