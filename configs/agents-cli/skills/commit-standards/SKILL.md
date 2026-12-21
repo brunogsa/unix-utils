@@ -28,9 +28,6 @@ See [commit message arguments](references/guarded-git-forms.md#commit-message-ar
 - [Instruction] When moving code, commit the move, all caller updates and removal of the old code together.
   - [Why] A partial migration can leave callers pointing to missing code.
 
-- [Instruction] Require passing tests for the whole PR at the final repo-green check. Never require them for each commit along the way.
-  - [Why] Reviewers need to see the order of work, including the TDD RED commit where tests fail by design.
-
 - [Instruction] Never introduce a temporary change that another PR in the stack removes. Move the later change into the earlier PR.
   - [Why] Each PR can merge alone, so temporary code may run in production for weeks.
   - [Example] If PR 6 makes PR 3's optional `routing?` parameter mandatory and removes its guard, require it in PR 3. Callers that don't use it skip the base class.
