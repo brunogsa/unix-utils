@@ -202,8 +202,7 @@ AI!: This instruction should probably live inside the scratchpad skill itself, I
 
 AI!: The bullet below is about the implement skill, not here.
 
-- [Instruction] Write `delivery-report_<slug>.md` in CWD only when an `implement` run has finished or the user explicitly asks for a delivery report.
-  - [Why] A completed batch needs one place for evidence. Chat suffices for routine verification.
+
 
 AI!: It feels that the bullet below should live in proof-standards, not here.
 

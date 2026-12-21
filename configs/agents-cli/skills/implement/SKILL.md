@@ -22,6 +22,8 @@ During task execution, `--auto` uses supplied answers or defaults. If neither ex
 
 For `validate-delivery-report <arguments>`, run `scripts/check-delivery-report.py` with the supplied arguments. Return the diagnostics and exit status. This standalone validation does not start plan execution.
 
+Write `delivery-report_<slug>.md` in the working directory only after the implementation run finishes or the user explicitly requests it. Report routine checks in chat.
+
 ## Execution model - orchestrator + per-task subagents
 
 `/implement` runs asynchronously and hands the finished commits to the human for batch-end review.
