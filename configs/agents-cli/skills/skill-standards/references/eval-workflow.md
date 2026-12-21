@@ -9,14 +9,15 @@ Wait until the runs start to write assertions.
 See `references/schemas.md` for the schema.
 
 Before writing new prompts, search `~/.claude/projects` transcripts with grep for requests that should or should not trigger the skill. See `usage-audit`.
-Transcripts show how people use the skill. Invented prompts can only approximate that usage. Use transcripts for trigger-eval queries under `## Description optimization` too.
+
+Transcripts show how people actually ask for help. Invented prompts can only approximate their language. Use transcripts for the requests that test when the skill runs under `## Description optimization` too.
 
 ## Running and grading
 
 1. **Spawn all runs in the same turn.**
    - For each test case, spawn `agent(subAgent=general-purpose, title=Eval <id> with skill, model=sonnet)` together with `agent(subAgent=general-purpose, title=Eval <id> baseline, model=sonnet)`.
    - Run the baseline without the skill or with its pre-change snapshot. Start it in the same turn as the run with the skill.
-   - Both runs use `model=sonnet`. SKILL.md explains why "Skill evals target `sonnet`". Most daily sessions run on Sonnet, so a stronger model would set the wrong standard.
+   - Both runs use `model=sonnet`. SKILL.md explains why the tests use `sonnet`. Most daily sessions run on Sonnet, so a stronger model would set the wrong standard.
 
    - Save outputs under `<skill-name>-workspace/iteration-<N>/eval-<id>/{with_skill,without_skill}/run-<N>/outputs/`.
 
@@ -26,10 +27,10 @@ Transcripts show how people use the skill. Invented prompts can only approximate
 
 4. **Grade each run** with `agents/grader.md` in the skill's `agents/` directory. The viewer requires the exact field names `text`/`passed`/`evidence` in `grading.json`.
 
-5. **Aggregate**: `python -m scripts.aggregate_benchmark <workspace>/iteration-N --skill-name <name>` (run from this skill's own directory so `scripts.*` resolves).
+5. **Combine the results** with `python -m scripts.aggregate_benchmark <workspace>/iteration-N --skill-name <name>`. Run it from this skill's directory so Python can find `scripts.*`.
    `aggregate_benchmark.py` counts a configuration directory only if it contains a `run-N/` subdirectory.
    Include both `summary` and `expectations` in `grading.json` before aggregating. The script reads pass/fail counts from `summary` and silently reports zeros with `expectations` alone.
-6. **Launch the viewer**: `python eval-viewer/generate_review.py <workspace>/iteration-N --skill-name "<name>" --benchmark <workspace>/iteration-N/benchmark.json`.
+6. **Launch the viewer** with `python eval-viewer/generate_review.py <workspace>/iteration-N --skill-name "<name>" --benchmark <workspace>/iteration-N/benchmark.json`.
    In headless environments, add `--static <output_path>` and read the downloaded `feedback.json`.
 7. **Read `feedback.json`** after the user finishes reviewing. Empty feedback means "fine as-is," so focus on entries with specific complaints.
 
@@ -47,16 +48,19 @@ After improving, rerun all test cases (including baselines) into a new `iteratio
 
 ## Description optimization
 
-`scripts/run_eval.py` and `scripts/run_loop.py` isolate each trigger query in a fresh `CLAUDE_CONFIG_DIR` and a temporary project. Only the injected skill is visible.
-When dozens of descriptions compete, headless runs trigger no skills proactively. A zero score then tells you nothing about the description.
+`scripts/run_eval.py` and `scripts/run_loop.py` test each request in a fresh `CLAUDE_CONFIG_DIR` and a temporary project. Claude sees only the skill under test.
+
+When Claude sees dozens of descriptions in a noninteractive run, it picks no skills on its own. A zero score then tells you nothing about the description.
 The scripts use `ANTHROPIC_API_KEY` if set. Otherwise they copy the subscription OAuth credential from the macOS Keychain or `~/.claude/.credentials.json` into each sandbox.
 When `CLAUDE_CONFIG_DIR` is set, Claude reads credentials only from that directory.
 Without either source, the scripts report an error and exit to avoid recording a false zero.
 
-1. Search real transcripts first, as described under `## Test cases`. Generate ~20 trigger-eval queries that include both should-trigger and should-not-trigger phrasings.
+1. Search real transcripts first, as described under `## Test cases`. Write ~20 requests. Include requests that should trigger the skill and others that should leave it unused.
+
 2. Review them with the user via `assets/eval_review.html` (open directly, or serve locally) before running anything expensive.
-3. Run the optimization loop from this skill's own directory: `python -m scripts.run_loop --eval-set <path> --skill-path <path> --model claude-sonnet-5 [--max-iterations N]`.
-   The loop splits the queries into training and test sets. It rewrites descriptions via `scripts/improve_description.py` and selects the highest *test* score to avoid overfitting visible queries.
+3. From this skill's own directory, run `python -m scripts.run_loop --eval-set <path> --skill-path <path> --model claude-sonnet-5 [--max-iterations N]`.
+
+   The loop splits requests into training and test sets. It rewrites descriptions with `scripts/improve_description.py` and picks the highest *test* score to reward performance on requests the writer didn't see.
 4. Apply the resulting `best_description` to the skill's frontmatter once the user signs off.
 
 ## Package and validate

@@ -1,7 +1,7 @@
 
 ## Call failures
 
-Check the failure kind in this order.
+Check which rule applies in this order.
 
 - If `gh` returns a 403 for a PR without a rate-limit signal, remove it from the watched set without retrying. Mark it settled red "auth failure".
 
@@ -10,7 +10,7 @@ Check the failure kind in this order.
 - Retry the watch's own `gh` or `git` call once for a network drop, timeout, HTTP 5xx or rate limit.
   - Run the retry right away for a one-off failure such as a 502.
 
-  - When the retry fails too, the PR leaves the watched set, red "infra failure: <error>".
+  - If the retry also fails, remove the PR from the watched set and report it red "infra failure: <error>".
 
   - On a rate limit, pause all watch calls until after reset. The affected PR ends red "infra failure: rate limit", never "auth failure".
 
@@ -18,11 +18,11 @@ Check the failure kind in this order.
   - The failed fetch blocks every dependent PR. Waiting for a poll that cannot read origin would delay the same report.
 
 - For any other `gh` or `git` failure, remove the PR from the watched set immediately without retrying. Report it red "infra failure: <error>" with the error.
-  - Example: a 404 on a gone branch, a 422 on fix PR creation, a push a branch-protection rule refuses, or a git call on a dirty tree.
+  - Examples include a 404 for a deleted branch, a 422 when creating a fix PR, a push blocked by branch protection or a Git error on a dirty working tree.
 
   - If origin rejects a push because the branch moved, follow `references/push-and-conflicts.md`. This rejection does not count as a call failure.
 
 - Before retrying a failed PR creation, comment post or push, check whether GitHub applied the first attempt.
-  - A lost response can hide success. Retrying without checking may create a duplicate fix PR or link comment.
+  - GitHub may have accepted the request even if the response never arrived. Retrying without checking may duplicate the fix PR or link comment.
 
   - For example, if the response drops while creating a fix PR and you find the new PR on GitHub, skip both duplicate writes.

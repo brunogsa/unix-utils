@@ -14,7 +14,7 @@ Wait for the user during file review. Keep working while they watch streaming ou
 ~/.claude/skills/open-in-tmux/scripts/open-in-tmux.py <mode> <command>
 ```
 
-`<command>` is the full shell command to run in the pane. Common patterns:
+`<command>` is the full shell command to run in the pane. The table shows common examples.
 
 | Use case | Command |
 |---|---|
@@ -23,7 +23,7 @@ Wait for the user during file review. Keep working while they watch streaming ou
 | Stream live output | `"tail -f /tmp/build.log"` |
 | Watch a process | `"watch -n2 kubectl get pods"` |
 
-`<mode>` selects the placement:
+`<mode>` controls where the command runs.
 
 | Mode | Behavior |
 |---|---|
@@ -34,14 +34,14 @@ Wait for the user during file review. Keep working while they watch streaming ou
 
 ## Picking the mode
 
-Map the user's spoken placement:
+Choose a mode based on where the user wants the command to run.
 
 - "vertical pane", "side by side" → `vertical`
 - "horizontal pane", "below" → `horizontal`
 - "new window" → `window`
 - "pane 2", "send to pane 1" → `pane:<N>`
 
-For multi-pane layouts in one exchange, invoke once per command with the matching mode.
+If the user asks for several panes at once, run the helper once per command with the matching mode.
 
 ## Reviewing a git diff (branch, or since a commit)
 
@@ -54,9 +54,9 @@ When the user says "let me review what you did", use this helper to open the who
 - Without `<ref>`, the helper compares the working tree with the repo's base branch. It tries origin/HEAD, then main, then master.
   - Neovim's `<leader>th` history uses the same base. `<leader>tD` shows the diff since the last push.
 
-- With `<ref>`, the helper compares the working tree with that commit-ish (a SHA, a `git merge-base` output, a branch, a tag).
-  - When the user says "since X", resolve X to that ref and pass it.
-  - For "Review this session" or "let me review" without an explicit ref, resolve `<ref>` without asking the user.
+- With `<ref>`, the helper compares the working tree with the commit identified by a SHA, the output of `git merge-base`, a branch or a tag.
+  - When the user says "since X", find the reference that corresponds to X and pass it to the helper.
+  - For "Review this session" or "let me review" without an explicit reference, choose `<ref>` without asking the user.
   - Use the parent of the first commit *you* made this session.
   - The branch base can include unrelated history in a repo where you commit directly to the default branch.
 
@@ -76,13 +76,13 @@ The helper opens a `vertical` pane running `nvim -c 'DiffviewOpen <ref>'` in the
 - Continue with the next steps immediately and check the output file yourself.
 - Never ask the user to signal when the command finishes.
 
-The script prints a reminder on stdout after every dispatch. Ignore that reminder when streaming.
+After each call, the script prints a reminder on stdout. Ignore that reminder when streaming.
 
 ## Outside tmux
 
 If `$TMUX` is unset, the script exits non-zero and prints the command to stdout.
 
-Tell the user: "I can't open a tmux pane from here, but you can run the printed command yourself."
+Tell the user "I can't open a tmux pane from here, but you can run the printed command yourself."
 
 ## What NOT to use this for
 
@@ -91,6 +91,6 @@ Tell the user: "I can't open a tmux pane from here, but you can run the printed 
 - For streaming, always `tail -f /tmp/file.txt` in the pane.
 - Never re-run the original command (it exits when done, closing the pane immediately).
 
-**Interactive bulk diff-walking.** Only the user can operate `vimreview` and the neovim diffview keymaps (`<leader>td/tD/th`) in an interactive terminal.
+**Reviewing many diffs interactively.** Only the user can operate `vimreview` and the neovim diffview keymaps (`<leader>td/tD/th`) in an interactive terminal.
 
 When the user asks to see a branch or commit diff, use `diffview-in-tmux.py` above. Leave `vimreview` to the user.

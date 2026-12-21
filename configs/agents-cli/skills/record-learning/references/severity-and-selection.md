@@ -21,15 +21,15 @@ Use these rules when recording verdict selections.
 
 ## Unmarked and unselected findings
 
-- For `--marked-in` and a quality-gate caller's explicit required-test list, leave unselected findings with their existing text and write no record for them.
-  - Why: choosing one file or a required-test subset does not express a decision on other findings.
+- For `--marked-in` and an explicit list of required tests from quality-gate, leave unselected findings unchanged and write no record for them.
+  - Choosing one file or some required tests leaves the other findings undecided.
 
 - Record `SKIPPED (user skipped it)` for a finding left unmarked in marked mode, or outside the developer's typed selection.
 
-- That record is decided by `developer` and carries no evidence and no `no_evidence` flag.
+- Credit that decision to `developer`. Omit both the evidence and the `no_evidence` flag.
   - [Why] The developer's silence is a decision needing a final record.
 
-  - [Example] With a floor selection, a finding below the floor reads `SKIPPED (user skipped it)` even if it carries an `AI!:` mark. Only marks within the selection count.
+  - [Example] If the developer selects a minimum severity, a finding below it reads `SKIPPED (user skipped it)` even with an `AI!:` mark. Only marks within the selection count.
 
 - Write no outcome line and no record for an unmarked finding in a verdict file whose source the run did not select.
 

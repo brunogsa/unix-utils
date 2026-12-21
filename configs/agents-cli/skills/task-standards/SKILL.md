@@ -11,7 +11,7 @@ The [tasklist](../tasklist/SKILL.md), [task-breakdown](../task-breakdown/SKILL.m
 
 See [task-status-markers](../task-status-markers/SKILL.md) for status markers.
 
-Small tasks help agents maintain quality in a fresh context. Independent tasks can run in parallel. Agreeing on contracts and testing risky assumptions early prevents rework.
+Small tasks help agents do good work without the original conversation. Agents can work in parallel on independent tasks. Agreeing on shared interfaces and testing risky assumptions early prevents rework.
 
 ## Task shape
 
@@ -22,13 +22,13 @@ Small tasks help agents maintain quality in a fresh context. Independent tasks c
 
   - [Example] Fixes, checks, and retries that lead to the same outcome belong within the same task.
 
-- [Instruction] Give each task a completion condition in its plan, breakdown entry, or task description.
-  - [Why] A named check lets the agent close the task as soon as its own outcome is met.
+- [Instruction] State how to tell when each task is done in the plan, breakdown entry, or task description.
+  - [Why] A specific check lets the agent close the task as soon as it has verified the result.
 
-- [Instruction] Write each task so a fresh-context agent can run it from its brief, acceptance criteria, and file list alone.
+- [Instruction] Write each task so an agent new to the work can complete it using only the brief, acceptance criteria, and file list.
   - [Why] An agent that depends on the original conversation has to reload that history for every task.
 
-- [Instruction] Split a task too big for one commit into sub-steps, one commit each, in build order.
+- [Instruction] If a task is too big for one commit, list the steps in the order you need to build them. Give each step its own commit.
   - [Why] A human can review and merge one commit at a time.
 
   - [Example] Start with the data model or migration. Then implement the domain logic, component and client or adapter. Connect the consumer and add end-to-end tests.
@@ -41,7 +41,7 @@ Small tasks help agents maintain quality in a fresh context. Independent tasks c
 - [Instruction] Order tasks by what they unblock, regardless of the order in the feature description.
   - [Why] Following the description in order can delay work that has no dependencies.
 
-- [Instruction] Start with the task that unblocks the most other tasks. Count direct and indirect dependents.
+- [Instruction] Start with the task that unblocks the most other tasks. Count every task that depends on it, directly or indirectly.
   - [Why] Delaying that task delays every task that depends on it.
 
 - [Instruction] Create a small task to define each shared contract, even if no feature step requests one.
@@ -49,20 +49,20 @@ Small tasks help agents maintain quality in a fresh context. Independent tasks c
 
   - [Example] An OpenAPI definition, an interface or type file, a DB schema or migration, an event payload shape, a stub endpoint returning fixtures.
 
-- [Instruction] Test the riskiest assumption in its own early spike before starting any work that depends on it.
+- [Instruction] Test the riskiest assumption in its own early experiment (a spike). Run it before starting any work that depends on the assumption.
   - [Why] The more work relies on a false assumption, the more you have to redo.
 
-  - [Example] An unproven integration, an unfamiliar library, a performance bet, a design the team argued about.
+  - [Example] An unproven integration, an unfamiliar library, an assumption about speed, or a design the team argued about.
 
 - [Instruction] Prefer tasks that share one small prerequisite over a chain in which each task waits for the previous one.
-  - [Why] The critical path sets the earliest finish, and a chain makes every task part of it.
+  - [Why] When tasks must run one at a time, a delay in any task delays the whole project.
 
 - [Instruction] Assign independent tasks separate files or modules. Adjust their scope if two tasks would edit the same file.
   - [Why] Workers editing the same file must coordinate their changes or risk conflicts.
 
 ## Categories and priority
 
-- [Instruction] Give every task exactly one category from this list: `Task` (default), `Feature`, `Spike`, `Debt`, `Refactor`, `Scout`, `Harness`, `Side`, `Reminder`.
+- [Instruction] Give every task exactly one category. Choose from `Task` (default), `Feature`, `Spike`, `Debt`, `Refactor`, `Scout`, `Harness`, `Side`, and `Reminder`.
   - [Why] Skills can filter tasks by category across tools and files.
 
 - [Instruction] Give every `[Scout]`, `[Harness]` and `[Side]` task subject a priority mark right after its category.
@@ -72,7 +72,7 @@ Small tasks help agents maintain quality in a fresh context. Independent tasks c
 
   - [Example] `[Recommended]` when a doc, code comment or PR text is outdated or wrong, or a test is missing or flaky.
 
-  - [Example] `[Nit]` when behavior is unchanged and nothing is outdated: structure, naming, duplication, readability, or wording that could read better.
+  - [Example] Use `[Nit]` for improvements to structure, naming, duplication, readability, or wording when behavior stays the same and nothing is outdated.
 
-- [Instruction] Read [discovery routing](references/routing-discoveries.md) before classifying a discovery, assigning it or resolving an approved Scout.
+- [Instruction] Read [discovery routing](references/routing-discoveries.md) before you classify or assign an issue you find, or resolve an approved Scout.
   - [Why] The discovery type decides who approves the fix and where it belongs.

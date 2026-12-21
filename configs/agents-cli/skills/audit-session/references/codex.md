@@ -8,11 +8,12 @@ Run the following from the directory that should receive the report. Omit `"<sid
 python3 ~/unix-utils/configs/agents-cli/skills/audit-session/scripts/audit-codex-session.py "<sid>"
 ```
 
-Link the absolute HTML path the command prints. The Codex report uses the local rollout without analysis subagents.
-It includes cost estimates, observed skills, descendant subagents, turn timing and the last recorded completion summary.
+Link to the absolute HTML path the command prints. Codex builds the report from its local session log without asking subagents to analyze it.
+
+The report includes cost estimates, recorded skill loads, all descendant subagents, total time spent in turns and the last recorded completion summary.
 
 When the command exits 3, follow [the Claude Code session audit](claude-code.md).
 
 ## Claude Code session audit from Codex
 
-In Codex, use `spawn_agent` for the `session-auditor` dispatch in step 3 of [the Claude Code session audit](claude-code.md).
+In Codex, use `spawn_agent` to start `session-auditor` in step 3 of [the Claude Code session audit](claude-code.md).

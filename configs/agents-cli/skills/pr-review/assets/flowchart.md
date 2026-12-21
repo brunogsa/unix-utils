@@ -5,7 +5,7 @@ lines-budget: off
 
 # GitHub pull request review
 
-[PR Review](../SKILL.md) prepares the GitHub inputs and publishes the findings from quality-gate.
+[PR Review](../SKILL.md) gathers the details from GitHub and stages the findings from quality-gate in a pending review.
 
 ## Glossary
 
@@ -17,9 +17,9 @@ lines-budget: off
 
 - **Pending review** is a GitHub review draft the human can filter and submit.
 
-- **Pinned snapshot** records the head, reported base, live target tip, and verified patch.
+- A **pinned snapshot** records the PR head, the base GitHub reported, the target branch’s current commit and the verified patch.
 
-- **Posting receipt** records whether GitHub readback verified that a verdict finding was posted.
+- A **posting receipt** records whether reading the review back from GitHub confirmed that a finding was posted.
 
 - **Report-only** lets quality-gate review the commit without applying changes.
 

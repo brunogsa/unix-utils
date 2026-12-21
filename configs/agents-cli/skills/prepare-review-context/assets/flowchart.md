@@ -11,7 +11,7 @@ lines-budget: off
 
 - **Comparison start** is the first commit for this review's diff, either the merge base or the previous reviewed commit.
 
-- **Prepared context** is the pinned diff, base rules, intent, and evidence shared with every leg.
+- **Prepared context** contains the exact diff, base rules, intent and evidence shared with all reviewers.
 
 ## Flowchart
 

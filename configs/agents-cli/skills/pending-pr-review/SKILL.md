@@ -12,15 +12,15 @@ Manage the authenticated user's pending GitHub review on one PR. `pr-review` sta
 
 - Every operation takes the PR URL, the prepared snapshot, and the operation name.
 
-- Staging also takes the routed findings, the local verdict, and earlier posting receipts.
+- To stage findings, also provide the findings selected for posting, the local verdict and receipts from earlier attempts.
 
-- Every write returns verified IDs, exact bodies, anchor locations, and the review URL. A read returns the review summary, the draft comments, and the current PR head.
+- Each write returns verified IDs, exact text, comment locations and the review URL. A read returns the review summary, draft comments and the current PR head.
 
 ## Operations
 
 | Operation | How |
 |---|---|
-| stage | Follow [staging](references/stage.md). It publishes the findings and saves the reviewed originals. |
+| stage | Follow [staging](references/stage.md) to add findings to the draft on GitHub and save the originals you reviewed. |
 | read, revise, remove | Run `python3 scripts/pending_review.py <snapshot.json> <request.json>`. |
 
 All operations leave the review pending. None submits it.
@@ -41,21 +41,20 @@ All operations leave the review pending. None submits it.
 
 - For a finding staged by this skill, use the verified ID and staged body from the staging run.
 
-- For a marker-only comment that asks for its own removal, verify its author, draft membership, ID, exact current body, and, for a reply, its parent ID.
+- If a comment contains only a marker asking for its removal, verify the author, pending review membership, ID and exact current text. For a reply, also verify the parent ID.
 
-- For a human-authored reply, verify its draft membership and its parent through GraphQL `replyTo`.
+- For a human reply, verify that it belongs to the draft and confirm its parent through GraphQL `replyTo`.
 
 - Accept a legacy verdict only when the repository, PR, review, reviewed commit, and the exact finding all match unambiguously.
 
 ## What the script checks
 
-- It holds the staging lock through readback. On contention, follow the lock wait and stale-lock rules in [staging](references/stage.md).
+- The script holds the staging lock until it verifies the result. If another run holds the lock, follow the waiting and expiry rules in [staging](references/stage.md).
 
-- Before writing, it rechecks the PR identity, current head, review owner, pending state, reviewed commit, and current text. It returns a receipt only after a matching readback.
+- Before writing, it rechecks the PR, current head, review owner, pending state, reviewed commit and current text. It returns a receipt only after reading back a matching result.
 
 - If the intended state already exists, it returns that receipt. Retry an interrupted write with the saved request after confirming its target.
 
 - Re-read a changed target before preparing another write, and leave a submitted or unverifiable target alone.
 
-- An edit in the GitHub UI can still race the final comparison. Only some endpoints support
-  [GitHub conditional requests](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests-if-appropriate) for writes.
+- A GitHub edit can still race the final check. Only some endpoints support [GitHub conditional requests](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests-if-appropriate) for writes.

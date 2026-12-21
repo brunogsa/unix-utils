@@ -9,9 +9,9 @@ Restore selected backlog entries and their dependencies to the live tasklist. Th
 
 ## Glossary
 
-- **Background dispatch** queues the sweeper after all selected entries have been attempted. The import can report its results before cleanup finishes.
+- **Background dispatch** starts the sweeper after you try to import every selected entry. You can report results before cleanup finishes.
 
-- **`Depends on`** stores exact task titles. Only a unique live match can become a dependency.
+- **`Depends on`** stores exact task titles. A title must match exactly one live task before you can link it as a dependency.
 
 - **`--file <path>`** selects the backlog file. The default is `tasklist.md` in the working directory.
 
@@ -19,9 +19,9 @@ Restore selected backlog entries and their dependencies to the live tasklist. Th
 
 - **`pending` and `in_progress`** are task statuses. Absent or unrecognized values import as pending.
 
-- **Returned ID** identifies the created task. The folded subject adds the new ID to the task title so live titles can be indexed before restoring links.
+- **Returned ID** identifies the new task. Adding this ID to the subject gives you a folded subject. You can then group IDs by title to restore dependencies.
 
-- **Tasklist sweeper** removes successfully imported entries and deduplicates and renumbers the rest.
+- **Tasklist sweeper** removes successful imports, deletes duplicates and renumbers the remaining entries.
 
 ## Flowchart
 
@@ -93,7 +93,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names represent orchestrator actions. Numbered comments match nodes in the flowchart.
+Function names describe what the agent running the import does. Numbered comments match the steps in the flowchart.
 
 ~~~python
 def import_tasklist(local_ids, file="tasklist.md"):               # 1 ·

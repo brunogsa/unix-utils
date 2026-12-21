@@ -11,21 +11,21 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 ## Glossary
 
-- **32 KiB prompt limit**. A handoff prompt must fit within 32 kibibytes (32,768 bytes).
+- **32 KiB prompt limit** means the handoff prompt must be smaller than 32 kibibytes (32,768 bytes).
 
-- **Closed-window recovery**. The handoff includes one command to relaunch with the same prompt if the new window closes before import.
+- **Closed-window recovery** uses the command in the handoff to relaunch with the same prompt if the new window closes before import.
 
 - **`--file`** points offload and import at the same dedicated tasklist file.
 
-- **Handoff prompt and lateral session**. The prompt records the goal and context links. The launcher opens a fresh session in the same checkout and starts with task import.
+- **Handoff prompt and lateral session** work together. The prompt records the goal and links to relevant material. The new session starts by importing tasks in the same checkout.
 
 - **HEAD** is the checked-out Git commit. The handoff records it alongside each worktree's branch and status.
 
-- **Offload and tasklist sweeper**. Offload copies open tasks to `reboot-tasklist.md`. The sweeper deduplicates and renumbers the saved tasks before import.
+- **Offload and tasklist sweeper** save open tasks in `reboot-tasklist.md`, then remove duplicates and renumber the saved tasks before import.
 
-- **`pending` and `in_progress`** mean queued and active. Reboot names both sets of IDs when it delegates the offload.
+- **`pending` and `in_progress`** mean queued and active. Reboot passes both sets of IDs to the skill that saves the tasks.
 
-- **`[Reminder]`** is a workflow checkpoint. Reboot excludes its own reminders and transfers those of other skills.
+- **`[Reminder]`** marks a step still to do. Reboot excludes its own reminders and transfers those of other skills.
 
 - **Scratchpad** holds the session notes, handoff prompt, and dedicated tasklist file.
 
@@ -101,7 +101,7 @@ flowchart TD
 
 ## Pseudo-code
 
-The function names describe orchestrator actions. This example cannot run.
+The function names describe what the agent running the reboot does. This example cannot run.
 
 ```python
 # 1 · /reboot-session or an equivalent request

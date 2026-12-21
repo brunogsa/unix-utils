@@ -6,11 +6,11 @@ user-invocable: false
 
 # Record learning
 
-Choose the operation that matches the caller's inputs. Each operation prepares or writes a record for the learning store that `improve-from-user` and `usage-audit` read.
+Choose the operation by its inputs. Each prepares or writes records for the learning store that `improve-from-user` and `usage-audit` read.
 
 ## Resolve a parsed mark
 
-With `resolve`, supply the source kind, parsed mark and provenance, original finding, ruling or applied commit, and verification evidence. Include the full answer for a question.
+For `resolve`, give the source type, parsed mark and its origin, original finding, decision or applied commit, and verification evidence. Include the full answer to any question.
 
 Return [the resolved decision](references/resolve-decision.md), reason, decision maker and evidence. If unresolved, return the reason. This operation makes no edits or learning-store writes.
 
@@ -27,19 +27,19 @@ Capture the original finding in `original_finding` and the full answer in `answe
 For a pending PR draft, use the local helper `scripts/draft-outcome.py`.
 
 - `capture` reads JSON with `pr` (canonical PR URL), `review_id`, `comment_id`, `reviewed_commit`, `original_finding`, and verbatim `feedback_text`. Omit `comment_id` for a mark in the review summary.
-  - Supply a stable 1-based `occurrence` for identical marks on the same comment.
-  - Prepare the edit or answer first. Include the exact source `marked_body`, source `expected_body` after marker cleanup, `requested_operation`, `resolution`, and any full `answer` and `evidence`.
+  - Number identical marks on the same comment starting at 1. Keep each `occurrence` stable across retries.
+  - Prepare the edit or answer first. Include the source's exact `marked_body`, its `expected_body` after removing markers, `requested_operation`, `resolution`, and any full `answer` and `evidence`.
   - Use JSON `null` for the expected body of a deletion.
   - When a reply changes a separate comment, also capture its `target_comment_id`, exact `target_marked_body`, `target_expected_body`, and `target_requested_operation`.
-  - Set `source_first` to true when a verified safe target deletion requires source cleanup first.
+  - Set `source_first` to true when you've verified that deleting the target is safe and requires cleaning up the source first.
   - Save the returned receipt before changing the draft.
 
-- `pending <PR URL>` returns outstanding captures. Before resuming a write, compare the live review and both relevant bodies with the captured originals and intended results.
+- `pending <PR URL>` lists pending records. Before resuming a write, compare the current review and both comment bodies with the saved originals and intended results.
 
 - `complete` reads the receipt's `finding_id`, verified `resolution`, and any `answer` and `evidence`. It writes one human learning and returns the receipt.
   - A repeat returns the original completion. A failure leaves the capture pending.
   - A completed `held` outcome preserves the feedback history.
-  - Capture a fresh edit plan for a marker that remains live to get a separate attempt receipt. Repeating the same retry capture returns that attempt's receipt.
+  - If a marker remains, save a new edit plan to get a separate receipt for that attempt. Submitting the same retry again returns the same receipt.
 
 The receipt store uses the existing learning folder. Use `--learning-folder` for an isolated run.
 
@@ -49,6 +49,6 @@ Learning batches can read the human's captured words while the edit awaits verif
 
 With `sync-reviews`, run `python3 ~/unix-utils/configs/agents-cli/lib/review/scripts/capture-review-measures.py`.
 
-The script resumes at the stored pointers. It updates counts, source pointers, run values and learning stores using the configured repositories, GitHub and local session transcripts.
+The script resumes from saved positions. It updates counts, source references, run data and learning stores using configured repositories, GitHub and local transcripts.
 
 Return its completeness message and exit status to the caller. Exit 1 means incomplete capture. Keep the successful sources and name the missing ones.

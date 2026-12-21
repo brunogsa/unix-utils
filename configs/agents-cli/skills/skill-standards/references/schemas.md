@@ -8,7 +8,7 @@ lines-budget: 512
 
 # JSON Schemas
 
-This document defines the JSON schemas used by skill-creator. Jump to the one you need - each section is self-contained.
+Each section describes one JSON file that skill-creator uses. You can read just the section for the file you need.
 
 - [`evals.json`](#evalsjson) - the evals for a skill, at `evals/evals.json` inside the skill directory.
 - [`history.json`](#historyjson) - version progression in Improve mode, at workspace root.
@@ -55,7 +55,7 @@ Defines the evals for a skill. Located at `evals/evals.json` within the skill di
 
 ## history.json
 
-Tracks version progression in Improve mode. Located at workspace root.
+Improve mode tracks each version in this file at the workspace root.
 
 ```json
 {
@@ -213,9 +213,9 @@ Output from the executor agent. Located at `<run-dir>/outputs/metrics.json`.
 
 ## timing.json
 
-Wall clock timing for a run. Located at `<run-dir>/timing.json`.
+The file at `<run-dir>/timing.json` records how long one run took.
 
-**How to capture:** When a subagent task completes, the task notification includes `total_tokens` and `duration_ms`. Save these immediately - they are not persisted anywhere else and cannot be recovered after the fact.
+**Save timing immediately.** When a subagent finishes, copy `total_tokens` and `duration_ms` from the task notification. No other record keeps them, so you cannot recover them later.
 
 ```json
 {
@@ -316,17 +316,17 @@ Output from Benchmark mode. Located at `benchmarks/<timestamp>/benchmark.json`.
   - `run_number`: Integer run number (1, 2, 3...)
   - `result`: Nested object with `pass_rate`, `passed`, `total`, `time_seconds`, `tokens`, `errors`
 
-- `run_summary`: Statistical aggregates per configuration
+- `run_summary`: Summary statistics for each configuration
   - `with_skill` / `without_skill`: Each contains `pass_rate`, `time_seconds`, `tokens` objects with `mean` and `stddev` fields
   - `delta`: Difference strings like `"+0.50"`, `"+13.0"`, `"+1700"`
 
 - `notes`: Freeform observations from the analyzer
 
-**Important:** The viewer reads these field names exactly.
+**Use the exact field names the viewer expects.**
 
-Using `config` instead of `configuration` will cause the viewer to show empty/zero values.
+The viewer shows blanks or zeros if you use `config` where it expects `configuration`.
 
-Putting `pass_rate` at the top level of a run instead of nested under `result` will also cause the viewer to show empty/zero values.
+Keep `pass_rate` inside `result`. Putting it at the top level of a run also makes the viewer show blanks or zeros.
 
 Always reference this schema when generating benchmark.json manually.
 

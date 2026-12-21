@@ -1,8 +1,8 @@
 # Guarded git forms
 
-The Git guard is a shared Claude Code and Codex PreToolUse hook. It checks literal `git` and `git-hunk` invocations in shell command positions. A shell call without either executable in command position passes this hook.
+Claude Code and Codex share a PreToolUse hook called the Git guard. It checks literal `git` and `git-hunk` only as command names. Other shell calls pass this hook.
 
-An explicit invocation outside the allowlist exits 2 and prints the relevant rule.
+If the command is missing from the allowlist, the guard exits 2 and prints the relevant rule.
 
 This file summarizes the rules. Read the guard's `FORMS` table and `block(...)` messages for the exact rules.
 
@@ -10,16 +10,16 @@ This file summarizes the rules. Read the guard's `FORMS` table and `block(...)` 
 
 The guard prevents lost work, protects other sessions' staged files and blocks pushes to protected branches.
 
-Use a standalone call with literal arguments, or use the fixed commit chain. Run a read or search in a separate call when Git output needs filtering.
+Run each command alone with literal arguments or use the fixed commit chain. To filter Git output, read or search it in a separate call.
 
 ## Allowed forms
 
-Use `git status`, `diff`, `log`, `show`, `rev-parse`, `rev-list`, `ls-files`, `cat-file`,
-`merge-base`, `describe`, `ls-tree`, `for-each-ref`, `show-ref`, `ls-remote`, `check-ref-format`,
-and `blame` for inspection. `git symbolic-ref --short HEAD`, read-only `git config`, and
-`git remote -v` or `git remote get-url origin` also work. Use `git-hunk list` or `git-hunk show` to inspect hunks.
+For inspection, use `git status`, `diff`, `log`, `show`, `rev-parse`, `rev-list`, `ls-files`, `cat-file`, `merge-base`, `describe`, `ls-tree`, `for-each-ref`, `show-ref`, `ls-remote`, `check-ref-format` and `blame`.
+
+You can also use `git symbolic-ref --short HEAD`, read-only `git config`, `git remote -v` or `git remote get-url origin`. Inspect hunks with `git-hunk list` or `git-hunk show`.
 
 For a scratch repository, `git init [-q] [-b <branch>] [<absolute directory>]` and `git config [--local] user.name|user.email <value>` also work.
+
 The guard blocks all other `git init` options and writable `git config` keys because `--template`, `core.hooksPath` and `alias.*` can run programs.
 
 Common working forms include the following.
@@ -96,20 +96,20 @@ git -C /path/to/repo status --short
 
 The guard also accepts `-F <file>`. Prefer `-m` so reviewers see the message in the command and you avoid creating and cleaning up a separate file.
 
-Single-quote any `-m` value containing `$`, a backtick, or `!`.
-Inside double quotes, the shell can expand variables, commands or history before Git receives the message.
+Single-quote any `-m` value containing `$`, a backtick or `!`. Inside double quotes, the shell can expand variables, commands or history before Git receives the message.
 
 ## Push
 
-Use `origin` and one fully qualified feature-branch destination. Add `-u` when setting the upstream.
+Push to `origin` and spell out the full destination for one feature branch. Add `-u` when setting the upstream.
 
 ```bash
 git push -u origin refs/heads/feat/example:refs/heads/feat/example
 git push origin '0123456789abcdef0123456789abcdef01234567^{commit}:refs/heads/feat/example'
 ```
 
-Before an authorized rewrite, record the reviewed remote tip with `git ls-remote origin refs/heads/feat/example`. Use its full commit ID as the expected value in the lease.
-Git rejects the push if the remote moved since that commit was recorded.
+Before an authorized rewrite, record the reviewed commit at the tip of the remote branch with `git ls-remote origin refs/heads/feat/example`. Use its full commit ID as the expected value in the lease.
+
+Git rejects the push if the remote branch has changed since you recorded the commit.
 
 ```bash
 git push --force-with-lease=refs/heads/feat/example:0123456789abcdef0123456789abcdef01234567 \

@@ -15,7 +15,7 @@ Three skills handle the transfer.
 
 - `import-tasklist` runs first in the new session.
 
-After hundreds of compactions, a session can lose track of the goal. These steps address problems encountered during a manual transfer.
+After hundreds of summaries of the conversation, a session can lose track of the goal. These steps address problems encountered during a manual transfer.
 
 ## Usage
 
@@ -23,17 +23,17 @@ After hundreds of compactions, a session can lose track of the goal. These steps
 /reboot-session
 ```
 
-The command or an equivalent request in the user's own words satisfies `lateral-session`'s requirement for an explicit request.
+Running the command or asking for the same thing in the user’s own words counts as the explicit request `lateral-session` requires.
 
 This skill takes no `--auto` flag and asks no questions. If a step cannot proceed, stop and report why.
 
 ## Steps
 
-1. **Check tmux before touching anything,** as step 1 of `lateral-session`'s "Handing the task over".
+1. **Check tmux before touching anything.** Follow step 1 of "Handing the task over" in `lateral-session`.
 
 2. **Record any state the new session will need.**
 
-   - Track pending actions under the [tasklist rules](../tasklist/SKILL.md). When an action has no eligible task or parent sub-step, record its state and next action in notes.md.
+   - Track pending actions under the [tasklist rules](../tasklist/SKILL.md). If an action fits no eligible task or sub-step, record its current state and next action in notes.md.
 
      - For example, record how to restore a local service's settings in its eligible task or handoff notes.
 
@@ -41,37 +41,37 @@ This skill takes no `--auto` flag and asks no questions. If a step cannot procee
 
    - The new session receives only the tasklist and scratchpad.
 
-3. **Gather the prompt's facts while the tasks still exist.**
+3. **Gather the details for the prompt while the tasks still exist.**
 
    - Run `tasklist read` for each `in_progress` task to find its current state and next action.
 
-   - Read each task's `metadata`. The offload carries only the subject, status, blockers and description, so any metadata a resumed step needs goes into the prompt's in-flight section.
+   - Read each task's `metadata`. Only the subject, status, blockers and description transfer automatically. Include any metadata needed to resume work in the prompt's section on tasks in progress.
 
-   - Note every step-shaped skill still mid-run and the step it reached, so the new session can reload it.
+   - For every skill still working through a series of steps, note the skill and the step it reached so the new session can reload it.
 
    - For each worktree this goal touched, run `git -C <path> rev-parse --abbrev-ref HEAD`, `git -C <path> rev-parse HEAD`, and `git -C <path> status --short`.
 
-   - Collect every standing constraint the user gave this session, such as secrets, PII, headroom, git rules and "never push" lists. Quote the user's wording where they gave one.
+   - Collect every standing constraint the user gave this session, including rules about secrets, personal data, machine capacity, Git and "never push" lists. Quote the user’s wording wherever available.
 
 4. **Offload every open task by id,** following steps 2 and 3 of `lateral-session`'s "Handing the task over" with the file `<your scratchpad>/reboot-tasklist.md`.
 
    - List every `pending` and `in_progress` task ID, including reminders for other skills still running. Exclude only this skill's own `[Reminder]` entries.
 
-5. **Wait for the offload's `tasklist-sweeper` to finish,** as that section's step 3 says.
+5. **Wait for `tasklist-sweeper` to finish cleaning up the saved tasks**, as step 3 of that section requires.
 
 6. **Write the prompt** to `<your scratchpad>/reboot-handoff.prompt.md`, from the template below.
 
    - Use absolute paths for files. Never paste their contents.
 
-   - Name every task by its quoted title, never by a tasklist or local id, since neither id survives the move.
+   - Quote each task’s title. Never use tasklist or local IDs, since neither survives the move.
 
-   - Check the size with `wc -c`. Keep it under 32 KiB, well inside the 128 KiB single-argument cap `lateral-session` names.
+   - Check the size with `wc -c`. Keep it under 32 KiB, well below the 128 KiB limit for one argument described by `lateral-session`.
 
 7. **Launch** with `lateral-session`'s Launch command, passing this session's working directory as `<repo-dir>`.
 
-   - The prompt carries no worktree lines, because the new session works the same tree and branch.
+   - Omit worktree lines from the prompt because the new session uses the same tree and branch.
 
-   - Read the launch result with `lateral-session`'s result table.
+   - Use the result table in `lateral-session` to interpret the launch result.
 
    - A refused or failed launch leaves the tasks only in `reboot-tasklist.md`. Tell the user, and offer to run `/import-tasklist --file <your scratchpad>/reboot-tasklist.md` here to bring them back.
 
@@ -83,9 +83,9 @@ This skill takes no `--auto` flag and asks no questions. If a step cannot procee
 
      - Relaunch with the same prompt file, or, if the user would rather stay, run `/import-tasklist --file <your scratchpad>/reboot-tasklist.md` here.
 
-   - Stop working the goal in this session. Both sessions share one tree, so a second writer races the first.
+   - Stop working toward the goal in this session. Both sessions share one tree, so simultaneous edits could overwrite each other.
 
-   - Never read the new window back.
+   - Never read the contents of the new window.
 
    - Tell the user this window can close once the new session runs.
 

@@ -5,29 +5,29 @@ lines-budget: off
 
 # Run tasks in worktrees
 
-The orchestrator gives eligible concurrent tasks separate Git worktrees and integrates their accepted branches in task order. The [run-tasks-in-worktrees skill](../SKILL.md) defines the workflow.
+The coordinating agent gives each eligible task its own Git worktree, then merges accepted branches in task order. The [run-tasks-in-worktrees skill](../SKILL.md) defines the workflow.
 
 Numbered pseudo-code comments match the diagram node IDs.
 
 ## Glossary
 
-- **∥ background dispatch**. Agents can run simultaneously while the caller continues to receive and check reports.
+- **∥ background dispatch** lets agents run at the same time while the caller receives and checks reports.
 
-- **Caller and acceptance check**. The caller is the workflow launching the wave. It checks each report to decide whether to integrate, retry, or halt.
+- **Caller and acceptance check** refer to the workflow that starts a group of tasks and how it checks each report to decide whether to merge, retry or stop.
 
-- **Review proof** includes the `proofs/` directory and root manual proof files. Its presence keeps the corresponding worktree and branch available.
+- **Review proof** includes the `proofs/` directory and manual proof files in the worktree root. Keep the worktree and branch if either is present.
 
 - **Fast-forward-only merge** advances the main branch to an accepted branch after rebase. The option is `--ff-only`.
 
-- **In-flight ledger** records assigned tasks, branches, and paths before dispatch. Eligibility checks use it to prevent duplicate work.
+- **In-flight ledger** lists tasks, branches, and paths before agents start. The caller checks this record to avoid assigning any task twice.
 
-- **Rebase and conflict**. Rebase replays an accepted branch's commits on the current main checkout. If Git cannot apply a change, abort the rebase and preserve its worktree for recovery.
+- **Rebase and conflict**. A rebase replays an accepted branch's commits on the current main checkout. If Git cannot apply a change, abort the rebase and keep the worktree for recovery.
 
-- **Top-up** is a new eligibility query while a wave is active. It checks proposed paths against live siblings as well as the main checkout.
+- **Top-up** means checking for more eligible tasks during a run. Compare proposed paths with those used by active tasks and check for uncommitted changes in the main checkout.
 
-- **Wave** is the set of two to four eligible tasks dispatched together. The caller supplies candidate IDs, touched paths, one common base commit, and a unique run slug.
+- **Wave** means two to four eligible tasks started together. The caller supplies candidate IDs, file paths, a common base commit and a short name unique to this run.
 
-- **Worktree** is a separate checkout with its own Git index. This isolates concurrent staging.
+- **Worktree** is a separate checkout with its own Git index. Each agent can stage changes without affecting what other agents stage.
 
 ## Flowchart
 
@@ -77,7 +77,7 @@ flowchart TD
 
 ### Create and dispatch the wave
 
-After all reports pass acceptance, continue to [Rebase and integrate accepted branches](#rebase-and-integrate-accepted-branches).
+After all reports pass the acceptance check, continue to [Rebase and integrate accepted branches](#rebase-and-integrate-accepted-branches).
 
 ```mermaid
 flowchart TD
@@ -130,7 +130,7 @@ flowchart TD
 
 ## Pseudo-code
 
-The pseudo-code illustrates what the orchestrator does. It does not run.
+The pseudo-code shows what the coordinating agent does. It does not run.
 
 ```python
 # 1 · Caller owns candidate selection and supplies the common base commit.

@@ -7,11 +7,11 @@ description: "Restore entries to the current session's tasklist from tasklist.md
 
 `import-tasklist` reverses `offload-tasklist`. It recreates entries from a Markdown backlog file as tasks in the current session.
 
-"The backlog file" means the file specified by `--file`, or `tasklist.md` in CWD by default. Resolve relative paths against CWD. The session tasklist holds the running session's live tasks.
+Use the file named by `--file` as the backlog, or `tasklist.md` in the current working directory by default. Resolve relative paths from that directory. The session tasklist holds the live tasks.
 
 Read the backlog file to create session tasks. Never edit or delete anything in it.
 
-Only the `tasklist-sweeper` background agent removes imported entries, deduplicates the rest and renumbers them. Dispatch it at the end of this skill.
+Only the `tasklist-sweeper` background agent removes imported entries, removes duplicates and renumbers the remaining entries. Start it at the end of this skill.
 
 ## Usage
 
@@ -21,11 +21,11 @@ Only the `tasklist-sweeper` background agent removes imported entries, deduplica
 
 ## Backlog file format
 
-The [offload-tasklist skill](../offload-tasklist/SKILL.md) defines the entry format: header, optional Status and Depends-on lines, Description, and the one-blank-line separator.
+The [offload-tasklist skill](../offload-tasklist/SKILL.md) defines how to format the header, optional Status and Depends-on lines, Description, and single blank line after each entry.
 
 ## Session tasklist operations
 
-The steps name three tool-neutral operations on the session tasklist: **create a task**, **update a task** (subject, status, or blockers), and **list tasks**.
+Both clients let you **create a task**, **update a task** (subject, status, or blockers), and **list tasks** in the session tasklist.
 
 - Under Claude Code, read [references/claude-code.md](references/claude-code.md) for the Task tool calls behind each operation.
 - Under Codex, read [references/codex.md](references/codex.md) for the `run-tasklist.py` commands behind each operation.
@@ -34,7 +34,7 @@ The steps name three tool-neutral operations on the session tasklist: **create a
 
 - With no arguments, select every entry in the file.
 
-- With named local IDs, select exactly the entries whose leading ID matches one of the given numbers.
+- If the caller gives local IDs, select exactly the entries that start with one of those IDs.
 
   - Skip and report any missing ID without treating it as an error. Someone may have imported it already, or it may never have existed.
 
@@ -44,47 +44,47 @@ The steps name three tool-neutral operations on the session tasklist: **create a
 
 1. Check whether the backlog file exists and is non-empty. If not, report there was nothing to import and stop here.
 
-2. Split the file into entries at each header line. Apply the scope rule. If nothing matches, report the empty selection and stop.
+2. Split the file into entries at each header line. Select the entries requested above. If nothing matches, report that and stop.
 
-3. For each selected entry, extract its fields:
+3. Read the following fields from each selected entry.
 
    - Read `status` after the `**Status**` label. If the line is absent, use `pending`.
 
    - Split the `**Depends on**` line on `; ` to get the Depends-on titles. If the line is absent, use an empty list.
 
-   - Read `description` after the `**Description**` label through the end of the entry. Strip only the one-blank-line separator to preserve exactly the bytes `offload-tasklist` wrote.
+   - Read `description` after the `**Description**` label through the end of the entry. Remove one trailing blank line from each entry, including the last. Preserve every other byte `offload-tasklist` wrote.
 
 4. Create a task with the extracted `description`. Its initial subject reuses the entry's local ID for [tasklist numbering](../tasklist/SKILL.md) as ` <local-id>. [<category>] <title>`.
 
-   - The `[<category>] <title>` portion is the header line's remainder after its leading `### <local-id>. `.
+   - Take `[<category>] <title>` from the header by removing the leading `### <local-id>. `.
 
-5. Fold the returned ID into the subject with an update to ` <local-id>. [#<returned-id>][<category>] <title>`.
+5. Add the returned ID by updating the subject to ` <local-id>. [#<returned-id>][<category>] <title>`.
 
-   - The entry's local ID fills the ` <id>. ` slot in the [tasklist convention](../tasklist/SKILL.md).
+   - Use the local ID from the entry for ` <id>. ` in the [tasklist convention](../tasklist/SKILL.md).
 
    - When the entry's `status` is `in_progress`, the same update also sets `status: in_progress`.
 
    - For any other explicit status, leave the task `pending` and report the entry's local ID and the unrecognized value.
 
-   - Check whether the update succeeded. A failed update leaves the subject in its unfolded form ` <local-id>. [<category>] <title>`.
+   - Check whether the update succeeded. If it failed, the subject still reads ` <local-id>. [<category>] <title>`.
 
 6. Track an entry's local ID as a successful import only if creation returned an ID and the follow-up update succeeded.
 
-   - Keep failed entries in the backlog. Exclude them from step 8's removal list and step 7's dependency resolution.
+   - Keep failed entries in the backlog. Exclude them when you restore dependencies in step 7 and list entries for removal in step 8.
 
-   - A failed create means no task exists yet, so the entry is the only record left.
+   - If creation failed, the backlog entry is the only record of the task.
 
-   - If the update failed, both the backlog entry and a task with an unfolded subject exist.
+   - If the update failed, the backlog entry remains and the new task still has its original subject.
 
 7. Restore the dependencies of each successful import from step 6 using its Depends-on titles.
 
    a. After attempting steps 4 and 5 for all selected entries, list tasks once. Map each title to a list of task IDs.
 
-      - Include tasks never offloaded, earlier reimports and this batch's tasks with folded subjects.
+      - Include tasks never offloaded, earlier reimports and tasks from this batch whose subjects now include their returned IDs.
 
       - To recover the bare `<title>` that `offload-tasklist` wrote as a Depends-on title, strip the leading ` <id>. [#<returned-id>]`, then drop `[<category>]`.
 
-      - Exclude failed entries as resolution targets. A failure in step 4 or 5 leaves no folded subject.
+      - Never use failed entries as blockers. If step 4 or 5 failed, there is no subject with a returned ID.
 
       - Append every ID to its title's list. Two live tasks can share a title.
 
@@ -116,9 +116,9 @@ Before importing, check the backlog for duplicate local IDs. If any repeat, wait
 
 - If the update failed after creation, report each affected local ID and the error.
 
-  - Warn that the backlog still contains the entry and the session tasklist contains a task with an unfolded subject.
+  - Warn that the entry remains in the backlog and the new task still has its original subject in the session tasklist.
 
-  - The caller resolves each one by hand.
+  - Tell the caller to resolve each case by hand.
 
   - Retrying would create a duplicate task.
 
@@ -140,15 +140,15 @@ Before importing, check the backlog for duplicate local IDs. If any repeat, wait
 
 - Resolve a Depends-on title only by exact string match against step 7a's map. Never use fuzzy or partial matches.
 
-- Never add a blocker to an entry's task before its create and subject fold-in (steps 4-5) have both succeeded.
+- Never add a blocker to an entry's task until you have created the task and successfully added its returned ID to the subject (steps 4-5).
 
 - Never spawn `tasklist-sweeper` more than once per invocation, nor before every selected entry has been attempted.
 
 - Check every create and update result for failure. Never pass a failed entry to the sweeper.
 
-  - Passing a failed create's local ID would delete the only remaining record.
+  - If creation failed, passing the local ID would delete the only remaining record.
 
-  - Passing a failed update's local ID would hide the duplicate the caller still needs to resolve.
+  - If the update failed, passing the local ID would hide the duplicate the caller still needs to resolve.
 
 ## Flowchart (human-facing)
 

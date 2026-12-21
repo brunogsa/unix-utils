@@ -9,11 +9,12 @@ Move unfinished tasks to a Markdown backlog file so the session tasklist holds o
 
 Keep the two lists separate.
 
-- **The session tasklist**: the live task list of the running session.
-- **The backlog file**: the path given with `--file`, or `tasklist.md` in CWD when none is given. A relative path resolves against CWD.
+- **The session tasklist** holds the live tasks in the current session.
+- **The backlog file** is the file named by `--file`, or `tasklist.md` in the current working directory by default. Resolve relative paths from that directory.
 
 Append new entries to the backlog file. Never read the file or edit or delete existing entries.
-The `tasklist-sweeper` background agent deduplicates, merges and renumbers entries after the append.
+
+After you append the entries, the `tasklist-sweeper` background agent removes duplicates, merges entries and renumbers them.
 
 ## Session tasklist operations
 
@@ -38,33 +39,33 @@ Separate the header, optional Status line, optional Depends-on line and required
 **Description**: <description body>
 ```
 
-- **Header line**: exactly `### `, digits, `. `, then `[`. It is the only signal that a new entry starts.
+- **Header line** starts with exactly `### `, digits, `. `, then `[`. Only this pattern starts a new entry.
 
-  - Blank lines inside a description are not boundaries.
+  - Blank lines inside a description do not start a new entry.
 
-  - It is distinct from the single-space ` <id>. [#<returned-id>][<category>] <title>` session tasklist subject convention.
+  - Session task subjects use a different format with one leading space, ` <id>. [#<returned-id>][<category>] <title>`.
 
-- **`<category>` and `<title>`**: what remains of a session task's subject after stripping its leading ` <id>. [#<returned-id>]`.
+- **`<category>` and `<title>`** are what remains of a session task's subject after you remove the leading ` <id>. [#<returned-id>]`.
 
-- **`**Status**` line**: present only for an `in_progress` task, written exactly as `**Status**: in_progress`. Absent means `pending`; never write `**Status**: pending`.
+- **`**Status**` line** appears only for an `in_progress` task. Write exactly `**Status**: in_progress`. A missing line means `pending`. Never write `**Status**: pending`.
 
-- **`**Depends on**` line**: present only when the task has one or more dependencies. Never write `**Depends on**: none`.
+- **`**Depends on**` line** appears only when the task has one or more dependencies. Never write `**Depends on**: none`.
 
   - Join the blocking tasks' `<title>` values with `; `. Omit their categories.
 
   - [Why] Ids do not survive renumbering, and a title rarely contains a semicolon.
 
-- **`**Description**` line**: always present. The text starts right after the label and continues verbatim and unindented across as many lines as it needs.
+- **`**Description**` line** is required. Start the text immediately after the label. Copy the full description exactly, keeping all lines and adding no indentation.
 
-- **Separator**: exactly one blank line after each description, before the next header or EOF - never zero, never two.
+- **Separator** means exactly one blank line after each description, before the next header or the end of the file. Never leave zero or two blank lines.
 
   - Removing that one blank line restores the description byte for byte.
 
-- **Local ids**: after a sweep they form a gapless sequence starting at 1, in file order.
+- **Local ids** start at 1 after cleanup and increase by one in file order.
 
-  - Between an offload and its sweep, ids can repeat, because this skill writes provisional ids without reading the file.
+  - Until the sweeper runs, IDs can repeat because this skill assigns temporary IDs without reading the file.
 
-- **Ordering**: entries keep file order; new entries are appended at the end.
+- **Ordering** stays the same for existing entries. Add new entries at the end.
 
 ## Usage
 
@@ -82,7 +83,7 @@ Separate the header, optional Status line, optional Depends-on line and required
 
 ## Steps
 
-1. List tasks to enumerate candidates, then apply the scope rule above.
+1. List the tasks and select the ones that meet the rules above.
 
    - Exclude named IDs missing from the list and tasks whose status is neither `pending` nor `in_progress`.
 
@@ -101,21 +102,21 @@ Separate the header, optional Status line, optional Depends-on line and required
 
    Never type entries into a shell command with a heredoc, `echo` or `printf`. The bash write guard blocks these forms because they bypass the prose-format checker.
 
-   Offload-specific rules for filling the format:
+   Follow these rules when preparing the entries.
 
-   - Resolve each blocking id to its title from step 1's list.
+   - Look up each blocking task's title by ID in the list from step 1.
 
    - If the list lacks a blocking ID, use `task #<id>` for that reference and keep the entry.
 
-   - Rewrite each description reference to a same-batch session id (`#13`, `task 13`, `tasks 10 and 11`) as that task's quoted `<title>`.
+   - In descriptions, replace each reference to a task ID in this batch (`#13`, `task 13`, `tasks 10 and 11`) with that task's quoted `<title>`.
 
-   - Leave a reference to an id outside the batch as-is.
+   - Keep references to IDs outside this batch unchanged.
 
-     - This is the one exception to "verbatim".
+     - Replacing references to tasks in this batch is the only exception to "verbatim".
 
      - [Why] Session ids do not survive the sweeper's renumbering, so a kept id would point at the wrong entry.
 
-   - Start provisional local IDs at 1 for this batch. The sweeper resolves collisions with existing entries.
+   - Start temporary local IDs at 1 for this batch. The sweeper renumbers entries if any IDs repeat.
 
 4. Delete each appended task from the session tasklist only after the append command exits 0.
 
@@ -123,28 +124,28 @@ Separate the header, optional Status line, optional Depends-on line and required
 
 5. Check each deletion result as your tool's reference describes. A deletion can fail without raising an error.
 
-6. Spawn `agent(subAgent=tasklist-sweeper, title=Dedup and renumber tasklist)` in the background, naming the backlog file's absolute path in the dispatch prompt.
+6. Start `agent(subAgent=tasklist-sweeper, title=Dedup and renumber tasklist)` in the background. Include the absolute path to the backlog file in the prompt.
 
-   - Do this once the append has succeeded, regardless of whether every delete also succeeded.
+   - Always start the sweeper after a successful append, even if a deletion failed.
 
 ## Reporting
 
-- All deletes succeeded: report how many tasks were offloaded. Name any named id excluded at step 1 (not found, or not `pending`/`in_progress`) as skipped.
+- If every deletion succeeded, report how many tasks you offloaded. List each requested ID you skipped in step 1 because it was missing or outside `pending`/`in_progress`.
 
-- The append failed (non-zero exit): report the write failure and stop. No task was deleted and no sweeper was spawned.
+- If the append command returned a nonzero exit code, report the write failure and stop. You deleted no tasks and started no sweeper.
 
-- Any delete failed: name every failed task id and its error.
+- If any deletion failed, list each affected task ID and its error.
 
   - Warn that each one now exists in both the backlog file and the session tasklist until the caller resolves it by hand.
 
-- Empty selection: report that nothing was offloaded. No file write, no sweeper spawn.
+- If no tasks qualified, report that you offloaded nothing. You wrote no file and started no sweeper.
 
 ## Hard rules
 
-- Never read the backlog file - this skill only appends.
-- Never write to the backlog file except by appending new entries - no edit, no delete, no rewrite of an existing line.
+- Never read the backlog file. This skill only appends.
+- Only append new entries to the backlog file. Never edit, delete or rewrite an existing line.
 - Never delete a session task before its entry has been appended.
-- Never skip checking a delete's result for failure.
+- Always check whether each deletion succeeded.
 
 ## Flowchart (human-facing)
 

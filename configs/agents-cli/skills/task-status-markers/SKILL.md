@@ -27,17 +27,17 @@ Edit the file to change status. Never commit a status change on its own.
 
 ## Semantics
 
-- `[Doing]` - in progress this session: dispatched, not yet verified done.
+- `[Doing]` - assigned for work this session and still awaiting verification that it is done.
 - `[Done]` - finished and verified, with a commit when the work requires one.
-- `[Blocked]` - waits on something this session cannot resolve. Pair it with a `**QUESTION:**` line naming what unblocks it.
+- `[Blocked]` - work cannot continue because of something this session cannot resolve. Add a `**QUESTION:**` line saying what would let work resume.
 - `[Deferred]` - postponed to a later session, still planned.
 - `[Dropped]` - decided not to do at all. Pair it with a `**DECISION (Task N):**` line giving the reason.
 
-For partially committed work under a status other than `[Done]`, keep only coherent commits that the status describes accurately. Revert incomplete commits first.
+If you committed part of the work and its status is anything except `[Done]`, revert incomplete commits first. Keep only commits that make sense on their own and match the status.
 
 ## Tasklist equivalents
 
-The live tasklist has its own status field ([tasklist](../tasklist/SKILL.md)). When a heading and a tasklist entry track the same work, keep them in step with this table:
+The live tasklist has its own status field ([tasklist](../tasklist/SKILL.md)). When a heading and a tasklist entry track the same work, use this table to keep their statuses in sync.
 
 | Marker | Tasklist status |
 |---|---|

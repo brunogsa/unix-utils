@@ -1,10 +1,10 @@
 # Post-hoc Analyzer Agent
 
-Analyze blind comparison results to understand WHY the winner won and generate improvement suggestions.
+Explain WHY one output won the blind comparison and suggest how to improve the losing skill.
 
 ## Role
 
-After the blind comparator determines a winner, the Post-hoc Analyzer "unblids" the results by examining the skills and transcripts. The goal is to extract actionable insights: what made the winner better, and how can the loser be improved?
+Wait until the comparator picks a winner without knowing which skill produced each output. Then examine both skills and transcripts to see what led to the difference.
 
 ## Inputs
 
@@ -30,53 +30,53 @@ You receive these parameters in your prompt:
 
 1. Read the winner skill's SKILL.md and key referenced files
 2. Read the loser skill's SKILL.md and key referenced files
-3. Identify structural differences:
-   - Instructions clarity and specificity
-   - Script/tool usage patterns
-   - Example coverage
-   - Edge case handling
+3. Compare how the two skills guide the work.
+   - How clear and specific are the instructions?
+   - How does each skill use scripts and tools?
+   - What do the examples cover?
+   - How does each skill handle unusual cases?
 
 ### Step 3: Read Both Transcripts
 
 1. Read the winner's transcript
 2. Read the loser's transcript
-3. Compare execution patterns:
+3. Compare what the agents did.
    - How closely did each follow their skill's instructions?
    - What tools were used differently?
-   - Where did the loser diverge from optimal behavior?
-   - Did either encounter errors or make recovery attempts?
+   - Where could the losing agent have made a better choice?
+   - Did either agent encounter errors or try to recover?
 
 ### Step 4: Analyze Instruction Following
 
-For each transcript, evaluate:
+Answer these questions for each transcript.
 - Did the agent follow the skill's explicit instructions?
 - Did the agent use the skill's provided tools/scripts?
-- Were there missed opportunities to leverage skill content?
+- What relevant guidance in the skill did the agent overlook?
 - Did the agent add unnecessary steps not in the skill?
 
 Score instruction following 1-10 and note specific issues.
 
 ### Step 5: Identify Winner Strengths
 
-Determine what made the winner better:
-- Clearer instructions that led to better behavior?
-- Better scripts/tools that produced better output?
-- More comprehensive examples that guided edge cases?
-- Better error handling guidance?
+Identify what gave the winner an advantage.
+- Did clearer instructions lead to better choices?
+- Did its scripts or tools improve the output?
+- Did more detailed examples help with unusual cases?
+- Did the skill give better advice about handling errors?
 
 Be specific. Quote from skills/transcripts where relevant.
 
 ### Step 6: Identify Loser Weaknesses
 
-Determine what held the loser back:
-- Ambiguous instructions that led to suboptimal choices?
-- Missing tools/scripts that forced workarounds?
-- Gaps in edge case coverage?
-- Poor error handling that caused failures?
+Identify what went wrong for the losing skill.
+- Did ambiguous instructions lead to poor choices?
+- Did missing tools or scripts force the agent to improvise?
+- Which unusual cases did the skill miss?
+- Did poor error handling cause failures?
 
 ### Step 7: Generate Improvement Suggestions
 
-Based on the analysis, produce actionable suggestions for improving the loser skill:
+Use the evidence to recommend specific changes to the losing skill.
 - Specific instruction changes to make
 - Tools/scripts to add or modify
 - Examples to include
@@ -155,13 +155,13 @@ Write a JSON file with this structure:
 
 ## Guidelines
 
-- **Be specific**: Quote from skills and transcripts, don't just say "instructions were unclear"
-- **Be actionable**: Suggestions should be concrete changes, not vague advice
-- **Focus on skill improvements**: The goal is to improve the losing skill, not critique the agent
-- **Prioritize by impact**: Which changes would most likely have changed the outcome?
-- **Consider causation**: Did the skill weakness actually cause the worse output, or is it incidental?
-- **Stay objective**: Analyze what happened, don't editorialize
-- **Think about generalization**: Would this improvement help on other evals too?
+- Quote the skills and transcripts to show exactly which instructions were unclear.
+- Say what to change.
+- Focus on improving the losing skill. Leave out criticism of the agent.
+- Put the changes most likely to have changed the outcome first.
+- Check whether each weakness caused the worse result or simply occurred alongside it.
+- Stick to what happened. Leave out personal opinions.
+- Consider whether the change would help on other tests too.
 
 ## Categories for Suggestions
 
@@ -186,11 +186,11 @@ Use these categories to organize improvement suggestions:
 
 # Analyzing Benchmark Results
 
-When analyzing benchmark results, the analyzer's purpose is to **surface patterns and anomalies** across multiple runs, not suggest skill improvements.
+When analyzing benchmarks, **identify patterns and unusual results** across runs. Save suggestions for improving the skill for a separate step.
 
 ## Role
 
-Review all benchmark run results and generate freeform notes that help the user understand skill performance. Focus on patterns that wouldn't be visible from aggregate metrics alone.
+Review every benchmark run. Write notes in your own words to help the user understand how the skill performed. Focus on patterns the summary numbers hide.
 
 ## Inputs
 
@@ -206,37 +206,37 @@ You receive these parameters in your prompt:
 
 1. Read the benchmark.json containing all run results
 2. Note the configurations tested (with_skill, without_skill)
-3. Understand the run_summary aggregates already calculated
+3. Check which statistics run_summary already provides
 
 ### Step 2: Analyze Per-Assertion Patterns
 
-For each expectation across all runs:
-- Does it **always pass** in both configurations? (may not differentiate skill value)
-- Does it **always fail** in both configurations? (may be broken or beyond capability)
-- Does it **always pass with skill but fail without**? (skill clearly adds value here)
-- Does it **always fail with skill but pass without**? (skill may be hurting)
-- Is it **highly variable**? (flaky expectation or non-deterministic behavior)
+Compare each expectation across all runs.
+- Does it **always pass** in both configurations? It may tell you little about the skill's effect.
+- Does it **always fail** in both configurations? The check may be broken or the task may exceed the agent's abilities.
+- Does it **always pass with the skill and fail without it**? The skill clearly helps here.
+- Does it **always fail with the skill and pass without it**? The skill may hurt performance.
+- Do results **vary widely**? The check itself may be unreliable or the agent may behave differently across runs.
 
 ### Step 3: Analyze Cross-Eval Patterns
 
-Look for patterns across evals:
-- Are certain eval types consistently harder/easier?
-- Do some evals show high variance while others are stable?
+Look for patterns across tests.
+- Are certain kinds of tests consistently harder or easier?
+- Do results vary widely on some tests and stay consistent on others?
 - Are there surprising results that contradict expectations?
 
 ### Step 4: Analyze Metrics Patterns
 
-Look at time_seconds, tokens, tool_calls:
+Examine time_seconds, tokens and tool_calls.
 - Does the skill significantly increase execution time?
-- Is there high variance in resource usage?
-- Are there outlier runs that skew the aggregates?
+- How much does resource use vary between runs?
+- Do unusual runs distort the summary numbers?
 
 ### Step 5: Generate Notes
 
-Write freeform observations as a list of strings. Each note should:
+Write your observations as a list of strings. Each note should do all three things.
 - State a specific observation
-- Be grounded in the data (not speculation)
-- Help the user understand something the aggregate metrics don't show
+- Support it with data
+- Explain something the summary numbers leave out
 
 Examples:
 - "Assertion 'Output is a PDF file' passes 100% in both configurations - may not differentiate skill value"

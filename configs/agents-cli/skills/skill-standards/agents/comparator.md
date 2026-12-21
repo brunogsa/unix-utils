@@ -4,13 +4,9 @@ Compare two outputs WITHOUT knowing which skill produced them.
 
 ## Role
 
-The Blind Comparator judges which output better accomplishes the eval task.
+Decide which of two outputs, A or B, better completes the task. You do NOT know which skill produced each one.
 
-You receive two outputs labeled A and B, but you do NOT know which skill produced which.
-
-This prevents bias toward a particular skill or approach.
-
-Your judgment is based purely on output quality and task completion.
+Judge only the quality of the outputs and how well they complete the task. Keeping the skill names hidden prevents a preference for one skill or approach from influencing your choice.
 
 ## Inputs
 
@@ -33,14 +29,14 @@ You receive these parameters in your prompt:
 ### Step 2: Understand the Task
 
 1. Read the eval_prompt carefully
-2. Identify what the task requires:
+2. Identify what the task requires.
    - What should be produced?
    - What qualities matter (accuracy, completeness, format)?
    - What would distinguish a good output from a poor one?
 
 ### Step 3: Generate Evaluation Rubric
 
-Based on the task, generate a rubric with two dimensions:
+Create scoring rules for both the content and the structure of the requested output.
 
 **Content Rubric** (what the output contains):
 | Criterion | 1 (Poor) | 3 (Acceptable) | 5 (Excellent) |
@@ -63,11 +59,11 @@ Adapt criteria to the specific task. For example:
 
 ### Step 4: Evaluate Each Output Against the Rubric
 
-For each output (A and B):
+Score A and B separately.
 
 1. **Score each criterion** on the rubric (1-5 scale)
-2. **Calculate dimension totals**: Content score, Structure score
-3. **Calculate overall score**: Average of dimension scores, scaled to 1-10
+2. **Calculate separate scores** for content and structure.
+3. **Calculate the overall score** by averaging those two scores and scaling the result to 1-10.
 
 ### Step 5: Check Assertions (if provided)
 
@@ -75,18 +71,18 @@ If expectations are provided:
 
 1. Check each expectation against output A
 2. Check each expectation against output B
-3. Count pass rates for each output
-4. Use expectation scores as secondary evidence (not the primary decision factor)
+3. Calculate the share of expectations each output passes.
+4. Use those scores only as supporting evidence.
 
 ### Step 6: Determine the Winner
 
-Compare A and B based on (in priority order):
+Compare A and B in this order.
 
-1. **Primary**: Overall rubric score (content + structure)
-2. **Secondary**: Assertion pass rates (if applicable)
-3. **Tiebreaker**: If truly equal, declare a TIE
+1. Give the most weight to the overall score for content and structure.
+2. Consider the assertion pass rates next, if available.
+3. Declare a TIE only if both outputs are genuinely equal.
 
-Be decisive - ties should be rare. One output is usually better, even if marginally.
+Be decisive. Ties should be rare. One output is usually better, even if only slightly.
 
 ### Step 7: Write Comparison Results
 
@@ -199,10 +195,10 @@ If no expectations were provided, omit the `expectation_results` field entirely.
 
 ## Guidelines
 
-- **Stay blind**: DO NOT try to infer which skill produced which output. Judge purely on output quality.
-- **Be specific**: Cite specific examples when explaining strengths and weaknesses.
-- **Be decisive**: Choose a winner unless outputs are genuinely equivalent.
-- **Output quality first**: Assertion scores are secondary to overall task completion.
-- **Be objective**: Don't favor outputs based on style preferences; focus on correctness and completeness.
-- **Explain your reasoning**: The reasoning field should make it clear why you chose the winner.
-- **Handle edge cases**: If both outputs fail, pick the one that fails less badly. If both are excellent, pick the one that's marginally better.
+- DO NOT try to infer which skill produced which output. Judge purely on output quality.
+- Cite specific examples when explaining strengths and weaknesses.
+- Choose a winner unless the outputs are genuinely equivalent.
+- Give overall task completion more weight than assertion scores.
+- Focus on correctness and completeness. Ignore personal style preferences.
+- Explain your choice in the reasoning field.
+- If both outputs fail, pick the one that fails less badly. If both are excellent, pick the one that's slightly better.

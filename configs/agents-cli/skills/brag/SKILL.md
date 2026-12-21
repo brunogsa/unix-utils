@@ -5,7 +5,7 @@ description: "Log wins as BRAG/STAR entries, from the user's words or a calendar
 
 # BRAG - Log Work Accomplishments
 
-Manage STAR-format entries in `~/brag/brag.md`.
+Record accomplishments in `~/brag/brag.md` using STAR (Situation, Task, Action, Result).
 
 ## Input Formats
 
@@ -40,10 +40,10 @@ A repo, organization, Linear view or Drive folder in the request limits that sou
 ## brag.md Format Rules
 
 - Start the title with an action verb. Prefer "Migrated X to Y" over "X migration project".
-- Tags: lowercase, kebab-case. Reuse existing tags from `~/brag/brag.md` before creating new ones. Common: #architecture, #leadership, #delivery, #incident, #mentoring, #process, #cost-savings, #cross-team, #debugging
+- Use lowercase tags with hyphens between words. Reuse tags from `~/brag/brag.md` first. Common tags include #architecture, #leadership, #delivery, #incident, #mentoring, #process, #cost-savings, #cross-team and #debugging.
 
-- Date: when it happened, not when logged. Use the available evidence and ask for the date if only the user can establish it.
-- Each STAR letter: single line (up to 3). No nested bullets. No paragraphs.
+- Date the entry when the work happened. Use the available evidence and ask for the date if only the user can establish it.
+- Aim for one line per STAR letter, with a maximum of three. Never use nested bullets or paragraphs.
 - Write in plain English. Describe specific results without exaggeration or unsupported claims.
 - Separate entries in the same month with `---`.
 - Sort entries within each month by date, newest first.
@@ -79,8 +79,8 @@ Create year and month sections as needed.
 ## Workflow - Single Entry (Formats 1-3)
 
 1. Read `~/brag/brag.md` to check existing tags.
-2. Parse the input. Extract whatever STAR components are present.
-3. If any component is missing or vague, ask ALL missing questions in a single message. Common gaps:
+2. Identify which parts of STAR the user already described.
+3. If any part is missing or vague, ask ALL outstanding questions in one message. Common gaps include the following.
    - Result vague → "What changed? Any numbers, timelines, before/after?"
    - Task vs Action blurred → "What were you *supposed* to do vs what you *actually* did?"
    - Situation missing → "What was the problem or trigger?"
@@ -96,7 +96,7 @@ Use the calendar export for the weekly BRAG review, typically on Friday.
 
 ### Step 1 - Parse & deduplicate
 
-Try MCP first. Fall back to ICS if MCP fails or is unavailable.
+Try the Google Calendar connector (MCP) first. If it fails or is unavailable, use the iCalendar export (ICS).
 
 **Path A - Google Calendar MCP (preferred):**
 - Call `mcp__claude_ai_Google_Calendar__list_events` with `startTime` = start date, `endTime` = end date + 1 day (exclusive), `orderBy: startTime`, `pageSize: 250`
@@ -114,12 +114,12 @@ Try MCP first. Fall back to ICS if MCP fails or is unavailable.
   ```
   If the zip is absent, inform the user and stop.
 
-Both scripts output a JSON array of `{start, day, summary, duration_min}` sorted by start time. They apply the same filters:
+Both scripts return a JSON array of `{start, day, summary, duration_min}` sorted by start time. Both apply the same filters.
 - **Accepted-only.** Skip declined, tentative and unanswered events.
 - **All-day filter.** Skip date-only events because they mark calendar dates.
-- **Overlap resolution.** For non-OO overlaps, favor the newest event by creation time, then later start. Subtract the overlap from the other event and drop it at zero duration.
+- **Overlapping events.** For non-OO overlaps, favor the event created last. Break ties by later start time. Subtract the overlap from the other event and drop it if no time remains.
 
-- **`[OO]` / `[FT]` prefixes.** Preserve the prefixes the user added to event titles.
+- **`[OO]` / `[FT]` prefixes.** Keep the user's markers for out-of-office and focus time in event titles.
 
 Display the total event count and date range.
 
@@ -137,20 +137,20 @@ Assign one each to **Slack**, the **issue tracker** (Linear, or Jira if Linear i
 
 Pass each agent the inclusive date range (`YYYY-MM-DD`), any source limits from the request and the main scratchpad path. Tell it to follow `references/work-sources.md`.
 
-Each subagent checks its own tools, then writes `<scratchpad>/brag-sources/<source>.md` with dated leads and links, or returns why its source was unavailable.
+Each subagent checks its tools and writes possible accomplishments (leads), dates and links to `<scratchpad>/brag-sources/<source>.md`. If it cannot access its source, it reports why.
 
 Wait for all four before Step 2, and list any unavailable or partial source at the top of the Step 2 summary.
 
 ### Step 1.5 - Per-day validation
 
-Before clustering, show the user a per-day breakdown of ALL non-OO events in chronological order.
+Before grouping events by topic, show the user ALL non-OO events by day in chronological order.
 
 - For each day, show a numbered table with time, duration, and event title.
 - Include a day total (excluding OO) and a week grand total at the bottom.
 
 This step lets the user catch missing events, incorrect durations, or stale entries before proceeding.
 
-Wait for the user to confirm the data looks correct. If they flag issues (e.g., "I declined X", "Y is missing"), adjust accordingly and re-display.
+Wait for the user to confirm the data looks correct. If they flag issues (e.g., "I declined X", "Y is missing"), correct the tables and show them again.
 
 ### Step 2 - Cluster by theme
 
@@ -159,9 +159,9 @@ Exclude `[OO]` events from clustering (personal/out-of-office).
 - Group `[FT]` events with regular events by content. For example, put `[FT] Learn, PoCs` in the PoCs/learning cluster.
 - Drop `[FT]` events that overlap with non-FT events (the FT block was a placeholder).
 
-Group events by title patterns. Start with the following clusters and rename, merge or add clusters as the data warrants.
-- Glue work (Slack, alignment, self-org, notes)
-- Squad ceremonies (dailies, retros, refinements, handovers)
+Group events with similar titles into clusters. Start with these groups and rename, merge or add groups to fit the events.
+- Coordination and organization (Slack, aligning plans, organizing your work, notes)
+- Team routines (daily meetings, retrospectives, backlog refinement, handovers)
 - Cross-team meetings (weeklies, status, strategy)
 - 1:1s / mentorship (coffee chats, career conversations)
 - PoCs / learning
@@ -172,13 +172,13 @@ First show a numbered list of cluster names with event counts, hours and percent
 - Include a **Total** row at the bottom.
 - Do NOT show the full event tables yet.
 
-Format cluster names as: `Cluster name (2-3 examples from that cluster)` - e.g., "Reviews (RFC Auth Hub, Design Pedidos Omicron, ADR OMS NF)".
+Use `Cluster name (2-3 examples from that cluster)` for each name, e.g., "Reviews (RFC Auth Hub, Design Pedidos Omicron, ADR OMS NF)".
 
 This helps the user quickly judge if events landed in the right cluster.
 
 When showing a cluster's event table, include the cluster's total time and its percentage of the total week in the header.
 
-Attach the Step 1.2 leads to the clusters whose topic they match (a PR to its coding block, a Slack thread to its meeting).
+Match leads from Step 1.2 to clusters by topic. For example, pair a PR with its coding block or a Slack thread with its meeting.
 
 - Put leads that match no calendar block in an extra **Off-calendar work** cluster, listed last with no hours.
   - PRs, reviews and Slack incident threads often happen outside scheduled events.
@@ -187,14 +187,14 @@ Attach the Step 1.2 leads to the clusters whose topic they match (a PR to its co
 
 ### Step 3 - Iterate cluster by cluster
 
-Walk through one cluster at a time:
+Walk through one cluster at a time.
 1. Show the full event table for the current cluster (with #, day/time, title, duration)
 2. Under it, list the cluster's source leads, each with its link and the user's role in it.
 3. Ask about possible entries when the user authored the work, received the assignment or participated in a decision, incident or design thread.
-4. Ask: "Anything worth logging from these?"
+4. Ask "Anything worth logging from these?"
 5. Wait for user input before moving to the next cluster
 
-Describe what the artifact shows. Ask only for details it cannot establish.
+Describe what the original source shows. Ask only for details it cannot establish.
 
 "PR #2183 by Rodrigo, titled 'corrige substituição de kit por SKU filho', approved by you on 07-02. Log it? What was your part beyond the review?"
 
@@ -206,9 +206,9 @@ Check each lead against the source because summaries can misstate the details.
 - Quote praise only when the original artifact names the user individually. Omit team-wide praise.
 - A calendar title with no lead and no user answer counts toward hours only, never an entry.
 
-User may respond:
+Follow the user's response.
 - "skip" - move to next cluster
-- Describe what happened - ask STAR follow-up questions (same gap-filling as single entry workflow)
+- If the user describes what happened, ask about missing STAR details as you would for a single entry.
 - "combine X and Y into one entry" - merge related items
 - "move X to a different group" or "split this" - adjust grouping
 - "next" or "proceed" - done with this cluster, move on
@@ -244,7 +244,7 @@ Compare actual results with the targets table at the top of `retro.md`. Track pa
 
 ## Anti-patterns
 
-- Don't inflate. A config fix is a config fix, not "ensured system reliability."
+- Don’t exaggerate. Describe a config fix as such. Avoid claims like "ensured system reliability."
 - Write one entry per input only when the user describes or confirms it. Use source leads to ask questions.
 - Don't write to Slack, Linear, Jira, GitHub or Google Drive. Every source is read-only.
 - Don't reformat existing entries unless asked.

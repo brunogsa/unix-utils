@@ -5,28 +5,28 @@ Load this at the end of step 1 and again at step 7. Both modes skip source items
 `scripts/learn-ledger.py` tracks earlier decisions. Both commands read a JSON array on stdin with elements of the form `{"origin", "verbatim", ...}`.
 
 - `learn-ledger.py unseen` prints the items not yet in the ledger, in input order, and reports `learn-ledger: dropped N already-handled item(s)` on stderr.
-- `learn-ledger.py add --verdict <applied|rejected|covered|dropped>` appends the items, idempotently.
+- `learn-ledger.py add --verdict <applied|rejected|covered|dropped>` appends the items. Running it again adds no duplicates.
 
-The key is a sha256 of `origin` plus the whitespace-normalized `verbatim`, so an edited marker or comment is learned again.
+The script computes a SHA-256 key from `origin` and `verbatim` after normalizing whitespace in the quote. Changing a marker's or comment's wording makes it eligible for review again.
 
-The ledger is `~/.claude/state/learn-ledger.jsonl` (override with env `LEARN_LEDGER`).
+The ledger defaults to `~/.claude/state/learn-ledger.jsonl`. Set the environment variable `LEARN_LEDGER` to choose another path.
 
 - Keep the ledger local and unversioned because it contains work-repo PR URLs and this repo is public.
 
 ## Origin per mode
 
-Unlike the item's `Source` field, the origin omits line numbers so edits that move lines do not change the key's origin.
+Keep line numbers in the item's `Source` field. Omit them from the origin so moving lines leaves the key unchanged.
 
 | Mode | Origin |
 |---|---|
 | Session-sweep | `<session-id>#<turn timestamp>` - the transcript file name without `.jsonl`, plus the `#### turn @ <ts>` value from the extractor |
 
-- Session-sweep mode: the extractor emits no message uuid, only the session file path and a timestamp per turn.
-  - The pair is stable across re-runs and compactions, since compaction only appends.
+- In session-sweep mode the extractor gives you the session file path and each turn's timestamp. It provides no message UUID.
+  - Both values stay the same across runs because compaction only appends to the transcript.
 
 ## Filter at the end of step 1
 
-Pipe every item through `unseen`, keyed on its origin and Verbatim, and drop what it removes.
+Pipe every item through `unseen` using its origin and Verbatim text as the key. Keep only the items it returns.
 
 Report the dropped count. When nothing is left, SKILL.md's zero-items rule stops the run.
 
@@ -34,7 +34,7 @@ Report the dropped count. When nothing is left, SKILL.md's zero-items rule stops
 
 ## Record at each final verdict
 
-Run `add` the moment an item gets its final verdict, never in one batch at the end:
+Run `add` the moment an item gets its final verdict. Never wait to record all verdicts at the end.
 
 - `applied`: the user approved the item and the edit landed.
 - `rejected`: the user declined it.
@@ -58,4 +58,4 @@ On a nonzero exit, report the error. If filtering failed, continue with unfilter
 In batch mode, follow `learning-batch.md`.
 ### Batch run recovery
 
-See `batch-run-recovery.md` in this folder for stopped or overlapping runs, deferred clusters, failed landings and how to find earlier landings.
+See `batch-run-recovery.md` in this folder for interrupted or overlapping runs, postponed decisions, failed changes and how to find changes earlier runs made.

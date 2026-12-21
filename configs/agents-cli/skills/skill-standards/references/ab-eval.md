@@ -1,6 +1,6 @@
 # A/B eval of a skill or agent variant
 
-Read this before designing or running a comparison of two skill or agent workflows, such as a 2/3 vote against a union of samples.
+Read this before designing or running a comparison of two skill or agent workflows. For example, compare keeping findings from at least two of three samples with keeping every distinct finding.
 
 For tests of whether a skill triggers, see `eval-workflow.md`.
 
@@ -12,53 +12,53 @@ For tests of whether a skill triggers, see `eval-workflow.md`.
 - [Instruction] Save the report in the evaluated skill's `assets/` directory. For an agent, use the `assets/` directory of the skill that dispatches it.
   - [Why] The next editor can find the evidence beside the skill and avoid repeating the eval.
 
-  - [Example] The vote-vs-union eval of `consistency-shard-orchestrator` sits in the `harness-consistency-check` skill's assets.
+  - [Example] The `consistency-shard-orchestrator` report comparing majority voting with combining all findings is in the `harness-consistency-check` skill's assets.
 
-- [Instruction] Commit the eval's per-run data with the report, inline in its appendix or in a linked file beside it.
+- [Instruction] Commit the data for each run with the report. Put it in the appendix or link to a file beside the report.
   - [Why] Deleting a transcript or clearing `/tmp` can erase the only data readers could use to verify the numbers.
 
-  - [Example] That eval's data file, beside its report, holds the planted-defect table and every run's tallies.
+  - [Example] The data file beside that report lists the defects added for the test and the counts for every run.
 
 ## Before the runs
 
-- [Instruction] Run every arm on the same pinned corpus in a Git worktree at a fixed commit.
-  - [Why] Parallel sessions edit the live tree, so arms run minutes apart would otherwise read different files.
+- [Instruction] Test each variant on the same fixed inputs in a Git worktree at the same commit.
+  - [Why] Other sessions can edit the working files between runs, even minutes apart.
 
-- [Instruction] Launch every headless arm with `claude -p --settings ~/unix-utils/configs/agents-cli/sandbox/headless-strict.settings.json`, which turns on the strict OS sandbox.
+- [Instruction] Start every noninteractive run with `claude -p --settings ~/unix-utils/configs/agents-cli/sandbox/headless-strict.settings.json` to enable the strict OS sandbox.
   - [Why] A worktree cannot isolate the filesystem. On 2026-12-19 an eval's `$(rm -rf ~)` deleted most of the home folder.
 
 - [Instruction] Before the first run, record the hypothesis and decision rule in the experiment plan. Include the threshold and what counts as inconclusive.
-  - [Why] Selecting a rule after seeing the results can favor the arm you already prefer.
+  - [Why] Choosing a rule after seeing the results can favor the variant you already prefer.
 
-- [Instruction] Seed known defects with an answer key when natural defects are too rare to measure recall.
-  - [Why] With few natural defects, one hit or miss swings recall more than the variants differ.
+- [Instruction] If there are too few real defects to measure the share each variant finds (recall), add known defects and record them in an answer key.
+  - [Why] With few defects, one miss can change recall by more than the difference between variants.
 
-- [Instruction] Size each wave to the 16-concurrent-subagent limit, counting every nested child.
-  - [Why] Dispatches past the limit queue or fail, which skews timing and can drop samples.
-  - [Example] An orchestrator with 3 children uses 4 slots, so 4 such samples fill one wave.
+- [Instruction] Run at most 16 subagents at once. Count every subagent they start, at every level.
+  - [Why] Extra subagents wait or fail to start. That distorts timings and can cost you samples.
+  - [Example] An agent that starts 3 others uses 4 slots in total, so you can run 4 such samples at once.
 
 - [Instruction] Give every run its own output path.
   - [Why] A duplicate run once overwrote an earlier run's files, silently replacing its data.
 
 ## Judging the results
 
-- [Instruction] Judge findings with a blinded rubric that uses a small fixed label set.
-  - [Why] A judge who knows the arm, or can invent labels, drifts toward the expected winner.
+- [Instruction] Hide which variant produced each finding from the judge. Use the same scoring rules and a small, fixed set of labels.
+  - [Why] Knowing the variant or inventing labels can lead a judge to favor the expected winner.
 
 - [Instruction] Verify each finding's quote against the file before counting it.
   - [Why] A fabricated quote would otherwise score as a true finding.
 
-- [Instruction] Verify that each sample read its inputs, for example with a read receipt checked by a script.
-  - [Why] A sample that skimmed looks identical to one that found nothing.
+- [Instruction] Verify that each run read its inputs. For example, use a script to check the record of what it read.
+  - [Why] A run that skimmed the files can look like one that checked them and found nothing.
 
-- [Instruction] Never decide on one run per arm. Run enough samples that noise in one cannot reverse the verdict.
-  - [Why] Sample-to-sample variance in a single arm can exceed the gap between arms.
+- [Instruction] Never decide based on one run per variant. Repeat the tests until chance variation in one run cannot reverse the verdict.
+  - [Why] Results can vary more between runs of one variant than between variants.
 
-- [Instruction] Treat a gap between arms as noise if it is no larger than the gap between two runs of the same arm. Never decide on that gap.
+- [Instruction] Compare the gap between variants with the gap between two runs of one variant. If the first gap is no larger, treat it as noise and never decide on it.
   - [Why] Sampling alone can explain a difference of that size.
 
-  - [Example] At 24 chances each chance moves recall about 4 points, so the vote-vs-union eval called a 3-chance drop noise.
+  - [Example] With 24 chances to find defects, each changes recall by about 4 percentage points. The voting comparison treated a drop of 3 finds as noise.
 
 - [Instruction] Report results as counts, never only as percentages.
   - [Why] A count shows the sample size behind the rate.
-  - [Example] 12/25, not 48%.
+  - [Example] 12/25 gives the count behind 48%.

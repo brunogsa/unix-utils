@@ -10,10 +10,10 @@
 
   - [Example] Final shape ` <id>. [#<returned-id>][<category>] <description>`.
 
-  - [Example] A `[Scout]`, `[Harness]` or `[Side]` subject adds its priority mark after the category: ` 289. [#289][Harness][Recommended] LLD says isSupplementary is always present`.
+  - [Example] A `[Scout]`, `[Harness]` or `[Side]` subject puts the priority after the category, as in ` 289. [#289][Harness][Recommended] LLD says isSupplementary is always present`.
 
 - [Instruction] Store machine-checkable task state in the task's `metadata` field.
-  - [Why] Metadata survives compaction and reads back as structured fields, so a resumed skill needn't re-parse prose.
+  - [Why] After compaction, the skill can read the fields directly without interpreting the description again.
 
 - [Instruction] Record smaller work only as Sub-Steps in the parent task's description.
   - [Why] Only work with its own commit qualifies as a separate Task.

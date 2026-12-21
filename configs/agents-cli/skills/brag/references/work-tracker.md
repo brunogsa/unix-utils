@@ -3,7 +3,7 @@
 
 Use Linear when its MCP tools load. If Linear is unavailable, use Jira with available credentials. Otherwise report "no tracker".
 
-Make every read through the [issue-tracker skill](../../issue-tracker/SKILL.md), naming the tracker (`linear` or `jira`) in each call, because issue-tracker never guesses it.
+Use the [issue-tracker skill](../../issue-tracker/SKILL.md) for every read. Specify the tracker (`linear` or `jira`) in each call because issue-tracker never guesses it.
 
 ### Linear
 
@@ -12,13 +12,13 @@ Make every read through the [issue-tracker skill](../../issue-tracker/SKILL.md),
 
   - Request fields `id,title,url,status,statusType,createdAt,completedAt,canceledAt,assignee,createdBy,project,team`.
 
-- When the invocation passed a saved Linear view URL (`/view/...`), also run the list with `customView: <url>` and the same `updatedAt`.
+- If the request includes a saved Linear view URL (`/view/...`), also list issues with `customView: <url>` and the same `updatedAt`.
 
 - A team URL with a `?filter=` parameter is not a saved view. Base64-decode that parameter, and apply its conditions (team, project, label) as list filters or in your script.
 
 - Keep items only if `createdAt`, `completedAt` or `canceledAt` falls in range. Group them by that date.
 
-- Read comments through issue-tracker's read operation (tracker `linear`), at most 20 items.
+- Use issue-tracker's read operation with tracker `linear` to read comments on at most 20 items.
   - Read only items completed in range or created by the user.
 
   - Comments can document decisions and handoffs.

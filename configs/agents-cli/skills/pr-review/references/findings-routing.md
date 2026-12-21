@@ -10,16 +10,16 @@
 
 - Give each distinct issue its own draft comment, even when the comments use the same line.
 
-- When a stack parent introduced the issue, use the regular finding label and name the parent PR as the place to fix it.
+- If a parent PR in the stack introduced the issue, use the regular finding label and name the parent PR as the place to fix it.
 
-- For an off-diff finding, use the first commentable line and put the real `path:line` in the body. For context and tracker anchors follow [intent posting rules](intent-and-context-finding.md#post-the-context-finding).
+- If the issue falls outside the diff, comment on the first available line. Include the actual `path:line` in the comment. For context and tracker findings, follow [intent posting rules](intent-and-context-finding.md#post-the-context-finding).
 
 ## Local items
 
-- Put personal-tooling and other-repo findings in `<work dir>/pr-review-report_pr-<number>.md`, outside the clone.
+- Save findings about personal tools and other repositories in `<work dir>/pr-review-report_pr-<number>.md`, outside the clone.
 
-- Include items whose fix location is unknown.
+- Include issues even if you don't know where to fix them.
 
-- Give each one bullet with severity, target as `path:line`, issue and proposed fix.
+- Give each item one bullet with its severity, location as `path:line`, the issue and the proposed fix.
 
 - If the report write fails, print every item and fail the run.

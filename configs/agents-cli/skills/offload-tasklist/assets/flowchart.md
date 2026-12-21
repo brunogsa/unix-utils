@@ -15,15 +15,15 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **Exit 0** means the append command reported success. Only then can offload remove the appended tasks from the live list.
 
-- **`--file <path>`** selects the backlog. It defaults to `tasklist.md` in the current working directory (CWD), which also resolves relative paths.
+- **`--file <path>`** selects the backlog. It defaults to `tasklist.md` in the current working directory (CWD). Resolve relative paths from that directory.
 
-- **Live ID and local ID** identify a task in the session and an entry in the backlog, respectively. Titles carry dependencies across renumbering.
+- **Live ID and local ID** identify the session task and the backlog entry, respectively. Using titles to link tasks preserves dependencies when IDs change.
 
-- **`pending` and `in_progress`** mean queued and active. A bare sweep selects queued tasks. Named IDs can select either status.
+- **`pending` and `in_progress`** mean queued and active. With no IDs, offload selects queued tasks. Naming IDs lets you select tasks with either status.
 
 - **Scratchpad** is the session's local working folder, where the formatted batch is prepared before appending it.
 
-- **`tasklist-sweeper`** is the agent that deduplicates and renumbers the backlog after the append.
+- **`tasklist-sweeper`** removes duplicates and renumbers the backlog after new entries are added.
 
 ## Flowchart
 
@@ -52,7 +52,7 @@ flowchart TD
 
 ## Pseudo-code
 
-The pseudo-code illustrates what the orchestrator does. It does not run.
+The pseudo-code shows what the agent running the offload does. It does not run.
 
 ```python
 # 1 · /offload-tasklist [--file <path>] [id...]

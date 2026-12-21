@@ -10,12 +10,12 @@ You can run Bruno's personal CLI commands in `~/oh-my-zsh/commands/` and `~/oh-m
 
 ## How to discover commands
 
-1. List available commands: `ls ~/oh-my-zsh/commands/`
-2. List library functions: `ls ~/oh-my-zsh/lib/`
-3. Learn usage: run `<command> --help` or `<command> -h`
-4. If no help flag exists, read the comment header: `head -20 ~/oh-my-zsh/commands/<script>`
+1. Run `ls ~/oh-my-zsh/commands/` to list available commands.
+2. Run `ls ~/oh-my-zsh/lib/` to list library functions.
+3. Run `<command> --help` or `<command> -h` to see how to use a command.
+4. If the command has no help flag, read its opening comments with `head -20 ~/oh-my-zsh/commands/<script>`.
 
-Each file in `commands/` defines a shell function named after the file without `.sh`. `.zshrc` sources these files automatically, so the functions are available globally.
+Each file in `commands/` defines a shell function with the same name minus `.sh`. `.zshrc` loads these files automatically, so you can use the functions from any directory.
 
 ## Category hints
 

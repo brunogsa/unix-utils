@@ -6,7 +6,7 @@ user-invocable: false
 
 # Collect review intent
 
-Accept PR text, parent PRs, explicit ticket references and a fresh output directory. With a prepared intent directory, validate the saved sources and return them without refetching.
+Accept PR text, parent PRs, explicit ticket references and a fresh output directory. If the caller supplies a prepared intent directory, validate and return its saved sources without fetching them again.
 
 Build a JSON manifest. Give the `pr` object a title, body and optional branch. List linked `tickets` as tracker/key pairs.
 
@@ -16,6 +16,6 @@ Extract ticket references from free text with `scripts/extract-issue-refs.py`. R
 
 For standalone ticket text, pipe the extracted references to the fetcher and return its Markdown.
 
-Use [intent collection](references/intent-fetch.md) for source discovery, conditional follow-ups and partial failures. Return the directory, the intent supported by the sources, and any unavailable or broken sources.
+Follow [intent collection](references/intent-fetch.md) to find sources, decide when to fetch more and handle partial failures. Return the directory, the intent the sources support and any unavailable sources or broken references.
 
 Never infer intent from an unavailable ticket.

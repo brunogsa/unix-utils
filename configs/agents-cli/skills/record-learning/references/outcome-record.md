@@ -13,10 +13,10 @@ Use snake_case for fields and UTC ISO-8601 ending in `Z` for times, such as `202
 | `finding_id` | The finding's identity, the same on every record of that finding |
 | `outcome` | `APPLIED`, `SKIPPED` or `INVALID` |
 | `sha` | The fix commit, for `APPLIED` |
-| `reason` | The reason for `SKIPPED`, or the why for `INVALID` |
+| `reason` | Why the finding was marked `SKIPPED` or `INVALID` |
 | `evidence` | The `path:line`, command output or doc link under the outcome line |
-| `raised_by` | The AI review skill by name, a teammate's GitHub login, or `developer`; never an AI skill for a human raiser |
-| `finding_author_kind` | `human` or `ai` according to who raised the finding. A later judge's decision does not change the raiser's provenance. |
+| `raised_by` | The AI review skill's name, a teammate's GitHub login or `developer`. Never credit an AI skill for a human's finding. |
+| `finding_author_kind` | `human` or `ai` according to who raised the finding. A later judge's decision never changes the author. |
 | `written_by` | The name of the skill that wrote the record, such as `quality-gate` or `address-verdicts` |
 | `supersedes` | The `finding_id` and `captured_at` of the earlier record this one replaces, kept after that record is consumed or deleted |
 | `overruled` | The judge's earlier `SKIPPED` or `INVALID` ruling, with its reason, when the developer reopened it |
@@ -26,27 +26,27 @@ Use snake_case for fields and UTC ISO-8601 ending in `Z` for times, such as `202
 | `severity_source` | `developer`, `reviewer` or `assumed` |
 | `reviewer_severity` | The reviewer's severity, kept beside a developer-given one |
 | `developer_note` | The text after the mark, when one exists |
-| `pr` | The branch's PR; omitted when the branch has no PR yet, since the script adds `repo` and `branch` and rejects a record that sets them |
+| `pr` | The branch's PR. Omit it if there is no PR yet. The script adds `repo` and `branch` and rejects records that supply them. |
 | `captured_at` | When the record is written, UTC `Z` |
-| `session_id` | The id of the Claude Code or Codex session that wrote the record; a Codex id is the rollout's `session_meta` id |
+| `session_id` | The ID of the Claude Code or Codex session that wrote the record. For Codex use the ID in the rollout's `session_meta`. |
 | `learning_outcome` | Optional. The developer's decision on the learning, supplied by improve-from-user, such as `change landed` |
-| `landed_at` | Optional. When the fix landed, a UTC time ending in `Z`; written on a later record (the landing record), never on the first one |
-| `pre_existing` | Optional. Only `true`, written when the finding's heading tags include `[Pre-Existing]`; omitted otherwise |
+| `landed_at` | Optional. When the fix landed, in UTC ending in `Z`. Write this on the later landing record, never on the first record. |
+| `pre_existing` | Optional. Set to `true` when the finding's heading includes `[Pre-Existing]`. Omit otherwise. |
 | `feedback_text` | Optional. Exact developer feedback. PR workflows include its marker. Local file workflows preserve the text following the mark for transcript matching. Omit for AI-generated marks. |
-| `proof_key` | Optional. The review thread's key, `["gh:<owner>/<repo>:<root comment id>", <position>]`, so the comment's outcome and its escape list as one learning; written by `address-pr-comments` only, which owns the rule |
+| `proof_key` | Optional. The thread key `["gh:<owner>/<repo>:<root comment id>", <position>]` pairs a comment's outcome with the missed issue as one lesson. Only `address-pr-comments` defines and writes it. |
 
 - Never set `learning_outcome` from an address skill. Only the developer's decision in an `improve-from-user` run sets it.
-  - [Why] Learning readers drop records with that field, which would close a learning before anyone decided.
+  - [Why] Later runs skip records with that field, so the lesson would disappear before anyone decided it.
 
 - The script rejects the following values, names the field on stderr and exits 2 without appending anything.
   - A `learning_outcome` or `feedback_text` that is empty, blank or not text.
   - A `landed_at` that is not text in the UTC `Z` format.
   - A `pre_existing` other than `true` (`false` included).
 
-  - [Why] Readers match, order and read these fields by exact shape, so any other value crashes or misleads them.
+  - [Why] Programs rely on these exact formats to match, sort and read records. Other values can cause errors or crashes.
 
 - When a finding fixes a `tasklist.md` entry with a finding identity, record it under the entry's `finding_id` and `catch_position`.
-  - [Why] The latest-wins merge then closes the Pre-Existing learning that entry came from.
+  - [Why] The merge keeps the latest record for that ID and position, closing the original Pre-Existing lesson.
 
 - Omit fields the skill supplies when they do not apply. Never write empty placeholders.
   - [Why] An empty value makes a missing SHA indistinguishable from a lost one.
@@ -65,9 +65,9 @@ Report a failed append and keep the marker for retry. Preserve the severity and 
 `address-pr-comments` writes each record's `proof_key` as `["gh:<owner>/<repo>:<id>", <position>]`.
 
 - Use the REST id (GraphQL `databaseId`) of the thread's first comment for `<id>`. A top-level comment uses its own id. Never use the GraphQL thread node id.
-  - [Why] The escape side keys a PR comment by `in_reply_to_id or id`, so only that id joins its outcome and escape.
+  - [Why] Only `in_reply_to_id or id` matches the comment's outcome to the issue the earlier review missed.
 
-- `<position>` is that comment's 1-based order among the thread's comments the record covers, the count the escape side makes.
+- For `<position>`, number only the thread comments the record covers, starting at 1. This matches how the missed issue is counted.
 
 ## One final record per finding
 
@@ -78,4 +78,4 @@ End the run with exactly one final record per selected finding that requires one
 - Held for the developer, with its evidence.
 
 - For a PR-comment finding that groups N review threads, write N final records. Give each record its own thread's `proof_key`.
-  - [Why] The key names one thread, so one record cannot join the escape lists of N threads.
+  - [Why] One key names one thread. A single record cannot match the missed issues in all N threads.

@@ -2,12 +2,12 @@
 
 Under Claude Code, the Task tools manage the session tasklist. The backlog file is separate.
 
-- **Create a task**: `TaskCreate` with the subject and `description`. It returns the new task's id.
+- **Create a task** with `TaskCreate`. Supply the subject and `description`. It returns the new task’s ID.
 
-- **Update a task** with `TaskUpdate`. Use `subject` for the fold-in and include `status: in_progress` in the same call for an entry in progress. Use `addBlockedBy` for a resolved dependency.
+- **Update a task** with `TaskUpdate`. Add the returned ID to `subject`. For work in progress, include `status: in_progress` in that call. Use `addBlockedBy` for a resolved dependency.
 
   - On failure, `TaskUpdate` returns `success: false` with an `error` string.
 
   - Inspect `success` on every call. Checking only for exceptions misses failures returned in the result object.
 
-- **List tasks**: `TaskList`, read for each task's `id` and `subject`.
+- **List tasks** with `TaskList` and read each task's `id` and `subject`.

@@ -11,7 +11,7 @@ Use the `gh` CLI for all GitHub operations. Do not suggest installing the GitHub
 ## Why gh CLI over GitHub MCP
 
 - `gh` uses no context tokens at startup. MCP loads about 7,000 to 14,000 tokens each time.
-- `gh` is stateless and works the same way across Claude Code processes.
+- `gh` keeps no session state, so it works the same way across Claude Code processes.
 - Claude learned the `gh` API during training.
 
 ## Common Operations
@@ -20,9 +20,9 @@ Use the `gh` CLI for all GitHub operations. Do not suggest installing the GitHub
 
 - Run [check-doc-format](../check-doc-format/SKILL.md) with `hard-wrap <body.md>` on the exact PR description, review body, or comment. Check the draft before approval and again after any edit.
 
-- For inherited prose, run `hard-wrap --against <original.md> <body.md>`. Use the live body for PR edits and the untouched template for new descriptions.
+- If the draft includes existing text, run `hard-wrap --against <original.md> <body.md>`. Compare PR edits with the live body and new descriptions with the untouched template.
 
-- Check authored JSON fences with [check-doc-format](../check-doc-format/SKILL.md). Pass the same original for revisions. Keep captured output in its verbatim fence. Publish only after both checks pass.
+- Check JSON blocks you wrote with [check-doc-format](../check-doc-format/SKILL.md). For revisions, pass the same original. Keep captured output in its verbatim fence. Publish only after both checks pass.
 
 ### Pull Requests
 ```bash
@@ -119,4 +119,4 @@ Use `--jq` to select fields from a large response.
 gh api repos/{owner}/{repo}/pulls/123 --jq '{title, mergeable, mergeable_state}'
 ```
 
-Use GraphQL (`gh api graphql -f query='...'`) only for queries REST cannot express, such as deep joins or aggregation across resources. For routine reads, REST is the more stable fallback.
+Use GraphQL (`gh api graphql -f query='...'`) only for queries REST cannot express, such as combining nested data or calculating totals across resources. For routine reads, REST is the more stable fallback.

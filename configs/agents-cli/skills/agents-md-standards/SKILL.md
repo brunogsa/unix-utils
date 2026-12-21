@@ -6,27 +6,27 @@ instructions-budget: 16
 
 # Repository instruction files
 
-This is the authoring rubric for [agents-md-review](../agents-md-review/SKILL.md).
+Use these rules when writing repository instructions. [agents-md-review](../agents-md-review/SKILL.md) uses the same rules to review them.
 
 ## Instruction format
 
 - [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing the global AGENTS.md.
-  - [Why] A rule without a marker escapes the global instruction budget.
+  - [Why] The global instruction count misses rules without markers.
 
 - [Instruction] Write every repo's AGENTS.md or CLAUDE.md in plain prose without `[Instruction]`/`[Why]` markers, unix-utils and its companion repos included.
   - [Why] Repo files have no marker budget, so markers add noise and can conflict with the team's format.
 
 ## What belongs in the file
 
-- [Instruction] Put repository-wide guidance at the root and scope package, platform, or subsystem rules to where they apply.
-  - [Why] Guidance loaded outside its scope costs context and can lead an agent to apply the wrong rule.
+- [Instruction] Put repository-wide guidance at the root. Limit rules for a package, platform or subsystem to the places they apply.
+  - [Why] Unrelated guidance takes up context and can lead an agent to apply the wrong rule.
 
 - [Instruction] Document exact commands for important workflows an agent cannot discover from the repository.
   - [Why] A plausible substitute can exercise a different build or miss the project's checks.
-  - [Example] Give the repository test runner's command, required CWD, and required services when the default command would test the wrong environment.
+  - [Example] Give the repository test command, the directory to run it from and any required services when the default command would test the wrong environment.
 
 - [Instruction] Keep non-obvious constraints that affect implementation or verification.
-  - [Why] Constraints known only to maintainers lead agents to infer defaults that may break the real workflow.
+  - [Why] If only maintainers know a constraint, agents may assume a default that breaks the workflow.
   - [Example] Supported platforms, the source of generated files, or a boundary a test must exercise.
 
 - [Instruction] Link to the canonical source of shared guidance using the repository's link conventions.
@@ -36,7 +36,7 @@ This is the authoring rubric for [agents-md-review](../agents-md-review/SKILL.md
   - [Why] Agents load repository instructions even for tasks that never use those procedures.
 
 - [Instruction] Keep temporary work details in the issue or plan.
-  - [Why] Temporary state becomes stale guidance when the work ends.
+  - [Why] Once the work ends, agents may still follow outdated instructions.
 
 - [Instruction] Omit generic advice, history, and file inventories an agent can discover directly.
   - [Why] Repeating available facts uses the context needed for repository-specific decisions.
@@ -49,12 +49,12 @@ This is the authoring rubric for [agents-md-review](../agents-md-review/SKILL.md
 - [Instruction] Identify the mistake each instruction prevents or the decision it changes.
   - [Why] A short reason lets the reader extend the rule to cases its author did not list.
 
-- [Instruction] Check instruction claims against the relevant repository revision.
+- [Instruction] Check the facts in each instruction against the relevant repository revision.
   - [Why] An outdated path or procedure can break the next agent's work even when the instruction reads clearly.
   - [Example] Inspect manifests, scripts, CI, or contribution docs for the named path, CWD, command, or platform.
 
-- [Instruction] Verify each supported client's actual loading path when editing discovery, overrides, imports, or symlinks.
-  - [Why] An instruction can remain in the tree while becoming invisible to the agent it governs.
+- [Instruction] When changing discovery, overrides, imports or symlinks, verify which files each supported client actually loads.
+  - [Why] An instruction can remain in the repository even after the agent it governs stops loading it.
   - [Example] Use a fresh session in the intended working directory to check a changed loading path.
 
 - [Instruction] Preserve local conventions unless they obscure or duplicate the instruction.

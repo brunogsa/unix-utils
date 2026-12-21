@@ -1,6 +1,6 @@
 # Polling, clones and call failures
 
-Read this before the first poll, and again after a turn end or a compaction.
+Read this before the first poll, after each turn ends and after each compaction.
 
 ## Waiting between polls
 
@@ -20,13 +20,13 @@ Read this before the first poll, and again after a turn end or a compaction.
 
   - Run the next poll as soon as it is due and calls are allowed.
 
-- In Claude Code, round the next eligible poll time up to a local cron minute.
+- In Claude Code, round the next allowed poll time up to the next whole minute in local time for cron.
 
   - When that minute is before the deadline, schedule the exact prompt `/watch-pr --resume` as a one-shot `CronCreate`.
 
   - On confirmed scheduling, end the turn with exactly `(_')> Next watch-pr poll scheduled.` so the Stop hook skips the alert.
 
-  - If scheduling fails, is unavailable, or would wake at or after the deadline, use the same in-turn wait as Codex.
+  - If you cannot schedule the poll or it would start at or after the deadline, wait in the current turn as Codex does.
 
   - If a scheduled resume wakes early, finish the wait in that turn before calling GitHub.
 
@@ -44,7 +44,7 @@ After a wakeup or compaction, `--resume` restores state with `read_state` in `sc
 - Validate requested PRs with `start_watch` in `scripts/watch_state.py` before creating their state. The `pr_exists` lookup returns `False` only when GitHub confirms the PR is missing.
 
 - Build the new watch's state with `start_new_watch` in `scripts/watch_state.py`, passing the earlier watch's state when one exists.
-  - It resets round counters, reviewed SHAs and the window start. It keeps open fix PRs, carried layers and assigned reasons from the earlier watch.
+  - It resets round counters, reviewed SHAs and the start time. It keeps open fix PRs, records of which layers received each fix, and assigned reasons.
 
   - This gives the new watch fresh limits without creating duplicate fix PRs.
 
@@ -54,19 +54,19 @@ After a wakeup or compaction, `--resume` restores state with `read_state` in `sc
 
 ## Poll order and final verification
 
-- For each open PR, verify [branch mergeability](mergeability.md), complete [review threads](review-threads.md) when enabled, then evaluate configured GitHub checks. Start each step when its predecessor is ready.
+- For each open PR, verify [branch mergeability](mergeability.md), complete [review threads](review-threads.md) when enabled, then evaluate configured GitHub checks. Wait until each step is ready before starting the next.
 
 - Work from the lowest watched stack layer upward. Every push invalidates earlier results for that PR.
 
-- Use `classify_watch_result` with the branch result, thread completion (`opted out` when disabled), and current head CI.
+- Give `classify_watch_result` the branch result, thread completion status (`opted out` when disabled) and CI results for the current head.
 
-- Keep the poll pending while branch or thread work is pending, even with green CI. Pass terminal branch or call failures to the stop rules with their own reason.
+- Keep the poll pending while branch or thread work remains, even with green CI. Pass final branch or call failures to the stop rules with their own reasons.
 
-- After fix-commit review and immediately before a successful stop, re-read configured head checks and required check status.
+- After reviewing fix commits and immediately before declaring success, recheck the configured checks on the head and the status of required checks.
 
 - Have `address-pr-comments` recheck enabled threads after CI, then re-read the live PR head, base, and mergeability.
 
-- Require the same head and base across final checks. If either SHA moved, repeat branch preflight.
+- Require the same head and base throughout the final checks. If either SHA changes, repeat branch verification.
 
 - If the thread snapshot changed, repeat `address-pr-comments`, then recheck CI and the final snapshot.
 
@@ -76,7 +76,8 @@ After a wakeup or compaction, `--resume` restores state with `read_state` in `sc
 
 - Judge each PR with `classify_pr` in `scripts/classify-checks.py` using configured check runs and commit statuses on the current head. Fix actionable failures.
   - Pass the PR's `rerun_keys`, `known_cause_keys` and `earlier_heads_had_checks` as `history`.
-  - Re-run each key in `rerun` and add it to `rerun_keys`. Route a red result with `fix: true` through [CI fix routing](fix-routing.md).
+  - Rerun the check for each key in `rerun` and add the key to `rerun_keys`. For a red result with `fix: true`, follow [CI fix routing](fix-routing.md).
+
   - Save the state with `write_state` before waiting or ending the turn.
   - Both key lists persist across heads unless the caller clears them. The key is `(app id, workflow path, check name)`.
 
@@ -85,7 +86,7 @@ After a wakeup or compaction, `--resume` restores state with `read_state` in `sc
 
   - Use an empty string for `workflow_path` if no workflow produced the check, as with a third-party app.
 
-  - Set the head's `pushed_at` to the time the watch pushed that commit. Otherwise, use the first time the watch recorded that head SHA in its state.
+  - Set the head's `pushed_at` to the time the watch pushed the commit. If the watch didn't push it, use the first time the watch recorded that SHA.
     - The commit date may precede the push, making a new head look old enough to count as "no checks".
 
 - Read `gh pr checks <pr> --repo <base-repo> --required --json name,state,bucket,link` for required check status. Keep expected or running checks pending.
@@ -102,4 +103,4 @@ Do every fetch, fix, merge, commit and push in the watch's own clone under `skil
 
 ## Call failures
 
-On a failed call, follow `poll-call-failures.md` before retrying or settling the PR.
+If a call fails, follow `poll-call-failures.md` before retrying or assigning the PR its final status.

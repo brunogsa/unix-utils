@@ -16,7 +16,7 @@ Apply prose cuts only with `--auto`.
 /harness-perf-check --auto    # AI judges apply the cuts
 ```
 
-Claude resolves `/harness-perf-check this repo`, `... here` and `... current` to `.`.
+Claude treats `/harness-perf-check this repo`, `... here` and `... current` as `.`.
 
 ## Budgets
 
@@ -24,39 +24,39 @@ Claude resolves `/harness-perf-check this repo`, `... here` and `... current` to
 
 | Target | Budget | Rationale |
 |---|---|---|
-| Full unix-utils suite | Wall time below 125% of baseline | Compare runs on the same machine with the same number of workers. |
+| Full unix-utils suite | Elapsed time below 125% of baseline | Compare runs on the same machine with the same number of workers. |
 | CLAUDE.md non-blank lines | 260 | [Marker-convention re-derivation: [Why] pairs double lines-per-instruction; count is the real gate](references/research-claudemd-budgets.md#claudemd-length) |
 | CLAUDE.md characters | 40,000 | [Floor of Claude Code's "Large CLAUDE.md" startup warning](references/research-claudemd-budgets.md#claudemd-chars) |
 | CLAUDE.md `@path` imports | 0 | [Each import loads at launch but escapes every CLAUDE.md budget above](references/research-claudemd-budgets.md#claudemd-imports) |
 | CLAUDE.md words per line | 32 | User preference - enforces "Prefer scannable shape" |
 | Skill total count | 128 | [Maintainer-selected ceiling for first-party skills](references/research-skill-budgets.md#skill-count) |
 | Skill non-blank lines | 500 | [Anthropic official best practice](references/research-skill-budgets.md#skill-size) |
-| Skill words per SKILL.md | 2048 | User preference - co-binds with 500 lines at ~4 words/line |
+| Skill words per SKILL.md | 2048 | The user chose this to match 500 lines at about 4 words per line. |
 | Skill description chars | 250 | [Claude Code 2.1.86 `/skills` listing cap](references/research-skill-budgets.md#skill-description-length) |
 | Skill name chars | 64 | [Anthropic frontmatter validation](references/research-skill-budgets.md#skill-name-length) |
-| Bundled file words (`references/*.md`, `assets/*.md`) | 1024 | User preference - half a SKILL.md, so one lazy load stays cheap |
-| Bundled file non-blank lines | 256 | User preference - co-binds with 1024 words at ~4 words/line |
-| Bundled file `## ` headings | 1 past 512 words | Landmarks so a partial read finds its section; `assets/flowchart.md` exempt |
+| Bundled file words (`references/*.md`, `assets/*.md`) | 1024 | The user chose half a SKILL.md to limit how much each extra file adds to context. |
+| Bundled file non-blank lines | 256 | The user chose this to match 1024 words at about 4 words per line. |
+| Bundled file `## ` headings | At least 1 above 512 words | Headings help readers find a section without reading the whole file. `assets/flowchart.md` is exempt. |
 | Density violations across all .md | 0 | Density rule (256 chars / 32 words per line) - see [check-doc-format](../check-doc-format/SKILL.md) |
 | CLAUDE.md [Instruction] count | 100 | [Reserved share for always-loaded principles - deliberately tight vs. IFScale 500 ceiling](references/research-instruction-load-budgets.md#instruction-count-budgets) |
 | *-standards [Instruction] total (sum across `*-standards/SKILL.md`) | 200 | [Reserved share for lazy-loaded standards skills - deliberately tight vs. IFScale 500 ceiling](references/research-instruction-load-budgets.md#instruction-count-budgets) |
-| *-standards declared `instructions-budget` total | 200 | OVER past 200, or when a counted skill declares none |
+| *-standards declared `instructions-budget` total | 200 | Report OVER if the total exceeds 200 or a counted skill omits its budget. |
 | CRITICAL ratio per file ([Instruction] lines marked CRITICAL ÷ [Instruction] count) | 16% | [Emphasis-salience reasoning - not measured](references/research-instruction-load-budgets.md#critical-emphasis-ratio) |
-| CRITICAL [Instruction] lines with no [Why] in the next 3 non-blank lines | 0 | A tiebreaker with no stated rationale can't be weighed against the rule it overrides |
-| [Why] lines over 128 bytes | 0 | User preference - below the median [Why] length, so it binds typical rationale |
+| CRITICAL [Instruction] lines with no [Why] in the next 3 non-blank lines | 0 | Readers need to know why the rule takes priority. |
+| [Why] lines over 128 bytes | 0 | The user chose a limit below the median [Why] length to shorten typical explanations. |
 | Agent-authoring contract failures (canonical agents dir) | 0 | Every agent file must pass the [agent-authoring contract](../agent-standards/SKILL.md) |
-| SKILL.md body bullets scoped to one tool (In/Under/On/For Codex or Claude Code) | 0 | [skill-standards](../skill-standards/SKILL.md) keeps the body tool-neutral; a bullet linking `references/codex.md` or `references/claude-code.md` is the allowed pointer |
+| SKILL.md body bullets scoped to one tool (In/Under/On/For Codex or Claude Code) | 0 | [skill-standards](../skill-standards/SKILL.md) allows these bullets only when they link to `references/codex.md` or `references/claude-code.md`. |
 | Cross-skill private dependencies | 0 | Callers must satisfy the public contract in [skill-standards](../skill-standards/SKILL.md). |
 
 The checks exclude `synced/` because upstream updates replace local edits. Only authored skills count toward these budgets.
 
-Density covers CLAUDE.md, every `SKILL.md`, `references/*.md`, `assets/*.md` and `~/.claude/agents/*.md`, with per-file counts in the report.
+The report counts dense lines separately for CLAUDE.md, every `SKILL.md`, `references/*.md`, `assets/*.md` and `~/.claude/agents/*.md`.
 
 ### Instruction-density measurement (markers)
 
 Use the [counting conventions](../instruct-why-pairs/SKILL.md) for the instruction count and CRITICAL ratio.
 
-Seven specialized skills use individual budgets outside the shared 200-instruction totals: `skill-standards`, `agent-standards`, `agents-md-standards`, `doc-sections-standards`, `plan-standards`, `spec-standards`, and `slack-standards`.
+Seven skills have individual budgets and do not count toward the shared 200-instruction totals. They are `skill-standards`, `agent-standards`, `agents-md-standards`, `doc-sections-standards`, `plan-standards`, `spec-standards` and `slack-standards`.
 
 A CLAUDE.md or *-standards skill with zero [Instruction] markers fails the check.
 
@@ -64,7 +64,7 @@ Either the file lacks markers or it has no instructions and does not belong amon
 
 ### Word- and line-budget overrides
 
-A skill can opt in to a higher word budget by adding `words-budget: N` to its YAML frontmatter:
+The user can raise a skill’s word limit by adding `words-budget: N` to its YAML frontmatter.
 
 ```yaml
 ---
@@ -76,7 +76,7 @@ words-budget: 4096
 
 Skills such as code-standards and test-standards pair principles with inline examples and need about twice the default. An explicit field avoids a hard-coded exception list.
 
-The `SKILL.md` cap for `words-budget` is 4096, based on 5,000 re-attach tokens at 0.75 words per token rounded up to a power of two.
+For `SKILL.md`, the maximum `words-budget` is 4096. We estimated 5,000 tokens to reload the skill at 0.75 words per token and rounded up to a power of two.
 
 Higher values fail the check, which names the file and budget. `references/` and `assets/` overrides have no cap.
 
@@ -86,7 +86,7 @@ The report shows `words=N(>budget (override; default=2048))` only when the skill
 
 Double the default until the file fits, for example 1024, 2048, then 4096. Override only an exceeded limit. An unnecessary `lines-budget` suggests an exemption the file never needed.
 
-Use a `#` comment in frontmatter to explain why the file resisted trimming. `check.py` skips comments and reads only lines with exactly two fields.
+In a `#` comment in frontmatter, explain why you could not shorten the file further. `check.py` skips comments and reads only lines with exactly two fields.
 
 The heading check allows no override. Add `## ` headings to identify sections.
 
@@ -118,29 +118,29 @@ Outside `*-standards`, skills without a declared limit count toward neither budg
 
 **Only the user may set or raise `instructions-budget`.**
 
-When the instruction count exceeds its limit, collect candidates in this order.
+When a skill exceeds its instruction limit, look for ways to reduce the count in this order.
 
 1. **Move misplaced rules** to the appropriate skill, `references/` file or repo CLAUDE.md. Never copy them.
 
-2. **Lossless merge**. Combine two rules that say the same thing.
+2. **Merge duplicates** that say the same thing.
 
-3. **Generalizing merge**. Combine related rules into one broader rule. Preserve the distinctions in `[Example]` children using snippets, tables, or bad and good examples.
+3. **Combine related rules** into one broader rule. Preserve the differences in nested `[Example]` bullets with snippets, tables or paired good and bad examples.
 
 4. **Delete** the least important rules left.
 
-Never re-mark a directive as an `[Example]` or fact note to lower the count. The rule would still bind without counting toward the limit.
+Never relabel an instruction as an `[Example]` or a fact to lower the count. Readers would still have to follow the rule, but the count would miss it.
 
-Prioritize rules repeated elsewhere, rules without an obedience test such as "where reasonable", definitions, and industry knowledge a Sonnet-class model already has.
+Look first for repeated rules, rules you cannot test (such as "where reasonable"), definitions and industry knowledge a Sonnet-class model already has.
 
 Keep project-specific instructions the model needs to learn.
 
 A bullet with no imperative verb and no action the reader could fail to take defines a term. Marking it as an instruction inflates the count.
 
-Rewrite the definition as a directive or demote it to an unmarked fact note. Say which you chose. Only demotion lowers the count.
+Rewrite the definition as a directive or leave it as a fact without a marker. Explain your choice. Only removing the marker lowers the count.
 
 ## How to Run
 
-Invoke the bundled script:
+Run the script included with this skill.
 
 ```bash
 scripts/check.py           # user mode
@@ -152,35 +152,35 @@ scripts/check.py <path>    # repo mode
 
 ## Full suite
 
-User and unix-utils audits run the entire suite once through `run-tests.py`. The clock covers the runner, including its headroom check. Ordinary test runs have no time limit.
+User and unix-utils audits run the entire suite once through `run-tests.py`. Measure elapsed time including the runner’s headroom check. Ordinary test runs have no time limit.
 
 Use the actual worker count to look up [the baseline](suite-baselines.json). Report workers, seconds, baseline, limit, percentage change and verdict.
 
 A missing or incompatible measurement, incomplete run or test failure fails the audit.
 
-For an explicit calibration, time one successful full run per count with `./run-tests.py -- -n N`. Verify the actual allocation and record the machine, commit and seconds.
+When explicitly calibrating, time one successful full run per worker count with `./run-tests.py -- -n N`. Verify how many workers actually ran. Record the machine, commit and seconds.
 
 Keep the shared worker limits. Never update a baseline automatically.
 
 ## Report and triage
 
-Report each measurement, limit and verdict, then list offenders, per-skill CRITICAL ratios and density totals.
+Report each measurement, limit and verdict. List the files over budget, the CRITICAL ratio for each skill and the density totals.
 
-For prose overages, offer to delegate the candidate search. With approval, spawn `agent(subAgent=performance-check-auditor, title=Audit performance-check overages)`.
+When prose exceeds a limit, offer to have an agent look for cuts. With approval, start `agent(subAgent=performance-check-auditor, title=Audit performance-check overages)`.
 
 The auditor only reports. Apply only the user's picks because cuts can change intent.
 
 **Pin performance-check-auditor to opus.** A cheaper model once combined two independent instructions and hid one from the count.
 
-With `--auto`, run three independent auditors in parallel with separate verdict paths. Apply agreed cuts without asking. Resolve splits by the stronger quoted reason. Report each cut and why.
+With `--auto`, run three independent auditors in parallel with separate verdict paths. Apply agreed cuts without asking. For disagreements, choose the stronger quoted reason. Explain every cut.
 
-In both modes, collect candidates across all offending files through steps 1 to 4. Verify the arithmetic on scratchpad copies.
+In both modes, use steps 1 to 4 for every file over budget. Verify the counts on scratchpad copies.
 
 Never propose an override as a cut or relabel a directive as an `[Example]`.
 
 ### Quote both sides, never cite by line number
 
-For each proposed merge, demotion or removal, quote the full `[Instruction]`, its `[Why]` and any `[Example]` children on both sides.
+For every proposed merge, demotion or removal, quote both sides in full. Include each `[Instruction]`, its `[Why]` and all nested `[Example]` bullets.
 
 Include the exact replacement text. A pointer like "merge this under :202" leaves the reader to reconstruct the change.
 
@@ -192,7 +192,7 @@ List merges first, then conflicts, then removals. For conflicts, name the rules 
 
 Explain why you recommend each change and what the user would lose by applying it. Avoid a generic comparison with skipping the change.
 
-Without `--auto`, main prints the menu before asking the user to choose. Include the recommendation and a free-text option in the question.
+Without `--auto`, the main session shows all options before asking the user to choose. Include the recommendation and a free-text option in the question.
 
 ### Trim hierarchy (preference order)
 
@@ -206,7 +206,7 @@ Start with the least destructive step and work down the list. For excess instruc
 
 3. **Extract to `references/`** only when some runs skip the content. See "References must earn their lazy load" below.
 
-4. **Split the skill** when its two concerns never occur together.
+4. **Split the skill** when no task needs both topics.
 5. **Override (`words-budget` / `instructions-budget`)** only after exhausting the first four steps. AI proposes alternatives. Only the user can apply an override.
 
 ### References must earn their lazy load
@@ -215,7 +215,7 @@ Moving text to `references/<name>.md` saves context only if some runs can skip i
 
 Examples include a procedure for inserting helpers during a run, specialist rubrics in `quality-gate` review skills and a detailed debugging decision tree.
 
-Keep mandatory checks, "how to use this skill" content and verification matrices for every output inline, or split the skill.
+Keep mandatory checks, usage instructions and tables showing how to verify every output in the skill itself, or split the skill.
 
 ### Per-overage moves
 
@@ -223,11 +223,11 @@ Keep mandatory checks, "how to use this skill" content and verification matrices
 
 - **Skill exceeds its line or word limit**. Apply the trim hierarchy above.
 
-- **Skill description exceeds 250 characters**. Put triggers in the first 250 characters because only those affect `/skills` routing. Move long trigger lists into the body.
+- **Skill description exceeds 250 characters**. Put triggers first. `/skills` uses only the first 250 characters to select skills. Move long trigger lists into the body.
 
 - **Skill name exceeds 64 characters**. Rename the skill directory with a descriptive gerund. Claude Code reads the directory name as `name`.
 
-- **Too many skills**. Merge near duplicates or combine rarely used skills with a broader sibling.
+- **Too many skills**. Merge near duplicates or combine rarely used skills with a related skill that covers more cases.
 
 ## Why These Numbers
 

@@ -1,8 +1,8 @@
 # Research - skill count, size, and metadata budgets
 
-Citations behind the skill budgets: 500 non-blank lines, 2048 words, 128 total skills, 250 description chars, and 64 name chars.
+The project allows up to 128 skills. Each skill gets 500 non-blank lines, 2048 words, 250 characters for its description and 64 for its name.
 
-[`research.md`](research.md) indexes all three research files and carries the summary table.
+[`research.md`](research.md) links to all three research files and summarizes the limits in a table.
 
 ## Skill size
 
@@ -12,16 +12,16 @@ Citations behind the skill budgets: 500 non-blank lines, 2048 words, 128 total s
 
 *Skill authoring best practices* - https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
 
-Explicit mandates:
-- SKILL.md body **under 500 lines** for optimal performance
-- `description` max 1024 chars
-- `name` max 64 chars
-- Reference files >100 lines should include a table of contents
-- Reference links one level deep
+Anthropic sets these requirements.
+- Keep the SKILL.md body **under 500 lines** for best performance.
+- Limit `description` to 1024 characters.
+- Limit `name` to 64 characters.
+- Reference files longer than 100 lines should include a table of contents.
+- Keep reference links one level deep.
 
 ### Anthropic - skill-creator reference
 
-https://github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md - progressive-disclosure folder layout (SKILL.md + scripts/ + references/) and writing patterns.
+https://github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md shows how to write skills and organize SKILL.md, scripts/ and references/ so readers can load details as needed.
 
 ---
 
@@ -35,7 +35,7 @@ Anthropic describes how Claude selects a skill by its description.
 
 The docs state twice that Claude "choose[s] the right Skill from potentially 100+ available Skills."
 
-The docs describe routing among 100+ skills without warning about that count.
+The docs give no warning about choosing among 100+ skills.
 
 Loading a skill name and a description of at most 250 characters takes an estimated 30-50 tokens.
 
@@ -43,7 +43,7 @@ At that estimate, 128 skills use about 3,840 to 6,400 tokens, or 1.9% to 3.2% of
 
 Similar descriptions make it harder for Claude to select the right skill.
 
-The maintainer raised the ceiling to 128 to allow distinct review skills. Anthropic's routing scale is context for the choice. The local budget remains a project preference.
+The maintainer raised the limit to 128 to allow separate review skills. Anthropic’s example informed that decision. The exact limit remains a project preference.
 
 ---
 
@@ -67,16 +67,16 @@ The user chose this limit to align with the 500-line cap. It has no external sou
 
 *Claude Code changelog v2.1.86* - https://github.com/anthropics/claude-code/issues/40121
 
-Verbatim from the changelog:
+The changelog gives the limit directly.
 
 > "Skill descriptions in the `/skills` listing are now capped at 250 characters to reduce context usage."
 
 The `/skills` listing is what Claude consults when deciding whether to invoke a skill.
 
-- Anything past character 250 in your description **does not participate in routing**.
-- Front-load triggers and core context within those 250.
+- Anything after character 250 **has no effect on which skill Claude selects**.
+- Put triggers and essential context within the first 250 characters.
 
-The same issue clarifies that `SLASH_COMMAND_TOOL_CHAR_BUDGET` increases the overall metadata budget across skills but does not remove the per-description 250-char cap.
+The same issue explains that `SLASH_COMMAND_TOOL_CHAR_BUDGET` raises the total space available for skill metadata. Each description still has a 250-character limit in the listing.
 
 ### Anthropic - frontmatter validation hard cap (failure threshold)
 
@@ -86,18 +86,18 @@ The same issue clarifies that `SLASH_COMMAND_TOOL_CHAR_BUDGET` increases the ove
 
 Descriptions longer than 1024 characters fail at load time.
 
-The local budget uses 250 characters because routing stops there.
+The local budget uses 250 characters because Claude selects skills using only that much text.
 
 ### Anthropic - skill-creator authoring guidance
 
 *skill-creator SKILL.md* - https://github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md
 
-Two concrete patterns for the description:
+Anthropic recommends two ways to write descriptions.
 - "Include both what the skill does AND specific contexts for when to use it. All 'when to use' info goes here, not in the body."
 
-- "Make the skill descriptions a little bit 'pushy'." Skills tend to **under-trigger**; explicit trigger contexts help.
+- "Make the skill descriptions a little bit 'pushy'." Skills tend to **trigger too rarely**. Name the situations where they apply.
 
-Per Anthropic's API docs the metadata layer (name + description) is "always in context":
+Anthropic’s API docs say the name and description are "always in context".
 
 - Approximately 100 tokens / ~100 words per skill at session start.
 - At 128 skills, that estimate would be about 12,800 tokens before any conversation begins.
@@ -113,10 +113,10 @@ Per Anthropic's API docs the metadata layer (name + description) is "always in c
 
 *Berkeley Function Calling Leaderboard (BFCL) v4* - https://gorilla.cs.berkeley.edu/leaderboard.html
 
-BFCL v4 measures function-calling accuracy broadly, but no public study isolates *description length* as an independent variable affecting routing.
+BFCL v4 measures how accurately models call functions. No public study isolates how *description length* alone affects tool selection.
 
-- Search results across BFCL, ToolBench, and academic repositories surfaced no description-length ablation.
-- The 250 budget therefore anchors on Anthropic's product cap, not an evaluation result.
+- Searches of BFCL, ToolBench and academic repositories found no study that varied only description length.
+- The 250-character budget therefore comes from Anthropic’s product limit.
 
 ---
 
@@ -136,6 +136,6 @@ This budget checks length only. A stricter frontmatter check could cover the cha
 
 Claude Code uses the directory name when the optional `name` field is absent from frontmatter.
 
-- The 64-char cap applies to whichever resolves: explicit field if present, else `basename` of the skill directory.
+- The 64-character limit applies to the explicit field if present. Otherwise, it applies to the `basename` of the skill directory.
 - The audit script measures the directory name because that's what Claude Code displays in `/skills` and what users invoke via `/<skill-name>`.
 

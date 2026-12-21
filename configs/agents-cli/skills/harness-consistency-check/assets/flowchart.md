@@ -19,7 +19,7 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 - **Digest** means the summary of results for one shard or pair.
 
-- **Dispatch notation** uses agent-pinned for the agent's configured model. `∥` means parallel execution. Each returned digest frees a slot to refill.
+- **Dispatch notation** uses agent-pinned to mean the agent runs with its configured model. `∥` means parallel execution. Start the next assignment as soon as a digest arrives.
 
 - **Ensemble** means three independent reviews of one shard or pair, combined with duplicate findings removed.
 
@@ -39,7 +39,7 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 - **REVIEW** means the findings for a shard or pair need judgment.
 
-- **Shard** means one skill directory or the dedicated `claude-md` block in the manifest. A scoped invocation selects shards by skill name or path.
+- **Shard** means one skill directory or the dedicated `claude-md` block in the manifest. Users can select shards by skill name or path.
 
 ## Flowchart
 
@@ -60,7 +60,7 @@ flowchart TD
 
 ### Sample selected shards and overlapping pairs
 
-The manifest lists the whole corpus. Remove `--auto` before selecting the scope. Merge digests from both waves.
+The manifest lists all files. Remove `--auto` before deciding which files to check. Merge digests from both waves.
 
 ```mermaid
 flowchart TD
@@ -104,7 +104,7 @@ flowchart TD
 
 ### Merge verified findings and report
 
-Pair runs deduplicate against both source shards.
+When reviewing a pair, remove findings that either shard already reported.
 
 ```mermaid
 flowchart TD

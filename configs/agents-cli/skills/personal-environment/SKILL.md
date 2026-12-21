@@ -10,7 +10,7 @@ Bruno's workstation setup and the rules for editing its configuration.
 
 ## Client tools
 
-Identify the running client from the session context without a shell command. Use the [client guide](references/client-tools.md) for tool names, fallbacks, nested sessions and worktree bases.
+Use the session context to identify which client is running without a shell command. Check the [client guide](references/client-tools.md) for tool names, fallbacks, nested sessions and which commit to use for worktrees.
 
 ## Dev stack
 
@@ -27,20 +27,20 @@ Each of these five repos supports macOS and Linux and has its own `CLAUDE.md`.
 
 ## Configs are symlinked from repos to system locations - always edit the source repo
 
-Examples:
+Two installed files link back to these sources.
 - `~/.claude/CLAUDE.md` ← `~/unix-utils/configs/agents-cli/`
 - `~/.zshrc` ← `~/oh-my-zsh/.zshrc`
 
-Edits that bypass the source repo escape version control. The next deployment can overwrite them.
+If you edit a copy outside the source repo, Git won’t track the change and the next deployment can overwrite it.
 
 ## Symlink + permission-rule gotcha
 
-A `Bash(...)` rule in `settings.json` under `permissions.allow` matches the **command text as written**. The symlink and canonical paths count as different commands even when they resolve to the same file.
+For a `Bash(...)` rule in `settings.json` under `permissions.allow`, Claude Code matches the **command text as written**. The symlink and its destination count as different commands.
 
 A Bash rule ["doesn't match the same program invoked in a different form"](https://code.claude.com/docs/en/permissions#bash-rule-limits). If you allow only one form, the other still prompts.
 
 - One `~/.claude/...` rule covers both platforms. `check-prose-after-edit.py` prints rerun commands in this form.
-- The canonical path (`realpath`) needs a rule per platform because home directories differ.
+- If you use the full path from `realpath`, add one rule per platform because home directories differ.
   - macOS: `"Bash(/Users/brunoagostini/unix-utils/configs/agents-cli/skills/.../script.sh *)"`
   - Linux: `"Bash(/home/brunogsa/unix-utils/configs/agents-cli/skills/.../script.sh *)"`
 
@@ -48,7 +48,7 @@ A Bash rule ["doesn't match the same program invoked in a different form"](https
 
 For `Read(...)` and `Edit(...)`, `~/` means the home directory. [Both the requested path and the resolved file](https://code.claude.com/docs/en/permissions#symlinks) must match the allow rule.
 
-Use two leading slashes for absolute paths in Claude Code file permissions, as in `Edit(//tmp/**)`. A single leading slash is project-relative.
+Use two leading slashes for absolute paths in Claude Code file permissions, as in `Edit(//tmp/**)`. A single leading slash starts at the project root.
 
 On macOS, also match `//private/tmp/**` when allowing edits through the `/tmp` symlink.
 

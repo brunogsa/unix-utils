@@ -5,21 +5,22 @@ description: "Run independent items concurrently, one git worktree each, then me
 
 # Parallel execution in per-item worktrees
 
-Give concurrent tasks separate worktrees so each uses its own Git index. To provision an existing checkout, use the standalone operation below.
+Give concurrent tasks separate worktrees so each can stage changes in its own Git index. To prepare an existing checkout, use the standalone operation below.
 
 Dispatch a single item in the main tree. Sequential runs need no new worktrees.
 
-The caller identifies independent items from its dependency data. Never ask the user which items can run in parallel.
+The caller checks dependencies to identify independent items. Never ask the user which items can run in parallel.
 
 ## What the caller supplies
 
 Require only these four inputs.
 
-- **The candidate set** contains IDs of items whose dependencies the caller has verified. This skill never reads a dependency graph.
+- **The candidate set** lists the IDs of items whose dependencies the caller has verified. This skill never reads a dependency graph.
 
 - **One file list per candidate** names the paths that item expects to touch. Both checks below use these lists.
-- **A base commit** supplies the SHA for every worktree. Resolve HEAD once so all worktrees in the set start at the same commit.
-- **A slug** uniquely identifies the run in branch names and worktree paths so concurrent runs cannot collide.
+- **A base commit** gives every worktree the same starting point. Look up the SHA of HEAD once and use it for all worktrees in the set.
+
+- **A slug** is a short name unique to this run. Include it in branch names and worktree paths so concurrent runs cannot use the same names.
 
 This skill handles the remaining checks and operations.
 
@@ -37,19 +38,19 @@ Run both checks on the candidate set.
 
   A fast-forward merge would stop to avoid overwriting local changes.
 
-When candidates overlap, keep the lowest ID. Reconsider the others in a later round after the conflicting item merges.
+When items share a file, keep the one with the lowest ID. Reconsider the others in a later round after that item merges.
 
-Cap the set at 4. More worktrees compete for disk access and test runners. The merge queue grows with little reduction in elapsed time.
+Run at most 4 items together. More worktrees compete for disk access and test runners. The queue of branches to merge grows while saving little time.
 
-If fewer than 2 items remain, return them to the caller for dispatch in the main tree. Create no worktrees.
+If fewer than 2 items remain, return them to the caller to run in the main tree. Create no worktrees.
 
 ## Naming and creating each worktree
 
 Create one sibling checkout per item at `<repo>/../<repo>-<worktree-slug>`.
 
-Use `<slug>-t<id>` as the worktree slug and the checkout directory's basename as the repo name.
+Use `<slug>-t<id>` as the worktree slug. For the repo name, use the last part of the checkout directory's path.
 
-The repo prefix and item id avoid collisions, and a sibling directory survives reboots that clear temporary storage.
+The repo name and item ID keep worktree names distinct. A directory beside the repo survives reboots that clear temporary storage.
 
 ```bash
 git worktree add -b "parallel/<slug>/t<id>" "<repo-root>/../<repo>-<slug>-t<id>" "<base-sha>"
@@ -57,19 +58,19 @@ git worktree add -b "parallel/<slug>/t<id>" "<repo-root>/../<repo>-<slug>-t<id>"
 
 Use the captured base commit even if `HEAD` moves. All worktrees need the same base for a predictable merge order.
 
-Each worktree starts clean at that commit. Its diff contains only that item's edits, so uncommitted changes in the main tree require no hunk staging.
+Each worktree starts clean at that commit. Its diff contains only that item's edits, so you can stage changes without separating them from uncommitted edits in the main tree.
 
 ### Provision an existing checkout
 
-Accept the original checkout, existing destination worktree and relative paths of required untracked inputs.
+The caller supplies the original checkout, the existing destination worktree and the relative paths of required untracked files or directories.
 
-Parallel tasks may also need local dependency directories. A per-unit caller supplies its plan and optional spec. Return the destination path and any missing inputs.
+Parallel tasks may also need local dependency directories. When preparing one unit at a time, the caller supplies its plan and optional spec. Return the destination path and any missing inputs.
 
 For each required untracked input, create a symlink at the same relative path in the destination. Use the absolute source path.
 
 Both worktrees then see edits to a plan, spec or shared note. Use the checked-out commit for tracked inputs already present.
 
-Copy checkout `.env*` files, including nested project environments, as independent files at the same relative paths.
+Copy `.env*` files from the checkout, including those in nested projects. Keep the same relative paths and give each worktree its own copies.
 
 On retry, preserve existing destination files and links. Report conflicting destinations before dispatch.
 
@@ -79,35 +80,35 @@ Link the ignored dependency directories that tests or hooks require, including n
 
 If a task changes a dependency manifest or lockfile, unlink the dependency directory and install a private copy before modifying it.
 
-The caller retains ownership of creation, dispatch, merge and cleanup. Provisioning an existing worktree performs none of those operations.
+The caller still creates worktrees, assigns tasks, merges branches and cleans up. Preparing an existing worktree does none of these things.
 
 ## The write that prevents a double dispatch
 
-Before spawning any agents, mark each item in flight in the ledger the caller checks for eligibility. Record its branch and worktree path there.
+Before starting any agents, mark each item as in flight in the record the caller checks for eligible work. Record its branch and worktree path there.
 
-Only the in-flight mark prevents a later round from assigning the same item to a second worktree.
+Only this mark stops a later round from assigning the same item to a second worktree.
 
-If the caller has no ledger, dispatch the wave once and skip top-up rounds.
+If the caller keeps no such record, start the group of tasks once. Do not add more tasks while they run.
 
 ## Dispatch - one message for the whole set
 
 Spawn every agent in the set in a single message so they run concurrently.
 
-Separate messages would serialize dispatch and waste the time saved by parallel work.
+Separate messages would start the agents one after another and waste the time saved by parallel work.
 
 Add the required worktree path and branch name to each item's usual prompt.
 
 ## Asking for a top-up while the wave runs
 
-When checking eligibility during a wave, account for items already in flight.
+When looking for more work during a run, account for tasks already in progress.
 
-Otherwise the query may mistake active work for a stalled run and wait for human intervention.
+Otherwise the check may mistake active work for a stalled run and wait for human intervention.
 
-Run both file checks on every new candidate. Include files used by **active** siblings as well as finished ones.
+Run both file checks on every new candidate. Check against files used by **active** tasks as well as finished ones in this group.
 
 ## Merge-back - rebase in the worktree, fast-forward in the main tree
 
-Wait for a final outcome from every item. Unless the caller's chain-abort rule halts the wave, merge only accepted items, one at a time in ascending ID order.
+Wait for a final result from every item. Unless the caller's chain-abort rule stops the run, merge only accepted items, one at a time, starting with the lowest ID.
 
 Ascending ID order keeps the commits in the same linear order as a sequential run.
 
@@ -132,7 +133,7 @@ After each merge, inspect the worktree root for `proofs/` or manual proof files 
 
 Until 2027-03-18, also treat the legacy `evidences/` folder and `evidence_*.md` files as proof.
 
-If you find any proof, retain the worktree and branch. Report both for human cleanup after proof handoff.
+If you find any proof, keep the worktree and branch. Report both so the user can clean them up after receiving the proof.
 
 Otherwise, run `git worktree remove "<worktree-path>"`. If it succeeds, run `git branch -d "parallel/<slug>/t<id>"` in a separate call.
 
@@ -146,7 +147,7 @@ Leave caller-created worktrees alone. They may hold material the user still need
 
 ## What parallelism does not change
 
-- Only the orchestrator creates branches or worktrees and spawns agents. A dispatched agent never checks anything out.
+- Only the agent coordinating the work creates branches or worktrees and starts agents. An agent assigned a task never checks anything out.
 
 - Run the caller's acceptance check for each report as it arrives. Retry a failed item in its own worktree while the others continue.
 
@@ -154,7 +155,7 @@ Leave caller-created worktrees alone. They may hold material the user still need
 
 An agent may see little or no history in `git log <base-sha>..HEAD` because other agents commit to their own branches.
 
-Explain this in the dispatch prompt so the agent doesn't investigate missing commits. Agent files omit this detail.
+Explain this in the prompt so the agent doesn’t investigate missing commits. Agent files omit this detail.
 
 ## Flowchart (human-facing)
 

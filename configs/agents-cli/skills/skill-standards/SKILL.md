@@ -23,19 +23,19 @@ skill-name/
 
 ## Optional cap keys
 
-- [Instruction] Declare a cap in the optional keys `cap-usd`, `cap-developer-minutes` and `cap-harness-minutes` only where its measure is reliable.
-  - [Why] Noisy caps flag acceptable runs, so auditors ignore them and miss real overruns.
+- [Instruction] Set each optional limit (`cap-usd`, `cap-developer-minutes` and `cap-harness-minutes`) only if you can measure that cost or time reliably.
+  - [Why] Too many false alarms lead auditors to ignore real overruns.
 
 - [Instruction] Write each cap key's value as a positive number with no unit sign.
   - [Why] The cap checker rejects malformed values before an audit compares them.
 
   - [Example] `cap-usd` takes at most 2 decimals, and each minutes cap takes whole minutes.
 
-  - [Example] Each minutes cap sits beside `cap-developer-minutes-runs` or `cap-harness-minutes-runs`. The positive integer records how many runs informed the cap.
+  - [Example] Beside each time limit, `cap-developer-minutes-runs` or `cap-harness-minutes-runs` records how many runs you used to set it. The count is a positive integer.
 
 ## Progressive disclosure
 
-Metadata loads every session, the body loads on each trigger, and references load on demand. Each has its own budget.
+Every session loads the metadata. Each time the skill runs, it loads the instructions and reads references as needed. Each part has its own budget.
 
 - [Instruction] Keep a skill's frontmatter, including its name and description, under ~100 words.
   - [Why] Frontmatter uses context even in sessions that never invoke the skill.
@@ -47,7 +47,7 @@ Metadata loads every session, the body loads on each trigger, and references loa
   - [Why] Readers can locate a section without loading the entire file.
 
 - [Instruction] For a skill that supports several domains or frameworks, put each variant in its own `references/` file.
-  - [Why] Branches in the skill body make every run load every variant. Separate files let callers load only one.
+  - [Why] Separate files let callers read only the instructions for their framework or domain.
 
 ```
 cloud-deploy/
@@ -59,8 +59,8 @@ cloud-deploy/
 ```
 
 - [Instruction] Keep SKILL.md tool-neutral. Put tool-specific steps in `references/claude-code.md` or `references/codex.md` and explain when to read each.
-  - [Why] A session runs one tool, so the other tool's file never enters context.
-  - [Example] A skill whose body states the shared rules, then points to `references/codex.md` for the CLI commands and to `references/claude-code.md` for the Task tool calls.
+  - [Why] Each session needs instructions for just one tool.
+  - [Example] A skill states the shared rules, then points to `references/codex.md` for CLI commands and `references/claude-code.md` for Task tool calls.
 
 ## Absorbed skill-creator tooling
 
@@ -69,13 +69,13 @@ This skill includes local copies of Anthropic's `skill-creator` resources in `sc
 - [Instruction] Never load `skill-creator` before authoring or editing a SKILL.md. This skill includes the relevant guidance.
   - [Why] An update can overwrite the unversioned cache and undo fixes like the one for `run_eval.py`'s early return.
 
-- [Instruction] Review upstream changes to `skill-creator` for ideas. Never replace the local copy wholesale.
-  - [Why] A full sync can overwrite the local fixes that copying the plugin here protected.
+- [Instruction] Review changes to Anthropic's `skill-creator` for ideas. Never replace the entire local copy.
+  - [Why] Replacing the whole plugin would erase local fixes.
 
-- [Instruction] Run this skill's eval loop (`scripts/run_loop.py`, `scripts/run_eval.py`) with `--model claude-sonnet-5` as the pass/fail bar.
-  - [Why] Opus- and fable-class models trigger more reliably than sonnet, so grading against them tests the wrong population.
+- [Instruction] Use `scripts/run_loop.py` and `scripts/run_eval.py` with `--model claude-sonnet-5` to decide whether a skill passes.
+  - [Why] Opus and Fable trigger skills more reliably than Sonnet, so they can hide failures Sonnet users would see.
 
-See [`references/eval-workflow.md`](references/eval-workflow.md) for the full run/grade/improve process.
+See [`references/eval-workflow.md`](references/eval-workflow.md) for how to test a skill, grade the results and improve it.
 
 See [`references/ab-eval.md`](references/ab-eval.md) before designing or running an A/B eval of a skill or agent variant.
 
@@ -92,8 +92,8 @@ See [`references/ab-eval.md`](references/ab-eval.md) before designing or running
 
 ## Descriptions
 
-- [Instruction] Name a callable skill for the result or effect its caller requests.
-  - [Why] A caller chooses from names before it reads implementations.
+- [Instruction] Name a callable skill for what the caller wants it to return or do.
+  - [Why] Callers choose a skill by name before reading how it works.
 
   - [Example] `read-plan-tasks` returns tasks from a plan. `doc-sections-standards` supplies a reference convention.
 
@@ -102,7 +102,7 @@ See [`references/ab-eval.md`](references/ab-eval.md) before designing or running
 
   - [Example] `measure-code-changes` measures a diff. `record-learning` records what humans decided about review findings.
 
-- [Instruction] State default writes in the skill description.
+- [Instruction] Say what the skill writes by default in its description.
   - [Why] The caller decides whether to invoke the skill before loading its body.
 
   - [Example] A PR watcher that can push fixes names that effect in its description.
@@ -111,36 +111,36 @@ See [`references/ab-eval.md`](references/ab-eval.md) before designing or running
 
 Run `python3 ~/unix-utils/configs/agents-cli/scripts/check-skill-boundaries.py <skills-directory>` on the user-maintained skills directory.
 
-The check scans the current tree, including new skills. It reports the caller, line and provider for each static private dependency.
+The check scans the current tree, including new skills. When a file refers directly to another skill's private files, it reports the caller, line and skill that owns them.
 
-Use `--show-data` to inspect historical and fixture references separately. Review computed paths and natural-language instructions that cannot be resolved from literals.
+Use `--show-data` to inspect historical and fixture references separately. Check paths built at runtime and written instructions by hand when the script cannot identify the target.
 
 - [Instruction] CRITICAL: Call another skill only through its public entry point.
-  - [Why] A provider can reorganize its implementation when every caller depends only on its public contract.
+  - [Why] The skill can then reorganize its files and steps without breaking callers.
 
-  - [Example] Invoke `doc-sections-standards` by name or link to its root `SKILL.md`. The provider selects its own files and steps.
+  - [Example] Invoke `doc-sections-standards` by name or link to its root `SKILL.md`. That skill chooses its own files and steps.
 
-- [Instruction] Extract an independently needed job into a skill when existing public entry points cannot deliver it.
-  - [Why] A caller that only needs validation would otherwise repeat a complete review or reach into its implementation.
+- [Instruction] If callers need a task on its own and no existing public entry point provides it, make it a separate skill.
+  - [Why] A caller needing only validation would otherwise have to repeat a full review or use its private files.
 
-- [Instruction] Keep a job with one skill owner and no independent invocation in that skill's private reference or `scripts/` directory.
-  - [Why] A public entry point adds a routing decision and an interface no other caller needs.
+- [Instruction] If only one skill owns a task and nobody runs it separately, keep it in that skill's private reference or `scripts/` directory.
+  - [Why] A separate skill gives callers another choice to consider that none of them needs.
 
-  - [Example] Trace imports and operational calls, including agents, hooks and direct human or CLI invocations. Mentions in diagrams and examples do not count.
+  - [Example] Trace imports and actual calls from agents, hooks, people or the CLI. Mentions in diagrams and examples do not count.
 
-- [Instruction] Put code with independent consumers in a named shared package.
-  - [Why] Shared code must survive changes to any one consumer's private implementation.
+- [Instruction] Put code that independent callers use in a named shared package.
+  - [Why] Changing one caller's private files should leave the others working.
 
-- [Instruction] Keep harness-wide public CLI entry points in `agents-cli/scripts/`.
-  - [Why] Independent callers need a stable command path outside skill internals.
+- [Instruction] Keep public CLI commands shared across the agent tools in `agents-cli/scripts/`.
+  - [Why] Independent callers need a stable command path outside any one skill.
 
-- [Instruction] Define the accepted inputs, returned result and write effects as the public contract for each operation.
-  - [Why] A workflow can pass prepared inputs and use the result without reopening the provider's implementation.
+- [Instruction] Tell callers what each operation accepts, returns and writes.
+  - [Why] Callers can prepare inputs and use the result without reading the skill's private files.
 
-- [Instruction] State a skill's purpose and when to invoke it, never an inventory of what it covers.
-  - [Why] Since 2.1.86, `/skills` uses only the first 250 characters for routing. A list can displace the trigger.
+- [Instruction] State the skill's purpose and when to use it. Never list the topics it covers.
+  - [Why] Since 2.1.86, `/skills` uses only the first 250 characters to choose a skill. A list can push the trigger out.
 
-- [Instruction] Name concrete trigger phrases and contexts, including non-obvious ones. Favor over-triggering.
+- [Instruction] Give specific phrases and situations that should trigger the skill, even unexpected ones. When in doubt, favor triggering it.
   - [Why] Models tend to miss valid uses when the description gives only an abstract goal.
 
 ## Output formats and examples
@@ -158,19 +158,19 @@ ALWAYS use this exact template:
 ```
 
 - [Instruction] Show paired inputs and outputs for behavior patterns such as commit message style.
-  - [Why] A worked example teaches the mapping faster than an explanation of it.
+  - [Why] A pair shows readers at a glance how the input becomes the output.
 
 ## Bundled resources
 
 ### Earning the move out of SKILL.md
 
-- [Instruction] CRITICAL: Move text into `references/` or `assets/` only when the move keeps those words out of context on typical runs.
+- [Instruction] CRITICAL: Move text into `references/` or `assets/` only if typical runs can then skip reading it.
   - [Why] Reading a reference every time loads the same words and adds a Read call.
 
-  - [Example] Some runs skip a conditional reference. Only a spawned subagent reads its instructions. Long workflows load later steps after compaction.
+  - [Example] Some runs skip a reference. Only a subagent reads its own instructions. Long workflows load later steps after compaction.
 
-- [Instruction] Keep text that every run reads at invocation in SKILL.md. Trim it to fit the budget or declare a justified `words-budget:` override.
-  - [Why] Moving a mandatory read to another file saves no context.
+- [Instruction] Keep text that every run reads at startup in SKILL.md. Trim it to fit the budget or justify a `words-budget:` override.
+  - [Why] Moving required reading to another file leaves the model with just as much to read.
 
 - [Instruction] Merge two bundled files if no run reads one without the other. Trim the result or justify a budget override.
   - [Why] Measuring each file separately hides the combined size that readers always load.
@@ -180,7 +180,7 @@ ALWAYS use this exact template:
 - [Instruction] Split a bundled file if no run ever needs both of its topics.
   - [Why] Every run otherwise loads a section it never uses.
 
-  - [Example] `wave5-emit.md` covered mutually exclusive `## github mode` and `## local mode` sections. Each has its own file in `wave5-emit-github.md` and `wave5-emit-local.md`.
+  - [Example] In `wave5-emit.md`, each run needed either `## github mode` or `## local mode`. Splitting it into `wave5-emit-github.md` and `wave5-emit-local.md` lets each run skip one.
 
 - [Instruction] Keep topics used together in one file. Split only if skipping one topic saves enough to justify another Read call and a pointer.
   - [Why] A split adds a call and gives the reader a chance to miss a required step.
@@ -211,8 +211,8 @@ When a file exceeds its budget, apply [budget overrides and trimming](references
   - [Why] It defines node IDs, skill calls, and render checks so both views describe the same workflow.
 
 - [Instruction] Cite shared session rules instead of repeating them.
-  - [Why] A restated rule drifts from its source on the next edit, leaving two versions and no way to tell which one binds.
-  - [Example] Pass a scoped task to [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) to obtain its dispatch result.
+  - [Why] When a rule changes, readers may find two versions and be unable to tell which applies.
+  - [Example] Give [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) a clearly defined task and use the result it returns.
 
 ## Shared names and modes
 
@@ -227,12 +227,12 @@ When a file exceeds its budget, apply [budget overrides and trimming](references
 
 ## When a skill underperforms
 
-- [Instruction] Before adding process to a rushed step, rewrite its completion criterion so a third party can check every item it covers.
-  - [Why] A precise criterion can prevent skipped work without adding runtime.
+- [Instruction] If agents rush a step, first describe what counts as complete so someone else can check every item.
+  - [Why] A clear definition can prevent skipped work without slowing future runs.
 
   - [Example] Replace "produce a review" with "list every modified function and its test, or mark the function untested."
 
-- [Instruction] Add gates, fresh-context subagents or steps in separate contexts only if the rewritten criterion still requires judgment and agents still skip work.
+- [Instruction] Add checks, subagents with fresh context or steps in separate contexts only if the revised rule still requires judgment and agents still skip work.
   - [Why] Every future run incurs the cost of those extra checks.
 
 - [Instruction] When someone reports a missed trigger or ignored instruction, test the report with `scripts/run_eval.py` before rewriting the skill.

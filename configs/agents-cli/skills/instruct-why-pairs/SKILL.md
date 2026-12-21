@@ -12,9 +12,9 @@ Each bullet has one marker so `grep` can count it without an LLM. Headings, intr
 
 - **`[Instruction]`** states one constraint that makes sense without its heading. If you can obey one part while breaking another, you have two constraints.
 
-- **`[Why]`** gives one rationale per instruction and adds no constraint. Keep only reasons that affect decisions. Combine them in one nested bullet that reads naturally after "because".
+- **`[Why]`** explains the instruction without adding a rule. Keep only reasons that affect decisions. Combine them in one nested bullet that reads naturally after "because".
 
-- **`[Example]`** illustrates a rule or rationale with a snippet, table, comparison or list that clarifies a term. Exclude abstract restatements, aphorisms, pointers and directives relabeled to escape the count.
+- **`[Example]`** illustrates a rule or reason with a snippet, table, comparison or list that clarifies a term. Exclude restatements, sayings, pointers and rules disguised as examples to evade the count.
 
 - **`CRITICAL`** is an optional prefix for instructions that break ties. Use it sparingly. The script limits the percentage of instructions with this prefix.
 
@@ -31,31 +31,31 @@ Place each instruction at the left margin. Indent its [Why] and [Example] marker
 
 ## Splitting a fused constraint
 
-- [Instruction] Write one constraint per instruction. Merge near duplicates and split only independent constraints.
-  - [Why] A bundled directive hides a constraint from both the reader and the marker count.
+- [Instruction] Give each instruction one rule. Merge near duplicates. Split rules only when readers can break one while following the other.
+  - [Why] Combining independent rules makes it easy for readers and the marker count to miss one.
 
 - [Instruction] Address the root cause by stating the desired outcome across all affected cases.
   - [Why] A rule specific to one incident misses other cases with the same cause.
 
-- [Instruction] When a marker exceeds the density cap, split its distinct constraints into separate sibling instructions.
-  - [Why] Only why and example markers nest, so extra constraints need sibling instructions.
+- [Instruction] If a marked bullet exceeds the word or character limit, give each distinct rule its own top-level instruction.
+  - [Why] Only reasons and examples can go under an instruction.
 
-- [Instruction] When a why exceeds its limit, split the instruction and give each part a shorter why.
-  - [Why] Each instruction allows only one why, so a shorter rationale needs a narrower constraint.
+- [Instruction] When a reason exceeds its limit, split the instruction and give each part a shorter reason.
+  - [Why] Each instruction allows only one reason. Narrower rules need less explanation.
 
-- [Instruction] Never compress distinct constraints to lower the count. Accept the increase after splitting and recover space only by merging duplicates or cutting rules.
-  - [Why] Combining distinct constraints lowers the count but makes each rule harder to follow.
+- [Instruction] Never combine distinct rules to lower the count. Accept the increase after splitting. Save space only by merging duplicates or cutting rules.
+  - [Why] Combining distinct rules makes each one harder to follow.
 
 - [Instruction] Cut instructions that Claude Code's system prompt, a tool description or a hook already enforces.
-  - [Why] A redundant rule spends an instruction slot and reduces adherence without changing behavior.
+  - [Why] Repeating a rule uses up the instruction budget and makes other rules easier to miss.
 
 ## Nesting and flatness
 
 - [Instruction] Never nest one instruction under another.
-  - [Why] A nested rule hides inside a parent the reader skims as a single rule.
+  - [Why] Readers who skim a bullet for one rule can miss a second rule tucked inside it.
 
-- [Instruction] If readers can violate a parent constraint independently, keep its tag and make its child instructions top-level siblings.
-  - [Why] The parent is itself a constraint, so flattening keeps each sub-constraint visible and separately counted.
+- [Instruction] If readers can break the parent rule while following every rule beneath it, keep its tag and move the nested instructions to the top level.
+  - [Why] Readers can then see and count each rule separately, including the parent rule.
 
 - [Instruction] When a parent names only a topic, turn it into an untagged heading above its instructions.
   - [Why] A heading groups related rules without adding a false constraint to the count.
@@ -69,19 +69,19 @@ In [Anthropic's training experiment](https://alignment.anthropic.com/2026/teachi
 
 The study measured training outcomes. It did not test instruction files.
 
-- [Instruction] Use a why marker for text that reads after "because". Never append it after `--`. Keep restatements of the action in the instruction.
-  - [Why] The count misses rationales without a marker.
+- [Instruction] Use a why marker for text that reads naturally after "because". Never put the reason after `--`. Keep restatements of the action in the instruction.
+  - [Why] The count misses reasons without a marker.
 
-- [Instruction] Check untagged prose under a marker. Give each hidden instruction its own instruction/why pair and fold any extra rationale into the existing why.
-  - [Why] The count misses unmarked directives, and a second unmarked rationale hides an extra why.
+- [Instruction] Check unmarked text under each marker. Give each hidden rule its own instruction/why pair. Add any extra reasons to the existing why.
+  - [Why] The count misses unmarked rules and reasons.
 
 - [Instruction] Give every instruction exactly one why. Combine multiple reasons in that bullet.
   - [Why] One rationale per instruction keeps its reasons together and countable.
 
-- [Instruction] Explain what changes the reader's decision in each why. If you cannot identify the stakes, investigate or ask.
-  - [Why] Readers need the stakes to apply a rule. An unstated stake can signal an unnecessary rule.
+- [Instruction] Explain how each reason affects the reader's decision. If you cannot say what could go wrong, investigate or ask.
+  - [Why] Readers need to know the consequences to apply a rule. A rule with no clear consequence may be unnecessary.
 
-- [Instruction] Name the cost the rule avoids, not the mechanism behind it.
+- [Instruction] Explain what ignoring the rule would cost. Skip explanations of how it works.
   - [Why] Repeating how a rule works leaves readers unable to judge when to apply it.
 
 ## Placing whys, examples, and code fences
@@ -90,7 +90,7 @@ The study measured training outcomes. It did not test instruction files.
   - [Why] Indentation shows which instruction each entry explains.
 
 - [Instruction] Start each code-fence example at the left margin.
-  - [Why] A left-aligned fence stays readable and parseable. Order binds it to the preceding instruction.
+  - [Why] Readers and parsers can recognize the fence and match it to the instruction above.
 
 - [Instruction] Pair a concrete bad example with its corrected version.
   - [Why] A restatement shows no real case. A bad example alone leaves the reader guessing at the fix.
@@ -98,9 +98,9 @@ The study measured training outcomes. It did not test instruction files.
 ## Headings and the groups they cover
 
 - [Instruction] In the global AGENTS.md and `*-standards` skills, name the topic in each heading. Reserve rules for the instructions below it.
-  - [Why] A heading repeating its instruction adds reading time and can drift.
+  - [Why] Repeating a rule in a heading slows readers down and can leave an outdated copy.
 
 - [Instruction] Never give a heading exactly one instruction. Group related rules under a shared topic or under subheadings of a common parent.
   - [Why] Grouping related rules keeps the outline near 16 headings instead of 80 repeated rule titles.
 
-IFScale and emphasis-salience research link higher instruction counts and CRITICAL ratios to lower adherence in modern LLMs.
+IFScale and research on emphasis link lower compliance in modern LLMs to longer instruction lists and a larger share of instructions marked CRITICAL.

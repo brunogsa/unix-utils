@@ -19,9 +19,9 @@ Follow the preamble with these sections.
 
 1. `## Glossary`. Apply [doc-sections-standards](../../doc-sections-standards/SKILL.md). Define terms in context. Prioritize acronyms and flags, modes, or statuses that change decisions. Use `None.` when every term is familiar.
 
-2. `## Flowchart`. Show the skill's control flow in Mermaid. Split at phase boundaries when the diagram would exceed the complexity checks.
+2. `## Flowchart`. Show the steps and decisions in Mermaid. Split the diagram between phases if it would fail the complexity checks.
 
-3. `## Pseudo-code`. Render the same steps in pseudo-code. Each step references its diagram node id.
+3. `## Pseudo-code`. Write the same steps in pseudo-code. Include the ID of the matching diagram node at each step.
 
 Write the diagram first so the pseudo-code can reference its node ids.
 
@@ -43,11 +43,11 @@ Number main-line nodes from top to bottom within each diagram (`1`, `2`, `3`, �
 
 Give each branch node the decision's number plus a letter (`5a`, `5b`, `5c`). Resume the main line at `6` where branches rejoin.
 
-If one branch ends in an abort, stop or skip and another continues, only the terminal branch gets a letter. The continuing branch forms the main line.
+If one branch aborts, stops or skips and another continues, give a letter only to the branch that ends. Keep the continuing branch on the main line.
 
-Assign letters depth-first. Number every node on a branch (`5b`, `5c`) before assigning letters to its sibling.
+Number every node on one branch (`5b`, `5c`) before assigning letters to the next branch of the same decision.
 
-Give loop body nodes letters based on the loop decision. The exit edge continues the main line.
+Use the loop decision's number plus letters for steps inside a loop. Continue the main line where the loop exits.
 
 A node where 3+ branches converge takes a plain main-line number, since no single decision owns it.
 
@@ -57,11 +57,11 @@ At deeper levels alternate letters and digits (`5c1a`, `5c1a1`), one character p
 
 Use the same lettering for branches that never rejoin, even when they start at a plain node.
 
-Number a fixed set of siblings using its subgraph ID. For example, a tasklist seed at `2` holds `2a` through `2j`.
+For a fixed group of nodes at the same level, use the subgraph ID. For example, the initial tasklist entries at `2` run from `2a` through `2j`.
 
 If a subgraph only groups a loop body or phase, give it no ID. Number its nodes like other main-line or branch nodes.
 
-Lettering fifty loop-body nodes off one id would double-letter and collide with nested-fork digits.
+Numbering fifty loop steps from one ID would require two letters and conflict with the numbering for nested branches.
 
 After every regeneration, renumber any displaced nodes so the sequence has no gaps.
 
@@ -79,7 +79,7 @@ Regeneration can renumber nodes without warning. Never cite a diagram ID in SKIL
 
 Use a ```python fence and Python-like syntax for highlighting. The pseudo-code does not run.
 
-Under `## Pseudo-code`, explain in one line that function names represent orchestrator actions. Otherwise readers may search the repo for an API like `implement_loop_state`.
+Under `## Pseudo-code`, explain in one line that function names describe what the coordinating agent does. Otherwise readers may search the repo for an API like `implement_loop_state`.
 
 Add a comment with the diagram node ID to each step, such as `# 19c ·` before the line or at its end.
 
@@ -91,13 +91,13 @@ Explain this check in the preamble so future editors know why the comments matte
 
 Keep the diagram's `Step N ·`/`§N` markers so readers can match each step across SKILL.md, the diagram and the pseudo-code.
 
-Use Python control flow, such as `while` for a retry loop, `match` for a script verdict and early `return` for a halt.
+Use Python syntax, such as `while` to retry, `match` to act on a script's verdict and an early `return` to stop.
 
-Prefer a named helper (`def halt():`) over duplicating a terminal branch at each of its call sites.
+Prefer a named helper (`def halt():`) when several branches stop in the same way.
 
 Put the node label in a comment. Never invent a parameter to hold it.
 
-State invariants such as "ONLY this script sends a unit to the gates" in comments when no expression captures the constraint.
+If the pseudo-code cannot express a rule that must always hold, put it in a comment, as in "ONLY this script sends a unit to the gates".
 
 If a Python construct conflicts with a diagram edge, follow the diagram and explain the difference.
 
@@ -109,16 +109,16 @@ Readers can check either view against the other. Neither uses model context beca
 
 ## What the flowchart covers
 
-- The trigger/invocation that starts the skill, its steps/phases, and every loop's exit condition.
-- User-interaction points: questions asked (interviews, toggles) and manual gates where the human approves flow to continue.
-- Durable-state writes: scratchpad/run-state updates, plus **one node per tasklist entry**, each with a short why.
-- Delegation: skills loaded, and every subagent dispatch labeled with agent type, parallel (∥)/serial, and model/effort per the rule below.
+- Show what starts the skill, its steps and phases, and how each loop ends.
+- Show every question the user answers, including interviews and toggles, and every point where the user must approve continuing.
+- Show what the skill saves to the scratchpad and run state. Include **one node per tasklist entry** with a short reason.
+- Show which skills load. Label each subagent call with the agent type, whether it runs in parallel (∥) or serially, and the model and effort as described below.
 
-- Hooks/scripts that steer the flow (state machines, Stop hooks).
+- Show hooks and scripts that decide what happens next, including state machines and Stop hooks.
 
 ## One node per tasklist entry
 
-Word each node as the entry it creates: `Add to the tasklist a [Reminder] for Step 3: interview the user`.
+Word each node as the entry it creates, as in `Add to the tasklist a [Reminder] for Step 3: interview the user`.
 
 For a fixed set, use a `subgraph` label to explain why the run creates entries before the first step. They survive compaction.
 
@@ -128,7 +128,7 @@ A range hides individual steps, so a reader checking the timeline can miss a tas
 
 ## Scope it to this skill's own flow
 
-Show the incoming and outgoing edges of a call. Leave its internal steps to the called workflow.
+Show the arrows into and out of each call. Leave the steps inside the call to the workflow that runs them.
 
 Keep a call's inputs and returned outcomes only where they explain what the caller does.
 
@@ -136,13 +136,13 @@ Only the called workflow tracks changes to its steps. A copy here can go stale w
 
 Showing only the caller's steps also makes its flow easier to check.
 
-Bad: a dispatch node listing the five skills an agent preloads, or a hook node spelling out its auto-approved write paths. Good: `Dispatch tdd-green-coder (agent-pinned, background, serial)`, `Hook: check-reviewer-writes`.
+Omit the five skills an agent preloads or the paths a hook lets it write without asking. Use `Dispatch tdd-green-coder (agent-pinned, background, serial)` or `Hook: check-reviewer-writes`.
 
 ### Calls to other skills
 
-Show each call as a `:::skill` node labeled with the callee's slash command, such as `Run /address-verdicts with the selected findings`.
+Show each call as a `:::skill` node with the other skill's slash command, such as `Run /address-verdicts with the selected findings`.
 
-Keep the callee's steps in its own `assets/flowchart.md`. When that file exists, link to it next to the caller's diagram.
+Keep the other skill's steps in its own `assets/flowchart.md`. When that file exists, link to it next to the caller's diagram.
 
 ## Model and effort come from the agent file
 
@@ -168,7 +168,7 @@ Author the diagram under the `mermaid-diagrams` skill. Regenerate it whenever th
 
 ## Verify both renderings before you finish
 
-Extract all declared Mermaid node IDs and all IDs in pseudo-code comments. Diff the two sets to verify coverage.
+Extract all declared Mermaid node IDs and all IDs in pseudo-code comments. Compare the two sets to check that every step appears in both.
 
 Coverage below 100% means a step is missing.
 

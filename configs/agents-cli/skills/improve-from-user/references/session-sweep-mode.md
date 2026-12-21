@@ -16,7 +16,7 @@ python3 ~/.claude/skills/improve-from-user/scripts/extract-session-feedback.py
 
 The default 7-day window captures corrections that still matter days later and usually fits in one context.
 
-Pass `--since <days>` to widen or narrow the window, e.g. a deliberate quarterly sweep:
+Pass `--since <days>` to widen or narrow the window, for example during a quarterly review.
 
 ```bash
 python3 ~/.claude/skills/improve-from-user/scripts/extract-session-feedback.py --since 30
@@ -28,9 +28,9 @@ The running session's own transcript is always excluded, even when it otherwise 
 
 The extractor uses `$CLAUDE_CODE_SESSION_ID` to exclude the current session so a request like "go mine my sessions" does not count as feedback.
 
-Before it emits any session content, the extractor prints a corpus survey: qualifying file count, real user turn count, and an estimated token count.
+Before showing any session content, the extractor reports how many files qualify, how many turns came from the user and how many tokens it expects.
 
-Confirm with the user that this estimate looks right before mining proceeds.
+Confirm with the user that this estimate looks right before reading the transcripts.
 
 Checking the estimate before reading transcripts can prevent an unexpectedly large run.
 
@@ -40,17 +40,17 @@ When the survey estimates more than about 80k tokens, delegate the transcript re
 
 Dispatch one background `agent(subAgent=general-purpose, title=Extract feedback items from transcript slice, model=sonnet)` per file slice. Budget about 40k estimated tokens per slice.
 
-Half the escalation threshold leaves each agent room to process its input.
+At half the 80k threshold, each agent has room to process its input.
 
 Use no separate limit on agent count. `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` already limits concurrency.
 
-Each agent runs the extractor over its own slice and returns its unified-format items.
+Each agent runs the extractor on its assigned files and returns feedback in the shared format.
 
 Retry a failed slice once.
 
-If the retry fails, report the slice as unmined and list its files. Distinguish this failure from a completed read that found no feedback.
+If the retry fails, list the files you could not review. Report that failure separately from a completed review that found no feedback.
 
-Below about 80k tokens, read the extractor output for every qualifying transcript inline without dispatch. This is typical for the 7-day default.
+Below about 80k tokens, read the extractor output for every qualifying transcript in the main session without subagents. This is typical for the 7-day default.
 
 ## What the extractor's output contains
 
@@ -69,7 +69,7 @@ Ranking requires all qualifying sessions together.
 
 ## Moments to capture and their fields
 
-Then list moments covering:
+Then list the moments that fit these categories.
 - Bugs that were found and fixed
 - Code patterns that were corrected
 - Workflow or process feedback from the user
@@ -79,7 +79,7 @@ Then list moments covering:
 - Documentation or communication improvements
 - Any user correction of the AI's approach or assumptions
 
-Per-item field hints (the unified format is documented in SKILL.md):
+Use the shared format in SKILL.md. Fill in each item as follows.
 - **Source** includes the extractor's session header and `[line N]`. Indicate when Claude initiated the action without a user prompt.
 
 - **Verbatim** preserves the user's exact words, typos, casing and emphasis. Never paraphrase. If Claude initiated the action, write `(Claude-initiated - no user quote)`.

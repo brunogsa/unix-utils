@@ -11,7 +11,7 @@ The diagram and pseudo-code show the same workflow. Pseudo-code comments use the
 
 - **Base rules** are repository instructions in force at the merge base, listed by the paths they govern.
 
-- **Prepared context** is the shared diff, changed paths, pinned commits, and applicable base rules.
+- **Prepared context** includes the shared diff, changed paths, exact commit IDs and applicable base rules.
 
 - **Reviewed commit** is the revision that contains the proposed changes.
 
@@ -59,7 +59,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names stand for orchestrator actions. This pseudo-code is not executable.
+Each function describes an action the orchestrator takes. You cannot run this pseudo-code.
 
 ```python
 # 1. Start the instruction review.

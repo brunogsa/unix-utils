@@ -20,33 +20,33 @@ These rules apply to every Git commit. Each instruction includes its rationale. 
   - [Why] A commit that doesn't build breaks `git bisect` and any rollback that lands on it.
   - [Example] Commit a migration's move, reference updates and deletion together. Separate commits would break the build between steps.
 
-- [Instruction] Require passing tests for the whole PR at the final repo-green gate. Never require them for each commit mid-PR.
-  - [Why] Reviewers need to see the implementation order, including a TDD RED commit that fails by design.
+- [Instruction] Require passing tests for the whole PR at the final repo-green check. Never require them for each commit along the way.
+  - [Why] Reviewers need to see the order of work, including the TDD RED commit where tests fail by design.
 
 - [Instruction] Never introduce a temporary change that another PR in the stack removes. Move the later change into the earlier PR.
   - [Why] Each PR can merge alone, so temporary code may run in production for weeks.
-  - [Example] Bad: PR 3 adds an optional `routing?` param that PR 6 makes required, deleting its guard. Good: PR 3 makes it required; non-using consumers skip the base class.
+  - [Example] If PR 6 makes PR 3's optional `routing?` parameter mandatory and removes its guard, require it in PR 3. Callers that don't use it skip the base class.
 
-- [Instruction] **Bundle the related tests, code, docs, and IaC for a change into that one commit.**
+- [Instruction] **Commit the related tests, code, documentation and infrastructure as code (IaC) together.**
   - [Why] Reviewers need the tests and documentation alongside the code to verify its behavior.
-  - [Example] TDD layer exception: the RED commit (tests, RED proof) lands before the GREEN commit (code, docs, IaC).
+  - [Example] TDD is an exception. Commit the tests and evidence that they fail (RED) before committing the code, docs and IaC (GREEN).
 
 ### Refactor isolation & hunk-splitting
 
-- [Instruction] Limit refactor commits to structural changes such as renames and extractions. Keep passing tests green.
-  - [Why] Reviewers can miss behavior changes mixed into a mechanical diff.
+- [Instruction] Limit refactoring commits to structural changes such as renaming or extracting code. Tests that passed before must still pass.
+  - [Why] Reviewers can miss a change in behavior among routine edits.
 
   - [Example] A migration that moves code, updates references and deletes the original belongs in one refactor commit.
 
 - [Instruction] If a metric exceeds its limit, fix it in a separate structure-only commit before changing behavior.
   - [Why] Reviewers can check structure separately, and the behavior change starts with code under the limit.
 
-  - [Example] `buildReport` at CRAP 42 against a limit of 16: split it in its own structure-only commit first, then commit the behavior change on top.
+  - [Example] `buildReport` has a CRAP score of 42, above the limit of 16. Split the function in its own commit before changing its behavior.
 
 - [Instruction] **Use `git-hunk` to stage overlapping changes separately. Never edit code to split commits. Preserve the reviewed content byte for byte.**
   - [Why] Editing to stage selectively risks altering the code under review and breaks the audit trail.
 
-  - [Example] Bad: delete-commit-restore per TDD unit sharing one test-file hunk - the commit holds a test file nobody ran. Good: `git-hunk stage <id> -l <lines>` in each unit's chain.
+  - [Example] Deleting and restoring tests between commits leaves an untested file. When TDD units share a hunk, include `git-hunk stage <id> -l <lines>` in each unit’s commit chain.
 
 - [Example]
 ```bash
@@ -75,9 +75,9 @@ See [commit message arguments](references/guarded-git-forms.md#commit-message-ar
 
 - [Instruction] Inspect once with separate `git status` and `git diff` calls, then run the stage-and-commit chain.
   - [Why] Repeated inspections add time and context to every small commit.
-  - [Example] Don't inspect `git log` or prior commits to learn commit style - the format here is authoritative across all repos.
+  - [Example] Don’t inspect `git log` or prior commits to learn the style. The format here applies across all repos.
 
-- [Instruction] Before any operation that reads and then acts on the index, confirm you own its current state or abort.
+- [Instruction] Before reading the Git index and acting on it, confirm that you own the current staged changes or abort.
   - [Why] Sessions share the index, so another session can change it between the read and the action.
 
 - [Instruction] As soon as checks pass, commit without asking. Run all staging steps, including `git-hunk stage <id>`, and the commit in one uninterrupted chain.
@@ -102,7 +102,7 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
 ```
 
 - [Instruction] If files you didn't stage stop the chain, wait 4 seconds. Run `git restore --staged <those paths>` for any still staged, then retry the chain.
-  - [Why] Waiting can deadlock. Unstaging preserves the owner's edits for restaging.
+  - [Why] Sessions can wait for each other indefinitely. Unstaging preserves edits so the owner can stage them again.
 
 - [Example] Wait with a standalone background `sleep 4` when Claude Code blocks foreground sleep. Then run `git diff --cached --name-only` in its own call.
 

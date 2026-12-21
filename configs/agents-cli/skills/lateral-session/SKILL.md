@@ -21,11 +21,11 @@ The exception is `reboot-session`, which opens a new session for the main goal.
 
 1. Identify exactly one item.
 
-   - If the ask names zero or two items, ask which one first, then stop until answered.
+   - If the user names no item or names two, ask which one to start with. Wait for the answer.
 
 2. Identify the item's repository directory.
 
-   - Use main's own working directory unless the item belongs to another repo.
+   - Use the main session's working directory unless the item belongs to another repo.
 
    - If the repo is unclear, ask first, then stop until answered.
 
@@ -33,7 +33,7 @@ The exception is `reboot-session`, which opens a new session for the main goal.
 
 ## What the prompt carries
 
-- The user's own words asking for the item.
+- Quote the user’s request for the item.
 
 - Include the findings so far so the new session can resume the work.
 
@@ -41,13 +41,13 @@ The exception is `reboot-session`, which opens a new session for the main goal.
 
   - The receiving CLI reads the file itself. Only its path counts toward the argument size limit.
 
-- If the main session compacted after the user explained the item, say so.
+- If the main session summarized its history after the user explained the item, say so.
 
-  - Compaction may have omitted details the user gave earlier.
+  - The summary may have omitted details the user gave earlier.
 
 - Include git-worktree instructions only when the user requested isolation. Tell the new session to create its own worktree, merge back when done and remove the worktree.
 
-  - Without that ask, the lateral session works in the repo's own tree, with no worktree lines.
+  - Otherwise, the new session uses the current checkout. Leave worktree instructions out of the prompt.
 
 ## Choosing the target tool
 
@@ -69,15 +69,15 @@ When moving tasks, run `offload-tasklist` here and `import-tasklist` in the new 
 
    - Without IDs, offload skips `in_progress` tasks. Naming those tasks preserves their status on import.
 
-   - The CWD's `tasklist.md` can contain older tasks. A separate file lets the new session import the entire batch without specifying IDs.
+   - The current directory’s `tasklist.md` may contain older tasks. A separate file lets the new session import the entire batch without specifying IDs.
 
    - If the append fails, stop before launching. All tasks remain in the session tasklist.
 
-3. Wait for the offload's `tasklist-sweeper` completion notification.
+3. Wait for the notification that `tasklist-sweeper` has finished.
 
    - The sweeper renumbers entries in the background. Importing during the sweep can select the wrong tasks.
 
-4. Make the prompt's first line "Run `/import-tasklist --file <absolute path of the tasklist file>` first.", and name my `notes.md` and any scratchpad file by absolute path.
+4. Start the prompt with "Run `/import-tasklist --file <absolute path of the tasklist file>` first." Give absolute paths for this session’s `notes.md` and any other scratchpad files.
 
 A refused or failed launch leaves the tasks only in the file. Tell the user, and offer to run `/import-tasklist --file <path>` here to bring them back.
 
@@ -93,7 +93,9 @@ A refused or failed launch leaves the tasks only in the file. Tell the user, and
 
 - Works the same from `/Users/<user>/` and `/home/<user>/`.
 
-After each launch, tell the user one line: "if the window closed at once, the start failed; tell me and I re-open the entry."
+After each launch, give the user this one-line message.
+
+"if the window closed at once, the start failed; tell me and I re-open the entry."
 
 If startup fails, the window closes within about 0.3 seconds and the error disappears. `new-window` still returns 0, so only the user can see the failure.
 
@@ -104,8 +106,8 @@ If startup fails, the window closes within about 0.3 seconds and the error disap
 | Exit 0 | Close the item's tasklist entry, if it has one. An item with no entry leaves the tasklist unchanged. |
 | Exit 2, `lateral-session: refused - not inside tmux` | Refuse. Do not fall back to a subagent. Leave the entry open and tell the user. |
 | Exit 2, `lateral-session: refused - no such dir: <path>` | Name the path looked for. Leave the entry open. |
-| Exit 2, `lateral-session: refused - unknown tool: <name>` | Name the tool passed. Leave the entry open; the tool is `claude` or `codex`. |
-| Exit 2, `lateral-session: refused - could not detect current tool` | Report the detector error. Leave the entry open until the current tool is resolved or the user names a tool. |
+| Exit 2, `lateral-session: refused - unknown tool: <name>` | Name the tool passed and leave the entry open. Valid tools are `claude` and `codex`. |
+| Exit 2, `lateral-session: refused - could not detect current tool` | Report the detector error. Leave the entry open until you identify the current tool or the user names one. |
 | Exit 2, other `lateral-session: refused` message | Quote the argument refusal and leave the entry open. |
 | Any other non-zero exit | Report that tmux's `new-window` failed, quote stderr and leave the entry open. |
 | User later reports the window closed at once | Re-open the entry. |
@@ -116,6 +118,6 @@ If the new window shows a workspace trust prompt, the user answers it there.
 
 - Answer follow-up questions about the item in the new window.
 
-- Main learns only the request, the prompt it wrote, and the launch result.
+- Limit the main session to the request, the prompt it wrote, and the launch result.
 
   - Never read the window with `capture-pane` or a similar command. Its contents would distract the main session from its goal.

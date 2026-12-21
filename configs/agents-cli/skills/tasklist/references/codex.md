@@ -1,13 +1,13 @@
 # Tasks in Codex
 
-The CLI resolves the tasklist from `CODEX_THREAD_ID` to `~/.codex/tasks/<thread-id>/tasklist.md`, which survives restarts.
+The CLI uses `CODEX_THREAD_ID` to find `~/.codex/tasks/<thread-id>/tasklist.md`. This file survives restarts.
 
-If the durable file is absent, the CLI imports the session's trusted legacy tasklist from its temporary scratchpad when accessed.
+If that file is missing, the CLI imports the session’s trusted tasklist from the old location in its temporary scratchpad when you access the list.
 
 - [Instruction] Change the tasklist only through `python3 ~/unix-utils/configs/agents-cli/scripts/run-tasklist.py`, never by editing `tasklist.md` by hand.
   - [Why] Hand edits broke the format in 94 sampled files. 22 lacked `###` headings and 73 headings lacked `[#id]`.
 
-  - [Example] Commands, with `T=~/unix-utils/configs/agents-cli/scripts/run-tasklist.py`:
+  - [Example] These commands use `T=~/unix-utils/configs/agents-cli/scripts/run-tasklist.py`.
 
     | Command | Example |
     |---|---|
@@ -34,11 +34,11 @@ The tasklist shows automatic task counts above the checkpoint, so the checkpoint
 - [Instruction] Read the list of open tasks each change prints. Skip the extra `list` call.
   - [Why] The printed list already reflects the change.
 
-- [Instruction] Treat "add to tasklist" from the user as a request to queue and execute the work this session as prerequisites clear, unless the user explicitly defers it.
+- [Instruction] When the user says "add to tasklist", queue the work and do it this session as soon as prerequisites allow, unless the user explicitly defers it.
   - [Why] The user can queue dependent work without asking again when it becomes runnable.
 
 - [Instruction] On request, use `open-in-tmux` with the `path` output to show the full tasklist file in a side pane.
   - [Why] The HUD preview leaves details and past work in the file.
 
-- [Instruction] After a compaction or resume, rely on the tasklist and notes the reinject hook adds to context instead of re-reading them.
+- [Instruction] After compaction or resume, use the tasklist and notes the hook restores to the conversation. Skip reading the files again.
   - [Why] `hooks/post-codex-session-state-reinject.py` re-injects both at compact and resume.

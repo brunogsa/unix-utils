@@ -1,18 +1,18 @@
 # Auto review
 
-Main reads this procedure only when `--auto` is set and the merged round is complete with findings. An incomplete round reports the failed shards or pairs and leaves the audited files untouched.
+Main reads this procedure only after a complete round with `--auto` produces findings. If the round is incomplete, report the failed shards or pairs and leave audited files untouched.
 
-In report mode without `--auto`, the human reviews the union report. No judge runs.
+Without `--auto`, the human reviews the merged report. No judge runs.
 
 ## Get one fresh-eyes verdict
 
 After merging both waves, dispatch one fresh-context `reviewer` with its configured model and effort.
 
-Pass the numbered blocking and advisory findings from the merged report, including source citations and verification receipts.
+Pass the numbered blocking and advisory findings from the merged report, including source citations and evidence from the verification checks.
 
 The reviewer reads the cited source and returns its verdict to main. It writes nothing to the audited files and delegates no work.
 
-Require one entry per finding ID with one of these dispositions.
+Require one entry per finding ID. Each entry must give one of these decisions.
 
 - **APPLY** includes the reason, source path and line citations, the exact text to replace, and the exact replacement for each affected path.
 
@@ -28,8 +28,8 @@ Skip stale or out-of-scope edits and skip both edits if they conflict. Apply ide
 
 ## Report and rerun
 
-Keep the merged report and append each finding's applied or skipped decision with its reason. Carry those decisions forward by round number so the final report includes earlier fixes and skips.
+Keep the merged report. Add the decision to apply or skip each finding and explain why. Include all earlier decisions in the final report, grouped by round.
 
 If main applied a blocking edit and fewer than five rounds have run, repeat the audit at the original scope with `--auto`.
 
-Otherwise, return the report. If the last round includes edits, label the remaining audit counts as pre-edit counts.
+Otherwise, return the report. If the last round included edits, make clear that the remaining counts describe the files before those edits.
