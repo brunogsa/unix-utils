@@ -171,9 +171,15 @@ AI!: I feel that the instruction below should be removed, in favor of static che
 
 AI!: The bullet below is so fucking important, that maybe we should split its nuance in more instructions. 1.) Business logic at the domain level should always be in pure functions, unless it's proven that is impossible; 2.) Minimize non-pure functions, where the side effects are unavoidable. Try to concentrate that in controllers, handlers and suck (border layer); 3.) The unavoidable non-pure functions should be EXTRA SIMPLE. Requiring it to be even more simple than pure functions, so the side effects (which makes things complicated) are easy to grasp.
 
-- [Instruction] **CRITICAL: Prefer pure functions, especially for complex or business logic. Keep unavoidable side effects in a few places, such as controllers.**
-  - [Why] Pure logic works across HTTP, queues and CLI calls. You can reuse and test it without mocks.
-  - [Example] Controller: I/O, validation, logging. Use case: pure business logic, no I/O.
+- [Instruction] **CRITICAL: Put every domain rule in a pure function. Depart from this only if you can show why the rule cannot work with explicit inputs and a returned result.**
+  - [Why] The same inputs give the same result, so tests can verify a business decision without clocks, databases or mocks.
+
+- [Instruction] Keep unavoidable side effects in as few places as possible, usually controllers and handlers.
+  - [Why] When one handler owns a write, you can see where a retry risks writing twice.
+
+- [Instruction] Keep functions with side effects simpler than pure functions. Limit them to the steps that coordinate those effects.
+  - [Why] Each extra branch makes it harder to see which effects already happened when a step fails.
+  - [Example] A handler reads an order, calls a pure pricing function and saves the result.
 
 AI!: I feel that the bullet below embodies 2 principles. 1.) The name of a function should be it clear if that returns an immutable value of it mutates something; 2.) Prefer a function that returns immutables values UNLESS doing so makes things so much more complicated to understad OR performance degrates to a non-acceptable level. Let's discuss together what this means in more concrete terms
 
