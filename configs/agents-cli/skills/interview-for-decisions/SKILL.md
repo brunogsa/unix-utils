@@ -33,7 +33,9 @@ Before opening the question picker, explain in plain language in chat what the i
 
 Cite the relevant primary sources when professional practice informs the decision.
 
-Number each question. Group independent decisions up to the question tool's limit.
+Number each question. Group independent decisions up to the question tool's limit. One round saves elapsed time because the user can answer them together.
+
+Dispatch independent work before waiting for the answers so the pause delays only work that depends on those decisions.
 
 When asking the user to choose, state the decision and what they gain and give up with each option in the question itself.
 

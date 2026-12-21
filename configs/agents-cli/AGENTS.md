@@ -57,11 +57,7 @@ AI!: Make it clear the bullet below is about when AI ask me something
 
 AI!: I think the why below miss a nuance. Batching questions to me gain us wall clock time.
 
-- [Instruction] Group decisions that are open at the same time, up to the question tool's limit.
-  - [Why] In one audited session, 12 separate prompts interrupted my work and blocked progress for 3 hours and 9 minutes.
 
-- [Instruction] Before waiting for an answer, dispatch all work that can proceed without it.
-  - [Why] Two prompts caused 88% of that delay. Waiting for an answer while subagents run adds no time.
 
 ### Auditable reasoning
 
