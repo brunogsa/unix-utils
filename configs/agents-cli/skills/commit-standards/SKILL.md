@@ -5,9 +5,9 @@ user-invocable: false
 instructions-budget: 14
 ---
 
-# Commit Standards
+# Commit standards
 
-These rules apply to every Git commit. Each instruction includes its rationale. Fenced examples start at the left margin.
+These rules apply to every Git commit.
 
 Open [`references/guarded-git-forms.md`](references/guarded-git-forms.md) before the first guarded command other than `commit` in a task and whenever the guard blocks a command.
 
@@ -15,7 +15,7 @@ For a blocked command, look up its [allowed alternatives](references/guard-rejec
 
 See [commit message arguments](references/guarded-git-forms.md#commit-message-arguments) when the message contains shell metacharacters or you are considering a message file.
 
-## Commit decomposition
+## What belongs in each commit
 
 ### One logical change per commit
 
@@ -28,10 +28,10 @@ See [commit message arguments](references/guarded-git-forms.md#commit-message-ar
 - [Instruction] When moving code, commit the move, all caller updates and removal of the old code together.
   - [Why] A partial migration can leave callers pointing to missing code.
 
-- [Instruction] Outside TDD, commit related code, tests, documentation and infrastructure as code (IaC) together.
+- [Instruction] Outside test-driven development (TDD), commit related code, tests, documentation and infrastructure as code (IaC) together.
   - [Why] Reviewers need the tests and documentation alongside the code to verify the change.
 
-- [Instruction] For TDD, commit the failing tests with evidence of the expected failure (RED) before the passing implementation, docs and IaC (GREEN).
+- [Instruction] For TDD, commit the failing tests and evidence of the expected failure (RED). Then commit the implementation that passes them, documentation and IaC (GREEN).
   - [Why] The RED commit shows that the test detected the missing behavior.
 
 ### Refactors and overlapping edits
@@ -42,7 +42,7 @@ See [commit message arguments](references/guarded-git-forms.md#commit-message-ar
 - [Instruction] **Use `git-hunk` to stage overlapping changes separately. Never edit code to split commits. Preserve the reviewed content byte for byte.**
   - [Why] Editing to stage selectively risks altering the code under review and breaks the audit trail.
 
-  - [Example] Deleting and restoring tests between commits leaves an untested file. When TDD units share a hunk, include `git-hunk stage <id> -l <lines>` in each unit’s commit chain.
+  - [Example] Deleting and restoring tests between commits leaves an untested file. When TDD units share a hunk, include `git-hunk stage <id> -l <lines>` in each unit's commit chain.
 
 - [Example]
 ```bash
@@ -53,7 +53,7 @@ git-hunk show <id>             # inspect a hunk before staging
 ## Message format
 
 - [Instruction] Keep the body brief. Explain why the change was needed and any transition or constraint the diff leaves unclear.
-  - [Why] A future maintainer can see what changed in the code and still miss why the old behavior had to change.
+  - [Why] The diff alone may leave future maintainers guessing why the old behavior had to change.
 
 - [Instruction] Write an imperative Conventional Commits subject (`type(scope): subject`) of at most 64 characters.
   - [Why] Tools can group commits and generate changelogs, and readers can scan a one-line log.
@@ -69,29 +69,27 @@ Existing records may lack a CNPJ until the backfill finishes." -m "Co-Authored-B
 
 - [Instruction] Inspect once with separate `git status` and `git diff` calls, then run the stage-and-commit chain.
   - [Why] Repeated inspections add time and context to every small commit.
-  - [Example] Don’t inspect `git log` or prior commits to learn the style. The format here applies across all repos.
+  - [Example] Don't inspect `git log` or prior commits to learn the style. The format here applies across all repos.
 
 - [Instruction] Before reading the Git index and acting on it, confirm that you own the current staged changes or abort.
-  - [Why] Sessions might share the index, so another session can change it between the read and the action.
+  - [Why] When sessions share an index, another session can change it after you inspect it.
 
 - [Instruction] As soon as checks pass, commit without asking. Run all staging steps, including `git-hunk stage <id>`, and the commit in one uninterrupted chain.
   - [Why] Another session could commit your staged files between calls.
 
 - [Example]
 ```bash
-# The git guard allows only this chain shape. git diff --cached --quiet exits 1 when
-# anyone's files are already staged, so the chain stops before it stages anything:
-# then follow the stale-index rule below: wait 4 seconds, unstage, run the chain again.
+# Start each staging chain with git diff --cached --quiet.
+# If changes are already staged, it exits 1 and stops the chain.
+# Follow the wait and retry rule below.
 git diff --cached --quiet && git add configs/foo.txt && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 
-# A hunk-level commit puts git-hunk in place of git add, inside the same chain -
-# `git commit <path>` would recommit the path's whole working-tree version and
-# silently undo the split:
+# Use git-hunk instead of git add to stage one hunk.
+# Passing a path to git commit would include every change in that file.
 git diff --cached --quiet && git-hunk stage a1b2c3 && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 
-# One commit that needs whole files plus some lines of another hunk joins several
-# staging steps with &&, each one git add <paths> or git-hunk stage - git-hunk's
-# -l takes exactly one hunk, so each partial hunk gets its own step:
+# Join staging steps with && to combine whole files and selected lines.
+# Each git-hunk stage command with -l accepts one hunk.
 git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 4-11 && git-hunk stage d4e5f6 -l 2,5 && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 ```
 
