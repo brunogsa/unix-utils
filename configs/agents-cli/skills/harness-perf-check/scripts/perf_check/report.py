@@ -3,6 +3,7 @@ report; the exit code is 1 when any budget is over."""
 
 import os
 import sys
+from pathlib import Path
 
 from perf_check.budgets import WHY_BYTES_BUDGET, status_of
 from perf_check.bundled_audit import bundled_row, bundled_section, measure_bundled
@@ -12,8 +13,8 @@ from perf_check.file_listing import (
     agent_entry_count,
     agent_files,
     bundled_files,
-    density_format_files,
     density_skill_files,
+    format_files,
     has_top_level_skill,
     skill_dirs,
     top_level_skill_files,
@@ -51,6 +52,9 @@ def run_report(targets):
     claude = measure_claude_md(targets.claude_md) if os.path.isfile(targets.claude_md) else None
     skills = [measure_skill(path) for path in top_level_skill_files(targets.skills_dir)]
     bundled = [measure_bundled(path, targets.skills_dir) for path in bundled_files(targets.skills_dir)]
+    root = Path(targets.skills_dir).resolve().parent
+    formats = format_files(root / "formats")
+    bundled.extend(measure_bundled(path, root) for path in formats)
     standards = [skill for skill in skills if skill.is_standards]
     missing_why = (claude.missing_why if claude else []) + [
         site for skill in standards for site in skill.missing_why
@@ -76,7 +80,7 @@ def run_report(targets):
         + missing_budget_section(standards)
         + unmigrated_section(standards)
     )
-    density, is_density_over = _density(targets, claude is not None)
+    density, is_density_over = _density(targets, claude is not None, formats)
     title = f"# Performance Check - {targets.label}"
     print("\n".join([title, "", *TABLE_HEADER, *table, "", *sections, *density]))
     is_boundary_over = _boundaries(targets)
@@ -142,14 +146,14 @@ def _why_over_section(why_over):
     return [f"## [Why] lines over {WHY_BYTES_BUDGET} bytes", "", *WHY_OVER_TEXT, "", *why_over, ""]
 
 
-def _density(targets, has_claude_md):
+def _density(targets, has_claude_md, formats):
     script = f"{targets.scripts_dir}/check-doc-format.py"
     if not os.access(script, os.X_OK):
         return [f"FAIL density checker missing: {script}"], True
     files = (
         ([targets.claude_md] if has_claude_md else [])
         + density_skill_files(targets.skills_dir)
-        + density_format_files(targets.skills_dir)
+        + formats
         + agent_files(targets.agents_dir)
     )
     if not files:

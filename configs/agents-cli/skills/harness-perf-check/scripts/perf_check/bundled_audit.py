@@ -1,7 +1,3 @@
-"""Size and heading checks on bundled references/ and assets/
-files, so moving SKILL.md text into one cannot hide it from
-every budget."""
-
 import os
 from dataclasses import dataclass
 
@@ -40,7 +36,7 @@ class BundledFile:
     why_over: list
 
 
-def measure_bundled(path, skills_dir):
+def measure_bundled(path, root):
     data = read_bytes(path)
     lines = split_lines(data)
     frontmatter = frontmatter_lines(lines)
@@ -63,7 +59,7 @@ def measure_bundled(path, skills_dir):
     if is_heading_checked and not any(line.startswith(b"## ") for line in lines):
         issues += f" no-'## '-headings(words={words}>{BUNDLED_HEADINGS_THRESHOLD})"
     return BundledFile(
-        relative_path=path.removeprefix(f"{skills_dir}/"),
+        relative_path=path.removeprefix(f"{root}/"),
         issues=issues,
         why_over=over_cap_why_lines(path, lines),
     )
@@ -91,7 +87,7 @@ def _budget_issue(label, measured, override, default):
 def bundled_row(bundled):
     failing = sum(1 for file in bundled if file.issues)
     row = (
-        "| Bundled files failing size or heading checks (references/ + assets/,"
+        "| Bundled files failing size or heading checks (references/ + assets/ + formats/,"
         f" excl. synced/) | {failing} of {len(bundled)} | 0 | {status_of(failing, 0)} |"
     )
     return row, failing > 0

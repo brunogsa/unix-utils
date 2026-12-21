@@ -47,7 +47,7 @@ def test_a_blank_bundled_reference_passes_its_size_and_heading_checks(tmp_path, 
 
     expected_row = (
         "| Bundled files failing size or heading checks"
-        " (references/ + assets/, excl. synced/) | 0 of 1 |"
+        " (references/ + assets/ + formats/, excl. synced/) | 0 of 1 |"
     )
     assert expected_row in combined_output(result)
     assert result.returncode == 0

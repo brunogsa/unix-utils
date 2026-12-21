@@ -1,6 +1,6 @@
 ---
 name: harness-perf-check
-description: "Audit instructions, skills and unix-utils test runtime. Run after editing CLAUDE.md or a skill, or on 'performance check' or 'check budget'. Report only unless --auto."
+description: "Audit instructions, skills, shared formats and unix-utils test runtime. Run after editing CLAUDE.md, a skill or a format, or on 'performance check' or 'check budget'. Report only unless --auto."
 ---
 
 # Harness performance check
@@ -34,7 +34,7 @@ Claude treats `/harness-perf-check this repo`, `... here` and `... current` as `
 | Skill words per SKILL.md | 2048 | The user chose this to match 500 lines at about 4 words per line. |
 | Skill description chars | 250 | [Claude Code 2.1.86 `/skills` listing cap](references/research-skill-budgets.md#skill-description-length) |
 | Skill name chars | 64 | [Anthropic frontmatter validation](references/research-skill-budgets.md#skill-name-length) |
-| Bundled file words (`references/*.md`, `assets/*.md`) | 1024 | The user chose half a SKILL.md to limit how much each extra file adds to context. |
+| Bundled file words | 1024 | The user chose half a SKILL.md to limit how much each extra file adds to context. |
 | Bundled file non-blank lines | 256 | The user chose this to match 1024 words at about 4 words per line. |
 | Bundled file `## ` headings | At least 1 above 512 words | Headings help readers find a section without reading the whole file. `assets/flowchart.md` is exempt. |
 | Density violations across all .md | 0 | Density rule (256 chars / 32 words per line) - see [check-doc-format](../check-doc-format/SKILL.md) |
@@ -50,7 +50,9 @@ Claude treats `/harness-perf-check this repo`, `... here` and `... current` as `
 
 The checks exclude `synced/` because upstream updates replace local edits. Only authored skills count toward these budgets.
 
-The report counts dense lines separately for CLAUDE.md, every `SKILL.md`, `references/*.md`, `assets/*.md`, all Markdown under `formats/` beside the resolved skills directory, and `~/.claude/agents/*.md`.
+Bundled file budgets cover skill references and assets (`references/*.md`, `assets/*.md`) and all Markdown under `formats/` beside the resolved skills directory.
+
+The density check covers those files, CLAUDE.md, every `SKILL.md` and `~/.claude/agents/*.md`.
 
 ### Instruction-density measurement (markers)
 
@@ -85,11 +87,11 @@ Skills such as code-standards and test-standards pair principles with inline exa
 
 For `SKILL.md`, the maximum `words-budget` is 4096. We estimated 5,000 tokens to reload the skill at 0.75 words per token and rounded up to a power of two.
 
-Higher values fail the check, which names the file and budget. `references/` and `assets/` overrides have no cap.
+Higher values fail the check, which names the file and budget. Bundled file overrides have no cap.
 
 The report shows `words=N(>budget (override; default=2048))` only when the skill exceeds its effective word budget.
 
-`references/*.md` and `assets/*.md` accept `words-budget:` and `lines-budget:` in their own frontmatter. The defaults are 1024 words and 256 lines. Description, name and count budgets stay global.
+Bundled files accept `words-budget:` and `lines-budget:` in their own frontmatter. The defaults are 1024 words and 256 lines. Description, name and count budgets stay global.
 
 Double the default until the file fits, for example 1024, 2048, then 4096. Override only an exceeded limit. An unnecessary `lines-budget` suggests an exemption the file never needed.
 

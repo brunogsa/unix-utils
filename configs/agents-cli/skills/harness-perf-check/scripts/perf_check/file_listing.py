@@ -54,8 +54,7 @@ def density_skill_files(skills_dir):
     return sorted(without_ignored(files))
 
 
-def density_format_files(skills_dir):
-    formats_dir = Path(skills_dir).resolve().parent / "formats"
+def format_files(formats_dir):
     files = [path for path in _tree_files(formats_dir) if path.endswith(".md")]
     return sorted(without_ignored(files))
 
