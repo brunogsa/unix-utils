@@ -1,7 +1,6 @@
 import errno
 import importlib.util
 import io
-import re
 import signal
 import subprocess
 import sys
@@ -239,14 +238,12 @@ def timed_main(runner, monkeypatch, tmp_path, capsys):
         "cleared-attached-keyword", "empty-keyword-assignment", "flag-looking-filename",
     ],
 )
-def test_full_suite_fails_at_or_above_two_minutes_with_duration_and_limit(timed_main, args, elapsed):
+def test_successful_full_suite_passes_even_at_or_above_two_minutes(timed_main, args, elapsed):
     status, output = timed_main(args=args, elapsed=elapsed)
 
-    assert status == 1
-    diagnostic = output.out + output.err
-    seconds = re.findall(r"\b(\d+(?:\.\d+)?)\s*s(?:ec(?:ond)?s?)?\b", diagnostic)
-    assert float(elapsed) in [float(value) for value in seconds]
-    assert sum(float(value) == 120 for value in seconds) >= (2 if elapsed == 120 else 1)
+    assert status == 0
+    assert "PASS  pytest" in output.out
+    assert output.err == ""
 
 
 def test_full_suite_under_two_minutes_passes_even_after_headroom_wait(timed_main):
@@ -256,7 +253,7 @@ def test_full_suite_under_two_minutes_passes_even_after_headroom_wait(timed_main
     assert "PASS  pytest" in output.out
 
 
-def test_named_suite_is_exempt_from_the_full_suite_duration_limit(timed_main):
+def test_named_suite_passes_after_two_minutes(timed_main):
     status, output = timed_main(args=["test_invoice.py", "--", "-q"], elapsed=121.5)
 
     assert status == 0
@@ -282,14 +279,14 @@ def test_named_suite_is_exempt_from_the_full_suite_duration_limit(timed_main):
         "ignore-equals", "ignore-separated", "ignore-glob", "deselect", "last-failed",
     ],
 )
-def test_filtered_run_is_exempt_from_the_full_suite_duration_limit(timed_main, selector):
+def test_filtered_run_passes_after_two_minutes(timed_main, selector):
     status, output = timed_main(args=["--", *selector], elapsed=121)
 
     assert status == 0
     assert "PASS  pytest" in output.out
 
 
-def test_sigterm_during_over_budget_pytest_run_exits_without_reporting(timed_main):
+def test_sigterm_during_long_pytest_run_exits_without_reporting(timed_main):
     status, output = timed_main(args=[], elapsed=121, stop_signal=signal.SIGTERM)
 
     assert status == 143
@@ -382,6 +379,16 @@ def test_passed_report_shows_skips_without_printing_the_raw_log(runner, capsys):
         "",
         "1 passed, 0 failed",
     ]
+
+
+@pytest.mark.parametrize("workers", [1, 9])
+def test_report_prints_actual_worker_and_collected_item_counts(runner, capsys, workers):
+    label = "worker" if workers == 1 else "workers"
+    log = f"{workers} {label} [17 items]\n==== 17 passed in 0.21s ====\n"
+
+    runner.report_pytest(True, log.encode())
+
+    assert f"xdist: {workers} workers, 17 items" in capsys.readouterr().out.splitlines()
 
 
 def test_stop_request_keeps_the_status_of_the_first_signal(runner):

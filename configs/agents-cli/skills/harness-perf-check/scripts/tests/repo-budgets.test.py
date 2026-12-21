@@ -4,7 +4,6 @@ budgets. The fixture cases keep the gate falsifiable."""
 
 import os
 import re
-import subprocess
 
 from perf_check_support import (
     AGENTS_CLI_DIR,
@@ -20,17 +19,16 @@ from perf_check_support import (
 OFFENDING_LINE = re.compile(r"\| OVER \||^## |^- ")
 
 
-def test_this_repos_agents_cli_tree_meets_every_budget():
-    result = subprocess.run(
-        [str(CHECK_SCRIPT), str(AGENTS_CLI_DIR)],
-        env=dict(os.environ),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-    offending = [line for line in result.stdout.splitlines() if OFFENDING_LINE.search(line)]
+def test_this_repos_agents_cli_tree_meets_every_instruction_budget(monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(CHECK_SCRIPT.parent))
+    from perf_check.report import run_report
+    from perf_check.targets import resolve_targets
 
-    assert result.returncode == 0, "\n".join(offending)
+    status = run_report(resolve_targets(str(AGENTS_CLI_DIR), os.environ["HOME"]))
+    output = capsys.readouterr()
+    offending = [line for line in output.out.splitlines() if OFFENDING_LINE.search(line)]
+
+    assert status == 0, "\n".join(offending)
 
 
 def test_a_bundled_reference_over_its_word_budget_fails_and_is_named(tmp_path, fake_home):

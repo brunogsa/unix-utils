@@ -1,0 +1,136 @@
+import json
+import os
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+
+from perf_check_support import AGENTS_CLI_DIR, CHECK_SCRIPT, new_fixture, run_python_cli
+
+
+@pytest.fixture
+def runtime(monkeypatch):
+    monkeypatch.syspath_prepend(str(CHECK_SCRIPT.parent))
+    from perf_check import runtime
+
+    return runtime
+
+
+@pytest.fixture
+def measure(runtime, tmp_path, monkeypatch, capsys):
+    repo = tmp_path / "unix-utils"
+    repo.mkdir()
+    baselines = tmp_path / "suite-baselines.json"
+
+    def run(*, elapsed=150.0, workers=9, counts="17 passed, 0 failed, 0 skipped, 0 errors",
+            returncode=0, sample=121.2, machine=None, missing=False):
+        if not missing:
+            baselines.write_text(json.dumps({
+                "machine": runtime.machine_identity() if machine is None else machine,
+                "samples": {
+                    "9": {"seconds": sample, "commit": "a" * 40},
+                    "8": {"seconds": 1000, "commit": "b" * 40},
+                },
+            }))
+        start = 1_000_000_000
+        now = start
+
+        def execute(command, **kwargs):
+            nonlocal now
+            assert command == [str(repo / "run-tests.py")]
+            assert Path(kwargs["cwd"]) == repo
+            now += round(elapsed * 1_000_000_000)
+            worker_line = f"xdist: {workers} workers, 17 items\n" if workers else ""
+            summary = f"pytest: {counts}\n" if counts else ""
+            output = worker_line + summary
+            return subprocess.CompletedProcess(command, returncode, output, "")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(subprocess, "run", execute)
+            patch.setattr(time, "monotonic_ns", lambda: now)
+            status = runtime.check_runtime(repo, baselines)
+        output = capsys.readouterr()
+        return status, output.out + output.err
+
+    return run
+
+
+@pytest.mark.parametrize(("elapsed", "expected"), [(150.0, 0), (151.5, 1), (152.0, 1)])
+def test_suite_must_finish_strictly_below_125_percent_of_its_worker_baseline(measure, elapsed, expected):
+    status, output = measure(elapsed=elapsed)
+
+    assert status == expected
+    for value in ("9", "121.2", str(elapsed), "151.5", "%"):
+        assert value in output
+    assert ("OK" if expected == 0 else "OVER") in output
+
+
+@pytest.mark.parametrize("sample", [None, -1, 0, "invalid"])
+def test_invalid_baseline_cannot_pass_the_runtime_gate(measure, sample):
+    status, _ = measure(sample=sample)
+
+    assert status != 0
+
+
+@pytest.mark.parametrize("options", [
+    {"missing": True},
+    {"machine": {"cpu": "incompatible"}},
+    {"workers": 7},
+])
+def test_runtime_gate_requires_a_baseline_for_the_current_machine_and_actual_worker_count(measure, options):
+    status, _ = measure(**options)
+
+    assert status != 0
+
+
+@pytest.mark.parametrize("options", [
+    {"returncode": 1},
+    {"workers": 0},
+    {"counts": ""},
+    {"counts": "0 passed, 0 failed, 0 skipped, 0 errors"},
+    {"counts": "16 passed, 0 failed, 1 skipped, 0 errors"},
+    {"counts": "16 passed, 1 failed, 0 skipped, 0 errors"},
+    {"counts": "16 passed, 0 failed, 0 skipped, 1 errors"},
+    {"counts": "16 passed, 0 failed, 0 skipped, 0 errors"},
+])
+def test_failed_or_incomplete_suites_cannot_pass_the_runtime_gate(measure, options):
+    status, _ = measure(**options)
+
+    assert status != 0
+
+
+@pytest.mark.parametrize("user_mode", [True, False])
+def test_perf_check_applies_runtime_verdict_in_user_and_unix_utils_repo_modes(
+    runtime, monkeypatch, fake_home, user_mode,
+):
+    from perf_check import report
+
+    repo = AGENTS_CLI_DIR.parents[1]
+    baselines = CHECK_SCRIPT.parent.parent / "suite-baselines.json"
+    calls = []
+
+    def check_runtime(actual_repo, actual_baselines):
+        calls.append((actual_repo, actual_baselines))
+        return 1
+
+    monkeypatch.setattr(runtime, "check_runtime", check_runtime)
+    monkeypatch.setattr(report, "run_report", lambda targets: 0)
+    args = [] if user_mode else [str(AGENTS_CLI_DIR)]
+    result = run_python_cli(CHECK_SCRIPT, *args, env={**os.environ, "HOME": str(fake_home)})
+
+    assert result.returncode == 1
+    assert calls == [(repo, baselines)]
+
+
+def test_perf_check_of_an_unrelated_repo_does_not_run_unix_utils_suite(
+    runtime, monkeypatch, fake_home, tmp_path,
+):
+    from perf_check import report
+
+    monkeypatch.setattr(runtime, "check_runtime", lambda *_: pytest.fail("unexpected suite run"))
+    monkeypatch.setattr(report, "run_report", lambda targets: 0)
+    target = new_fixture(tmp_path, "# Project\n")
+    result = run_python_cli(CHECK_SCRIPT, str(target), env={**os.environ, "HOME": str(fake_home)})
+
+    assert result.returncode == 0
