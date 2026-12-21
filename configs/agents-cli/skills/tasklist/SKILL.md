@@ -1,6 +1,6 @@
 ---
 name: tasklist
-description: "Create and update live session tasks from approved plans, approved work, or discoveries classified by task-standards. Returns task IDs and state."
+description: "Use for tasklist requests or two or more tasks, before recording or dispatching work. Create or update live session tasks and return IDs and status."
 user-invocable: false
 ---
 

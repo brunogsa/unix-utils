@@ -277,7 +277,7 @@ AI!: This should live in commit-standards I guess, not here
 
 AI!: The below should be in the skill description, not here.
 
-- [Instruction] Use the `tasklist` skill for tasklists. For two or more tasks or a tasklist request, follow its rules before recording or dispatching work.
+
 
 AI!: The below should be in the skill description, not here.
 
