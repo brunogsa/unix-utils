@@ -20,8 +20,14 @@ When asked for the coverage taxonomy, return the checklists of corner cases and 
 
 ## Test types
 
+AI!: Unit tests should be used to test failure scenarios and corner cases of units, in addition to integration tests, even if they "overlap" in the sense of testing the same thing.
+
 - [Instruction] Use a unit test to check corner cases in one isolated function with no further dependencies, such as a parser, normalizer, validator or formatter.
   - [Why] Unit tests give fast feedback but cannot verify the whole business workflow.
+
+AI!: We are missing here invariants and property-based testing. Let's add it somehow. They should be prefered over example-based testing whenever a clear invariant is defined.
+
+AI!: The integration tests should be the base of our test pyramid, since they test the intended behavior, closer to what the user wants, and caring almost nothing with the internal (blackbox testing).
 
 - [Instruction] Use an integration test to exercise several units together. Mock only external I/O such as databases, HTTP and queues.
   - [Why] An integration test checks how real units interact without the setup cost of the full stack.
@@ -45,6 +51,8 @@ When asked for the coverage taxonomy, return the checklists of corner cases and 
 - [Instruction] **CRITICAL: Mock only at external I/O boundaries (DB, HTTP, queues, file system). Keep everything inside the boundary real.**
   - [Why] Integration tests survive internal refactors and exercise the path the caller takes.
 
+AI!: I am actually not sure about the bullet anymore, being gonest. These emulators tend to be heavy, which makes hard to iterate faster with AI. Even parallelizing is more difficult because these are hard to shared and generally cost a lot of RAM from the local machine. It's useful to keep them in radar, but I think lightweight mocks might be generally better in AI era.
+
 - [Instruction] Prefer fakes and emulators like LocalStack over simple mocks when the cost is reasonable.
   - [Why] A fake models the dependency's behavior. A mock can keep replaying an outdated response after the dependency changes.
 
@@ -56,10 +64,12 @@ When asked for the coverage taxonomy, return the checklists of corner cases and 
 
 ## Coverage & the manual-verification checklist
 
+AI!: The rule below might actually even be useful on proof-standards, in the sense that a good evidence is generally something the human would gather/check to verify
+
 - [Instruction] **Before writing tests, ask "if I had to verify this change by hand, what steps would I take?" Automate that list and each manual check you run unless too costly.**
   - [Why] Line coverage misses what a tester would notice, and a manual check verifies only one run.
 
-  - [Example] Checking 9 CNPJs manually against Protheus in production left no test. A repeatable test replays Protheus responses from debug logs through nock and uses LocalStack for the rest.
+AI!: I dont know, it feels to me that this coverage taxonomy is a reusable checklist that is useful when designing, doing tests etc. It might even be repeated in the harness, to some extent. Let's check this.
 
 - [Instruction] Check corner cases and failure modes against this skill's coverage taxonomy.
   - [Why] Using the same taxonomy for probes, checklists and test design prevents gaps as the lists change.
@@ -87,41 +97,36 @@ it('should filter by date range', ...);
 it('should filter by assignee', ...);
 ```
 
+AI!: The instructions below seems actually many. 1.) In example-based testing, prefer realistic fixtures; 2.) Prefer equality assertions over rounded assertions; 3.) In example-based testing, prefer fixtures that exercise more of the code.
+
 - [Instruction] **Exercise the guarded branch.** For precision, rounding, division or deduplication, use realistic fixtures with multiple non-round values. Avoid round numbers and single elements.
   - [Why] A test with one round number may pass without ever running the code that contains the bug.
   - [Example] A price of `1000` in one share never triggers the check for rounding differences. Dividing `1058.33` across 3 shares of `33.33%` does.
+
+AI!: I dont know. The bullet below seems like it could be removed, since it should be present on that coverage-taxonomy / checklist.
 
 - [Instruction] For a guard whose contract is "never allow X", test every failure path, including missing input, parse errors and unmatched cases. Assert that each blocks the action.
   - [Why] Two guards allowed forbidden actions on error. Untested error paths can do this silently.
 
   - [Example] A CLI invocation ending with `--output` exercises the missing-value branch. The expected exit status signals refusal to scripts, and stderr identifies `--output` as missing its value.
 
+AI!: I guess the main point below is that a filter or sort behavior in example-based testing must need at least some items, non-empty, to be properly be observed and tested. An empty list must pass for the wrong reason.
+
 - [Instruction] For filter or transition tests (UI or API), start with an observable non-empty baseline and assert the expected final state, including an empty result when no items should remain.
   - [Why] An empty starting state cannot show that a filter removed existing items.
 
 ## Local and CI runs
 
+AI!: I guess the main concern below is that the full test suite might required TOO LONG, which rinders we progressing. It also might consume too much resources on a local machine. So, leveraging CI or cloud environment in general is a smart move. The full run is still recommended at the end of a PR, but again: if you can do that in the CI (via opening a draft PR or something like that), prefer that over running on the local machine.
+
 - [Instruction] Run focused tests locally and rely on PR CI for the full suite when available. Follow project guidance for requested local runs or when CI is unavailable.
   - [Why] Focused tests give fast feedback without the cost of a full local run.
-
-A full suite runs every available kind of test across the workspace, including unit, integration, contract and end-to-end tests.
-
-- [Instruction] Prefer the project's ci/agentic test variant when available.
-  - [Why] The ci/agentic variant signals failures with a nonzero exit code, so automation can skip parsing runner output.
 
 - [Instruction] **Hold tests to the limits `metrics-review` measures, reading each from its constant in `quality_metrics/`, and check them once the tests pass.**
   - [Why] Copied limits go stale. Coverage and mutation limits can reveal gaps even when all tests pass.
   - [Example] `grep -n '^[A-Z_]*LIMIT' ~/unix-utils/configs/agents-cli/scripts/quality_metrics/*.py` prints each limit beside its module, test-file limits included.
 
 ## Test titles
-
-### Design test titles before implementation
-
-- [Instruction] **Write test titles before test bodies. Check that each title describes the intended behavior, then run RED-GREEN.**
-  - [Why] Reviewing the title first lets you catch an incorrect contract before writing code.
-
-- [Instruction] Commit each test title with its body.
-  - [Why] A title committed alone can remain pending indefinitely without testing anything.
 
 ### Descriptive titles (BDD-like)
 
@@ -145,6 +150,8 @@ it('should NOT re-fire schoolsAgreements when search changes (cache hit)', ...);
 // Good - names the specific control:
 it('should NOT re-fire schoolsAgreements when externalId search changes (cache hit)', ...);
 ```
+
+AI!: The phrase below seems out of format here. Let's remove that and proses in similar conditions. Phrases that link/references or this file introductions is fine. But prose between instructions seems weird and out of shape
 
 **A title about internal state can hide what the operator sees**
 
@@ -207,9 +214,9 @@ describe('with FEAT_FLAG_DELIVERY_ADDRESS_ENABLED on', () => {
 
   - [Example] Testing the format of one committed `.md` misses other files. A checker can inspect every file of that kind and use fixtures for its own tests.
 
-A test can verify how a checker handles a temporary Markdown fixture created with `mktemp` or `TemporaryDirectory`.
-
 ### One test per distinct cause
+
+AI!: I think the main point below is actually about "leverage" parametrized tests in example-based testing. But also, parametrized tests might be a sympton that a property-based testing could be better, I guess.
 
 - [Instruction] **CRITICAL: Write one test per code path. Combine cases that follow the same path even when their inputs differ.**
   - [Why] Repeated tests of one path add maintenance and run time without increasing coverage.
@@ -223,7 +230,7 @@ A test can verify how a checker handles a temporary Markdown fixture created wit
 - [Instruction] Assert one behavior per test. Split tests whose titles join cases with "and" or whose bodies check two independent behaviors.
   - [Why] A compound assertion forces readers to inspect the body to see which behavior failed.
 
-  - [Example] Billing and fulfillment cases share an order fixture. Each case names its destination and checks that destination's expected payload, so failures identify the affected consumer.
+AI!: Just in case, so I dont forget. A test should assert ONLY what it describe in its title too. Over asserting required more time of the test suite for no additional safety. If additional assertions are required, that is a sympton that you need a new test.
 
 - [Instruction] Use nested describe blocks to group tests by intent, separating the happy path, corner cases and failure scenarios.
   - [Why] Readers asking "what does this do when it works?" can skip error cases.
@@ -236,6 +243,8 @@ A test can verify how a checker handles a temporary Markdown fixture created wit
 
   - [Example] The name `def test_invoice_parser_rejects_empty` repeats the name of its enclosing `class TestInvoiceParser`. The shorter `def test_rejects_empty` keeps the case clear.
 
+AI!: Personally, I also feel that a too nested describe/it blocks can become hard to understand. We should probably target an "it" inside at most 2 "describe" blocks, as a soft limit (guidance). That being in one of my review skill is probably a good idea. This should apply for js, py and go too.
+
 - [Instruction] If a test file grows too large to scan, split the code it tests. Keep exactly one test file per resulting code file.
 
   - [Why] A large suite can reveal too many behaviors in one source file. Splitting only the tests hides that problem.
@@ -244,6 +253,8 @@ A test can verify how a checker handles a temporary Markdown fixture created wit
 
 ## Determinism & flakes
 
+AI!: Another down side of NOT doing the bullet below, is that a non self-contained test cant be run alone
+
 - [Instruction] **Have each test set up and tear down its own state. Never share state between tests.**
   - [Why] Shared state makes results depend on run order, so a rerun can hide the failure.
   - [Example] Passing a shared fixture to a function that modifies it corrupts the next test’s input. Cloning the fixture first keeps the original intact.
@@ -251,33 +262,42 @@ A test can verify how a checker handles a temporary Markdown fixture created wit
 - [Instruction] **Use fixed values for test inputs and assertions.**
   - [Why] A random input can make a failure impossible to reproduce or diagnose.
 
+AI!: I am not completelly sure about the bullet below. Use your web search. Revisit it if the case. Also brofy it.
+
 - [Instruction] **Use fake timers whenever the code reads the clock directly or through helpers. Watch for test names like "expired", "deadline", "min" and "cap".**
   - [Why] A test can start failing when the clock passes a threshold even if the code never changes.
 
-- [Instruction] Tests should not break when the implementation changes the order of items in a collection, unless order is part of the contract.
+- [Instruction] Tests should not break when the implementation changes the order of items in a collection, unless order is part of the behavior.
   - [Why] An iteration order change can break an exact array comparison even when the result is correct.
 
 ## Mocking, fixtures & test data
 
+AI!: A good point in bullet in below is also that a more realistic fixture enable the user (thus AI too) to have a better feel locally, of what it is going to see in production. That is generally useful when debugging too
+
 - [Instruction] Use realistic names, emails, IDs and dates in mock data. Avoid placeholder fragments.
   - [Why] A placeholder like `name: "x"` can hide bugs in encoding, length or casing.
-
-- [Instruction] When a test file has a factory, use its overrides for every state. Never change fixture internals directly or use object spread to modify a base object in the test.
-  - [Why] Local patches can diverge from the factory and make setup harder to follow.
 
 - [Instruction] **CRITICAL: Use production enums and constants in assertions, mock factories and fixture defaults.**
   - [Why] Hardcoding the literal means an enum rename silently breaks production while the test still passes on the old value.
 
   - [Example] If a mock factory hardcodes `'PLENO'` while production uses `BrandSlugs.PLENO = 'pleno'`, tests can pass with a value production never uses. TypeScript cannot catch the mismatch.
 
+AI!: Make the bullet below agnostic of the programming language
+
 - [Instruction] Never use an `as` cast in a test to inject a value the type or contract forbids. Pass a valid domain value.
   - [Why] A forced cast fabricates an input production can never receive, so the test guards a case that can't happen.
+
+AI!: The case below is an exception for our "no typecast in tests" above. However, an important point is that we should prefer making invalid states IMPOSSIBLE, via proper typing, instead of having to check in tests for those impossible states.
 
 - [Instruction] When a test deliberately uses a value outside the allowed range or another unexpected value, say so in its title.
   - [Why] Without it a reader takes the odd value for a mistake instead of an intentional case.
 
+AI!: Additional points for bullet below. In the current AI era, human code review is most needed in tests than in the code itself. The volume is so high, that a obscure test is jsut scanned. We need to minimize this.
+
 - [Instruction] Parametrize inputs only when tests stay readable or writing separate tests becomes impractical. Split them again when their bodies diverge.
   - [Why] Once the bodies differ, shared setup can obscure what each case asserts.
+
+AI!: I think we need to refactor bullet below. The main points here are, 1.) In test files, we must prioritize the test beeing easy to verify by a human over DRY; 2.) Drift and DRY in test files are still important. Not sure if we can make this 100% concrete; 3.) We need to avoid premature optimization for DRY though
 
 - [Instruction] When the same setup appears 3+ times in a test file, move it into a helper or factory in that file.
 
@@ -315,6 +335,8 @@ expect(myFunc(filtered)).toEqual(...);
 // Good -- let the system under test do the work:
 expect(myFunc(items)).toEqual(expectedFiltered);
 ```
+
+AI!: I think we need to revisit the bullet below. Having logs is an invalid part of the delivery, and today in the AI era, a default way of ensuring that is having a test for it. However, there are good practices. Testing the entire log string makes a britle test, that crashes when the log message change a little. Better is a test that ensure we "log when a user is created, with its ID" and similar.
 
 - [Instruction] Never assert that the code emitted a log.
   - [Why] Callers observe the behavior directly. Testing the log too adds failures when only the wording changes.
