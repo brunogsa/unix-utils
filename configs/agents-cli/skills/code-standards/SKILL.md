@@ -136,7 +136,7 @@ AI!: The bullet below feels that it needs bro voice. Also, the invariants and PB
 
 AI!: The one below should be CRITICAL.
 
-- [Instruction] **Information hiding.** Expose only the contract and its purpose in code APIs, CLI interfaces, document structures and test helpers. Keep implementation details private.
+- [Instruction] **CRITICAL: Expose only the contract and its purpose in APIs, command lines, document structures and test helpers. Keep implementation details private.**
   - [Why] You can change private details without breaking callers that depend only on the contract.
 
 AI!: I guess one important thing in the bullet below is that preserving backward compatibility is a must UNLESS migrating all the caller to the new format is relativelly easy (can be done in that PR or stack of PRs). When you can migrate everyone with some confidence, that is better than preserving backward compatibility, which makes the code more complex and harder to understand and evolve.
