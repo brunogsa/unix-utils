@@ -248,3 +248,46 @@ def test_indented_examples_cannot_mask_missing_links_but_list_prose_counts(tmp_p
     result = run_check(tmp_path)
     assert result.returncode == 1
     assert result.stdout.splitlines() == ["a: unreachable code.md", "a: 2/3 files reachable"]
+
+
+@pytest.mark.parametrize("content", [
+    pytest.param(
+        "> ```md\n> [Example](references/fix-routing.md)\n> ```\n",
+        id="quoted-fenced-example",
+    ),
+    pytest.param(
+        "[Example](references/fix-routing.md invalid title)",
+        id="malformed-link-title",
+    ),
+    pytest.param(
+        "[guide]: references/fix-routing.md\n",
+        id="unused-reference-definition",
+    ),
+])
+def test_non_navigation_markdown_leaves_resource_unreachable(tmp_path, content):
+    write(tmp_path, "review/SKILL.md", content)
+    write(tmp_path, "review/references/fix-routing.md")
+    result = run_check(tmp_path)
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == [
+        "review: unreachable references/fix-routing.md",
+        "review: 1/2 files reachable",
+    ]
+
+
+@pytest.mark.parametrize("content", [
+    pytest.param(
+        "[Real][guide]\n\n[guide]: references/fix-routing.md\n",
+        id="reference-style-link",
+    ),
+    pytest.param(
+        "`<!--` [Real](references/fix-routing.md)",
+        id="link-after-inline-code-containing-comment-opener",
+    ),
+])
+def test_markdown_navigation_makes_resource_reachable(tmp_path, content):
+    write(tmp_path, "review/SKILL.md", content)
+    write(tmp_path, "review/references/fix-routing.md")
+    result = run_check(tmp_path)
+    assert result.returncode == 0
+    assert result.stdout.splitlines() == ["review: 2/2 files reachable"]
