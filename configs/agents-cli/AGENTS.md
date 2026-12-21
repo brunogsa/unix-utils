@@ -119,9 +119,11 @@ AI!: The bullet below is probably a repetition of what I said above
 
 AI!: I think there are 2 principles here in the bullet below. 1.) Search and reuse before creating. That keeps things DRY, with a central place of maintenance, avoiding drift; 2.) Don't reinvent the wheel. Before building something, search for solutions that already exists, even on libs out there, to solve our problem. An already existing solution that is well-tested is generally less risky than building. Less effort.
 
-- [Instruction] **CRITICAL: Search before creating.** Before writing or designing anything new, look for similar code or a step that already does the job.
-  - [Why] Finding existing code before a merge costs less than maintaining duplicate implementations across callers.
-  - [Example] Replace a custom CEP regex, a `Date.parse` date check or an unrestricted `string` with the repository's `isValidPostalCode`, a strict date library or an enum from a similar flow.
+- [Instruction] Search the project for an existing solution before creating another.
+  - [Why] Maintaining one implementation keeps callers consistent.
+
+- [Instruction] Before building a custom solution, check whether a tested library or tool meets the requirements.
+  - [Why] Reusing a proven solution can reduce implementation effort and the risk of defects.
 
 AI!: I think we could revamp the instruction below. Also, it embodies 2 instructions, not 1. We should properly split it.
 
