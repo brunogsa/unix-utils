@@ -4,11 +4,11 @@ The Git guard is a shared Claude Code and Codex PreToolUse hook. It checks liter
 
 An explicit invocation outside the allowlist exits 2 and prints the relevant rule.
 
-Read the guard's `FORMS` table and `block(...)` messages for the exact rules; this file is the working summary.
+This file summarizes the rules. Read the guard's `FORMS` table and `block(...)` messages for the exact rules.
 
 ## Why the guard is strict
 
-It protects against lost work, a peer session's staged files, and pushes to protected branches.
+The guard prevents lost work, protects other sessions' staged files and blocks pushes to protected branches.
 
 Use a standalone call with literal arguments, or use the fixed commit chain. Run a read or search in a separate call when Git output needs filtering.
 
@@ -19,7 +19,8 @@ Use `git status`, `diff`, `log`, `show`, `rev-parse`, `rev-list`, `ls-files`, `c
 and `blame` for inspection. `git symbolic-ref --short HEAD`, read-only `git config`, and
 `git remote -v` or `git remote get-url origin` also work. Use `git-hunk list` or `git-hunk show` to inspect hunks.
 
-For a scratch repository, `git init [-q] [-b <branch>] [<absolute directory>]` and `git config [--local] user.name|user.email <value>` also work. No other `git init` option and no other writable `git config` key is allowed, because `--template`, `core.hooksPath` and `alias.*` can run programs.
+For a scratch repository, `git init [-q] [-b <branch>] [<absolute directory>]` and `git config [--local] user.name|user.email <value>` also work.
+The guard blocks all other `git init` options and writable `git config` keys because `--template`, `core.hooksPath` and `alias.*` can run programs.
 
 Common working forms include the following.
 
@@ -93,12 +94,10 @@ git -C /path/to/repo status --short
 
 ## Commit message arguments
 
-The guard also accepts `-F <file>`. Prefer `-m` to keep the message visible in
-the command the reviewer reads and avoid a separate file to write and clean up.
+The guard also accepts `-F <file>`. Prefer `-m` so reviewers see the message in the command and you avoid creating and cleaning up a separate file.
 
 Single-quote any `-m` value containing `$`, a backtick, or `!`.
-Inside double quotes, the shell can expand variables, commands, or history
-before Git receives the message.
+Inside double quotes, the shell can expand variables, commands or history before Git receives the message.
 
 ## Push
 
@@ -109,8 +108,7 @@ git push -u origin refs/heads/feat/example:refs/heads/feat/example
 git push origin '0123456789abcdef0123456789abcdef01234567^{commit}:refs/heads/feat/example'
 ```
 
-For an authorized rewrite, record the reviewed remote tip before rewriting with
-`git ls-remote origin refs/heads/feat/example`. Use its full commit ID as the expected value in the lease.
+Before an authorized rewrite, record the reviewed remote tip with `git ls-remote origin refs/heads/feat/example`. Use its full commit ID as the expected value in the lease.
 Git rejects the push if the remote moved since that commit was recorded.
 
 ```bash
@@ -118,8 +116,7 @@ git push --force-with-lease=refs/heads/feat/example:0123456789abcdef0123456789ab
   origin refs/heads/feat/example:refs/heads/feat/example
 ```
 
-`main` and `master` are blocked destinations. The `^{commit}` suffix resolves a pinned object ID as a commit,
-even if a branch has the same name.
+The guard blocks pushes to `main` and `master`. The `^{commit}` suffix resolves a pinned object ID as a commit even if a branch has the same name.
 
 ## Blocked, and what to run instead
 

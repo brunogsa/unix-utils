@@ -11,9 +11,9 @@ words-budget: 2048
 
 Read this before writing or regenerating one.
 
-The file opens with front matter setting `words-budget: off` and `lines-budget: off`, per [budget overrides](budget-overrides.md).
+Start the file with `words-budget: off` and `lines-budget: off` in the front matter, per [budget overrides](budget-overrides.md).
 
-The file carries an H1 title and a human-facing non-authoritative preamble (SKILL.md's numbered steps win on conflict).
+Add an H1 title and a preamble for human readers. Explain that SKILL.md's numbered steps take precedence if the two disagree.
 
 Follow the preamble with these sections.
 
@@ -27,85 +27,85 @@ Write the diagram first so the pseudo-code can reference its node ids.
 
 ## The diagram stands alone
 
-A human understands the entire skill from the diagram alone, never opening SKILL.md to decode a node.
+Readers should understand the entire skill from the diagram alone.
 
-Spell out every step this skill owns; never collapse a range into a prose pointer ("mirror steps 1-8 as tasklist entries"), and never label a node with a bare section number.
+Spell out every step this skill owns. Never replace a range with a pointer like "mirror steps 1-8 as tasklist entries" or label a node with a bare section number.
 
 For calls into another skill, follow [Calls to other skills](#calls-to-other-skills).
 
-Why: the flowchart is read *instead of* the numbered steps - a pointer into SKILL.md reintroduces the cross-reference the diagram exists to spare, and rots the moment a step is renumbered.
+A pointer forces readers back into SKILL.md and goes stale when the step number changes.
 
 ## Every node carries an id
 
 Prefix each label with its id and `. ` (`5. Persist all 3 answers to scratchpad/sdd_session.json`).
 
-Ids are diagram-local, ordered top to bottom (`1`, `2`, `3`, …), one per main-line node including triggers and decisions.
+Number main-line nodes from top to bottom within each diagram (`1`, `2`, `3`, …). Include triggers and decisions.
 
-A node hanging off a decision takes that decision's number plus a letter (`5a`, `5b`, `5c`), and the main line resumes at `6` where branches rejoin.
+Give each branch node the decision's number plus a letter (`5a`, `5b`, `5c`). Resume the main line at `6` where branches rejoin.
 
-Where one branch terminates (abort/stop/skip) and another continues, the onward branch IS the main line - only the terminal branch gets a letter.
+If one branch ends in an abort, stop or skip and another continues, only the terminal branch gets a letter. The continuing branch forms the main line.
 
-A multi-node branch takes sequential letters (`5b`, `5c`), assigned depth-first: it consumes its whole run before the next sibling branch's letters start.
+Assign letters depth-first. Number every node on a branch (`5b`, `5c`) before assigning letters to its sibling.
 
-A loop body letters off its loop-check decision, and the exit edge continues the main line.
+Give loop body nodes letters based on the loop decision. The exit edge continues the main line.
 
 A node where 3+ branches converge takes a plain main-line number, since no single decision owns it.
 
 A fork inside a lettered branch appends a digit (`5c1`, `5c2`).
 
-Deeper nesting alternates letter/digit (`5c1a`, `5c1a1`), one level per character - never digit-on-digit (`5c11` is unreadable; `5c1a` says the same).
+At deeper levels alternate letters and digits (`5c1a`, `5c1a1`), one character per level. Never use consecutive digits such as `5c11`, which obscures the nesting in `5c1a`.
 
-An offshoot that never rejoins still letters this way, even off a plain node.
+Use the same lettering for branches that never rejoin, even when they start at a plain node.
 
-Number a static sibling set off its subgraph's own id (a tasklist seed at `2` holds `2a`…`2j`).
+Number a fixed set of siblings using its subgraph ID. For example, a tasklist seed at `2` holds `2a` through `2j`.
 
-A subgraph merely grouping a long stretch (a loop body, a phase) takes no id, numbering its nodes as ordinary main-line/branch nodes.
+If a subgraph only groups a loop body or phase, give it no ID. Number its nodes like other main-line or branch nodes.
 
 Lettering fifty loop-body nodes off one id would double-letter and collide with nested-fork digits.
 
-Keep the sequence gapless on every regeneration, renumbering whatever a flow change displaced.
+After every regeneration, renumber any displaced nodes so the sequence has no gaps.
 
-Name each mermaid node identifier after its id with an `n` prefix (`n5c1`), so the edge list matches the label numbering.
+Prefix each Mermaid node ID with `n` in the edge list (`n5c1`) to match its numbered label.
 
-A node mapping to a SKILL.md step keeps its `Step N ·` marker after the id (`9. Step 4 · Interview (Socratic rounds)`) - id is diagram position, marker is skill step.
+When a node corresponds to a SKILL.md step, keep `Step N ·` after the ID (`9. Step 4 · Interview (Socratic rounds)`). The ID gives the diagram position.
 
 Normalize a bare `N. ` marker into that form, so no label opens with two bare numbers (`3. Step 1 · Glob the CWD`, never `3. 1. Glob the CWD`).
 
-Why: the id lets the human name the node they want changed unambiguously ("drop 5c1", unlike a quoted label), and reads ordering instead of tracing arrows.
+Readers can use the ID to request a change like "drop 5c1" and see the order without tracing arrows.
 
-An id is a position in one diagram revision, never a durable reference - never cite one from SKILL.md, another flowchart, a commit, or a code comment, since regeneration renumbers it silently.
+Regeneration can renumber nodes without warning. Never cite a diagram ID in SKILL.md, another flowchart, a commit or a code comment.
 
 ## The pseudo-code rendering
 
-Write it in a ```python fence - near-Python, so it syntax-highlights and reads without a legend. Nothing in it is runnable.
+Use a ```python fence and Python-like syntax for highlighting. The pseudo-code does not run.
 
-Say so in one line under the `## Pseudo-code` heading: the function names stand for orchestrator actions, not real APIs. Otherwise a reader hunts for `implement_loop_state` in the repo.
+Under `## Pseudo-code`, explain in one line that function names represent orchestrator actions. Otherwise readers may search the repo for an API like `implement_loop_state`.
 
-Tag every step with its diagram node id as a comment - `# 19c ·` before the line, or trailing it.
+Add a comment with the diagram node ID to each step, such as `# 19c ·` before the line or at its end.
 
-Use the plain id, never the `n` prefix, which belongs to mermaid identifiers.
+Use the plain ID. Reserve the `n` prefix for Mermaid identifiers.
 
-That tagging is the whole point of the second rendering: the two encodings cross-check each other, and a node id with no matching comment is drift a `grep` finds.
+Matching IDs let readers compare both versions and use `grep` to find a node with no corresponding comment.
 
-State that contract in the preamble, so a future editor knows the comments are load-bearing rather than decoration.
+Explain this check in the preamble so future editors know why the comments matter.
 
-Keep the same `Step N ·`/`§N` skill-step markers the diagram's labels carry, so all three surfaces line up.
+Keep the diagram's `Step N ·`/`§N` markers so readers can match each step across SKILL.md, the diagram and the pseudo-code.
 
-Model control flow with real Python control flow - `while` for a retry loop, `match` for a script verdict, early `return` for a halt.
+Use Python control flow, such as `while` for a retry loop, `match` for a script verdict and early `return` for a halt.
 
 Prefer a named helper (`def halt():`) over duplicating a terminal branch at each of its call sites.
 
-Push what a node's label says into a comment rather than inventing a parameter for it.
+Put the node label in a comment. Never invent a parameter to hold it.
 
-An invariant like "ONLY this script sends a unit to the gates" is a comment, since no expression carries it honestly.
+State invariants such as "ONLY this script sends a unit to the gates" in comments when no expression captures the constraint.
 
-Where a diagram edge and a Python construct disagree, follow the diagram and note the seam.
+If a Python construct conflicts with a diagram edge, follow the diagram and explain the difference.
 
-A retry edge pointing back at the dispatch node, not at activation, is an inner `while True` - write that, and say why in a comment.
+If a retry returns to dispatch and skips activation, use an inner `while True` and explain why in a comment.
 
-Why: prose and a diagram fail differently. A diagram hides sequencing inside arrow soup once branches nest, while pseudo-code cannot show convergence at a glance.
+Nested branches make the sequence harder to trace in a diagram. Pseudo-code makes it harder to see where branches converge.
 
-Each rendering is legible exactly where the other is weakest, and pairing them costs no context, since the file is parked in assets and never loaded.
+Readers can check either view against the other. Neither uses model context because skills never load the asset.
 
 ## What the flowchart covers
 
@@ -120,21 +120,21 @@ Each rendering is legible exactly where the other is weakest, and pairing them c
 
 Word each node as the entry it creates: `Add to the tasklist a [Reminder] for Step 3: interview the user`.
 
-Wrap a statically-known set in a `subgraph` whose label carries the why (seeded upfront, before the first step runs, surviving compaction).
+For a fixed set, use a `subgraph` label to explain why the run creates entries before the first step. They survive compaction.
 
-Keep a runtime-sized set (one entry per plan task, per review cluster) as a single node naming what it covers, since the count isn't knowable at authoring time.
+Use one node for a set whose size depends on the run. Say what it covers, such as one entry per plan task or review cluster.
 
-Why: the diagram is the human's audit of the run's whole timeline - a collapsed range hides a step that could silently never be seeded.
+A range hides individual steps, so a reader checking the timeline can miss a task the run never created.
 
 ## Scope it to this skill's own flow
 
-Draw the edge in and the edge out; never redraw what happens inside.
+Show the incoming and outgoing edges of a call. Leave its internal steps to the called workflow.
 
 Keep a call's inputs and returned outcomes only where they explain what the caller does.
 
-Why: those internals live in their own file and change on its schedule - a copy here rots unnoticed, and the reader can't tell stale from live.
+Only the called workflow tracks changes to its steps. A copy here can go stale without readers noticing.
 
-Collapsing also holds the diagram at a single altitude - what makes it auditable at a glance.
+Showing only the caller's steps also makes its flow easier to check.
 
 Bad: a dispatch node listing the five skills an agent preloads, or a hook node spelling out its auto-approved write paths. Good: `Dispatch tdd-green-coder (agent-pinned, background, serial)`, `Hook: check-reviewer-writes`.
 
@@ -146,32 +146,32 @@ Keep the callee's steps in its own `assets/flowchart.md`. When that file exists,
 
 ## Model and effort come from the agent file
 
-Write `agent-pinned` whenever `agents/<name>.md` pins `model:`/`effort:` - never copy the values or `maxTurns`.
+Use `agent-pinned` whenever `agents/<name>.md` pins `model:`/`effort:`. Never copy the values or `maxTurns`.
 
-Spell out an explicit tier only where the caller genuinely owns it (an unpinned agent like `general-purpose`, or a per-call override).
+Specify a tier only when the caller chooses it, as with an unpinned agent like `general-purpose` or a per-call override.
 
-Separate the parts with `·`, and always keep ∥/serial and background/foreground, the caller's own facts.
+Separate the parts with `·`. Always include ∥/serial and background/foreground because the caller decides both.
 
-Why: a copied pin rots on the agent file's schedule rather than this diagram's, and nobody reopens six flowcharts when retuning one tier.
+Changing a tier in the agent file would require finding and updating every diagram that copied it.
 
-Every hand-copied effort here had gone stale: two read "default effort" for agents now pinned `low`, two more read "inherits".
+All four copied effort values here went stale. Two read "default effort" for agents now pinned `low`. Two more read "inherits".
 
 ## Node kinds and rendering
 
 Mark node kinds with the shared classDef legend (`:::start` trigger, `:::gate` question/approval, `:::dispatch` subagent, `:::state` durable-state write, `:::skill` skill call or load, `:::hook` hook/script).
 
-Copied verbatim from any existing flowchart.md, so every skill's diagram renders identically.
+Copy the legend verbatim from an existing flowchart.md so every skill renders the same node kinds consistently.
 
-Reference the flowchart from SKILL.md with a one-liner telling the model NOT to load it.
+Link the flowchart from SKILL.md with a one-line instruction telling the model never to load it.
 
-Regenerate it whenever the skill's flow changes, and validate the render with `mmdc` (on failures, dispatch `agent(subAgent=mermaid-fixer, title=Fix skill flowchart)`); author it under the `mermaid-diagrams` skill.
+Author the diagram under the `mermaid-diagrams` skill. Regenerate it whenever the workflow changes and validate the render with `mmdc`. On failure, dispatch `agent(subAgent=mermaid-fixer, title=Fix skill flowchart)`.
 
 ## Verify both renderings before you finish
 
-Prove node coverage rather than eyeballing it: extract every declared mermaid node id, extract every id tagged in the pseudo-code, and diff the two sets.
+Extract all declared Mermaid node IDs and all IDs in pseudo-code comments. Diff the two sets to verify coverage.
 
-Anything under 100% is an unwritten step, not a formatting nit.
+Coverage below 100% means a step is missing.
 
 Use `check-doc-format.py` to check the file's prose density. Fenced blocks are skipped, so a violation in the preamble identifies prose to revise.
 
-A first pseudo-code pass roughly doubles the file, and the `off` front matter keeps the bundled-resource budgets from flagging it.
+Adding pseudo-code roughly doubles the file size. The `off` front matter exempts the file from bundled-resource budgets.

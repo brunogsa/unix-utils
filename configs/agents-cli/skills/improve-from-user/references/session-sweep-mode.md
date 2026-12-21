@@ -1,20 +1,20 @@
 # Session-sweep mode (default)
 
-Load this only when Step 1 detected session-sweep mode: the arg is empty, `this session`, `current session`, or anything semantically equivalent.
+Load this file only for session-sweep mode in step 1. This includes an empty argument, `this session`, `current session` and equivalent requests.
 
 ## Extract session feedback and confirm the survey
 
-**Read feedback from on-disk transcripts, not your in-context memory.**
+**Read feedback from the transcripts on disk.**
 
-Compaction thins your memory to a summary, so verbatim user corrections from earlier sessions are gone from context.
+Compaction replaces earlier turns in context with a summary that can omit the user's exact corrections.
 
-They survive in each session's JSONL transcript, which compaction only appends to. Run the extractor:
+The JSONL transcript retains those turns because compaction only appends to it. Run the extractor.
 
 ```bash
 python3 ~/.claude/skills/improve-from-user/scripts/extract-session-feedback.py
 ```
 
-With no flags, this sweeps the last 7 days - wide enough to catch a correction that's still relevant days later, narrow enough to stay one context on a routine run.
+The default 7-day window captures corrections that still matter days later and usually fits in one context.
 
 Pass `--since <days>` to widen or narrow the window, e.g. a deliberate quarterly sweep:
 
@@ -22,50 +22,50 @@ Pass `--since <days>` to widen or narrow the window, e.g. a deliberate quarterly
 python3 ~/.claude/skills/improve-from-user/scripts/extract-session-feedback.py --since 30
 ```
 
-- The sweep also carries ask-me answers (the glossary's "ask me") that correct a recommendation (a non-recommended pick, free text, or notes), which is how `to-spec` and `to-plan` interview corrections are learned.
+- Include answers to "ask me" questions that correct a recommendation, such as a different option, free text or notes. This captures corrections during `to-spec` and `to-plan` interviews.
 
 The running session's own transcript is always excluded, even when it otherwise qualifies.
 
-This is resolved via `$CLAUDE_CODE_SESSION_ID`, so mining a session for its own "go mine my sessions" request can't pollute the extract with meta-noise about itself.
+The extractor uses `$CLAUDE_CODE_SESSION_ID` to exclude the current session so a request like "go mine my sessions" does not count as feedback.
 
 Before it emits any session content, the extractor prints a corpus survey: qualifying file count, real user turn count, and an estimated token count.
 
 Confirm with the user that this estimate looks right before mining proceeds.
 
-A wide window burns a large run silently otherwise, and this is the one point where that's still cheap to catch.
+Checking the estimate before reading transcripts can prevent an unexpectedly large run.
 
 ## Escalate large surveys to background subagents
 
-**Escalation on a large survey**: when the survey's estimated tokens exceed ~80k, don't read every qualifying transcript inline.
+When the survey estimates more than about 80k tokens, delegate the transcript reads to background subagents.
 
-Instead, dispatch background `agent(subAgent=general-purpose, title=Extract feedback items from transcript slice, model=sonnet)`, one per file slice, each slice sized to a fixed ~40k-estimated-token budget.
+Dispatch one background `agent(subAgent=general-purpose, title=Extract feedback items from transcript slice, model=sonnet)` per file slice. Budget about 40k estimated tokens per slice.
 
-That's half the escalation threshold, so no single agent's read comes near filling its own context.
+Half the escalation threshold leaves each agent room to process its input.
 
-There is no separate cap on how many agents that produces; real parallelism is already bounded by the `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` setting.
+Use no separate limit on agent count. `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` already limits concurrency.
 
 Each agent runs the extractor over its own slice and returns its unified-format items.
 
-A slice whose agent fails is retried once.
+Retry a failed slice once.
 
-If it fails again, report it as unmined together with its file list - a missing slice must never look identical to a slice that genuinely found nothing.
+If the retry fails, report the slice as unmined and list its files. Distinguish this failure from a completed read that found no feedback.
 
-Below the ~80k threshold, nothing is dispatched - read every qualifying transcript's extractor output inline, the common case for the 7-day default.
+Below about 80k tokens, read the extractor output for every qualifying transcript inline without dispatch. This is typical for the 7-day default.
 
 ## What the extractor's output contains
 
-It emits, grouped per session in session order:
-- **Verbatim user turns + next action** - raw feedback, recovered losslessly across compaction boundaries. Mine these for corrections - your raw input is itself feedback.
+The extractor groups its output by session in session order.
+- **Verbatim user turns + next action** preserve feedback across compactions. Look for corrections in the raw input.
 
-- **Compaction boundaries** - marked inline, so you see where memory was thinned within that session.
+- **Compaction boundaries** mark where compaction summarized the session.
 
 Prefer the extractor's verbatim text over your memory wherever they disagree.
 
-Supplement it with the last turn or two still in context - the transcript can lag the live tail of the running session, which this sweep excludes.
+Include the last turn or two still in context. The sweep excludes the current session, and its transcript can lag the conversation.
 
-Clustering findings that recur across multiple sessions, and ranking them by how many sessions raised each one, happens after this read stage - in SKILL.md's steps 2-4, not here.
+After the read stage, use steps 2 through 4 of SKILL.md to cluster recurring findings and rank each by the number of sessions that raised it.
 
-That step lives there instead of here because the ranking spans all qualifying sessions rather than any single file.
+Ranking requires all qualifying sessions together.
 
 ## Moments to capture and their fields
 
@@ -80,9 +80,9 @@ Then list moments covering:
 - Any user correction of the AI's approach or assumptions
 
 Per-item field hints (the unified format is documented in SKILL.md):
-- **Source** - the extractor's session header and `[line N]`. If the moment was Claude-initiated with no user prompt, note that here.
+- **Source** includes the extractor's session header and `[line N]`. Indicate when Claude initiated the action without a user prompt.
 
-- **Verbatim** - exact user words. Do NOT paraphrase; preserve typos, casing, and emphasis. If Claude-initiated, write `(Claude-initiated - no user quote)`.
-- **Context** - what Claude was doing, what misunderstanding or gap existed, relevant file paths or commands.
-- **Outcome** - what actually changed (code edits, decisions, discoveries), not what was discussed.
-- **Lesson drawn** - one sentence, generalizable. Not "we fixed X"; rather "Y pattern leads to Z bug."
+- **Verbatim** preserves the user's exact words, typos, casing and emphasis. Never paraphrase. If Claude initiated the action, write `(Claude-initiated - no user quote)`.
+- **Context** describes what Claude was doing, the misunderstanding or gap, and relevant file paths or commands.
+- **Outcome** records actual changes, decisions and discoveries. Omit proposals that went no further than discussion.
+- **Lesson drawn** states a general principle in one sentence. Replace "we fixed X" with "Y pattern leads to Z bug."

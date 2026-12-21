@@ -18,23 +18,23 @@ description: >-
 
 ## What this solves and why the obvious paths fail
 
-The goal: a Markdown file becomes a native Google Doc that looks hand-made - real heading styles, code blocks, tables turned into bullets and sub-bullets, and every diagram as an embedded image.
+Convert Markdown into a native Google Doc with heading styles, code blocks and embedded diagrams. Convert tables to bullets and sub-bullets.
 
-Three tempting shortcuts are dead ends; don't waste time rediscovering them:
+The following import methods lose images or lack the required editing support.
 
 - **Google Docs "Paste from Markdown" / HTML import** formats text well but **silently strips images**.
-  - An uploaded HTML with an inline/base64 `<img>` comes back with an empty `<img>` tag - every diagram is lost. Verified, not assumed.
+  - In a test upload, every inline base64 `<img>` became an empty `<img>` tag. The document lost every diagram.
 
 - **The Google Drive MCP `create_file`** converts uploads to Docs, but only takes content *inline*.
-  - A real doc with ~10+ diagrams is a ~1 MB `.docx`; inlining ~1.4 M base64 chars is impractical and corrupts in transit.
+  - A `.docx` with about 10 or more diagrams can reach 1 MB. Its roughly 1.4 million base64 characters are impractical to inline and can become corrupted in transit.
 
   - The MCP also has **no Docs edit API**, so it can't write into an existing doc or position images.
 
-- **Hand-building the Doc via the Docs API** isn't available through the MCP either.
+- The MCP also lacks the Docs API calls needed to build the document by hand.
 
-**The one path that works: render Mermaid → PNG, build a `.docx` with images embedded (via pandoc), then upload the `.docx` from disk to the Drive REST API, which converts it to a native Google Doc with images intact.**
+Render Mermaid diagrams as PNGs. Use pandoc to embed them in a `.docx`, then upload the file from disk to the Drive REST API for conversion to a native Google Doc.
 
-A `.docx` carries images as real media parts, so they survive the conversion - unlike HTML.
+The images survive conversion because `.docx` stores them as separate media files.
 
 ## Dependencies (check first)
 
@@ -44,13 +44,13 @@ A `.docx` carries images as real media parts, so they survive the conversion - u
 - `pandoc` - Markdown → `.docx` with embedded media (`brew install pandoc`).
 
 - `gcloud` - authenticated, **with Drive scope**.
-  - The default login has only `cloud-platform` scopes; minting a Drive token then fails with `invalid_scope`.
+  - The default login grants only `cloud-platform` scopes. A request for a Drive token then fails with `invalid_scope`.
 
   - The user must run `gcloud auth login --enable-gdrive-access` **once** (interactive, opens a browser).
 
   - This grants full `auth/drive`, which is required to write into a doc the user didn't create (`drive.file` would not cover that).
 
-  - If a step reports a token error, this re-auth is the fix - ask the user to run it; you can't do it for them.
+  - If a step reports a token error, ask the user to authenticate again. Only the user can complete the browser login.
 
 ## Workflow
 
@@ -63,7 +63,7 @@ python3 <skill>/scripts/render_and_build.py <input.md>
 
 This renders every `​```mermaid​` block to PNG and resolves relative image refs (like `./assets/x.png`) against the markdown's own directory.
 
-It width-constrains images so wide diagrams fit the page, then runs pandoc in the bundled house style.
+It limits image width so diagrams fit the page, then runs pandoc with the bundled house style.
 
 It prints `image refs: N; embedded media in docx: M` and exits non-zero when the two differ, since a dropped image is otherwise silent.
 
@@ -77,41 +77,41 @@ The command applies the bundled reference document and two Python filters for co
   - 6pt after a paragraph or a list, and no gap inside a list.
 
 - `scripts/tablebullets.py` converts tables to bullets and rejects merged cells.
-  - Each row becomes a top-level bullet holding its first cell; each other column becomes a sub-bullet `<header>: <value>`, skipping empty cells.
+  - The first cell of each row becomes a top-level bullet. Each remaining nonempty cell becomes a sub-bullet in the form `<header>: <value>`.
 
   - A table caption becomes a paragraph before the list.
 
-  - A Google Docs table is hard to read and edit at doc width, and its rows don't scan like a list.
+  - Lists make rows easier to scan and edit when the page is too narrow for the table.
 
 - `scripts/listend.py` tags the last paragraph of each top-level list item as "List End", including nested bullets.
-  - A gap then follows each item and none falls inside it.
+  - This adds space between items without adding gaps inside them.
 
 Table conversion runs first so the list filter can tag items created from tables.
 
-- **Override:** `--reference-doc PATH` and repeatable `--lua-filter PATH` replace the matching default rather than append to it.
+- `--reference-doc PATH` and repeatable `--lua-filter PATH` each replace the corresponding default.
   - A path that is not a file exits with `house-style file not found: ...`.
 
 - **Regenerate the reference doc:** run `pandoc -o default-ref.docx --print-default-data-file reference.docx`, then `python3 <skill>/scripts/mkref.py default-ref.docx out.docx [body]`, with the body size in half-points.
 
 ### 2. Use the requested delivery method or ask when it remains open
 
-Filling an **existing** doc in place needs the Drive re-auth above; a zero-setup fallback exists. If the caller has not chosen a method, surface both:
+If the caller hasn't chosen a delivery method, offer these options. Direct uploads require Drive access. Manual import needs no setup.
 
-- **Fill an existing doc in place** - same URL, sharing, and revision history are kept; the doc's content is replaced.
+- **Fill an existing doc in place.** Keep its URL, sharing and revision history while replacing its contents.
   - Best when the user gave you a specific doc link. Needs the `--enable-gdrive-access` re-auth.
 
-  - **`files.update` replaces all content**, so check the target isn't holding work the user wants to keep (read it first; a placeholder with a "TODO: paste content" note is the green light).
+  - **`files.update` replaces all content.** Read the target first to check for work the user wants to keep. A placeholder with a "TODO: paste content" note permits replacement.
 
-  - Preserve any small header the user had (e.g. a link to the canonical source) by injecting it near the top of the markdown before building.
+  - Preserve any short header, such as a link to the canonical source, by adding it near the top of the Markdown before building.
 
-- **Create a new Doc** - same re-auth, but leaves any existing doc untouched.
+- **Create a new Doc.** This requires the same Drive authorization and leaves existing docs untouched.
 
-- **Manual import (zero setup)** - hand the user the `.docx`; they upload it to Drive and "Open with Google Docs", which auto-converts with images intact.
+- **Manual import (zero setup).** Give the user the `.docx` to upload to Drive. They select "Open with Google Docs" to convert the file with images intact.
   - Produces a new doc, no auth. Offer this when re-auth is unwelcome.
 
 ### 3. Verify conversion fidelity once (cheap insurance)
 
-Before a big in-place overwrite, push the `.docx` through to a **throwaway** doc and export it back, to confirm images + heading styles survive on this account:
+Before replacing a large document, upload the `.docx` as a temporary Doc. Export it to confirm this account preserves images and heading styles.
 
 ```bash
 python3 <skill>/scripts/gdoc_upload.py test <docx>            # -> {"id": ...}
@@ -135,7 +135,7 @@ Get `<fileId>` from the Google Doc URL: `.../document/d/<fileId>/edit`.
 
 ### 5. Verify the result and clean up
 
-Export the final doc and confirm content landed - diagrams, headings, key text, and no tables:
+Export the final doc. Confirm that it contains the diagrams, headings and key text and that no tables remain.
 
 ```bash
 python3 <skill>/scripts/gdoc_upload.py export <fileId> <scratchpad>/final.html
@@ -156,15 +156,15 @@ Delete any scratch docs you created during verification so the user's Drive stay
 
   - Always use `grep -o PATTERN | wc -l` when counting things inside an exported Doc.
 
-- **Width-constrain images.**
+- **Limit image width.**
 
-  - Sequence and flow diagrams are wide; without a width attr they overflow the page.
+  - Wide sequence and flow diagrams can overflow the page without a width attribute.
 
-  - The build script applies `{width=6in}` by default; tune with `--width` if margins differ.
+  - The build script applies `{width=6in}` by default. Adjust it with `--width` if margins differ.
 
 - **Image paths must resolve at pandoc time.**
 
-  - The build script rewrites relative refs to absolute paths so the working directory doesn't matter; keep that behavior if you edit it.
+  - Keep the build script's conversion of relative references to absolute paths. It lets pandoc find images regardless of the working directory.
 
 - **`<placeholder>` text outside code vanished from the Doc.**
 
@@ -172,7 +172,7 @@ Delete any scratch docs you created during verification so the user's Drive stay
 
   - The build script reads markdown with `-raw_html`, so such text stays literal.
 
-- **A lone image dragged whole diagrams to the next page.**
+- **A standalone image caused whole diagrams to move to the next page.**
 
   - pandoc's `implicit_figures` adds a keep-with-next figure paragraph plus an "ImageCaption" line.
 
@@ -180,14 +180,14 @@ Delete any scratch docs you created during verification so the user's Drive stay
 
 - **Code blocks render as a monospace style, including ```jsonc and unknown languages.**
 
-  - Expected, not a bug.
+  - This is the expected formatting.
 
 - **Scope matters for in-place edits.**
 
   - Updating a doc the user didn't create needs full `auth/drive`, not `drive.file`.
 
-  - `--enable-gdrive-access` grants the former.
+  - `--enable-gdrive-access` grants `auth/drive`.
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.
+[`assets/flowchart.md`](assets/flowchart.md) is for human readers. Don't load it. The steps above take precedence. Regenerate the diagram whenever the flow changes.

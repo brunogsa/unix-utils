@@ -13,21 +13,21 @@ Return the brief path and remaining open questions to the caller after the explo
 
 ## Build the design tree
 
-Turn the seed into a design tree: each open decision is a node, and a node's children are the decisions that only make sense once it is settled.
+Build a design tree from the seed. Each node represents an open decision. Its children depend on that decision.
 
-Read the codebase, config, and git history the seed touches before drafting it. Anything those answer is settled already and never becomes a node for the user.
+Before drafting the tree, check the relevant code, configuration and git history. Omit questions those sources answer.
 
 ## Run rounds on the frontier
 
-The frontier is every open decision whose prerequisites are all settled. Decisions blocked behind an open choice upstream stay off it.
+The frontier contains only open decisions whose prerequisites are all settled.
 
 Each round covers only the frontier. When a round settles a node, its children join the frontier for the next round.
 
-Why: a question asked before its prerequisite is settled gets answered against an assumption, and reopens once the prerequisite moves.
+Asking too early forces the user to assume an answer to a prerequisite. If that answer changes, the user has to decide again.
 
 ## Group independent numbered questions
 
-Before opening the question picker, explain the current implementation's observable behavior, its gap and why the gap matters in plain language in chat. Define unfamiliar technical terms before asking the decision.
+Before opening the question picker, explain in plain language in chat what the implementation does, what's missing and why it matters. Define unfamiliar terms before asking.
 
 Cite the relevant primary sources when professional practice informs the decision.
 
@@ -35,7 +35,9 @@ Number each question. Group open decisions whose prerequisites are settled up to
 
 Put the recommended option first and explain why its trade-offs fit the objective. Follow AGENTS.md's question-tool rules and keep free-text answers available for options the user wishes to challenge or add.
 
-When expanded Codex terminal questions capture scrolling and these shortcuts are displayed, tell the user once with the first question: `Shift+Right for chat scrollback, Shift+Left to return`. Leave the picker collapsed if the user closes it to read.
+When expanded Codex terminal questions capture scrolling and show these shortcuts, tell the user once with the first question. Use `Shift+Right for chat scrollback, Shift+Left to return`.
+
+Leave the picker collapsed if the user closes it to read.
 
 Fall back to free-text chat only when a question cannot be shaped into options.
 
@@ -45,24 +47,28 @@ Recompute the frontier after each batch so dependent questions use the answers j
 
 Split facts from decisions before asking. A fact is anything the codebase, config, git history, or a web search can answer.
 
-Dispatch a subagent for it, in the background, rather than asking the user or reading it all into this session.
+Dispatch a background subagent to check the facts. Keep the lookup out of the interview and the main session.
 
 Questions to the user are reserved for preferences, priorities, and context only they hold.
 
-Why: the human is the bottleneck, and a look-up-able fact spends a round on work an agent does for free.
+Asking the user to look up a fact costs an interview round an agent could save.
 
 ## Record as you go
 
-Write each settled answer to `notes.md` as its round closes: decisions under `## Decisions` with their why, losing alternatives under `## Rejected` with why they lost.
+At the end of each round, write settled answers and their reasons under `## Decisions` in `notes.md`. Record alternatives and why the user rejected them under `## Rejected`.
 
 ## Close the interview
 
 End the rounds once the frontier is empty and every remaining question has been explicitly parked.
 
-A node the user cannot settle after one re-ask is parked, not re-asked: record it under `## Open questions` in `notes.md`, drop it and its children from the frontier, and carry it into the brief.
+If the user cannot settle a question after one follow-up, park it under `## Open questions` in `notes.md`.
 
-A question carried out of the interview lands downstream as an open question and costs the user a whole extra round.
+Remove it and its children from the frontier and carry the question into the brief.
+
+Each question left open costs the user another round later.
 
 Then compose the caller's brief once, at the path the caller named. Composing it earlier hands off unfinished results.
 
-The brief carries the verbatim seed, every finding with its `file:line` evidence, and every decision with the alternatives it discarded. Elaborate it past what `notes.md` allows, since its reader has zero context.
+Include the verbatim seed, every finding with its `file:line` evidence and every decision with its rejected alternatives.
+
+Expand on `notes.md` so readers can understand the brief without prior context.

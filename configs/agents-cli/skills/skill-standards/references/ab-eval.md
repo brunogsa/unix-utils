@@ -1,32 +1,34 @@
 # A/B eval of a skill or agent variant
 
-Read this before designing or running an eval that compares two variants of a skill or agent workflow. Example: a 2/3 vote against a union of samples. Whether a skill triggers is a different question, covered by `eval-workflow.md`.
+Read this before designing or running a comparison of two skill or agent workflows, such as a 2/3 vote against a union of samples.
+
+For tests of whether a skill triggers, see `eval-workflow.md`.
 
 ## The experiment report
 
 - [Instruction] Use the [design-docs](../../design-docs/SKILL.md) experiment report rules when recording an eval.
-  - [Why] Fixed sections make records comparable, and a free outline tends to drop the decision rule or the limitations.
+  - [Why] Fixed sections make results comparable and prevent omissions of the decision rule or limitations.
 
-- [Instruction] Save the report in the `assets/` of the skill the eval studied, or for an agent, of the skill that dispatches it.
-  - [Why] Whoever changes that skill next finds the evidence beside it, instead of repeating an eval nobody can locate.
+- [Instruction] Save the report in the evaluated skill's `assets/` directory. For an agent, use the `assets/` directory of the skill that dispatches it.
+  - [Why] The next editor can find the evidence beside the skill and avoid repeating the eval.
 
   - [Example] The vote-vs-union eval of `consistency-shard-orchestrator` sits in the `harness-consistency-check` skill's assets.
 
 - [Instruction] Commit the eval's per-run data with the report, inline in its appendix or in a linked file beside it.
-  - [Why] Data in /tmp or a transcript is deleted with them, leaving numbers no reader can recheck.
+  - [Why] Deleting a transcript or clearing `/tmp` can erase the only data readers could use to verify the numbers.
 
   - [Example] That eval's data file, beside its report, holds the planted-defect table and every run's tallies.
 
 ## Before the runs
 
-- [Instruction] Run every arm on a pinned corpus: a git worktree at a fixed commit.
+- [Instruction] Run every arm on the same pinned corpus in a Git worktree at a fixed commit.
   - [Why] Parallel sessions edit the live tree, so arms run minutes apart would otherwise read different files.
 
 - [Instruction] Launch every headless arm with `claude -p --settings ~/unix-utils/configs/agents-cli/sandbox/headless-strict.settings.json`, which turns on the strict OS sandbox.
-  - [Why] A worktree pins files but not the filesystem: on 2026-12-19 an eval's `$(rm -rf ~)` deleted most of the home folder.
+  - [Why] A worktree cannot isolate the filesystem. On 2026-12-19 an eval's `$(rm -rf ~)` deleted most of the home folder.
 
-- [Instruction] Write the hypothesis and the decision rule, threshold and inconclusive outcome included, into the experiment plan before the first run.
-  - [Why] A rule picked after seeing the numbers bends to fit whichever arm you already prefer.
+- [Instruction] Before the first run, record the hypothesis and decision rule in the experiment plan. Include the threshold and what counts as inconclusive.
+  - [Why] Selecting a rule after seeing the results can favor the arm you already prefer.
 
 - [Instruction] Seed known defects with an answer key when natural defects are too rare to measure recall.
   - [Why] With few natural defects, one hit or miss swings recall more than the variants differ.
@@ -46,14 +48,14 @@ Read this before designing or running an eval that compares two variants of a sk
 - [Instruction] Verify each finding's quote against the file before counting it.
   - [Why] A fabricated quote would otherwise score as a true finding.
 
-- [Instruction] Check that each sample actually read its inputs, for example with a read receipt a script verifies.
+- [Instruction] Verify that each sample read its inputs, for example with a read receipt checked by a script.
   - [Why] A sample that skimmed looks identical to one that found nothing.
 
-- [Instruction] Never decide on one run per arm; run enough that one sample's noise cannot flip the verdict.
+- [Instruction] Never decide on one run per arm. Run enough samples that noise in one cannot reverse the verdict.
   - [Why] Sample-to-sample variance in a single arm can exceed the gap between arms.
 
-- [Instruction] Call a gap between arms noise, and never decide on it, when it is no larger than the gap between two runs of the same arm.
-  - [Why] Two runs of one arm differ only by sampling luck, so a gap that size says nothing about the variants.
+- [Instruction] Treat a gap between arms as noise if it is no larger than the gap between two runs of the same arm. Never decide on that gap.
+  - [Why] Sampling alone can explain a difference of that size.
 
   - [Example] At 24 chances each chance moves recall about 4 points, so the vote-vs-union eval called a 3-chance drop noise.
 

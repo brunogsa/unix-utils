@@ -24,7 +24,8 @@ R: [outcome]
 ```
 
 **Format 3 - Freeform natural language:**
-User describes what happened conversationally.
+
+The user describes what happened in their own words.
 
 **Format 4 - Calendar review, crossed with work sources:**
 ```
@@ -32,20 +33,20 @@ brag from calendar 2026-03-15 to 2026-03-21
 brag from calendar
 brag from calendar, github acme-org/acme-repo, linear <view URL>, drive <folder URL>
 ```
-If no date range provided, default to current week Monday-Friday.
+If the user omits the date range, use Monday through Friday of the current week.
 
-A repo, org, Linear view, or Drive folder named in the invocation narrows that source; without one, each source covers everything the user touched.
+A repo, organization, Linear view or Drive folder in the request limits that source. Otherwise, cover everything the user touched in each source.
 
 ## brag.md Format Rules
 
-- Title: action-oriented verb phrase. "Migrated X to Y" not "X migration project"
+- Start the title with an action verb. Prefer "Migrated X to Y" over "X migration project".
 - Tags: lowercase, kebab-case. Reuse existing tags from `~/brag/brag.md` before creating new ones. Common: #architecture, #leadership, #delivery, #incident, #mentoring, #process, #cost-savings, #cross-team, #debugging
 
 - Date: when it happened, not when logged. Use the available evidence and ask for the date if only the user can establish it.
 - Each STAR letter: single line (up to 3). No nested bullets. No paragraphs.
-- Language: English. Concrete, not corporate. Don't inflate. No weasel words.
-- Separator `---` between entries in the same month
-- Most recent entries on the top (DESC) within each month section
+- Write in plain English. Describe specific results without exaggeration or unsupported claims.
+- Separate entries in the same month with `---`.
+- Sort entries within each month by date, newest first.
 
 ### Entry format
 
@@ -70,10 +71,10 @@ A repo, org, Linear view, or Drive folder named in the invocation narrows that s
 [entries, newest first]
 ```
 
-Year and month sections are created as needed.
+Create year and month sections as needed.
 
 - Insert entries under the correct year/month. Create the section if it doesn't exist.
-- **Newest entries (by date) go at the top** of each month section - sort descending.
+- Sort each month by date, **newest entries first**.
 
 ## Workflow - Single Entry (Formats 1-3)
 
@@ -89,50 +90,52 @@ Year and month sections are created as needed.
 
 ## Workflow - Calendar Review (Format 4)
 
-Weekly ritual, typically Friday. Turns a calendar export into BRAG entries.
+Use the calendar export for the weekly BRAG review, typically on Friday.
 
-The control flow is in [`assets/flowchart.md`](assets/flowchart.md), a diagram for humans: do not load it.
+[`assets/flowchart.md`](assets/flowchart.md) shows the workflow for human readers. Do not load it.
 
 ### Step 1 - Parse & deduplicate
 
-Two paths - try MCP first, fall back to ICS.
+Try MCP first. Fall back to ICS if MCP fails or is unavailable.
 
 **Path A - Google Calendar MCP (preferred):**
 - Call `mcp__claude_ai_Google_Calendar__list_events` with `startTime` = start date, `endTime` = end date + 1 day (exclusive), `orderBy: startTime`, `pageSize: 250`
 - Save the result to `<scratchpad>/brag-gcal.json`
-- Run (both dates exclusive-end - add 1 day to the user's inclusive end date):
+- Run the parser with an exclusive end date. Add one day to the user's inclusive end date.
   ```bash
   python3 ~/.claude/skills/brag/scripts/parse_gcal_mcp.py <scratchpad>/brag-gcal.json <start_date> <end_date+1>
   ```
 
 **Path B - ICS fallback (if MCP fails or is unavailable):**
 - Unzip `~/brag/calendar.ical.zip` to `<scratchpad>/brag-cal/` and find the `.ics` inside
-- Run (both dates exclusive-end - add 1 day to the user's inclusive end date):
+- Run the parser with an exclusive end date. Add one day to the user's inclusive end date.
   ```bash
   python3 ~/.claude/skills/brag/scripts/parse_ics.py <ics_path> <start_date> <end_date+1>
   ```
   If the zip is absent, inform the user and stop.
 
 Both scripts output a JSON array of `{start, day, summary, duration_min}` sorted by start time. They apply the same filters:
-- **Accepted-only:** skips events the user declined, tentative, or didn't respond to
-- **All-day filter:** skips date-only events (calendar markers, not meetings)
-- **Overlap resolution:** resolves overlapping non-OO events; most recently created wins, falls back to later-starting. Overlap duration decremented from the losing event; events reduced to zero are dropped.
+- **Accepted-only.** Skip declined, tentative and unanswered events.
+- **All-day filter.** Skip date-only events because they mark calendar dates.
+- **Overlap resolution.** For non-OO overlaps, favor the newest event by creation time, then later start. Subtract the overlap from the other event and drop it at zero duration.
 
-- **`[OO]` / `[FT]` prefixes:** carried from the event title as-is (user adds these manually)
+- **`[OO]` / `[FT]` prefixes.** Preserve the prefixes the user added to event titles.
 
 Display the total event count and date range.
 
-**Stale calendar entries:** some events may appear as accepted but were declined verbally or never attended.
+**Stale calendar entries.** The calendar may show an event as accepted even if the user declined verbally or missed it.
 
-When the user flags them during review, drop them and restore the decremented time to overlapping events if applicable.
+When the user flags a stale event, drop it. Restore any time deducted from overlapping events.
 
 ### Step 1.2 - Gather work-source signals
 
-Right after Step 1, dispatch four background subagents in one message - **Slack**, **issue tracker** (Linear, or Jira when Linear is absent), **GitHub**, **Google Drive** (Docs, Sheets, Slides) - before showing the Step 1.5 table.
+Immediately after Step 1, dispatch four background subagents in one message before showing the Step 1.5 table.
 
-- Why: the sources take minutes to page through, and the user's per-day validation costs no wall-clock while they run.
+Assign one each to **Slack**, the **issue tracker** (Linear, or Jira if Linear is absent), **GitHub** and **Google Drive** (Docs, Sheets, Slides).
 
-Each dispatch prompt passes the date range (`YYYY-MM-DD`, both ends inclusive), any narrowing from the invocation, the main scratchpad path, and the instruction to follow `references/work-sources.md`.
+- Reading all pages can take minutes. The user can check each day's events while the agents work.
+
+Pass each agent the inclusive date range (`YYYY-MM-DD`), any source limits from the request and the main scratchpad path. Tell it to follow `references/work-sources.md`.
 
 Each subagent checks its own tools, then writes `<scratchpad>/brag-sources/<source>.md` with dated leads and links, or returns why its source was unavailable.
 
@@ -153,10 +156,10 @@ Wait for the user to confirm the data looks correct. If they flag issues (e.g., 
 
 Exclude `[OO]` events from clustering (personal/out-of-office).
 
-- Include `[FT]` events - cluster them by content alongside regular events (e.g., `[FT] Learn, PoCs` goes into the PoCs/learning cluster).
+- Group `[FT]` events with regular events by content. For example, put `[FT] Learn, PoCs` in the PoCs/learning cluster.
 - Drop `[FT]` events that overlap with non-FT events (the FT block was a placeholder).
 
-Group events into natural categories based on title patterns. Start from these base clusters, but adapt as needed - rename, merge, or add new ones when the data calls for it:
+Group events by title patterns. Start with the following clusters and rename, merge or add clusters as the data warrants.
 - Glue work (Slack, alignment, self-org, notes)
 - Squad ceremonies (dailies, retros, refinements, handovers)
 - Cross-team meetings (weeklies, status, strategy)
@@ -164,7 +167,7 @@ Group events into natural categories based on title patterns. Start from these b
 - PoCs / learning
 - Reviews (RFC, ADR, design)
 
-Present a short summary first - a numbered bullet list of cluster names with event counts, total time (hours), and percentage of total week time.
+First show a numbered list of cluster names with event counts, hours and percentage of the week's total time.
 
 - Include a **Total** row at the bottom.
 - Do NOT show the full event tables yet.
@@ -178,7 +181,7 @@ When showing a cluster's event table, include the cluster's total time and its p
 Attach the Step 1.2 leads to the clusters whose topic they match (a PR to its coding block, a Slack thread to its meeting).
 
 - Put leads that match no calendar block in an extra **Off-calendar work** cluster, listed last with no hours.
-  - Why: PRs, reviews, and incident threads often happen in Slack-time gaps the calendar never shows.
+  - PRs, reviews and Slack incident threads often happen outside scheduled events.
 
 - Add each cluster's lead count to its summary line, e.g. "Coding (...) - 6h, 15% - 4 PRs, 2 issues".
 
@@ -187,18 +190,20 @@ Attach the Step 1.2 leads to the clusters whose topic they match (a PR to its co
 Walk through one cluster at a time:
 1. Show the full event table for the current cluster (with #, day/time, title, duration)
 2. Under it, list the cluster's source leads, each with its link and the user's role in it.
-3. Phrase as candidate-entry questions the leads where the user is author or assignee, or took part in a decision, incident, or design thread.
+3. Ask about possible entries when the user authored the work, received the assignment or participated in a decision, incident or design thread.
 4. Ask: "Anything worth logging from these?"
 5. Wait for user input before moving to the next cluster
 
-A candidate question names what the artifact shows and asks only what it cannot show. Example: "PR #2183 by Rodrigo, titled 'corrige substituição de kit por SKU filho', approved by you on 07-02. Log it? What was your part beyond the review?"
+Describe what the artifact shows. Ask only for details it cannot establish.
 
-Lead rules, because a lead is a summary and summaries drift:
+"PR #2183 by Rodrigo, titled 'corrige substituição de kit por SKU filho', approved by you on 07-02. Log it? What was your part beyond the review?"
 
-- Open the artifact (PR, issue, thread) before citing it in an entry; never quote a lead's wording.
+Check each lead against the source because summaries can misstate the details.
+
+- Open the PR, issue or thread before citing it. Never quote a lead's wording.
 - Re-read every number at its source, or drop it.
-- An unmerged PR is "opened", never "shipped"; a PR someone else authored gets their name in the entry.
-- Praise goes in only as a quote from the artifact, and only when it names the user, not a whole team.
+- Describe an unmerged PR as "opened", never "shipped". Name the author if someone else wrote it.
+- Quote praise only when the original artifact names the user individually. Omit team-wide praise.
 - A calendar title with no lead and no user answer counts toward hours only, never an entry.
 
 User may respond:
@@ -208,39 +213,39 @@ User may respond:
 - "move X to a different group" or "split this" - adjust grouping
 - "next" or "proceed" - done with this cluster, move on
 
-Do NOT assume what happened in meetings. Ask without assuming.
+Ask what happened in meetings without assuming the answer.
 Do NOT show the next cluster until the user says to proceed.
 
 ### Step 4 - Write
 
 After all clusters are processed, read `~/brag/brag.md` and write all entries directly under the correct year/month sections.
 
-The user reviews each entry in the Edit tool approval - no separate confirmation step needed.
+The user reviews each entry in the Edit tool approval. Skip separate confirmation.
 
 ### Step 5 - Coaching debrief
 
-After writing entries, adopt the perspective of a senior staff+ engineer coaching the user, with the AI age in mind. Provide:
-- **Practical feedback** on the week: what to do differently and why. Be specific - name the cluster, the pattern, or the decision. No generic advice.
+After writing the entries, coach the user as a senior staff+ engineer would. Consider how AI affects the work.
+- Explain what to change next week and why. Name the cluster, pattern or decision behind each suggestion.
 
-- **Reasoning** behind each suggestion - tie it to career growth, leverage, or effectiveness.
-- Keep it short (3-5 points max). Prioritize high-impact observations over nitpicks.
+- Explain how each suggestion affects career growth, the reach of the user's work or effectiveness.
+- Limit feedback to 3-5 points. Prioritize changes with the greatest effect.
 
 ### Step 6 - Update retro.md
 
 After the coaching debrief, read `~/brag/retro.md` and add a new weekly entry under the correct year section.
 
-**Newest entries (by date) go at the top** - sort descending, same as `brag.md`. Each entry should include:
+Sort weekly entries by date, **newest first**, as in `brag.md`. Include the following in each entry.
 - **Summary line:** total hours, top 3 clusters by time, coding hours, and the GitHub counts line from `brag-sources/github.md` when Step 1.2 gathered it
-- **Observations:** patterns, trends vs previous weeks, highest-leverage moments
+- **Observations:** patterns, changes since previous weeks and moments that had the greatest effect
 - **vs. last week's next steps:** check each item from the previous entry (done / partial / not done)
 - **Next steps:** 3-5 actionable items for the following week
 
-Reference the targets table at the top of `retro.md` when comparing actuals. The retro entry should track patterns across weeks, not just snapshot the current one.
+Compare actual results with the targets table at the top of `retro.md`. Track patterns across weeks.
 
 ## Anti-patterns
 
 - Don't inflate. A config fix is a config fix, not "ensured system reliability."
-- Don't add entries the user didn't describe or confirm. One input = one entry; a source lead is a question, not an entry.
+- Write one entry per input only when the user describes or confirms it. Use source leads to ask questions.
 - Don't write to Slack, Linear, Jira, GitHub or Google Drive. Every source is read-only.
 - Don't reformat existing entries unless asked.
 - Don't suggest "you could also add..."

@@ -7,7 +7,7 @@ description: "Check document or comment formatting for specified files and retur
 
 Supply the rule and one or more files. Pass the caller's comparison scope and rule options through unchanged. For multiple rules, report each result.
 
-Run the public harness command from the caller's working directory:
+Run the public command from the caller's working directory.
 
 ```sh
 ~/unix-utils/configs/agents-cli/scripts/check-doc-format.py <rule> [options] <files...>
@@ -22,7 +22,7 @@ Run the public harness command from the caller's working directory:
 | `comments` | Comment formatting violations for the file's language |
 | `rule-citations` | Rule references that need their cited sources checked |
 
-Return the underlying diagnostics and exit status. Distinguish a failed check from a clean result. Supply any requested repair to the caller as a separate action.
+Return the diagnostics and exit status. Distinguish a failed check from a clean result. Provide any requested fix separately.
 
 ## Human-facing Markdown and JSON
 

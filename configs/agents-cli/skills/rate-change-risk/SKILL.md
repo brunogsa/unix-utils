@@ -55,9 +55,7 @@ Concern text is optional text the developer passes when running a review, such a
 
 ## When to rate and re-rate
 
-The caller names the risk-tier file. An explicit new run computes the
-[evidence basis](references/rating-rubric.md#evidence-basis) before checking
-the rating. A caller and its consumers share that rating for the run.
+The caller names the risk-tier file. Each explicit new run computes the [evidence basis](references/rating-rubric.md#evidence-basis) before checking the rating. The caller and its consumers share that rating throughout the run.
 
 - [Instruction] Write the rating using `risk-tier-file.py write` with the full SHA, optional concern, evidence basis and reasons.
   - [Why] The gate and renderer must use the same pre-review judgment.

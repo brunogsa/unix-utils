@@ -10,7 +10,8 @@ Catch the user up on what changed in this chat since the last message they wrote
 
 Notifications and subagent results are not their messages. Assume the user remembers their last message and nothing after it.
 
-Follow [bro](../bro/SKILL.md) for tone only. Use short, plain sentences without jargon. Cover the whole interval even when the last reply covered only part of it. Say what changed for the user, not how you did it. Say "the tests pass", not "CI is green".
+Follow [bro](../bro/SKILL.md) for tone only. Use short, plain sentences without jargon. Cover the whole interval even if the last reply covered only part of it.
+Explain what changed for the user. Skip implementation details. Say "the tests pass", not "CI is green".
 
 Leave out hashes, file paths, commands, build numbers, and test counts unless the user needs one to act. Call each PR, branch, or agent by a name the user would know, not by a label you invented. If a fact needs context to make sense, give the context or leave the fact out.
 
@@ -56,6 +57,7 @@ For a call between options, give every option the work weighed, each with what i
 
 Show a screenshot or video when it helps explain a visible change. Embed it when the client supports it. Otherwise link to the existing capture and describe what changed. If none exists, say "No screenshot yet" alongside the change. Never simulate a screen.
 
-Use a small Markdown table when comparing numbers is easier than reading a sentence. Use plain-text arrows for connections, such as "Approve the database change -> deploy the app". Keep chains to six steps and labels to eight words. Use only verified facts.
+Use a small Markdown table when it makes numbers easier to compare. Show connections with plain-text arrows, as in "Approve the database change -> deploy the app".
+Keep chains to six steps and labels to eight words. Use only verified facts.
 
 Keep status updates and decisions in words. Give each fact once so the user can skim the reply.

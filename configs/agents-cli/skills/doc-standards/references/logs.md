@@ -1,43 +1,45 @@
 ## Logs
 
-Logs are runtime documentation: on-call reads them to see what the system did, so they follow the same reader-first rules.
+On-call engineers read logs to find out what the system did. Apply the same documentation rules to logs.
 
 ### Log content and shape
 
-- [Instruction] Log progress in I/O loops with a counter: `[3/70] item-name`.
-  - [Why] Silent loops feel hung; the counter answers "progressing?" and "stuck where?" at once.
+- [Instruction] Show progress in I/O loops with a counter like `[3/70] item-name`.
+  - [Why] The counter answers "progressing?" and "stuck where?" when a loop appears to hang.
 
-- [Instruction] Logs must be structured and queryable - level, timestamp, a correlation/trace id, message, and context - never bare string concatenation.
-  - [Why] Structured logs are queryable; free-text needs grep + human pattern matching.
+- [Instruction] Emit structured, queryable logs with a level, timestamp, correlation or trace ID, message and context. Avoid bare string concatenation.
+  - [Why] Searching free text requires grep and manual pattern matching.
 
 - [Instruction] On failure, log the full input that caused the error.
-  - [Why] A failure log without input is a hunt; with input, it's a reproduction case.
+  - [Why] The input lets engineers reproduce the error without searching for the original request.
 
-- [Instruction] When a log field has no value, log it as `null` - never leave the key out.
-  - [Why] `null` tells on-call the field was checked and empty; a missing key might mean an old deploy or code that never ran.
+- [Instruction] Keep every log key and use `null` for an empty field.
+  - [Why] `null` confirms an empty field. A missing key may mean an old deployment or code that never ran.
   - [Example] Bad: `...(category && { category })`. Good: `category: category ?? null`. In JS, `category: undefined` also drops the key.
 
-- [Instruction] Name a log key the way the codebase already logs that value - grep for it before adding a new key.
+- [Instruction] Search the codebase with grep and reuse the existing log key for the value when one exists.
   - [Why] Two keys for one value split every log search in two.
   - [Example] Bad: `extendContext({ cnpj: CNPJ })`. Good: `extendContext({ schoolDocNumber: CNPJ })`, the name the rest of the code already logs.
 
-- [Instruction] When a log payload may carry sensitive data (CPF, CNPJ, email, address, tokens, free-text), surface the candidate fields and ask before shipping - never silently include or drop them.
-  - [Why] Silent-include leaks PII; silent-drop robs the choice - both replace an explicit per-field pick with a default.
+- [Instruction] Before shipping logs that may contain sensitive data such as CPF, CNPJ, email, addresses, tokens or free text, identify each candidate field and ask whether to include it.
+  - [Why] Including fields by default risks leaking personal data. Omitting them also bypasses the per-field decision.
 
 ### Log levels and log code
 
-- [Instruction] Pick a log level by who caused the condition - the system's own degradation is `warn`, a caller's invalid input is `info`.
-  - [Why] Warn-rate is only alertable if it tracks the system's health; a warn per bad request makes it a traffic counter.
-  - [Example] `info` - designed outcomes: a 400 on an invalid body, a not-found lookup, a feature flag off, operation start/end, outbound calls.
-  - [Example] `warn` - degradation the system itself absorbed: a fallback served after the primary failed, a retry that succeeded, an unexpected-but-recoverable state normalized.
-  - [Example] `error` - a failure the system must act on: a downstream call that exhausted its retries, a payload no mapper can process.
+- [Instruction] Choose the log level by cause. Use `warn` for system degradation and `info` for invalid caller input.
+  - [Why] If each bad request generates a warning, the warning rate tracks traffic and obscures system health.
+  - [Example] Use `info` for expected outcomes like a 400 on an invalid body, a not-found lookup, a disabled feature flag, operation start and end, or outbound calls.
 
-- [Instruction] Pair each `info` log (counts/IDs/status) with a `debug` log carrying the full payload (sorted arrays).
-  - [Why] `info` stays cheap and scannable always-on; the heavy `debug` detail rides alongside for when you need it.
+  - [Example] Use `warn` when the system recovers, such as when it serves a fallback after primary failure, retries successfully or normalizes an unexpected but recoverable state.
 
-- [Instruction] Never add code whose only purpose is to emit a log - no log-only branch, variable, threaded parameter, or early return.
-  - [Why] A log-only branch buys observability an inline log already gives, and charges every future reader for the extra path.
+  - [Example] Use `error` for failures that require action, such as a downstream call that exhausted its retries or a payload no mapper can process.
+
+- [Instruction] Pair each `info` log of counts, IDs or status with a `debug` log containing the full payload with sorted arrays.
+  - [Why] Always-on `info` stays cheap to emit and easy to scan. Engineers can enable `debug` for details.
+
+- [Instruction] Never add branches, variables, parameters passed through calls or early returns solely for logging.
+  - [Why] An inline log gives the same information without adding another execution path for readers to trace.
   - [Example] Bad: `if (professorLines.length > 0) { logger.debug({ message: '…' }) }`. Good: log unconditionally and carry `professorLinesCount: professorLines.length` in the payload.
 
-- [Instruction] Logs must never crash the flow - every reducer/accessor/template expression must tolerate undefined or empty inputs.
-  - [Why] Telemetry that crashes the flow removes the very thing meant to help you debug.
+- [Instruction] Make every reducer, accessor and template expression in logs tolerate undefined or empty inputs so logging never interrupts the operation.
+  - [Why] If logging crashes, engineers lose the evidence they need to diagnose the original failure.

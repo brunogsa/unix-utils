@@ -32,10 +32,11 @@ Run `python3 scripts/parse_markers.py` with JSON on stdin. File inputs use
 `# AI? why`, `// AI! revise`, or an already stripped annotation). Verdict
 inputs use `source: "verdict"` and the verdict as `text`. Parse numbered
 finding heading tags and standalone body marks. Exclude quoted history,
-code and the triage provenance section from candidate marks. An exact single
-provenance entry for the same numbered heading and tag identifies AI triage.
-Line numbers refer to the supplied text. For pending comments pass an object
-containing `original` and `current` bodies. The returned `markers` and `errors`
-have one-based lines in the current body. Only standalone human-added lines
-outside Markdown code and quotations are eligible. A marker-looking line
-copied from the original finding remains ineligible even if it moved.
+code and the triage provenance section. A mark counts as AI triage only when
+exactly one provenance entry matches its numbered heading and tag.
+Line numbers refer to the supplied text.
+
+For pending comments, pass an object with `original` and `current` bodies.
+The returned `markers` and `errors` use one-based line numbers in the current body.
+Accept only standalone lines the human added outside Markdown code and quotations.
+Exclude lines copied from the original finding even if they moved and look like markers.

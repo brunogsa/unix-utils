@@ -8,78 +8,78 @@ user-invocable: false
 
 These rules govern every file that uses the `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` marker system. The global AGENTS.md (`~/unix-utils/configs/agents-cli/AGENTS.md`) defines the four markers.
 
-The marker files are the global AGENTS.md and the `*-standards` skills. A repo's own AGENTS.md or CLAUDE.md never uses markers, unix-utils and its companion repos included. This file itself obeys the rules.
+The global AGENTS.md, `*-standards` skills and this file use markers. A repo's own AGENTS.md or CLAUDE.md never uses them, including in unix-utils and its companion repos.
 
-Each marker sits at the margin; its [Why]/[Example] indent beneath; code fences sit at the margin (can't indent cleanly); instructions never nest under instructions.
+Place each instruction at the left margin. Indent its [Why] and [Example] markers beneath it. Keep code fences at the margin and never nest instructions.
 
 ## Splitting a fused constraint
 
-- [Instruction] Write one constraint per instruction - merge near-duplicate facets, split only the truly independent ones.
+- [Instruction] Write one constraint per instruction. Merge near duplicates and split only independent constraints.
   - [Why] A bundled directive hides a constraint from both the reader and the marker count.
 
-- [Instruction] Scope a rule to its root cause - the end state wanted, not the case that triggered it.
-  - [Why] A rule written at one instance leaves its sibling cases uncovered.
+- [Instruction] Address the root cause by stating the desired outcome across all affected cases.
+  - [Why] A rule specific to one incident misses other cases with the same cause.
 
-- [Instruction] When a marker breaks the density cap, don't fix it like prose - an over-long marker is a signal of fused constraints, so split it into separate sibling instructions.
+- [Instruction] When a marker exceeds the density cap, split its distinct constraints into separate sibling instructions.
   - [Why] Only why and example markers nest, so extra constraints need sibling instructions.
 
-- [Instruction] A too-long why is the same signal one level down - its instruction does too much, so split the instruction and each part gets its own shorter why.
-  - [Why] A why can't split (one-why rule), so the only way to shrink it is to shrink what it justifies.
+- [Instruction] When a why exceeds its limit, split the instruction and give each part a shorter why.
+  - [Why] Each instruction allows only one why, so a shorter rationale needs a narrower constraint.
 
-- [Instruction] Never re-densify a line to save instruction count - decomposing for density may raise the count, and that's the right trade; reclaim budget only by genuine merges or cuts.
+- [Instruction] Never compress distinct constraints to lower the count. Accept the increase after splitting and recover space only by merging duplicates or cutting rules.
   - [Why] Combining distinct constraints improves the count at the expense of readability.
 
-- [Instruction] Cut any instruction the harness already enforces - one restated by Claude Code's system prompt, a tool description, or a hook is not load-bearing.
+- [Instruction] Cut instructions that Claude Code's system prompt, a tool description or a hook already enforces.
   - [Why] A redundant rule spends an instruction slot and reduces adherence without changing behavior.
 
 ## Nesting and flatness
 
-- [Instruction] Keep instructions flat - never nest one instruction under another.
+- [Instruction] Never nest one instruction under another.
   - [Why] A nested rule hides inside a parent the reader skims as a single rule.
 
-- [Instruction] A real parent - one stating a constraint you could violate on its own - keeps its tag, with its sub-constraints flattened to top-level siblings.
+- [Instruction] If a parent states an independently violable constraint, keep its tag and make its child instructions top-level siblings.
   - [Why] The parent is itself a constraint, so flattening keeps each sub-constraint visible and separately counted.
 
-- [Instruction] A vacuous parent - one that only names a topic with no violable action - becomes an untagged header with its instructions nested beneath.
-  - [Why] A header groups related rules without being miscounted as a constraint, since a header isn't an instruction.
+- [Instruction] When a parent names only a topic, turn it into an untagged heading above its instructions.
+  - [Why] A heading groups related rules without adding a false constraint to the count.
 
-- [Instruction] Cluster related instructions adjacently - a flattened group should still read as one topic in sequence.
-  - [Why] Flattening trades nesting for order, so colocality is what keeps a scattered group legible.
+- [Instruction] Keep related instructions together in sequence.
+  - [Why] Once instructions are flat, their order shows which rules belong together.
 
 ## Where rationale lives
 
-- [Instruction] Put every rationale in its own why marker; never inline it after `--` (reads after "because" → why marker; restates the action → instruction body).
+- [Instruction] Use a why marker for text that reads after "because". Never append it after `--`. Keep restatements of the action in the instruction.
   - [Why] Inline rationale is untagged, so the count silently misses it.
 
-- [Instruction] Treat untagged prose under a marker as a smell - it usually hides a buried instruction or second why; promote to an instruction/why pair or fold into the why.
+- [Instruction] Check untagged prose under a marker. Give each hidden instruction its own instruction/why pair and fold any extra rationale into the existing why.
   - [Why] An unmarked directive escapes the count. An unmarked second rationale hides a stacked why.
 
-- [Instruction] Give every instruction exactly one why - weave multiple reasons into that single bullet rather than stacking a second.
+- [Instruction] Give every instruction exactly one why. Combine multiple reasons in that bullet.
   - [Why] One rationale per instruction keeps its reasons together and countable.
 
-- [Instruction] Make every why a real decision-shaping stake - if you can't name one, dig for it or ask, never ship filler.
+- [Instruction] Explain what changes the reader's decision in each why. If you cannot identify the stakes, investigate or ask.
   - [Why] Readers need the stakes to apply a rule. An unstated stake can signal an unnecessary rule.
 
 - [Instruction] Name the cost the rule avoids, not the mechanism behind it.
-  - [Why] Restating the mechanism reads as justified while giving no basis for the next case.
+  - [Why] Repeating how a rule works leaves readers unable to judge when to apply it.
 
 ## Placing whys, examples, and code fences
 
-- [Instruction] Nest each why and example one level under its instruction, why first, then any examples (one why; examples may repeat).
+- [Instruction] Indent the single why and any examples one level under their instruction, with the why first.
   - [Why] Nesting binds each entry to the instruction it explains.
 
-- [Instruction] Put a code-fence example at the left margin, not indented under its instruction.
+- [Instruction] Start each code-fence example at the left margin.
   - [Why] A left-aligned fence stays readable and parseable. Order binds it to the preceding instruction.
 
-- [Instruction] Make each example a concrete shape, pairing a bad case with its good counterpart.
-  - [Why] An abstract restatement fits no situation; a bad case alone leaves the fix to guesswork.
+- [Instruction] Pair a concrete bad example with its corrected version.
+  - [Why] A restatement shows no real case. A bad example alone leaves the reader guessing at the fix.
 
 ## Headings and the groups they cover
 
-- [Instruction] In the global AGENTS.md and the `*-standards` skills, a heading names its topic, never a rule - the instructions below are the rules, so the heading must not restate one.
+- [Instruction] In the global AGENTS.md and `*-standards` skills, name the topic in each heading. Reserve rules for the instructions below it.
   - [Why] A heading repeating its instruction adds reading time and can drift.
 
-- [Instruction] Never give a heading exactly one instruction - cluster related lone rules under a shared topic, or nest them under a parent heading's sub-headings.
+- [Instruction] Never give a heading exactly one instruction. Group related rules under a shared topic or under subheadings of a common parent.
   - [Why] Grouping related rules keeps the outline near 16 headings instead of 80 repeated rule titles.
 
-Keeping the count low is the point: instruction count and CRITICAL ratio both track adherence decay in modern LLMs (IFScale + emphasis-salience research).
+IFScale and emphasis-salience research link higher instruction counts and CRITICAL ratios to lower adherence in modern LLMs.

@@ -7,9 +7,9 @@ description: "Compare planned tests with the suite and write a verdict listing m
 
 Check which plan titles have matching tests and which added tests the plan missed. Write the results to a verdict.
 
-**Report only** - this skill never writes a test, never edits source, never commits.
+**Report only.** Never write tests, edit source or commit.
 
-Fixing what it finds is a separate step, run by hand or by `/quality-gate`, which writes missing tests when the caller’s fix policy permits edits and otherwise reports the misses.
+Fixes happen separately, by hand or through `/quality-gate`. The gate writes missing tests when the caller's fix policy permits edits. Otherwise it reports the missing tests.
 
 ## Usage
 
@@ -17,12 +17,12 @@ Fixing what it finds is a separate step, run by hand or by `/quality-gate`, whic
 /compare-plan-and-tests [plan-file] [task-ids] [--base-ref <ref>] [--out-dir <dir>]
 ```
 
-- `plan-file` - the plan to check. Omit it, or pass the bare word `plan`, to discover `plan_*.md` in CWD.
+- `plan-file` selects the plan. Omit it or pass the bare word `plan` to discover `plan_*.md` in CWD.
 
-- `task-ids` - comma-list of numeric task prefixes, `1,2,5`. Omit it to check **every** task in the plan.
+- `task-ids` accepts comma-separated numeric task prefixes such as `1,2,5`. Omit it to check **every** task in the plan.
 
-- `--base-ref <ref>` - the ref the branch's added tests are measured from, for the unplanned-tests finding (§5, §6). Omit it and run `~/unix-utils/configs/agents-cli/scripts/resolve-base-ref.py`, the same default `/quality-gate` uses.
-  - If that base equals HEAD, stop and ask for `--base-ref` - never report 0 unplanned tests.
+- `--base-ref <ref>` selects the comparison point for the unplanned-tests finding (§5, §6). If omitted, run `~/unix-utils/configs/agents-cli/scripts/resolve-base-ref.py`, the same default `/quality-gate` uses.
+  - If the base equals HEAD, stop and ask for `--base-ref`. Never report 0 unplanned tests in this case.
 
 - `--out-dir <dir>` selects the standalone output directory. Omit it to use CWD.
 
@@ -40,27 +40,29 @@ Direct `/compare-plan-and-tests` invocation, with phrases like "are the planned 
 
 ## Review scope
 
-Standalone searches the current working tree, including untracked tests. A prepared review searches the full tree at the supplied reviewed commit. Tests already present before the change count in either case.
+Standalone review searches the working tree, including untracked tests. Prepared review searches the entire tree at the supplied commit. Both count tests that predate the change.
 
 When `/quality-gate` calls this skill, the coordinator supplies the [prepared inputs and output path](../prepare-review-context/SKILL.md), the resolved plan and task IDs, and the whole-branch unplanned-test result or its failure.
 
-Before dispatch, run `get-unplanned-tests.py <plan> --base <BASE> --reviewed <REVIEWED> --diff <whole-branch-patch>` once and save stdout to `unplanned-tests.json` in the context directory. Preserve exit 2 and its stderr for the reviewer. Reuse `diff.patch` when its comparison starts at `<BASE>`. For an incremental run, prepare the full base-to-reviewed patch once using the same Git diff flags.
+Before dispatch, run `get-unplanned-tests.py <plan> --base <BASE> --reviewed <REVIEWED> --diff <whole-branch-patch>` once and save stdout to `unplanned-tests.json` in the context directory. Preserve exit 2 and its stderr for the reviewer.
 
-Skip this leg when no plan resolved. With prepared inputs the worker uses the supplied task scope, runs steps 5 and 6 directly, and returns the artifact for the coordinator to validate.
+Reuse `diff.patch` when its comparison starts at `<BASE>`. For an incremental run, prepare the complete base-to-reviewed patch once with the same Git diff flags.
+
+Skip this check if no plan resolves. With prepared inputs, the worker uses the supplied task scope, runs steps 5 and 6 directly and returns the artifact for coordinator validation.
 
 ## 1. Resolve the plan
 
-If the argument is a readable file path, use it as-is. If an explicit path is unreadable, stop and report that path. Glob CWD, top-level only, for an omitted argument or the bare word `plan`:
+Use an explicit readable path as supplied. If it is unreadable, stop and report the path. For an omitted argument or the bare word `plan`, search only CWD's top level.
 
 ```bash
 ls -1 plan_*.md 2>/dev/null
 ```
 
-- **Exactly one match** → use it; print the resolved path, no prompt.
+- **Exactly one match**. Use it and print its path without prompting.
 
-- **Multiple matches** → prompt with a numbered list and let the user pick one; never guess which plan was meant.
+- **Multiple matches**. Show a numbered list and ask the user to choose.
 
-- **Zero matches** → stop with a clear message. There is nothing to check against, and inventing a plan would fabricate the whole verdict.
+- **Zero matches**. Stop and report that no plan matched. A verdict requires a plan.
 
 ## 2. Resolve the task-ids
 
@@ -70,15 +72,15 @@ With no `task-ids` argument, the scope is every task heading in the plan:
 grep -nE '^### [0-9]+\.' <plan-file>
 ```
 
-With a `task-ids` argument, exact-match each id against those headings' numeric prefixes.
+Match each supplied `task-ids` value exactly against the numeric prefixes in those headings.
 
-- An id matching **zero** headings → stop and say which id missed; a typo silently checking nothing is worse than no run.
+- If an ID matches **zero** headings, stop and report the ID. A typo could otherwise skip the check.
 
-- An id matching **more than one** heading → the plan is malformed. Stop and say so; never pick one.
+- If an ID matches **more than one** heading, stop and report the malformed plan.
 
 Record each resolved task's status marker (`[Done]`, `[Blocked]`, `[Deferred]`, `[Dropped]`, or none) alongside its id.
 
-The marker never changes whether a task is checked - it is carried into the report so a reader can tell an unwritten test from a deliberately postponed one.
+Check tasks regardless of status. Include markers in the report so readers can distinguish an unwritten test from a postponed one.
 
 ## 3. Mint the verdict path
 
@@ -92,7 +94,7 @@ The invoking session often wrote the tests under check. [The dispatch rules](../
 
 Use the [shared report-only contract](../prepare-review-context/SKILL.md) for the dispatch.
 
-Push into the prompt: the resolved plan path, the resolved task-ids with their status markers, the resolved base ref, `$VERDICT_PATH`, the absolute path to §5's matching procedure, and §6's report schema.
+Include the resolved plan path, task-ids with status markers, base ref, `$VERDICT_PATH`, absolute path to §5's matching procedure and §6's report schema in the prompt.
 
 ## 5. The matching procedure
 
@@ -104,15 +106,15 @@ Use the planned-test variant from [write-review-verdict](../write-review-verdict
 
 Rules the schema depends on:
 
-- Keep a blank line between bullets and every line within the doc-standards caps: `/quality-gate` copies findings verbatim into a checked repo file.
+- Leave a blank line between bullets and keep every line within the doc-standards caps. `/quality-gate` copies findings verbatim into a checked repo file.
 
-- Severity is fixed at `[Recommended]` for every missing title, since a missing test is that kind.
-  - A test the plan declared is not optional, so there is no judgment call to make.
+- Give every missing title severity `[Recommended]`.
+  - Every planned test is required.
 
 - The unplanned-tests finding is one per run, listing every unplanned test, at fixed severity `[Nit]`.
   - Its title is exactly `Unplanned tests added by the branch`, which `get-test-sdd-dispatch-list.py` matches to keep it away from the [TDD chain](../test-driven-development/SKILL.md).
   - The gate is the `Gate: <name>` trailer value the script returns, and `gate unknown` when it has none.
-  - Zero unplanned tests → write no such finding and no learning record.
+  - If no unplanned tests exist, omit the finding and the learning record.
   - After validating the verdict, the caller or coordinator pipes one JSON record per listed unplanned test to `~/unix-utils/configs/agents-cli/scripts/append-learning-record.py` on stdin.
 
   - The record is this object:
@@ -125,9 +127,9 @@ Rules the schema depends on:
 
   - The record has no severity and no developer note.
 
-  - The batch learning run reads each unplanned test from the store record alone, never from the verdict file, and queues one learning aimed at the to-spec and to-plan phases.
+  - For each unplanned test, the batch learning run reads only the store record and queues one learning for to-spec and to-plan.
 
-  - A failed append (exit 1 or 2) is reported in the run's printed summary; the run keeps going and the verdict is still written.
+  - If an append fails with exit 1 or 2, report it in the printed summary. Continue the run and write the verdict.
 
   - `[Done]` on it means the developer reviewed the tests, not that anything was fixed.
 
@@ -143,22 +145,22 @@ Rules the schema depends on:
 
 - **Inconclusive check** → name the failed input or command and its error. Report only counts supported by the completed checks.
 
-The subagent's return message must carry only the counts, the file path, and one title line per finding - return messages are capped and truncate long lists.
+The subagent returns only counts, the file path and one title line per finding. The message limit truncates long lists.
 
 ## 7. Present the report, then stop
 
 After the agent returns:
 
-1. `Read` `$VERDICT_PATH` end-to-end - the return summary is truncated by design, so never report from it.
+1. `Read` all of `$VERDICT_PATH`. Never report from the return summary because it can be truncated.
 
 2. Print the resolved plan path, the checked task-ids, the found/missing/unplanned counts, and one line per finding.
 
 3. Tell the user the full report is at `$VERDICT_PATH`.
 
-If the file is missing or empty after the agent returns, treat the run as failed and re-dispatch once with the same context and a fresh verdict path; do not report from the truncated return alone.
+If the file is missing or empty, treat the run as failed. Re-dispatch once with the same context and a fresh verdict path. Never report from the truncated return alone.
 
-**Stop here.** Writing the missing tests is not part of this flow - that is `/quality-gate`, or a direct ask.
+**Stop here.** Only write missing tests through `/quality-gate` or on direct request.
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.
+[`assets/flowchart.md`](assets/flowchart.md) is for human readers. Don't load it. The steps above take precedence. Regenerate the diagram whenever the flow changes.

@@ -8,25 +8,19 @@
 
    Keep the review's commit as the provenance when the PR branch moves.
 
-2. Recover outstanding captures through
-   [record-learning](../../record-learning/SKILL.md).
-   Compare the saved source and target requests with the current draft.
-   Complete a record when both intended results are verified. Resume
-   the first unverified operation in the saved order if its preimage
-   still matches. Preserve changed human text and prepare a fresh
-   decision from the live draft.
+2. Recover outstanding captures through [record-learning](../../record-learning/SKILL.md). Compare the saved source and target requests with the current draft.
 
-3. Scan the review summary, inline findings and draft replies. For a
-   staged finding, pass the original and current bodies to
-   [parse-ai-markers](../../parse-ai-markers/SKILL.md). For a reply in the
-   authenticated reviewer's pending draft, verify its author, review ID,
-   comment ID and thread parent. Parse its human-authored text using an
-   empty original when it has no staged body. Read the parent and thread
-   for context. If the parent has no verified staged finding, use the
-   verified thread context for a standalone question or instruction.
-   For a marker-only comment with no staged original, verify ownership
-   and draft membership before treating its request as standalone.
-   Hold requests that depend on a finding you cannot identify.
+   Complete a record once you verify both intended results. Resume the first unverified operation in the saved order if its preimage still matches.
+
+   Preserve changed human text and prepare a fresh decision from the live draft.
+
+3. Scan the review summary, inline findings and draft replies. For a staged finding, pass the original and current bodies to [parse-ai-markers](../../parse-ai-markers/SKILL.md).
+
+   For a reply in the authenticated reviewer's pending draft, verify the author, review ID, comment ID and thread parent. If no staged body exists, parse human-authored text against an empty original.
+
+   Read the parent and thread for context. If the parent has no verified staged finding, use the verified thread context for a standalone question or instruction.
+
+   For a marker-only comment without a staged original, verify ownership and draft membership before treating its request as standalone. Hold requests that depend on a finding you cannot identify.
 
 ## Resolve and verify on GitHub
 

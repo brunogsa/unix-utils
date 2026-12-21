@@ -1,7 +1,7 @@
 
 ## Blocked, and what to run instead
 
-Each row's reason is the guard's own: it keeps lost work, a peer's staged files and protected branches safe.
+The guard prevents lost work, protects other sessions' staged files and blocks pushes to protected branches.
 
 | Blocked form | Run instead |
 | --- | --- |

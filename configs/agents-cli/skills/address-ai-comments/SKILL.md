@@ -22,6 +22,7 @@ The skill also recognizes requests like "raise/gather/check/find/see the AI? / A
 ## Select the target
 
 A GitHub pull request URL selects [pending review markers](references/pending-review.md).
+
 Finish that workflow and return. Paths select the local workflow below.
 
 ## Local marker semantics

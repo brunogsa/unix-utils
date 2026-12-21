@@ -5,7 +5,7 @@ words-budget: 2048
 
 # More examples
 
-Worked bad/good contrasts moved out of `SKILL.md`, grouped by the section whose rule each one illustrates.
+Each section pairs examples of a problem and its fix with the corresponding rule in `SKILL.md`.
 
 ## Lower reviewer load: nesting & dense lines
 
@@ -172,8 +172,8 @@ if (hasNoPriceableItem) { ... }
 
 ## Layering & responsibilities
 
-- [Example] A same-layer mix, not just I/O-vs-business-logic: `collectSuplementarRepeats` also called `UnpackPicSuplementarKitUseCase.resolve()` (translation) and computed `isBonificado`/`unitPrice` (business rules).
-  - [Example] "Collect" means gather only - translation and business rules belong in their own named steps.
+- [Example] Even within one layer, `collectSuplementarRepeats` mixed collection with translation via `UnpackPicSuplementarKitUseCase.resolve()` and business rules for `isBonificado` and `unitPrice`.
+  - [Example] "Collect" means gather only. Translation and business rules belong in separate named steps.
 
 - [Example]
 ```javascript

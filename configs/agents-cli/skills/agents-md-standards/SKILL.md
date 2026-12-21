@@ -30,10 +30,10 @@ This is the authoring rubric for [agents-md-review](../agents-md-review/SKILL.md
   - [Example] Supported platforms, the source of generated files, or a boundary a test must exercise.
 
 - [Instruction] Link to the canonical source of shared guidance using the repository's link conventions.
-  - [Why] Two authoritative copies diverge and leave the agent choosing which one governs the change.
+  - [Why] If two copies disagree, the agent has to guess which rule applies.
 
 - [Instruction] Move task-specific procedures to a skill or linked guide.
-  - [Why] An evergreen instruction file is loaded for work that never uses those procedures.
+  - [Why] Agents load repository instructions even for tasks that never use those procedures.
 
 - [Instruction] Keep temporary work details in the issue or plan.
   - [Why] Temporary state becomes stale guidance when the work ends.
@@ -50,7 +50,7 @@ This is the authoring rubric for [agents-md-review](../agents-md-review/SKILL.md
   - [Why] A short reason lets the reader extend the rule to cases its author did not list.
 
 - [Instruction] Check instruction claims against the relevant repository revision.
-  - [Why] An obsolete path or procedure can break a following agent's work even if the instruction reads clearly.
+  - [Why] An outdated path or procedure can break the next agent's work even when the instruction reads clearly.
   - [Example] Inspect manifests, scripts, CI, or contribution docs for the named path, CWD, command, or platform.
 
 - [Instruction] Verify each supported client's actual loading path when editing discovery, overrides, imports, or symlinks.

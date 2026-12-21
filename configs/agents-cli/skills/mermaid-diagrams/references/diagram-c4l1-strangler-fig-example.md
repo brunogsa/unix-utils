@@ -8,15 +8,15 @@ Use this example for a C4L1 with many third-party systems or a migration. For si
 
 [Why] Readers can identify the system and trace its arrows before reading the details of its responsibilities.
 
-[Instruction] **Subgraph per environment / tenant / lifecycle-group, not per arbitrary cluster.** Group third-party systems by the business unit or migration cohort they belong to (here: Marca A, Marca B, Marca C, Marca D, Plataforma 2.0).
+[Instruction] **Group third-party systems by environment, tenant or lifecycle.** Use one subgraph per business unit or migration cohort, such as Marca A, Marca B, Marca C, Marca D and Plataforma 2.0.
 
 [Why] Grouping systems by brand and platform shows which systems share a lifecycle and retire together.
 
-[Instruction] **Encode migration direction with color AND state the convention in a `%%` comment.** Legacy clusters red, modern target green, plus a comment naming the scheme.
+[Instruction] **Show migration direction through color and explain it in a `%%` comment.** Use red for legacy clusters and green for the modern target.
 
 [Why] A color legend tells readers which colors denote retiring systems and their replacements.
 
-[Instruction] **A bypass that skips the focal system goes in a node label, not as an arrow.** Configurador's label notes "envia Remessas B2C direto ao OMS" rather than drawing `config --> orders`.
+[Instruction] **Describe bypasses in node labels.** Configurador's label says "envia Remessas B2C direto ao OMS". Omit `config --> orders` because it bypasses the focal system.
 
 [Why] An annotation records the bypass while keeping every arrow incident on the focal system.
 
@@ -148,7 +148,7 @@ style MARCAD fill:#fee2e2,stroke:#dc2626,stroke-width:2px
 style Modern fill:#d1fae5,stroke:#059669,stroke-width:2px
 ```
 
-O Integrador encolhe à medida que a plataforma legada é desativada. Suas responsabilidades cobrem seis fluxos.
+À medida que a plataforma legada é desativada, o Integrador assume menos responsabilidades. Ele participa de seis fluxos.
 
 - Publica upserts de Acordos e Produtos dos ERPs 1.0 e do MDM para OMS, Configurador e Portal B2B.
 

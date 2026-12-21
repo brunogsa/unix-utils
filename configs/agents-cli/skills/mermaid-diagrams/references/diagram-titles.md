@@ -8,7 +8,7 @@ Pattern: `Diagram N - Stage X (Mechanism): What gets carried + How`.
 Diagram 2 - Phase 2 (Browse): cache hit on tab/filter/page change
 ```
 
-Tells the reader nothing about what flows or how.
+This label omits the data and how it flows.
 
 ## Good - mechanism + payload + flow
 
@@ -16,12 +16,12 @@ Tells the reader nothing about what flows or how.
 Diagram 2 - Phase 2 (Navigation: cache + passthrough): Cache hit (CNPJ → Agreement IDs + SKUs) on tab change, filter via BFF (passthrough)
 ```
 
-Reader sees four signals before opening the diagram:
+The title answers four questions before readers open the diagram.
 
-- **Phase** - which phase of the flow.
-- **Mechanism** - cache + passthrough.
-- **Payload** - Agreement IDs + SKUs (and the source: CNPJ).
-- **Flow direction** - through BFF as passthrough.
+- **Phase** identifies the stage of the flow.
+- **Mechanism** describes caching and passthrough.
+- **Payload** names Agreement IDs and SKUs and identifies CNPJ as the source.
+- **Flow direction** shows the BFF passing the data through.
 
 ## When to apply
 
@@ -31,4 +31,4 @@ The pattern fits any title that precedes a diagram:
 - A heading (`###`) immediately above a fenced mermaid block.
 - A figure caption when diagrams are referenced cross-section.
 
-The title is the cheapest place to add reader value - it gets read 100% of the time; the diagram body only when the title justified the click.
+Readers see the title before deciding whether to open the diagram. Give them enough information to make that decision.

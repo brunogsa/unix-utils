@@ -5,26 +5,32 @@ description: "Review changed code for behavior-preserving simplifications. Use o
 
 # Refactor Check
 
-Find behavior-preserving improvements to changed code and write a verdict. Apply selected findings through [address-verdicts](../address-verdicts/SKILL.md). The `refactor` agent applies fixes; dispatch the report-only `reviewer` for this skill.
+Find behavior-preserving improvements to changed code and write a verdict. Dispatch `reviewer` for the report. Apply selected findings through [address-verdicts](../address-verdicts/SKILL.md). The `refactor` agent applies fixes.
 
 ## Usage
 
 `/refactor-check [--base-ref <ref>] [--metrics] [<path-or-glob>]`
 
-For an explicit request to apply a refactor, use the refactor agent with the requested scope. Standalone review scope includes unpushed commits and staged, unstaged, and untracked files. An optional path or glob limits the scan. Use TDD's local cleanup for changes still in progress. Invoke this check during a task only when obvious widespread duplication or an inconsistent naming decision would otherwise spread.
+For an explicit request to apply a refactor, use the refactor agent with the requested scope.
+
+Standalone reviews cover unpushed commits and staged, unstaged, and untracked files. An optional path or glob limits the scan.
+
+Use TDD's local cleanup for changes still in progress. Run this check mid-task only to prevent obvious widespread duplication or inconsistent naming from spreading.
 
 When a review coordinator calls this skill, it supplies the [prepared inputs and output path](../prepare-review-context/SKILL.md). The dispatched reviewer runs step 2 directly. Use the supplied diff, comparison scope, rules, and available measurements. The coordinator owns retry and output validation. Report split conventions to the coordinator for Scout routing.
 
 ## 1. Prepare a standalone review
 
-Mint a scratch directory and run this command. Pass any path or glob as the optional path arguments.
+Create a scratch directory and run this command. Pass any path or glob as the optional path arguments.
 
 ```bash
 work_dir=$(mktemp -d <scratchpad>/refactor.XXXXXX)
 python3 ~/.claude/skills/refactor-check/scripts/prep-refactor-context.py [--base-ref <ref>] "$work_dir" [<path>...]
 ```
 
-The prep script resolves an explicit base first, then the current branch's upstream, then the shared default-base resolver. It compares the merge base with the working tree. On an empty scope or preparation failure, report the reason and stop.
+The prep script tries the explicit base, the current branch's upstream, then the shared default-base resolver.
+
+It compares the merge base with the working tree. On an empty scope or preparation failure, report the reason and stop.
 
 With `--metrics`, call [measure-code-changes](../measure-code-changes/SKILL.md) with the resolved base, HEAD and session ID. Use its numeric report when available and record the reason for a missing measurement.
 
@@ -34,7 +40,11 @@ Reserve a fresh CWD path named `verdict_refactor_<branch-slug>_<timestamp>.md`. 
 
 ## 2. Review and write the verdict
 
-For standalone use, dispatch one background `reviewer` with the output path, the rubric below, and the preparation artifacts. Point it to `diff`, `changed-files.txt`, `untracked-files.txt`, `commit-messages.txt`, and any available metrics or layer map. The reviewer reads the artifacts as prepared and uses targeted file reads to verify candidates.
+For standalone use, dispatch one background `reviewer` with the output path, the rubric below, and the preparation artifacts.
+
+Point it to `diff`, `changed-files.txt`, `untracked-files.txt`, `commit-messages.txt`, and any available metrics or layer map.
+
+The reviewer uses those artifacts as supplied and opens specific files to verify possible findings.
 
 Load the relevant code standards and apply the [structure rubric](references/structure-rubric.md). Keep the scan on the supplied scope. A duplication finding can name copies outside the diff if fixing only the changed copy would preserve the same maintenance problem.
 

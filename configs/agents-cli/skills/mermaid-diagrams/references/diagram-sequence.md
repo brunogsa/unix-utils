@@ -1,8 +1,8 @@
 # Sequence Diagram
 
-Shows the execution path at module/function level. Actors must be actual code components.
+Show the execution path between modules or functions. Use actual code components as actors.
 
-- Always enable `autonumber` - it makes referencing steps in discussion and review much easier.
+- Always enable `autonumber` so reviewers can refer to steps by number.
 - Each participant or actor lane counts as one node. Split at a logical phase or interaction boundary when the diagram needs more than four lanes.
 
 ~~~mermaid
@@ -20,11 +20,11 @@ sequenceDiagram
 
 ## Explicit fan-out, filter parameters, external hops
 
-[Instruction] **Parallel calls render as separate arrows, not lumped.** N parallel calls = N arrows; `Note: in parallel` if useful.
+[Instruction] **Draw one arrow per parallel call.** Use N arrows for N calls. Add `Note: in parallel` when useful.
 
-[Instruction] **Filter parameters on the arrow label.** Write `summary(entity=X, resolved=false)`, not `summary call`.
+[Instruction] **Name filter parameters on the arrow.** Replace `summary call` with `summary(entity=X, resolved=false)`.
 
-[Instruction] **External-system hops are explicit.** Draw `BFF -> External` per call (or per batch with a note); don't hide the trust boundary.
+[Instruction] **Show calls to external systems.** Draw `BFF -> External` per call or per batch with a note so readers can identify the trust boundary.
 
 [Why] Combining participants hides fan-out, filters and trust boundaries reviewers need to see.
 

@@ -1,6 +1,7 @@
 # Set issue priority in Jira
 
-Run every call for each workflow step in `../SKILL.md` through the [issue-tracker skill](../../issue-tracker/SKILL.md) with tracker `jira`. This file holds only the rubric-specific mappings. The rubric levels match the Jira priority names Highest, High, Medium, Low and Lowest.
+Use the [issue-tracker skill](../../issue-tracker/SKILL.md) with tracker `jira` for every call in `../SKILL.md`.
+The rubric levels match the Jira priority names Highest, High, Medium, Low and Lowest.
 
 ## Read the issue (step 1)
 
@@ -28,10 +29,10 @@ Run the issue-tracker skill's verify operation for the priority, labels and post
 
 ## Notes
 
-- **Labels are literal.** This Jira accepts colons (`kit1:1`); other instances may reject colons or spaces.
+- **Labels are literal.** This Jira accepts colons (`kit1:1`). Other instances may reject colons or spaces.
 
   - If `update` errors on the label, report it and fall back to a hyphenated form rather than silently dropping it.
 
 - **Spikes need a due date** in this project (Tech Spike / Functional Spike). Tech Debt does not.
 
-  - If you set priority on a Spike here and creation/edit fails on `duedate`, that's why.
+  - If creating or editing a Spike fails on `duedate` while setting priority, check the due date requirement.

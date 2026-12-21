@@ -1,6 +1,6 @@
 # Set issue priority in Linear
 
-Run every call for each workflow step in `../SKILL.md` through the [issue-tracker skill](../../issue-tracker/SKILL.md) with tracker `linear`. This file holds only the rubric-specific mappings.
+Use the [issue-tracker skill](../../issue-tracker/SKILL.md) with tracker `linear` for every call in `../SKILL.md`. This reference maps rubric levels to Linear values.
 
 ## Read the issue (step 1)
 
@@ -18,8 +18,8 @@ Linear's `priority` is a number: `0=None, 1=Urgent, 2=High, 3=Medium, 4=Low`.
 | Low | 4 |
 | Lowest | 4 (Low) |
 
-- Linear has no Lowest, so Lowest maps to 4 Low; the comment heading carries `Lowest (Linear: Low)`.
-- Never use 0 "No priority" for Lowest - it reads as untriaged.
+- Linear has no Lowest. Set priority to 4 (Low) and use `Lowest (Linear: Low)` in the comment heading.
+- Never use 0 "No priority" for Lowest. It leaves the issue looking untriaged.
 
 ## Post the comment (step 5)
 
@@ -39,4 +39,4 @@ Run the issue-tracker skill's verify operation for the priority, the comment and
 ## Batch over a project
 
 - List the project's issues through the issue-tracker skill, including archived ones.
-- Default scope is open issues (statusType not completed, canceled, or duplicate), because a comment on a closed issue notifies subscribers without changing any decision.
+- By default, triage only open issues (statusType excludes completed, canceled, and duplicate). A comment on a closed issue notifies subscribers without changing any decision.

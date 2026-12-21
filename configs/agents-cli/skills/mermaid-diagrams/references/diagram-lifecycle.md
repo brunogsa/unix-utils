@@ -1,10 +1,10 @@
 # Diff legend for to-be, migration and flowchart-diff diagrams
 
-When a diagram shows a **target ("to-be"), migration or changed state** - not just what exists today - mark each step as added, removed or changed, so the reader can tell *what's real now* from *what's different*.
+For a **target ("to-be"), migration or changed state**, mark each step as added, removed or changed. Readers need to distinguish existing behavior from proposed changes.
 
-This is the one case where extra color earns its keep - the whole point of such a diagram is the gap between before and after.
+Reserve extra colors for this comparison between current and future behavior.
 
-One legend covers all three cases (node = the step's status, edge = the link's status):
+Use the same legend in all three cases. Nodes show step status and edges show link status.
 
 | Marker | Meaning |
 |---|---|
@@ -14,9 +14,9 @@ One legend covers all three cases (node = the step's status, edge = the link's s
 | **Solid edge** | link that exists after the change |
 | **Dashed edge** | link that exists now but goes away |
 
-A link into an added step is a **solid** edge - the green node already says it is not built yet.
+Draw a **solid** edge into an added step. The green node already shows the step is new.
 
-Don't dash it: dashed means "exists today, goes away", the opposite message.
+A dashed edge would mean "exists today, goes away", the opposite message.
 
 - **Show a small visible legend for nonstandard markers.** Use a rendered `subgraph "Legend"` or compact adjacent legend, with one swatch per custom marker. `%%` comments are invisible to readers.
   - Readers need to decode custom colors, borders and other markers without opening the Mermaid source. Standard diagram symbols need no legend.

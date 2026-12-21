@@ -5,9 +5,9 @@ description: Edit human-facing drafts for clear prose before delivery, including
 
 # Unslop
 
-Edit text to remove AI patterns. Scan for the patterns below, then rewrite. Preserve meaning and match the intended tone.
+Scan the draft for the patterns below. Rewrite affected passages while preserving the meaning and intended tone.
 
-Rule numbers are stable ids that other skills cite. A removed rule leaves a gap.
+Other skills cite rules by number. When you remove a rule, leave its number unused.
 
 3. No trailing "-ing" phrases that add no fact ("highlighting...", "ensuring...").
 5. No vague attributions ("experts believe"). Name the source or delete.

@@ -1,7 +1,7 @@
 
 ## 5. The matching procedure (pushed into the dispatch)
 
-Iterate exactly the task-ids handed over - never every `### N.` heading in the plan, which may list tasks this run was told to skip.
+Check only the task-ids in the handoff. Other `### N.` headings may describe tasks outside this run.
 
 For each id `<N>`, first check that task's plan entry for a `**DECISION:** Skip planned-test check because <reason>` marker.
 
@@ -12,15 +12,15 @@ For each id `<N>`, first check that task's plan entry for a `**DECISION:** Skip 
 
 Call [read-plan-tasks](../../read-plan-tasks/SKILL.md) with operation `planned-tests PLAN N`.
 
-The script reads the `Automated tests` details block of every criterion entry, where each test leaf ends with its task tag such as `// T4`, and prints the titles tagged with this task.
+The script reads the `Automated tests` details block of every criterion. Each test leaf ends with a task tag such as `// T4`. It prints titles tagged for this task.
 
-Handle its exit codes exactly this way - never fall back to inline AI judgment on a parse failure:
+Use the following exit codes. Never substitute AI judgment for a failed parse.
 
 - **Exit 2** (usage / parse error) → record the failure in the report and mark the whole run inconclusive.
-- **Exit 1** (plan malformed - missing `### N.` heading, or a test leaf with no task tag) → same treatment; the plan must be fixed before a re-run means anything.
+- **Exit 1** means a missing `### N.` heading or an untagged test leaf. Report the failure and mark the run inconclusive. A rerun requires a corrected plan.
 
 - **Exit 0, empty stdout** → no test leaf carries this task's tag, as for a task proven by a review check.
-  - Report it in the N/A list; it is not a finding.
+  - Include the task in the N/A list and omit it from findings.
 
 - **Exit 0, non-empty stdout** → titles captured; continue to the grep pass.
 
@@ -34,9 +34,9 @@ For prepared review, use `git grep -nF -e "<title>" <REVIEWED> --` and read matc
 
 In either mode, verify that the hit comes from a test declaration.
 
-Apply an AI semantic check **only** to titles grep did not match - a title reworded, split across lines by a formatter, or assembled from a template string still counts as present.
+Apply an AI semantic check **only** to titles grep missed. Count reworded titles, titles split across lines by a formatter and titles assembled from template strings as present.
 
-A semantic match must cite `path:line`; a match nobody can point at is a miss, not a match.
+Cite `path:line` for each semantic match. Count any match without that evidence as missing.
 
 Classify every title as `found` (with its `path:line`) or `missing`.
 
@@ -46,18 +46,18 @@ For standalone review, list the tests the branch added that the plan never named
 ~/unix-utils/configs/agents-cli/scripts/get-unplanned-tests.py <plan-path> --base <base-ref>
 ```
 
-It runs over the whole plan, whatever `--tasks` narrows, because a test planned under a skipped task is still planned.
+The script checks the entire plan even when `--tasks` limits the run. Tests listed under skipped tasks still count as planned.
 
 For prepared review, read the coordinator's whole-branch result. The coordinator captures it once with `--reviewed <REVIEWED>` and `--diff <BASE_SHA-to-REVIEWED patch>`. Reuse the shared patch when its comparison starts at `<BASE_SHA>`.
 
-**Exit 2** (bad ref, unreadable plan, or a plan with no titles) → record the failure in the report and mark the whole run inconclusive, like the other parse failures.
+**Exit 2** means a bad ref, an unreadable plan or a plan with no titles. Record the failure in the report and mark the entire run inconclusive.
 
 Otherwise it prints a JSON array of `{path,line,title,gate}`.
 
-Apply the same semantic check as above to each listed test, so a test whose name is a reworded planned title is dropped from the list, citing the plan title it matches.
+Apply the same semantic check to each listed test. Remove tests that reword a planned title and cite the matching plan title for each.
 
-Then write a one-line design of what each remaining test asserts.
+Describe what each remaining test asserts in one line.
 
-The vacuous-test review applies to these tests too, wherever the reviewer runs one; this skill defines no such check of its own.
+If the reviewer runs a vacuous-test review, include these tests. This skill defines no separate vacuous-test check.
 
-Why the semantic pass: the script matches titles textually, so a reworded planned title would otherwise be reported as unplanned noise.
+The script matches exact text. Without a semantic check, a reworded title would count as an unplanned test.

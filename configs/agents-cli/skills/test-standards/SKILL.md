@@ -8,7 +8,7 @@ instructions-budget: 52
 
 # Test Standards
 
-Principles for any test work. Each section pairs a principle with its WHY, with paired examples co-located under the principle.
+Each rule explains why it matters. Examples appear beside the rule they illustrate.
 
 Open `references/more-examples.md` only when a case falls outside the inline examples.
 
@@ -18,54 +18,54 @@ For a coverage-taxonomy request, return the corner-case and failure-mode checkli
 
 ## Test types
 
-- [Instruction] Reach for a unit test to stress-test corner cases in a leaf function - a parser, normalizer, validator, or formatter - exercised in isolation.
-  - [Why] Fast execution shortens the code-test cycle, but isolation alone can't prove business value delivered.
+- [Instruction] Use a unit test to exercise corner cases in an isolated leaf function such as a parser, normalizer, validator or formatter.
+  - [Why] Unit tests give fast feedback but cannot verify the whole business workflow.
 
-- [Instruction] Reach for an integration test to exercise several units together with only the external/IO boundaries - DB, HTTP, queues - mocked.
-  - [Why] It verifies units collaborate without E2E's full-stack cost, while still validating real behavior.
+- [Instruction] Use an integration test to exercise several units together. Mock only external I/O such as databases, HTTP and queues.
+  - [Why] An integration test checks how real units interact without the setup cost of the full stack.
 
-- [Instruction] Reach for a contract test to pin the API boundary between two systems - request/response shape, status codes, error format - without standing up the full stack.
-  - [Why] Cheaper and faster than E2E (no full-stack setup) and catches incompatibilities before they reach E2E or production.
+- [Instruction] Use a contract test to verify request and response formats, status codes and error formats between two systems without starting the full stack.
+  - [Why] Contract tests cost less to set up and run than E2E tests and catch API mismatches before E2E or production.
 
-- [Instruction] Write an E2E test to exercise a real scenario end-to-end with no mocking at all - only fake or test data.
-  - [Why] No mocking means they catch integration bugs that narrower tests miss.
+- [Instruction] Write an E2E test to exercise a real scenario end to end with fake or test data and no mocks.
+  - [Why] Real dependencies expose integration bugs that narrower tests can miss.
 
-- [Instruction] Reserve E2E for a few critical paths - don't grow the E2E tier broadly.
-  - [Why] E2E is slow, brittle, and costly to maintain - broad coverage there costs more than the bugs it catches.
+- [Instruction] Reserve E2E tests for a few critical paths.
+  - [Why] Running and maintaining a broad E2E suite can cost more than the failures it catches.
 
 ## Choosing the test type
 
-- [Instruction] **CRITICAL: Prefer blackbox tests over whitebox - test at the caller's boundary, not the internals.**
-  - [Why] Blackbox survives refactors; whitebox couples to implementation, breaking on rename even when behavior holds.
+- [Instruction] **CRITICAL: Prefer blackbox tests over whitebox tests. Verify behavior at the caller's boundary.**
+  - [Why] A whitebox test can break on an internal rename even when behavior at the boundary stays the same.
 
   - [Example] A customer lookup returning 200 without the required name passes a status-only assertion. Checking the response name proves the caller receives what its profile screen needs.
 
-- [Instruction] **CRITICAL: Mock only at external/IO boundaries (DB, HTTP, queues, file system); keep everything inside the boundary real.**
+- [Instruction] **CRITICAL: Mock only at external I/O boundaries (DB, HTTP, queues, file system). Keep everything inside the boundary real.**
   - [Why] Integration tests survive internal refactors and exercise the path the caller takes.
 
 - [Instruction] Prefer fakes and localstack-style emulators over bare mocks where the cost is reasonable.
-  - [Why] A fake behaves like the real dependency; a mock only replays what you encoded, and keeps passing after drift.
+  - [Why] A fake models the dependency's behavior. A mock can keep replaying an outdated response after the dependency changes.
 
 - [Instruction] Fall back to manual tests only when automation cost is disproportionate (rare UI flows, third-party integrations without sandbox).
   - [Why] Without a sandbox, automation costs more than the bug it would catch.
 
-- [Instruction] **Each test layer (unit, integration/router, e2e/browser) independently exercises the functionality it owns - never drop a layer's coverage because another layer covers it.**
-  - [Why] Overlapping tests are cheap; a gap justified by cross-layer reliance ships undetected when that layer diverges.
+- [Instruction] **Test the functionality each layer owns independently (unit, integration/router, e2e/browser). Never drop coverage in one layer because another tests the same behavior.**
+  - [Why] Overlap costs little. Depending on another layer alone can hide regressions when the layers diverge.
 
 ## Coverage & the manual-verification checklist
 
-- [Instruction] **Before writing tests, ask "if I had to verify this change by hand, what steps would I take?" - automate that list and each manual check run, unless too costly.**
-  - [Why] Coverage tools show touched lines, not what a tester would notice, and a manual check proves the code once.
+- [Instruction] **Before writing tests, ask "if I had to verify this change by hand, what steps would I take?" Automate that list and each manual check you run unless too costly.**
+  - [Why] Line coverage misses what a tester would notice, and a manual check verifies only one run.
 
   - [Example] Bad: 9 CNPJs checked by hand against prod Protheus, nothing kept. Good: the Protheus responses the debug logs recorded, replayed through nock, with LocalStack for the rest.
 
-- [Instruction] Probe corner-case and failure-mode coverage against this skill’s coverage taxonomy.
-  - [Why] One canonical taxonomy keeps probes, checklists, and test design aligned; parallel copies drift and ship gaps.
+- [Instruction] Check corner cases and failure modes against this skill's coverage taxonomy.
+  - [Why] Using the same taxonomy for probes, checklists and test design prevents gaps as the lists change.
 
-Concrete patterns this rule generates:
+The following rules cover cases, fixtures and guards.
 
-- [Instruction] **Cover all cases** - list every case the code can take, then test each one, directly or via parametrization.
-  - [Why] Testing one case says nothing about its siblings - they share a kind but can behave differently.
+- [Instruction] **Cover all cases.** List every case the code can take, then test each directly or through parametrization.
+  - [Why] Cases of the same kind can behave differently. A passing test for one tells you little about the others.
 
 [Example]
 ```ts
@@ -87,22 +87,22 @@ it('should filter by date range', ...);
 it('should filter by assignee', ...);
 ```
 
-- [Instruction] **Fixture data must enter the guarded branch** - when the code under test has precision/rounding/division/dedup logic, build fixtures from realistic non-round, multi-element values, never round numbers or a single element.
-  - [Why] A round-number, single-element fixture stays green while never executing the guarded branch, hiding the bug.
+- [Instruction] **Exercise the guarded branch.** For precision, rounding, division or deduplication, use realistic fixtures with multiple non-round values. Avoid round numbers and single elements.
+  - [Why] A test with one round number may pass without ever running the code that contains the bug.
   - [Example] Price `1000` split one way never trips a rounding-reconciliation guard; `1058.33` divided across 3 shares of `33.33%` does.
 
-- [Instruction] For a guard whose contract is "never allow X", test its failure paths - missing input, parse error, unmatched case - and assert each blocks rather than allows.
-  - [Why] Two guards failed open; every untested error branch of a deny rule is a silent allow.
+- [Instruction] For a guard whose contract is "never allow X", test every failure path, including missing input, parse errors and unmatched cases. Assert that each blocks the action.
+  - [Why] Two guards failed open. An untested error branch can silently allow a forbidden action.
 
   - [Example] A CLI invocation ending with `--output` exercises the missing-value branch. The expected exit status signals refusal to scripts, and stderr identifies `--output` as missing its value.
 
 - [Instruction] For filter or transition tests (UI or API), start with an observable non-empty baseline and assert the expected final state, including an empty result when no items should remain.
-  - [Why] Empty-to-something only proves the filter renders/returns something - not that it changes the result meaningfully.
+  - [Why] An empty starting state cannot show that a filter removed existing items.
 
 The [global test policy](../../AGENTS.md#slow-commands) sets the local and CI run conditions. A full suite covers every reachable test tier across the workspace, including unit, integration, contract and end-to-end tests.
 
-- [Instruction] Prefer the project's ci/agentic test variant when one exists over the bare test runner.
-  - [Why] The ci/agentic variant exits non-zero cleanly, so automation can trust its exit code instead of scraping output.
+- [Instruction] Prefer the project's ci/agentic test variant when available.
+  - [Why] The ci/agentic variant signals failures with a nonzero exit code, so automation can skip parsing runner output.
 
 - [Instruction] **Hold tests to the limits `metrics-review` measures, reading each from its constant in [`quality_metrics/`](../../scripts/quality_metrics/), and check them once the tests pass.**
   - [Why] Limits change often, so a copied number goes stale, while coverage and mutant limits catch what green tests miss.
@@ -112,25 +112,25 @@ The [global test policy](../../AGENTS.md#slow-commands) sets the local and CI ru
 
 ### Design test titles before implementation
 
-- [Instruction] **Write titles (no bodies) FIRST, review whether they properly describe the intent/behavior, then run RED-GREEN.**
-  - [Why] A title that describes intent reviews fast - you catch a wrong contract before coding, not after wasting time.
+- [Instruction] **Write test titles before test bodies. Check that each title describes the intended behavior, then run RED-GREEN.**
+  - [Why] Reviewing the title first lets you catch an incorrect contract before writing code.
 
-- [Instruction] Never commit test titles alone - a title needs its body in the same commit.
-  - [Why] A title committed without its body rots as forever-pending TDD scaffolding that never gets its implementation.
+- [Instruction] Commit each test title with its body.
+  - [Why] A title committed alone can remain pending indefinitely without testing anything.
 
 ### Descriptive titles (BDD-like)
 
-- [Instruction] **CRITICAL: Write test titles in domain language a non-engineer (PM, QA, designer) could understand - observable behavior, not internal field names or implementation tokens.**
-  - [Why] Titles get scanned more than bodies; one tied to an internal field name breaks on rename even when behavior holds.
+- [Instruction] **CRITICAL: Describe observable behavior in domain language a non-engineer (PM, QA, designer) understands. Keep internal field names and implementation tokens out of test titles.**
+  - [Why] Readers scan titles more often than bodies. Renaming an internal field can invalidate a title while behavior holds.
 
 - [Instruction] State the business rule a test checks in its title, naming the cases it leaves out, never a count or label.
-  - [Why] Titles read together document the logic; a title naming only a group guards the rules without teaching them.
+  - [Why] Together, titles document the rules. A group label alone leaves readers guessing which rules apply.
   - [Example] Bad: `should pick the address of each of the four scenarios`. Good: one test per scenario, each title naming which address wins and when.
 
 **Anti-pattern: generic noun when multiple instances of the same kind exist**
 
-- [Instruction] When a system has multiple instances of the same kind - two search fields, two filters, two query params, two endpoints - name the specific one in the title.
-  - [Why] A generic noun confuses when two of the same kind exist - the reader can't tell which is pinned.
+- [Instruction] When a system has multiple instances of the same kind, name the specific one in the test title, such as the search field, filter, query parameter or endpoint.
+  - [Why] When a page has two searches, a generic title leaves readers guessing which search failed.
 
 [Example]
 ```ts
@@ -161,8 +161,8 @@ it('should filter the active-tab table by agreementIds once the school batch res
 
 The form `should X when Y` implies Y is the only precondition.
 
-- [Instruction] If the assertion holds only when `Y AND Z`, the title must encode the conjunction - or split into separate tests if cleaner.
-  - [Why] A title is a tiny spec; an incomplete one documents the wrong contract and stops guarding the missing precondition.
+- [Instruction] If an assertion holds only when `Y AND Z`, name both conditions in the title or split the tests if that reads better.
+  - [Why] An incomplete title promises behavior even when a required condition is absent.
 
 [Example]
 ```ts
@@ -202,14 +202,14 @@ describe('with FEAT_FLAG_DELIVERY_ADDRESS_ENABLED on', () => {
 
   - [Example] A committed doc that must hold a shape: Bad: a test reading that one `.md`. Good: a checker over every file of its kind, tested on fixtures.
 
-A fixture-driven suite is not in this class: feeding a checker a temp-dir `.md` the test itself wrote exercises the checker, and the checker is real code.
+A test that writes a temporary `.md` fixture and runs a checker against it tests the checker's behavior.
 
-The tell is which file the assertion reads. A path into the repo's own committed docs is a doc-content contract test; a `mktemp`/`TemporaryDirectory` path is a behavior test.
+An assertion about a committed repo document tests the wording. An assertion about a checker's response to a `mktemp` or `TemporaryDirectory` fixture tests behavior.
 
 ### One test per distinct cause
 
-- [Instruction] **CRITICAL: Make the code path the unit of a test - every case reaching the same path collapses into one test, identical inputs or not.**
-  - [Why] Distinct paths are the unit of safety; duplicates on one path add upkeep and suite time with no coverage gain.
+- [Instruction] **CRITICAL: Write one test per code path. Combine cases that follow the same path even when their inputs differ.**
+  - [Why] Repeated tests of one path add maintenance and run time without increasing coverage.
   - [Example] If "max 10" is enforced, one test at 11 covers it; tests at 12, 15, 100 are redundant - boundary + 1 is the contract.
 
 - [Instruction] When independent event paths converge on one outcome, exercise each path, parametrizing the shared assertion where useful.
@@ -217,15 +217,15 @@ The tell is which file the assertion reads. A path into the repo's own committed
 
 ### Splitting & grouping by behavior
 
-- [Instruction] One test = one behavior asserted; a title joined by "and" (or covering two independent behaviors) splits into two tests.
-  - [Why] A compound assertion hides which half broke - you re-read the body to find out, instead of scanning the title.
+- [Instruction] Assert one behavior per test. Split tests whose titles join cases with "and" or whose bodies check two independent behaviors.
+  - [Why] A compound assertion forces readers to inspect the body to see which behavior failed.
 
   - [Example] Billing and fulfillment cases share an order fixture. Each case names its destination and checks that destination's expected payload, so failures identify the affected consumer.
 
-- [Instruction] Group tests by intent - happy path, corner cases, failure scenarios - using nested describe blocks.
-  - [Why] Readers scanning "what does this do when it works?" shouldn't wade through error paths to find out.
+- [Instruction] Use nested describe blocks to group tests by intent, separating the happy path, corner cases and failure scenarios.
+  - [Why] Readers asking "what does this do when it works?" can skip error cases.
 
-- [Instruction] Never repeat an enclosing test group's name - a describe/context block, test class, or parent subtest - inside a nested group or test name.
+- [Instruction] Omit the enclosing group's name from nested groups and test names. This includes describe/context blocks, test classes and parent subtests.
 
   - [Why] Runners join the names into one path, so the repeated name prints twice and buries the case being tested.
 
@@ -233,34 +233,34 @@ The tell is which file the assertion reads. A path into the repo's own committed
 
   - [Example] Bad: `def test_invoice_parser_rejects_empty` inside `class TestInvoiceParser`. Good: `def test_rejects_empty`.
 
-- [Instruction] When a test file grows too large to scan, split its code file, each part with its own test file - never several test files for one code file.
+- [Instruction] If a test file grows too large to scan, split the code it tests. Keep exactly one test file per resulting code file.
 
-  - [Why] A test file's size mirrors how many behaviors its subject owns; splitting only the tests hides the oversized code.
+  - [Why] A large suite can reveal too many behaviors in one source file. Splitting only the tests hides that problem.
 
   - [Example] Bad: `sync.ts` tested by `sync.happy.test.ts` and `sync.errors.test.ts`. Good: `sync.ts` split into `fetch-page.ts` and `map-order.ts`, each with its own `.test.ts`.
 
 ## Determinism & flakes
 
-- [Instruction] **No shared state between tests - each test sets up and tears down its own.**
-  - [Why] Shared state makes outcome depend on run order - pass 9 times, fail the 10th, and rerun replaces investigate.
+- [Instruction] **Have each test set up and tear down its own state. Never share state between tests.**
+  - [Why] Shared state makes results depend on run order, so a rerun can hide the failure.
   - [Example] Clone an input before passing it to a mutating function; otherwise it corrupts the shared fixture the next test inherits.
 
-- [Instruction] **No randomness in test inputs or assertions - use fixed values.**
-  - [Why] A random input's failure may not reproduce, so the signal is unactionable and erodes trust.
+- [Instruction] **Use fixed values for test inputs and assertions.**
+  - [Why] A random input can make a failure impossible to reproduce or diagnose.
 
-- [Instruction] **Pin the clock with fake timers whenever the system under test reads it (directly or via helpers); test names like "expired", "deadline", "min", "cap" are the tell.**
-  - [Why] Without a frozen clock, a time-derived test passes today and silently fails once the wall-clock crosses its threshold.
+- [Instruction] **Use fake timers whenever the code reads the clock directly or through helpers. Watch for test names like "expired", "deadline", "min" and "cap".**
+  - [Why] A test can start failing when the clock passes a threshold even if the code never changes.
 
 - [Instruction] Tests should not break when the implementation changes the order of items in a collection, unless order is part of the contract.
-  - [Why] Asserting exact array order couples tests to implementation - changed iteration order shouldn't break behavior.
+  - [Why] An iteration order change can break an exact array comparison even when the result is correct.
 
 ## Mocking, fixtures & test data
 
-- [Instruction] Use realistic-looking values in mock data (real-shaped names, emails, IDs, dates) - not placeholder fragments.
+- [Instruction] Use realistic names, emails, IDs and dates in mock data. Avoid placeholder fragments.
   - [Why] Cryptic mock data (`name: "x"`) hides bugs that surface only with realistic shapes (encoding, length, casing).
 
-- [Instruction] Once a test file has a factory, reach every test state through its overrides - never monkey-patch fixture internals or spread-patch a base object in the test body.
-  - [Why] A spread-patch or monkey-patch drifts from the factory and hides setup from the next reader.
+- [Instruction] When a test file has a factory, use its overrides for every state. Never monkey-patch fixture internals or use object spread to patch a base object in the test.
+  - [Why] Local patches can diverge from the factory and make setup harder to follow.
 
 - [Instruction] **CRITICAL: Reference the same enums/constants as production code - in assertions, in mock factory bodies, and in fixture defaults.**
   - [Why] Hardcoding the literal means an enum rename silently breaks production while the test still passes on the old value.
@@ -273,8 +273,8 @@ The tell is which file the assertion reads. A path into the repo's own committed
 - [Instruction] When a test deliberately exercises an out-of-domain or otherwise-unexpected value, name that intent in its title.
   - [Why] Without it a reader takes the odd value for a mistake instead of an intentional case.
 
-- [Instruction] Parametrize inputs only when it keeps tests readable, or when writing them one-by-one doesn't scale; split back to separate tests once bodies diverge.
-  - [Why] Parametrization's only payoff is dedup; once bodies diverge, the shared harness obscures what each case asserts.
+- [Instruction] Parametrize inputs only when tests stay readable or writing separate tests becomes impractical. Split them again when their bodies diverge.
+  - [Why] Once the bodies differ, shared setup can obscure what each case asserts.
 
 - [Instruction] Extract a same-file test helper or factory once a test file repeats the same arrange block 3+ times.
 
@@ -286,7 +286,7 @@ The tell is which file the assertion reads. A path into the repo's own committed
 
   - [Why] A shared module with one caller hides setup from the reader and couples files needlessly.
 
-- [Instruction] Keep every value an assertion checks visible in the test body - a helper takes it as a parameter, never as a hidden default.
+- [Instruction] Keep each asserted value visible in the test body. Pass it to helpers explicitly instead of relying on a hidden default.
 
   - [Why] A hidden asserted value forces a jump into the helper, so the test stops documenting it.
 
@@ -302,8 +302,8 @@ The tell is which file the assertion reads. A path into the repo's own committed
 
 ### Assert real behavior, not implementation
 
-- [Instruction] **CRITICAL: Let the system under test do the work - the test must encode an independent expectation, not recompute what the code does.**
-  - [Why] If the test reproduces the logic, both move together: a production bug gets mirrored in the test and still passes.
+- [Instruction] **CRITICAL: Let the system under test do the work. Define the expected result independently without repeating the production logic.**
+  - [Why] A test that repeats a production bug can agree with the wrong result and still pass.
 
   - [Example] Bad: a test that still passes when every function under test returns nothing - it encodes no expectation.
 
@@ -319,21 +319,21 @@ expect(myFunc(filtered)).toEqual(...);
 expect(myFunc(items)).toEqual(expectedFiltered);
 ```
 
-- [Instruction] Don't assert that a log was emitted - log emission is not behavior the caller observes.
-  - [Why] Log assertions are brittle, tautological, and clutter the suite - the behavior test carries the same signal.
+- [Instruction] Never assert that the code emitted a log.
+  - [Why] Callers observe the behavior directly. Testing the log too adds failures when only the wording changes.
 
 ### Durable regression coverage
 
 - [Instruction] **CRITICAL: Write a failing regression test that reproduces the bug before the fix, and keep it.**
-  - [Why] The failing test proves you've reproduced the real bug and turns into the guard that stops it from regressing.
+  - [Why] The initial failure confirms the reproduction. Keeping the test catches the same bug if it returns.
 
-- [Instruction] When you move code, move its tests too (if they exist) - adapt them to the new path, don't drop the coverage.
+- [Instruction] Move any existing tests with the code. Adapt them to the new path and preserve their coverage.
   - [Why] Tests left behind in a move leave the next bug in that area uncaught.
 
 - [Instruction] After resolving a merge conflict, compare each touched suite's test count before and after, treating any drop as a lost test unless one side deleted it on purpose.
   - [Why] Keeping one side's hunk drops the other side's tests, and a green run cannot show a test that no longer exists.
 
 - [Instruction] Before refactoring or rewriting untested code, pin its current behavior with tests, then keep them green through the change.
-  - [Why] Untested code has no suite to lean on, so pinned current behavior is the only proof the change is equivalent.
+  - [Why] Tests written before the refactor let you compare behavior before and after the change.
 
   - [Example] For a shell script, `~/unix-utils/configs/agents-cli/scripts/capture-script-behavior.py` records each row's stdout, stderr, exit code and fixture state, then replays it against the rewrite.

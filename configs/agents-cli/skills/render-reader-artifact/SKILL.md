@@ -6,11 +6,11 @@ user-invocable: false
 
 # Render a reader-facing artifact
 
-When to render an artifact as an interactive page instead of Markdown, and which pipeline produces it.
+Choose a format that helps readers review the artifact and act on it.
 
-Default is Markdown. An interactive page earns its place in one narrow gap: a **read-once, non-living artifact** where interactivity or layout materially speeds the human reader.
+Default to Markdown. Consider an interactive page only for a **read-once artifact** that needs no maintenance and whose layout or controls save readers time.
 
-Human reading/review is the bottleneck now - scarcer than tokens. An artifact faster to comprehend is worth extra tokens, but only for the right artifact.
+Reading and review take more time than generation. Spend extra tokens only when they reduce that work.
 
 ## Walk the format router before producing a reader-facing artifact
 
@@ -35,76 +35,77 @@ flowchart TD
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ```
 
-The router has four gates, walked in order.
+Check the four gates in order.
 
 ### Gate 1 - Lifecycle exclusion routes living docs to Markdown
 
-If the artifact will be committed, placed in a PR, hand-edited, or re-fed to an LLM, produce Markdown. Do not propose an interactive page.
+Use Markdown for anything people will commit, include in a PR, edit by hand or feed back to an LLM. Skip the interactive page proposal.
 
 This covers specs, plans, SKILL.md, CLAUDE.md edits, README, HLD/LLD design docs, and verification notes.
 
-Why: CSS/tags/JS noise rots a doc as AI implementation context, blocks hand-editing, and blocks inline comments.
+CSS, tags and JavaScript distract an LLM using the document for implementation. They also impede manual edits and inline comments.
 
-The user confirmed this empirically - a spec generated as native HTML was rejected on first review, adding no value over their neovim markdown renderer.
+The user rejected a native HTML spec on first review because it offered nothing beyond the neovim Markdown renderer.
 
-Markdown stays the source of truth; an interactive page is at most a regenerable view of it.
+Keep Markdown as the source of truth so you can regenerate any interactive view.
 
 ### Gate 2 - Feedback need routes to Google Docs
 
-If others must comment on or give feedback on the artifact, use the `markdown-to-google-docs` skill, not HTML.
+Use `markdown-to-google-docs` when others need to comment or give feedback.
 
-Why: commenting is Google Docs' native feature. HTML can't match it without hosting plus a widget, so it owns reading and interactivity only - never the feedback niche.
+Google Docs supports comments directly. HTML would require hosting and a widget, so reserve it for reading and interaction.
 
 ### Gate 3 - Capability test AND one-screen floor, both required
 
-Propose an interactive page only when **both** hold:
+Propose an interactive page only when it meets **both** conditions.
 
-- **Capability test** - the page adds something the user's markdown renderer (neovim) lacks: interactivity (sort, filter, collapse, tabs, tune) or a layout markdown can't express. "Renders nicer" never qualifies.
+- **Capability test**. The page adds a layout or controls that neovim's Markdown renderer lacks, such as sorting, filtering, collapsing, tabs or tuning. "Renders nicer" never qualifies.
 
-- **One-screen floor** - the artifact exceeds ~50 rendered lines / ~500 words. A tiny doc stays Markdown even with a table or static diagram; interactivity on it isn't worth the file.
+- **One-screen floor**. The artifact exceeds ~50 rendered lines or ~500 words. Keep shorter documents in Markdown even if they include a table or static diagram.
 
-A static diagram never justifies an interactive page on its own. A diagram too dense to read is SPLIT into sub-diagrams per the `mermaid-diagrams` skill, not promoted to HTML.
+A static diagram alone never justifies an interactive page. If readers cannot follow a dense diagram, split it using `mermaid-diagrams`.
 
-For diagrams, only a genuine zoom/pan/toggle need (a large non-splittable image) clears the capability test.
+Only diagrams that require zoom, pan or toggle controls pass the capability test. A large image that cannot be split may qualify.
 
-Why: neovim already renders styled prose, tables, and static mermaid, so without a real capability gain an interactive page just spends tokens for no reading speedup.
+Neovim already renders styled prose, tables and static Mermaid diagrams. Reproducing these in an interactive page spends tokens without saving readers time.
 
-Both gates are required because each alone misfires: size alone greenlights big-but-static docs neovim renders fine; capability alone greenlights a tiny interactive toy not worth a file.
+Size alone would admit long static documents that neovim handles. Capability alone would justify a separate file for even a tiny interactive example.
 
 ### Gate 4 - Hosted Artifact by default; local HTML only when hosting is wrong
 
-When an interactive page wins, produce it with the native **Artifact tool** - hosted, versioned, shareable URL, theme-aware, CSP-enforced self-contained.
+Use the native **Artifact tool** by default. It hosts versioned, theme-aware pages at shareable URLs and enforces self-containment through CSP.
 
-- Load the `artifact-design` skill BEFORE writing the page (the harness mandates it), and `dataviz` before any chart/graph/dashboard.
-- Publishing sends the content to claude.ai hosting - an external service - so the propose-first gate below is the consent moment.
+- Load the required `artifact-design` skill before writing the page. Load `dataviz` before any chart, graph or dashboard.
+- Publishing sends content to the external claude.ai hosting service. The proposal below obtains consent for that step.
 
-Fall back to a **local single-file `.html`** when the native Artifact tool is unavailable in Codex, or when hosting is unsuitable: sensitive content that must not leave the machine, or a page that must open offline.
+Use a **local single-file `.html`** when Codex lacks the native Artifact tool or hosting is unsuitable, including when sensitive content must stay local or the page must open offline.
 
-- To share an existing `.md`, run `md-to-html` (below) - never hand-reimplement it.
+- Run `md-to-html` below to share an existing `.md`. Never reimplement it.
 - A hand-authored local page must be one self-contained file with zero external references.
-  - Embedded CSS in `<style>`, JS in `<script>`, diagrams as inline SVG, images as base64 `data:` URIs.
-  - Why: its whole value is opening anywhere offline with no build step; one external reference breaks that.
+  - Embed CSS in `<style>`, JavaScript in `<script>`, diagrams as inline SVG and images as base64 `data:` URIs.
+  - A single external reference can prevent the file from opening offline without a build step.
 
-A templated HTML+JSON path for recurring artifact types stays deferred - the spike lives in `~/unix-utils/workflow-tasks.md`; the Artifact tool's redeploy-to-same-URL may supersede it.
+The HTML+JSON template for recurring artifacts remains deferred. See the experiment in `~/unix-utils/workflow-tasks.md`. Republishing with the Artifact tool at the same URL may replace the template.
 
 ## Propose first, generate only on user OK
 
 When the router selects an interactive page, propose it in one line and wait for the user's OK.
-The proposal names the capability gain (e.g. "sortable/filterable findings neovim can't show") and the pipeline (Artifact vs local).
 
-Why: the user is token-sensitive and wants the cost decision per instance - and for Artifacts the OK also covers publishing to claude.ai. Never auto-generate, and never auto-generate both md+html.
+Name the capability, such as "sortable/filterable findings neovim can't show", and specify Artifact or local HTML.
+
+The user decides whether each page justifies the token cost. For Artifacts, approval also covers publishing to claude.ai. Never generate a page or both formats automatically.
 
 ## Generation strategies
 
 ### Artifact tool - hosted interactive page
 
-Write the page content to a file, then publish it via the Artifact tool; iterate by editing the file and republishing to the same URL.
+Write the page to a file and publish it with the Artifact tool. To update the page, edit the file and republish at the same URL.
 
-Authoring rules (theme-awareness, responsiveness, self-containment, favicon) live in `artifact-design` - follow it, don't duplicate it here.
+Follow `artifact-design` for theme support, responsiveness, self-containment and favicon rules. Avoid duplicating those rules here.
 
 ### Static render - an existing `.md` to single-file HTML
 
-To share a Markdown's content with someone who lacks a renderer, run the shipped converter - do not re-implement it:
+Use the existing converter to share Markdown with someone who lacks a renderer. Never reimplement it.
 
 ```bash
 md-to-html <input.md> [output.html]   # default output = input path with .html
@@ -112,41 +113,41 @@ md-to-html <input.md> [output.html]   # default output = input path with .html
 
 In neovim, `<leader>vM` saves the current `.md` buffer, renders it via `md-to-html`, and opens the result (`open` on macOS, `xdg-open` on Linux). Rendered HTML goes to `/tmp`, never the repo.
 
-The converter is a dumb format converter: it adds no numbered anchoring. It handles mermaid (inline SVG via `mmdc`), embeds CSS, and errors clearly if `pandoc` or `mmdc` is missing.
+The converter embeds CSS and converts Mermaid diagrams to inline SVG via `mmdc`. It adds no numbered anchors and reports missing `pandoc` or `mmdc`.
 
 ### Mermaid embedding gotcha - applies to Artifact pages and local HTML alike
 
-Render mermaid to inline SVG with `htmlLabels:false` so labels are SVG-native `<text>`, not `<foreignObject>`.
+Render Mermaid to inline SVG with `htmlLabels:false` so labels use native SVG `<text>` instead of `<foreignObject>`.
 
 - `foreignObject` labels have fixed size and clip to "truncated text" when the SVG scales to fit width.
-- Inline a runtime mermaid library only when the diagram itself must stay interactive (rare; ~MBs).
+- Inline the Mermaid runtime only when the diagram itself must remain interactive. This rarely justifies adding megabytes to the page.
 
 ## Numbered anchoring for authored pages
 
-Any hand-authored interactive page (Artifact or local) carries numbered sections/blocks by default (a `§N` TOC, CSS section counters, heading `id`s).
+By default, number sections or blocks on every hand-authored interactive page, hosted or local. Use a `§N` table of contents, CSS section counters and heading `id`s.
 
-Why: the user references "§3.2, do X" instead of copy-pasting text back to you, and you locate the block by its number.
+Readers can request "§3.2, do X" without copying text. The number identifies the block to edit.
 
-The `md-to-html` converter is exempt - anchoring belongs to authored artifacts, not format conversion. Numbered sections in the source Markdown already serve specs/plans.
+The `md-to-html` converter is exempt because it only changes format. Specs and plans already have numbered sections in their Markdown source.
 
 ## doc-standards apply - check the prose, not the markup
 
-An interactive page that substitutes a `.md` obeys all `doc-standards` (same density caps).
+Apply all `doc-standards`, including the same density caps, to interactive pages that replace a `.md`.
 
-Verify on the rendered **prose**, not the raw file:
+Check the rendered **prose**.
 
 - **Converted HTML** (pandoc, content-only): supply the `.html` file to [check-doc-format](../check-doc-format/SKILL.md) for a density check.
 
 - **Authored pages** with inline CSS/JS: strip `<style>` and `<script>` blocks from a copy before checking its density.
-  - The minified one-liners are not prose - measuring them is a false positive (one `<style>` line can read as 18,000+ chars), not a real density violation.
+  - One minified `<style>` line can exceed 18,000 characters and trigger a false density violation.
 
-Why: the density caps protect reader cognitive load on prose; inline CSS/JS/data carry no prose and must be excluded from the measurement.
+Density caps measure how much prose readers must process. Exclude inline CSS, JavaScript and data.
 
 ## Never commit an HTML artifact
 
-An HTML artifact - local file or Artifact page source - is never staged, committed, or attached to a PR. Only the Markdown source (if any) enters version control.
+Never stage or commit local HTML artifacts or Artifact page sources. Never attach them to a PR. Only the Markdown source, if any, belongs in version control.
 
-Why: these are read-once, throwaway views. Committing one re-introduces the review-cost and context-rot problems Gate 1 exists to avoid.
+Committing a read-once view adds review work and can leave outdated HTML in the context that Gate 1 protects.
 
 ## Artifact routing - concrete verdicts
 

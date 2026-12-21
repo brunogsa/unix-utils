@@ -7,43 +7,43 @@ instructions-budget: 14
 
 # Commit Standards
 
-Principles for any git commit. Each rule is an instruction with its nested why; code-fence examples sit at the margin below.
+These rules apply to every Git commit. Each instruction includes its rationale. Fenced examples start at the left margin.
 
 ## Commit decomposition
 
 ### One logical change per commit
 
-- [Instruction] Never bundle unrelated changes - split into small, single-concern commits rather than one big one.
-  - [Why] A commit is the unit of revert and review; bundling forces reverting good changes to undo a bad one.
+- [Instruction] Split unrelated changes into small commits, each with one purpose.
+  - [Why] Reviewers can then check and revert each change without undoing unrelated work.
 
 - [Instruction] Ensure every commit builds on its own wherever the language has a build step.
   - [Why] A commit that doesn't build breaks `git bisect` and any rollback that lands on it.
-  - [Example] A migration's move + update-refs + delete must land in one commit - split apart, the intermediate commits don't build.
+  - [Example] Commit a migration's move, reference updates and deletion together. Separate commits would break the build between steps.
 
-- [Instruction] Require the tests to pass for the whole PR at its end, through the repo-green gate - never for each commit mid-PR.
-  - [Why] Commits record the implementation order for the reviewer to check, and a TDD RED commit is red by design.
+- [Instruction] Require passing tests for the whole PR at the final repo-green gate. Never require them for each commit mid-PR.
+  - [Why] Reviewers need to see the implementation order, including a TDD RED commit that fails by design.
 
-- [Instruction] In a stacked PR series, never land an interim shape that a later PR in the series removes - move that later change down the stack instead.
-  - [Why] Each PR can merge alone, so an interim shape runs in production until the later PR lands, which can take weeks.
+- [Instruction] Never introduce a temporary change that another PR in the stack removes. Move the later change into the earlier PR.
+  - [Why] Each PR can merge alone, so temporary code may run in production for weeks.
   - [Example] Bad: PR 3 adds an optional `routing?` param that PR 6 makes required, deleting its guard. Good: PR 3 makes it required; non-using consumers skip the base class.
 
 - [Instruction] **Bundle the related tests, code, docs, and IaC for a change into that one commit.**
-  - [Why] Splitting them strands a reviewer who can't see the test that proves the code, or the doc that explains it.
+  - [Why] Reviewers need the tests and documentation alongside the code to verify its behavior.
   - [Example] TDD layer exception: the RED commit (tests, RED proof) lands before the GREEN commit (code, docs, IaC).
 
 ### Refactor isolation & hunk-splitting
 
-- [Instruction] Keep a refactor commit to structure only - rename, restructure, extract, with green tests staying green.
-  - [Why] Bundling behavior in hides it under mechanical noise, so reviewers can't separate substantive diff from cosmetic.
+- [Instruction] Limit refactor commits to structural changes such as renames and extractions. Keep passing tests green.
+  - [Why] Reviewers can miss behavior changes mixed into a mechanical diff.
 
-  - [Example] A migration (move + update refs + delete) is structure-only - keep it as one isolated refactor commit.
+  - [Example] A migration that moves code, updates references and deletes the original belongs in one refactor commit.
 
 - [Instruction] Land an over-limit metric fix as its own structure-only commit, before the behavior change.
-  - [Why] The fix then reviews as pure structure, and the behavior change lands on code already under the limit.
+  - [Why] Reviewers can check structure separately, and the behavior change starts with code under the limit.
 
   - [Example] `buildReport` at CRAP 42 against a limit of 16: split it in its own structure-only commit first, then commit the behavior change on top.
 
-- [Instruction] **Split entangled commits by staging with `git-hunk`, never by editing code - committed content stays byte-identical to what was authored and reviewed.**
+- [Instruction] **Use `git-hunk` to stage overlapping changes separately. Never edit code to split commits. Preserve the reviewed content byte for byte.**
   - [Why] Editing to stage selectively risks altering the code under review and breaks the audit trail.
 
   - [Example] Bad: delete-commit-restore per TDD unit sharing one test-file hunk - the commit holds a test file nobody ran. Good: `git-hunk stage <id> -l <lines>` in each unit's chain.
@@ -56,11 +56,11 @@ git-hunk show <id>             # inspect a hunk before staging
 
 ## Message format
 
-- [Instruction] Make the body carry the why - the spec, business reason, and intent - not the what the diff already records.
-  - [Why] Spec and business reasoning rarely survive in the code; the commit body is their durable record for later readers.
+- [Instruction] Explain the spec, business reason and intent in the commit body. Skip details the diff already records.
+  - [Why] Later readers can rarely infer the spec or business reason from code alone.
 
-- [Instruction] Format the subject as Conventional Commits (`type(scope): subject`), imperative, max 64 chars.
-  - [Why] A uniform machine-parseable subject lets tooling group and changelog commits, readable in a one-line log.
+- [Instruction] Write an imperative Conventional Commits subject (`type(scope): subject`) of at most 64 characters.
+  - [Why] Tools can group commits and generate changelogs, and readers can scan a one-line log.
 
 - [Example]
 ```bash
@@ -75,14 +75,14 @@ when the message contains shell metacharacters or you are considering a message 
 ## How to commit
 
 - [Instruction] Inspect once with separate `git status` and `git diff` calls, then run the stage-and-commit chain.
-  - [Why] We want frequent small commits, and those only stay cheap if each one's tool overhead and context noise stay minimal.
+  - [Why] Repeated inspections add time and context to every small commit.
   - [Example] Don't inspect `git log` or prior commits to learn commit style - the format here is authoritative across all repos.
 
-- [Instruction] The index is a repo-global singleton with no owner - before any operation reads then acts on it, the committer must own its current state or abort.
-  - [Why] A repo-global index has no owner, so reading it now and acting later is racy - abort closes that gap.
+- [Instruction] Before any operation that reads and then acts on the index, confirm you own its current state or abort.
+  - [Why] Sessions share the index, so another session can change it between the read and the action.
 
-- [Instruction] The stager must not leave what it owns unowned - stage and commit in one uninterrupted chain, `git-hunk stage <id>` included, never as two separate tool calls.
-  - [Why] A staged-but-uncommitted file is unowned - any session's next commit can claim it - one invocation closes the gap.
+- [Instruction] Stage and commit in one uninterrupted chain, including any `git-hunk stage <id>` steps. Never split staging and committing across tool calls.
+  - [Why] Another session could commit your staged files between calls.
 
 - [Example]
 ```bash
@@ -107,10 +107,11 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
 
 - [Example] Wait with a standalone background `sleep 4` when Claude Code blocks foreground sleep. Then run `git diff --cached --name-only` in its own call.
 
-- [Example] Unstage each path that wait still lists as its own `git restore --staged <path>` command.
+- [Example] For each path still staged after the wait, run a separate `git restore --staged <path>` command.
 
 ## Guarded git commands
 
 The guard applies to explicit `git` and `git-hunk` invocations. Run each allowed standalone command separately.
 
-Open [`references/guarded-git-forms.md`](references/guarded-git-forms.md) before the first guarded command other than `commit` in a task, and whenever the guard blocks one: it lists each subcommand's allowed form and what to run in place of every blocked one.
+Open [`references/guarded-git-forms.md`](references/guarded-git-forms.md) before the first guarded command other than `commit` in a task and whenever the guard blocks a command.
+It lists the allowed forms and alternatives for blocked commands.

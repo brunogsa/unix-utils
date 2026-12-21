@@ -1,14 +1,14 @@
 # C4L2 Container Diagram
 
-The right level for a plan / tech-design architecture flowchart.
+Use C4L2 to show the architecture in a plan or technical design.
 
-Don't redraw the C4L1 from scratch - **build on it**:
+**Build on the C4L1 diagram.**
 
-- Copy the actor + system-under-design boxes + external systems from the spec's L1.
+- Copy the actors, systems under design and external systems from the spec's L1.
 - Then expand each system-under-design box with a `subgraph` exposing its internal containers (services, caches, modules, queues).
-- External systems stay opaque - their internals belong in *their* L2.
+- Leave external systems opaque. Their own L2 diagrams describe their internals.
 
-A reader who already saw the L1 should see the same outline (same actors, same external systems, same names) and just zoom into the boxes they care about. Redrawing breaks that continuity.
+Preserve actors, external systems and names so readers can find each L1 box and inspect its containers without having to learn a new layout.
 
 ## Glossary
 
@@ -47,8 +47,8 @@ flowchart TD
 ## Conventions
 
 - One `subgraph` per system-under-design box L1 had. External systems stay opaque (no subgraph).
-- Re-use L1 box title verbatim as subgraph title so the L1↔L2 correspondence is visible.
+- Reuse each L1 box title verbatim as the subgraph title so readers can match L1 to L2.
 - Containers follow naming rules: real module/service/store names, never "Component A".
 - Cross-boundary edges terminate at the inner container, not the wrapper: `Browser --> Auth`, not `Web --> API`.
-- Aim for ≤ 4 containers per subgraph; more = the subgraph deserves its own L3.
-- Keep total count of subgraphs + external boxes + actors ≤ 6. More = split into two L2 diagrams scoped differently.
+- Aim for at most 4 containers per subgraph. Give larger subgraphs their own L3.
+- Limit the combined number of subgraphs, external boxes and actors to 6. Above that, split the diagram into two L2 views with different scopes.

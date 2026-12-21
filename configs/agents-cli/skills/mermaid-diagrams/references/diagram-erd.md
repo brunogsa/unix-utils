@@ -1,6 +1,6 @@
 # Entity Relationship Diagram
 
-Shows the data model: entities (tables/collections), the attributes that carry a decision, and the cardinality between them.
+Show entities such as tables or collections, attributes that affect decisions and cardinality between entities.
 
 ## Glossary
 
@@ -48,7 +48,7 @@ erDiagram
 
 ## Cardinality glyphs - each side describes the entity it touches
 
-Both halves are independent: the left glyph states how many `LEFT` rows relate to one `RIGHT` row, and the right glyph states the reverse.
+Read the two glyphs independently. The left glyph counts `LEFT` rows per `RIGHT` row. The right glyph counts `RIGHT` rows per `LEFT` row.
 
 The crow's foot (`{` / `}`) always points outward, away from the line.
 
@@ -86,8 +86,8 @@ erDiagram
 ## Parse traps specific to `erDiagram`
 
 - **The relationship label is mandatory.** `ORDER ||--o{ SHIPMENT` fails with `Expecting 'COLON', 'STYLE_SEPARATOR', got 'NEWLINE'`.
-  - Fix: give the verb - `ORDER ||--o{ SHIPMENT : fulfils`. Use `: ""` only when no verb is honest.
-  - This is the one trap that bites hardest, because a labelled sibling edge on the line above makes the omission invisible to the eye.
+  - Add a verb as in `ORDER ||--o{ SHIPMENT : fulfils`. Use `: ""` only when no verb fits.
+  - A label on the preceding edge can make a missing label easy to overlook.
 
 - **Attribute lines are `type name key "comment"`, in that order** - the type comes first, unlike most schema languages.
 - **Multiple keys on one attribute are comma-separated**: `uuid order_id PK, FK` for a composite-key join table.
@@ -95,12 +95,12 @@ erDiagram
 
 ## Scope - attributes that carry a decision, not the whole schema
 
-[Instruction] Include primary keys, foreign keys, uniqueness constraints, and the fields the change actually touches - omit every other column.
+[Instruction] Include only primary keys, foreign keys, uniqueness constraints and fields the change affects.
 
 [Why] The schema and ORM already list every column. A second complete list can drift.
 
-It also buries the three fields the reader actually came for.
+A full list also makes the three relevant fields harder to find.
 
-[Instruction] Keep the diagram to 5-10 entities; past that, split it by bounded context rather than shrinking the boxes.
+[Instruction] Show 5 to 10 entities per diagram. For larger models, split by bounded context instead of shrinking the boxes.
 
 [Why] Past roughly ten entities, crossing edges make individual cardinalities hard to trace.

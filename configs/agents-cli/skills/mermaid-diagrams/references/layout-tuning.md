@@ -1,18 +1,18 @@
 # Layout tuning - render both and pick
 
-For any flowchart with subgraphs or more than ~6 nodes, layout is not a guess: render the alternatives and judge from the rendered PNG. Three axes, each cheap to try.
+For flowcharts with subgraphs or more than about 6 nodes, compare rendered PNGs across the three layout choices below.
 
 ## Subgraphs help or hurt - it depends on what you want
 
-A `subgraph` is a **hard containment box**: every node stays inside, so any edge crossing the boundary routes *around* the cluster wall instead of taking the shortest path.
+A `subgraph` keeps its nodes inside a box. Edges that cross the boundary may need to travel around the box, lengthening their paths.
 
-That containment is exactly what you want sometimes - and exactly what fights you other times. Decide per diagram which you're optimizing for:
+Decide whether the grouping helps readers understand this diagram.
 
-- **Keep subgraphs when grouping is the message.** If the reader must see "these systems share a domain or migration cohort", the box *is* the information - grouping outweighs longer edges.
+- **Keep subgraphs when grouping matters.** Longer edges are worthwhile when readers need to see "these systems share a domain or migration cohort".
 
-- **Drop subgraphs when the message is the wiring.** On a dense graph with many cross-cluster edges, containment walls multiply bends; flattening lets ELK minimize crossings *globally* - often much cleaner.
+- **Drop subgraphs when connections matter most.** Boundaries add bends to edges between groups. Removing them lets ELK minimize crossings across the entire graph.
 
-- **Annotation boxes are the exception** - a `subgraph "Legend"` or "Open decisions" box with *no* edges to the main graph costs nothing, so keep those even when you flatten domain clusters.
+- **Keep annotation boxes** such as `subgraph "Legend"` or "Open decisions" even when removing other groups. Without edges to the main graph, these boxes add no routing cost.
 
 [Why] Grouping changes edge routing even when the nodes and edges stay the same.
 
@@ -20,7 +20,7 @@ On a dense graph, render flat and grouped layouts and compare their PNGs.
 
 ## TD vs LR - render both and pick
 
-For flowcharts with subgraphs or > 6 nodes, `TD` and `LR` produce meaningfully different auto-layouts. Render both and judge from rendered PNG:
+Render both `TD` and `LR` for flowcharts with subgraphs or more than 6 nodes. Compare the resulting PNGs.
 
 ```bash
 # <scratchpad> = the scratchpad directory your system prompt names.
@@ -31,15 +31,15 @@ mmdc -i <scratchpad>/lr.mmd -o <scratchpad>/lr.png -w 1600 -H 1200
 # View both with the Read tool (Claude is multimodal).
 ```
 
-Compare on rendered images:
+Check each image for the following features.
 
-- **Subgraph titles intact** - header overlap = wrong direction.
-- **Edge crossings** - fewer is better; zero crossings reads ~2× faster.
-- **Aspect ratio** - tall narrow scrolls badly; very wide gets squeezed by sidebars.
-- **Pipeline alignment** - request→service→upstream reads as `LR`; sequential decisions as `TD`.
-- **Loop compactness** - pick the direction keeping feedback edges (cache reads, retries) as short local arcs.
+- **Subgraph titles** must remain visible. Change direction if headers overlap.
+- **Edge crossings** slow reading. Prefer fewer crossings. Readers can follow a diagram with zero crossings about twice as fast.
+- **Aspect ratio** affects scrolling in tall, narrow images. Sidebars squeeze very wide images.
+- **Pipeline alignment** favors `LR` for requests through a service to an upstream system and `TD` for sequential decisions.
+- **Loop compactness** favors the direction that keeps cache reads, retries and other feedback edges in short local arcs.
 
-Heuristic (verify visually anyway):
+Start with the direction below, then verify it visually.
 
 | Shape of the system | Try first |
 |---|---|
@@ -50,7 +50,7 @@ Heuristic (verify visually anyway):
 
 ## Dagre vs ELK - also render both for dense diagrams
 
-For flowcharts beyond ~10 nodes with many cross-cluster edges, Mermaid's ELK renderer often beats the default dagre. Render both and judge visually (same workflow as TD vs LR).
+For flowcharts with more than about 10 nodes and many edges between groups, ELK often improves on dagre. Render both and compare visually as for TD and LR.
 
 Enable ELK by prepending an init directive to the diagram source:
 
@@ -60,13 +60,13 @@ flowchart LR
   ...
 ~~~
 
-**Use the init directive above - NOT the YAML frontmatter `config: layout: elk`.** They are two different mechanisms, and the frontmatter one fails silently on older renderers:
+**Use the init directive above.** Older renderers silently ignore the YAML frontmatter setting `config: layout: elk`.
 
-- **Init directive** `defaultRenderer: elk` - the ELK renderer built into mermaid core. Works across mermaid 10.x and 11.x, so it's the portable choice regardless of which version your `mmdc` ships.
+- **Init directive** `defaultRenderer: elk` selects the built-in Mermaid ELK renderer. It works across Mermaid 10.x and 11.x regardless of which version `mmdc` ships.
 
-- **Frontmatter** `config: layout: elk` - the pluggable layout-engine API added in mermaid **11**, needing `@mermaid-js/layout-elk` installed. On 10.x it is **silently ignored** (no error, exit 0) and falls back to dagre.
+- **Frontmatter** `config: layout: elk` uses the Mermaid **11** layout API and requires `@mermaid-js/layout-elk`. Mermaid 10.x ignores it, falls back to dagre and exits 0 without an error.
 
-- **Tell them apart** - ELK routes edges as **orthogonal right-angle** segments; dagre uses **curved splines**. See curves when you asked for ELK? Check you used `defaultRenderer`, not `layout`.
+- **Check edge shapes.** ELK draws right angles and dagre draws curved splines. If you see curves after requesting ELK, check that you used `defaultRenderer` instead of `layout`.
 
 Compare on rendered PNGs:
 
@@ -77,6 +77,6 @@ Compare on rendered PNGs:
 
 Caveats:
 
-- GitHub's bundled Mermaid sometimes lags on ELK support. If a diagram renders worse on GitHub than locally, drop the init directive to fall back to dagre - treat ELK as opt-in.
+- GitHub's bundled Mermaid may lag in ELK support. Treat ELK as optional. If GitHub renders a diagram worse than local `mmdc`, remove the init directive to restore dagre.
 
-- ELK can be slower for very large diagrams (>50 nodes); usually not noticeable in `mmdc` but worth knowing if you script bulk renders.
+- ELK can slow bulk renders of diagrams with more than 50 nodes. The difference is usually small for individual `mmdc` runs.

@@ -11,26 +11,25 @@ compatibility: Needs the issue-tracker skill, plus the jira-cli skill for Jira o
 
 # Set issue priority
 
-Turn an issue into a defensible, labeled priority decision, on Jira or Linear. The output a human reviews is threefold: the **priority field**, a **Portuguese comment** explaining the call, and a **triaged marker** (the `pre-refined-ai` label where the platform has it).
+Set the Jira or Linear issue's **priority field** and explain the choice in a **Portuguese comment**.
+Add the **triaged marker** where the platform offers the `pre-refined-ai` label.
 
 ## Why this exists
 
-Priority on a debt card is only useful if the next person can audit *why*. A bare "Medium" tells
-them nothing; "Medium because the acute failure is already mitigated and what remains is regression
-risk in a frequently-touched read path" lets them agree or push back. This skill enforces that the
-rationale is written down, and that it argues against the adjacent levels - the boundary calls are
-where classification actually goes wrong.
+A bare "Medium" gives reviewers no reason to accept or challenge the priority. Give them the evidence behind it.
+"Medium because the acute failure is already mitigated and what remains is regression
+risk in a frequently-touched read path" explains the choice.
+Compare the priority with adjacent levels because reviewers most often disagree about where one level ends and the next begins.
 
 ## The rubric
 
-Classify against *objective criteria* (is there active production evidence? is the area frequently
-modified? is it being sunset?), not a gut sense of importance - the boundary between levels is
-precise and easy to misremember, so always check against the definitions below, never from memory.
+Always check the definitions below. The differences between levels are easy to misremember.
+Look for evidence of active failures in production, how often the area changes and whether the team plans to retire it.
 
-Fonte canônica da definição de prioridade de Débito Técnico usada pelo Time de Integrações.
-Classifique sempre pelo **critério objetivo**, não pela "sensação" de importância. Se o débito
-já causou um incidente mas o incidente **já foi mitigado**, ele deixa de ser iminente - reclassifique
-pelo risco residual (normalmente regressão → Medium), não pela gravidade do incidente passado.
+O Time de Integrações usa estes critérios como referência oficial para priorizar Débito Técnico.
+Classifique sempre pelo **critério objetivo**. A "sensação" de importância não basta.
+Se o incidente **já foi mitigado**, ele deixou de ser iminente. Reclassifique o débito pelo risco residual, independentemente da gravidade do incidente passado.
+Em geral, o risco residual é de regressão (Medium).
 
 ### Highest
 
@@ -111,49 +110,48 @@ Use the same criteria, reading "o débito" as "o problema que o ticket descreve"
 
 ## The one judgment call that trips people up
 
-A debt that **already caused an incident** feels like Highest. But Highest requires the failure to
-be *active and worsening*. If a fix has already mitigated the incident, the imminent-failure
-criterion no longer holds - reclassify by the **residual** risk. Usually that residual is "this
-coupling/pattern will bite again on the next change here", which is Medium's regression criterion,
-not Highest. State this explicitly in the comment when it applies, because it's the most common
-place a reviewer will disagree.
+Highest requires an *active and worsening* failure. After mitigation, reclassify the debt by **residual** risk.
+The usual concern is "this
+coupling/pattern will bite again on the next change here", which meets Medium's regression criterion.
+Explain that distinction in the comment when it applies. Reviewers most often disagree here.
 
 ## Choosing the platform
 
-Decide by evidence, never by key shape: `ACME-3160` (Jira) and `ABC-399` (Linear) look the same.
+A key alone cannot identify the platform. `ACME-3160` (Jira) and `ABC-399` (Linear) have the same format.
 
 - A `linear.app` URL, or the user naming Linear → Linear.
 - An `*.atlassian.net` URL, or the user naming Jira → Jira.
 - A key whose team prefix was already resolved earlier in the session → that platform.
 - Otherwise, ask the user which platform.
 
-Then read only the matching reference file: `references/jira.md` or `references/linear.md`. Only one is needed per run, so never open the other. The platform references hold only rubric-specific mappings; the [issue-tracker skill](../issue-tracker/SKILL.md) makes the calls.
+Read only the reference for the chosen platform, `references/jira.md` or `references/linear.md`.
+The reference maps rubric levels to platform values. The [issue-tracker skill](../issue-tracker/SKILL.md) makes the calls.
 
 ## Workflow
 
-Assume one or more issue keys or ids. Each step below names what to do; the platform reference holds the exact call. For each issue:
+Follow these steps for each issue key or ID. Use the platform reference for the operations and level mapping.
 
-1. **Read the issue and its comments.** Ground the rationale in what the issue actually says, not a guess. Use the platform reference for the exact call.
+1. **Read the issue and its comments.** Base the rationale on what they say.
 
-2. **Classify** against the rubric above. Pick the level whose *objective criterion* the issue meets. Name the adjacent level(s) you're ruling out - you'll justify against them.
+2. **Classify** the issue by the *objective criterion* it meets. Identify the adjacent levels to rule out in the rationale.
 
-3. **Confirm the priority values** with the target platform before writing, since names and numeric codes differ per platform. The platform reference holds the exact call and the level mapping.
+3. **Confirm the priority values** before writing. Names and numeric codes differ between platforms.
 
-4. **Set the priority.** The platform reference holds the exact call.
+4. **Set the priority.**
 
-5. **Post the rationale comment (Portuguese)** using the structure below. The platform reference holds the exact call and format.
+5. **Post the rationale comment (Portuguese)** using the structure below and the platform's format.
 
-6. **Mark as triaged**, last, so the marker means "triaged with justification". The platform reference holds the exact call and how to preserve existing labels.
+6. **Mark as triaged** last so the marker means "triaged with justification". Follow the platform reference to preserve existing labels.
 
-7. **Verify** priority and marker landed, and report each issue's final state back to the user.
+7. **Verify** the priority and marker, then report each issue's final state to the user.
 
-When several issues are in play, do them in one pass and present a table (key → current → proposed → one-line reason) so the user can sanity-check the whole batch at a glance.
+For multiple issues, prepare the proposals in one pass. Show a table with each issue's key, current priority, proposed priority and one-line reason.
 
-In batch mode, add one step before any write (steps 4-6): present the proposals, changes first and unchanged issues listed compactly, and write only what the user approves.
+In batch mode, show the table before any write (steps 4-6). Put changes first and summarize unchanged issues. Apply only the changes the user approves.
 
 ## Comment structure
 
-Portuguese, brief but complete. The shape that makes it auditable:
+Write a brief Portuguese comment in this format.
 
 ```markdown
 ## Prioridade: <Nível>
@@ -171,15 +169,13 @@ _Referência: critérios de prioridade do Time de Integrações (pré-refino AI)
 
 The heading shows the rubric level, plus the platform value when it differs, e.g. `## Prioridade: Lowest (Linear: Low)`.
 
-You don't always need both "por que não" blocks - include the boundary(ies) that are genuinely
-close. A Lowest call rarely needs "por que não Highest". Argue the neighbors that a reviewer might
-actually propose instead.
+Include only the "por que não" blocks for adjacent levels a reviewer might propose.
+A Lowest rating rarely needs "por que não Highest".
 
 ## Notes
 
-- **Don't invent evidence.** If the card doesn't state occurrence counts or production signals, say
-  the classification is based on the described risk, and flag the missing evidence as a `Dúvida` for
-  the user rather than fabricating a number.
+- **Don't invent evidence.** If the issue lacks occurrence counts or production signals, explain that you used the described risk.
+  Flag the missing evidence as a `Dúvida` for the user.
 - Platform-specific notes live in the platform reference.
 
-[`assets/flowchart.md`](assets/flowchart.md) is a human-facing overview of this flow - do NOT load it.
+[`assets/flowchart.md`](assets/flowchart.md) shows the workflow for human readers. Do NOT load it.

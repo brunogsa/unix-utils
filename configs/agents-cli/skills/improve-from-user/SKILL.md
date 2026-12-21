@@ -5,21 +5,21 @@ description: "Mine the current session's user turns, or a batch window of stored
 
 # Improve from User
 
-Review user feedback - from the current session's transcripts - and identify learnings to add to AGENTS.md or skills.
+Review feedback in the current session's transcripts and identify lessons to add to AGENTS.md or skills.
 
-Steps 2-7 run inline; only step 1's read stage can fan out to background subagents (session-sweep mode only, per its reference).
+Run steps 2 through 7 inline. Only the read stage of step 1 in session-sweep mode can use background subagents, as its reference explains.
 
-This skill is **read-only on input artifacts**: it does NOT strip AI markers, resolve PR comments, or address the questions they raise.
+Treat input artifacts as **read-only**. Leave AI markers, PR comments and the questions they raise untouched.
 
 Those downstream actions belong to the `address-ai-comments` and `address-pr-comments` skills.
 
-It DOES write to AGENTS.md and skill files (SKILL.md, references/, scripts/, assets/), at the repo-tracked path those symlinks resolve to (see Scope) - with user approval per step 7.
+With user approval in step 7, edit AGENTS.md and skill files (SKILL.md, references/, scripts/, assets/) at the tracked paths behind their symlinks. See Scope.
 
 ## Usage
 
 `/improve-from-user [feedback-source]`
 
-The `feedback-source` arg is freeform; parse it semantically. Recognised forms:
+Interpret `feedback-source` by meaning. It accepts free-form input matching these forms.
 
 | Form | Mode |
 |---|---|
@@ -32,34 +32,36 @@ Examples:
 
 ## Batch run
 
-`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` for one PR, clusters the window's learnings by finding class and proposes one rule per cluster, each accepted rule landing as its own commit.
+Use `/improve-from-user last <n> weeks` for a time window or `/improve-from-user <PR>` for one PR.
+Group learnings by finding class, propose one rule per cluster and commit each accepted rule separately.
 
-Load [`references/learn-ledger.md`](references/learn-ledger.md) "Batch run" and follow its steps in order; it owns the capture, the listing, the clustering, the proposals and the landings.
+Follow the "Batch run" steps in [`references/learn-ledger.md`](references/learn-ledger.md) in order for capture, listing, clustering, proposals and landings.
 
-Its "Batch run recovery" section points to [`references/batch-run-recovery.md`](references/batch-run-recovery.md), which owns what happens when a run crashes, when the developer defers a cluster, and how an earlier landing is found again.
+Its "Batch run recovery" section links to [`references/batch-run-recovery.md`](references/batch-run-recovery.md) for crashes, deferred clusters and earlier landings.
 
 ## Scope
 
-- **AGENTS.md** (`~/.claude/CLAUDE.md`) -- high-level principles, workflow rules, TL;DRs
-- **Skills** (`~/.claude/skills/*/SKILL.md`) -- detailed examples, domain knowledge, tool docs
+- **AGENTS.md** (`~/.claude/CLAUDE.md`) contains high-level principles, workflow rules and TL;DRs.
+- **Skills** (`~/.claude/skills/*/SKILL.md`) contain detailed examples, domain knowledge and tool documentation.
 
-Every run shares one write-target rule, resolved by `scripts/resolve-repo-targets.py`: before writing anywhere, it rejects an existing nonsymlink at ~/.claude/CLAUDE.md or ~/.claude/skills. Verify the specific tracked target before writing.
+Before any write, `scripts/resolve-repo-targets.py` rejects an existing path at `~/.claude/CLAUDE.md` or `~/.claude/skills` unless it is a symlink.
+Verify the specific tracked target before writing.
 
-A detached regular file - left behind by `/config` or `update-config`'s temp+rename - makes it die loudly rather than silently write a file the repo no longer tracks.
+`/config` or `update-config` can replace a symlink with a regular file when renaming a temporary file. The resolver stops before editing that untracked copy.
 
 When the symlink is healthy, the write target is the repo-tracked source path behind it.
 
-Every run, from any repo, can write the global set: the repo-tracked paths behind `~/.claude/CLAUDE.md` and `~/.claude/skills/*` (`realpath` them), which live in `~/unix-utils/configs/agents-cli/`.
+From any repo, use `realpath` to locate the global targets behind `~/.claude/CLAUDE.md` and `~/.claude/skills/*`. Every run can edit those tracked files in `~/unix-utils/configs/agents-cli/`.
 
-- Most lessons are about how the agent works, which global rules govern, so a run that could not write them would lose them.
+- Most lessons concern agent behavior that global rules govern. Restricting writes to the current repo would lose those lessons.
 
 Running from any repo other than unix-utils adds a second set, that repo's own `CLAUDE.md` / `.claude/skills/*`, as reported by the resolver.
 
-This write-target rule covers every run, but repo-scoping the **read** side only applies to session-sweep mode - which `~/.claude/projects/*` transcripts the session sweep mines.
+These write rules apply to every run. Only session-sweep mode limits which `~/.claude/projects/*` transcripts it reads by repo.
 
 ## Execution
 
-If step 1 yields zero items (no quote-worthy session moments), report that and stop - never run analysis on nothing.
+If step 1 finds no session moments worth quoting, report zero items and stop before analysis.
 
 ## Step 1: Extract User Feedback Items (main context)
 
@@ -67,13 +69,13 @@ Run session-sweep mode (empty arg / `this session`): [`references/session-sweep-
 
 Then drop items an earlier run already decided, per [`references/learn-ledger.md`](references/learn-ledger.md).
 
-**Session-sweep items use the unified format below** so steps 2-7 treat them uniformly, whether step 1 ran inline or fanned out to subagents.
+Use the unified format for session-sweep items so steps 2 through 7 can process inline and delegated results together.
 
 ### Unified item format
 
-Format each item as a top-level bullet with five sub-bullets - keep the structure consistent so steps 2-7 can parse it.
+Give each item one top-level bullet and five sub-bullets so steps 2 through 7 can parse it.
 
-This also lets an escalated read-stage subagent's returned items merge cleanly with everyone else's:
+The same format lets you merge items from read-stage subagents.
 
 ```
 - **Feedback N: [short title]**
@@ -84,23 +86,23 @@ This also lets an escalated read-stage subagent's returned items merge cleanly w
   - **Lesson drawn**: <generalizable takeaway as you currently see it; step 2's clustering will challenge and refine it>
 ```
 
-This list is step 2-7's working input. When session-sweep mode's read stage escalates to subagents, merge every subagent's returned items into this one list before step 2.
+Use this list as input for steps 2 through 7. If subagents handled the read stage, merge all their items into the list before step 2.
 
 - Verbatim quotes matter most for an escalated read-stage subagent, which sees only its own file slice.
 
-- Paraphrases smooth over nuance; verbatim preserves it.
+- A paraphrase can lose details that matter to the lesson.
 
 ## Steps 2-7: Analyze, Present, Apply (main context)
 
-2. **Cluster and rank candidate learnings** - Group feedback items that raise the same underlying point into a single candidate, whether they came from one session or several.
-   - Rank candidates by how many distinct sessions raised each one - a finding raised in 5 sessions is stronger evidence than a one-off.
-   - This replaces surfacing N near-duplicate proposals for the same point.
+2. **Cluster and rank candidate learnings.** Group feedback about the same underlying point into one candidate across sessions.
+   - Rank candidates by the number of distinct sessions that raised them. Five sessions provide stronger evidence than one.
+   - Grouping avoids repeated proposals for the same point.
    - For each candidate, ask:
      - Is this a recurring pattern or a one-off situation?
      - Would this prevent future bugs or improve code quality?
      - Is it general enough to apply across projects?
 
-3. **Generalize to language-agnostic principles** - Reframe each candidate as a universal principle, not language-specific syntax. Focus on the *why*, not the *how*.
+3. **Generalize to language-agnostic principles.** Explain why each principle applies across languages. Omit language-specific syntax.
 
 4. **Determine target file** - For each candidate:
    - High-level principle or workflow rule → AGENTS.md (appropriate section)
@@ -111,16 +113,16 @@ This list is step 2-7's working input. When session-sweep mode's read stage esca
    - Domain-specific knowledge → relevant domain skill
    - New topic not covered by existing skills → propose a new skill
 
-   If the resolved target repo has no `CLAUDE.md` yet, propose creating one at its root - under the same per-item approval gate as any other edit.
+   If the target repo lacks `CLAUDE.md`, propose creating one at its root. Require the same per-item approval as for any edit.
 
    In every mode and from every repo, consider both target sets (see Scope) for each candidate, and place it by the global AGENTS.md's Foundations rule:
    - Cross-cutting and always-needed → the global AGENTS.md.
    - Domain knowledge or a how-to that holds across repos → a global skill.
    - A repo-specific gotcha, convention, or how-to → the current repo's own `CLAUDE.md` or `.claude/skills/*`.
 
-   The global AGENTS.md loads every session, so a client-repo domain fact placed there taxes every future project.
+   The global AGENTS.md loads in every session. A fact about one client repo would consume context in every other project.
 
-   In a unix-utils sweep, a candidate that only fits the repo-specific bucket has no write target: drop it from what gets written, and list it in step 6 with the repo it came from.
+   In a unix-utils sweep, repo-specific candidates have no write target. Skip the edit and list each candidate with its source repo in step 6.
 
    A global edit made from another repo lands in `~/unix-utils`, outside CWD's `git status`, so name each edited unix-utils path in the closing report.
 
@@ -129,21 +131,21 @@ This list is step 2-7's working input. When session-sweep mode's read stage esca
    - Is there a related guideline that needs clarification?
    - Would this contradict any existing content?
    - **When it already exists, don't file it as "Already Covered" and drop it.**
-   - The user raising it again is evidence the current wording isn't landing.
-   - Diagnose why it didn't land, then propose the matching fix as a **Strengthen** candidate (same per-item approval as a new addition, step 7):
+   - A repeated correction shows that the existing wording failed to guide behavior.
+   - Identify why the rule failed. Propose a **Strengthen** candidate with the same per-item approval as a new addition in step 7.
      - Wording didn't cover this exact case → reword the `[Instruction]` (or the relevant sentence, in a skill without markers) to close that gap.
      - No concrete illustration → add an `[Example]` showing the missed case.
      - It's been missed more than once, or the cost of missing it is high → promote it to `CRITICAL`.
      - Several near-misses point at the same root cause → fold them into one strengthened bullet rather than stacking near-duplicates.
 
-   - Only file as genuinely "Already Covered" (no edit proposed) when the feedback was a passing mention or question, not a correction of behavior that diverged from the existing rule.
+   - Use "Already Covered" without a proposed edit only for a passing mention or question. A correction of behavior that violated the rule requires a proposal.
 
 6. **Present findings** - Show the user:
    - What learnings were identified
    - How they were generalized
    - Target file for each (AGENTS.md or which skill), and whether it is in the global or the repo set
-   - Which are new vs already covered vs already-covered-but-strengthened
-   - Proposed additions (if any), plus proposed strengthenings of existing rules (if any) - each showing the current wording next to the proposed one
+   - Whether each lesson is new, already covered or a proposal to strengthen an existing rule
+   - Each proposed addition or strengthening, with current and proposed wording side by side
    - Repo-specific findings dropped from a unix-utils sweep (not written), each labeled with its originating repo
 
 7. **Apply changes only with approval** - Wait for user confirmation before modifying any file.
@@ -151,21 +153,21 @@ This list is step 2-7's working input. When session-sweep mode's read stage esca
 
 ## Step 8: Post-edit audit reminder (main context)
 
-After steps 2-7 finish inline, the main session prints a short reminder.
+After completing steps 2 through 7 inline, print the following reminder in the main session.
 
-Each audit then runs in *that* fresh session's main context, with the user in the loop for every finding:
+Run each audit in the fresh session's main context so the user can review every finding.
 
 > Edits applied. Run the audits in a fresh session when you're ready:
 > - `/harness-consistency-check` - semantic coherence (3-subagent ensemble, union of 3 samples)
 > - `/harness-perf-check` - research-backed budgets
 
-Why a reminder instead of an automatic run:
+Leave the audits for a fresh session for the following reasons.
 
-- **The audit must read the final files.** Run nested here, its 3 ensemble subagents would sample a half-applied edit set.
+- A nested audit could show its three subagents a partially edited set of files. They need the final files.
 
-- **User-in-the-loop triage.** A fresh main-context session shows the user every finding turn-by-turn.
+- In a fresh main session, the user can review each finding as it arrives.
 
-- **Batching wins.** One audit pass after several `/improve-*` invocations beats N passes per micro-edit.
+- A single audit after several `/improve-*` calls avoids rerunning both checks after each small edit.
 
 ## Output Format
 
@@ -205,7 +207,7 @@ Number these alongside the additions above so they share the same approve-by-num
 
 ## Guidelines for Generalization
 
-- Focus on the underlying principle, not syntax
-- Describe *what* to do and *why*, not language-specific *how*
-- Keep guidelines concise (1-2 sentences max)
-- Principles go to AGENTS.md; examples and domain knowledge go to skills
+- Identify the principle behind the correction.
+- Explain what to do and why it applies across languages.
+- Keep each guideline to one or two sentences.
+- Put principles in AGENTS.md and examples and domain knowledge in skills.

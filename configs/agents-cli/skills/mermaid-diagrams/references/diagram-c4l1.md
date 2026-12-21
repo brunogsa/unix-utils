@@ -1,6 +1,8 @@
 # C4L1 Context Diagram
 
-Shows the system under design and its external actors. Keep it high-level - no internal implementation details. Default small views to `flowchart TD`; for larger or subgraph-heavy views render TD and LR and select the more readable layout. Use clear node shapes to distinguish actors from systems.
+Show the system under design and its external actors. Use distinct shapes for actors and systems. Omit internal implementation details.
+
+Default to `flowchart TD` for small diagrams. For larger diagrams or those with many subgraphs, render TD and LR and choose the more readable layout.
 
 ```mermaid
 %% complexity: c4
@@ -19,17 +21,17 @@ flowchart TD
 
 [Instruction] In a C4L1 with focal subject X, only show edges whose source OR target is X.
 
-Don't draw inter-third-party arrows for "completeness" - they belong in a wider ecosystem diagram or in L2.
+Avoid adding third-party arrows for "completeness". Reserve them for a wider ecosystem diagram or L2.
 
 [Why] Edges between third parties obscure the focal system's contract in an L1 diagram.
 
-[Example] If a Hub posts orders directly to OMS (bypassing X), don't draw `Hub --> OMS` in X's L1 - drop the arrow even though the relationship exists.
+[Example] If a Hub posts orders directly to OMS and bypasses X, omit `Hub --> OMS` from X's L1.
 
 Annotate it inside the Hub's node label if context-critical.
 
 ## Abstraction level - roles, not fields
 
-[Instruction] L1 talks about ROLES (orders, invoices, sync, fan-out). L2 talks about specific containers/objects/fields. Don't leak L2 detail into L1.
+[Instruction] Describe roles such as orders, invoices, sync and fan-out in L1. Reserve specific containers, objects and fields for L2.
 
 [Why] L1 explains roles. Field-level detail belongs in L2 and obscures the L1 view.
 
@@ -37,11 +39,11 @@ Annotate it inside the Hub's node label if context-critical.
 
 ## Uniform pattern when N entities play the same role
 
-[Instruction] When N entities share a role, use the SAME edge labels for the common pattern; append per-instance deltas only where they truly differ.
+[Instruction] Use identical edge labels for the behavior that N entities share. Append only differences specific to each entity.
 
-[Why] Uniformity is itself information - it tells the reader "these all play the same role" at a glance.
+[Why] Identical labels tell readers "these all play the same role" at a glance.
 
-Bespoke labels per entity force the reader to read each label and *infer* the shared role.
+Unique labels force readers to compare every entity to infer its shared role.
 
 [Example] Four ERPs (Protheus Omicron/Sigma/Rho + SAP1 NSB) all play the "1.0 ERP" role.
 
@@ -51,12 +53,12 @@ Append per-brand deltas only where they apply (Omicron adds `+ envia Pedidos e d
 
 ## Worked example lives in a sibling file
 
-A validated real-world C4L1 - the Integrador as anti-corruption layer across a strangler-fig migration - is in [`diagram-c4l1-strangler-fig-example.md`](diagram-c4l1-strangler-fig-example.md).
+The validated migration example in [`diagram-c4l1-strangler-fig-example.md`](diagram-c4l1-strangler-fig-example.md) shows Integrador as the anti-corruption layer during a strangler-fig migration.
 
-It realizes every rule above and adds four techniques for busier diagrams.
+It applies every rule above and illustrates four techniques for complex diagrams.
 
-Those are: a self-documenting focal node, and subgraphs grouped by environment or cohort.
+The focal node describes its role. Subgraphs group systems by environment or cohort.
 
-Plus: migration direction encoded as color with a `%%` comment explaining it, and a bypass recorded in a node label instead of an arrow.
+Colors show migration direction, which a `%%` comment explains. A node label describes a bypass without adding an arrow.
 
-Read it only when the diagram has many third-party systems or a legacy-vs-target split; the rules above suffice for a simple one.
+Read the example only for diagrams with many third-party systems or a split between legacy and target systems.

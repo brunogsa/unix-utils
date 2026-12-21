@@ -1,14 +1,14 @@
 # Reading start point and flow ordering
 
-A static architecture diagram is read like a map: the reader needs to know **where to enter** and, when a flow has multiple steps, **what order to follow them in**.
+Show where to start reading a static architecture diagram and which order to follow in a multi-step flow.
 
-Two cheap conventions handle both - apply them whenever a reader could otherwise follow the wrong edge first.
+Use these conventions whenever readers could follow the wrong edge first.
 
 ## Mark the start point with `classDef`
 
-Highlight the entry actor (or the first system the reader should look at) with a distinct fill color so the reader's eye lands there first.
+Give the entry actor or first system a distinct fill color so readers know where to begin.
 
-Re-use the class name `start` across diagrams for consistency:
+Use the same `start` class across diagrams.
 
 ~~~mermaid
 flowchart TD
@@ -19,13 +19,13 @@ flowchart TD
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ~~~
 
-The actor shape `(["…"])` already says "person" semantically; the highlight reinforces "this is where you start reading."
+The actor shape `(["…"])` means "person". The highlight tells readers "this is where you start reading."
 
 ## Number the flow when ordering matters
 
-If the diagram describes a multi-step flow (Apply → derive → cache → query, login → fetch → render), prefix edge labels with `1.`, `2.`, `3.` so the reading order is unambiguous.
+For multi-step flows such as Apply → derive → cache → query or login → fetch → render, prefix edge labels with `1.`, `2.`, `3.` to show the order.
 
-Use letters (`1a`, `1b`, `1c`) for siblings inside a step that fan out in parallel or whose internal order doesn't matter - they all "happen as part of step 1":
+Use letters (`1a`, `1b`, `1c`) for parallel or unordered actions within a step. These actions all "happen as part of step 1".
 
 ### Glossary
 
@@ -57,18 +57,18 @@ Conventions:
 
 - **Numbers (`1`, `2`, `3`)** mark sequence: step 2 starts after step 1 finishes.
 - **Letters (`1a`, `1b`, `1c`)** mark sibling sub-steps of one parent: parallel or any order within that step.
-- **Phase prefixes** (`1a`...`2a`...) when the diagram contains 2+ discrete flows triggered by different events (e.g., "on Apply" vs "on tab switch"). Phase number = major identifier; sub-letter = within-phase order.
+- **Phase prefixes** (`1a`...`2a`...) distinguish flows with different triggers, such as "on Apply" and "on tab switch". The number identifies the phase and the letter orders steps within it.
 
-- **Dashed alternative within a step** - `"1c (fallback). on X failure"` signals alternative path within step 1c.
+- **Dashed alternatives** like `"1c (fallback). on X failure"` show another path within step 1c.
 
-- **Skip numbers** for pure-structure diagrams or tiny ones; numbers earn their place when there are ≥3 directed edges or branching.
+- **Skip numbers** for structural or tiny diagrams. Number flows with at least three directed edges or branching.
 
 ## Don't over-color
 
-One `classDef start` + default styling is usually enough. Data stores get cylinder shape `[(…)]`; external nodes get `"…<br/>external"` in the label. Every extra color is one more thing the reader decodes.
+One `classDef start` usually suffices with default styling. Use cylinders `[(…)]` for data stores and `"…<br/>external"` for external nodes. Readers must decode each extra color.
 
 ## Diff legend for to-be / migration / flowchart-diff diagrams
 
-When showing a **target ("to-be"), migration or changed state**, mark each step added, changed or removed so the reader tells *what's real now* from *what's different* - the one case extra color earns its keep.
+For a **target ("to-be"), migration or changed state**, use extra color to distinguish added, changed and removed steps from current behavior.
 
-Load [`diagram-lifecycle.md`](diagram-lifecycle.md) - covers the one added / changed / removed legend, the state-it-in-diagram rule, and the `classDef` recipe.
+Load [`diagram-lifecycle.md`](diagram-lifecycle.md) for the shared added, changed and removed legend, its placement in the diagram and the `classDef` recipe.

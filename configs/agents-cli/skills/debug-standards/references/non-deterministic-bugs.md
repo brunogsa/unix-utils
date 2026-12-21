@@ -2,8 +2,8 @@
 
 Read this when a bug does not reproduce on every run, or before trusting a `git bisect` verdict on a flaky test.
 
-- [Instruction] On a non-deterministic bug, raise the reproduction rate - loop the repro 100×, add load or contention, narrow the timing window - rather than waiting for a clean repro.
-  - [Why] A bug reproducing 30% per loop-run is already debuggable; demanding determinism first blocks progress on these bugs.
+- [Instruction] Increase the failure rate for intermittent bugs by repeating the reproduction 100×, adding load or contention, or narrowing the timing window.
+  - [Why] A bug that appears in 30% of runs is frequent enough to investigate without waiting for a deterministic failure.
 
-- [Instruction] On a flaky test, re-run the bisected "first bad" commit 3+ times; if it doesn't deterministically fail, discard the verdict and look outside the commit range.
-  - [Why] `git bisect` assumes determinism; a flaky test yields a false "first bad" outside the range: env, contention.
+- [Instruction] Rerun a flaky test 3+ times on the bisected "first bad" commit. Unless it fails every time, discard the verdict and investigate outside the commit range.
+  - [Why] `git bisect` assumes repeatable results. Environment or contention can produce a false "first bad" commit.

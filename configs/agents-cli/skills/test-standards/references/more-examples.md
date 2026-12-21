@@ -1,6 +1,6 @@
 # More examples
 
-Worked bad/good contrasts moved out of `SKILL.md`, grouped by the section whose rule each one illustrates.
+Each section pairs examples of a problem and its fix with the corresponding rule in `SKILL.md`.
 
 ## Descriptive titles (BDD-like)
 

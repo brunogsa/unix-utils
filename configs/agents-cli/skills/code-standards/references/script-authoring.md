@@ -4,21 +4,21 @@ Read this before you create, convert, rename, or add tests for a standalone scri
 
 ## Language and conversion
 
-- [Instruction] Default script targets to Python unless a `# Requires-npm: <package> - <stdlib gap>` directive selects `.js` by naming a package Python's stdlib cannot substitute.
+- [Instruction] Use Python by default. Choose `.js` only when `# Requires-npm: <package> - <stdlib gap>` names a package Python's standard library cannot replace.
   - [Why] A named stdlib gap justifies the cost of maintaining a second script language.
 
 - [Instruction] Convert a `.sh` script to its target language when it embeds `awk`, `jq`, `sed -E`, or a here-doc, or when it exceeds 128 lines with none of those four.
-  - [Why] Either signal marks a script unreadable end-to-end by a junior - flagging 54 of 82 repo scripts for conversion.
+  - [Why] Either condition suggests junior readers may struggle to follow the script. The rule flagged 54 of 82 repo scripts.
 
-- [Instruction] Exempt a script from that verdict when a per-invocation cold start is measurable - a per-tool-call hook, or a ccstatusline widget command; exclude `install.sh` from the bar entirely.
-  - [Why] A script re-entered per call pays that cold start each time; `install.sh` bootstraps interpreters a conversion needs.
+- [Instruction] Exempt scripts with a measurable cold start per invocation, such as per-tool-call hooks or ccstatusline widget commands. Always exclude `install.sh`.
+  - [Why] Repeated invocations incur startup costs each time. `install.sh` installs interpreters a conversion would need.
 
 ## Naming
 
-- [Instruction] Name every script `<verb>-<object>[-<qualifier>]` in kebab-case, sourcing the verb list, category denylist, and abbreviation allowlist from `scripts/naming-rule-lexicon.json` - never restate them here.
-  - [Why] A lexicon file keeps the verb list, denylist, allowlist one edit, not a prose rewrite scattered across every change.
+- [Instruction] Use kebab-case `<verb>-<object>[-<qualifier>]` for every script. Read the verb list, category denylist and abbreviation allowlist from `scripts/naming-rule-lexicon.json`. Never copy them here.
+  - [Why] With one lexicon, changing a naming rule requires one edit and leaves no stale copies.
 
 ## Tests
 
 - [Instruction] Test every `.py` script with `pytest` and every `.js` script with `node:test`, in a `<stem>.test.<ext>` file inside a `tests/` directory beside the script.
-  - [Why] A shared runner and filename convention retire this repo's hand-rolled bash harnesses, one framework instead of many.
+  - [Why] A standard runner and filename pattern per language replace the repo's custom bash test runners.

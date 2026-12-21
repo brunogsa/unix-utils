@@ -2,7 +2,7 @@
 
 Read this when [check-doc-format](../../check-doc-format/SKILL.md) flags a comment violation, or when a comment carries bullets.
 
-The caps themselves live in `SKILL.md`; this file holds the remedies and bad/good pairs for each.
+This file pairs fixes with examples for each cap in `SKILL.md`.
 
 ## Contents
 
@@ -15,13 +15,15 @@ The caps themselves live in `SKILL.md`; this file holds the remedies and bad/goo
 
 ## What the script reads
 
-It covers TypeScript/JavaScript, shell, and Python, taking the language from the file extension and then the `#!` shebang - pass `--lang` when a file has neither.
+The script checks TypeScript, JavaScript, shell and Python. It checks the file extension first, then the `#!` shebang. Pass `--lang` when both are missing.
 
-A Python docstring - the first statement of a module, class, or function body - is held to the width cap only, since every other rule reads `#` comment shape a docstring never has. Any other triple-quoted string is data and goes unmeasured.
+A Python docstring is the first statement of a module, class or function body. Only the width cap applies because the other checks expect `#` comments.
+
+The script ignores other triple-quoted strings as data.
 
 ## WIDTH - over-64-char lines
 
-- [Instruction] When a trailing comment pushes its physical line over 64 chars, move the comment above the code as its own line(s) rather than shortening it in place.
+- [Instruction] When a trailing comment makes a line exceed 64 characters, move the comment above the code. Keep its full text and wrap it as needed.
   - [Why] An overflowing end-of-line comment stays out of sight at the right margin.
 
 ```ts
@@ -39,7 +41,7 @@ quantidadeVenda: 7,
 - [Instruction] Put a blank line above any standalone comment block whose preceding physical line is code.
   - [Why] A blank line separates the comment from the code above and associates it with the code below.
 
-- [Instruction] Skip that blank line when the preceding line OPENS the comment's scope - it ends in `{`, `(`, `[`, or is a `case`/`default` label - or is a `#!` shebang.
+- [Instruction] Skip the blank line after a `#!` shebang or a line that opens the scope by ending in `{`, `(`, `[` or a `case`/`default` label.
   - [Why] An opening scope has no preceding sibling that readers could associate with the comment.
 
 ```ts
@@ -66,7 +68,7 @@ const envOverrides = {
 
 ## PARAGRAPH and SENTENCE-BREAK - where a break may land
 
-- [Instruction] When sentence-aligned breaks still leave a paragraph over 4 lines, trim the sentence or split it in two - never cut at an arbitrary line count.
+- [Instruction] If a paragraph still exceeds 4 lines after breaks between sentences, trim or split a sentence. Never break a sentence at an arbitrary line count.
   - [Why] Breaking a sentence to hit four lines makes the paragraph harder to read.
 
 ```ts
@@ -121,7 +123,7 @@ Good (rewritten as two complete sentences, break lands on the period):
   - [Why] Extra spaces before a top-level bullet imply a nesting level that doesn't exist.
 
 - [Instruction] Indent sub-bullets using the file's own indent convention (tab, 2-space, or 4-space), consistently across the list.
-  - [Why] Indentation that varies between bullets in one list reads as accidental rather than intentional.
+  - [Why] Inconsistent indentation can make sibling bullets look nested.
 
 ```ts
 Bad (bullet over-indented; no blank line after a 2-line-wrapped bullet):

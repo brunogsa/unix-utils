@@ -22,16 +22,15 @@ for f in <scratchpad>/d*.mmd; do
 done
 ```
 
-Install if missing: `npm i -g @mermaid-js/mermaid-cli`.
+If `mmdc` is missing, run `npm i -g @mermaid-js/mermaid-cli`.
 
-Validate each fenced block independently - one broken block doesn't fail-fast the renderer for the others.
+Validate each fenced block independently so one broken block cannot prevent checks on the others.
 
 ### Diagram complexity
 
-Run `~/unix-utils/configs/agents-cli/scripts/check-mermaid.py <file.md-or-mmd>`.
-To enumerate blocks, pass `--extract` and the files.
-Before an edit, `--extract-before-edit` tolerates an unfinished fence.
-To check only changed blocks, pass their JSON array on stdin with `--changed-blocks-json`.
+Run `~/unix-utils/configs/agents-cli/scripts/check-mermaid.py <file.md-or-mmd>`. To enumerate blocks, pass `--extract` and the files.
+
+Before an edit, `--extract-before-edit` tolerates an unfinished fence. To check only changed blocks, pass their JSON array on stdin with `--changed-blocks-json`.
 
 The edit hook checks changed diagrams. Move long labels into nearby prose.
 
@@ -41,7 +40,9 @@ The edit hook checks changed diagrams. Move long labels into nearby prose.
 | C4 flowchart | 32 | 32 | 16 | 32 | |
 | Sequence | 4 | 32 | 16 | 32 | 64 |
 
-Put `%% complexity: c4` immediately above the flowchart declaration for C4L1 and C4L2. In a sequence diagram each lane counts as one node, including lanes introduced by messages. Total words help review density. ER and state diagrams still use the render check.
+Put `%% complexity: c4` immediately above the flowchart declaration for C4L1 and C4L2. Count every sequence lane as one node, including lanes introduced by messages.
+
+Use total words to assess density. Keep the render check for ER and state diagrams.
 
 ### Split diagrams with the overview first
 
@@ -55,17 +56,17 @@ Put `%% complexity: c4` immediately above the flowchart declaration for C4L1 and
 
 ### Target renderer
 
-Author against the locally-installed `mmdc` (`mmdc --version`); validate every diagram with it before committing.
+Check the installed version with `mmdc --version`. Write for that version and validate every diagram locally before committing.
 
 - `mmdc` exit 0 is necessary but only sufficient when your publish target renders the same Mermaid version as your local `mmdc`.
 - A different target (e.g. GitHub's pinned version) can still reject what passed locally.
-- Prefer conservative forms that render identically across versions: quote every node and edge label, and use `<br/>` (never `\n`) for line breaks.
+- For consistency across versions, quote every node and edge label. Use `<br/>` for line breaks and avoid `\n`.
 - Bare `\n` renders as the literal characters `\n` on older renderers.
 
 ### Common parse traps that pass eyeball review but fail `mmdc`
 
-- **Unquoted parens / brackets inside pipe-delimited edge labels** - `A -->|label (with parens)| B` fails: mermaid reads `(` as the start of a node shape.
-  - Fix: quote the whole label - `A -->|"label (with parens)"| B`.
+- **Quote parentheses and brackets in pipe-delimited edge labels.** Mermaid reads `(` in `A -->|label (with parens)| B` as the start of a node shape.
+  - Quote the whole label as `A -->|"label (with parens)"| B`.
   - Applies to `()`, `[]`, `{}`, and `(())` inside any pipe label.
 
 - **Special characters in node display text** - `:` `(` `)` `&` `/` are usually fine inside `["..."]` but break inside bare `[...]`.
@@ -74,14 +75,14 @@ Author against the locally-installed `mmdc` (`mmdc --version`); validate every d
 - **`;` inside a `sequenceDiagram` message** - `B-->>Q: rethrown as is; the consumer deletes it` fails: the sequence parser reads `;` as the end of the statement.
   - Fix: use a comma or a parenthetical - `B-->>Q: rethrown as is (the consumer deletes it)`.
 
-- **Reserved words as participant ids** - `end`, `note`, `loop` confuse the parser. Alias them: `participant E as end-state`.
-- **`<br/>` line breaks** - only work inside quoted strings. Bare `[Foo<br/>Bar]` fails; `["Foo<br/>Bar"]` works.
-- **Bare `%%` separator lines spawn a phantom node** - a line that is *only* `%%` renders as a stray node labelled `%%`, and passes `mmdc` with exit 0 (no error).
-  - It's a junk box floating in the diagram - give every comment content (`%% --`, `%% ----`), never a lone `%%`.
+- **Avoid reserved participant ids.** Names like `end`, `note` and `loop` confuse the parser. Use an alias such as `participant E as end-state`.
+- **Use `<br/>` only inside quoted strings.** Bare `[Foo<br/>Bar]` fails. Use `["Foo<br/>Bar"]`.
+- **A bare `%%` creates a stray node.** If `%%` appears alone on a line, `mmdc` renders a node labelled `%%` and still exits 0.
+  - Give every `%%` comment content, such as `%% --` or `%% ----`.
 
-- **Arrow tokens inside `%%` comments leak into the parse** - a comment like `%% solid (-->) vs dashed (-.->)` emits a phantom `%%` node; the stripper misfires on `-->`/`-.->`.
-  - Keep arrow syntax out of comment text - write "solid vs dashed", not the literal arrows.
-  - Detection for both: after rendering, `grep -c 'nodeLabel">%%' out.svg` - must be `0`. Exit code alone won't catch these; they're silent.
+- **Avoid arrow tokens in `%%` comments.** The parser mishandles `-->` and `-.->` in `%% solid (-->) vs dashed (-.->)` and emits a stray `%%` node.
+  - Describe the arrows in words such as "solid vs dashed".
+  - After rendering, check both cases with `grep -c 'nodeLabel">%%' out.svg`. The count must be `0` because the renderer exit code misses both errors.
 
 When `mmdc` reports `Parse error on line N` with a caret:
 
@@ -99,7 +100,7 @@ Read the chart and its glossary with the surrounding prose and pseudo-code hidde
 
 ## Naming
 
-Every node, box, or actor must name the actual component it represents - never generic labels.
+Name each node, box or actor after the component it represents. Avoid generic labels.
 
 - **Architecture / context diagrams** - name the actual system, service, or data store.
   - Good: `Integrator API`, `Acme Omicron`, `Postgres: users_db`, `Redis cache`
@@ -111,11 +112,11 @@ Every node, box, or actor must name the actual component it represents - never g
 
 ## Rich node labels - separate the header from the body with a blank line
 
-When a node carries more than its name - vendor tag, responsibilities, status notes, bullets - split the label into a **header** (identity) and a **body** (details) with a blank line: `<br/><br/>`.
+When a node includes a vendor tag, responsibilities, status notes or bullets, separate the **header** from the **body** with a blank line using `<br/><br/>`.
 
-- **Header** = what the node *is*: the name, plus an optional `« Vendor »` tech tag on its own line and/or a short alias like `(SeFaz)` / `(Configurador)`.
+- The **header** gives the name. It may include a `« Vendor »` tag on its own line, a short alias like `(SeFaz)` or `(Configurador)`, or both.
 
-- **Body** = what it *does* or what's notable: responsibilities, bullets, caveats, migration intent.
+- The **body** describes responsibilities, bullets, caveats or migration intent.
 
 - Put the blank line after the **whole** header block (name + vendor + alias), before the first detail.
 
@@ -124,32 +125,32 @@ oms["OMS<br/>« Salesforce »<br/><br/>• Orquestração: Pedidos, Invoice<br/>
 cgi["CGI (Cadastro Global)<br/><br/>Fonte da Verdade: Escolas, Faculdades<br/>expõe eventos + API"]
 ~~~
 
-[Why] The blank line lets the eye grab the name first and drop into details only when needed.
+[Why] Readers can identify the node before deciding whether to read the details.
 
 
 
-- Without the break the name blurs into the bullets - costs one `<br/>`, saves a re-scan per node.
-- **Identity-only nodes get no break.** A bare name, or name + short alias (`Receita Federal<br/>(SeFaz)`), has no body to separate - a blank line just floats a lonely subtitle.
+- One extra `<br/>` keeps the name separate from the bullets so readers can scan it once.
+- **Identity-only nodes get no break.** Keep a bare name or a name and short alias like `Receita Federal<br/>(SeFaz)` together.
   - Apply the break only where a real details/responsibilities block exists.
 
-- A single parenthetical that *renames or expands* the node (`(Loja B2C 2.0)`, `(Sistema Produção Gráfica)`) is part of the header, not the body - it stays attached, no break.
-  - A parenthetical that *describes behavior* (a note, a sentence with a verb) is body - break before it.
+- Keep an alias or expansion like `(Loja B2C 2.0)` or `(Sistema Produção Gráfica)` in the header without a break.
+  - Place a parenthetical describing behavior in the body after the break.
 
 ## Diagram titles - scannable summaries
 
-Pack the title (in `<details><summary>` or heading) with mechanism + payload + flow direction so readers can pre-read and skip the body when not needed.
+In the heading or `<details><summary>`, name the mechanism, payload and flow direction so readers can decide whether to open the diagram.
 
-Pattern + examples: see [`references/diagram-titles.md`](references/diagram-titles.md).
+See [`references/diagram-titles.md`](references/diagram-titles.md) for the pattern and examples.
 
 ## Edge semantics - source must be the actor
 
-`A --> B` reads as "A performs an action that affects B" - the source must be the **agent doing the work**, not the data origin.
+`A --> B` means "A performs an action that affects B". Start the arrow at the **actor doing the work**, even when the data comes from elsewhere.
 
-Flowcharts (unlike sequence diagrams) don't enforce this, so it's the most common architecture-diagram bug.
+Flowcharts lack the sequence diagram constraint on participants, making this the most common architecture-diagram error.
 
-It hits hardest in client-side caching and any framework that intercepts on the receiver side.
+Check client-side caches and frameworks that intercept messages on the receiving side.
 
-The origin can't reach the destination directly - some other actor puts the data there.
+Another component may write the data because its source cannot reach the destination directly.
 
 ```text
 Bad   (says "the BFF reaches into the browser cache"):
@@ -159,10 +160,10 @@ Good  (the UI's useQuery hook caches the response it received from GSA):
   UI -->|"useQuery caches the envelope returned by GSA"| Cache
 ```
 
-Same issue, different domains:
-- **Apollo / RTK Query / SWR** - the *client* normalizes/caches; the GraphQL server / REST endpoint never touches the cache.
-- **Webhooks landing in a queue** - the HTTP handler (not the external sender) is what enqueues; arrow source is the handler.
-- **Database triggers writing audit rows** - the *trigger* is the actor, not the original `INSERT` caller.
+The following examples identify the actor in each case.
+- With **Apollo / RTK Query / SWR**, the client normalizes or caches data. The GraphQL server or REST endpoint never touches the cache.
+- For **webhooks**, start the arrow at the HTTP handler that enqueues the data. The external sender only calls the handler.
+- For **database triggers**, the trigger writes audit rows. Start the arrow there instead of at the original `INSERT` caller.
 
 When in doubt, **write the sequence diagram first**.
 
@@ -172,9 +173,9 @@ When in doubt, **write the sequence diagram first**.
 
 Reviewer checklist:
 
-- For every edge `X --> Y`, ask: *does X execute the code that affects Y?* If "X provides data some other component then puts into Y", it's mis-sourced.
+- For each edge `X --> Y`, check who executes the write. If "X provides data some other component then puts into Y", start the arrow at that component.
 
-- Cross-check against any sibling sequence diagram - if the sequence has `A->>B: data; B->>C: write`, the flowchart edge is `B --> C`, not `A --> C`.
+- Check sibling sequence diagrams. A sequence of `A->>B: data; B->>C: write` requires `B --> C` in the flowchart. `A --> C` skips the writer.
 
 ## Diagram Type Selection
 
@@ -189,44 +190,44 @@ Reviewer checklist:
 
 ## Readability Rules
 
-- One diagram = one question answered. Don't try to show everything in one diagram.
+- Answer one question per diagram.
 - Aim for 5-10 nodes. Above 15, consider the [overview-first split](#split-diagrams-with-the-overview-first).
 - Label edges when the relationship isn't obvious from node names alone.
-- Use `subgraph` to group related components, not just for visual decoration - but on dense graphs grouping is a trade-off (see Layout below).
+- Use `subgraph` to group related components. Avoid decorative grouping and weigh the layout cost on dense graphs as described below.
 
-- Direction: default to `TD` (top-down) for small flowcharts. For larger / subgraph-heavy flowcharts, **render both `TD` and `LR` and pick the easier-to-read one** (see Layout below). Don't guess.
+- Default to `TD` for small flowcharts. For larger flowcharts or those with many subgraphs, **render both `TD` and `LR` and choose the more readable result**.
 
-- Omit flows that are obvious and add noise without adding insight.
+- Omit obvious flows that add no information.
 
 ### Layout: render alternatives and pick - don't guess
 
-For subgraph-heavy or > 6-node flowcharts, the same nodes and edges render very differently across layout choices. Render the alternatives and judge from the PNG, never guess.
+For flowcharts with many subgraphs or more than 6 nodes, render the alternatives and compare the PNGs. The same graph can look different in each layout.
 
-Load [`references/layout-tuning.md`](references/layout-tuning.md) - covers the subgraph keep-vs-flatten trade-off, TD vs LR, and dagre vs ELK (init directive, not frontmatter), each with a render-both-and-compare workflow.
+Load [`references/layout-tuning.md`](references/layout-tuning.md) to compare grouped and flat layouts, TD and LR, and dagre and ELK. Enable ELK with the init directive instead of frontmatter.
 
 ## Reading start point and flow ordering
 
-A static architecture diagram is read like a map: the reader needs to know **where to enter** and, when a flow has multiple steps, **what order to follow them in**.
+Show readers **where to start** in a static architecture diagram and **which steps to follow** in a multi-step flow.
 
-Load [`references/flow-ordering.md`](references/flow-ordering.md) whenever a reader could otherwise follow the wrong edge first - it covers the `classDef start` entry-point highlight and the numbering scheme for multi-step flows.
+Load [`references/flow-ordering.md`](references/flow-ordering.md) when readers could follow the wrong edge first. It explains `classDef start` and how to number multi-step flows.
 
-It also carries the don't-over-color rule and routes on to the one added / removed / changed legend for to-be, migration and flowchart-diff diagrams.
+It also explains when to limit colors and links to the shared added, removed and changed legend for to-be, migration and flowchart-diff diagrams.
 
 Use the visible legend conventions in [diagram lifecycle](references/diagram-lifecycle.md) for every diagram using nonstandard markers.
 
 ## C4L1 Context Diagram
 
-System under design + external actors. High-level, `flowchart TD`.
+Use `flowchart TD` for a high-level view of the system and its external actors.
 
-Load [`references/diagram-c4l1.md`](references/diagram-c4l1.md) when drawing one - a minimal example, edge-incidence, abstraction level (roles not fields), uniform-pattern for N entities in one role.
+Load [`references/diagram-c4l1.md`](references/diagram-c4l1.md) for the example, edge rules, role-level detail and consistent labels for entities sharing a role.
 
-It routes on to [`references/diagram-c4l1-strangler-fig-example.md`](references/diagram-c4l1-strangler-fig-example.md) only for a busy diagram - many third-party systems, or a legacy-vs-target split.
+Follow its link to [`references/diagram-c4l1-strangler-fig-example.md`](references/diagram-c4l1-strangler-fig-example.md) only for diagrams with many third-party systems or a legacy and target split.
 
 ## C4L2 Container Diagram
 
-Right level for a plan / tech-design flowchart. Build on the L1, don't redraw from scratch.
+For a plan or technical design, expand the L1 diagram to show containers. Avoid redrawing it from scratch.
 
-Load [`references/diagram-c4l2.md`](references/diagram-c4l2.md) when drawing one - covers example, build-on-L1 rule, and full convention list (subgraph-per-system, naming, cross-boundary edges, container/box caps).
+Load [`references/diagram-c4l2.md`](references/diagram-c4l2.md) for the example and L1 expansion rules, including subgraphs per system, naming, cross-boundary edges and limits on containers and boxes.
 
 ## Sequence Diagram
 
@@ -234,12 +235,12 @@ Show the execution path between code components with `autonumber`.
 
 Use the [overview-first split](#split-diagrams-with-the-overview-first) for sequences with more than four lanes.
 
-Load [`references/diagram-sequence.md`](references/diagram-sequence.md) when drawing one - covers examples and the fan-out / filter-parameter / external-hop rules for implementation contracts.
+Load [`references/diagram-sequence.md`](references/diagram-sequence.md) for examples and implementation contract rules on fan-out, filter parameters and external calls.
 
 ## Entity Relationship Diagram
 
-Data model at entity level - entities, their keys, and cardinality. Entity names must be real table names, per Naming above.
+Show entities, their keys and cardinality. Use real table names as described under Naming.
 
-Load [`references/diagram-erd.md`](references/diagram-erd.md) when drawing one - covers the cardinality glyphs and which side each describes.
+Load [`references/diagram-erd.md`](references/diagram-erd.md) for cardinality symbols and which entity each describes.
 
-It also carries identifying vs non-identifying lines, the mandatory-label parse trap, and the attribute-scope rule.
+It also explains identifying and non-identifying lines, required labels and which attributes to include.

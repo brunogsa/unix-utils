@@ -7,21 +7,21 @@ instructions-budget: 14
 
 # Debug Standards
 
-Principles and paired examples for any debugging work. Each section pairs a principle with its workflow or example.
+Each debugging principle includes a workflow or example.
 
 ## The Iron Law
 
 - [Instruction] Reproduce the bug and explain why it happens before you call anything a fix.
-  - [Why] Symptom-fixes mask the real defect, spawn new ones, and burn hours on dead ends, while systematic debugging converges.
+  - [Why] Treating a symptom can hide the defect, introduce new bugs and waste hours testing the wrong cause.
 
-The systematic steps: reproduce → gather evidence → trace data flow backward → hypothesize → test minimally.
+Reproduce the bug, gather evidence and trace the data flow backward. Then propose a cause and run the smallest test that can disprove it.
 
 ## The feedback loop
 
-Phase zero of any debug is one repro command you can re-run cheaply. Building it IS the debugging, not a preliminary.
+Debugging starts with a command you can rerun quickly to reproduce the failure.
 
-- [Instruction] **CRITICAL: No hypothesis before a red-capable repro has run once - ideally a test failing for the right reason (the future regression guard), else a deterministic, fast, agent-runnable failing command.**
-  - [Why] Without it every hypothesis test is a vibes-read; with it each test costs seconds and returns an objective red/green.
+- [Instruction] **CRITICAL: Before hypothesizing, run a reproduction that can fail. Prefer a regression test failing for the right reason. Otherwise use a fast, deterministic failing command the agent can run.**
+  - [Why] A repeatable failure lets you check each hypothesis in seconds against an objective pass or fail result.
 
 - [Example]
 ```ts
@@ -31,9 +31,9 @@ it("should reject login when password contains trailing whitespace", () => {
 });
 ```
 
-The test fails (the bug exists) → fix the code → the test passes. Now it's a guarded behavior.
+The test fails while the bug exists. After the fix, it passes and guards against regressions.
 
-- [Example] When a failing test isn't feasible, descend the ladder - the strongest loop you can actually build wins:
+- [Example] If a failing test isn't feasible, use the first workable option below.
 
 ```
 failing test → curl script → CLI + fixture file → headless-browser script
@@ -41,20 +41,20 @@ failing test → curl script → CLI + fixture file → headless-browser script
 → git bisect run script → differential run (works at commit A, fails at B - diff them)
 ```
 
-- [Instruction] Shrink the repro until every element is load-bearing - removing anything makes the bug vanish.
-  - [Why] A non-load-bearing element multiplies the search space; the minimal repro doubles as the regression test.
+- [Instruction] Simplify the reproduction until removing any remaining part makes the bug disappear.
+  - [Why] Fewer variables narrow the search, and the minimal reproduction can become the regression test.
 
 Open [`references/non-deterministic-bugs.md`](references/non-deterministic-bugs.md) when the bug does not reproduce on every run, or before trusting a `git bisect` verdict on a flaky test.
 
 ## Gathering evidence
 
 - [Instruction] When unexpected failures appear after touching shared code or merging, stash *only* the suspect files and rerun: `git stash push -- <file1> <file2>`, rerun, then `git stash pop`.
-  - [Why] Without isolation you can't tell a pre-existing failure from your change; stashing restores the baseline to test it.
+  - [Why] Testing the baseline shows which failures predate the change.
 
-Same failures on the baseline mean they're pre-existing: they become a Scout, and your change ships unentangled. New failures only with your change present mean your change is the cause.
+Report failures that also occur on the baseline as a Scout. Ship your change separately. Your change causes failures that occur only when it is present.
 
 - [Instruction] When the system spans layers (CI → build → deploy, controller → use case → repo), log what enters and exits each boundary, then run once.
-  - [Why] The logs show exactly which layer breaks; guessing instead means trying one layer at a time and re-running for each.
+  - [Why] One run can identify the failing layer without a separate test for each layer.
 
 - [Example]
 ```bash
@@ -64,37 +64,37 @@ echo "=== build script level ===";   env | grep TOKEN || echo "TOKEN not in env"
 echo "=== signing script level ==="; security find-identity -v
 ```
 
-Reveals: secrets reached the workflow ✓, but didn't propagate to the build script ✗.
+The secrets reached the workflow but never reached the build script.
 
-- [Instruction] Prefix every temporary debug log with one shared run tag (e.g. `[DEBUG-x7q]`) so cleanup is a single grep.
-  - [Why] Untagged logs hide among real ones and ship by accident; the tag makes removal deterministic, not a judgment sweep.
+- [Instruction] Prefix every temporary debug log with the same run tag, such as `[DEBUG-x7q]`.
+  - [Why] One grep finds every tagged line for cleanup, so temporary logs are less likely to ship.
 
-- [Instruction] When a bad value surfaces deep in the stack, trace it one frame up at a time to its origin - don't jump to a guessed source.
-  - [Why] Jumping to a guessed origin skips the frame where the value first goes wrong; stepping up one at a time lands on it.
+- [Instruction] Trace an incorrect value back to its origin one stack frame at a time.
+  - [Why] Guessing where to start can skip the frame where the value first goes wrong.
 
 ## Hypothesis discipline
 
 ### State and test one hypothesis
 
-- [Instruction] Generate 3-5 ranked, falsifiable hypotheses before testing any; work through them most-likely first.
-  - [Why] The first idea anchors; forced breadth before depth stops tunneling, and ranking spends cheap tests on likely causes.
+- [Instruction] List and rank 3-5 falsifiable hypotheses before testing any of them. Test the most likely first.
+  - [Why] Listing alternatives reduces bias toward the first idea. Ranking prioritizes tests of likely causes.
 
 - [Instruction] **State the hypothesis explicitly before changing the system to test that hypothesis - "I believe X causes the bug because Y; the test for that is Z".**
-  - [Why] An unstated hypothesis can't be falsified; naming the prediction first tells a confirmed cause from a lucky change.
+  - [Why] A prediction made before the test helps distinguish a confirmed cause from a lucky change.
 
 - [Instruction] **Make the smallest change that tests only that hypothesis.**
-  - [Why] Multiple simultaneous changes muddy attribution; one variable keeps the signal on which change actually worked.
+  - [Why] Changing several variables at once makes it hard to tell which one affected the result.
 
-- [Instruction] If the test fails, form a *new* hypothesis instead of piling on more changes - and accept "I don't know yet" as a valid answer.
-  - [Why] Pretending to know wastes hours chasing a disproved theory; a fresh hypothesis re-anchors on reality.
+- [Instruction] If the test fails, form a *new* hypothesis before making further changes. Accept "I don't know yet" as a valid answer.
+  - [Why] More changes based on a disproved theory can waste hours.
 
 ### Check yourself against reality
 
-- [Instruction] Find a working example of the same pattern in the same codebase, read it completely (not skimmed), and list every difference.
-  - [Why] "That can't matter" hides the bug; the working example is ground truth, so each difference is a lead.
+- [Instruction] Find a working example of the same pattern in the same codebase. Read it in full and list every difference.
+  - [Why] Dismissing a difference with "That can't matter" may hide the cause.
 
 - [Instruction] If you catch yourself saying any phrase in the table below, stop and re-evaluate before continuing.
-  - [Why] These phrases rationalize skipping the systematic process; catching them guards against sliding back into guessing.
+  - [Why] These phrases excuse skipping a step and guessing at the cause.
 
 - [Example]
 | Phrase | Reality |
@@ -106,9 +106,9 @@ Reveals: secrets reached the workflow ✓, but didn't propagate to the build scr
 | "While I'm here, let me also fix Y" | One variable at a time. Y goes on the task list. |
 | "One more fix attempt" (after 2 failed) | Three failures = wrong hypothesis or wrong architecture. Escalate. |
 
-- [Instruction] **CRITICAL: After three failed fixes, stop and escalate: write their shared premise in one sentence, then ask whether layer boundaries or the data model are wrong, not just the code.**
-  - [Why] Three failures is empirical evidence your mental model is wrong; a new symptom each fix means the pattern is broken.
+- [Instruction] **CRITICAL: After three failed fixes, stop and escalate. State their shared premise in one sentence. Question the layer boundaries and data model as well as the code.**
+  - [Why] Three failures challenge the shared premise, especially if each fix produces a new symptom.
 
-  - [Example] Then web-search the exact symptom - error message, stack-trace fragment, library + version, framework + error code.
+  - [Example] Then search the web for the exact symptom, such as the error message, a stack trace fragment, the library and version, or the framework and error code.
 
 Open [`references/no-root-cause.md`](references/no-root-cause.md) when you conclude a bug has no single root cause, before you accept it as environmental, timing-dependent, or external.

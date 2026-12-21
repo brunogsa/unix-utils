@@ -1,33 +1,33 @@
 # Work sources - per-source gathering for the calendar review
 
-Read by the one subagent dispatched per source in Step 1.2 of `SKILL.md`. Main never needs this file.
+Each subagent dispatched in Step 1.2 of `SKILL.md` reads this file for its assigned source. The main session skips it.
 
 Every source is **read-only**: never post, react, comment, transition, share, or edit anything in Slack, Linear, Jira, GitHub or Google Drive.
 
 ## Shared rules for every source
 
 - Check your source's tools first: ToolSearch for MCP tools, `gh auth status` for GitHub, `jira-validate-env` for Jira. If none work, return "unavailable: <reason>" and stop.
-  - Why: the Slack and Linear tools are deferred, so main cannot tell from outside whether they exist.
+  - Slack and Linear tools load on demand, so the main session cannot verify availability for you.
 
-- Dates are `YYYY-MM-DD` and the range is inclusive at both ends; a tool filter that means "after" or "before" needs the start or the end+1 day.
+- Use inclusive `YYYY-MM-DD` dates. For "after" and "before" filters, use the start date and the day after the end date.
 
 - Stop at 50 turns. If you run short, write what you have and say in the Coverage line which days or items were not covered.
   - Why: a subagent that hits the 64-turn cap loses everything it gathered.
 
 - Save every raw tool result to `<scratchpad>/brag-sources/raw/<source>-<n>.json` verbatim, then compute counts and lists with a python script.
-  - Why: a past run hand-typed Linear rows into a script and got ids wrong; raw files let main re-check a row.
+  - A past run copied Linear IDs incorrectly. Raw files let the main session check each row.
 
-- Paginate until the source says there is no next page; never stop at the first page.
+- Follow all pages until the source reports no next page.
   - Why: a past run sampled 20 Slack results per week and missed most of the user's messages.
 
-- Bucket every item by the day it happened (merged, completed, posted), not by when it was last updated.
-  - Why: bulk edits (a team-wide status sweep) touch many items on one day and fake a burst of work.
+- Group items by the day they merged, finished or appeared. Ignore the last update time.
+  - A bulk status change can make a team appear to finish many items on one day.
 
 - Record the user's role per item: author, reviewer, assignee, creator, commenter, or mentioned.
   - Why: main must not credit the user with work an artifact shows someone else did.
 
-- Write leads, not conclusions: what the artifact literally shows, with its link. No "led", "drove", "owned", no impact claims.
-  - Why: a past digest's "candidate brag items" were already inflated, and main had to re-verify every one.
+- Link each artifact and describe only what it shows. Omit "led", "drove", "owned" and claims about impact.
+  - An earlier digest exaggerated "candidate brag items", so the main session had to verify each one again.
 
 ## Output file
 
@@ -42,7 +42,7 @@ Coverage: <what was queried, page count, anything skipped or rate-limited>
 - <kind> | <role> | <title or one-line gist> | <link>
 ```
 
-Return to main only: the coverage line, item counts per day, and anything that failed. Not the item list.
+Return only the coverage line, daily counts and failures to the main session. Leave the item list in the file.
 
 ## Slack
 
@@ -50,7 +50,7 @@ Tools: ToolSearch `select:mcp__claude_ai_Slack__slack_search_public_and_private,
 
 - Search the user's own messages one day at a time: `filters: "from:<@ME> on:YYYY-MM-DD"`, `sort: timestamp`, `sort_dir: asc`, following `cursor` to the end.
 
-- Search messages addressed to the user one day at a time: `filters: "<@ME> on:YYYY-MM-DD"` - asks, thanks, and praise land here.
+- Search daily for messages addressed to the user with `filters: "<@ME> on:YYYY-MM-DD"`. These can include requests, thanks and praise.
 
 - Read the thread (`slack_read_thread`) before listing any item that looks like a decision, incident, design review, or praise, and quote the decisive line.
 
@@ -65,7 +65,7 @@ Tools: ToolSearch `select:mcp__claude_ai_Slack__slack_search_public_and_private,
 For the issue-tracker shard, read `work-tracker.md`.
 ## GitHub
 
-Tool: the `gh` CLI. Run `gh api user --jq .login` once and paste the login literally into later commands - never inside `$(...)`.
+Use `gh`. Run `gh api user --jq .login` once and paste the login literally into later commands. Never put it inside `$(...)`.
 
 - Authored and merged in range: `gh search prs --author=@me --merged-at=<start>..<end> --json number,title,repository,url,createdAt,closedAt --limit 200`.
 
@@ -74,13 +74,13 @@ Tool: the `gh` CLI. Run `gh api user --jq .login` once and paste the login liter
 - Reviewed candidates: `gh search prs --reviewed-by=@me --updated=<start>..<end> --json number,title,repository,url,author --limit 200`.
 
 - Reviews per candidate PR: `gh api --paginate repos/<owner>/<repo>/pulls/<n>/reviews --jq '[.[]|select(.user.login=="<login>")|{submitted_at,state}]'`.
-  - Keep only reviews whose `submitted_at` falls in the range; `--updated` alone counts a PR touched by anyone.
+  - Keep only reviews with `submitted_at` in range. `--updated` includes updates by anyone.
 
 - Open the output file with one counts line per week, computed after that filter: `PRs authored N, merged N, reviewed N (N review submissions)`. The retro copies this line as is.
 
 - Narrow with `--repo <owner/repo>` or `--owner <org>` when the invocation names them.
 
-- The search API allows 30 requests per minute; on a rate-limit error wait for the reset and resume from the saved raw files, never re-run finished calls.
+- The search API allows 30 requests per minute. On a rate-limit error, wait for the reset and resume from saved raw files. Never repeat completed calls.
 
 ## Google Drive
 
@@ -91,7 +91,7 @@ Times in queries are RFC 3339 with the user's UTC offset, e.g. `2026-11-09T00:00
 - Created in range: `search_files` with `creator = 'me' and createdTime >= '<start>' and createdTime < '<end+1>'`, restricted to the three types below.
 
 - Possibly edited in range: `search_files` with `'me' in writers and modifiedTime >= '<start>'` and the same types.
-  - Why no upper bound: `modifiedTime` is the last edit by anyone, so a later edit by a colleague would hide the user's in-range edit.
+  - Omit the upper bound because `modifiedTime` records the latest edit by anyone. A colleague's later edit could hide the user's work.
 
 - Types clause for both: `(mimeType = 'application/vnd.google-apps.document' or mimeType = 'application/vnd.google-apps.spreadsheet' or mimeType = 'application/vnd.google-apps.presentation')`.
 
@@ -102,4 +102,4 @@ Times in queries are RFC 3339 with the user's UTC offset, e.g. `2026-11-09T00:00
 
 - Add a `folder` clause (`'<folderId>' in ancestors`) when the invocation names a Drive folder.
 
-- Each lead line names the doc type, its title, the days the user created or edited it, and its link. Do not read the content; main opens it before citing it.
+- List each document's type, title, creation or edit dates for the user, and link. Leave the content unread. The main session opens it before citation.

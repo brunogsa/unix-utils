@@ -58,8 +58,7 @@ Use snake_case for fields and UTC ISO-8601 ending in `Z` for times, such as `202
 
 For an AI-authored verdict mark set `decided_by: ai_judge` and omit `developer_note` and `feedback_text`. Keep an acted-on instruction in the verdict outcome where applicable. The applying skill writes the final record.
 
-Report a failed append and keep the marker for retry. Preserve the severity and
-its source (`developer`, `reviewer`, or `assumed`) from the caller.
+Report a failed append and keep the marker for retry. Preserve the severity and its source (`developer`, `reviewer`, or `assumed`) from the caller.
 
 ## The `proof_key` of a PR comment
 

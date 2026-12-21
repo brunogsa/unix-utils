@@ -31,23 +31,23 @@ skill-name/
 
   - [Example] `cap-usd` takes at most 2 decimals, and each minutes cap takes whole minutes.
 
-  - [Example] Each minutes cap sits beside `cap-developer-minutes-runs` or `cap-harness-minutes-runs`, a positive integer: the run count the cap was picked from.
+  - [Example] Each minutes cap sits beside `cap-developer-minutes-runs` or `cap-harness-minutes-runs`. The positive integer records how many runs informed the cap.
 
 ## Progressive disclosure
 
-Each layer is paid on a different cadence - metadata every session, body every trigger, references only on demand - so each gets its own budget.
+Metadata loads every session, the body loads on each trigger, and references load on demand. Each has its own budget.
 
-- [Instruction] Keep a skill's frontmatter - name plus description - under ~100 words.
-  - [Why] Frontmatter loads whether or not the skill triggers, so every unrelated task pays for it.
+- [Instruction] Keep a skill's frontmatter, including its name and description, under ~100 words.
+  - [Why] Frontmatter uses context even in sessions that never invoke the skill.
 
-- [Instruction] Keep the SKILL.md body under ~500 lines, splitting a layer into `references/` with a pointer saying when to read it once it grows past that.
-  - [Why] Past ~500 lines each invocation pays for material most runs never reach.
+- [Instruction] Keep the SKILL.md body under ~500 lines. If it grows longer, move a section into `references/` and explain when to read it.
+  - [Why] Beyond ~500 lines, each invocation loads material most runs never use.
 
 - [Instruction] Give any `references/` file over ~300 lines its own table of contents.
-  - [Why] A partial read then finds its section directly instead of pulling the whole file to locate one part.
+  - [Why] Readers can locate a section without loading the entire file.
 
-- [Instruction] Split a skill spanning multiple domains or frameworks into one `references/` file per variant, rather than branching prose inside the body.
-  - [Why] Branching prose makes every run load every variant, while a per-variant file loads only the one selected.
+- [Instruction] For a skill that supports several domains or frameworks, put each variant in its own `references/` file.
+  - [Why] Branches in the skill body make every run load every variant. Separate files let callers load only one.
 
 ```
 cloud-deploy/
@@ -58,19 +58,19 @@ cloud-deploy/
     └── azure.md
 ```
 
-- [Instruction] Keep a SKILL.md body tool-neutral, putting steps that differ by tool in `references/claude-code.md` or `references/codex.md` behind a pointer saying when to read each.
+- [Instruction] Keep SKILL.md tool-neutral. Put tool-specific steps in `references/claude-code.md` or `references/codex.md` and explain when to read each.
   - [Why] A session runs one tool, so the other tool's file never enters context.
   - [Example] A skill whose body states the shared rules, then points to `references/codex.md` for the CLI commands and to `references/claude-code.md` for the Task tool calls.
 
 ## Absorbed skill-creator tooling
 
-`scripts/`, `agents/`, `references/schemas.md`, `eval-viewer/`, and `assets/` are absorbed locally from Anthropic's `skill-creator` plugin, not loaded at runtime.
+This skill includes local copies of Anthropic's `skill-creator` resources in `scripts/`, `agents/`, `references/schemas.md`, `eval-viewer/`, and `assets/`. It never loads the plugin at runtime.
 
-- [Instruction] Never load `skill-creator` before authoring or editing a SKILL.md - this skill carries what matters.
-  - [Why] The plugin cache is unversioned and can be overwritten, losing local fixes like `run_eval.py`'s early-return bug.
+- [Instruction] Never load `skill-creator` before authoring or editing a SKILL.md. This skill includes the relevant guidance.
+  - [Why] An update can overwrite the unversioned cache and undo fixes like the one for `run_eval.py`'s early return.
 
-- [Instruction] Skim skill-creator's upstream changes for ideas worth stealing, never to re-sync wholesale.
-  - [Why] Treating it as a live dependency again reintroduces the overwrite risk that absorbing it removed.
+- [Instruction] Review upstream changes to `skill-creator` for ideas. Never replace the local copy wholesale.
+  - [Why] A full sync can overwrite the local fixes that copying the plugin here protected.
 
 - [Instruction] Run this skill's eval loop (`scripts/run_loop.py`, `scripts/run_eval.py`) with `--model claude-sonnet-5` as the pass/fail bar.
   - [Why] Opus- and fable-class models trigger more reliably than sonnet, so grading against them tests the wrong population.
@@ -82,7 +82,7 @@ See [`references/ab-eval.md`](references/ab-eval.md) before designing or running
 ## Before editing a skill
 
 - [Instruction] Load `personal-environment` before editing any skill file.
-  - [Why] `~/.claude/skills/` symlinks into `~/unix-utils/`; without its rules the commit fails from the wrong dir.
+  - [Why] `~/.claude/skills/` links to `~/unix-utils/`. Committing from the wrong directory fails.
 
 - [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing a `*-standards` skill, but not an ordinary skill.
   - [Why] Those skills carry `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` markers ordinary prose lacks.
@@ -106,7 +106,9 @@ See [`references/ab-eval.md`](references/ab-eval.md) before designing or running
 
 ## Public entry points
 
-To check the skill graph, supply the user-maintained skills directory to `python3 ~/unix-utils/configs/agents-cli/scripts/check-skill-boundaries.py <skills-directory>`. The check reads the current tree, including new skills. It reports the caller, line and provider for each static private dependency.
+Run `python3 ~/unix-utils/configs/agents-cli/scripts/check-skill-boundaries.py <skills-directory>` on the user-maintained skills directory.
+
+The check scans the current tree, including new skills. It reports the caller, line and provider for each static private dependency.
 
 Use `--show-data` to inspect historical and fixture references separately. Review computed paths and natural-language instructions that cannot be resolved from literals.
 
@@ -133,15 +135,15 @@ Use `--show-data` to inspect historical and fixture references separately. Revie
   - [Why] A workflow can pass prepared inputs and use the result without reopening the provider's implementation.
 
 - [Instruction] State a skill's purpose and when to invoke it, never an inventory of what it covers.
-  - [Why] Only the first 250 chars drive `/skills` routing (2.1.86+ cap) - an inventory burns budget, changing nothing.
+  - [Why] Since 2.1.86, `/skills` uses only the first 250 characters for routing. A list can displace the trigger.
 
-- [Instruction] Name concrete trigger phrases and contexts explicitly, including non-obvious ones - bias toward over-triggering.
-  - [Why] Models undertrigger by default - an abstract goal reads narrower than real scope, so explicit contexts close it.
+- [Instruction] Name concrete trigger phrases and contexts, including non-obvious ones. Favor over-triggering.
+  - [Why] Models tend to miss valid uses when the description gives only an abstract goal.
 
 ## Output formats and examples
 
 - [Instruction] Give a literal template to reproduce exactly when the skill's job is to produce a specific format.
-  - [Why] A template removes every interpretation step between rule and artifact that prose describing the format cannot.
+  - [Why] A literal template lets the caller reproduce the format without guessing how to interpret a description.
 
 ```markdown
 ## Report structure
@@ -152,7 +154,7 @@ ALWAYS use this exact template:
 ## Recommendations
 ```
 
-- [Instruction] Show input → output pairs for a behavior pattern such as commit message style, instead of describing it in prose.
+- [Instruction] Show paired inputs and outputs for behavior patterns such as commit message style.
   - [Why] A worked example teaches the mapping faster than an explanation of it.
 
 ## Bundled resources
@@ -160,44 +162,44 @@ ALWAYS use this exact template:
 ### Earning the move out of SKILL.md
 
 - [Instruction] CRITICAL: Move text into `references/` or `assets/` only when the move keeps those words out of context on typical runs.
-  - [Why] An always-read reference loads the same words every run plus a Read round-trip, saving nothing.
+  - [Why] Reading a reference every time loads the same words and adds a Read call.
 
-  - [Example] Qualifying moves: conditional loads some invocations never read; files read only by a spawned subagent; late loads in marathon flows, read fresh after compactions.
+  - [Example] Some runs skip a conditional reference. Only a spawned subagent reads its instructions. Long workflows load later steps after compaction.
 
-- [Instruction] Keep a mandatory read - text opened at invocation time on every run - inside SKILL.md, trimmed under budget or covered by an honest `words-budget:` override.
-  - [Why] Relocating it is a fake lazy-load that moves the words without saving any.
+- [Instruction] Keep text that every run reads at invocation in SKILL.md. Trim it to fit the budget or declare a justified `words-budget:` override.
+  - [Why] Moving a mandatory read to another file saves no context.
 
-- [Instruction] Merge two bundled files back into one when no run reads either without the other, then trim or override honestly.
-  - [Why] A co-loading pair is one file split in two, and each half then measures under a cap neither half respected.
+- [Instruction] Merge two bundled files if no run reads one without the other. Trim the result or justify a budget override.
+  - [Why] Measuring each file separately hides the combined size that readers always load.
 
 ### Splitting and naming
 
-- [Instruction] Split a bundled file whose two topics never fire on the same run.
-  - [Why] A mixed file makes every consumer load the branch it never takes - pure context tax on every run.
+- [Instruction] Split a bundled file if no run ever needs both of its topics.
+  - [Why] Every run otherwise loads a section it never uses.
 
-  - [Example] `wave5-emit.md` held mutually exclusive `## github mode` and `## local mode`; now `wave5-emit-github.md` + `wave5-emit-local.md`.
+  - [Example] `wave5-emit.md` covered mutually exclusive `## github mode` and `## local mode` sections. Each has its own file in `wave5-emit-github.md` and `wave5-emit-local.md`.
 
-- [Instruction] Keep two co-firing topics in one file - split only when the skipped half outweighs the Read round-trip and pointer line it costs.
-  - [Why] Fragmenting co-firing content trades a smaller file for an extra round-trip and a skippable step.
+- [Instruction] Keep topics used together in one file. Split only if skipping one topic saves enough to justify another Read call and a pointer.
+  - [Why] A split adds a call and gives the reader a chance to miss a required step.
 
-  - [Example] `review-principles.md`'s twelve principles run ~100 words each and are always read together - that one is a trim, not a split.
+  - [Example] Readers always use all twelve principles in `review-principles.md`, at ~100 words each. Trimming keeps them together.
 
 - [Instruction] Name every bundled file and every heading after what it contains, never after a position or number.
-  - [Why] A positional name tells the reader nothing unopened, and rots when steps reorder.
+  - [Why] A number gives no clue to the contents and goes stale when steps change order.
 
   - [Example] Bad: `batch-end-2.md`, "steps 4-7 live elsewhere". Good: `batch-end-review.md`, "the repo-green gate, quality-gate tail, package, and finalize steps".
 
 ### Sizing and budget overrides
 
 - [Instruction] Break bundled files past ~512 words into `## ` sections, except `assets/flowchart.md`.
-  - [Why] Without a landmark the reader scans the whole file to find one section, and a bigger budget can't fix that.
+  - [Why] Without headings, readers must scan the whole file to locate one topic.
 
 When a file exceeds its budget, apply [budget overrides and trimming](references/budget-overrides.md).
 
 ## Procedural skills
 
 - [Instruction] Ship an `assets/flowchart.md` with every step-shaped skill.
-  - [Why] Mermaid is a drift-prone second encoding of the steps that would tax every trigger in-body; assets keeps it free.
+  - [Why] Mermaid can fall out of sync with the steps. Keeping the diagram in assets saves context on each trigger.
 
 - [Instruction] Order procedural flowchart sections `## Glossary`, `## Flowchart`, then `## Pseudo-code`.
   - [Why] Readers need definitions before following decision branches or checking the same steps in pseudo-code.
@@ -211,24 +213,24 @@ When a file exceeds its budget, apply [budget overrides and trimming](references
 
 ## Shared names and modes
 
-- [Instruction] Give the same behavior the same name in every skill - flag, marker, step.
-  - [Why] One name per behavior keeps skills searchable and composable, while a second name for it splits every grep and caller.
+- [Instruction] Use the same name for each flag, marker or step with the same behavior across skills.
+  - [Why] Different names for one behavior force callers and searches to account for every variant.
 
 - [Instruction] Give a skill an `--auto` mode unless it never asks the human anything and never makes a judgment call.
   - [Why] `--auto` lets a skill caller or an unattended run proceed without stalling on a human.
 
-- [Instruction] Give `--auto` the same meaning in every skill: take setup defaults, error on a setup question with none, and let an AI judge rule the rest.
+- [Instruction] In every skill, `--auto` accepts setup defaults, reports an error for setup questions without defaults and lets an AI judge decide the rest.
   - [Why] One meaning lets a caller pass `--auto` to any skill without learning a per-skill variant.
 
 ## When a skill underperforms
 
-- [Instruction] Rewrite a rushed step's completion criterion to be checkable by a third party and exhaustive over every item it covers, before adding any process.
-  - [Why] Rewriting the criterion fixes rushing at zero runtime cost, cheaper than reaching for heavier process.
+- [Instruction] Before adding process to a rushed step, rewrite its completion criterion so a third party can check every item it covers.
+  - [Why] A precise criterion can prevent skipped work without adding runtime.
 
   - [Example] "produce a review" → "list every modified function, each with its covering test or explicitly marked untested."
 
-- [Instruction] Add heavier machinery - gates, fresh-context subagents, steps behind a context boundary - only once the criterion is irreducibly fuzzy AND rushing persists after the rewrite.
-  - [Why] Added process taxes every future run, so it has to be the second resort rather than the first.
+- [Instruction] Add gates, fresh-context subagents or steps in separate contexts only if the rewritten criterion remains inherently subjective AND the rushing continues.
+  - [Why] Every future run incurs the cost of those extra checks.
 
-- [Instruction] Test empirically via `scripts/run_eval.py` before rewriting the wording of a skill reported as not triggering or not followed.
-  - [Why] A bug in the eval harness mimics a weak description - `run_eval.py`'s own early-return bug once caused this.
+- [Instruction] When someone reports a missed trigger or ignored instruction, test the report with `scripts/run_eval.py` before rewriting the skill.
+  - [Why] An eval bug can make a good description look ineffective. An early return in `run_eval.py` once did this.

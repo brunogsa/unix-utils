@@ -21,7 +21,7 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 - **Single-issue mode** applies the priority and rationale to the requested issue directly. Batch mode requires approval for each proposed change.
 
-- **Triaged marker** means the platform label, where available. It is added after the priority and rationale.
+- The **Triaged marker** is the platform label, where available. Add it after setting the priority and posting the rationale.
 
 ## Flowchart
 
@@ -94,7 +94,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names describe orchestrator actions. The pseudo-code is illustrative and cannot run.
+Function names describe workflow steps. The pseudo-code cannot run.
 
 ```python
 # 1 · A human asks to prioritize, triage, or classify issues.
