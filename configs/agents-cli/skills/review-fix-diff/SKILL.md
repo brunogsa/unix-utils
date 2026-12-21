@@ -8,17 +8,19 @@ user-invocable: false
 
 ## Review choices
 
-The outermost address workflow collects these choices once during preflight. Show this notice alongside the questions so users know what still runs if they decline every review.
+The outermost address workflow collects these choices once during preflight. Show this notice alongside the questions.
 
-> A fresh LLM judge always checks the findings and fixes, even if you skip every optional review. Optional reviewers only report findings.
+> A fresh judge always checks whether each finding was addressed correctly, including replies and decisions to leave the code unchanged.
+>
+> Optional reviewers check the whole batch for other issues. They report findings without making changes.
 
 Ask each question separately with **No** as the default and **Yes** to opt in. If the client shows only questions, include the notice in the question text on each screen.
 
 | Choice | Question |
 |---|---|
-| `correctness` | Should a reviewer check whether the fixes introduce bugs or break existing behavior? |
-| `testing` | Should a reviewer check for missing test cases or tests that would pass even if the fix failed? |
-| `refactor` | Should a reviewer look for ways to simplify the changed code without changing its behavior? |
+| `correctness` | Should I run `$correctness-review` to check whether the fixes introduce bugs or break existing behavior? |
+| `testing` | Should I run `$testing-review` to find missing test cases or tests that would pass even if the fix failed? |
+| `refactor` | Should I run `$refactor-check` to find ways to simplify the changed code without changing its behavior? |
 
 Save `selected_reviews` in the caller's run state. Include only the keys the user chose, for example `["testing", "refactor"]`. With `--auto`, show the notice and use the defaults without prompting.
 

@@ -21,7 +21,7 @@ For `--check-completion`, check that the live PR and refs match the saved ones, 
 
 Skip checkout validation and optional gates for this read-only operation.
 
-Explain that a fresh LLM judge checks each addressed finding, its fix and any draft reply once per batch. This check always runs, even if the developer declines every optional review.
+Show the [shared judge notice](../review-fix-diff/SKILL.md). Explain that the judge checks each batch once, including the exact draft replies before publication.
 
 In manual mode, use the [preflight interview](references/preflight-interview.md) to offer correctness, test quality and refactoring reviews separately. Save the choices as `selected_reviews`.
 

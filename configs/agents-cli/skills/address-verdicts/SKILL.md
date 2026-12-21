@@ -55,9 +55,9 @@ Other selections work on the current branch. Use [`references/locate-lens-files.
 
 ## 2. Preflight
 
-Tell the user, "A fresh LLM judge always checks the findings and fixes, even if you skip every optional review. This includes answers without edits."
+Show the [shared judge notice](../review-fix-diff/SKILL.md).
 
-For local fixes, include the [Review choices](../review-fix-diff/SKILL.md) with the setup questions. Ask separately about regressions, gaps in test coverage and simpler code with the same behavior.
+For local fixes, include the review choices with the setup questions. Ask each review question separately as written, including the skill name.
 
 Default each read-only review to No. With `--auto`, ask nothing and select none. Save the chosen subset of `correctness`, `testing` and `refactor` as `selected_reviews` in the run's scratchpad.
 

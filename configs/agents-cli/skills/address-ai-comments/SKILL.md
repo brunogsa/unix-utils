@@ -21,7 +21,7 @@ The skill also recognizes requests like "raise/gather/check/find/see the AI? / A
 
 ## Preflight
 
-Tell the user, "A fresh LLM judge always checks the findings and fixes, even if you skip every optional review. This includes answers without edits."
+Show the [shared judge notice](../review-fix-diff/SKILL.md). For a pending PR review, show only its first paragraph.
 
 Use the supplied target. If missing, ask for files, folders or a PR URL. With `--auto`, stop on a missing target without asking.
 
@@ -46,7 +46,7 @@ Keep local resolution in the main session. Delegate independent judgment and, fo
 
 For a single file, reading and grouping the markers yourself avoids a second read to verify another agent's interpretation.
 
-1. **Local preflight.** Show the judge notice with the [Review choices](../review-fix-diff/SKILL.md). Use its separate questions about regressions, gaps in test coverage and simpler code with the same behavior.
+1. **Local preflight.** Show the judge notice with the [review choices](../review-fix-diff/SKILL.md). Ask each question as written, including the skill name.
 
    Default each read-only review to No. With `--auto`, ask nothing and select none.
 

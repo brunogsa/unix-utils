@@ -14,9 +14,7 @@ With `--auto`, save `selected_reviews: []` and use the other defaults without as
 
 In manual mode, ask only the questions that apply. Use the [client question tool](../../personal-environment/SKILL.md).
 
-Include the [review notice](../../review-fix-diff/SKILL.md) with every group of questions containing row 5a, 5b or 5c.
-
-> A fresh LLM judge always checks the findings and fixes, even if you skip every optional review. Optional reviewers only report findings.
+Include the [shared judge notice](../../review-fix-diff/SKILL.md) with every group containing row 5a, 5b or 5c. Ask each review question as written, including the skill name.
 
 Explain that the judge also checks the exact replies before publication. Each optional review covers the batch's changes after the push.
 
@@ -27,9 +25,9 @@ Explain that the judge also checks the exact replies before publication. Each op
 | 2 | `Baseline` | Always | Should I run lint and tests before editing to catch existing failures? | No / Yes |
 | 3 | `Checker cmd` | Row 2 is Yes, no command was supplied and the table matched zero or multiple markers | Which lint and test commands should I run for the baseline? | One option per match or the best guess if none match / Other |
 | 4 | `Green gate` | Always | Should I require full-repo lint and tests to pass before pushing and fix regressions this batch introduces? | No / Yes |
-| 5a | `Correctness` | Always | Should a reviewer check whether the fixes introduce bugs or break existing behavior? | No / Yes |
-| 5b | `Test quality` | Always | Should a reviewer check for missing test cases or tests that would pass even if the fix failed? | No / Yes |
-| 5c | `Refactoring` | Always | Should a reviewer look for ways to simplify the changed code without changing its behavior? | No / Yes |
+| 5a | `Correctness` | Always | Should I run `$correctness-review` to check whether the fixes introduce bugs or break existing behavior? | No / Yes |
+| 5b | `Test quality` | Always | Should I run `$testing-review` to find missing test cases or tests that would pass even if the fix failed? | No / Yes |
+| 5c | `Refactoring` | Always | Should I run `$refactor-check` to find ways to simplify the changed code without changing its behavior? | No / Yes |
 | 6 | `Watch CI` | No flag answers it and neither `--auto` nor `--in-watch` applies | Should I watch CI on this PR with `watch-pr` after the last push? | Yes / No |
 
 ## Options and previews
