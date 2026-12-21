@@ -145,8 +145,7 @@ AI!: The bullet below feels more useful when designing solutions only, not every
 
 AI!: The bullet below feels more useful when designing solutions only, not everytime. Could probably be lazy loadable
 
-- [Instruction] **CRITICAL: Keep every line within the request.** Skip features, configurability, abstractions, comments, tests and principles the user didn't ask for.
-  - [Why] Unrequested changes make diffs longer, distract reviewers and add code without a caller.
+
 
 AI!: I feel the bullet below embodies multiple things at once and should probably be splitted. 1.) Write self-describing artifacts, that requires no comments or explanations; 2.) Avoid shorthands, unless the normie
 

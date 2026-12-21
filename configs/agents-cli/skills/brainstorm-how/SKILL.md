@@ -19,6 +19,8 @@ A spec can inform the interview but is optional.
 
 ## Design checks
 
+Keep only features, abstractions, configuration, tests and documentation needed for the request. Every addition should serve a requirement or address a concrete risk.
+
 For each proposed user flow, script, process or integration, identify failure modes, boundary inputs and unexpected states. Define the response and recovery path before committing to the design.
 
 ## Skills to load
