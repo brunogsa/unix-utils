@@ -292,11 +292,9 @@ AI!: I feel the bullet below is 2 instructions.
 
 AI!: I was thinking about the bullet below, and the fact that I dont wanna keep adding code comments everywhere, so "documenting" their differences feels bad. The code should expect by itself. For that, I guess a better design in those cases is probably returning typed errors for some cases, and avoiding returning "empty array" together with "null/undefined", which always required clarification.
 
-- [Instruction] When a return type separates absent (`undefined`/`null`) from empty, state in the type or its doc comment which real case each one means.
-
-  - [Why] A bare `string[] | undefined` reads as two spellings of "nothing", so callers collapse both with `?? []`.
-
-  - [Example] Bad: `findSchoolContractedBrands(): Promise<string[] | undefined>` alone. Good: its doc says `undefined` = no allowed account holds the CNPJ, `[]` = the account holds no brand.
+- [Instruction] Give an empty collection one meaning. Use a typed error for failure or a named result for a distinct absence. Avoid returning both `[]` and `null` or `undefined`.
+  - [Why] A caller using `brands ?? []` can hide a missing account and report that it has no brands.
+  - [Example] Return `[]` when the account has no brands. Return `AccountNotFound` when the account does not exist.
 
 ## Scripts
 
