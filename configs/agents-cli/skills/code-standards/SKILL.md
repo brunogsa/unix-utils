@@ -128,8 +128,9 @@ AI!: About the bullet below, it's also CRITICAL that ALL business rules, in the 
 
 AI!: The bullet below feels that it needs bro voice. Also, the invariants and PBT will probably affect it, since they are in my radar.
 
-- [Instruction] Design one pipeline for all cases in the spec. When requirements change, redesign the pipeline instead of adding a branch for each case.
-  - [Why] Tying each branch to a spec case forces code changes when cases change and risks inconsistent behavior.
+- [Instruction] Design one workflow around the rules that hold across all cases. When a new case changes a rule, update the workflow instead of adding a path for that example.
+  - [Why] Separate paths can disagree on the same input. A property test can check the shared rule across many inputs.
+  - [Example] If a discount can never make a price negative, test that for every generated price and discount.
 
 ### Design & performance choices
 
