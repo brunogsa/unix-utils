@@ -443,6 +443,7 @@ fi
 # Injected unconditionally on both OSes: pip is a no-op when
 # it is already present.
 pipx inject pytest pyyaml
+pipx inject pytest 'markdown-it-py>=3,<5'
 
 pipx inject pytest pytest-xdist
 
@@ -519,6 +520,13 @@ if python3 -m pip install --user pyyaml &> /dev/null \
     echo "PyYAML installed to user site-packages"
 else
     echo "WARNING: PyYAML install failed; quick_validate.py will fail to import yaml" >&2
+fi
+
+if python3 -m pip install --user 'markdown-it-py>=3,<5' &> /dev/null \
+    || python3 -m pip install --user --break-system-packages 'markdown-it-py>=3,<5'; then
+    echo "markdown-it-py installed to user site-packages"
+else
+    echo "WARNING: markdown-it-py install failed; check-resource-links.py will fail to import markdown_it" >&2
 fi
 
 mkdir -p ~/.claude

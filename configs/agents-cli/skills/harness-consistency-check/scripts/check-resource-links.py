@@ -6,19 +6,18 @@ from importlib import import_module
 from pathlib import Path
 from urllib.parse import unquote
 
+from markdown_it import MarkdownIt
+
 HARNESS = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(HARNESS / "scripts"))
-sys.path.insert(0, str(HARNESS / "tools" / "doc-format"))
 drop_ignored = import_module("git_ignored").drop_ignored
-scan_fence_events = import_module("parse-fences").scan_fence_events
 refs = import_module("check-refs")
-layout = import_module("check-hard-wrap")
 
 SKILL = "SKILL.md"
 EXCLUDED = {".git", ".pytest_cache", "__pycache__", "node_modules", ".venv"}
 LICENSES = {"license", "license.txt", "license.md"}
 MAIN_GUARD = re.compile(rb"""if\s+__name__\s*==\s*['"]__main__['"]""")
-LINK = re.compile(r"(?<!\\)\[[^\]\n]*\]\(([^)\n]+)\)")
+MARKDOWN = MarkdownIt("commonmark").enable("table")
 
 
 def print_help():
@@ -77,38 +76,35 @@ def can_group(path, skill):
     return not source.startswith(b"#!") and not MAIN_GUARD.search(source)
 
 
-def prose_lines(lines):
-    events, _ = scan_fence_events(lines, indent=True)
-    previous = ""
-    column = 0
-    in_code = False
-    for line, event in zip(lines, events):
-        if event.in_fence or event.event:
-            previous = ""
-            in_code = False
-            continue
-        indent = layout.indent_columns(line)
-        in_code = layout.inside_indented_code(line, previous, indent, column + layout.INDENTED_CODE_INDENT, in_code)
-        previous = line
-        if not in_code:
-            column = layout.update_list_column(line, indent, column)
-            yield line
-
-
-def markdown_targets(document):
+def markdown_body(document):
     lines = refs.read_lines(document)
     if lines and lines[0].strip() == "---":
         for index, line in enumerate(lines[1:], 1):
             if line.rstrip() in {"---", "..."}:
                 lines = lines[index + 1:]
                 break
-    prose = "\n".join(prose_lines(lines))
-    for line in re.sub(r"<!--.*?(?:-->|\Z)", "", prose, flags=re.S).splitlines():
-        for target in LINK.findall(refs.get_line_without_code_spans(line)):
-            destination = target[1:].partition(">")[0] if target.startswith("<") else target.split(" ", 1)[0]
-            path = re.split(r"[?#]", destination)[0]
-            if path and not path.startswith(("/", "~")) and not re.search(r"[:{}]", path):
-                yield unquote(path)
+    return "\n".join(lines)
+
+
+def markdown_destinations(document):
+    for block in MARKDOWN.parse(markdown_body(document)):
+        for token in block.children or []:
+            if token.type == "link_open":
+                destination = token.attrs["href"]
+            elif token.type == "image":
+                destination = token.attrs["src"]
+            else:
+                continue
+            assert isinstance(destination, str)
+            yield destination
+
+
+def markdown_targets(document):
+    for destination in markdown_destinations(document):
+        path = unquote(re.split(r"[?#]", destination)[0])
+        is_relative_path = path and not path.startswith(("/", "~")) and not re.search(r"[:{}]", path)
+        if is_relative_path:
+            yield path
 
 
 def audit(skill, files):
