@@ -25,7 +25,7 @@ AI!: Pretty sure you will have to revisit the headings too
   - [Why] A copied limit can go stale and cause avoidable rework when the check fails.
   - [Example] `grep -n '^[A-Z_]*LIMIT' ~/unix-utils/configs/agents-cli/scripts/quality_metrics/*.py` prints each limit beside its module.
 
-- [Instruction] Run the personal signature checks on edited JavaScript, TypeScript and Python files. Review each warning against the caller's contract.
+- [Instruction] Run the personal signature checks on edited JavaScript, TypeScript, Python and Go files. Review each warning against the caller's contract.
   - [Why] A syntax check cannot tell whether a caller requires an async interface or a function forwards a promise.
 
 ```sh
@@ -186,8 +186,7 @@ AI!: The bullet below is about Dependency Injection. We generally want to have t
 
 AI!: I dont know, I feel that the instruction below could be a rule on a linter for js, ts, py and go. IF we can do a personal lint rule for me on that, do it and remove the bullet below.
 
-- [Instruction] **Use an object with named parameters for any function that takes 2+ parameters.**
-  - [Why] Readers cannot tell what `3` means in `configure(3, 5000)` without looking up the signature.
+
 
 AI!: The bullet below is tricky, let's discuss about it. I guess the main point of it should be that flags makes code harder to understand in general, so it the flag must be easy to understand what it does, should probably live few places, and we probably want at most 1 flag per function/module UNLESS it as controller/handler (border layer). Even in border layer, we probably want to have at most 3 flags (which already offer 2ˆ3 forks in code). If more of that is required, that is probably a code smell/sympton that we should refactor/redesign.
 

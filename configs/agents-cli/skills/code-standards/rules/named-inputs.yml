@@ -1,0 +1,78 @@
+id: named-inputs-js
+language: JavaScript
+severity: warning
+message: Group multiple inputs in one object with named fields so callers can see what each value means.
+rule:
+  kind: formal_parameters
+  has:
+    all:
+      - {any: [{kind: identifier}, {kind: object_pattern}, {kind: array_pattern}, {kind: assignment_pattern}, {kind: rest_pattern}]}
+      - precedes:
+          stopBy: end
+          all:
+            - {any: [{kind: identifier}, {kind: object_pattern}, {kind: array_pattern}, {kind: assignment_pattern}, {kind: rest_pattern}]}
+---
+id: named-inputs-ts
+language: TypeScript
+severity: warning
+message: Group multiple inputs in one object with named fields so callers can see what each value means.
+rule:
+  kind: formal_parameters
+  has:
+    all:
+      - {any: [{kind: required_parameter}, {kind: optional_parameter}], not: {regex: '^this\s*:'}}
+      - precedes:
+          stopBy: end
+          all:
+            - {any: [{kind: required_parameter}, {kind: optional_parameter}], not: {regex: '^this\s*:'}}
+---
+id: named-inputs-tsx
+language: Tsx
+severity: warning
+message: Group multiple inputs in one object with named fields so callers can see what each value means.
+rule:
+  kind: formal_parameters
+  has:
+    all:
+      - {any: [{kind: required_parameter}, {kind: optional_parameter}], not: {regex: '^this\s*:'}}
+      - precedes:
+          stopBy: end
+          all:
+            - {any: [{kind: required_parameter}, {kind: optional_parameter}], not: {regex: '^this\s*:'}}
+---
+id: named-inputs-py
+language: Python
+severity: warning
+message: Group multiple inputs in one object with named fields so callers can see what each value means.
+utils:
+  input:
+    not:
+      any:
+        - kind: comment
+        - kind: keyword_separator
+        - kind: positional_separator
+        - regex: '^([(),]|(self|cls)(\s*:.*)?)$'
+rule:
+  kind: parameters
+  has:
+    matches: input
+    precedes: {matches: input, stopBy: end}
+---
+id: named-inputs-go
+language: Go
+severity: warning
+message: Group multiple inputs in one object with named fields so callers can see what each value means.
+rule:
+  kind: parameter_list
+  inside: {field: parameters, regex: '.'}
+  any:
+    - has:
+        kind: parameter_declaration
+        precedes:
+          stopBy: end
+          any: [{kind: parameter_declaration}, {kind: variadic_parameter_declaration}]
+    - has:
+        kind: parameter_declaration
+        has:
+          kind: identifier
+          precedes: {kind: identifier, stopBy: end}
