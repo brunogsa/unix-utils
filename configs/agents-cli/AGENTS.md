@@ -210,8 +210,7 @@ AI!: It feels that the bullet below should live in proof-standards, not here.
 
 AI!: The instruction below should live inside the code-review-guide skill, not here.
 
-- [Instruction] Limit the code files you ask a human to review to the `code-review-guide` read-list cap.
-  - [Why] The reviewer needs time to check the proof. Rereading every changed file takes that time.
+
 
 ## Using Claude Code and Codex
 

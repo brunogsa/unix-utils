@@ -9,6 +9,8 @@ Use the same [Evidências section](../pr-proof-section/SKILL.md) for an authored
 
 The evidence standard defines proof levels. The rate-change-risk skill sets the tier. This skill prepares, verifies and publishes the review comment.
 
+When asking someone to review code, use the [read list](../pr-proof-section/SKILL.md) and its code file limit for the risk tier. Reserve time to inspect the proof.
+
 ## Modes
 
 - `/code-review-guide <pr> [--intent-dir <dir>] [--risk-tier-file <path>] [--metrics <path>]` prepares, verifies, and posts a discussion comment.
