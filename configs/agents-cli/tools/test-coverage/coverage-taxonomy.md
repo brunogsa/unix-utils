@@ -1,10 +1,8 @@
 # Coverage Taxonomy - corner cases and failure modes
 
-Canonical checklists of the corner-case and failure-mode categories any coverage exercise probes.
+Use this checklist through `test-standards` to spot common edge cases and failure modes during interviews, design, testing and review. Keep the categories here so everyone checks the same list.
 
-This taxonomy supplies interview probes, spec coverage checklists and test design through the public test-standards contract.
-
-Edit this file, never their inline recaps - parallel copies drift and ship coverage gaps between what's asked and what's checked.
+In a spec, trace every foreseeable failure and corner case for the change, including cases specific to the domain that this list misses.
 
 ## Corner cases (data-shape boundaries)
 
@@ -39,6 +37,8 @@ For each dependency call and state-changing operation - every call owes at minim
 - cache in both directions - populate and read back, then clear or invalidate (value gone, refetch reloads)
 - stale cache (serving pre-change data after the change lands)
 - resource exhaustion (disk / memory / connection pool / queue backpressure)
+
+For a guard that must block an action, test every failure path. Include missing input, parse errors, unmatched cases and dependency failures. Assert that the action stays blocked in each case.
 
 ### Async delivery (event/message consumers)
 

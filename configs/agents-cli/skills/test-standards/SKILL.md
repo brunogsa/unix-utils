@@ -109,11 +109,6 @@ AI!: The instructions below seems actually many. 1.) In example-based testing, p
 
 AI!: I dont know. The bullet below seems like it could be removed, since it should be present on that coverage-taxonomy / checklist.
 
-- [Instruction] For a guard whose contract is "never allow X", test every failure path, including missing input, parse errors and unmatched cases. Assert that each blocks the action.
-  - [Why] Two guards allowed forbidden actions on error. Untested error paths can do this silently.
-
-  - [Example] A CLI invocation ending with `--output` exercises the missing-value branch. The expected exit status signals refusal to scripts, and stderr identifies `--output` as missing its value.
-
 AI!: I guess the main point below is that a filter or sort behavior in example-based testing must need at least some items, non-empty, to be properly be observed and tested. An empty list must pass for the wrong reason.
 
 - [Instruction] For filter or transition tests (UI or API), start with an observable non-empty baseline and assert the expected final state, including an empty result when no items should remain.
