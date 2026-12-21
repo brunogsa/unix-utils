@@ -38,10 +38,10 @@ See [commit message arguments](references/guarded-git-forms.md#commit-message-ar
 - [Instruction] For TDD, commit the failing tests with evidence of the expected failure (RED) before the passing implementation, docs and IaC (GREEN).
   - [Why] The RED commit shows that the test detected the missing behavior.
 
-### Refactor isolation & hunk-splitting
+### Refactors and overlapping edits
 
-- [Instruction] Limit refactoring commits to structural changes such as renaming or extracting code. Tests that passed before must still pass.
-  - [Why] Reviewers can miss a change in behavior among routine edits.
+- [Instruction] Commit refactors separately. Preserve behavior and keep previously passing tests green.
+  - [Why] Structural edits can hide a behavior change during review.
 
   - [Example] A migration that moves code, updates references and deletes the original belongs in one refactor commit.
 
