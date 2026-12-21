@@ -168,8 +168,8 @@ AI!: I think the main point below is actually about "leverage" parametrized test
 
 ### Splitting & grouping by behavior
 
-- [Instruction] Assert one behavior per test. Split tests whose titles join cases with "and" or whose bodies check two independent behaviors.
-  - [Why] A compound assertion forces readers to inspect the body to see which behavior failed.
+- [Instruction] Check only the behavior the title describes. Use as many assertions as that behavior needs. Give each independent behavior its own test.
+  - [Why] Extra checks slow the suite and can fail for reasons the title never mentions.
 
 AI!: Just in case, so I dont forget. A test should assert ONLY what it describe in its title too. Over asserting required more time of the test suite for no additional safety. If additional assertions are required, that is a sympton that you need a new test.
 
