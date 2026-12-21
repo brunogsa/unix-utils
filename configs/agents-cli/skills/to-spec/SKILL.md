@@ -123,7 +123,7 @@ Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes revie
 
 - Always check that every Goal meets the SMART standard. It must be specific, measurable, achievable, relevant and time-bound. The limits gate skips this check.
 
-- Always check [EARS titles](../spec-standards/SKILL.md). Each `#### UTAC-n:` title must use a fitting EARS pattern, name a concrete system and summarize the entire body.
+- Always check EARS titles against [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md). Each `#### UTAC-n:` title must use a fitting EARS pattern, name a concrete system and summarize the entire body.
 
 - Read `qualitative_pass` from `<scratchpad>/sdd_<session_id>.json`. Only when true, check for placeholders, contradictions, ambiguity, completeness and ease of human review. Exclude PR-size, plan-contradiction and Scope.
 

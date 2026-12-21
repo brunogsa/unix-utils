@@ -66,25 +66,7 @@ Count a stage deployment before merge only where allowed.
 - [Instruction] Read [delivery proof](references/delivery-proof.md) when choosing, running, reporting or reviewing delivery checks, recording TDD evidence, or checking a deployment.
   - [Why] These cases need the required score, rules for shortfalls, or the RED and GREEN record.
 
-## Evidence in acceptance criteria
-
 AI!: This section should be in the file that defines the TAC format, not here.
-
-Start Testable Acceptance Criteria with the collapsed scale from the template. For each proof, name the artifact and the specific result a reader should see.
-
-Use two short sentences at most. Apply [bro](../bro/SKILL.md) and [unslop](../unslop/SKILL.md) to each item.
-
-- Logs showing the slow command stopped after two seconds and left no child processes.
-  - **Planned Evidence Score** - 5/7. Run the CLI against a controlled project.
-  - **Required Score for category 'CI tooling'** - 4/7.
-
-Use the category minimum above. Explain the planned method after its score. If that method falls short, flag the gap before approval. Keep the agreed scores intact during implementation.
-
-For prose, start with `Review check` and keep the task tag, named questions and `**Answer**` slot after the scores.
-
-For production, start with `After deploy:`, name the owner and timing, and plan for 7/7.
-
-Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score from checked artifacts. Keep it in the review record. Missing or stale evidence stays unassessed.
 
 ## Evidence data and quality
 

@@ -114,17 +114,11 @@ When readers know the facts first, they can check each design choice against the
 
 Use the template's criterion trees for tests and proof, and its Executive Summary line for the post-deploy decision. Omit the standalone Test Design, Verification and Verification per TAC sections.
 
-Keep every criterion title visible above three sibling `<details>` blocks in order: `Scenario in Gherkin`, `Automated tests` and `Proofs`.
-Put each opening tag, summary tag and closing tag on its own line, with blank lines around the Markdown contents.
-Omit `open` so each block starts closed and readers can expand it independently.
+Use [testable-acceptance-criteria](../../testable-acceptance-criteria/SKILL.md) for criterion groups, titles, scenarios and proof entries. Keep copied UTACs in their original groups with their titles and scenarios verbatim.
 
-When only a review can prove a criterion, keep the `Automated tests` block and state why no automated test applies.
-Put the review check with its named question and `**Answer**` slot in the `Proofs` block.
+Give each criterion an `Automated tests` block between `Scenario in Gherkin` and `Proofs`. For review-only criteria, explain why no automated test applies and put the review check in `Proofs`.
 
-Follow [proof-standards](../../proof-standards/SKILL.md) for the legend and each proof. The template examples show the shape. Replace their content and scores with the agreed checks.
-
-Name the artifact a reviewer opens, such as a test path, evidence section or log query.
-Record the `to-plan` interview's proof decision so reviewers can spot weak or missing proof before work begins.
+Record the checks agreed in the `to-plan` interview so reviewers can spot missing evidence before work begins.
 
 ## Glossary
 

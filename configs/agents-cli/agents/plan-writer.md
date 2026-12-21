@@ -33,7 +33,7 @@ You inherit no session context. Ground the plan in the supplied brief, any suppl
 
    Link each substantive design choice from the body to its Technical Decisions appendix entry, applying plan-standards' decision-log rules to the options compared in the interview.
 
-   The criterion grammar lives in `~/unix-utils/configs/agents-cli/scripts/plan_tasks/criterion_grammar.py`.
+   Use [testable-acceptance-criteria](../skills/testable-acceptance-criteria/SKILL.md) for titles, scenarios and proof entries.
 
 2. For a plan-only write, mark the spec N/A and author every criterion as a DTAC-n entry.
 

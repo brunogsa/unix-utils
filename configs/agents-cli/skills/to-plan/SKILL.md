@@ -69,7 +69,7 @@ Ask once, only for details missing from both sources.
 If neither source lists proofs, propose them and ask the user to confirm them in one ask-me call. Give the recommended answer first.
 Include final-user verification and `Prod check after deploy: yes|no` only for choices still missing.
 
-Pass the confirmed result to `plan-writer` in step 4. Have it add each agreed proof as a leaf in its criterion's Proofs tree.
+Pass the confirmed result to `plan-writer` in step 4. Use [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md) to place each agreed proof under its criterion.
 Put the production check decision on the Executive Summary's `Prod check after deploy: yes|no` line.
 
 Then interview the user on how each Testable Acceptance Criterion (TAC, a `#### UTAC-n` entry in the spec) will be verified. Skip this when no spec exists.

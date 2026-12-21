@@ -74,7 +74,7 @@ If a workaround recurs, reconsider the boundaries that made it necessary. For la
 
 Record the context, actual options and trade-offs, accepted choice, rationale and consequences in the brief for the Technical Decisions appendix. Record which decisions remain open.
 
-List technical failure scenarios and corner cases before drafting delivery criteria. Record risks, IDs and covered outcomes in the brief using the [spec-standards](../spec-standards/SKILL.md) criterion groups.
+List technical failure scenarios and corner cases before drafting delivery criteria. Record risks, IDs and covered outcomes in the brief using the criterion groups in [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md).
 
 Reuse the spec's IDs and coverage. Ask only about unresolved decisions that affect the design.
 

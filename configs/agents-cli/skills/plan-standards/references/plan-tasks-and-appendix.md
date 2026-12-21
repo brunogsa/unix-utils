@@ -10,9 +10,7 @@ Read alongside `plan-writing.md` when writing criterion tests, Task Breakdown, P
 
 ## Criterion tests
 
-Title each DTAC as one EARS sentence, the same as a spec's UTAC, per [EARS titles](../../spec-standards/SKILL.md).
-
-Use the shared criterion groups defined by [spec-standards](../../spec-standards/SKILL.md) for every plan.
+Follow [testable-acceptance-criteria](../../testable-acceptance-criteria/SKILL.md) for EARS titles and criterion groups in every plan.
 
 Write and review test titles before coding. Write the bodies during each RED-GREEN cycle.
 

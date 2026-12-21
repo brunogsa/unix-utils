@@ -11,7 +11,7 @@ Accept the objective, feature slug and optional spec.
 Return the [plan template](assets/plan-template.md), [writing rules](references/plan-writing.md), [task and PR breakdown format](references/plan-tasks-and-appendix.md), and [task details and decisions](references/plan-task-details-and-decisions.md).
 For a clarify-task request, return the full heading, body, task details and dependent-task links.
 
-The writer or editor owns the checkout document.
+The writer or editor owns the checkout document. Use [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md) for criteria with or without a spec.
 
 Use peer headings `## AS-IS` and `## TO-BE`. Under TO-BE, use `### Architecture`, `### Interfaces & Boundaries`, and `### General Flow`, in that order.
 

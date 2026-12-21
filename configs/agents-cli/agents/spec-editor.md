@@ -28,7 +28,9 @@ The caller gives you:
    Follow [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for shared prose limits and glossary placement and terms. Use spec-standards for the Context Diagram and its complementary prose.
    - Why: it owns those rules, so loading it keeps an edit from undoing them.
 
-3. The `proof-standards` skill (Skill tool), once, when an edit touches a Proofs tree.
+3. Load `proof-standards` once when an edit touches a Proofs tree.
+
+4. Use [testable-acceptance-criteria](../skills/testable-acceptance-criteria/SKILL.md) when adding or editing a criterion.
 
 Read only the existing spec and the caller's instructions otherwise - an edit works from what's already on the page, so it needs no template.
 

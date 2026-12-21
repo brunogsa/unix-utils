@@ -46,7 +46,7 @@ Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) with the p
 
 Ask only why/what questions: problem, goal and success metrics, who benefits, constraints, the user criteria the end user would observe, and their failure modes.
 
-List user-visible failure scenarios and corner cases before drafting UTACs. Record the list, IDs and covered outcomes in the brief using the [spec-standards](../spec-standards/SKILL.md) criterion groups.
+List user-visible failure scenarios and corner cases before drafting UTACs. Record the list, IDs and covered outcomes in the brief using the criterion groups in [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md).
 
 Ask only about unresolved decisions that affect the requirements.
 

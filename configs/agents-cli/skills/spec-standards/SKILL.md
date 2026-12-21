@@ -11,7 +11,9 @@ Accept the feature brief and return the template and writing rules. The writer o
 
 Use the [design-docs](../design-docs/SKILL.md) living-document conventions for location, language, naming, appendix structure and lifetime.
 
-Use the [spec template](assets/spec-template.md), [writing rules](references/spec-writing.md), and [acceptance-criterion rules](references/spec-acceptance-criteria.md). The public command `~/unix-utils/configs/agents-cli/scripts/get-authoring-template.py spec` returns the template path for callers that need its canonical headings.
+Use the [spec template](assets/spec-template.md), [writing rules](references/spec-writing.md) and [user criterion rules](references/spec-acceptance-criteria.md).
+
+Use [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md) for the shared format. The command `~/unix-utils/configs/agents-cli/scripts/get-authoring-template.py spec` returns the template path.
 
 - [Instruction] State each acceptance criterion as observable behavior.
   - [Why] An implementer and reviewer can then test the requirement independently.
