@@ -1,15 +1,13 @@
-import importlib
 import re
 import sys
 from pathlib import Path
 
 import pytest
 
-SCRIPTS_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(SCRIPTS_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-declaration = importlib.import_module("quality_metrics.declaration")
 
+from quality_metrics import declaration
 from quality_metrics_support import SHIPPED_DECLARATION
 
 DECLARATION_WITH_GO_AND_WEB = """\
@@ -282,6 +280,7 @@ class TestTestFileMetrics:
         assert for_test == declared - set(declaration.SOURCE_ONLY_METRICS)
 
 
+SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = SCRIPTS_DIR.parent.parent.parent
 INSTALL_SH = REPO_ROOT / "install.sh"
 

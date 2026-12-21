@@ -7,9 +7,7 @@ from pathlib import Path
 
 import pytest
 
-TESTS = Path(__file__).resolve().parent
-SCRIPTS = TESTS.parent
-sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from quality_metrics import mutation_python, python_test_selection
 from quality_metrics.mutation_budget import MutationBudget
