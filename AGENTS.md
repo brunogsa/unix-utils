@@ -42,6 +42,8 @@ Prefer OS-independent paths. If a tool requires literal home paths, cover both `
 
 - Read and edit shared skill files in the versioned skills directory so installed symlinks cannot hide a stale copy.
 
+- When creating or reorganizing skills, use the [skill taxonomy](configs/agents-cli/skills/skill-standards/references/skill-taxonomy.md) to decide where each responsibility belongs.
+
 - When editing repository instruction files, use [agents-md-standards](configs/agents-cli/skills/agents-md-standards/SKILL.md). For reviews, use [agents-md-review](configs/agents-cli/skills/agents-md-review/SKILL.md).
 
 ## Delivery risk

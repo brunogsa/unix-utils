@@ -26,29 +26,9 @@ Before distribution, [validate](scripts/quick_validate.py) the skill and [packag
 
 For agent dispatch, see [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
 
+Use the [skill taxonomy](references/skill-taxonomy.md) when creating or splitting a skill, assigning ownership or deciding where a format belongs.
+
 Open [authoring examples](references/more-examples.md) when you need a model for naming, client differences, file placement or delegation.
-
-## Who owns a rule or format
-
-- [Instruction] Put reusable policy and priorities in `*-standards` as instruction/why pairs.
-  - [Why] Reviewers need the reason to apply a rule when cases differ.
-
-- [Instruction] Give independent writers and readers one public owner for each shared format.
-  - [Why] Writers and readers can otherwise disagree about valid fields or variants.
-
-  - [Example] A reviewer reads finding fields. A caller that only forwards the file path needs no format guide.
-
-- [Instruction] Create a `*-format` skill only when no existing public guide or tool defines the shared format independently.
-  - [Why] Duplicating an authoritative schema creates two places to update.
-
-- [Instruction] Describe the structure, grammar, fields, variants and examples in plain prose in format skills.
-  - [Why] Readers need to recognize a valid artifact without following a workflow.
-
-- [Instruction] Default format skills to `user-invocable: false`.
-  - [Why] Workflows load them when handling the artifact.
-
-- [Instruction] Keep decisions, step order and side effects in the workflow that performs them.
-  - [Why] Reading a format should never trigger a write or publication.
 
 ## Anatomy of a skill folder
 
@@ -148,14 +128,6 @@ Use `--show-data` for history and fixtures. Manually check unresolved runtime pa
 
 - [Instruction] CRITICAL: Call another skill only through its public entry point.
   - [Why] The skill can then reorganize its files and steps without breaking callers.
-
-- [Instruction] Create a skill for an independent task that lacks a public entry point.
-  - [Why] Callers needing only validation can skip the full review.
-
-- [Instruction] Keep single-workflow tasks and formats private, including tools in `scripts/` and templates in `assets/`.
-  - [Why] Private files can change with their workflow.
-
-  - [Example] Trace imports and actual calls from agents, hooks, people or the CLI. Mentions in diagrams and examples do not count.
 
 - [Instruction] Put code that independent callers use in a named shared package.
   - [Why] Changing one caller's private files should leave the others working.
