@@ -254,8 +254,7 @@ AI!: The bullet below should live in tasklist skill or task-standards, I guess.
 
 AI!: The instruction below should be clear in the skill description itself, not here.
 
-- [Instruction] Before producing a report, review, research synthesis or other artifact for readers, consult `render-reader-artifact` to choose Markdown, HTML or Google Docs.
-  - [Why] The skill loads on demand. Without this reminder, agents default to Markdown.
+
 
 ### Editing & permissions
 
