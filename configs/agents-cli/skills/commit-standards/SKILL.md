@@ -28,10 +28,6 @@ See [commit message arguments](references/guarded-git-forms.md#commit-message-ar
 - [Instruction] When moving code, commit the move, all caller updates and removal of the old code together.
   - [Why] A partial migration can leave callers pointing to missing code.
 
-- [Instruction] Never introduce a temporary change that another PR in the stack removes. Move the later change into the earlier PR.
-  - [Why] Each PR can merge alone, so temporary code may run in production for weeks.
-  - [Example] If PR 6 makes PR 3's optional `routing?` parameter mandatory and removes its guard, require it in PR 3. Callers that don't use it skip the base class.
-
 - [Instruction] Outside TDD, commit related code, tests, documentation and infrastructure as code (IaC) together.
   - [Why] Reviewers need the tests and documentation alongside the code to verify the change.
 
@@ -42,13 +38,6 @@ See [commit message arguments](references/guarded-git-forms.md#commit-message-ar
 
 - [Instruction] Commit refactors separately. Preserve behavior and keep previously passing tests green.
   - [Why] Structural edits can hide a behavior change during review.
-
-  - [Example] A migration that moves code, updates references and deletes the original belongs in one refactor commit.
-
-- [Instruction] If a metric exceeds its limit, fix it in a separate structure-only commit before changing behavior.
-  - [Why] Reviewers can check structure separately, and the behavior change starts with code under the limit.
-
-  - [Example] `buildReport` has a CRAP score of 42, above the limit of 16. Split the function in its own commit before changing its behavior.
 
 - [Instruction] **Use `git-hunk` to stage overlapping changes separately. Never edit code to split commits. Preserve the reviewed content byte for byte.**
   - [Why] Editing to stage selectively risks altering the code under review and breaks the audit trail.
@@ -83,7 +72,7 @@ Existing records may lack a CNPJ until the backfill finishes." -m "Co-Authored-B
   - [Example] Don’t inspect `git log` or prior commits to learn the style. The format here applies across all repos.
 
 - [Instruction] Before reading the Git index and acting on it, confirm that you own the current staged changes or abort.
-  - [Why] Sessions share the index, so another session can change it between the read and the action.
+  - [Why] Sessions might share the index, so another session can change it between the read and the action.
 
 - [Instruction] As soon as checks pass, commit without asking. Run all staging steps, including `git-hunk stage <id>`, and the commit in one uninterrupted chain.
   - [Why] Another session could commit your staged files between calls.
@@ -109,9 +98,7 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
 - [Instruction] If files you didn't stage stop the chain, wait 4 seconds. Run `git restore --staged <those paths>` for any still staged, then retry the chain.
   - [Why] Sessions can wait for each other indefinitely. Unstaging preserves edits so the owner can stage them again.
 
-- [Example] Wait with a standalone background `sleep 4` when Claude Code blocks foreground sleep. Then run `git diff --cached --name-only` in its own call.
-
-- [Example] For each path still staged after the wait, run a separate `git restore --staged <path>` command.
+  - [Example] Wait with a standalone background `sleep 4` when Claude Code blocks foreground sleep. Then run `git diff --cached --name-only` in its own call.
 
 ## Guarded Git commands
 
