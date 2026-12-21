@@ -101,8 +101,12 @@ def markdown_destinations(document):
 
 def markdown_targets(document):
     for destination in markdown_destinations(document):
-        path = unquote(re.split(r"[?#]", destination)[0])
-        is_relative_path = path and not path.startswith(("/", "~")) and not re.search(r"[:{}]", path)
+        encoded_path = re.split(r"[?#]", destination)[0]
+        path = unquote(encoded_path)
+        is_relative_path = (
+            path and not path.startswith(("/", "~"))
+            and ":" not in encoded_path and not re.search(r"[{}]", path)
+        )
         if is_relative_path:
             yield path
 
