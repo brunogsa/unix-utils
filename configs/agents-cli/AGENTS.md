@@ -250,8 +250,7 @@ AI!: This entire section should be lazy loaded in skills. Probably a `essential-
 
 AI!: The bullet below should live in tasklist skill or task-standards, I guess.
 
-- [Instruction] When starting something with steps, add each one to tasklist as a `[Reminder]` entry. Mark each step complete as you finish it.
-  - [Why] Compaction has led to missed steps. Claude Code shows tasks every turn, Codex on compaction and resume.
+
 
 AI!: The instruction below should be clear in the skill description itself, not here.
 

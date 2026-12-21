@@ -38,6 +38,9 @@ Accept the approved plan or task entries, the running CLI, and the requested sta
 - [Instruction] Mark a task `completed` as soon as its completion condition passes and its commits land, if it has any.
   - [Why] Waiting until batch end makes finished tasks look open while later work proceeds.
 
+- [Instruction] Track each remaining step of a multi-step procedure as a `[Reminder]` and close it when complete. Reuse entries that already track the step.
+  - [Why] Steps held only in conversation can disappear after compaction.
+
 ## Progress checkpoint
 
 The checkpoint shows verified outcomes with evidence links, remaining work, and the current or next action. Use measured counts and their known totals. Effort estimates need a separate measure.
