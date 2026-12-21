@@ -36,8 +36,6 @@ At batch end, [docs-review](../docs-review/SKILL.md) checks changed comments aga
 - [Instruction] Correct stale or inaccurate comments only when they still qualify. Delete the rest.
   - [Why] Rewording a redundant comment leaves the same maintenance problem.
 
-AI!: The point below is "make the code understandable over commenting it"
-
 - [Instruction] Make the code understandable before adding a comment. Prefer clearer names, types, extracted functions and simpler control flow.
   - [Why] Readers see the intent wherever they use the code. A separate explanation can fall out of date.
   - [Example] Rename `x` to `school_cnpj` instead of explaining what `x` holds.
@@ -68,9 +66,5 @@ AI!: The point below is "make the code understandable over commenting it"
 - [Instruction] Limit explanatory prose in an allowed code comment to four sentences. For longer explanations, use a list with one sentence per bullet.
   - [Why] Readers can scan separate points without rereading a long paragraph.
 
-AI!: The bullet below should be removed in favor of describing that directly at the comment-format-fixer subagent
-
 - [Instruction] Use ASCII separators such as `=`, `-` and `|` in code comments. Avoid Unicode box-drawing characters.
   - [Why] Box-drawing characters can render incorrectly in terminals and make text searches harder.
-
-AI!: I feel that many bullets here should be removed or at least tweaked, given comments-gatekeeper
