@@ -18,7 +18,7 @@ The [quality metrics constants](../../scripts/quality_metrics/) define the limit
 
 When asked for the coverage taxonomy, return the checklists of corner cases and failure modes from `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py`. Automated checks also use this read-only operation.
 
-## Test types
+## Choosing the test layer
 
 AI!: Unit tests should be used to test failure scenarios and corner cases of units, in addition to integration tests, even if they "overlap" in the sense of testing the same thing.
 
@@ -41,7 +41,11 @@ AI!: The integration tests should be the base of our test pyramid, since they te
 - [Instruction] Reserve E2E tests for a few critical paths.
   - [Why] Running and maintaining a broad E2E suite can cost more than the failures it catches.
 
-## Choosing the test type
+## Choosing inputs and dependencies
+
+- [Instruction] Test every invariant. Prefer property-based tests for clear rules. Generate inputs across the domain and check each rule independently.
+  - [Why] A few examples can miss combinations that break a rule. You can check a property at any test layer.
+  - [Example] For any nonnegative amount in cents and positive recipient count, the shares must sum to the original amount. Include amounts that leave a remainder.
 
 - [Instruction] **CRITICAL: Prefer blackbox tests over whitebox tests. Check what callers can observe when they use the code.**
   - [Why] A whitebox test can break on an internal rename even when behavior at the boundary stays the same.
@@ -74,8 +78,8 @@ AI!: I dont know, it feels to me that this coverage taxonomy is a reusable check
 - [Instruction] Check corner cases and failure modes against this skill's coverage taxonomy.
   - [Why] Using the same taxonomy for probes, checklists and test design prevents gaps as the lists change.
 
-- [Instruction] **Cover all cases.** List every case the code can handle. Test each separately or as an input to a parameterized test.
-  - [Why] Cases of the same kind can behave differently. A passing test for one tells you little about the others.
+- [Instruction] **Cover every distinct case.** List the fields, operations, variants and paths into shared code. Exercise each with examples or properties that reach it.
+  - [Why] A generator can miss a rare branch. One working filter tells you nothing about the others.
 
 [Example]
 ```ts
@@ -259,8 +263,8 @@ AI!: Another down side of NOT doing the bullet below, is that a non self-contain
   - [Why] Shared state makes results depend on run order, so a rerun can hide the failure.
   - [Example] Passing a shared fixture to a function that modifies it corrupts the next test’s input. Cloning the fixture first keeps the original intact.
 
-- [Instruction] **Use fixed values for test inputs and assertions.**
-  - [Why] A random input can make a failure impossible to reproduce or diagnose.
+- [Instruction] Use fixed inputs for examples. Make generated failures replayable and keep a minimal failing case as a regression test.
+  - [Why] A saved input lets anyone reproduce a failure after the generator or its local cache changes.
 
 AI!: I am not completelly sure about the bullet below. Use your web search. Revisit it if the case. Also brofy it.
 
