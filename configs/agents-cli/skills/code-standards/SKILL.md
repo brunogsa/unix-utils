@@ -141,8 +141,9 @@ AI!: The one below should be CRITICAL.
 
 AI!: I guess one important thing in the bullet below is that preserving backward compatibility is a must UNLESS migrating all the caller to the new format is relativelly easy (can be done in that PR or stack of PRs). When you can migrate everyone with some confidence, that is better than preserving backward compatibility, which makes the code more complex and harder to understand and evolve.
 
-- [Instruction] **Preserve backward compatibility** for shared code, APIs, schemas and configs unless you have explicit approval to break existing callers.
-  - [Why] A change to shared code can break consumers whose code never appears in the diff.
+- [Instruction] Preserve compatibility for shared code, APIs, schemas and configuration. Prefer migrating every caller in the same PR or stack when you can identify and verify them all.
+  - [Why] Supporting two formats complicates changes. Dropping one too early breaks callers outside the diff.
+  - [Example] Keep the old format until the last deployed client has switched. Breaking an existing caller requires explicit approval.
 
 AI!: I feel the bullet below born from "AI gaming things". But I think the point below should be more about what a "good optional dependency is", so AI can still gaming it, but knowing it's an anti-pattern. Confirm with me after web search what a good optional dependency and parameter are, then update the bullet below.
 
