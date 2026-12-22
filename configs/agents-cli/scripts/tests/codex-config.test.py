@@ -73,6 +73,10 @@ def test_should_search_the_web_live():
     assert load_config()["web_search"] == "live"
 
 
+def test_should_include_skill_descriptions_for_codex_discovery():
+    assert load_config().get("features", {}).get("omit_skill_descriptions") is False
+
+
 def collect_commands(node):
     if isinstance(node, dict):
         for key, value in node.items():
