@@ -103,7 +103,10 @@ def main(arguments, invocation):
     env = invocation.env
     if not env.get("TMUX") or not env.get("TMUX_PANE"):
         return 0
-    if mode in HOOK_MODES and is_headless(env):
+    is_nested_codex = bool(env.get("CODEX_TOOL_CALL_ID"))
+    if mode == "--claim-owner" and is_nested_codex:
+        return 1
+    if mode in HOOK_MODES and (is_headless(env) or is_nested_codex):
         return 0
     try:
         return run_mode(mode, Pane(invocation.run_tmux, env["TMUX_PANE"]), invocation)
