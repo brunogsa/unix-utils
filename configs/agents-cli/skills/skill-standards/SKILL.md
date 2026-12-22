@@ -92,22 +92,19 @@ AI!: The bullet below should include the cap-* frontmatters
 
 AI!: The perf-budget should be handled by harness-perf-check skill, not here. Here, we should at most explain that a disable-model-invocation=true does not always load in context, so remember to set it if only the user is intended to invoke it
 
-The planned budget of 200 counts global AGENTS.md instructions, selected standards instructions, agents and skills the model can invoke in Claude Code. Omitted flags use the defaults above.
+Omitted flags use the defaults above.
 
-- [Instruction] Count each skill once unless `disable-model-invocation` is `true`.
-  - [Why] Only model invocation affects this subtotal. `user-invocable` controls human access.
-
-| Audience | `user-invocable` | `disable-model-invocation` | Skill contribution |
-|---|---|---|---|
-| Human and model | `true` | `false` | 1 |
-| Model only | `false` | `false` | 1 |
-| Human only | `true` | `true` | 0 |
+| Audience | `user-invocable` | `disable-model-invocation` |
+|---|---|---|
+| Human and model | `true` | `false` |
+| Model only | `false` | `false` |
+| Human only | `true` | `true` |
 
 - [Instruction] Set `user-invocable: false` for background guidance and internal operations that people never call directly.
   - [Why] Claude Code hides these commands from the slash menu and blocks direct invocation. The model can still use them.
 
 - [Instruction] Set `disable-model-invocation: true` when only a human should start the skill.
-  - [Why] Users can control when a workflow with side effects runs.
+  - [Why] Claude Code leaves its description out of the model's context until the user invokes it.
 
 Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for manual invocation. Explicit `$skill` calls still work.
 
