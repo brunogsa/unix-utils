@@ -238,10 +238,15 @@ def is_test_recommendation(url):
 
 
 def check_recommendations(guide, tier, cap):
-    files = [RECOMMENDATION.fullmatch(line) for line in guide if line.startswith("- [")]
-    if any(match is None for match in files):
-        raise ValueError("a file recommendation needs a link followed by a paragraph")
-    code_files = [match for match in files if not is_test_recommendation(match.group(1))]
+    urls = []
+    for line in guide:
+        if not line.startswith("- ["):
+            continue
+        match = RECOMMENDATION.fullmatch(line)
+        if match is None:
+            raise ValueError("a file recommendation needs a link followed by a paragraph")
+        urls.append(match.group(1))
+    code_files = [url for url in urls if not is_test_recommendation(url)]
     if len(code_files) > cap:
         raise ValueError(f"review guide exceeds the {tier} cap of {cap} files")
 
