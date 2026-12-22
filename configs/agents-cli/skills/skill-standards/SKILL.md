@@ -136,10 +136,13 @@ AI!: I guess the main point about the one below, and it should be CRITICAL, is t
 
 AI!: About the one below, ensure that if a skill need to mention an internal of another skill, that is a sign it needs to be a new skill. Ensure that is clear somewhere here. The second point is that, thus, we never call another skill references/internals directly, nor an entrypoint of a skill anchor.
 
-- [Instruction] CRITICAL: Call another skill only through its public entry point.
+- [Instruction] CRITICAL: Call another skill only through its `SKILL.md`, never a heading, reference or internal file.
   - [Why] The skill can then reorganize its files and steps without breaking callers.
 
   - [Example] A writer links to [doc-sections-standards](../doc-sections-standards/SKILL.md). That skill chooses which supporting files to load.
+
+- [Instruction] When another caller needs a private step, consider extracting it into its own skill.
+  - [Why] A step with independent callers may need its own public entry point.
 
 AI!: This is kind of slop. Unslop it, brofy, and explain better about the agents-cli/scripts and agents-cli/formats for shared globals. Remove duplication if any.
 
