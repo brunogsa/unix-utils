@@ -111,7 +111,7 @@ Follow the `rate-change-risk` skill's "Concern text" rules for trimming concern 
 
 The [dispatch table](references/prepare-and-dispatch.md#dispatch-the-reviews) identifies which skills run N times. N defaults to 1 at every tier. Only `--runs <n>` changes it. Repeat the judgment and reuse the prepared proof and context.
 
-The risk tier controls [required proof](../proof-review/SKILL.md) and the PR guide's read-list cap. Low lists no files, Medium at most 2, and High at most 4.
+Pass the risk tier to [proof-review](../proof-review/SKILL.md) for required evidence and [pr-proof-section](../pr-proof-section/SKILL.md) for the PR guide's file and line limits.
 
 - For a branch without a PR, write the findings in the verdict without a read list. This omission is neither a failure nor a finding.
   - The read list belongs to the shared PR evidence renderer.
