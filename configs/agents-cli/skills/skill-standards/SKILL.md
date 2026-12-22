@@ -8,17 +8,12 @@ instructions-budget: 64
 
 # Skill standards
 
-
-
-
 [Instruction and reason pairs](../instruct-why-pairs/SKILL.md) give standards a consistent structure so the audit can count instructions against their budgets.
-
 
 - [Instruction] Use the [skill taxonomy](references/skill-taxonomy.md) to create or split skills, assign ownership, place formats or choose reference examples.
   - [Why] Consistent names, roles and file locations make it easier to follow the harness as it changes.
 
 [Budget overrides](references/budget-overrides.md) cover overages and exceptions. [Agent dispatch](../dispatch-and-verify-agents/SKILL.md) covers delegation.
-
 
 [Evaluate-skill](../evaluate-skill/SKILL.md) runs evals to test triggers, grade outputs, compare variants and improve descriptions.
 
@@ -29,7 +24,6 @@ For frontmatter, see [cost and time caps](../../formats/frontmatter-caps.md) for
 - [Instruction] Within skills, use instruction and reason pairs only in `*-standards/SKILL.md`. Every such file needs at least one pair.
   - [Why] The audit counts rules in the entry point. A rule in a reference would escape that count.
 
-
 - [Instruction] Group general links before the first section of `*-standards`. Link specific guidance at its step. Say when to follow each one. Keep literal examples of link syntax with their rules.
   - [Why] Readers can find the right guidance before starting work without opening every linked file.
 
@@ -37,10 +31,8 @@ For frontmatter, see [cost and time caps](../../formats/frontmatter-caps.md) for
 
 Each skill has a `SKILL.md` with YAML frontmatter and a Markdown body. Sessions load metadata, invocations load the body and specific cases load files in `references/`.
 
-
 - [Instruction] CRITICAL: Aim for fewer than 500 lines in `SKILL.md`. Cut repetition first. Move only [optional reading](#optional-reading) out of the file.
   - [Why] A shorter file saves no context if every caller still needs the same text elsewhere.
-
 
 - [Instruction] Keep executable helpers in `scripts/` and output templates in `assets/`.
   - [Why] A tool can use a template without loading it into the model's context.
@@ -53,9 +45,6 @@ Each skill has a `SKILL.md` with YAML frontmatter and a Markdown body. Sessions 
 - [Instruction] Run `python3 configs/agents-cli/scripts/check-skill-authoring.py` from the repo root after editing skills.
   - [Why] The check finds invalid fields and misplaced rules across all personal skills.
 
-
-
-
 | Field | Meaning in SKILL.md |
 |---|---|
 | `name` | Required identifier, up to 64 characters |
@@ -67,9 +56,6 @@ Each skill has a `SKILL.md` with YAML frontmatter and a Markdown body. Sessions 
 | `words-budget` | Word limit, default 2048, maximum 4096 |
 | `cap-*` | Optional dollar and minute limits with sample counts for time |
 
-
-
-
 - [Instruction] Only the user may set or raise `instructions-budget`, `words-budget` or `cap-*` fields.
   - [Why] An author could hide an overage by changing the limit.
 
@@ -77,7 +63,6 @@ Each skill has a `SKILL.md` with YAML frontmatter and a Markdown body. Sessions 
   - [Why] Frequent false alarms make real overruns easy to miss.
 
 ### Who can invoke the skill
-
 
 Omitted flags use the defaults above.
 
@@ -102,7 +87,6 @@ Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for
 
   - [Example] `read-plan-tasks` returns the tasks in a plan. `measure-code-changes` measures a diff.
 
-
 - [Instruction] CRITICAL: Compare the name and triggers with similar skills. Give each request one clear match.
   - [Why] Overlapping triggers can send a model to the wrong skill.
 
@@ -120,7 +104,6 @@ Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for
 - [Instruction] Tell callers what each operation accepts, returns and writes.
   - [Why] Callers can prepare inputs and use the result without reading the skill's private files.
 
-
 - [Instruction] CRITICAL: Call another skill only through its `SKILL.md`, never a heading, reference or internal file.
   - [Why] The skill can then reorganize its files and steps without breaking callers.
 
@@ -128,7 +111,6 @@ Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for
 
 - [Instruction] When another caller needs a private step, consider extracting it into its own skill.
   - [Why] A step with independent callers may need its own public entry point.
-
 
 - [Instruction] Put reusable code in a named package and shared commands in `agents-cli/scripts/`.
   - [Why] Callers need stable imports and commands when another skill moves its files.
@@ -149,7 +131,6 @@ Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for
 - [Instruction] Cite shared session rules instead of repeating them.
   - [Why] When a rule changes, readers may find two versions and be unable to tell which applies.
 
-
 - [Instruction] For fixed output, put the exact template in `assets/` for one skill or with its shared format in `agents-cli/formats/`.
   - [Why] A caller can copy the structure without guessing where each field belongs.
 
@@ -168,10 +149,8 @@ Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for
 
 ### Optional reading
 
-
 - [Instruction] CRITICAL: Separate material the model reads only if a common case skips it. State when to read it at the link.
   - [Why] A reference that everyone opens adds a file read without saving context.
-
 
 - [Instruction] Inline required reading in SKILL.md or the step that always needs it. Trim it to fit or propose a budget override.
   - [Why] Splitting required reading hides its total cost from file budgets and makes required steps look optional.
@@ -207,12 +186,10 @@ Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for
 
 ## Workflow diagrams
 
-
 A workflow is an action skill that coordinates dependent steps. A single operation can be an action without a workflow.
 
 - [Instruction] Include `assets/flowchart.md` for every action that coordinates a workflow and only for those actions.
   - [Why] Readers can trace decisions without loading the diagram on every invocation.
-
 
 - [Instruction] Read the [flowchart authoring guide](references/flowchart-authoring.md) before writing or regenerating a skill's diagram.
   - [Why] Its node IDs, section order and render checks keep both views of the workflow consistent.
@@ -221,7 +198,6 @@ A workflow is an action skill that coordinates dependent steps. A single operati
 
 - [Instruction] Use the same name for each flag, marker or step with the same behavior across skills.
   - [Why] Different names for one behavior force callers and searches to account for every variant.
-
 
 - [Instruction] Give an action skill an `--auto` mode if it asks a human a question or makes a judgment call.
   - [Why] `--auto` lets a skill caller or an unattended run proceed without stalling on a human.
