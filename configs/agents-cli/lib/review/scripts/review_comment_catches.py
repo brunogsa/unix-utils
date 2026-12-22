@@ -15,8 +15,11 @@ APPLIED_OUTCOME = "APPLIED"
 SKIPPED_OUTCOME = "SKIPPED"
 MAX_ACK_WORDS = 4
 PR_REVIEW_FOOTER = "gerado por IA, revisado pelo usuário"
-ADDRESS_SKILL_SIGNATURE = "_via Claude Code (`address-pr-comments"
-AI_MARKS = (PR_REVIEW_FOOTER, ADDRESS_SKILL_SIGNATURE)
+ADDRESS_SKILL_SIGNATURES = (
+    "_via Claude Code (`address-pr-comments",
+    "_via Codex (`address-pr-comments",
+)
+AI_MARKS = (PR_REVIEW_FOOTER, *ADDRESS_SKILL_SIGNATURES)
 RE_PREFIX = re.compile(r"^@\S+ re: \S+ - ")
 
 
@@ -270,7 +273,8 @@ def apply_reply_candidates(comment, replies, comments=()):
         (reply for reply in replies
          if answers_comment(reply, comment)
          and reply["at"] > comment["at"]
-         and ADDRESS_SKILL_SIGNATURE in reply["body"]),
+         and any(signature in reply["body"]
+                 for signature in ADDRESS_SKILL_SIGNATURES)),
         key=lambda reply: reply["at"])
     if not signed_after or comment.get("thread") is None:
         return signed_after[:1]
