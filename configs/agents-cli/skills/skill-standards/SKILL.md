@@ -117,13 +117,13 @@ Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for
 
 AI!: I guess the main point about the one below, and it should be CRITICAL, is that the "trigger" for skills should ideally not overlapp, so LLM does not get confused when to invoque each one.
 
-- [Instruction] Check a proposed name alongside the existing names nearest in meaning.
-  - [Why] Two names can each read clearly alone and still send a caller to the wrong skill.
+- [Instruction] CRITICAL: Compare the name and triggers with similar skills. Give each request one clear match.
+  - [Why] Overlapping triggers can send a model to the wrong skill.
 
 - [Instruction] Describe when to use the skill, what it does and what the caller gets. Skip topic lists.
   - [Why] A client that reads only the first 250 characters can miss the trigger after a list.
 
-- [Instruction] Give specific phrases and situations that should trigger the skill, even unexpected ones. When in doubt, favor triggering it.
+- [Instruction] Give specific phrases and situations that should trigger the skill, even unexpected ones.
   - [Why] Models tend to miss valid uses when the description gives only an abstract goal.
 
 - [Instruction] Say what the skill writes by default in its description.
