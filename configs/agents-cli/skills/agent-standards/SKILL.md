@@ -1,28 +1,26 @@
 ---
 name: agent-standards
-description: "Authoring an agent file under configs/agents-cli/agents/*.md -- six mandatory headings, frontmatter validation, and the shadow-file carve-out. Also load when a skill dispatches a subagent or writes an agent description."
+description: "Use when writing or reviewing agent definitions, agent descriptions or skills that dispatch subagents. Covers the shared Markdown contract, built-in overrides and client-specific checks."
 user-invocable: false
 instructions-budget: 32
 ---
 
-# Agent Standards
+# Agent standards
 
-These rules apply to agent files in `configs/agents-cli/agents/*.md` and to skills that dispatch agents.
+Edit shared definitions in `configs/agents-cli/agents/*.md`. Run `scripts/check-agent-contract.py agents` from `configs/agents-cli/` after editing. The checker validates the source file. Each client applies its own runtime controls.
 
-Follow [skill-standards](../skill-standards/SKILL.md) when writing descriptions.
+Use [skill standards](../skill-standards/SKILL.md) for descriptions and [task standards](../task-standards/SKILL.md) for task categories and priorities.
 
-See [task standards](../task-standards/SKILL.md) for task categories and priorities.
+Read only the relevant client notes when changing client settings or investigating runtime behavior.
 
-See [cost and time caps](../../formats/frontmatter-caps.md) for frontmatter fields and the run count each time limit requires.
+- [Claude Code](references/claude-code.md) covers built-in overrides, tool permissions, dispatch hooks and file writes.
+- [Codex](references/codex.md) covers native definitions, generated files, model mapping and permission gaps.
 
-- [Instruction] Use [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) to dispatch agents. Specify the model if the agent has no file or the file sets no `model:`.
-  - [Why] An unpinned agent would inherit the session's model and cost. The dispatch hook blocks that implicit choice.
+## Shared definitions
 
-## The six-heading contract
+Every agent that defines behavior uses these sections.
 
-Every agent file uses these six `## ` headings in order unless it only changes settings for a built-in agent (a shadow file).
-
-```
+```markdown
 ## Objective
 ## Inputs
 ## Sources and tools
@@ -31,143 +29,76 @@ Every agent file uses these six `## ` headings in order unless it only changes s
 ## Report format
 ```
 
-- [Instruction] Include all six headings in every non-shadow agent file.
-  - [Why] If a heading is optional, neither readers nor a checker can tell whether the author forgot it.
+- [Instruction] Include each heading once, at level two, in the order shown.
+  - [Why] Callers and the checker need to distinguish the six sections from their subsections.
 
-- [Instruction] Order the six headings exactly as listed above, with no heading repeated.
-  - [Why] A checker can detect missing, repeated or misplaced headings in one pass.
+- [Instruction] Give each section content before the next heading or the end of the file.
+  - [Why] A heading alone tells the agent nothing about its work.
 
-- [Instruction] Give each heading non-empty content before the next heading or end of file.
-  - [Why] An empty heading can pass a presence check while giving the caller no information.
+- [Instruction] If a file only overrides built-in settings, use a single `## Shadows` heading. Name the built-in agent and each override. Omit the six sections and any placeholder instructions.
+  - [Why] A shadow file inherits behavior. Even a placeholder procedure can change what the agent does.
 
-- [Instruction] Use `## ` (h2) for each of the six headings, never `### ` or deeper.
-  - [Why] Readers and scripts interpret a deeper heading as a subsection.
+## Frontmatter
 
-`~/unix-utils/configs/agents-cli/scripts/check-agent-contract.py <agents-directory>` validates frontmatter, heading order, heading level and non-empty content.
+- [Instruction] Match `name` to the filename without `.md` and supply a nonempty `description`, including for shadow files.
+  - [Why] Callers select an agent by its description and dispatch it by name.
 
-The `check-agent-contracts-before-stop.py` Stop hook checks each edited agent file. It blocks the session from ending if a file breaks a rule, catching problems before the next `performance-check` audit.
+- [Instruction] Set both `model` and `effort` unless the file shadows a built-in agent.
+  - [Why] Inheriting the session's settings can raise the cost of routine work. A built-in agent may need those defaults.
 
-## Shadow-file carve-out
+- [Instruction] Declare `allowedModelOverrides` only when fewer than half the calls need another tier. List each permitted family alias.
+  - [Why] Each alias authorizes future calls at that tier's cost.
 
-A shadow file changes only the settings of a built-in Claude Code agent such as `general-purpose` or `Explore`. It defines no new behavior.
-
-- [Instruction] Give a shadow file exactly one heading, `## Shadows`. Under it, name the built-in agent and each setting the file overrides.
-  - [Why] An invented Objective or Procedure would change the built-in agent's behavior.
-
-- [Instruction] Never write placeholder Procedure/Objective content into a shadow file "just to pass the check."
-  - [Why] The agent could follow the placeholder text the next time it runs and silently change its behavior.
-
-- [Instruction] Use only `## Shadows` in a shadow file. Omit all six standard headings.
-  - [Why] The six standard headings describe behavior that a shadow file inherits.
-
-- [Example]
-```
-## Shadows
-
-Shadows Claude Code's built-in `general-purpose` agent, overriding only
-`maxTurns: 128` as a runaway-loop backstop - this is the single biggest
-slice of subagent spend in usage telemetry and had no native turn cap.
-```
-
-## Frontmatter validation
-
-- [Instruction] Match an agent file's frontmatter `name:` to its filename (without the `.md` extension).
-  - [Why] A caller dispatching by filename may discover the mismatch only when the agent returns a different name.
-
-- [Instruction] Give every agent file a non-empty frontmatter `description:`.
-  - [Why] Without a description, the caller cannot tell whether the agent fits the task.
-
-- [Instruction] Give every non-shadow agent file a frontmatter `model:` key.
-  - [Why] `check-subagent-dispatch-policy.py` blocks agents from silently inheriting the session’s often costlier model.
-
-- [Instruction] Give every non-shadow agent file a frontmatter `effort:` key.
-  - [Why] The hook checks only the model. Without an explicit effort level, the agent inherits the session’s level.
-
-- [Instruction] Exempt shadow files only from the `model:` and `effort:` frontmatter requirements. Still validate `name:` and `description:`.
-  - [Why] A shadow file may need to inherit those settings to preserve the built-in behavior.
-
-- [Instruction] Add `allowedModelOverrides:` only if fewer than half of the calls need a different model tier. List each override by family alias.
-  - [Why] The hook permits every listed override, so each alias allows future calls at that model’s cost.
-
-  - [Example] `tdd-green-coder.md` pins `model: sonnet` for ordinary tasks. It declares `allowedModelOverrides: opus` for `[Harness]` code changes that task standards route through the TDD chain.
-
-- [Instruction] Use `allowedSubagents:` to list each `subagent_type` the agent may dispatch via `Agent`. Never grant unrestricted access by removing `Agent` from `disallowedTools` alone.
-  - [Why] Removing `Agent` alone allows every subagent type. The list restricts dispatch to named types.
-
-- [Instruction] Deny the request unless you can confirm that `allowedSubagents:` lists the requested `subagent_type`.
-  - [Why] Accepting an ambiguous request could grant access to a type the author never approved.
-  - [Example] The guard denies dispatch for an absent `subagent_type`, missing `tool_input.subagent_type`, empty list or unparseable value. It treats malformed `disallowedTools:` the same way.
-
-- [Instruction] Set a cost or time cap only when you can measure that cost or time reliably.
+- [Instruction] Set [cost and time caps](../../formats/frontmatter-caps.md) only for measurements you can collect reliably.
   - [Why] False alarms make real overruns harder to spot.
-
-`check-agent-contract.py` checks these restrictions at build time. The Stop hook runs it automatically.
-
-The checker flags empty `allowedSubagents:` lists and any `allowedSubagents:` declaration where `disallowedTools:` still contains `Agent`. Blocking `Agent` prevents every listed call.
-
-`tdd-green-coder.md` allows `Explore` for searches and `custom-advisor` for consultations.
 
 ## Descriptions
 
-- [Instruction] Describe the agent's purpose and when to dispatch it. Omit the list of internal steps.
-  - [Why] Callers rely on the description alone to decide whether to dispatch.
+- [Instruction] Describe the agent's purpose, when to dispatch it and what data, path or decision the caller must supply. Keep internal steps in the procedure.
+  - [Why] Callers must choose an agent and prepare its inputs before reading its procedure.
 
-  - [Example] A description that explains the procedure before saying when to use the agent passes frontmatter validation but breaks this rule.
+- [Instruction] Limit non-shadow descriptions to 250 characters. Shadow files must match the built-in description even when it exceeds that limit.
+  - [Why] Short descriptions reduce the text callers read. A changed built-in description can alter routing.
 
-- [Instruction] Limit non-shadow agent descriptions to 250 characters. Make exceptions only for safeguards callers must see before dispatch, such as a requirement to ask the user first.
-  - [Why] Skill routing ignores text after 250 characters, but agent descriptions load in full.
+- [Instruction] Exceed the limit for other agents only for a safeguard callers must see before dispatch. Record the exception and reason in `DESC_BUDGET_EXEMPT` in [the checker](../../scripts/check-agent-contract.py).
+  - [Why] A requirement to ask the user first comes too late if it appears only in the agent's boundaries.
 
-  - [Example] A caller must see an ask-the-user-first rule before dispatch. The caller reads `## Boundaries` only after dispatch.
-
-`check-agent-contract.py` enforces the limit except for shadow files. Their descriptions must match the built-in agents' descriptions to preserve routing.
-
-Any other exception requires adding the agent to the script’s `DESC_BUDGET_EXEMPT` list with the reason beside its name.
-
-- [Instruction] Name the data, file path or decision the caller must supply before dispatch.
-  - [Why] If the caller misses a required input, the agent must stop or guess.
-
-## Subagent dispatch
-
-- [Instruction] Use the inputs the caller has already prepared for the agent.
-  - [Why] If two agents fetch the same inputs separately, they may see different versions.
-
-- [Instruction] Name the result the caller will receive in the agent's report format.
-  - [Why] Naming the result lets the next task use it without reconstructing the agent’s work.
-
-- [Instruction] In agent files and dispatch instructions, call skills through the operations they make public.
-  - [Why] Callers can tell what a skill needs, returns and changes even if its scripts or references move.
+## Delegation and permissions
 
 - [Instruction] Give recurring, repeatable work its own agent type.
-  - [Why] A separate report row lets you compare and budget costs that would otherwise count only toward the session total.
+  - [Why] A separate report row lets you measure and budget its cost.
 
-- [Instruction] Omit the model when dispatching a pinned agent so its `model:` setting applies.
-  - [Why] Repeating the pin adds nothing and can cause the guard to reject the call when the pin changes.
+- [Instruction] State whether the agent may delegate. List each permitted child type in `allowedSubagents` when granting access. Keep the list nonempty and compatible with the tool restrictions.
+  - [Why] Enabling a dispatch tool alone can expose every agent. Denying it blocks even the listed agents.
 
-  - [Example] `agent(subAgent=reviewer, …)` omits `model=` because the agent has a pin. `agent(subAgent=general-purpose, …, model=sonnet)` names the tier because the agent has no pin.
+- [Instruction] Refuse nested dispatch unless you can verify the caller's permission and the requested type against its list. Treat missing, ambiguous or malformed permissions as a denial.
+  - [Why] A client can accept the source file without enforcing its restrictions.
 
-- [Instruction] Override an agent’s model only if its file lists the model in `allowedModelOverrides:` and the particular call needs that tier.
-  - [Why] The guard permits only the pin and listed tiers. Using a costlier override by habit raises routine costs.
+- [Instruction] Reserve second opinions for the orchestrator. Workers may consult `custom-advisor` only under the shared consultation rule.
+  - [Why] Workers can get read-only advice while the orchestrator remains responsible for reviewing the whole result.
 
-  - [Example] `agent(subAgent=tdd-green-coder, …)` uses the sonnet pin. The guard permits `agent(subAgent=tdd-green-coder, …, model=opus)` only because the file declares `allowedModelOverrides: opus`.
+## Dispatch and handoff
 
-- [Instruction] State in each agent's file whether that agent may spawn a worker of its own.
-  - [Why] `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` limits the chain to 4 levels. Each dispatch uses one level.
+- [Instruction] Use [dispatch and verify agents](../dispatch-and-verify-agents/SKILL.md) for dispatch. Specify a model when the agent has no definition or no model pin. Otherwise omit it to use the pin.
+  - [Why] An implicit choice can inherit a costlier model. Repeating a pin can leave calls out of date.
 
-- [Instruction] Reserve second opinions from subagents for the orchestrator. The only exception lets workers consult `custom-advisor` under the shared consultation rule.
-  - [Why] Workers can get read-only advice while the orchestrator remains responsible for reviewing the entire result.
+- [Instruction] Override a pin only when the call needs a tier listed in `allowedModelOverrides`.
+  - [Why] Routine overrides defeat the cost limit set by the pin.
+
+- [Instruction] Use the inputs the caller prepared.
+  - [Why] Fetching them again can give agents different versions.
+
+- [Instruction] Call skills through their public operations in agent files and dispatch instructions.
+  - [Why] Callers can keep using the operation when its scripts or references move.
 
 - [Instruction] Assign each write to one agent and limit that agent to its assigned files.
-  - [Why] Agents share a working tree and session. Overlapping writes can overwrite another agent's edits.
-  - [Example] The agent writes its assigned files. The orchestrator owns publication and session-global state such as the tmux title.
+  - [Why] Concurrent writers can overwrite each other's edits in a shared working tree.
 
-- [Instruction] When a subagent saves a file, avoid reserved filename prefixes. Alternatively, have the orchestrator save the text the subagent returns.
-  - [Why] Write intercepts .md names starting with report, findings, analysis or summary, regardless of case.
-  - [Example] Write returns "return as text" without an error for `report_x.md`, `Findings.md`, `ANALYSIS.md`. It accepts other extensions (`.txt`, `.html`) and other prefixes (`review_`, `plan_`, `spec_`).
+- [Instruction] Keep publication, session state and tasklist updates with the orchestrator.
+  - [Why] The orchestrator can combine worker reports without losing concurrent updates.
 
-- [Instruction] Keep updates to the session tasklist with the orchestrator.
-  - [Why] The orchestrator can record findings from each worker's report without losing concurrent updates.
+- [Instruction] Name the result in the report format. Avoid filenames the client intercepts. If the worker cannot save the file, return the text for the orchestrator to save.
+  - [Why] The caller needs the result even when a write appears to succeed without creating a file.
 
-## Waiting on a subagent
-
-- [Instruction] Estimate how long the agent will take. Prefer checking once near the expected finish over monitoring it continuously.
-  - [Why] Completion triggers a notification. Earlier polls can spend a turn just to confirm the agent is still running.
+- [Instruction] Estimate the agent's finish time. If you need to check progress, check near that time.
+  - [Why] Completion notifications usually make repeated polling unnecessary.
