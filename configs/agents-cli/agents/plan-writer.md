@@ -66,7 +66,7 @@ A **light write** takes the same inputs except the spec path. Derive any missing
 
 6. Follow [mermaid-diagrams](~/unix-utils/configs/agents-cli/skills/mermaid-diagrams/SKILL.md). Validate task and PR dependency diagrams with `mmdc`.
 
-   Use [security-review](~/unix-utils/configs/agents-cli/skills/security-review/SKILL.md) for threat terminology. For reliability risks, cite applicable checks from the [review writer](~/unix-utils/configs/agents-cli/skills/write-review-report/SKILL.md).
+   Use the [plan format's Threat Model section](~/unix-utils/configs/agents-cli/formats/plan/references/plan-writing.md#threat-model) for threat terminology. For reliability risks, cite applicable checks from the [review writer](~/unix-utils/configs/agents-cli/skills/write-review-report/SKILL.md).
 
 7. Load `design-docs` once for location, naming and language.
 
