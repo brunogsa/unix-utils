@@ -97,13 +97,28 @@ def test_declared_budgets_summing_to_exactly_200_pass(fixture, fake_home):
     assert result.returncode == 0
 
 
-def test_the_measured_standards_row_is_ok_at_200_and_over_at_201(fixture, fake_home):
+@pytest.mark.parametrize(
+    ("global_instructions", "invocation_metadata", "expected_exit"),
+    [
+        (None, "\ndisable-model-invocation: true", 0),
+        (MARKED_CLAUDE_MD, "", 1),
+    ],
+    ids=["200-combined-passes", "205-combined-fails"],
+)
+def test_200_standards_pass_if_combined_budget_allows_and_201_fail(
+    tmp_path, fake_home, global_instructions, invocation_metadata, expected_exit
+):
+    fixture = new_fixture(tmp_path, global_instructions or "")
+    if global_instructions is None:
+        (fixture / "CLAUDE.md").unlink()
     extra_pairs = "".join(
         f"- [Instruction] Verify case {case}.\n  - [Why] Each case exercises a distinct input.\n"
         for case in range(1, 50)
     )
     for name in ("one", "two", "three", "four"):
-        skill_md = write_standards(fixture, f"{name}-standards", "instructions-budget: 50")
+        skill_md = write_standards(
+            fixture, f"{name}-standards", "instructions-budget: 50" + invocation_metadata
+        )
         skill_md.write_text(skill_md.read_text(encoding="utf-8") + extra_pairs, encoding="utf-8")
 
     at_budget = run_check(fixture, fake_home)
@@ -114,7 +129,7 @@ def test_the_measured_standards_row_is_ok_at_200_and_over_at_201(fixture, fake_h
     )
     over_budget = run_check(fixture, fake_home)
 
-    assert at_budget.returncode == 1
+    assert at_budget.returncode == expected_exit
     assert measured_total_cells(at_budget.stdout) == "| 200 | 200 | OK |"
     assert over_budget.returncode == 1
     assert measured_total_cells(over_budget.stdout) == "| 201 | 200 | OVER |"
