@@ -82,8 +82,8 @@ AI!: Just to ensure I dont forget, skill's descriptions should tell what you fin
 
 AI!: The bullet below should include the cap-* frontmatters
 
-- [Instruction] Only the user may set or raise `instructions-budget` or `words-budget`.
-  - [Why] LLM could otherwise make an overage disappear by changing the limit.
+- [Instruction] Only the user may set or raise `instructions-budget`, `words-budget` or `cap-*` fields.
+  - [Why] An author could hide an overage by changing the limit.
 
 - [Instruction] Set a cost or time cap only when you can measure it reliably.
   - [Why] Frequent false alarms make real overruns easy to miss.
