@@ -9,15 +9,15 @@ Rate the branch as Low, Medium or High and write the accompanying concern text l
 
 The [Anthropic scale](https://claude.dev/blog/solving-code-review-at-anthropic/) sets the number of human approvals for Low, Medium and High risk.
 
-Here the tier determines how much the developer reads and whether the change requires an end-to-end check in a production-like environment.
+The tier sets review depth and determines whether production verification is mandatory. Keep every agreed check and the [category minimums](../proof-standards/SKILL.md) at every tier.
 
 ## Risk tiers
 
-| Tier | Examples | Guide label | Effect |
+| Tier | Examples | Guide label | Require 7/7 immediately after deployment? |
 |---|---|---|---|
-| Low | Docs, copy, internal-only features, additive changes behind a flag | Baixo | the Low proof requirements in `proof-standards` |
-| Medium | Ordinary product changes, and changes to sensitive areas such as caching, the auto-updater or system prompts | Médio | the Medium proof requirements in `proof-standards` |
-| High | Code that handles money, enforces security boundaries, risks data loss (including migrations) or affects shared infrastructure | Alto | the High proof requirements in `proof-standards` |
+| Low | Docs, copy, internal-only features, additive changes behind a flag | Baixo | No |
+| Medium | Ordinary product changes, and changes to sensitive areas such as caching, the auto-updater or system prompts | Médio | Only when `Prod check after deploy: yes` |
+| High | Code that handles money, enforces security boundaries, risks data loss (including migrations) or affects shared infrastructure | Alto | Yes |
 
 ## Scope and safeguards
 

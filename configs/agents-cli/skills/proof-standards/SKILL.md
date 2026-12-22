@@ -166,9 +166,6 @@ AI!: A proof standards does not depends on the risk tier. A good practice is a g
 - [Instruction] Add each pending check as an after-deploy leaf in the criterion's `Proofs` tree.
   - [Why] A pre-merge reviewer can then distinguish pending work from missing proof.
 
-- [Instruction] Require 7/7 immediately after deployment only for High or for Medium with prod-check intent set to yes.
-  - [Why] Only a production check can inform an immediate rollback decision.
-
 AI!: Again, I expected no mention to implement skill here. Maybe implement should reference this one, not the opposite.
 
 - [Instruction] List human-owned actions in the delivery report's Attention section. Never let `implement` run them.

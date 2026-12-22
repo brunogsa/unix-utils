@@ -1,6 +1,7 @@
 # Batch-end - open the PR
 
-When PRs are enabled, open the PR at Finalize step 4 of §8.4, after both gates and the re-push. Write its description once using the final diff and evidence.
+When opening a PR, draft the description once from the final diff and evidence at §8.4 step 4, after both gates and the re-push.
+
 For PR-label runs, update the branch and status in §8.1 per [the branch-record procedure](batch-end-pr-branch-record.md).
 
 ## Rate the tier first
@@ -20,7 +21,7 @@ Only for a requested PR, run `check` on the file with the final SHA at §8.4 ste
 
 - Reconcile the rows below with the final tier and proof before writing the report. Remove generated rows only when their tier or proof gap no longer warrants them. Preserve agreed rows.
 
-- Add a production check for High or for Medium with `Prod check after deploy: yes`.
+- Add a production check when [the risk tier](../../rate-change-risk/SKILL.md) requires one.
 
   - Specify what to read back in production as an `After deploy: ` item in the criterion's `Proofs` tree.
     - Name AI as owner and "once deploy succeeds" as timing, with Planned Evidence Score 7/7 and method.
@@ -28,7 +29,7 @@ Only for a requested PR, run `check` on the file with the final SHA at §8.4 ste
 
   - Reuse equivalent rows and keep the agreed pre-merge proof.
 
-  - For those same tiers, pair each agreed item still `NOT PROVEN` at PR time with a concrete after-deploy verification.
+  - When production verification is mandatory, pair each agreed item still `NOT PROVEN` at PR time with a concrete after-deploy verification.
 
   - Reuse an existing pending row when it covers the same check.
 
