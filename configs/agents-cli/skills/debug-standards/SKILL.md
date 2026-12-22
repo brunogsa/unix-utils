@@ -1,95 +1,77 @@
 ---
 name: debug-standards
-description: "USE PROACTIVELY for ANY failure - failing test, bug, regression, stack trace, flake, 'why is this broken', and before a second fix attempt. Find the root cause before proposing any fix."
+description: "Use for any failure, including a failing test, bug, regression, stack trace, flake or 'why is this broken?', and before a second fix attempt. Identify the cause before proposing a fix."
 user-invocable: false
 instructions-budget: 14
 ---
 
-# Debug Standards
+# Debug standards
 
-Each debugging principle includes a workflow or example.
+For intermittent failures, read [Non-deterministic bugs](references/non-deterministic-bugs.md) before relying on a single run or a `git bisect` result.
 
-Open [`references/non-deterministic-bugs.md`](references/non-deterministic-bugs.md) when the bug does not reproduce on every run, or before trusting a `git bisect` verdict on a flaky test.
+If you find no single cause or suspect timing, the environment or an external system, read [When there's no single root cause](references/no-root-cause.md).
 
-Open [`references/no-root-cause.md`](references/no-root-cause.md) when you conclude a bug has no single root cause, before you accept it as environmental, timing-dependent, or external.
+## Reproduce the failure
 
-## The Iron Law
+- [Instruction] **CRITICAL: Reproduce the failure before considering causes. Prefer a regression test that fails for the expected reason. Otherwise use the fastest reliable check you can repeat.**
+  - [Why] Running the same check after each change shows whether the failure persists.
 
-- [Instruction] Reproduce the bug and explain why it happens before you call anything a fix.
-  - [Why] Treating a symptom can hide the defect, introduce new bugs and waste hours testing the wrong cause.
+  - [Example] This test catches a login function that silently trims passwords.
 
-AI!: The line below should be an instruction? Random proses between instructions feels weird to a *standards skill
-
-Reproduce the bug, gather evidence and trace the data flow backward. Then propose a cause and run the smallest test that can disprove it.
-
-## The feedback loop
-
-Debugging starts with a command you can rerun quickly to reproduce the failure.
-
-- [Instruction] **CRITICAL: Before considering causes, reproduce the failure. Prefer a regression test that fails for the right reason. Otherwise use a fast command the agent can run that fails consistently.**
-  - [Why] A repeatable failure lets you check each hypothesis in seconds against an objective pass or fail result.
-
-- [Example]
 ```ts
-// Good - regression test before the fix
-it("should reject login when password contains trailing whitespace", () => {
+it("rejects a trailing space added to the correct password", () => {
   expect(login("user", "secret ")).toThrow("Invalid credentials");
 });
 ```
 
-The test fails while the bug exists. After the fix, it passes and guards against regressions.
+  - [Example] Alternatives include a curl request, a CLI fixture, a browser script, a trace replay, a temporary harness, `git bisect run` or comparing two commits.
 
-- [Example] If a failing test isn't feasible, use the first workable option below.
+- [Instruction] Remove steps and inputs until removing one more makes the failure disappear.
+  - [Why] A minimal reproduction narrows the search and can become the regression test.
 
-```
-failing test → curl script → CLI + fixture file → headless-browser script
-→ replay of a captured trace → throwaway harness file
-→ git bisect run script → differential run (works at commit A, fails at B - diff them)
-```
+## Trace the cause
 
-- [Instruction] Simplify the steps to reproduce the bug until removing any remaining part makes it disappear.
-  - [Why] Fewer variables narrow the search, and the minimal reproduction can become the regression test.
+AI!: The line below should be an instruction? Random proses between instructions feels weird to a *standards skill
 
-## Gathering evidence
+- [Instruction] Trace the incorrect result backward through the data flow until you find where it first diverges from the expected result.
+  - [Why] The code that reports the failure may be several calls away from the defect.
+
+- [Instruction] Explain how the defect causes the failure before proposing a fix.
+  - [Why] A change that hides the symptom can leave the defect in place.
 
 - [Instruction] If unexpected failures follow shared code edits or a merge, stash *only* the suspect files with `git stash push -- <file1> <file2>`. Rerun the check, then run `git stash pop`.
   - [Why] Testing the baseline shows which failures predate the change.
 
 If a failure also occurs without your change, report it as a Scout and ship your change separately. Failures seen only with your change are yours to fix.
 
-- [Instruction] When the system spans layers (CI → build → deploy, controller → use case → repo), log what enters and exits each boundary, then run once.
-  - [Why] One run can identify the failing layer without a separate test for each layer.
+- [Instruction] When a failure spans layers, record what enters and leaves each boundary in one run. Keep secrets out of the logs.
+  - [Why] Comparing adjacent observations shows where the data changed or disappeared.
 
-- [Example]
+  - [Example] The same check runs in the workflow, build and signing scripts. A present token in the workflow and an absent token in the build point to the handoff.
+
 ```bash
-# Boundary instrumentation example: tracking secret propagation
-echo "=== workflow level ===";       echo "TOKEN: ${TOKEN:+SET}${TOKEN:-UNSET}"
-echo "=== build script level ===";   env | grep TOKEN || echo "TOKEN not in env"
-echo "=== signing script level ==="; security find-identity -v
+token_state=${TOKEN:+present}
+printf 'TOKEN %s\n' "${token_state:-absent}"
 ```
 
-The secrets reached the workflow but never reached the build script.
+## Test one hypothesis at a time
 
-## Hypothesis discipline
+- [Instruction] List 2 to 4 causes you can disprove. Rank them by likelihood and test the most likely first.
+  - [Why] Considering alternatives helps you spot evidence against your first guess.
 
-### State and test one hypothesis
+- [Instruction] State your hypothesis, test and prediction before changing the system.
+  - [Why] A prediction lets you distinguish a confirmed cause from a lucky change.
 
-- [Instruction] List 2-4 possible causes you can disprove before testing any of them. Rank them by likelihood. Test the most likely first.
-  - [Why] Listing alternatives reduces bias toward the first idea. Ranking prioritizes tests of likely causes.
+  - [Example] "I think the build loses the token because the workflow never exports it. I'll check both scripts. Only the workflow should report it present."
 
-- [Instruction] **State your hypothesis before changing the system to test it. Say "I believe X causes the bug because Y. I’ll test it with Z".**
-  - [Why] A prediction made before the test helps distinguish a confirmed cause from a lucky change.
+- [Instruction] Make the smallest change that tests only that hypothesis.
+  - [Why] If several variables change, you cannot tell which one affected the result.
 
-- [Instruction] **Make the smallest change that tests only that hypothesis.**
-  - [Why] Changing several variables at once makes it hard to tell which one affected the result.
+- [Instruction] If the evidence contradicts your hypothesis, form a new one before changing anything else.
+  - [Why] Another change based on a disproved cause wastes time. The cause can remain unknown while you gather evidence.
 
-- [Instruction] If the test fails, form a *new* hypothesis before making further changes. Accept "I don't know yet" as a valid answer.
-  - [Why] More changes based on a disproved theory can waste hours.
-
-### Check yourself against reality
-
-- [Instruction] Find a working example of the same pattern in the same codebase. Read it in full and list every difference.
-  - [Why] Dismissing a difference with "That can't matter" may hide the cause.
+- [Instruction] Find a working example of the same pattern in the codebase. Read it in full and list every difference.
+  - [Why] A difference that looks incidental may explain the failure.
 
 AI!: Not sure the rationalization table below
 
