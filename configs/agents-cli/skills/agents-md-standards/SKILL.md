@@ -10,9 +10,7 @@ The root file gives readers the rules and commands they need for everyday work a
 
 [agents-md-review](../agents-md-review/SKILL.md) uses these rules to review instruction files.
 
-
 [Client loading](references/client-loading.md) explains which file wins when you move instructions, add a client or investigate a rule the agent missed.
-
 
 [Examples and evidence](references/examples-and-evidence.md) show when a command, directory or link prevents a mistake. Use them to decide what earns space in the root file.
 
@@ -21,10 +19,8 @@ The root file gives readers the rules and commands they need for everyday work a
 - [Instruction] Use [instruction and reason pairs](../instruct-why-pairs/SKILL.md) when editing the global `AGENTS.md`.
   - [Why] The personal budget counts each marked instruction once.
 
-
 - [Instruction] Never use `[Instruction]` and `[Why]` pairs in a repository's `AGENTS.md` or `CLAUDE.md`, including unix-utils and its companion repos.
   - [Why] These markers measure personal instruction budgets. Repository files follow the team's conventions.
-
 
 - [Instruction] Keep rules that apply across the repository at the root. Put package or platform rules where they apply.
   - [Why] A command that works in one package can break another.
@@ -33,7 +29,6 @@ The root file gives readers the rules and commands they need for everyday work a
   - [Why] Familiar headings and lists help readers find the guidance they need.
 
 ## What to keep in view
-
 
 - [Instruction] Give the exact commands readers need for common builds, tests and checks.
   - [Why] A guessed command can run the wrong checks.
@@ -84,4 +79,3 @@ The root file gives readers the rules and commands they need for everyday work a
   - [Why] A file can still exist after the client stops reading it.
 
   - [Example] Start fresh sessions at the root and in the affected package. Check which instructions each session receives.
-
