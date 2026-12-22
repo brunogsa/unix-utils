@@ -403,7 +403,7 @@ Follow [measure-code-changes](../measure-code-changes/SKILL.md) to dispatch the 
 
 Include `session-id: <your own session id>` in the Optional block of every coder dispatch in either lane.
 
-- [Why] The orchestrator owns the map. A coder using its own id would fall back to global tools.
+- The orchestrator owns the map. A coder using its own id would fall back to global tools.
 
 Use the directory name immediately above `scratchpad` in the main session's scratchpad path for the coders' session ID, the implement state file's `session_id` and `<SESSION_ID>`.
 
@@ -642,10 +642,10 @@ Start only when §5.4's `gates` verdict sets `phase` to `gates`.
 
 Run the batch-end steps over `<BATCH_BASE_SHA>..HEAD`, then present the batch for asynchronous review.
 
-- [Instruction] Right after §8.1's push and before either gate, run `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>`. Commit and re-push a fix for each reported line until the command exits 0.
-  - [Why] Reviewers cannot decode `UTAC-<n>`, `DTAC-<n>` or `T<n>` IDs from an uncommitted plan.
+- Right after §8.1's push and before either gate, run `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>`. Commit and re-push a fix for each reported line until the command exits 0.
+  - Reviewers cannot decode `UTAC-<n>`, `DTAC-<n>` or `T<n>` IDs from an uncommitted plan.
 
-  - [Example] Bad: `// UTAC-9 T4`. Good: the rule in plain language, or a committed doc cited as `// UTAC-4 - docs/designs/<doc>.md#utac-4`.
+  - Example. Bad: `// UTAC-9 T4`. Good: the rule in plain language, or a committed doc cited as `// UTAC-4 - docs/designs/<doc>.md#utac-4`.
 
 **Run §8.1, §8.2, §8.3 and §8.4 in order**. Finish each stage before starting the next.
 

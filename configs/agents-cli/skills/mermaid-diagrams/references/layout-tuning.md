@@ -14,7 +14,7 @@ Decide whether the grouping helps readers understand this diagram.
 
 - **Keep annotation boxes** such as `subgraph "Legend"` or "Open decisions" even when removing other groups. They have no connections to the main graph, so they leave arrow paths unchanged.
 
-[Why] Grouping changes the paths arrows take even when the nodes and connections stay the same.
+Grouping changes the paths arrows take even when the nodes and connections stay the same.
 
 On a dense graph, render flat and grouped layouts and compare their PNGs.
 

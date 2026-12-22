@@ -20,13 +20,13 @@ sequenceDiagram
 
 ## Explicit fan-out, filter parameters, external hops
 
-[Instruction] **Draw one arrow per parallel call.** Use N arrows for N calls. Add `Note: in parallel` when useful.
+**Draw one arrow per parallel call.** Use N arrows for N calls. Add `Note: in parallel` when useful.
 
-[Instruction] **Name filter parameters on the arrow.** Replace `summary call` with `summary(entity=X, resolved=false)`.
+**Name filter parameters on the arrow.** Replace `summary call` with `summary(entity=X, resolved=false)`.
 
-[Instruction] **Show calls to external systems.** Draw `BFF -> External` for each call or use one arrow per batch with a note so readers can identify the trust boundary.
+**Show calls to external systems.** Draw `BFF -> External` for each call or use one arrow per batch with a note so readers can identify the trust boundary.
 
-[Why] Combining participants hides parallel calls, filters and the points where data crosses a trust boundary.
+Combining participants hides parallel calls, filters and the points where data crosses a trust boundary.
 
 ### Glossary
 

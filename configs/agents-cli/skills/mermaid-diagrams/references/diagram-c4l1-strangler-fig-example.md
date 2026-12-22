@@ -4,21 +4,21 @@ Use this example for a C4L1 with many third-party systems or a migration. For si
 
 ## Four reusable techniques
 
-[Instruction] **Make the system you are describing stand out.** Give it a distinct `classDef` and state its purpose in the label. List its full responsibilities below the diagram.
+**Make the system you are describing stand out.** Give it a distinct `classDef` and state its purpose in the label. List its full responsibilities below the diagram.
 
-[Why] Readers can identify the system and trace its arrows before reading the details of its responsibilities.
+Readers can identify the system and trace its arrows before reading the details of its responsibilities.
 
-[Instruction] **Group third-party systems by environment, tenant or lifecycle.** Use one subgraph for each business unit or group migrating together, such as Marca A, Marca B, Marca C, Marca D and Plataforma 2.0.
+**Group third-party systems by environment, tenant or lifecycle.** Use one subgraph for each business unit or group migrating together, such as Marca A, Marca B, Marca C, Marca D and Plataforma 2.0.
 
-[Why] Grouping by brand and platform shows which systems go through the same stages and retire together.
+Grouping by brand and platform shows which systems go through the same stages and retire together.
 
-[Instruction] **Use color to show the direction of migration and explain it in a `%%` comment.** Use red for groups of legacy systems and green for their replacement.
+**Use color to show the direction of migration and explain it in a `%%` comment.** Use red for groups of legacy systems and green for their replacement.
 
-[Why] A legend tells readers which colors mark retiring systems and which mark their replacements.
+A legend tells readers which colors mark retiring systems and which mark their replacements.
 
-[Instruction] **Describe bypasses in node labels.** Configurador's label says "envia Remessas B2C direto ao OMS". Omit `config --> orders` because the data bypasses Integrador.
+**Describe bypasses in node labels.** Configurador's label says "envia Remessas B2C direto ao OMS". Omit `config --> orders` because the data bypasses Integrador.
 
-[Why] The label explains the bypass while every arrow still starts or ends at the main system.
+The label explains the bypass while every arrow still starts or ends at the main system.
 
 ## Glossário
 

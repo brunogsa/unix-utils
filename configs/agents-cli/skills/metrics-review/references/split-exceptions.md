@@ -16,4 +16,4 @@ Review each claim separately.
 
 4. Write the rulings as a JSON list to `<RUN_DIR>/metrics-exceptions.json`, one object per claim with the keys `file`, `function`, `metric`, `diff_path`, `split_value`, `rejected`.
    - `rejected` is true for a rejected claim, false when the exception stands.
-   - [Why] The renderer exits with code 2 if any key is missing.
+   - The renderer exits with code 2 if any key is missing.

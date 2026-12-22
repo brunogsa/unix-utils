@@ -23,8 +23,8 @@ The script ignores other triple-quoted strings as data.
 
 ## WIDTH for lines over 64 characters
 
-- [Instruction] When a trailing comment makes a line exceed 64 characters, move the comment above the code. Keep its full text and wrap it as needed.
-  - [Why] An overflowing end-of-line comment stays out of sight at the right margin.
+- When a trailing comment makes a line exceed 64 characters, move the comment above the code. Keep its full text and wrap it as needed.
+  - An overflowing end-of-line comment stays out of sight at the right margin.
 
 ```ts
 // Bad (88 chars total; comment squeezed onto the code line):
@@ -38,11 +38,11 @@ quantidadeVenda: 7,
 
 ## CODE-GAP for standalone comments
 
-- [Instruction] If the line immediately above a standalone comment block contains code, insert a blank line between them.
-  - [Why] A blank line separates the comment from the code above and associates it with the code below.
+- If the line immediately above a standalone comment block contains code, insert a blank line between them.
+  - A blank line separates the comment from the code above and associates it with the code below.
 
-- [Instruction] Skip the blank line after a `#!` shebang or a line that opens the scope by ending in `{`, `(`, `[` or a `case`/`default` label.
-  - [Why] At the start of a block, readers have no earlier statement in that block to associate with the comment.
+- Skip the blank line after a `#!` shebang or a line that opens the scope by ending in `{`, `(`, `[` or a `case`/`default` label.
+  - At the start of a block, readers have no earlier statement in that block to associate with the comment.
 
 ```ts
 // Bad (promoted comment glued to the previous line's code):
@@ -68,8 +68,8 @@ const envOverrides = {
 
 ## PARAGRAPH and SENTENCE-BREAK for long paragraphs
 
-- [Instruction] If a paragraph still exceeds 4 lines after you break it between sentences, shorten or split a sentence. Never break a sentence just to reach a line count.
-  - [Why] Breaking a sentence to hit four lines makes the paragraph harder to read.
+- If a paragraph still exceeds 4 lines after you break it between sentences, shorten or split a sentence. Never break a sentence just to reach a line count.
+  - Breaking a sentence to hit four lines makes the paragraph harder to read.
 
 ```ts
 This six-line paragraph exceeds the limit.
@@ -116,14 +116,14 @@ Here the first sentence ends before the break.
 
 ## Bullets inside comments
 
-- [Instruction] When a bullet spans 2 or more lines, leave a blank comment line before the next bullet or paragraph.
-  - [Why] A wrapped bullet's last line blurs into the next bullet without a gap.
+- When a bullet spans 2 or more lines, leave a blank comment line before the next bullet or paragraph.
+  - A wrapped bullet's last line blurs into the next bullet without a gap.
 
-- [Instruction] Indent a top-level bullet marker with exactly one space after the comment prefix (` * - text`, `// - text`).
-  - [Why] Extra spaces before a top-level bullet imply a nesting level that doesn't exist.
+- Indent a top-level bullet marker with exactly one space after the comment prefix (` * - text`, `// - text`).
+  - Extra spaces before a top-level bullet imply a nesting level that doesn't exist.
 
-- [Instruction] Use the file's usual indentation (a tab, 2 spaces or 4 spaces) for sub-bullets throughout the list.
-  - [Why] Inconsistent indentation can make bullets at the same level look nested.
+- Use the file's usual indentation (a tab, 2 spaces or 4 spaces) for sub-bullets throughout the list.
+  - Inconsistent indentation can make bullets at the same level look nested.
 
 ```ts
 The first bullet has extra indentation and no blank line after it.

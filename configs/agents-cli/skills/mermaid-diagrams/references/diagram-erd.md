@@ -59,17 +59,17 @@ The crow's foot (`{` / `}`) always points outward, away from the line.
 | `}o` | `o{` | zero or more |
 | `}\|` | `\|{` | one or more |
 
-[Instruction] **Read the symbol closest to an entity as the count of *that* entity.** In `CUSTOMER ||..o{ ORDER`, the `o{` beside `ORDER` means a customer has zero or more orders.
+**Read the symbol closest to an entity as the count of *that* entity.** In `CUSTOMER ||..o{ ORDER`, the `o{` beside `ORDER` means a customer has zero or more orders.
 
-[Why] When the two ends differ, reading them in reverse changes the meaning without causing a parser error.
+When the two ends differ, reading them in reverse changes the meaning without causing a parser error.
 
 ## Solid vs dotted - identifying vs non-identifying
 
-[Instruction] Use `--` (solid) when the child cannot exist without the parent, because the parent's key is part of the child's primary key.
+Use `--` (solid) when the child cannot exist without the parent, because the parent's key is part of the child's primary key.
 
-[Instruction] Use `..` (dotted) when the parent's key is not part of the child's primary key, whether its foreign key is required or nullable.
+Use `..` (dotted) when the parent's key is not part of the child's primary key, whether its foreign key is required or nullable.
 
-[Why] The line shows whether the child's key includes the parent's key right where readers check the relationship.
+The line shows whether the child's key includes the parent's key right where readers check the relationship.
 
 ~~~mermaid
 erDiagram
@@ -95,12 +95,12 @@ erDiagram
 
 ## Scope - attributes that carry a decision, not the whole schema
 
-[Instruction] Include only primary keys, foreign keys, uniqueness constraints and fields the change affects.
+Include only primary keys, foreign keys, uniqueness constraints and fields the change affects.
 
-[Why] The schema and ORM already list every column. A second full list can become outdated.
+The schema and ORM already list every column. A second full list can become outdated.
 
 A full list also makes the three relevant fields harder to find.
 
-[Instruction] Show 5 to 10 entities per diagram. For larger models, give each bounded context (area with its own model) a separate diagram instead of shrinking the boxes.
+Show 5 to 10 entities per diagram. For larger models, give each bounded context (area with its own model) a separate diagram instead of shrinking the boxes.
 
-[Why] Above roughly ten entities, crossing lines make it hard to tell how many records each relationship allows.
+Above roughly ten entities, crossing lines make it hard to tell how many records each relationship allows.

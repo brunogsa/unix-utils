@@ -4,10 +4,10 @@ The CLI uses `CODEX_THREAD_ID` to find `~/.codex/tasks/<thread-id>/tasklist.md`.
 
 If that file is missing, the CLI imports the session’s trusted tasklist from the old location in its temporary scratchpad when you access the list.
 
-- [Instruction] Change the tasklist only through `python3 ~/unix-utils/configs/agents-cli/scripts/run-tasklist.py`, never by editing `tasklist.md` by hand.
-  - [Why] Hand edits broke the format in 94 sampled files. 22 lacked `###` headings and 73 headings lacked `[#id]`.
+- Change the tasklist only through `python3 ~/unix-utils/configs/agents-cli/scripts/run-tasklist.py`, never by editing `tasklist.md` by hand.
+  - Hand edits broke the format in 94 sampled files. 22 lacked `###` headings and 73 headings lacked `[#id]`.
 
-  - [Example] These commands use `T=~/unix-utils/configs/agents-cli/scripts/run-tasklist.py`.
+  - Example. These commands use `T=~/unix-utils/configs/agents-cli/scripts/run-tasklist.py`.
 
     | Command | Example |
     |---|---|
@@ -25,20 +25,20 @@ If that file is missing, the CLI imports the session’s trusted tasklist from t
 
 The tasklist shows automatic task counts above the checkpoint, so the checkpoint text can focus on the work itself.
 
-- [Instruction] Use `drop` only for a task that should leave no trace, and `cancel` for one decided against.
-  - [Why] `drop` deletes the entry and its `Blocked by` links. `cancel` keeps it and the HUD counts it as done.
+- Use `drop` only for a task that should leave no trace, and `cancel` for one decided against.
+  - `drop` deletes the entry and its `Blocked by` links. `cancel` keeps it and the HUD counts it as done.
 
-- [Instruction] Never reuse a task id, even after `drop`.
-  - [Why] Notes and commits cite ids, so a reused id points them at the wrong task.
+- Never reuse a task id, even after `drop`.
+  - Notes and commits cite ids, so a reused id points them at the wrong task.
 
-- [Instruction] Read the list of open tasks each change prints. Skip the extra `list` call.
-  - [Why] The printed list already reflects the change.
+- Read the list of open tasks each change prints. Skip the extra `list` call.
+  - The printed list already reflects the change.
 
-- [Instruction] When the user says "add to tasklist", queue the work and do it this session as soon as prerequisites allow, unless the user explicitly defers it.
-  - [Why] The user can queue dependent work without asking again when it becomes runnable.
+- When the user says "add to tasklist", queue the work and do it this session as soon as prerequisites allow, unless the user explicitly defers it.
+  - The user can queue dependent work without asking again when it becomes runnable.
 
-- [Instruction] On request, use `open-in-tmux` with the `path` output to show the full tasklist file in a side pane.
-  - [Why] The HUD preview leaves details and past work in the file.
+- On request, use `open-in-tmux` with the `path` output to show the full tasklist file in a side pane.
+  - The HUD preview leaves details and past work in the file.
 
-- [Instruction] After compaction or resume, use the tasklist and notes the hook restores to the conversation. Skip reading the files again.
-  - [Why] `hooks/post-codex-session-state-reinject.py` re-injects both at compact and resume.
+- After compaction or resume, use the tasklist and notes the hook restores to the conversation. Skip reading the files again.
+  - `hooks/post-codex-session-state-reinject.py` re-injects both at compact and resume.

@@ -87,6 +87,7 @@ Keep the stable ID as link text for a decision, premise, risk or open question.
 ## RFC is a status, not a doc
 
 While the HLD or ADR circulates for comments, set its `Status` to RFC (`Draft → RFC / In Review → Accepted`).
+
 Skip a separate RFC document because it would duplicate the design.
 
 ## Rules of thumb
@@ -111,6 +112,7 @@ Skip a separate RFC document because it would duplicate the design.
 ## Decisions, Premises, Risks, Open Questions - how to structure them
 
 Number Decisions, Premises, Risks and Open Questions in HLDs and LLDs. Use `D-`, `PR-`, `R-` and `OQ-` as stable cross-reference anchors.
+
 Give each item a heading and group items by theme before ordering them.
 
 See [`references/dpro-structure.md`](./references/dpro-structure.md) for how to label and order items, remove resolved questions and introduce each section.
@@ -129,7 +131,9 @@ Use this table to choose a document.
 | **Experiment report** | Durable | Answer one question with evidence from one run |
 
 A change is **significant** if it is hard to reverse or affects other teams.
+
 For a contained change that is easy to reverse, write the spec and then the plan.
+
 For a significant change, write the durable document first, then the spec and plan.
 
 ```mermaid
@@ -177,21 +181,21 @@ The examples passed diagram validation with `mermaid-diagrams`. Load it before p
 
 - Use [experiment report template](assets/template-experiment-report.md) to report an eval, A/B comparison, spike or benchmark.
 
-  - [Instruction] **CRITICAL: Never fabricate an experiment report's data or results.**
-    - [Why] Invented evidence can make an untested decision look justified.
+  - **CRITICAL: Never fabricate an experiment report's data or results.**
+    - Invented evidence can make an untested decision look justified.
 
-  - [Instruction] Write an experiment report only when real, verifiable run data supports its claims.
-    - [Why] Readers need to trace each claim to an observation from the run.
+  - Write an experiment report only when real, verifiable run data supports its claims.
+    - Readers need to trace each claim to an observation from the run.
 
-  - [Instruction] Run the experiment to collect the required evidence when existing results cannot support the requested report.
-    - [Why] A fresh measurement can answer a question that existing data leaves open.
+  - Run the experiment to collect the required evidence when existing results cannot support the requested report.
+    - A fresh measurement can answer a question that existing data leaves open.
 
-  - [Instruction] If the required evidence cannot be obtained, withhold the experiment report and tell the requester what blocked measurement.
-    - [Why] The requester needs to know why the evidence is missing to resolve the problem.
+  - If the required evidence cannot be obtained, withhold the experiment report and tell the requester what blocked measurement.
+    - The requester needs to know why the evidence is missing to resolve the problem.
 
 - Start an LLD with [LLD template](assets/template-lld.md). Describe one component's code design, data model, contracts, de/para mappings, error handling, concurrency and observability in enough detail to implement it.
   - See [LLD example](references/example-good-lld.md) for numbered premises, decisions, risks and open questions with `PR-`/`D-`/`R-`/`OQ-` tokens.
-    It focuses on de/para mappings, shows the call sequence in a diagram and includes source and destination schemas in the appendix.
+    - It focuses on de/para mappings, shows the call sequence in a diagram and includes source and destination schemas in the appendix.
 
   - The template's opening comment explains which details belong in the HLD and which belong in the LLD.
 

@@ -47,8 +47,8 @@ If the command fails or there is no Git range, report why the count is unavailab
 Limit findings to the PR's changed files and lines. Apply whole-file metrics only to changed files.
 
 - If a required refactor exceeds 2 files or 64 lines, split the work before opening any PR. Put the refactor on branch `<pr>a` and the following changes on `<pr>b`.
-  - [Example] `implement`'s forced-refactor-split reference holds the rule.
-  - [Why] Reviewers see one kind of change at a time, and nobody has to close an open PR to split it.
+  - Example. `implement`'s forced-refactor-split reference holds the rule.
+  - Reviewers see one kind of change at a time, and nobody has to close an open PR to split it.
 
 ## 1. Prepare inputs in the coordinator
 

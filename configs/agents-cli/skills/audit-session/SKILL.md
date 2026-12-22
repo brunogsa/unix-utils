@@ -23,8 +23,8 @@ For discrepancies, check [transcript selection](scripts/session_transcripts.py),
 
 ## Per-tool workflows
 
-- [Instruction] Read [references/codex.md](references/codex.md) when running under Codex, or first whenever an explicit `sid` is given.
-  - [Why] It gives the Codex audit command and explains how to start a Claude Code audit from Codex.
+- Read [references/codex.md](references/codex.md) when running under Codex, or first whenever an explicit `sid` is given.
+  - It gives the Codex audit command and explains how to start a Claude Code audit from Codex.
 
-- [Instruction] Read [references/claude-code.md](references/claude-code.md) when running under Claude Code with no `sid`, or when the Codex audit command exits 3.
-  - [Why] It explains how to find the Claude Code session ID and start `session-auditor`.
+- Read [references/claude-code.md](references/claude-code.md) when running under Claude Code with no `sid`, or when the Codex audit command exits 3.
+  - It explains how to find the Claude Code session ID and start `session-auditor`.

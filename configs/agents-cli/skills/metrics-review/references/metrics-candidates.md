@@ -7,7 +7,7 @@ Confirm each `dead_code` entry or dismiss it as a false positive. Treat each sur
 ## Dead code candidate
 
 - Grep the whole repo for the symbol, including string lookups, reflection, `getattr`, framework entry points and config files.
-  - [Why] The tool sees only static references, so it can miss a caller that looks up a name by string.
+  - The tool sees only static references, so it can miss a caller that looks up a name by string.
 
 - If no caller exists, write one `[metrics]` finding naming the symbol, its file and line, and the grep that found no caller.
 

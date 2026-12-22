@@ -7,7 +7,7 @@ If the tests need a service that the hook starts, every test fails and the cover
 The measurement step returns a `setup ask` record with the workspace, the `pre<script>` hook name, its full command chain and the source's `error` line.
 
 The main session handles the request because subagents never start services or ask the user.
-- [Why] A hook running `docker volume prune -f` can delete volumes belonging to other projects.
+- A hook running `docker volume prune -f` can delete volumes belonging to other projects.
 
 1. Follow every `yarn <x>` and `npm run <x>` the hook calls, including any further scripts those commands call.
 
@@ -20,7 +20,7 @@ The main session handles the request because subagents never start services or a
 
 5. Repeat the affected measurement with the services running. Record what changed in the test setup.
    - Never run the test runner by hand, and never substitute a figure the script did not produce.
-   - [Why] The main session evaluates its own branch. Only the script can supply the score.
+   - The main session evaluates its own branch. Only the script can supply the score.
 
 6. At the end, stop only what the main session started in that compose project. Never run a global prune.
 
@@ -29,6 +29,6 @@ The main session handles the request because subagents never start services or a
 8. Tell the reviewer what happened in the repository’s test setup. The reviewer records it as a `[Harness]` finding ([judge file](../../metrics-review/SKILL.md)).
    - The reviewer quotes the destructive or missing setup step with its `path:line` and names the fix to make in the repository.
    - Report every workaround for a skipped hook, even if the next measurement succeeds.
-   - [Why] The main session’s workaround fixes one run. A repository fix lets future runs measure coverage without it.
-   - [Example] A `pretest` of `yarn localstack:clean && yarn localstack:up && yarn localstack:wait`, where `localstack:clean` runs `docker volume prune -f`.
-   - [Example] The repository can separate a safe `pretest` from cleanup or limit cleanup to the project’s own volumes.
+   - The main session’s workaround fixes one run. A repository fix lets future runs measure coverage without it.
+   - Example. A `pretest` of `yarn localstack:clean && yarn localstack:up && yarn localstack:wait`, where `localstack:clean` runs `docker volume prune -f`.
+   - Example. The repository can separate a safe `pretest` from cleanup or limit cleanup to the project’s own volumes.

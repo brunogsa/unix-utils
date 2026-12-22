@@ -19,6 +19,7 @@ Exclude Harness items whose metadata records the kind as `confirmation-path`.
 Leave out-of-scope items untouched. Report other repos' or branches' items only as `left: <n> items from other reviews`.
 
 List other items filed after the drain starts by ID in the verdict file. The next gate identifies them by run ID.
+
 Keep Scouts discovered during triage, application, fix review or correction on the TaskList and leave them out of this verdict.
 
 ## Lock each item first
@@ -38,7 +39,7 @@ Before converting an item, take its [item lock](../scripts/lock-task.py) with `s
 
 An item's second mark (`[Important]`, `[Recommended]`, `[Nit]`) becomes the finding's severity.
 - If the second mark is missing or malformed, use the [Scout mark definitions](../../task-standards/SKILL.md) to assign severity before applying any drop rule.
-  The finding body notes "second mark missing".
+  - The finding body notes "second mark missing".
 
 Decide how to handle each item based on its kind and where the defect arose.
 
@@ -72,9 +73,11 @@ Put these lines and any dropped findings that came from tasks under `## Dropped`
 ## Write each outcome
 
 When a finding includes an `item` field, `get-confirmed-findings.py` writes the Dropped line ending in `**Item**: #<task-id>`.
+
 The script leaves the TaskList untouched. Apply the deletion rules below.
 
 Include one `**Item**: #<task-id>` line outside code fences for each finding, `SKIPPED (...)` line, Dropped line, `offloaded: work request` line or done entry.
+
 Put done entries under `## Items done` after all findings.
 
 ## Offload before deleting
@@ -82,7 +85,7 @@ Put done entries under `## Items done` after all findings.
 In the following cases, append the item to `tasklist.md` through `offload-tasklist`'s append path before deleting it.
 
 - It became a `[Pre-Existing]` finding, with a pointer to the verdict file, the finding number, and the finding's `finding_id` and `catch_position`.
-  - [Why] The run that later fixes the issue reuses these identifiers in `record-learning`.
+  - The run that later fixes the issue reuses these identifiers in `record-learning`.
 
 - It is a work request.
 
@@ -95,6 +98,7 @@ Verify the append by checking the success result for the new entry's name. Never
 ## Delete only after the outcome is found
 
 Delete an item only while holding its lock, after the entire drain succeeds and any required offload is confirmed.
+
 First verify its outcome in the verdict file by finding its `**Item**: #<task-id>` line outside code fences.
 - A `SKIPPED (duplicate of finding <n>)` reason never counts as item `#<n>`'s outcome. A duplicate under `#14` without an `**Item**: #12` line still leaves `#12` in place.
 

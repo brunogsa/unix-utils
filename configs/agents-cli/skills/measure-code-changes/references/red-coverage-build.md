@@ -8,4 +8,4 @@ The measurement script calls the test runner directly, skipping that hook and an
   - The main session runs the safe setup steps before repeating measurements ([setup instructions](metrics-leg.md#2a-skipped-test-setup)).
 
 - While that request is open, never accept 0% as the code’s score. Never start a service or try to fix anything yourself during that time.
-  - [Why] A hook can contain destructive commands. Only the main session can screen them and start services.
+  - A hook can contain destructive commands. Only the main session can screen them and start services.

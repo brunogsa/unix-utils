@@ -33,10 +33,10 @@ The [test-driven-development skill](../../test-driven-development/SKILL.md) runs
 - Combine findings into one unit only when they need the same patch and regression proof, including the same scope and affected sites.
 
   Keep every original ID and each planned test title.
-  - [Why] Lenses can identify one defect. Sharing a file, symptom or runner alone does not prove both fixes.
+  - Lenses can identify one defect. Sharing a file, symptom or runner alone does not prove both fixes.
 
 - Batch ready units across lenses when one focused command can run all their tests with the same setup. Aim for about 10 units per batch.
-  - [Why] Sharing RED and GREEN saves runner startups while keeping each independent patch in its own commit.
+  - Sharing RED and GREEN saves runner startups while keeping each independent patch in its own commit.
 
 - If a test needs an earlier fix to fail for the intended reason during RED, schedule its unit in a later batch.
 
@@ -60,7 +60,7 @@ Without that guarantee, this skill handles final validation.
 - Workers must run a named integration suite before committing if it's the unit's only proof, a later unit needs its result or the gate cannot run it on final HEAD.
 
   For other eligible suites, the worker returns each repo-relative path, exact argv, environment key and finding IDs.
-  - [Why] Focused RED and GREEN justify each patch. A final run can check other integration regressions once.
+  - Focused RED and GREEN justify each patch. A final run can check other integration regressions once.
 
 - Write `<RUN_DIR>/deferred-integration.json` as one JSON array. Use `[]` for an explicitly empty manifest. Include eligible suites from both the initial fixes and corrections.
 

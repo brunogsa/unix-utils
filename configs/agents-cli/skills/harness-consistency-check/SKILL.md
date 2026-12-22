@@ -26,25 +26,25 @@ Split files into groups (shards) that fit the context window. Run three independ
 | **Shard-orchestrator** | Main starts one per shard per wave | Start 3 `consistency-ensemble-child` agents, remove duplicate findings and return a digest in the required format. |
 | **Ensemble child** | `consistency-shard-orchestrator` starts it | Follow §Lifecycle only for the assigned shard. Return the raw report with `[KEY]` tags. |
 
-[Instruction] **CRITICAL: Each ensemble child reviews the files itself. It may only request a read-only custom-advisor consultation allowed by the global advisor policy.**
+**CRITICAL: Each ensemble child reviews the files itself. It may only request a read-only custom-advisor consultation allowed by the global advisor policy.**
 
-[Instruction] **CRITICAL: With no arguments, dispatch every shard in the manifest. Never reduce coverage, select a sample or stop early because of cost.**
+**CRITICAL: With no arguments, dispatch every shard in the manifest. Never reduce coverage, select a sample or stop early because of cost.**
 
 A narrower audit can claim files it skipped had no findings.
 
-[Instruction] **If the user specifies a scope, dispatch only shards whose identifiers (slugs) match the supplied skill names or paths. Accept multiple skills at once.**
+**If the user specifies a scope, dispatch only shards whose identifiers (slugs) match the supplied skill names or paths. Accept multiple skills at once.**
 
 The [manifest generator](scripts/gen-shard-manifest.py) cannot filter by name. Select shards when dispatching.
 
-[Instruction] **Run at most 4 shard-orchestrators at once. Dispatch a replacement as soon as each digest arrives.**
+**Run at most 4 shard-orchestrators at once. Dispatch a replacement as soon as each digest arrives.**
 
 Four orchestrators and 12 children fill all 16 slots under `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`. Each completed orchestrator frees 4 slots. Exceeding the limit risks deadlock.
 
-[Instruction] **Start each shard-orchestrator’s 3 ensemble children in one message without a cap.**
+**Start each shard-orchestrator’s 3 ensemble children in one message without a cap.**
 
-[Instruction] **Use each agent’s configured model.** Main starts [consistency-shard-orchestrator](../../agents/consistency-shard-orchestrator.md), which starts [consistency-ensemble-child](../../agents/consistency-ensemble-child.md).
+**Use each agent’s configured model.** Main starts [consistency-shard-orchestrator](../../agents/consistency-shard-orchestrator.md), which starts [consistency-ensemble-child](../../agents/consistency-ensemble-child.md).
 
-[Instruction] **Pass each shard’s file list unchanged** from main to its shard-orchestrator and then to all 3 children. Never send the full collection.
+**Pass each shard’s file list unchanged** from main to its shard-orchestrator and then to all 3 children. Never send the full collection.
 
 ### Two-wave flow
 
@@ -97,11 +97,11 @@ Use this format for each finding. See §Report Format for the full template.
    - <body bullets>
 ```
 
-[Instruction] **List every cited line number in `file` under `lines`**, comma-separated in ascending order. Never use ranges.
+**List every cited line number in `file` under `lines`**, comma-separated in ascending order. Never use ranges.
 
-Cite each conflicting rule’s `[Instruction]` line. Avoid `[Why]` and `[Example]` lines. Duplicate checks allow ±3 lines.
+Cite each conflicting rule where it appears. In standards, cite its `[Instruction]` line. Duplicate checks allow ±3 lines.
 
-[Instruction] **CRITICAL: Cite the verification script and its result for every BLOCKING finding (#1, #6a).**
+**CRITICAL: Cite the verification script and its result for every BLOCKING finding (#1, #6a).**
 
 For #1 cite the [quote checker](scripts/verify-quote.py) with exit 0 for both quotes. For #6a cite the [link checker](scripts/check-refs.py) or resource check output.
 
@@ -109,7 +109,7 @@ The [flowchart check](scripts/check-flowchart-links.py) verifies reciprocal link
 
 ## What this skill does NOT flag
 
-Skip checks that `performance-check` automates (marker counts, character budgets, density, CRITICAL ratio) and `skill-creator` rules for frontmatter, folders and descriptions.
+Skip the checks `harness-perf-check` and `check-skill-authoring.py` automate, including marker counts, character budgets, density, CRITICAL ratio and frontmatter validation.
 
 ## Default state: no findings
 
@@ -163,7 +163,7 @@ Do not flag "Centralize repeated artifacts (DRY) ... UNLESS extraction fails the
 
 ### 3. Hidden instructions on AGENTS.md or *standards skills - ADVISORY
 
-Skip other files.
+Check only the global AGENTS.md and `*-standards/SKILL.md` entry points.
 
 Check for rules missing their own `[Instruction]` marker. The count misses them.
 
@@ -174,7 +174,7 @@ Inspect these common hiding places.
 
 Let the user choose. Suggest **generalize/merge** when sub-bullets work the same way and **split** otherwise.
 
-**Exception for related steps.** Skip nested sub-`[Instruction]`s that describe one procedure under one parent mechanism.
+**Exception for related steps.** Keep steps of one procedure under a single instruction when they impose no independent rules.
 
 ### 4. Merge or generalization opportunities - ADVISORY
 

@@ -42,23 +42,23 @@ The tag sets the tone and gives the severity level. A filter such as `/address-v
 Classify by the kind of finding so two reviewers can assign the same tag independently.
 
 - **IMPORTANT** (`IMPORTANTE`) - code behavior is wrong or unguarded (correctness, security, data loss, contract break). Must fix before merge. Direct, assertive tone.
-  - [Why] A defect that ships or persists is the one kind of finding that must be fixed first.
+  - A defect that ships or persists is the one kind of finding that must be fixed first.
 
 - **RECOMMENDED** (`RECOMENDADO`) - a doc, code comment or PR text is outdated or wrong, or a test is missing or flaky.
-  - [Why] Wrong text misleads the next reader and a test gap hides the next regression, though behavior is right today.
+  - Wrong text misleads the next reader and a test gap hides the next regression, though behavior is right today.
 
 - **RECOMMENDED** also covers a structure, duplication or readability finding that breaks a written rule, such as a repo CLAUDE.md line or a metrics limit.
-  - [Example] The repo requires enums over open string types and the diff adds an open string type.
+  - Example. The repo requires enums over open string types and the diff adds an open string type.
 
 - **RECOMMENDED** also covers a diff that changes one copy of duplicated logic and leaves another unchanged, or adds a new copy of existing logic.
   - Cite each copy by `path:line`, even if no rule or automated check covers it.
-  - [Why] An unchanged copy drifts from the changed one, so the next fix lands in only one place.
+  - An unchanged copy drifts from the changed one, so the next fix lands in only one place.
 
-  - [Example] The diff copies a tax formula from `billing/tax.py:20` into `cart/total.py:8`. Cite both locations.
+  - Example. The diff copies a tax formula from `billing/tax.py:20` into `cart/total.py:8`. Cite both locations.
 
 - **NIT** (`NIT`) - behavior stays unchanged and nothing is outdated. A preference about structure, naming or readability violates no written rule or metric limit. Stay friendly and avoid nitpicking.
-  - [Why] A change that alters no behavior and breaks no rule costs nothing if left undone, so it never outranks a defect.
-  - [Example] A local variable name that could read better, with no rule behind it.
+  - A change that alters no behavior and breaks no rule costs nothing if left undone, so it never outranks a defect.
+  - Example. A local variable name that could read better, with no rule behind it.
   - Drop comments of the [low-value kinds](#skip-low-value-comments) entirely. These cover formatting, linting and subjective refactors.
 
 Use exactly three severities. Questions have no severity of their own. If confirmation puts a candidate in the old 60-80% range, record it on a Dropped line in the report.
@@ -90,6 +90,7 @@ Reviewing untouched code slows merges. The exception is unchanged code that brea
 ## Attribute a finding to the branch that wrote the line
 
 On a stacked branch, use `git log -S '<line text>'` to find the commit that introduced the flagged line.
+
 If the commit belongs to a lower branch, name that branch in the fix.
 
 Fixing only the reviewed branch leaves the lower PR broken. A forward merge cannot carry the fix back to it.
@@ -158,6 +159,7 @@ This order gives readers the context and expected behavior before they check the
 - **CRITICAL:** If a Suggestion changes a signature, return value contract or error contract, list every caller in Trade-off. Include the grep count, paths and what each caller sees afterward.
 
 Authors can merge targeted fixes more readily than rewrites. They may ignore questions with no stated impact.
+
 Recommending a forbidden pattern can introduce the very defect the standards prevent. Asking authors to look up facts in code shifts the reviewer's work onto them.
 
 Contradictory fixes force authors to choose which finding to leave unresolved. An unchecked contract change can break callers the reviewer missed.

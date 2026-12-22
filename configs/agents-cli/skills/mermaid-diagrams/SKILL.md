@@ -125,7 +125,7 @@ oms["OMS<br/>« Salesforce »<br/><br/>• Orquestração: Pedidos, Invoice<br/>
 cgi["CGI (Cadastro Global)<br/><br/>Fonte da Verdade: Escolas, Faculdades<br/>expõe eventos + API"]
 ~~~
 
-[Why] Readers can identify the node before deciding whether to read the details.
+Readers can identify the node before deciding whether to read the details.
 
 
 

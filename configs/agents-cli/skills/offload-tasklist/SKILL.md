@@ -50,6 +50,7 @@ Use **list tasks**, **read a task** and **delete a task** on the session tasklis
 3. Append one [backlog entry](../../formats/backlog.md) per selected task. Create the file if missing. Never read the file first.
 
    Use the two steps below. Never use Write or Edit on the backlog file itself.
+
    Write would replace unread entries. Edit would require reading the file first, which this skill forbids.
 
    - Write the whole batch to a fresh file in your session scratchpad directory, e.g. `<scratchpad>/offload-batch.md`.
@@ -72,7 +73,7 @@ Use **list tasks**, **read a task** and **delete a task** on the session tasklis
 
      - Replacing references to tasks in this batch is the only exception to "verbatim".
 
-     - [Why] Session ids do not survive the sweeper's renumbering, so a kept id would point at the wrong entry.
+     - Session ids do not survive the sweeper's renumbering, so a kept id would point at the wrong entry.
 
    - Start temporary local IDs at 1 for this batch. The sweeper renumbers entries if any IDs repeat.
 

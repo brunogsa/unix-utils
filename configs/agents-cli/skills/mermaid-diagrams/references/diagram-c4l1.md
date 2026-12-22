@@ -19,33 +19,33 @@ flowchart TD
 
 ## Edge incidence - only edges touching the focal system
 
-[Instruction] If X is the system your C4L1 diagram describes, show only arrows that start or end at X.
+If X is the system your C4L1 diagram describes, show only arrows that start or end at X.
 
 Save arrows between third parties for a diagram of the wider ecosystem or for L2.
 
-[Why] Connections between third parties make it harder to see what the system accepts and provides.
+Connections between third parties make it harder to see what the system accepts and provides.
 
-[Example] If a Hub posts orders directly to OMS and bypasses X, omit `Hub --> OMS` from X's L1.
+Example. If a Hub posts orders directly to OMS and bypasses X, omit `Hub --> OMS` from X's L1.
 
 If readers need to know about that connection, mention it in the Hub's label.
 
 ## Abstraction level - roles, not fields
 
-[Instruction] In L1, describe roles such as handling orders and invoices, synchronizing data or sending it to several systems. Save specific containers, objects and fields for L2.
+In L1, describe roles such as handling orders and invoices, synchronizing data or sending it to several systems. Save specific containers, objects and fields for L2.
 
-[Why] Field names distract readers from each system's role in L1.
+Field names distract readers from each system's role in L1.
 
-[Example] Replace `Integrator --> ERP: reads sales agreements, branches, carriers, segments, payment-info` with `Integrator --> ERP: reads sales agreements and products`.
+Example. Replace `Integrator --> ERP: reads sales agreements, branches, carriers, segments, payment-info` with `Integrator --> ERP: reads sales agreements and products`.
 
 ## Uniform pattern when N entities play the same role
 
-[Instruction] Use the same arrow label wherever entities share a behavior. Add only the details that differ for each entity.
+Use the same arrow label wherever entities share a behavior. Add only the details that differ for each entity.
 
-[Why] Identical labels tell readers "these all play the same role" at a glance.
+Identical labels tell readers "these all play the same role" at a glance.
 
 With a different label for every entity, readers have to compare them all to see what they share.
 
-[Example] Four ERPs (Protheus Omicron, Sigma and Rho, plus SAP1 NSB) all play the "1.0 ERP" role.
+Example. Four ERPs (Protheus Omicron, Sigma and Rho, plus SAP1 NSB) all play the "1.0 ERP" role.
 
 Start with the same label for each ERP, `Integrator --> <ERP>: reads Acordos and Produtos; syncs Escolas and Produtos`.
 

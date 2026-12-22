@@ -109,7 +109,7 @@ The heading check allows no override. Add `## ` headings to identify sections.
 
 ### Per-skill instructions-budget override
 
-Each `*-standards` skill **must** declare `instructions-budget: N`. Other skills **may** opt in.
+Only `*-standards/SKILL.md` files declare `instructions-budget: N`. Every such file needs one.
 
 ```yaml
 ---
@@ -123,13 +123,13 @@ The per-skill limit applies alongside the cross-skill cap of 200. Exempt skills 
 
 Individual budgets let the user allocate more of the 200 instructions to frequently used skills such as test-standards.
 
-Outside `*-standards`, skills without a declared limit count toward neither budget. A `*-standards` skill with no declared limit fails the run, which names the skill.
+The audit names each standards skill missing its budget and fails the run.
 
 **Only the user may set or raise `instructions-budget`.**
 
 When a skill exceeds its instruction limit, look for ways to reduce the count in this order.
 
-1. **Move misplaced rules** to the appropriate skill, `references/` file or repo CLAUDE.md. Never copy them.
+1. **Move misplaced rules** to their owner. Keep marked pairs in standards entry points. Write conditional guidance in plain language in references.
 
 2. **Merge duplicates** that say the same thing.
 

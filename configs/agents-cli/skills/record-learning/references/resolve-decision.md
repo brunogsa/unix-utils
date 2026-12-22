@@ -21,12 +21,12 @@ Return unresolved if a ruling or required evidence is missing, or if the request
 | `AI?: <question>` on a valid finding, the question rests on a wrong premise | `SKIPPED (<answer summary>)`, evidence below, never INVALID | AI judge |
 
 - Return the judge's full answer alongside every `AI?` outcome. The caller writes it into the verdict.
-  - [Why] Readers need the full answer to reply and learn from it. The summary leaves that out.
+  - Readers need the full answer to reply and learn from it. The summary leaves that out.
 
 - When the judge's evidence shows a finding marked `AI: <note>` for a later fix is wrong, write `INVALID (<why>)` with that evidence, never a deferral.
 
 - That record names `ai_judge` as `decided_by` and keeps the developer's note in `developer_note`.
-  - [Why] A deferral records a valid finding to fix later, and a wrong finding has nothing to defer.
+  - A deferral records a valid finding to fix later, and a wrong finding has nothing to defer.
 
 - Keep `SKIPPED (deferred: <where>)` separate from other SKIPPED outcomes. Include the judge's evidence in the thread reply that `address-pr-comments` posts.
 

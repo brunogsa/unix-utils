@@ -29,7 +29,10 @@ AI!: The line below and the evaluate-skill descriptions should mention "eval" at
 
 For frontmatter, see [cost and time caps](../../formats/frontmatter-caps.md) for exact fields and [Claude Code](https://code.claude.com/docs/en/skills) or [Codex](https://developers.openai.com/codex/skills/) for invocation settings.
 
-## Links in standards
+## Rules and links in standards
+
+- [Instruction] Within skills, use instruction and reason pairs only in `*-standards/SKILL.md`. Every such file needs at least one pair.
+  - [Why] The audit counts rules in the entry point. A rule in a reference would escape that count.
 
 AI!: Remove the bullet below. I no longer use skill-creator a loooong time.
 
@@ -66,7 +69,7 @@ AI!: We should have linters that verify ALL Skills frontmatter are valid, consid
 | `description` | Required trigger and purpose, up to 250 characters |
 | `user-invocable` | Human command access, defaults to `true` |
 | `disable-model-invocation` | Blocks automatic invocation when `true`, defaults to `false` |
-| `instructions-budget` | Maximum marked instructions, required for `*-standards`, optional elsewhere |
+| `instructions-budget` | Maximum marked instructions, required and valid only in `*-standards/SKILL.md` |
 | `words-budget` | Word limit, default 2048, maximum 4096 |
 | `cap-*` | Optional dollar and minute limits with sample counts for time |
 
