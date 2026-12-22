@@ -42,13 +42,12 @@ This operation reads the local body without running a review or writing to GitHu
 
 - When `--review-guide` is supplied, pass the verified guide to every worker as context. Workers verify its claims against source and proof.
 
-- `--auto` takes setup defaults and errors if a choice has none. It selects auto-solve unless combined with `--report-only`.
+- `--auto` uses setup defaults and fails if any are missing. It selects auto-solve unless paired with `--report-only`.
 
-- `--report-only` applies only missing planned tests. Add `--auto` to skip prompts. When invoked by /pr-review, report all missing tests and apply none, for every author.
+- `--report-only` adds only missing planned tests. For `/pr-review`, report all missing tests without adding any, regardless of author.
+  - Example. `/quality-gate --auto --report-only` skips prompts and adds only missing planned tests.
 
 - Reject `--auto-solve` before any work with `--auto-solve is retired; use --auto`.
-
-See [invocation examples](references/more-examples.md) for flag combinations.
 
 ## Review options and risk
 

@@ -23,17 +23,13 @@
 - Move worked examples between files intact. Never trim one to fit a budget.
   - Trimming can remove the details that make an example realistic.
 
-### Trimming a body over its budget
+### When a skill exceeds its word budget
 
-The same rule applies to an oversized skill body. Move whole examples.
+- Remove examples that repeat a rule or illustrate a case another example already covers.
+  - Repetition costs context without helping readers decide what to do.
 
-- When SKILL.md exceeds its `words-budget`, move lower-value examples into the skill's `references/more-examples.md`.
-  - Runs can often skip examples. Moving them shortens the file while keeping every rule.
+- Keep useful examples beside the rule or step they explain.
+  - Readers can apply the rule without searching another file.
 
-- Keep each example with its instruction if readers need it to follow the rule correctly.
-  - Runs that skip the separate file would otherwise apply the rule incorrectly.
-
-- Include one pointer in SKILL.md naming `references/more-examples.md` and stating when to open it.
-  - A condition lets typical runs skip the file, which is what justifies moving the examples.
-
-  - Example. "Open `references/more-examples.md` only when a case falls outside the inline examples."
+- Move a worked example to a separate reference only when a common use of the skill can skip it. Link it at the relevant step and say when to open it.
+  - For example, someone scoring existing evidence can skip instructions for capturing it.

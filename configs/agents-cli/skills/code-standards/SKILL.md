@@ -8,8 +8,6 @@ instructions-budget: 54
 
 # Code standards
 
-See [worked examples](references/more-examples.md) for array operations, components, names and domain rules.
-
 The [scan configuration](sgconfig.yml) loads rules for [unnecessary async functions](rules/async.yml) and [named inputs](rules/named-inputs.yml). See the [rule tests](scripts/tests/) for cases that should trigger each warning.
 
 For comments and docstrings, see [code-comment-standards](../code-comment-standards/SKILL.md). For logs, tracing and progress on jobs over one minute, see [logging-standards](../logging-standards/SKILL.md).
@@ -42,6 +40,18 @@ ast-grep scan -c "$HOME/unix-utils/configs/agents-cli/skills/code-standards/sgco
   - [Why] Reviewers can see what each step produces without tracing the whole chain.
   - [Example] Name the result of `orders.filter(isPaid)` before mapping paid orders to receipts.
 
+  - [Example] A named lookup keeps the requests parallel. `Promise.all` returns results in school order.
+
+```ts
+async function fetchSchoolProducts(school: School) {
+  const agreements = await loadAgreements(school.id);
+  return loadProducts(agreements);
+}
+
+const productRequests = schools.map(fetchSchoolProducts);
+const results = await Promise.all(productRequests);
+```
+
 ### Helpers and components
 
 - [Instruction] In any frontend framework, give each branch its own named component when the render tree has several branches and exceeds about 64 lines. You can keep them in one file.
@@ -65,12 +75,14 @@ ast-grep scan -c "$HOME/unix-utils/configs/agents-cli/skills/code-standards/sgco
 
 - [Instruction] **CRITICAL: Name functions and variables for what the caller gets. Avoid implementation details. Use words a reader new to the change already knows.**
   - [Why] How a function works can change even when it returns the same result.
+  - [Example] If `getValues(rows)` returns distinct email addresses, call it `extractUniqueEmails(rows)`.
 
 - [Instruction] **CRITICAL: Name the operation precisely. Avoid vague or overloaded verbs such as `resolve`, `handle`, `process` and `manage`.**
   - [Why] If a verb names several operations, readers must open the function to find out which one it performs.
 
 - [Instruction] Rename when a name implies the wrong concept, even when it computes the right value.
   - [Why] A reader can misuse a correct value if the name suggests a different meaning.
+  - [Example] Use `isSlowMode` for the current selection. `hasApplied` suggests a past action.
 
 - [Instruction] When a term means something specific to one system, name that system in the file, module or class that uses the term.
   - [Why] A reader can tell which system's rules apply before opening the file.
@@ -89,6 +101,20 @@ ast-grep scan -c "$HOME/unix-utils/configs/agents-cli/skills/code-standards/sgco
 
 - [Instruction] **CRITICAL: Use a named boolean in the `if` statement when a condition has three or more clauses or negates a quantifier over a collection, such as "not all".**
   - [Why] A name explains what the condition means without making readers unpack each clause or negation.
+
+  - [Example] The first name explains three conditions. The second explains what a failed search means.
+
+```ts
+const isExpandableKit = item.type === KIT && !item.isShrunk && item.children.length === 0;
+if (isExpandableKit) {
+  showExpandButton();
+}
+
+const hasNoPricedItems = !items.some(item => item.totalPrice > 0);
+if (hasNoPricedItems) {
+  showMissingPrices();
+}
+```
 
 - [Instruction] Use plural names for arrays and the suffix `Set` or `Map` for the corresponding collection type.
   - [Why] A GitHub diff may omit the declaration. The name tells reviewers the collection type without an editor.
@@ -109,6 +135,24 @@ ast-grep scan -c "$HOME/unix-utils/configs/agents-cli/skills/code-standards/sgco
 
 - [Instruction] Give builders and factories the values to assemble. Have the caller compute them with pure domain functions, including any conditions, calculations and transformations.
   - [Why] A builder that decides the price can silently apply a different discount than the checkout.
+
+  - [Example] The pricing rule makes free items cost zero and preserves every other price. The builder assembles the line. The handler reads and saves it.
+
+```ts
+function getUnitPrice({ isFree, price }: PriceInputs) {
+  return isFree ? 0 : price;
+}
+
+function buildLine({ sku, price }: LineInputs) {
+  return { sku, price };
+}
+
+async function saveLine({ client, itemId }: SaveLineInputs) {
+  const { sku, isFree, price } = await client.readItem(itemId);
+  const unitPrice = getUnitPrice({ isFree, price });
+  await client.saveLine(buildLine({ sku, price: unitPrice }));
+}
+```
 
 - [Instruction] Design one workflow around the rules that hold across all cases. When a new case changes a rule, update the workflow instead of adding a path for that example.
   - [Why] Separate paths can disagree on the same input. A property test can check the shared rule across many inputs.
@@ -153,7 +197,6 @@ ast-grep scan -c "$HOME/unix-utils/configs/agents-cli/skills/code-standards/sgco
 
 - [Instruction] Keep functions with side effects simpler than pure functions. Limit them to the steps that coordinate those effects.
   - [Why] Each extra branch makes it harder to see which effects already happened when a step fails.
-  - [Example] A handler reads an order, calls a pure pricing function and saves the result.
 
 - [Instruction] **CRITICAL: When an external service is hard to replace in tests, pass its client to the function that performs the I/O.**
   - [Why] An integration test can run the whole workflow with a fake client and check its rules without calling the service.
