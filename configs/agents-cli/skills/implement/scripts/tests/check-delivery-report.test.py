@@ -298,6 +298,23 @@ class TestFlags:
         assert "no proof - needs a proofs/ link" in result.stdout
         assert "Raised the retry limit from 3 to 5" in result.stdout
 
+    @pytest.mark.parametrize(
+        "claim",
+        [
+            pytest.param("src/app.py:1 - Raised retry limit - proof:", id="empty-proof"),
+            pytest.param("src/app.py:1 - Raised retry limit - proof: done", id="invalid-proof"),
+            pytest.param("src/app.py:1 - Raised retry limit", id="omitted-proof"),
+        ],
+    )
+    def test_should_flag_a_change_whose_only_citation_is_its_leading_location(self, repo_with_stamp, claim):
+        repo, _ = repo_with_stamp
+        write_report(repo, claim)
+
+        result = run_script(repo, REPORT_NAME)
+
+        assert result.returncode == 1
+        assert f"unproven: {claim}" in result.stdout
+
     def test_should_pass_a_prose_change_claim_that_carries_a_path_line_citation_and_no_evidence_link(
         self, repo_with_stamp
     ):
@@ -305,6 +322,7 @@ class TestFlags:
         write_report(
             repo,
             "Reworded the retry rule - proof: skills/implement/SKILL.md:42",
+            "skills/implement/SKILL.md:42 - Reworded the retry rule - proof: skills/implement/SKILL.md:42",
             "Dropped a stale step - NOT PROVEN: no flow to run",
             "Deploy-only toggle - PENDING AFTER DEPLOY: needs the live flag",
         )
