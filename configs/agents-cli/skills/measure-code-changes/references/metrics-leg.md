@@ -34,7 +34,9 @@ The main session assigns the read-only Explore inspector only when `/tmp/quality
 
 - Verify each quote at its cited `<path>:<line>` at the base ref before acting.
 
-- The main session commits verified detector edits to `quality-metrics-detectors.yaml`. Only propose changes to opt-outs and limits in `quality-metrics.yaml`. Leave the decision to the human.
+- Report verified gaps with evidence. Only the main session can commit `quality-metrics-detectors.yaml` during an explicitly requested trusted repair run.
+
+- Leave opt-outs and limits in `quality-metrics.yaml` to the human.
 
 - Record each committed detector edit in `<RUN_DIR>/detector-edits.md` as a four-part finding for the merge agent. Use `### N. [Done]🟡 [Recommended][metrics] <title>` and name the commit SHA.
 

@@ -46,9 +46,7 @@ If the command fails or there is no Git range, report why the count is unavailab
 
 Limit findings to the PR's changed files and lines. Apply whole-file metrics only to changed files.
 
-- If a required refactor exceeds 2 files or 64 lines, split the work before opening any PR. Put the refactor on branch `<pr>a` and the following changes on `<pr>b`.
-  - Example. `implement`'s forced-refactor-split reference holds the rule.
-  - Reviewers see one kind of change at a time, and nobody has to close an open PR to split it.
+Use [task-standards](../task-standards/SKILL.md) to assess whether a required refactor needs a separate PR. Report the file and line counts with the recommendation. [Implement](../implement/SKILL.md) handles the split.
 
 ## 1. Prepare inputs in the coordinator
 
@@ -56,7 +54,7 @@ Collect the full PR file count before measuring source. If the PR exceeds the 32
 
 On a repeat review, limit inline findings to the patch showing changes since the last review.
 
-Call [measure-code-changes](../measure-code-changes/SKILL.md) with the exact commit range, execution policy, any decision and ranking from the gate, and any prior report or coverage receipts.
+Call [measure-code-changes](../measure-code-changes/SKILL.md) in report-only mode with the exact commit range, execution policy, any decision and ranking from the gate, and any prior report or coverage receipts.
 
 Local quality gates and PRs use source-only measurement. Give the reviewer the measurements, command failures, and change coupling results.
 

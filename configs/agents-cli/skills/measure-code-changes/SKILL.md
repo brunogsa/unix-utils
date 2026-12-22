@@ -8,6 +8,8 @@ user-invocable: false
 
 Accept the repository, base, reviewed SHA, run directory, session ID, execution policy and any gate decision, ranking or prior report paths.
 
+Report detector gaps by default. Only repair detectors when the caller explicitly requests repairs in a trusted full run. A report-only request always leaves configuration untouched.
+
 Let the metrics command decide whether an earlier report is reusable. Reuse change coupling results for the same commits.
 
 The [coupling check](scripts/find-change-coupling.py) identifies files that often change together. Its [tests](scripts/tests/) cover the comparison.

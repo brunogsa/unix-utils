@@ -47,7 +47,7 @@ flowchart TD
   n2a --> n2b["2b. Record omitted measurements"]:::state
   n2 -->|"No"| n3{"3. Tool map available?"}:::gate
   n3 -->|"No"| n3a["3a. Dispatch Explore inspector · agent-pinned · foreground · serial"]:::dispatch
-  n3a --> n3b["3b. Verify the report and apply justified detector fixes"]
+  n3a --> n3b["3b. Verify and report detector gaps"]
   n3 -->|"Yes"| n4
   n3b --> n4["4. Resolve layer map from base when available"]
   n4 --> n5["5. Measure under the shared command lock"]
@@ -102,7 +102,7 @@ def prepare_metrics(supplied_scope=None):
     else:
         if not tool_map_available(scope):                          # 3 ·
             report = dispatch_explore_inspector(scope)             # 3a ·
-            verify_inspection_and_fix_detectors(report)            # 3b ·
+            verify_and_report_detector_gaps(report)                # 3b ·
         layers = resolve_layers_at_base(scope)                     # 4 ·
         measurements = measure_under_lock(scope, layers)          # 5 ·
         while can_repair_tool_or_setup(measurements):              # 6 ·
