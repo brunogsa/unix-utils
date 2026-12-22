@@ -42,6 +42,7 @@ def title_window(tmp_path, monkeypatch):
         monkeypatch.setenv("TMUX_PANE", pane)
         monkeypatch.setenv("TMPDIR", str(tmp_path))
         monkeypatch.delenv("CLAUDE_CODE_ENTRYPOINT", raising=False)
+        monkeypatch.delenv("CODEX_TOOL_CALL_ID", raising=False)
         run_with_fresh_package("tmux_window_title", TITLE_SCRIPT, "--reset-counter").check_returncode()
         yield tmux
     finally:
@@ -54,8 +55,8 @@ def title_of(tmux):
     ).strip()
 
 
-def finish_compaction(*, trigger, agent_id=None, env=None, event="PostCompact"):
-    payload = {"hook_event_name": event, "trigger": trigger, "session_id": "parent-session"}
+def finish_compaction(*, trigger, agent_id=None, env=None, event="PostCompact", session_id="parent-session"):
+    payload = {"hook_event_name": event, "trigger": trigger, "session_id": session_id}
     if agent_id:
         payload["agent_id"] = agent_id
     registrations = json.loads(HOOKS_CONFIG.read_text())["hooks"].get(event, [])
@@ -99,6 +100,58 @@ def test_simultaneous_main_and_subagent_compactions_keep_every_increment(title_w
             compaction.result()
 
     assert title_of(title_window) == "sync-orders[2+3]"
+
+
+def test_parent_compactions_keep_the_title_and_count_after_a_nested_codex_run(title_window):
+    tool_env = {**os.environ, "CODEX_TOOL_CALL_ID": "exec-98b3c1"}
+    run_with_fresh_package(
+        "tmux_window_title", TITLE_SCRIPT, "sync-orders", env=tool_env,
+    ).check_returncode()
+    finish_compaction(trigger="auto")
+    assert title_of(title_window) == "sync-orders[1]"
+
+    run_with_fresh_package(
+        "tmux_window_title", TITLE_SCRIPT, "tests", env=tool_env,
+    ).check_returncode()
+    assert title_of(title_window) == "sync-orders/tests[1]"
+
+    run_with_fresh_package(
+        "tmux_window_title", TITLE_SCRIPT, "--reset-counter", env=tool_env,
+        stdin=json.dumps({"hook_event_name": "SessionStart", "source": "startup", "session_id": "nested-session"}),
+    ).check_returncode()
+    run_with_fresh_package(
+        "tmux_window_title", TITLE_SCRIPT, "--release-owner", env=tool_env,
+        stdin=json.dumps({"hook_event_name": "SessionEnd", "reason": "other", "session_id": "nested-session"}),
+    ).check_returncode()
+    title_after_nested_run = title_of(title_window)
+
+    finish_compaction(trigger="auto")
+    title_after_parent_compaction = title_of(title_window)
+    finish_compaction(trigger="auto", agent_id="parent-worker")
+
+    assert (title_after_nested_run, title_after_parent_compaction, title_of(title_window)) == (
+        "sync-orders/tests[1]", "sync-orders/tests[2]", "sync-orders/tests[2+1]",
+    )
+
+
+def test_a_nested_codex_session_cannot_request_a_title_or_add_compactions(title_window):
+    run_with_fresh_package("tmux_window_title", TITLE_SCRIPT, "sync-orders").check_returncode()
+    finish_compaction(trigger="auto")
+    assert title_of(title_window) == "sync-orders[1]"
+
+    nested_env = {**os.environ, "CODEX_TOOL_CALL_ID": "exec-98b3c1"}
+    reminder = subprocess.run(
+        [sys.executable, str(HOOKS_DIR / "post-tmux-title-reminder.py"), "--codex"],
+        input=json.dumps({"hook_event_name": "SessionStart", "source": "startup", "session_id": "nested-session"}),
+        env=nested_env, capture_output=True, text=True, check=True, timeout=15,
+    )
+    finish_compaction(trigger="manual", env=nested_env, session_id="nested-session")
+    title_after_nested_main = title_of(title_window)
+    finish_compaction(trigger="auto", agent_id="nested-worker", env=nested_env, session_id="nested-session")
+
+    assert (reminder.stdout, title_after_nested_main, title_of(title_window)) == (
+        "", "sync-orders[1]", "sync-orders[1]",
+    )
 
 
 def test_only_success_in_the_owning_pane_changes_a_leading_dot_title(title_window):
