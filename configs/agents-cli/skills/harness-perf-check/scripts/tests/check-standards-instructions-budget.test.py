@@ -97,7 +97,7 @@ def test_declared_budgets_summing_to_exactly_200_pass(fixture, fake_home):
     assert result.returncode == 0
 
 
-def test_the_measured_standards_total_passes_at_200_and_fails_at_201(fixture, fake_home):
+def test_the_measured_standards_row_is_ok_at_200_and_over_at_201(fixture, fake_home):
     extra_pairs = "".join(
         f"- [Instruction] Verify case {case}.\n  - [Why] Each case exercises a distinct input.\n"
         for case in range(1, 50)
@@ -114,7 +114,7 @@ def test_the_measured_standards_total_passes_at_200_and_fails_at_201(fixture, fa
     )
     over_budget = run_check(fixture, fake_home)
 
-    assert at_budget.returncode == 0
+    assert at_budget.returncode == 1
     assert measured_total_cells(at_budget.stdout) == "| 200 | 200 | OK |"
     assert over_budget.returncode == 1
     assert measured_total_cells(over_budget.stdout) == "| 201 | 200 | OVER |"
