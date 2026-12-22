@@ -10,11 +10,9 @@ The root file gives readers the rules and commands they need for everyday work a
 
 [agents-md-review](../agents-md-review/SKILL.md) uses these rules to review instruction files.
 
-AI!: bro, wtf. Initially it feels this below can be removed.
 
 [Client loading](references/client-loading.md) explains which file wins when you move instructions, add a client or investigate a rule the agent missed.
 
-AI!: The bullet below does not help me understand what is this about and why is this important
 
 [Examples and evidence](references/examples-and-evidence.md) show when a command, directory or link prevents a mistake. Use them to decide what earns space in the root file.
 
@@ -23,12 +21,10 @@ AI!: The bullet below does not help me understand what is this about and why is 
 - [Instruction] Use [instruction and reason pairs](../instruct-why-pairs/SKILL.md) when editing the global `AGENTS.md`.
   - [Why] The personal budget counts each marked instruction once.
 
-AI!: I think saying "in plain prose" can be misleading, or at least inacurate. The point here is that we should FORBID instruct-why-pairs in repos AGENTS.md, since that is a personal mechanism for controlling performance budgets.
 
 - [Instruction] Never use `[Instruction]` and `[Why]` pairs in a repository's `AGENTS.md` or `CLAUDE.md`, including unix-utils and its companion repos.
   - [Why] These markers measure personal instruction budgets. Repository files follow the team's conventions.
 
-AI!: This file needs to be unslopped and brofied.
 
 - [Instruction] Keep rules that apply across the repository at the root. Put package or platform rules where they apply.
   - [Why] A command that works in one package can break another.
@@ -38,7 +34,6 @@ AI!: This file needs to be unslopped and brofied.
 
 ## What to keep in view
 
-AI!: I think saying "agent cannot discover" can limit it wrongly. Even when agents can discover that, an index is sometimes helpful, even if via a link/reference.
 
 - [Instruction] Give the exact commands readers need for common builds, tests and checks.
   - [Why] A guessed command can run the wrong checks.
@@ -90,4 +85,3 @@ AI!: I think saying "agent cannot discover" can limit it wrongly. Even when agen
 
   - [Example] Start fresh sessions at the root and in the affected package. Check which instructions each session receives.
 
-AI!: I would like to ensure this file has the good practices proposed by anthropic. I heard AGENTS.md should be generally an index. But use the web search on reliable sources. Double check if this is enough.
