@@ -1,17 +1,6 @@
 ---
 name: markdown-to-google-docs
-description: >-
-  Publish a Markdown file as a properly-formatted Google Doc with rendered Mermaid
-  diagrams and embedded images. Use this whenever the user wants to get a .md file
-  (design doc, HLD, RFC, README, spec, notes) into Google Docs - phrases like
-  "publish this markdown to Google Docs", "turn this .md into a gdoc", "paste the HLD
-  into the google doc with the diagrams rendered", "export this design doc to Docs",
-  or "fill this google doc with the content of [file].md". Triggers even when the
-  user doesn't say "Mermaid" - it handles plain Markdown too, and renders any
-  ```mermaid``` blocks and relative image references it finds. The output is a native
-  Google Doc (headings, bold, lists, code blocks; tables become bullets and sub-bullets)
-  with every diagram as a real embedded image, created fresh or written into an existing
-  doc in place.
+description: "Publish or export Markdown to a new or existing Google Doc. Use for .md files, HLDs, RFCs, specs and notes, with or without diagrams. Writes native Docs text, renders Mermaid and embeds local images."
 ---
 
 # Markdown → Google Docs (with rendered Mermaid + images)

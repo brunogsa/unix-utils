@@ -4,11 +4,85 @@ import re
 import sys
 from pathlib import Path
 
+import yaml
 from markdown_it import MarkdownIt
+
+import skill_caps
 
 
 MARKER = re.compile(r"^\s*(?:>\s*)*(?:(?:[-*+]|\d+\.)\s+)?\[(Instruction|Why|Example)\]")
 MARKDOWN = MarkdownIt("commonmark")
+
+
+TEXT_FIELDS = {"name", "description", "compatibility"}
+FLAGS = {"user-invocable", "disable-model-invocation"}
+BUDGETS = {"instructions-budget", "words-budget"}
+
+
+def header(body):
+    lines = body.splitlines()
+    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+        raise ValueError("expected YAML frontmatter between --- lines")
+    source = "\n".join(lines[1:lines.index("---", 1)])
+    root = yaml.compose(source, Loader=yaml.SafeLoader)
+    if not isinstance(root, yaml.MappingNode):
+        raise ValueError("frontmatter must be a mapping")
+    fields = {}
+    for key, value in root.value:
+        if not isinstance(key, yaml.ScalarNode) or key.start_mark.column or key.style:
+            raise ValueError("expected a plain field name at the left margin")
+        if not lines[key.start_mark.line + 1].startswith(key.value + ":"):
+            raise ValueError(f"write {key.value}: with no space before the colon")
+        if key.value in fields:
+            raise ValueError(f"duplicate field {key.value}")
+        if not isinstance(value, yaml.ScalarNode):
+            raise ValueError(f"{key.value} must be a scalar")
+        raw = source[value.start_mark.index:value.end_mark.index]
+        if value.start_mark.line < key.start_mark.line or raw.startswith(("!", "&")):
+            raise ValueError(f"{key.value} cannot use YAML tags, anchors or aliases")
+        if key.value not in TEXT_FIELDS and value.start_mark.line != key.start_mark.line:
+            raise ValueError(f"{key.value} needs a value on the same line")
+        fields[key.value] = value
+    return fields
+
+
+def field_errors(fields, name):
+    for key in ("name", "description"):
+        if key not in fields:
+            yield f"missing {key}"
+    if name.endswith("-standards") and "instructions-budget" not in fields:
+        yield "missing instructions-budget"
+    for key, node in fields.items():
+        value = node.value
+        if key in TEXT_FIELDS:
+            if node.tag != "tag:yaml.org,2002:str" or not value.strip():
+                yield f"{key} must be nonempty text"
+            elif key == "name" and (value != name or len(value) > 64
+                                    or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", value)):
+                yield "name must match the lowercase directory slug and fit 64 characters"
+            elif key == "description" and len(value) > 250:
+                yield "description exceeds 250 characters"
+        elif key in FLAGS:
+            if node.style or value not in {"true", "false"}:
+                yield f"{key} must be true or false"
+        elif key in BUDGETS:
+            if node.style or not re.fullmatch("[1-9][0-9]*", value):
+                yield f"{key} must be a positive integer"
+            elif key == "words-budget" and (len(value) > 4 or int(value) > 4096):
+                yield "words-budget exceeds 4096"
+        elif key not in skill_caps.KEY_FORMAT:
+            yield f"unknown field {key}"
+
+
+def frontmatter_errors(path, body):
+    try:
+        fields = header(body)
+    except (ValueError, yaml.YAMLError) as error:
+        yield f"{path}: {error}"
+        return
+    for error in field_errors(fields, path.parent.name):
+        yield f"{path}: {error}"
+    yield from skill_caps.read_caps(path)["errors"]
 
 
 def prose_lines(body):
@@ -67,6 +141,8 @@ def check_skill(directory):
                for part in path.relative_to(directory).parts):
             continue
         body = path.read_text(encoding="utf-8")
+        if path == entry:
+            yield from frontmatter_errors(path, body)
         if not (standards and path == entry) and has_instruction_budget(body):
             yield f"{path}: instructions-budget belongs only in *-standards/SKILL.md"
         for issue in pair_errors(body, standards and path == entry):
@@ -75,7 +151,7 @@ def check_skill(directory):
 
 def show_help():
     print("""Usage: check-skill-authoring.py [skills-directory]
-Check personal skill documents for misplaced or incomplete rule pairs.
+Check personal skill documents for invalid frontmatter and rule pairs.
 The default is the repository skills directory. Synced skills are excluded.
 Exit 0 for success, 1 for violations and 2 for invalid arguments.""")
 

@@ -58,6 +58,9 @@ AI!: Not sure if the bullet below should be 2 instructions
 
 ## Frontmatter fields
 
+- [Instruction] Run `python3 configs/agents-cli/scripts/check-skill-authoring.py` from the repo root after editing skills.
+  - [Why] The check finds invalid fields and misplaced rules across all personal skills.
+
 AI!: instructions-budget dont even make sense out of *standards files. I think we should have a "linter" that blocks / instruct-why-pairs out of *standards files, and only in its SKILL.md file (never in its references etc), and one that requires them to contain those.
 
 AI!: We should have linters that verify ALL Skills frontmatter are valid, considering those below, including its char limits, accept values etc
@@ -67,6 +70,7 @@ AI!: We should have linters that verify ALL Skills frontmatter are valid, consid
 |---|---|
 | `name` | Required identifier, up to 64 characters |
 | `description` | Required trigger and purpose, up to 250 characters |
+| `compatibility` | Optional text describing environment requirements |
 | `user-invocable` | Human command access, defaults to `true` |
 | `disable-model-invocation` | Blocks automatic invocation when `true`, defaults to `false` |
 | `instructions-budget` | Maximum marked instructions, required and valid only in `*-standards/SKILL.md` |

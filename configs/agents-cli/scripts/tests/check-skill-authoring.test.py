@@ -58,3 +58,47 @@ def test_reports_all_misplaced_markers(tmp_path):
 def test_rejects_budget_on_ordinary_skills(tmp_path):
     skill(tmp_path, fields="instructions-budget : 2\n")
     assert "instructions-budget" in run(tmp_path).stderr
+
+
+@pytest.mark.parametrize("fields", [
+    "words-budget: 4097", "words-budget: off", "extra: value",
+    "description: repeated", "disable-model-invocation: yes",
+    'user-invocable: "true"', "compatibility: []", "cap-usd: 1.111",
+    "cap-harness-minutes: 2", "cap-developer-minutes-runs: 2",
+    "instructions-budget: 2", "cap-unknown: 42", "cap-usd : -2",
+    "user-invocable: !!str false", "cap-harness-minutes : 20",
+])
+def test_invalid_fields(tmp_path, fields):
+    skill(tmp_path, fields=fields + "\n")
+    result = run(tmp_path)
+    assert result.returncode == 1
+    assert fields.split(":")[0].strip() in result.stderr
+
+
+@pytest.mark.parametrize("header", [
+    "name: demo", "description: Hello", "name: other\ndescription: Hi",
+    "name: demo\ndescription: [", "name: demo\ndescription: ' '",
+    "name: demo\ndescription: >-\n  " + "a" * 249 + "\n  b",
+])
+def test_bad_headers(tmp_path, header):
+    skill(tmp_path).write_text(f"---\n{header}\n---\n")
+    assert run(tmp_path).returncode == 1
+
+
+def test_limits_and_paired_caps(tmp_path):
+    skill(tmp_path, "a" * 64, fields=(
+        "words-budget: 4096\nuser-invocable: false\ndisable-model-invocation: true\n"
+        "cap-harness-minutes: 22\ncap-harness-minutes-runs: 4\ncap-usd: 0.01\n"
+    ))
+    entry = skill(tmp_path)
+    entry.write_text(entry.read_text().replace("Check this.", "a" * 250))
+    assert run(tmp_path).returncode == 0
+
+
+def test_missing_budget_and_long_name(tmp_path):
+    entry = skill(tmp_path, "demo-standards", PAIR)
+    entry.write_text(entry.read_text().replace("instructions-budget: 1\n", ""))
+    skill(tmp_path, "x" * 65)
+    result = run(tmp_path)
+    assert "missing instructions-budget" in result.stderr
+    assert "64 characters" in result.stderr
