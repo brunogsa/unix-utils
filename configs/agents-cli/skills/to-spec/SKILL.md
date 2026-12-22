@@ -43,7 +43,9 @@ If neither the brief nor the invocation says how the end user can verify success
 
 Accept "tests pass" only for a refactor. Otherwise, ask once more what the end user can observe. If still unanswered, pass the question to `spec-writer` as an open question.
 
-Ask `spec-writer` to list the evidence from the answer under Proofs for each relevant criterion. The spec has no separate verification section.
+Propose observable checks with the closest examples from [proof standards](../proof-standards/SKILL.md). Reuse agreed checks. Let the user revise and confirm new ones in step 2.
+
+Ask `spec-writer` to record the confirmed evidence under each relevant criterion's Proofs. Keep unresolved items open.
 
 Keep agreed scores fixed during implementation. Only [proof-review](../proof-review/SKILL.md) assigns actual scores after inspecting current evidence.
 

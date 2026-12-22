@@ -41,18 +41,7 @@ The [tests](scripts/tests/) show which files qualify. Select only evidence for t
 
 When automating a manual check, follow the manual-verification checklist rule in `test-standards`.
 
-## Agree on the proof
-
-- [Instruction] Propose checks from the user's perspective with the closest catalog rows during specification. Do this during planning only if the spec lacks an agreed list.
-  - [Why] Examples help the user judge what each check proves.
-
-- [Instruction] Let the user revise and confirm the list before recording it in the spec or plan.
-  - [Why] Reviewers need an agreed list to spot omissions.
-
 AI!: I expected no mention of brainstorm-how and to-plan in this file
-
-- [Instruction] Record the user's prod-check intent as yes or no during `brainstorm-how` or `to-plan`.
-  - [Why] This decision determines whether Medium requires production verification.
 
 AI!: Not sure this bullet below should live here
 
