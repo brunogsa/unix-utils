@@ -1,12 +1,10 @@
 # Proof catalog
 
-Each `proof-standards` row gives examples of evidence the user accepts or rejects for that delivery type. Use them as guidance without requiring an exact match.
+Choose examples that match the claim. Other evidence can establish the same result.
 
 Use the category names and minimum scores in [proof-standards](../SKILL.md).
 
-Delivery can proceed even when evidence falls short. `NOT PROVEN` records a shortfall. `PENDING AFTER DEPLOY` identifies a check that can run only after merge.
-
-## Rows
+## Examples by category
 
 | Delivery type | Examples of proof | Does not count |
 |---|---|---|
@@ -23,10 +21,12 @@ Delivery can proceed even when evidence falls short. `NOT PROVEN` records a shor
 | CI tooling | Output from the run that exercises the changed workflow | A badge without the run output |
 | Chore script | The script's output showing the expected effect | The command alone |
 
-## Reporting gaps
+## What to capture
 
-- A missing sandbox leaves a gap even after the local test passes. `NOT PROVEN: Protheus readback - actual 4/7, required 6/7 - no Protheus sandbox reachable`.
-
-- If staging deploys only after merge, an alarm check can require 6/7 and remain `PENDING AFTER DEPLOY`. Without a later check, report the best pre-merge proof as `NOT PROVEN`.
-
-- An unscored action uses `PENDING AFTER DEPLOY: <action> - <who, when>`. A human applying Terraform owns that action.
+| Source | What to capture | What falls short |
+|---|---|---|
+| API | A replayable, redacted `curl` request with method, URL, headers and body. Include the response status, headers and body. Read back any claimed change. | A 200 response alone cannot prove the update persisted. |
+| Screen | Screenshots or a recording of the action and resulting state. Show the same item before and after a change. | A success banner alone cannot prove the item survived a reload. |
+| Command | The command, inputs, output, errors and exit status. Include the generated file or its relevant contents. | Exit zero alone cannot prove the file contains the requested data. |
+| Logs and traces | The environment, time window, query and matching events. Follow a request or job ID through the final outcome. | A log saying "job started" cannot prove the job finished. |
+| Data and metrics | A read-only query and its results, or a graph with the metric, units, filters and time range. Compare with the baseline. | A traffic spike alone cannot identify which request caused it. |
