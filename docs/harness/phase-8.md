@@ -69,7 +69,7 @@ Names follow the [notes](diary/2026-12-21.txt). Confirm the upstream version and
 - [ ] `bro`
 - [ ] `correct`
 - [ ] `automate-me`
-- [ ] `create-formal-verification-skill`
+- [x] `create-formal-verification-skill` reviewed and deferred. Reconsider it when a project has complex concurrency or state transitions.
 - [ ] `create-verification-skill`
 - [ ] `in-your-own-words`
 - [ ] `interrogate`
