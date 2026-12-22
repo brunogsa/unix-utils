@@ -53,6 +53,22 @@ Apply the rules below. Return the result of starting the agent or fresh evidence
   - Rereading the same files in the main session uses the context delegation saved.
   - Example. If the user repeats a subagent’s finding, verify it just as you would the original claim. Repetition adds no evidence.
 
+## Changes to the personal harness
+
+The orchestrator sends one complete request or plan task to a fresh [harness-reviewer](../../agents/harness-reviewer.md). Include changes to instructions, skills, agents, formats, hooks, settings, tests, tools and their installation, wherever they live.
+
+Supply the original request, source roots, full diff including new files, and verification results.
+
+Include applicable checks from [skill standards](../skill-standards/SKILL.md), [agent standards](../agent-standards/SKILL.md) and the link and resource checks in [harness consistency](../harness-consistency-check/SKILL.md).
+
+The reviewer can also judge individual fixes when given the full assignment and required output. Keep separately mandated specialist reviews.
+
+If the client has yet to load the role, give a fresh `reviewer` the full definition and inputs. Its permissions can be broader.
+
+Accept that fallback only if its tool history confirms fresh context, no writes and no child calls. Without that evidence, keep the task open until the dedicated role is available.
+
+Only a PASS covering the final change permits completion or merge. Keep missing reviews and unresolved findings open. Send corrections through the review loop below.
+
 ## Review loops
 
 - After the first review round, send only the diff since the previous round and enough context to understand it.

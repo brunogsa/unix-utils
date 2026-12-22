@@ -187,7 +187,9 @@ ADVISOR_POLICY_PATH = HOOKS_DIR.parent / "scripts" / "advisor_policy.py"
 CLAUDE_AGENT_TOOL = "Agent"
 CODEX_SPAWN_TOOL = "spawn_agent"
 CODEX_COLLABORATION_SPAWN_TOOL = "collaborationspawn_agent"
+CODEX_SPAWN_TOOLS = (CODEX_SPAWN_TOOL, CODEX_COLLABORATION_SPAWN_TOOL)
 CUSTOM_ADVISOR = "custom-advisor"
+HARNESS_REVIEWER = "harness-reviewer"
 FORK_SUBAGENT_TYPE = "fork"
 MODEL_ALIASES = ("sonnet", "opus", "haiku", "fable")
 DEFAULT_SUBAGENT_TYPE = "general-purpose"
@@ -489,14 +491,44 @@ DISPATCH_READERS = {
 }
 
 
-def find_advisor_denial(payload, tool_input, is_codex_spawn):
-    target_key = "agent_type" if is_codex_spawn else "subagent_type"
-    if (tool_input.get(target_key) or "").strip() != CUSTOM_ADVISOR:
-        return None
+def starts_fresh(payload):
+    tool_input = payload["tool_input"]
+    if "fork_context" in tool_input:
+        return (
+            payload["tool_name"] == CODEX_SPAWN_TOOL
+            and tool_input["fork_context"] is False
+            and "fork_turns" not in tool_input
+        )
+    turns = tool_input.get("fork_turns")
+    return isinstance(turns, str) and turns.strip().lower() == "none"
+
+
+def find_advisor_denial(codex_caller):
     policy = load_module("advisor_policy", ADVISOR_POLICY_PATH)
     if not callable(getattr(policy, "dispatch_denial", None)):
         raise DependencyLoadError(f"Cannot check advisor eligibility with {ADVISOR_POLICY_PATH}.")
-    return policy.dispatch_denial(payload, tool_input, is_codex_spawn=is_codex_spawn)
+    return policy.dispatch_denial(codex_caller)
+
+
+def find_role_denial(payload):
+    caller = payload.get("agent_type")
+    if caller == HARNESS_REVIEWER:
+        return f"{HARNESS_REVIEWER} cannot delegate a review or spawn another agent."
+    is_codex_spawn = payload["tool_name"] in CODEX_SPAWN_TOOLS
+    tool_input = payload.get("tool_input") or {}
+    target_key = "agent_type" if is_codex_spawn else "subagent_type"
+    target = (tool_input.get(target_key) or "").strip()
+    if target == CUSTOM_ADVISOR:
+        denial = find_advisor_denial(caller if is_codex_spawn else None)
+        if denial:
+            return denial
+    if is_codex_spawn and target in (CUSTOM_ADVISOR, HARNESS_REVIEWER):
+        if not starts_fresh(payload):
+            return (
+                f'{target} needs a fresh context. Retry with fork_turns="none", '
+                "or fork_context=false on the legacy tool."
+            )
+    return None
 
 
 def find_dispatch_denial(read_dispatch, tool_input):
@@ -526,8 +558,7 @@ def main():
         read_dispatch = DISPATCH_READERS.get(tool_name)
     except Exception:
         return  # fail open: malformed stdin
-    is_codex_spawn = tool_name in (CODEX_SPAWN_TOOL, CODEX_COLLABORATION_SPAWN_TOOL)
-    if read_dispatch is None and not is_codex_spawn:
+    if read_dispatch is None and tool_name not in CODEX_SPAWN_TOOLS:
         return  # not our matcher's concern; allow silently
     try:
         adapter = load_module("hook_vendor_adapter", VENDOR_ADAPTER_PATH)
@@ -537,7 +568,7 @@ def main():
     call = adapter.hook_call_of(payload)
     try:
         tool_input = payload.get("tool_input") or {}
-        reason = find_advisor_denial(payload, tool_input, is_codex_spawn)
+        reason = find_role_denial(payload)
         if reason is None and read_dispatch is not None:
             reason = find_dispatch_denial(read_dispatch, tool_input)
     except DependencyLoadError as error:

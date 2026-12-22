@@ -33,7 +33,7 @@ Write `delivery-report_<slug>.md` in the working directory only after `/implemen
 - **Task subagent**. Each task starts with fresh context. The subagent follows the procedure chosen in §4.0, verifies its work, commits and reports.
   - It reads the plan, the spec if available and `git log`. It ignores session history.
 
-Run subagents on **Sonnet**. Their work is mechanical. Keep the orchestrator on a stronger model.
+Use Sonnet for coders, a stronger orchestrator and each reviewer's configured model.
 
 Under §5.4, dispatch tasks **in parallel** when their dependencies are satisfied and they share no files. Run other tasks sequentially.
 
@@ -60,7 +60,7 @@ Only for PR-label runs, load [`references/pr-awareness.md`](references/pr-awaren
 - **Blocked on human action**. Record any blocker only the human can resolve, such as missing access, an upstream API outage or an open decision. Never guess.
   - Continue until no independent tasks remain (§5.5).
 
-- **Failed verification**. Re-dispatch the same task with the failure as feedback. The verdict script sets the attempt count (§5.2). Report the failure only if it persists.
+- **Failed verification**. Follow §5.2 to retry the failed step. Report persistent failures.
 
 ## Skills to load
 
@@ -550,32 +550,27 @@ Then try the next-best proof. Record the shortfall as a nonblocking Important `N
 
 ## 5. Accept, retry & advance (orchestrator)
 
-Use the subagent's report to advance the loop. §8.2 reviews the diff once at batch end.
+Use the subagent's report to advance the loop.
 
-### 5.1. Accept the result - the reported commits exist
+### 5.1. Verify commits and harness changes
 
-**The orchestrator does not repeat the subagent's verification.** It reruns nothing, reads no checklist and dispatches no reviewer.
-
-Confirm that every SHA under **Commits** (§4.4) resolves to a commit.
+Use the agent's verification evidence. Check each **Commits** SHA (§4.4).
 
 ```bash
 git cat-file -e <sha>^{commit}
 ```
 
-Run this once per reported SHA. Exit 0 confirms existence only. Check the corresponding artifact or diff against the assigned unit before acceptance.
+Exit 0 confirms existence only. Compare the artifact or diff with the assignment.
 
-- For `done` with every reported SHA resolved, record the attempt in §5.4.
-- For `done` with a missing SHA or none reported, follow §5.2.
+- Missing or unresolved commits go to §5.2.
+- For personal harness changes, [dispatch](../dispatch-and-verify-agents/SKILL.md) `harness-reviewer` after the final chunk. Review all chunks before acceptance or worktree merge. A missing or failed verdict goes to §5.2.
+- Record accepted attempts in §5.4.
 
-A `blocked` report (§4.4) or a §4 timeout skips the check and goes straight to §5.2.
+Blocks and timeouts go directly to §5.2.
 
 ### 5.2. On failure or a block - record the attempt, obey the verdict
 
-Use this procedure for a missing commit (§5.1), a §4 timeout or a `blocked` report (§4.4).
-
-Follow [`references/failure-and-halt.md`](references/failure-and-halt.md) to record the attempt, load `debug-standards`, run `implement-loop-state.py` and follow its `retry`, `stuck` or `halt-budget` verdict.
-
-The reference defines the verdicts and attempt fields.
+Follow [failure and halt](references/failure-and-halt.md) to record the attempt, load `debug-standards`, run `implement-loop-state.py` and follow its `retry`, `stuck` or `halt-budget` verdict.
 
 ### 5.3. On `stuck` - mark terminal, chain-abort dependents, advance
 
@@ -786,6 +781,8 @@ PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owne
   - A run with no PR ends the line at the commit count.
 
 ### Finalize - the step order inside §8.4
+
+Before finalizing, including on resume, check for harness edits since the last PASS. Send only affected changes through §5.1 with prior findings and updated evidence. Halt at §5.5 without a current PASS.
 
 When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` before any Finalize step, including on resume. If held or missing, halt at §5.5 before splitting branches, re-pushing, or opening the PR.
 

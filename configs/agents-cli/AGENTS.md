@@ -99,6 +99,10 @@
 - [Instruction] Assign reviews to a subagent that starts with a fresh context.
   - [Why] An author who made a wrong assumption can miss the same mistake during review.
 
+- [Instruction] **CRITICAL: Require a fresh [harness-reviewer](agents/harness-reviewer.md) PASS on the entire request or plan task before completing or merging any change to my coding harness.**
+  - [Why] A local fix can duplicate a rule, split ownership or break another workflow.
+  - [Example] A small request counts as one change. A planned task spanning several edits and commits also counts as one.
+
 - [Instruction] **CRITICAL: Never judge or adjust a check that measures your own work.** If a measurement is missing, skipped, weakened or redefined, count it as a failure.
   - [Why] If skipping a check earns a better score than failing it, the score rewards skipping it.
 

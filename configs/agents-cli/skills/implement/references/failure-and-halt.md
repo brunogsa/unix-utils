@@ -1,6 +1,6 @@
 # Failure, stuck & halt - detail for /implement's §5.2, §5.3 and §5.5
 
-Load this on an unresolvable reported commit (§5.1), a §4 timeout, a self-reported `blocked` (§4.4), or any route to a halt. An accepted `done` skips this file (§5.4).
+Load this when acceptance fails (§5.1), on a §4 timeout, a self-reported `blocked` (§4.4), or any route to a halt. An accepted `done` skips this file (§5.4).
 
 ## §5.2 - On failure or a block: record the attempt, obey the verdict
 
@@ -29,6 +29,8 @@ Record one attempt for each outcome. Only `result` and `signature` differ.
 
   - The subagent reported success without verifiable commits and supplied no failure text.
 
+- **Harness review** → `result: "fail"`. Use the unresolved finding as the signature or `missing-harness-review` for an absent or incomplete verdict.
+  - Retry a missing review on the same task diff. For findings, pass the full set to the coder and recheck fixes before acceptance.
 - **Timeout** → `result: "timeout"`, `signature` the literal string `timeout` - the subagent never reported back.
 - **Self-reported block** → `result: "blocked"`, `signature` the subagent's own blocker statement verbatim, so the batch-end package can quote what needs clearing.
 
@@ -36,7 +38,7 @@ Record one attempt for each outcome. Only `result` and `signature` differ.
 
 Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` and follow its verdict. Only this script sets the retry count.
 
-- **`retry`** → re-dispatch the **same task** as a fresh subagent (§4), passing the recorded failure as feedback.
+- **`retry`** → retry the missing review directly or re-dispatch the **same task** as a fresh subagent (§4), passing the recorded failure as feedback.
 - **`stuck`** → go to §5.3 below.
   - A `fail` or `timeout` becomes `stuck` when the script detects too many attempts or a repeated failure signature.
 

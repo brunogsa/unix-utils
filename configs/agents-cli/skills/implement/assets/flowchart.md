@@ -317,7 +317,7 @@ flowchart TD
   n22b["22b. Load run-tasks-in-worktrees for each nonempty lane"]:::skill
   n22c{"22c. Still at least two disjoint tasks after filtering and limiting the wave?"}
   n22d["22d. Dispatch tdd-green-coder or direct-coder per worktree (agent-pinned · background · ∥)"]:::dispatch
-  n22e["22e. Preserve RED evidence and accept or retry each returned report"]
+  n22e["22e. Preserve RED evidence and check each report, including the final harness verdict, before merging"]
   n22f["22f. Merge accepted branches in task order and collect cleanup outcomes"]:::state
 
   n22a -->|"Every section valid"| n22b
@@ -355,8 +355,6 @@ flowchart TD
   n25c["25c. Stop the running chain subagent on 30-minute Monitor timeout"]:::hook
   n25d["25d. Step 4.4 · Save masked RED evidence or note missing proof"]:::state
   n26{"26. Step 4.4 · Done, blocked, partial, or Needs-TDD?"}
-  n27["27. Step 5.1 · Verify each reported commit with git cat-file"]:::hook
-  n28{"28. At least one reported commit, and all resolve?"}
 
   n24 -->|"Extractor failure"| n24a
   n24 -->|"Valid section"| n24b
@@ -372,8 +370,36 @@ flowchart TD
   n24g -->|"Report"| n25d
   n25d --> n26
   n26 -->|"Needs-TDD on same task"| n24e
-  n26 -->|"Done"| n27
+  n26 -->|"Done"| verify(["26a. Check the completed report"])
+
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
+
+### Check the completed report
+
+~~~mermaid
+flowchart TD
+  n27["27. Step 5.1 · Verify each reported commit with git cat-file"]:::hook
+  n28{"28. At least one reported commit, and all resolve?"}
+  n28r{"28r. Final chunk of a personal harness task?"}
+  n28s["28s. Dispatch fresh harness-reviewer on all task changes (agent-pinned · foreground · per task)"]:::dispatch
+  n28t{"28t. What verdict covers the full change?"}
+  missing["28w. Record missing-harness-review and retain the same diff"]:::state
+  findings["28x. Keep the findings as feedback for the coder"]:::state
+  accepted(["28u. Accept the report"])
+  failed(["28v. Record a failure in step 28a"])
+
   n27 --> n28
+  n28 -->|"No"| failed
+  n28 -->|"Yes"| n28r
+  n28r -->|"No"| accepted
+  n28r -->|"Yes"| n28s --> n28t
+  n28t -->|"PASS"| accepted
+  n28t -->|"Missing or incomplete"| missing --> failed
+  n28t -->|"BLOCK"| findings --> failed
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -385,7 +411,7 @@ flowchart TD
 
 Before the first dispatch that needs metrics, load the metrics-check rules and relay the agent's tool requests.
 
-Run each TDD task's three-step chain in breadth-first order, innermost layer first. The orchestrator only dispatches and checks that each reported commit exists.
+Run each TDD task's three-step chain in breadth-first order, innermost layer first. The orchestrator verifies the commits and obtains the required harness verdict before accepting the task.
 `tdd-red-verifier` judges RED and makes the RED commit. `tdd-green-coder` writes only the GREEN code.
 
 Run a task's TDD chunks serially on the same branch and index. Give each chunk its own run label. Give later chunks the base and a summary of landed work.
@@ -408,6 +434,8 @@ flowchart TD
   n30{"30. Step 5.4 · What does the state script decide after advancement?"}:::hook
 
   n28a --> n28b --> n28c
+  n28c -->|"Retry missing verdict"| review(["28f. Repeat step 28s on the same diff"])
+  n28c -->|"Retry failed work"| coder(["28g. Return to lane selection with feedback"])
   n28c -->|"Stuck"| n28d
   n28d --> n28e
   n29 --> n30
@@ -514,6 +542,9 @@ For a publication hold, missing baseline, remaining batch failures or timeout, f
 
 ~~~mermaid
 flowchart TD
+  n43d{"43d. Any harness edits since the last PASS?"}
+  n43e["43e. Recheck affected changes through step 5.1"]:::dispatch
+  n43f(["43f. Halt without a current PASS"])
   n44["44. Step 8.4 · Split forced refactors when a pull request is wanted"]:::hook
   n45{"45. New commits to push on the remote route?"}
   n45a["45a. Re-push explicit branch refspecs"]:::gate
@@ -524,6 +555,10 @@ flowchart TD
   n47["47. Check links and re-capture stale proof"]
   n48["48. After cleanup, reconcile changed PR proof and recheck the report"]:::state
 
+  n43d -->|"No"| n44
+  n43d -->|"Yes"| n43e
+  n43e -->|"PASS"| n44
+  n43e -->|"Failed or missing"| n43f
   n44 --> n45
   n45 -->|"Yes"| n45a
   n45a --> n45b
@@ -804,9 +839,29 @@ def run_parallel_wave(wave):
         reports = dispatch_in_worktrees(lane, subset, base=head(), state=state)
         for report in reports:                                            # 22e ·
             preserve_masked_red_if_needed(report)
-            accept_or_retry(report)
+            accept_or_retry(report, check=check_report, retry=retry_target)
         cleanup = merge_in_task_order_or_keep_worktrees_and_halt(subset)   # 22f ·
         report_retained_evidence_worktrees_and_cleanup_errors(cleanup)
+
+
+def check_report(report):
+    if report.status != "done":                                            # 26
+        return failure_from(report)
+    if not report.commits or not cat_file_for_each_reported_commit(report): # 27, 28
+        return failure("no-commits")
+    if report.final_chunk and report.task.changes_personal_harness:         # 28r
+        verdict = dispatch_fresh_harness_reviewer(review_inputs(report))    # 28s
+        if not covers_final_change(verdict, report):                        # 28t
+            return failure("missing-harness-review")                        # 28w
+        if verdict.blocked:
+            return failure(verdict.signature, verdict.findings)             # 28x
+    return accepted()                                                       # 28u
+
+
+def retry_target(result):
+    if result.signature == "missing-harness-review":
+        return "review"                                                     # 28f
+    return "coder"                                                          # 28g
 
 
 def run_task(task, activate=True):
@@ -836,28 +891,27 @@ def run_task(task, activate=True):
             else:
                 preserve_red_or_record_missing_proof(report)                 # 25d · Step 4.4
 
-        if report.status == "done":                                         # 26 · Step 4.4
-            commits_resolve = cat_file_for_each_reported_commit(report)      # 27 · Step 5.1
-            if report.commits and commits_resolve:                           # 28 ·
+        while True:
+            result = check_report(report)                                    # 26a
+            if result.accepted:
                 # 29 · Step 5.4 · Write pass before the next verdict.
-                # Leave unfinished chunks in progress. For a final chunk,
-                # mark the plan and tasklist done and route Scouts and deviations.
                 return record_pass_and_advance(task, report)
-
-        load("failure-and-halt")                                             # 28a ·
-        record_failed_attempt_and_signature(task, report)                     # 28b · Step 5.2
-        match implement_loop_state(state):                                    # 28c · Step 5.2
-            case "retry":
-                load("debug-standards")
-                # Re-pick the lane without re-activating the task.
-                continue
-            case "stuck":
-                mark_blocked_and_chain_abort_dependents(task)                 # 28d · Step 5.3
-                if next_runnable_task():                                      # 28e · Step 5.3
-                    return
-                raise HaltRequired(task)
-            case "halt-budget":
-                raise HaltRequired(task)
+            load("failure-and-halt")                                         # 28v, 28a
+            record_failed_attempt_and_signature(task, result)                # 28b
+            match implement_loop_state(state):                               # 28c
+                case "retry":
+                    load("debug-standards")
+                    if retry_target(result) == "review":
+                        continue
+                    task.feedback = result.feedback
+                    break
+                case "stuck":
+                    mark_blocked_and_chain_abort_dependents(task)            # 28d
+                    if next_runnable_task():                                 # 28e
+                        return
+                    raise HaltRequired(task)
+                case "halt-budget":
+                    raise HaltRequired(task)
 
 
 def publish_and_gate(unit):
@@ -902,6 +956,9 @@ def publish_and_gate(unit):
                 raise HaltRequired(unit)
 
     # On resume, confirm the recorded publication result again before Finalize.
+    for change in unit.harness_changes_since_review():                             # 43d
+        if not recheck_affected_change(change).accepted:                            # 43e
+            raise HaltRequired(unit)                                               # 43f
     split = skip_split_for_no_pr()
     wants_pr = options.pr and route != "by-hand"
     if wants_pr:                                                                # 44 · Step 8.4

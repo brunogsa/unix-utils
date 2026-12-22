@@ -117,7 +117,7 @@ def render_agent(source):
     if fields.get("effort"):
         header += f"model_reasoning_effort = {toml_string(fields['effort'])}\n"
     header += tool_limit_gaps(fields)
-    instructions = f"{ADVISOR_PERMISSION}\n\n{body}"
+    instructions = body if fields["name"] == "harness-reviewer" else f"{ADVISOR_PERMISSION}\n\n{body}"
     return fields["name"], header + f"developer_instructions = {toml_string(instructions)}\n"
 
 
