@@ -101,6 +101,14 @@ Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for
 
 ## Public entry points and shared tools
 
+- [Instruction] Give each shared decision to the skill that has the evidence and authority to make it.
+  - [Why] Two owners can reach different answers when only one updates its rules.
+
+- [Instruction] Delegate the decision through the owner's public operation. Keep the next action with the caller.
+  - [Why] Callers can use the same result for different purposes.
+
+  - [Example] [Proof review](../proof-review/SKILL.md) returns a check receipt. [Address verdicts](../address-verdicts/SKILL.md) decides whether to stop a branch.
+
 - [Instruction] Tell callers what each operation accepts, returns and writes.
   - [Why] Callers can prepare inputs and use the result without reading the skill's private files.
 
