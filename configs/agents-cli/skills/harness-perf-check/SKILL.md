@@ -59,14 +59,14 @@ The density check covers those files, CLAUDE.md, every `SKILL.md` and `~/.claude
 
 Use the [counting conventions](../instruct-why-pairs/SKILL.md) for the instruction count and CRITICAL ratio.
 
-The combined limit counts four components once each.
+Add these four costs once each.
 
-- Count actual global instructions through CLAUDE.md, which links to AGENTS.md in this harness.
-- Add actual instructions in shared standards, including logging and code comments. Declared budgets are a separate check.
-- Add one per canonical agent Markdown file. Skip symlink aliases and generated client copies.
-- Add one per authored skill unless its frontmatter sets `disable-model-invocation: true`. False and omitted values count regardless of `user-invocable`.
+- Global instructions in CLAUDE.md, linked to AGENTS.md here.
+- Actual shared standards instructions, including logging and code comments.
+- Canonical agent Markdown files, excluding aliases and generated copies.
+- Authored skills unless `disable-model-invocation: true`. Count false and omitted regardless of `user-invocable`.
 
-A model-visible standard costs one skill entry even if its rules are exempt. The following exclusions apply only to measured and declared standards subtotals. Each skill still has its own limit.
+These exclusions affect only measured and declared standards totals. Skill entries and individual limits still apply.
 
 - `skill-standards`
 - `agent-standards`
@@ -77,7 +77,7 @@ A model-visible standard costs one skill entry even if its rules are exempt. The
 
 A CLAUDE.md or *-standards skill with zero [Instruction] markers fails the check.
 
-Either the file lacks markers or it has no instructions and does not belong among the *-standards skills.
+Mark missing rules or reclassify skills without rules.
 
 ### Word- and line-budget overrides
 
@@ -91,9 +91,9 @@ words-budget: 4096
 ---
 ```
 
-Skills such as code-standards and test-standards pair principles with inline examples and need about twice the default. An explicit field avoids a hard-coded exception list.
+Inline examples can double a skill’s length. Frontmatter keeps exceptions with the skill.
 
-For `SKILL.md`, the maximum `words-budget` is 4096. We estimated 5,000 tokens to reload the skill at 0.75 words per token and rounded up to a power of two.
+The `SKILL.md` ceiling is 4096 words, rounded up from 5,000 tokens at 0.75 words per token.
 
 Higher values fail the check, which names the file and budget. Bundled file overrides have no cap.
 
@@ -127,9 +127,7 @@ instructions-budget: 90
 ---
 ```
 
-The per-skill limit applies alongside the cross-skill cap of 200. Exempt standards keep their per-skill limit.
-
-Individual budgets let the user allocate more of the 200 instructions to frequently used skills such as test-standards.
+Per-skill budgets allocate the shared 200 across standards.
 
 The audit names each standards skill missing its budget and fails the run.
 
