@@ -14,7 +14,7 @@ Follow [testable acceptance criteria](../tac.md) for EARS titles, scenarios, cov
 
 The template lists each section's limits beside its heading.
 
-The literal `# Appendix` heading ends the part written for human readers. Everything below it is for AI use only.
+The literal `# Appendix` heading separates the overview from supporting details. Follow [sources in specs and plans](../document-sources.md) so readers can check the evidence with just this document.
 
 Put each `<details>` block inside its Appendix section, below the `## ` heading. Keep each heading's exact text and level so a search for `## ` finds every section.
 

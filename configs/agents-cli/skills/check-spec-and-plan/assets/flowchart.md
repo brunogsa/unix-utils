@@ -20,11 +20,11 @@ flowchart TD
   start(["1. Caller supplies the documents and operation"]) --> op{"2. Which check?"}
   op -->|Coverage| coverage["2a. Check test assignments and any supplied spec"]
   op -->|Acceptance criteria only| criteria["2b. Compare the plan's tests with the spec"]
-  op -->|Full review| validate["3. Validate applicable headings, diagrams, coverage and task dependencies"]
+  op -->|Full review| validate["3. Validate links, headings, diagrams, coverage and task dependencies"]
   validate --> result{"4. Checks passed?"}
   result -->|No| fix["4a. Report the failure and rerun the affected check after correction"]
   fix --> result
-  result -->|Yes| judge["5. Apply always-on review criteria and saved review toggles"]
+  result -->|Yes| judge["5. Verify each document stands alone and apply the remaining review criteria"]
   judge --> drift{"6. Do the documents disagree?"}
   drift -->|Yes| human["6a. Ask the human to settle the conflict before editing"]
   drift -->|No| report(["7. Return findings and skipped optional checks"])

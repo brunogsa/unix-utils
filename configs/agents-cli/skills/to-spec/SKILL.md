@@ -65,6 +65,8 @@ Ask here because the toggle controls document review. Interview skills need no i
 
 Choose a short `<slug>` from the original request in the brief without asking the user. Use lowercase words joined by hyphens.
 
+Ask the writer and editors to apply [the source rules](../../formats/document-sources.md). Briefs and scratchpad notes are inputs. Include necessary findings in the spec itself.
+
 Dispatch `agent(subAgent=spec-writer, title=Write the spec)` in the background and wait for it. The subagent uses a separate scratchpad, so pass these inputs.
 
 - The absolute path to `brainstorm-why-brief.md` in this session's scratchpad.
@@ -119,7 +121,9 @@ Recommend starting with the most valuable change those dependencies allow. Ask t
 
 A second pass would cut content the user approved. Only the user can decide whether to split the work.
 
-Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` in the background. Supply only the spec path and assign the four checks below.
+Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` in the background. Supply only the spec path and assign the checks below.
+
+- Always verify [source access and self-containment](../../formats/document-sources.md) from the spec alone. Flag missing context, broken anchors and unsupported claims.
 
 - Always ask **"How would this break?"** Use the boundary and failure-category checklists to challenge omissions and unjustified `None` entries.
 

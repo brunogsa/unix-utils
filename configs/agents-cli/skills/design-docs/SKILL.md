@@ -37,14 +37,14 @@ Explain each topic in full in the document that owns it. The last column shows w
 | Detailed diagrams (code, components, data models, endpoint schemas, flows, sequences, states, edge cases and failures) | LLD | Summarize and link without redrawing |
 | Overview of success metrics, UAT and strategies for testing and launch | HLD or LLD | Summarize and link in the spec and plan |
 | Task titles only, for estimates, parallel work and dependencies across teams | HLD or LLD | Break tasks down by commit in the plan |
-| Concrete, testable acceptance criteria | Spec | Summarize and link in the HLD and LLD |
+| Concrete, testable acceptance criteria | Spec | Summarize the behavior in the HLD and LLD |
 | Test titles, commit-sized tasks, file paths and outline of commits | Plan | - |
 
 Choose the document by the diagram's level of detail. A flow, sequence or state diagram can show the system in an HLD or one component in an LLD.
 
 ## Relating docs: recap + link by file, let sections flex
 
-Summarize the relevant point so readers can understand it without opening the other document. Cite a file path, URL or named anchor. Avoid section and page numbers that can change.
+Summarize the relevant point so readers can understand it without opening the other document. For specs and plans, follow [the source rules](../../formats/document-sources.md). Never link to an untracked spec or plan.
 
 If an OpenAPI or AsyncAPI parameter or field introduces a domain concept, define it in 1-2 sentences in its `description` and link to the LLD.
 

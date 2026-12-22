@@ -29,6 +29,7 @@ CLI_SCRIPT = (
 SKILL_GATES = (
     "check-mermaid-renders.py",
     "check-sections.py",
+    "check-document-links.py",
     "check-test-distribution.py",
     "check-pr-dag.py",
     "check-tasks-dag.py",
@@ -231,6 +232,8 @@ def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_pl
             *(f"{gate} {spec}" for gate in FORMAT_GATES),
             f"check-sections.py {plan} {templates}/plan-template.md",
             f"check-sections.py {spec} {templates}/spec-template.md",
+            f"check-document-links.py {plan}",
+            f"check-document-links.py {spec}",
             f"check-test-distribution.py {plan}",
             f"check-pr-dag.py {plan}",
             f"check-tasks-dag.py {plan}",
@@ -249,8 +252,20 @@ def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_pl
             f"check-section-limits.py {spec}",
         ]
     )
-    assert count_prefix(result.stdout, "PASS ") == 28
+    assert count_prefix(result.stdout, "PASS ") == 30
     assert "PASS exit=0 check-ac-coverage.py (plan+spec)" in result.stdout.splitlines()
+
+
+@pytest.mark.parametrize("document", ["spec", "plan"])
+def test_a_local_link_blocks_the_supplied_document_even_without_its_companion(tree, run_checker, document):
+    tree.stub(tree.skill_gate("check-document-links.py"), 1, "local link to notes.md")
+    args = ["--spec-only", tree.spec] if document == "spec" else [tree.plan]
+
+    result = run_checker(*args)
+
+    assert result.returncode == 1
+    assert f"FAIL exit=1 check-document-links.py ({document})" in result.stdout
+    assert "local link to notes.md" in result.stdout
 
 
 def test_should_run_and_report_the_criterion_shape_gate_for_each_supplied_document(tree, run_checker):
@@ -306,7 +321,7 @@ def test_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given
     assert "check-coverage-checklists.py" not in calls
     assert "SKIP exit=- check-coverage-checklists.py" in result.stdout
     assert "PASS exit=0 check-coverage-checklists.py" not in result.stdout
-    assert count_prefix(result.stdout, "SKIP ") == 11
+    assert count_prefix(result.stdout, "SKIP ") == 12
 
 
 def test_runs_the_coverage_gate_on_a_plan_with_no_spec(tree, run_checker):
@@ -433,6 +448,7 @@ def test_should_run_exactly_the_spec_gates_and_report_the_plan_gates_as_skipped_
             f"check-mermaid-renders.py {spec}",
             *(f"{gate} {spec}" for gate in FORMAT_GATES),
             f"check-sections.py {spec} {tree.templates}/spec-template.md",
+            f"check-document-links.py {spec}",
             f"check-coverage-checklists.py {spec}",
             f"check-ac-item-coverage.py {spec}",
             f"check-ac-references.py {spec}",

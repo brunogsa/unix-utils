@@ -7,12 +7,11 @@ lines-budget: 2048
 
 # Plan: one merged SALES agreement per 2027 B2C school (ALFA, BETA, GAMA)
 
-Spec: the companion contract-merge example in [to-spec](../../to-spec/SKILL.md)
+Spec: one merged SALES agreement per 2027 B2C school (ALFA, BETA, GAMA)
 
 Linear: `https://linear.example/acme/project/contract-merge`
 
-LLD (PT-BR): `docs/designs/sales-agreements_2027-contract-merge_lld.md` in the implementation repository defines the structure, contracts, error codes, flows and phases summarized here.
-This plan splits the LLD's single merge function into a base use case and pure pipeline functions. A separate update will reflect that design in the LLD.
+This plan splits the original design's single merge function into a base use case and pure pipeline functions. A separate update will reflect that change in the design document.
 
 ## Contents
 
@@ -1604,8 +1603,6 @@ Sync consumers retry and then send the message to the DLQ without a callback. Se
 
 Mode: merge
 
-[Pull request dependency overview and phase diagrams](contract-merge-dependency-diagrams.md#pull-request-dependencies)
-
 Every PR targets `main`. Stack a PR on its predecessor's branch only while that predecessor is in review.
 
 ### PR-2. [Done] OpenAPI contract
@@ -1943,9 +1940,7 @@ None.
 
 ## Task Breakdown
 
-[Task dependency overview and phase diagrams](contract-merge-dependency-diagrams.md#task-dependencies)
-
-Dependency diagrams use `TN` for task N and `PRN` for pull request N. An arrow runs from a prerequisite to the item that needs it.
+Each task lists its prerequisites under **Depends on**.
 
 ### 1. [Done] OpenAPI contract and contract tests (contractMerge2 param; cache key; 422 on /skus; wording)
 
@@ -2059,7 +2054,7 @@ Add the global flag `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED`
 - `validateContractSet`, on both models: blank classification, year, and a B2B BONUS or SHIPMENT.
   - B2C only: the Venda and Remessa pair, duplicate type, the direct query by a Remessa or Bonificado id, and never a B2B contract in a B2C set.
 
-Violations accumulate per the LLD error identity rule.
+Stop after the initial check if mandatory fields are missing or `targetUser` is invalid. Otherwise collect the violations in one rejection, naming each error code, contract and affected SKU.
 
 **Testable Acceptance criteria**:
 - Covers UTAC-4, UTAC-5, UTAC-6, UTAC-7, UTAC-8, UTAC-9, UTAC-10, UTAC-15, UTAC-20, UTAC-21, UTAC-25 and UTAC-31 through the 22 tests tagged T4.
@@ -2164,7 +2159,9 @@ The feature flag arrives as a boolean argument, so each function stays pure.
 
 **Brief Description**: Add `BaseProtheusMergedAgreementUseCase`, which runs the pipeline drawn in the code design above, and its first child, `ProtheusAlfaMergedAgreementUseCase`, which only fetches the ALFA contracts and maps them to `ContractInput`.
 
-The base throws the rejection error with the plain-language messages, reports related-contract fetch failures by the LLD rules, and logs one info line with the extended log context. It derives grades on the listing before any unpacking.
+The base throws the rejection error with plain-language messages and logs one info line with the extended log context. It derives grades on the listing before unpacking.
+
+Report related-contract timeouts and server errors against Venda without retrying the listing. Distinguish a missing Remessa from a failed items read. Sync consumers retry technical failures, then dead-letter the message without an error callback.
 
 On the SKU paths the base runs the existing `validateSkuBonification`, then `validateSkuShrinkStatus`, `unpackSalesAgreementKits` and `stripShrinkStatus`. Those run under `FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED` and `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_ALFA_ENABLED` or `forceProductUnpacking`, exactly as the v1 algorithm does.
 
@@ -2617,13 +2614,13 @@ List the 80 ALFA production contracts with blank `tipoContrato` and null `modelo
 - Task 13
 - Task 19
 
-**Brief Description**: Enable ALFA through its constant after a clean shadow report, BKO validation on stage and consultation with Meu Acme B2C. Include the LLD's deploy-day steps in the PR.
+**Brief Description**: Enable ALFA through its constant. Include the [brand rollout checks](#brand-rollout-checks) in the PR.
 
 **Testable Acceptance criteria**:
 - Covers UTAC-2 through the 1 test tagged T20.
 - UTAC-2.
 
-**Verification**: e2e for the enabled brand, then the deploy-day steps in the LLD.
+**Verification**: Run the [brand rollout checks](#brand-rollout-checks) for ALFA.
 
 **Files (logical order)**:
 - `core/src/modules/sales-agreements/shared/contract-merge-rollout.ts`
@@ -2643,7 +2640,7 @@ List the 80 ALFA production contracts with blank `tipoContrato` and null `modelo
 - Covers UTAC-2 through the 1 test tagged T21.
 - UTAC-2 for BETA.
 
-**Verification**: e2e plus the deploy-day steps.
+**Verification**: Run the [brand rollout checks](#brand-rollout-checks) for BETA.
 
 **Files (logical order)**:
 - `core/src/modules/sales-agreements/shared/contract-merge-rollout.ts`
@@ -2663,7 +2660,7 @@ List the 80 ALFA production contracts with blank `tipoContrato` and null `modelo
 - Covers UTAC-2 through the 1 test tagged T22.
 - UTAC-2 for GAMA.
 
-**Verification**: e2e plus the deploy-day steps, after the hub lists the Remessa.
+**Verification**: Run the [brand rollout checks](#brand-rollout-checks) for GAMA after the hub lists the Remessa.
 
 **Files (logical order)**:
 - `core/src/modules/sales-agreements/shared/contract-merge-rollout.ts`
@@ -2875,6 +2872,12 @@ It waits for Task 22 for the reason stated in Task 23.
 
 </details>
 
+## Brand rollout checks
+
+For each brand in order (ALFA, BETA, GAMA), require a clean shadow report, BKO validation on stage and consultation with Meu Acme B2C before enabling its constant.
+
+Run the brand's end-to-end test. Once the cache expires, issue GET requests without `contractMerge2`. Confirm that 2027 uses v2 and 2026 still uses v1 before proceeding.
+
 ## Technical Decisions
 
 <details>
@@ -2902,7 +2905,7 @@ It waits for Task 22 for the reason stated in Task 23.
 <details>
 <summary><strong>DECISION:</strong> Scripts run locally against the deployed HTTP API</summary>
 
-- **DECISION:** __Chose__ local scripts using the environment base URL and an API key from an environment variable (never the BKO key, per the LLD's D-25), with reports in a gitignored path.
+- **DECISION:** __Chose__ local scripts using the environment base URL and an API key from an environment variable (never the BKO key), with reports in a gitignored path.
   - __Because__ no new infra is needed and the cache key and middleware are exercised.
   - __Discarded__ a GitHub Actions job (CI secrets and a workflow for a few manual runs) and in-process use-case calls (skip the controller and cache).
 
@@ -2944,7 +2947,7 @@ It waits for Task 22 for the reason stated in Task 23.
 <summary><strong>DECISION:</strong> Plan-level naming choices</summary>
 
 - **DECISION:** __Chose__ `merge-contracts/` under `sales-agreements/shared/`, sibling `v2.ts` files, `contract-merge-rollout.ts` for the enablement constant, and `scripts/sales-agreement-contract-merge/`.
-  - __Because__ the sources fix no names and these follow repo naming and the LLD's `scripts/` location.
+  - __Because__ these names follow repository conventions and keep the local tools under `scripts/`.
   - __Discarded__ nothing; names change freely until execution starts.
 
 </details>
@@ -3067,7 +3070,7 @@ It waits for Task 22 for the reason stated in Task 23.
 <summary><strong>DECISION:</strong> Keep isProductUnpackingEnabled on the merged readers for v1</summary>
 
 - **DECISION:** __Chose__ keeping `isProductUnpackingEnabled(forceProductUnpacking)` on the merged readers for the v1 routes.
-  - It leaves together with the v1 unpacking when ADR 29's retirement of it lands.
+  - Remove it when retiring v1 unpacking.
 
   - __Because__ the v1 unpacking still runs in QA, Stage and orders, and has no removal date.
 

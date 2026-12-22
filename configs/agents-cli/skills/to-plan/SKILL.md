@@ -7,6 +7,8 @@ description: "Turn already-held context into plan_[slug].md by dispatching plan-
 
 For `example <section>`, return the requested section from the [finished plan example](references/plan_2027-contract-merge.md). Stop before the authoring workflow without writing any files.
 
+For a dependency diagram example, use the [contract merge diagrams](references/contract-merge-dependency-diagrams.md).
+
 Use existing context to produce `plan_<slug>.md`, review it, and offer `plan-to-issue-tracker`.
 
 During the context interview, ask only about questions left open in the written plan. Never interview the user to gather new context.
@@ -26,6 +28,8 @@ Use [plan format](../../formats/plan/FORMAT.md) for the document template and wr
 ## Process
 
 ### 1. Ground from what already exists
+
+Ask the writer and editors to follow [the source rules](../../formats/document-sources.md). Include the context needed to execute the plan even when the reader has no spec, notes or briefs.
 
 Always give `plan-writer` both sources.
 
@@ -169,6 +173,8 @@ Send plan defects such as unclosed fences or missing required sections to `plan-
 If the command, template or a dependency prevents the check from running, report it as unavailable. Neither a plan defect nor an unavailable check counts as a pass.
 
 Then dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan)` in the background. Supply only the plan path and the spec path if one exists.
+
+Always ask the reviewer to verify [source access and self-containment](../../formats/document-sources.md) from the plan alone before comparing it with the spec. Check copied anchors and task prerequisites.
 
 Read `qualitative_pass` from `<scratchpad>/sdd_<session_id>.json`. The reviewer runs the qualitative checklist only when it is true. Always run the mandatory reviewer checks and withhold approval unless they pass.
 

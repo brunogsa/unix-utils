@@ -19,7 +19,7 @@ Run `~/unix-utils/configs/agents-cli/scripts/check-spec-and-plan.py` with one of
 
 ## Self-review gates
 
-Before asking a human to review a plan, make sure it passes every applicable gate below.
+Before asking a human to review a spec or plan, make sure it passes every applicable gate below.
 
 Scripts or renderers decide **deterministic** checks. For **judged** checks, use a reviewer who has not seen the conversation.
 
@@ -35,9 +35,7 @@ The caller chooses three review settings *before* writing the plan and saves the
 
 Read the answers from that file when running checks. Never ask again here.
 
-A caller may leave all toggles unset and run deterministic checks plus the two always-on judged checks.
-
-Treat all three as off in that case, and pass the runner no spec.
+If the caller leaves all toggles unset, skip the three optional checks. Run every mandatory check on each supplied document and all applicable checks on the pair.
 
 Use the exact field names `traces_to_ac`, `right_sized`, and `qualitative_pass` so the writer and reader agree on the keys.
 
@@ -55,6 +53,7 @@ Run the formal checks in this order.
 | Check | Run by | Catches | Toggle? |
 |---|---|---|---|
 | Every diagram renders | [`check-mermaid-renders.py`](scripts/check-mermaid-renders.py) | a diagram `mmdc` cannot parse | Always on |
+| Each document stands alone | [`check-document-links.py`](scripts/check-document-links.py), then a fresh reviewer | local links, unpinned files, inaccessible sources or missing context under the [source rules](../../formats/document-sources.md) | Always on |
 | Every template section is written | [`check-sections.py`](scripts/check-sections.py) | a dropped heading, misplaced Glossary or missing leading Mermaid diagram in the design sections or Context Diagram (unless N/A applies) | Always on |
 | Every criterion entry is well formed | [`check-tac-shape.py`](scripts/check-tac-shape.py) | missing title or collapsed blocks (Scenario, Automated tests for plans, Proofs), malformed proof item or scores, repeated criterion number or more than 64 criteria | Always on |
 | Proofs are readable and sufficient | `spec-reviewer` or `plan-reviewer` | missing score legend, unclear artifact or observation, planned score below required, or actual score in a spec or plan | Always on |
@@ -72,8 +71,6 @@ Run the formal checks in this order.
 | Right-sized plan | `plan-reviewer` | unnecessary work or a design more complex than the request requires | Toggle |
 
 Always require the Automated tests tree and every mandatory check. These include "How would this break?" and checking whether each test actually proves its criterion under "Every criterion has a test".
-
-Without toggles, run both judged checks on the plan alone. Skip the qualitative pass and both optional checks.
 
 Omit disabled checks and passes. Report which ones you skipped and whether the request or mode disabled them.
 

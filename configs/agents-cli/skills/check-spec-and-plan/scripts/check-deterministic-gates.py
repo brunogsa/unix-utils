@@ -110,6 +110,8 @@ def list_gates(docs):
         *prose_gates("spec", spec),
         doc_gate(GATE, "plan", "check-sections.py", plan, [script("check-sections.py"), plan, docs.plan_template]),
         doc_gate(GATE, "spec", "check-sections.py", spec, [script("check-sections.py"), spec, docs.spec_template]),
+        doc_gate(GATE, "plan", "check-document-links.py", plan, [script("check-document-links.py"), plan]),
+        doc_gate(GATE, "spec", "check-document-links.py", spec, [script("check-document-links.py"), spec]),
         doc_gate(GATE, "plan", "check-test-distribution.py", plan, [script("check-test-distribution.py"), plan]),
         doc_gate(GATE, "plan", "check-pr-dag.py", plan, [str(PLAN_READER), "validate-prs", plan]),
         doc_gate(GATE, "plan", "check-tasks-dag.py", plan, [str(PLAN_READER), "validate-tasks", plan]),

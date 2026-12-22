@@ -2,6 +2,8 @@
 
 The [plan template](assets/plan-template.md) defines the headings. The plan records decisions from the [solution brief](../brief.md#solution-brief).
 
+Follow [sources in specs and plans](../document-sources.md). Carry the necessary context into the plan, including appendix sections that copied criteria link to. Preserve their anchors.
+
 - Use [writing rules and limits](references/plan-writing.md) for the plan body, diagrams and overall structure.
 
 - Use the [task and PR breakdown format](references/plan-tasks-and-appendix.md) for criterion tests, tasks and PRs.

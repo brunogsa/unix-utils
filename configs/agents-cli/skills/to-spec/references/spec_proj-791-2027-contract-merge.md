@@ -10,13 +10,10 @@ lines-budget: 1024
 
 # Spec: one merged SALES agreement per 2027 B2C school (ALFA, BETA, GAMA)
 
-Design doc (LLD, PT-BR): `docs/designs/sales-agreements_2027-contract-merge_lld.md`, on [PR #2671](https://github.com/acme-org/acme-integrator/pull/2671).
-
 ## Contents
 
 - [Executive Summary](#executive-summary)
 - [Glossary](#glossary)
-- [Evidence and working notes (not exhaustive)](#evidence-and-working-notes-not-exhaustive)
 - [Background and Context](#background-and-context)
 - [Goals and Success Metrics / KPIs](#goals-and-success-metrics--kpis)
 - [Context Diagram](#context-diagram)
@@ -26,7 +23,7 @@ Design doc (LLD, PT-BR): `docs/designs/sales-agreements_2027-contract-merge_lld.
 - [Open Questions](#open-questions)
 - [Coverage Checklists](#coverage-checklists)
 - [Functional Decisions](#functional-decisions)
-- [Working Files](#working-files)
+- [Evidence and privacy](#evidence-and-privacy)
 
 ## Executive Summary
 
@@ -61,15 +58,6 @@ Prod check after deploy: no
 
 - **Venda, Remessa and Bonificado** are the SALES, SHIPMENT and BONUS contracts of one B2C school and year. The Remessa lists what ships, and Bonificado lists courtesy items.
 
-## Evidence and working notes (not exhaustive)
-
-Untracked research lives in `proj-791-evidence/` and `proj-791-scratchpad/`. Search both folders (`grep -rn`) for other evidence.
-
-- `proj-791-evidence/README.md`: the spike's answer and an index of the evidence folders, with how each was collected.
-- `proj-791-evidence/merge-simulation/`: BETA production 2027 Remessa vs Venda and Bonificado comparison, and the offline replay of each merge alternative.
-- `proj-791-scratchpad/lld-facts.md`: code facts behind the LLD (entry points, feature flags, cache, logs, tests), with file:line references.
-- `proj-791-evidence/raw-bodies-contact-data/` holds unredacted school contact data; keep it out of any upload or commit.
-
 ---
 ## Background and Context
 
@@ -103,7 +91,7 @@ Any SKU rejection rejects its agreement because grades depend on SKUs. The listi
 
 Later specs or other teams own:
 
-- The v2 SKU routes and their offers, which follow ADR 29 in `docs/adrs/`.
+- The v2 SKU routes and their offers, which have separate rules for kit handling and SKU errors.
 
 - OpenAPI SKU schema changes for `quantity` and `returnable`, BKO API key, and retiring `contractMerge2`.
 
@@ -1265,22 +1253,14 @@ None
 <details>
 <summary><strong>DECISION:</strong> The v2 SKU routes move to a follow-up spec</summary>
 
-- **DECISION:** __Chose__ v1 GETs, sync consumers and order flows __because__ BKO Early Shipment reads v1 first. The v2 offer rules (ADR 29 in `docs/adrs/`) add error levels and kit handling.
+- **DECISION:** __Chose__ v1 GETs, sync consumers and order flows __because__ BKO Early Shipment reads v1 first. The v2 offer rules add error levels and kit handling.
 
   - __Discarded__ shipping both route families in one spec: doubling criteria would not advance the 2026-10-07 stage date.
 
 </details>
 
-## Working Files
+## Evidence and privacy
 
-Untracked repo-root evidence and working notes.
+The investigation compared BETA's 2027 Remessa against Venda and Bonificado and replayed the merge alternatives offline. See [Functional Decisions](#functional-decisions) for the trade-offs and observed rejection counts.
 
-- `design-by-human.md`: human-approved business rules.
-
-- `proj-791-scratchpad/notes.md`: working notes under Findings, Decisions, Rejected, Open questions and Artifacts.
-
-- `proj-791-scratchpad/session-scratchpad/brainstorm-why-brief.md`: problem-space brief with every finding's code evidence and every decision's discarded alternatives.
-
-- `proj-791-evidence/README.md`: index of the read-only evidence, one folder per investigation under `proj-791-evidence/`.
-
-- Committed design doc: `docs/designs/sales-agreements_2027-contract-merge_lld.md`.
+Keep raw school contact data out of uploads and commits.

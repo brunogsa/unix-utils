@@ -4,6 +4,10 @@ Read before human review. A spec is optional.
 
 ## Who checks what
 
+Run [the offline link check](../scripts/check-document-links.py) on each document through the gate runner. It checks destination syntax only.
+
+Before comparing documents, have the fresh reviewer read each in isolation and apply [the source rules](../../../formats/document-sources.md). Verify internal anchors, published lines and public URLs. Reject dependencies on a checkout, scratchpad or companion file even in plain prose.
+
 **Deterministic checks** run in scripts or renderers.
 
 - These include `scripts/check-mermaid-renders.py`, the density checks, `check-hard-wrap.py`, `scripts/check-sections.py`, `scripts/check-test-distribution.py`.

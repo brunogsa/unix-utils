@@ -16,7 +16,7 @@ Keep each appendix task entry to at most 256 words across all its fields. A comp
 
 ## Spec line
 
-The body opens with `Spec: <link or reference to the paired spec file>`. On a plan-only run with no spec, write `Spec: N/A - plan-only run` instead.
+On the `Spec:` line, name the paired spec by title. Include its necessary context in this plan. For a plan without a spec, write `Spec: N/A - plan-only run`.
 
 An exported plan includes `Issues: <tracker> \`<container URL>\`` after `Spec:`. The line names the tracker (`linear`, `jira` or `github`) and wraps the container link in backticks.
 
@@ -48,7 +48,7 @@ State the facts first, then explain the solution they support.
 
 - **AS-IS** opens with a Mermaid map of the affected systems as they exist today, within a 256-word section. It states facts only, never a design choice.
   - List what already exists, the constraints, and the contracts the change must honor.
-  - Give each fact its `file:line` or doc URL as evidence.
+  - Support each fact with a [verified source or appendix entry](../../document-sources.md).
 
 - **TO-BE** contains **Architecture**, **Interfaces & Boundaries**, then **General Flow**. Architecture shows the chosen pieces and their relationships. Interfaces & Boundaries describes their contracts and ownership.
 
