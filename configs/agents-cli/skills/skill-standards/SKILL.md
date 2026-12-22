@@ -245,10 +245,10 @@ AI!: The flowchart-authoring guide should a link below
 
 AI!: I think the below server for action skills only, right?
 
-- [Instruction] Give a skill an `--auto` mode unless it never asks the human anything and never makes a judgment call.
+- [Instruction] Give an action skill an `--auto` mode if it asks a human a question or makes a judgment call.
   - [Why] `--auto` lets a skill caller or an unattended run proceed without stalling on a human.
 
-- [Instruction] In every skill, `--auto` accepts setup defaults, reports an error for setup questions without defaults and lets an AI judge decide the rest.
+- [Instruction] In action skills, `--auto` accepts setup defaults, reports an error for setup questions without defaults and lets an AI judge decide the rest.
   - [Why] One meaning lets a caller pass `--auto` to any skill without learning a per-skill variant.
 
 ## Missed triggers and skipped steps
