@@ -19,7 +19,7 @@ AI!: Not sure this should instruction below is necessary. I think that either in
 AI!: The why below seems slop. I think the point is more about having a proper organization for this repo, and a more consistent shape for them, making it easier for me keep up with the harness evolution
 
 - [Instruction] Use the [skill taxonomy](references/skill-taxonomy.md) to create or split skills, assign ownership, place formats or choose reference examples.
-  - [Why] Independent callers need one owner for shared decisions.
+  - [Why] Consistent names, roles and file locations make it easier to follow the harness as it changes.
 
 [Budget overrides](references/budget-overrides.md) cover overages and exceptions. [Flowchart authoring](references/flowchart-authoring.md) covers workflow diagrams. [Agent dispatch](../dispatch-and-verify-agents/SKILL.md) covers delegation.
 
