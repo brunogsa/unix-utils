@@ -8,6 +8,7 @@ FIRST_TITLE_OPTION = "@claude_first_title_used"
 PREV_NAME_OPTION = "@claude_prev_window_name"
 PREV_AUTO_RENAME_OPTION = "@claude_prev_auto_rename"
 OWNER_OPTION = "@claude_title_owner"
+SESSION_OPTION = "@agent_title_session"
 
 
 class TmuxFailed(Exception):

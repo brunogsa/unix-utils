@@ -42,10 +42,13 @@ def is_subagent_event(stdin_text):
     return not (agent_id is None or agent_id is False or agent_id == "")
 
 
-def title_script_agrees(flag):
+def title_script_agrees(flag, *, session_start=None):
     """Whether tmux-window-title.py exits 0 for an ownership
     `flag` such as --claim-owner."""
-    completed = subprocess.run([sys.executable, str(TITLE_SCRIPT), flag], stdin=subprocess.DEVNULL, check=False)
+    command = [sys.executable, str(TITLE_SCRIPT), flag]
+    if session_start is not None:
+        command.append("--hook-session")
+    completed = subprocess.run(command, input=session_start or "", text=True, check=False)
     return completed.returncode == 0
 
 

@@ -91,11 +91,11 @@ def reset_base(current):
     return first_segment if first_segment.startswith(DOT) else compact_focus_base(current)
 
 
-def reset(pane):
+def reset(pane, *, session_id):
     """Drop the counter, the root and the first-title flag, so
     the next session titles the window afresh; only the owner
     may."""
-    if not ownership.claim(pane):
+    if not ownership.claim(pane, session_id=session_id):
         return
     for name in (ROOT_OPTION, FIRST_TITLE_OPTION, PREV_NAME_OPTION, PREV_AUTO_RENAME_OPTION):
         pane.unset_option(name)

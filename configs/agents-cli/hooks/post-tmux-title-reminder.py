@@ -84,13 +84,14 @@ def title_directive(is_codex):
 def main(arguments):
     if not tmux_title_directive.is_interactive_tmux_session(os.environ):
         return 0
-    if tmux_title_directive.is_subagent_event(sys.stdin.read()):
+    event = sys.stdin.read()
+    if tmux_title_directive.is_subagent_event(event):
         return 0
 
     # The claim races the title script's own --reset-counter
     # claim on the same atomic tmux option, so whichever runs
     # first owns the window.
-    if not tmux_title_directive.title_script_agrees(CLAIM_FLAG):
+    if not tmux_title_directive.title_script_agrees(CLAIM_FLAG, session_start=event):
         return 0
     is_codex = bool(arguments) and arguments[0] == CODEX_FLAG
     print(tmux_title_directive.session_start_output(title_directive(is_codex)))

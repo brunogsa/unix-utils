@@ -26,10 +26,16 @@ def _use_byte_preserving_streams():
         stream.reconfigure(encoding="utf-8", errors="surrogateescape")
 
 
+def read_hook_input():
+    if sys.stdin.isatty():
+        return ""
+    return sys.stdin.read()
+
+
 def main(arguments):
     _use_byte_preserving_streams()
     invocation = cli.Invocation(
-        env=os.environ, read_stdin=sys.stdin.read, out=sys.stdout, err=sys.stderr, run_tmux=run_tmux,
+        env=os.environ, read_stdin=read_hook_input, out=sys.stdout, err=sys.stderr, run_tmux=run_tmux,
     )
     return cli.main(arguments, invocation)
 

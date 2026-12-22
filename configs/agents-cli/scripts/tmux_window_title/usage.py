@@ -58,11 +58,13 @@ Compaction counter:
   the root (folded and capped like any root) at the next main
   compaction.
 
-  The counter is managed by SessionStart hooks: a bump on
-  `compact`, --reset-counter on every other source.
+  Claude Code bumps on SessionStart `compact`. Codex bumps
+  on PostCompact. Both reset on startup, clear, resume or
+  fork.
 
-  --reset-counter takes the same path for every SessionStart
-  source, /clear included, and reads nothing from stdin.
+  --reset-counter records the session id from piped
+  SessionStart JSON, /clear included. It also works without
+  input and never waits for a terminal.
 
   It drops the root and the first-title flag, so the next
   session titles itself afresh.
@@ -186,15 +188,17 @@ Ownership:
   --reset-counter and both bumps exit 0 with no output and
   no tmux write.
 
-  A window nobody owns refuses the same way.
+  At session start, --reset-counter and --claim-owner (the
+  SessionStart reminder hook) claim a free window. Claude
+  refuses a window nobody owns until the next start.
 
-  Only a SessionStart claim creates an owner, so a Claude
-  started before ownership existed gets no title until its
-  next start.
-
-  The claim happens only at session start: --reset-counter
-  and --claim-owner (the SessionStart reminder hook) claim a
-  free window. Every other mode only checks.
+  Both clients add --hook-session to --claim-owner and send
+  the session id on stdin as JSON. The claim records it in
+  @agent_title_session on the pane. Codex PostCompact adds
+  --hook-session to both bump modes and can recover a missing
+  owner only if that session and the last title still match.
+  SessionEnd clears the session marker. All title changes
+  share a per-window lock.
 
   A mid-session takeover would read the previous owner's
   live "[M+S]" counter as its own, because a pane that never

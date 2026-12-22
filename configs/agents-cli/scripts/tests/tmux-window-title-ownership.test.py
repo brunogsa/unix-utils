@@ -7,9 +7,12 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import fcntl
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import pytest
 
@@ -41,6 +44,43 @@ def owner_window_with_a_second_pane():
 def release(window, reason, pane=FIRST_PANE, entrypoint="cli"):
     stdin = json.dumps({"reason": reason})
     return window.title("--release-owner", stdin=stdin, env=window.env(pane, entrypoint))
+
+
+def test_session_end_during_a_codex_bump_leaves_the_window_unowned(monkeypatch):
+    session = "81f91d77-718a-4c06-98cd-ccbd0821aa95"
+    event = json.dumps({"session_id": session})
+    window = Window()
+    window.title("--claim-owner", "--hook-session", stdin=event)
+    window.title("billing")
+    session_read = Event()
+    release_attempted = Event()
+    run_tmux = window.tmux.run
+    flock = fcntl.flock
+
+    def pause_after_session_read(arguments):
+        result = run_tmux(arguments)
+        if result[1].strip() == session and not session_read.is_set():
+            session_read.set()
+            assert release_attempted.wait(timeout=5)
+        return result
+
+    def observe_competing_lock(descriptor, operation):
+        if session_read.is_set():
+            release_attempted.set()
+        return flock(descriptor, operation)
+
+    monkeypatch.setattr(window.tmux, "run", pause_after_session_read)
+    monkeypatch.setattr(fcntl, "flock", observe_competing_lock)
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        bump = worker.submit(window.title, "--bump-counter", "--hook-session", stdin=event)
+        assert session_read.wait(timeout=5)
+        try:
+            window.title("--release-owner", stdin=json.dumps({"session_id": session, "reason": "other"}))
+        finally:
+            release_attempted.set()
+        assert bump.result().code == 0
+
+    assert (window.name(), window.owner()) == ("billing[1]", "")
 
 
 class TestClaim:

@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 
-import fcntl
 import json
 import os
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 TITLE_SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "tmux-window-title.py"
@@ -22,10 +20,10 @@ def compaction_flag(payload):
     return "--bump-counter"
 
 
-def tmux_window_key(*, pane, tmux):
+def is_live_tmux_pane(*, pane, tmux):
     tmux_fields = tmux.rsplit(",", maxsplit=2)
     if len(tmux_fields) != 3 or not re.fullmatch(r"%[0-9]+", pane):
-        return None
+        return False
     socket, server_pid, _ = tmux_fields
     result = subprocess.run(
         ["tmux", "-S", socket, "display-message", "-p", "-t", pane,
@@ -34,24 +32,14 @@ def tmux_window_key(*, pane, tmux):
         text=True,
     )
     live_window = re.fullmatch(r"(%[0-9]+) ([0-9]+) @([0-9]+)", result.stdout.strip())
-    if not live_window or live_window.group(1, 2) != (pane, server_pid):
-        return None
-    return f"{server_pid}-{live_window[3]}"
+    return bool(live_window and live_window.group(1, 2) == (pane, server_pid))
 
 
-def bump_title(*, window_key, flag):
-    lock_dir = Path(tempfile.gettempdir()) / f"agent-cli-tmux-title-{os.getuid()}"
-    lock_dir.mkdir(mode=0o700, exist_ok=True)
-    lock_path = lock_dir / f"{window_key}.lock"
-    descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(descriptor, "rb") as lock:
-        # Each bump reads and rewrites the title, so concurrent
-        # hooks share a lock.
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        subprocess.run(
-            [sys.executable, str(TITLE_SCRIPT), flag], stdout=subprocess.DEVNULL,
-            pass_fds=(lock.fileno(),), check=True,
-        )
+def bump_title(*, flag, session_id):
+    subprocess.run(
+        [sys.executable, str(TITLE_SCRIPT), flag, "--hook-session"], stdout=subprocess.DEVNULL,
+        input=json.dumps({"session_id": session_id}), text=True, check=True,
+    )
 
 
 def main():
@@ -64,9 +52,8 @@ def main():
         flag = compaction_flag(payload)
         if not flag:
             return
-        window_key = tmux_window_key(pane=pane, tmux=tmux)
-        if window_key:
-            bump_title(window_key=window_key, flag=flag)
+        if is_live_tmux_pane(pane=pane, tmux=tmux):
+            bump_title(flag=flag, session_id=payload.get("session_id"))
     except (AttributeError, ValueError, OSError, subprocess.CalledProcessError) as error:
         print(f"render-codex-tmux-compaction-count: {error}", file=sys.stderr)
 
