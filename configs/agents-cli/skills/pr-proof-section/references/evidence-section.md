@@ -147,7 +147,7 @@ The [risk tier](../../rate-change-risk/SKILL.md) caps code files at zero for Low
 
 - Stop at the tier's file cap for code files. A Low PR lists no code file.
 
-- On a Low PR show the empty marker and any Human attention entry when available.
+- On a Low PR show the empty marker only if there are no tests to recommend. Include any Human attention entry.
 
 ### Line cap
 

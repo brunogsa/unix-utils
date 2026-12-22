@@ -4,7 +4,9 @@ import argparse
 import re
 import runpy
 import sys
+from fnmatch import fnmatchcase
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 RISK = {"Low": ("Baixo", 0), "Medium": ("Médio", 2), "High": ("Alto", 4)}
@@ -12,7 +14,7 @@ COMMIT = re.compile(r"Commit: (\x60[0-9a-f]{40}\x60|desconhecido)")
 LEVEL = re.compile(r"\bNível [1-7]\b")
 TITLE = re.compile(r"^- (\x60+).+\1(?=\s|$)")
 FILE = re.compile(r"^##### \[[^]]+\]\(https://[^)]+\)$")
-RECOMMENDATION = re.compile(r"^- \[[^]]+\]\(https://[^)]+\) \S.*$")
+RECOMMENDATION = re.compile(r"^- \[[^]]+\]\((https://[^)]+)\) \S.*$")
 CATEGORY_PREFIX = r"^\*\*Categoria de entrega\*\* .+? · "
 PROOF_SCALE = (
     r"(?:Nível (?P<achieved>[1-7]) \(\S(?:.*\S)?\)|Nível não aferido) / "
@@ -230,6 +232,20 @@ def check_risk(lines, label):
     return scaled
 
 
+def is_test_recommendation(url):
+    filename = Path(urlsplit(url).path).name
+    return fnmatchcase(filename, "*.spec.*") or fnmatchcase(filename, "*.test.*")
+
+
+def check_recommendations(guide, tier, cap):
+    files = [RECOMMENDATION.fullmatch(line) for line in guide if line.startswith("- [")]
+    if any(match is None for match in files):
+        raise ValueError("a file recommendation needs a link followed by a paragraph")
+    code_files = [match for match in files if not is_test_recommendation(match.group(1))]
+    if len(code_files) > cap:
+        raise ValueError(f"review guide exceeds the {tier} cap of {cap} files")
+
+
 def check_evidence(text, tier):
     lines = evidence_lines(text)
     automated, manual, gaps, risk, recommendations = evidence_sections(lines)
@@ -246,11 +262,7 @@ def check_evidence(text, tier):
         raise ValueError("use the evidence scale instead of a binary proof label")
     check_coverage_gaps(gaps, scaled=scaled)
     guide, end = collapsed_block(recommendations, 0, "Arquivos recomendados")
-    files = [line for line in guide if line.startswith("- [")]
-    if len(files) > cap:
-        raise ValueError(f"review guide exceeds the {tier} cap of {cap} files")
-    if any(not RECOMMENDATION.fullmatch(line) for line in files):
-        raise ValueError("a file recommendation needs a link followed by a paragraph")
+    check_recommendations(guide, tier, cap)
     if end != len(recommendations):
         raise ValueError("unexpected content after the review guide")
 
