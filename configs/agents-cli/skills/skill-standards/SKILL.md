@@ -123,7 +123,7 @@ AI!: I guess the main point about the one below, and it should be CRITICAL, is t
 - [Instruction] Check a proposed name alongside the existing names nearest in meaning.
   - [Why] Two names can each read clearly alone and still send a caller to the wrong skill.
 
-- [Instruction] State the skill's purpose and when to use it. Never list the topics it covers.
+- [Instruction] Describe when to use the skill, what it does and what the caller gets. Skip topic lists.
   - [Why] A client that reads only the first 250 characters can miss the trigger after a list.
 
 - [Instruction] Give specific phrases and situations that should trigger the skill, even unexpected ones. When in doubt, favor triggering it.
