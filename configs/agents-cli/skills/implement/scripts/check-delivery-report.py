@@ -136,10 +136,11 @@ def extract_changelog_claims(report_text):
 
 
 def has_proof(claim):
+    _, _, proof = claim.partition(" - proof:")
     return bool(
         EVIDENCE_LINK.search(claim)
         or UNPROVEN_MARKER.search(claim)
-        or PATH_LINE_CITATION.search(claim)
+        or PATH_LINE_CITATION.search(proof)
     )
 
 
