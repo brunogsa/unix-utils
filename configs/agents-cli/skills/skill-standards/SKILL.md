@@ -21,7 +21,7 @@ AI!: The why below seems slop. I think the point is more about having a proper o
 - [Instruction] Use the [skill taxonomy](references/skill-taxonomy.md) to create or split skills, assign ownership, place formats or choose reference examples.
   - [Why] Consistent names, roles and file locations make it easier to follow the harness as it changes.
 
-[Budget overrides](references/budget-overrides.md) cover overages and exceptions. [Flowchart authoring](references/flowchart-authoring.md) covers workflow diagrams. [Agent dispatch](../dispatch-and-verify-agents/SKILL.md) covers delegation.
+[Budget overrides](references/budget-overrides.md) cover overages and exceptions. [Agent dispatch](../dispatch-and-verify-agents/SKILL.md) covers delegation.
 
 AI!: The line below and the evaluate-skill descriptions should mention "eval" at a point, to make sure people understand this is about evals.
 
@@ -36,7 +36,7 @@ For frontmatter, see [cost and time caps](../../formats/frontmatter-caps.md) for
 
 AI!: Remove the bullet below. I no longer use skill-creator a loooong time.
 
-- [Instruction] Group links at the start of each `*-standards` skill, before its first section. Say when to follow each one. Keep literal examples of link syntax with their rules.
+- [Instruction] Group general links before the first section of `*-standards`. Link specific guidance at its step. Say when to follow each one. Keep literal examples of link syntax with their rules.
   - [Why] Readers can find the right guidance before starting work without opening every linked file.
 
 ## Skill files and size limits
@@ -235,7 +235,7 @@ A workflow is an action skill that coordinates dependent steps. A single operati
 
 AI!: The flowchart-authoring guide should a link below
 
-- [Instruction] Read the flowchart authoring guide before writing or regenerating a skill's diagram.
+- [Instruction] Read the [flowchart authoring guide](references/flowchart-authoring.md) before writing or regenerating a skill's diagram.
   - [Why] Its node IDs, section order and render checks keep both views of the workflow consistent.
 
 ## Flags and automatic mode
