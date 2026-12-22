@@ -1,24 +1,27 @@
-# Repository examples and evidence
+# What deserves space in repository instructions?
 
-Use these examples to spot mistakes repository instructions could prevent. Before adding a rule, check that the mistake could happen in this repository.
+A useful entry changes what the reader does. Try removing it and asking which command, path or constraint a reader could now get wrong.
 
-- **CLI or library.** Record the focused test or regeneration command when an edit changes checked-in output. Ruff documents when changes to CLI options or lint rules require regeneration. [Ruff instructions](https://github.com/astral-sh/ruff/blob/main/AGENTS.md)
+## Examples
 
-- **Web app or monorepo.** Keep package rules and commands local. Vercel's AI SDK explains how to build workspaces so bug reproductions import local packages. [AI SDK instructions](https://github.com/vercel/ai/blob/main/AGENTS.md)
+- **Generated files.** [Ruff](https://github.com/astral-sh/ruff/blob/main/AGENTS.md) tells contributors to run `cargo dev generate-all` after changes to CLI arguments or lint rules. The command is easy to find. Knowing which edits require it is harder.
 
-- **Infrastructure or dotfiles.** Identify the desired platform, target environment, or source file when choosing the wrong one changes the result.
-  - Name the safe local check and distinguish it from operations that alter infrastructure or the workstation.
+- **Monorepos.** [Vercel's AI SDK](https://github.com/vercel/ai/blob/main/AGENTS.md) specifies the workspace root for `pnpm type-check`. The directory tells readers which packages the check covers.
 
-  - In unix-utils, edit tracked config sources and let the installer deploy symlinks.
+- **Infrastructure and dotfiles.** Name the platform, source file and safe local check. In unix-utils, edit tracked configurations. Running the installer changes workstation symlinks.
 
-The [AGENTS.md project](https://agents.md/) describes the shared format and gives examples of commands, conventions and nested files. Check each supported client’s documentation to learn how it finds instructions.
+## Guidance from OpenAI and Anthropic
 
-## Evidence and limits
+[OpenAI's engineering team](https://openai.com/index/harness-engineering/) used a short `AGENTS.md` to point into a larger documentation tree. That approach helps when readers need to choose among several guides.
 
-- Gloaguen et al. found no general gain in task success and an average inference cost increase above 20% in their evaluation. They found repository overviews unhelpful in their tested settings. [Paper](https://arxiv.org/abs/2602.11988)
+[Anthropic](https://code.claude.com/docs/en/memory) recommends keeping everyday commands and conventions in view, grouping related rules under headings and checking for conflicts. Its target of fewer than 200 lines per `CLAUDE.md` is guidance.
 
-- Lulla et al. found lower median runtime and fewer output tokens with comparable task completion behavior in a different sample. [Paper](https://arxiv.org/abs/2601.20404)
+The [AGENTS.md project](https://agents.md/) shows common layouts. Each client decides which files to load.
 
-Use these results to guide tests on real repository tasks. Keep instructions that change an important decision or prevent a verified mistake.
+## What the studies measured
 
-These studies cannot establish a universal length limit or guarantee better performance.
+[Gloaguen et al.](https://arxiv.org/abs/2602.11988) found no consistent improvement in task success. Average inference costs rose by more than 20%. General repository overviews did not help in their evaluation.
+
+[Lulla et al.](https://arxiv.org/abs/2601.20404) studied 124 pull requests across 10 repositories. They observed lower median runtime and fewer output tokens with similar task completion behavior.
+
+Neither study establishes a universal length limit. Test a proposed entry on a real task. Can the reader now choose the right command or find the right guide without loading unrelated material?

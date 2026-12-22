@@ -6,6 +6,8 @@ instructions-budget: 16
 
 # Instructions for coding agents
 
+The root file gives readers the rules and commands they need for everyday work and points them to details for specific tasks.
+
 [agents-md-review](../agents-md-review/SKILL.md) uses these rules to review instruction files.
 
 AI!: bro, wtf. Initially it feels this below can be removed.
@@ -53,8 +55,8 @@ AI!: I think saying "agent cannot discover" can limit it wrongly. Even when agen
 - [Instruction] Index the few directories, workflows and guides that help readers choose where to start, even when a search could find them.
   - [Why] Search can find several plausible paths without telling readers which one the team uses.
 
-- [Instruction] Link to the source the team maintains and say when to open it.
-  - [Why] Readers can follow one current version when the procedure changes.
+- [Instruction] Use the repository's link style to point to the source the team maintains. Say when to open it.
+  - [Why] Links let readers choose when to load details. Claude Code loads imported text with the file that imports it.
 
 - [Instruction] Put procedures for specific tasks in a skill or linked guide.
   - [Why] Most tasks need no details about releases, migrations or other occasional work.
@@ -71,6 +73,9 @@ AI!: I think saying "agent cannot discover" can limit it wrongly. Even when agen
   - [Why] The check catches violations even when an agent misses the rule.
 
 ## How to verify the guidance
+
+- [Instruction] Compare rules that load together and resolve conflicts across scopes.
+  - [Why] A package rule can contradict the root file even when each reads clearly on its own.
 
 - [Instruction] Identify the mistake each instruction prevents or the decision it changes.
   - [Why] A concrete reason helps readers apply the rule to unfamiliar cases.
