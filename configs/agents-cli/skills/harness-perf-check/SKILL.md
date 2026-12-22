@@ -74,6 +74,7 @@ These exclusions affect only measured and declared standards totals. Skill entri
 - `doc-sections-standards`
 - `slack-standards`
 - `script-standards`
+- `hook-standards`
 
 A CLAUDE.md or *-standards skill with zero [Instruction] markers fails the check.
 

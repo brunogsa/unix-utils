@@ -1,11 +1,13 @@
 ---
 name: script-standards
-description: Use when writing, reviewing, converting, renaming or testing a standalone script or hook. Read these rules before changing command-line behavior. This skill writes no files.
+description: Use when writing, reviewing, converting, renaming or testing standalone scripts, or choosing a hook script's name or language. This skill writes no files.
 user-invocable: false
 instructions-budget: 12
 ---
 
 # Script standards
+
+For client events and responses, use [hook-standards](../hook-standards/SKILL.md). The help, exit code and pipeline rules below apply to standalone commands.
 
 See [skill-standards](../skill-standards/SKILL.md) for ownership and placement of scripts in the agent tools. For a skill’s scripts, put tests in `scripts/tests/`.
 
