@@ -146,11 +146,11 @@ AI!: About the one below, ensure that if a skill need to mention an internal of 
 
 AI!: This is kind of slop. Unslop it, brofy, and explain better about the agents-cli/scripts and agents-cli/formats for shared globals. Remove duplication if any.
 
-- [Instruction] Put code that independent callers use in a named shared package.
-  - [Why] Changing one caller's private files should leave the others working.
+- [Instruction] Put reusable code in a named package and shared commands in `agents-cli/scripts/`.
+  - [Why] Callers need stable imports and commands when another skill moves its files.
 
-- [Instruction] Keep public CLI commands shared across the agent tools in `agents-cli/scripts/`.
-  - [Why] Independent callers need a stable command path outside any one skill.
+- [Instruction] Put formats with independent readers or writers in `agents-cli/formats/`.
+  - [Why] Writers and readers can agree on the same fields without opening each other's files.
 
 - [Instruction] Check the user-maintained skills directory for private dependencies after editing.
   - [Why] The checker identifies the caller, line and owner, including for new skills.
