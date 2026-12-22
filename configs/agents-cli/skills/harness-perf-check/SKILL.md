@@ -39,6 +39,7 @@ Claude treats `/harness-perf-check this repo`, `... here` and `... current` as `
 | Bundled file `## ` headings | At least 1 above 512 words | Headings help readers find a section without reading the whole file. `assets/flowchart.md` is exempt. |
 | Density violations across all .md | 0 | Density rule (256 chars / 32 words per line) - see [check-doc-format](../check-doc-format/SKILL.md) |
 | CLAUDE.md [Instruction] count | 100 | [Reserved share for always-loaded principles - deliberately tight vs. IFScale 500 ceiling](references/research-instruction-load-budgets.md#instruction-count-budgets) |
+| Combined instruction load | 200 | Sum the four measured components below. Fail above 200. |
 | *-standards [Instruction] total (sum across `*-standards/SKILL.md`) | 200 | [Reserved share for lazy-loaded standards skills - deliberately tight vs. IFScale 500 ceiling](references/research-instruction-load-budgets.md#instruction-count-budgets) |
 | *-standards declared `instructions-budget` total | 200 | Report OVER if the total exceeds 200 or a counted skill omits its budget. |
 | CRITICAL ratio per file ([Instruction] lines marked CRITICAL ÷ [Instruction] count) | 16% | [Emphasis-salience reasoning - not measured](references/research-instruction-load-budgets.md#critical-emphasis-ratio) |
@@ -58,7 +59,14 @@ The density check covers those files, CLAUDE.md, every `SKILL.md` and `~/.claude
 
 Use the [counting conventions](../instruct-why-pairs/SKILL.md) for the instruction count and CRITICAL ratio.
 
-The checker excludes these skills from both shared 200-instruction totals and enforces each skill's own budget.
+The combined limit counts four components once each.
+
+- Count actual global instructions through CLAUDE.md, which links to AGENTS.md in this harness.
+- Add actual instructions in shared standards, including logging and code comments. Declared budgets are a separate check.
+- Add one per canonical agent Markdown file. Skip symlink aliases and generated client copies.
+- Add one per authored skill unless its frontmatter sets `disable-model-invocation: true`. False and omitted values count regardless of `user-invocable`.
+
+A model-visible standard costs one skill entry even if its rules are exempt. The following exclusions apply only to measured and declared standards subtotals. Each skill still has its own limit.
 
 - `skill-standards`
 - `agent-standards`
@@ -119,7 +127,7 @@ instructions-budget: 90
 ---
 ```
 
-The per-skill limit applies alongside the cross-skill cap of 200. Exempt skills use only the per-skill limit.
+The per-skill limit applies alongside the cross-skill cap of 200. Exempt standards keep their per-skill limit.
 
 Individual budgets let the user allocate more of the 200 instructions to frequently used skills such as test-standards.
 
