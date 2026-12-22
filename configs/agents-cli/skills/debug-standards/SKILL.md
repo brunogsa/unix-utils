@@ -31,7 +31,6 @@ it("rejects a trailing space added to the correct password", () => {
 
 ## Trace the cause
 
-
 - [Instruction] Trace the incorrect result backward through the data flow until you find where it first diverges from the expected result.
   - [Why] The code that reports the failure may be several calls away from the defect.
 
@@ -42,7 +41,6 @@ it("rejects a trailing space added to the correct password", () => {
   - [Why] The baseline distinguishes existing failures from regressions you introduced.
 
   - [Example] In a clean checkout of the baseline commit, run the same failing command with the same inputs.
-
 
 - [Instruction] Put unrelated fixes on the tasklist. Report baseline failures as Scouts and ship your change separately. Fix failures your change introduced.
   - [Why] Mixing unrelated fixes obscures which change corrected the failure.
@@ -80,7 +78,6 @@ printf 'TOKEN %s\n' "${token_state:-absent}"
 
 - [Instruction] **CRITICAL: Stop and escalate after three failed fixes. State their shared premise in one sentence and question the layer boundaries, data model and code.**
   - [Why] Repeated failures suggest the fixes share a faulty assumption.
-
 
 - [Instruction] After three failed fixes, search the web for the exact symptom. Remove secrets and private details from the query.
   - [Why] A known issue in the same version may explain why local fixes failed.
