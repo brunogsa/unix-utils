@@ -47,6 +47,8 @@ If the existing checks fail, follow `debug-standards` to stash the suspect files
 
 7. **REFACTOR** in a separate commit. Load `commit-standards` for the message and commit boundaries, and `code-standards` for the cleanup.
 
+For delegated tests, keep the verifier's RED commit and raw failure log with the GREEN commit. For tests you run yourself, record both commits, both test titles and why the RED run failed.
+
 When assigning RED-GREEN work to subagents, follow the three steps in [`references/three-step-dispatch.md`](references/three-step-dispatch.md).
 
 ---

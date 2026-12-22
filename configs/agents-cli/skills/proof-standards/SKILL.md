@@ -11,7 +11,7 @@ Use the [catalog](references/catalog.md) to choose checks or report gaps. Record
 
 ## What counts as evidence
 
-Evidence is a record another person can inspect. A proof connects that record to a claim by showing the starting conditions, action, expected result and observed result.
+Evidence is a record another person can inspect. A commit identifies the revision. It cannot show what happened when the code ran. A proof connects that record to a claim by showing the starting conditions, action, expected result and observed result.
 
 Start with what a user can see or retrieve. If the user cannot observe the outcome, use records an on-call engineer can trace to the same operation.
 
@@ -98,9 +98,6 @@ AI!: It seems this file is overcomplicated. Unslop, brofy. Remove obvious and du
   - [Why] A branch under test could change live data.
 
 AI!: A proof is not an ensurance a process/discipline (like TDD) was executed. That process belong to other skills. A commit is not a proof.
-
-- [Instruction] Record [TDD](../test-driven-development/SKILL.md) RED and GREEN commits and the verifier's raw RED log. Outside the chain, record both commits, both test titles and the RED failure reason.
-  - [Why] The record shows the test failed for the intended reason before the implementation passed it.
 
 ## Evidence data and quality
 
