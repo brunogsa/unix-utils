@@ -99,6 +99,7 @@ The secrets reached the workflow but never reached the build script.
   - [Why] These phrases excuse skipping a step and guessing at the cause.
 
 - [Example]
+
 | Phrase | Reality |
 |---|---|
 | "Quick fix for now, investigate later" | The first fix sets the pattern. Do it right the first time. |
