@@ -177,7 +177,7 @@ AI!: Below you should mention the agents/formats folder, and probably specify wh
 
 AI!: I think below we arent talking only about prose. Any reference-like file should behave like that, right?
 
-- [Instruction] CRITICAL: Keep prose in a separate file only when you can name a common case that skips it. State when to read it at the link.
+- [Instruction] CRITICAL: Separate material the model reads only if a common case skips it. State when to read it at the link.
   - [Why] A reference that everyone opens adds a file read without saving context.
 
 AI!: The why below is also incomplete. Without inlining an "always-on" piece, it maskarades the budgets, allowing AI to game them.
