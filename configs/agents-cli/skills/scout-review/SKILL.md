@@ -81,28 +81,9 @@ Before writing a finding, read the code the Scout names at the exact revision un
 
 The main agent merges this file. Use `date +%Y-%m-%d_%H:%M` for `<ts>`.
 
-```markdown
-## Findings
+Start with `## Findings`. For each in-goal Scout that still reproduces, write one finding using the [finding format](../../formats/finding/FORMAT.md). For code findings, include the `**Anchor**` line before the four body parts so the merged verdict retains the reviewed location.
 
-### 1. 🟡 [Recommended][scout] `path:start_line-line`
-
-**🟡 [Recommended]**
-
-<one-sentence summary>
-
-**Suggestion**
-
-<fix>
-
-**Trade-off of not doing it**
-
-- [-] <cost>
-- [+] <benefit>
-
-**Scout task**: #<id>
-```
-
-- For each in-goal Scout that still reproduces, write one finding in the four-part [finding format](../../formats/finding/FORMAT.md). Put the lens tag `[scout]` after the severity tag.
+- Put `[scout]` immediately after the severity tag in the heading, as in `[Recommended][scout]`.
 
 - Use the [review writer’s rubric](../write-review-report/SKILL.md) to choose `Important`, `Recommended` or `Nit` by finding type. Never choose by perceived severity.
   - A shared scale gives `/address-verdicts` the same severity threshold across all reviews in the merged file.
