@@ -74,6 +74,8 @@ Explain the method after the planned score. The required score is the minimum fo
 
 For prose, start with `Review check`, name the check and include the task tag. Put the review questions and `**Answer**` slot after the scores.
 
-For production, start with `After deploy:`, name the owner and timing, and plan for 7/7.
+Reserve `After deploy:` for production checks. Name the owner and timing and plan for 7/7.
+
+For a staging check that can run only after merge, keep the ordinary proof leaf and its planned score. Record pending status, owner and timing in the [delivery report](delivery-report.md#open-items).
 
 The Actual Evidence Score belongs in the review record. Missing or stale evidence stays unassessed.

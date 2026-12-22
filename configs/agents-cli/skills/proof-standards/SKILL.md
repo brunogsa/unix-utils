@@ -1,6 +1,6 @@
 ---
 name: proof-standards
-description: "USE PROACTIVELY when choosing, collecting, or reporting proof that a delivery works: spec and plan proof lists, verification runs, delivery reports, PR Evidences, NOT PROVEN or PENDING AFTER DEPLOY lines."
+description: "Use when choosing, collecting or reviewing evidence for a claim. Defines the seven proof levels, category minimums and how to tell whether a result still applies."
 user-invocable: false
 instructions-budget: 7
 ---
@@ -11,7 +11,9 @@ Use the [catalog](references/catalog.md) to choose a check or see what to captur
 
 ## What counts as evidence
 
-Evidence is a record another person can inspect. A commit identifies the revision. It cannot show what happened when the code ran. A proof connects that record to a claim by showing the starting conditions, action, expected result and observed result.
+Evidence is a record someone else can inspect. Proof connects that record to a claim. Show the starting conditions, action, expected result and observed result.
+
+A commit identifies the revision. It cannot show what happened when the code ran.
 
 Start with what a user can see or retrieve. If the user cannot observe the outcome, use records an on-call engineer can trace to the same operation.
 
@@ -32,12 +34,20 @@ The score measures how directly the evidence checks the claim.
 | 3/7 | We can walk through exactly how the behavior occurs. |
 | 4/7 | A test calls the implementation directly and checks the result. |
 | 5/7 | We use the product as a caller would, with external dependencies simulated or controlled. |
-| 6/7 | We exercise the behavior against real external systems outside production. |
+| 6/7 | A real external system responds to the check, for example in staging or through a read-only production query. |
 | 7/7 | We verify the behavior in production after deployment. |
 
-At 5/7, prefer captured data through the CLI, API or UI. LocalStack, local DynamoDB and PostgreSQL in Docker qualify.
+At 5/7, prefer captured data through the CLI, API or UI. LocalStack, local DynamoDB and PostgreSQL in Docker can support this score.
 
-At 6/7, require a real response from a sandbox, staging, user acceptance, preproduction or read-only production service. Count staging deployments before merge only where permitted. Only infrastructure can earn 6/7 with `terraform plan` against the real account.
+- [Instruction] Cap checks at 5/7 when all external systems are mocked or emulated, including captured replays.
+  - [Why] Simulated responses cannot confirm live behavior.
+
+- [Instruction] When running locally with production environment variables, block or mock production writes and mock or emulate all remaining dependencies.
+  - [Why] A branch under test could change live data.
+
+At 6/7, the response can come from a sandbox, staging, user acceptance, preproduction or a read-only production service. Count pre-merge staging deployments only where permitted.
+
+For infrastructure only, `terraform plan` against the real account can support 6/7.
 
 ## Required scores by category
 
@@ -60,51 +70,37 @@ Use these minimums before merge. The plan checker reads each category and score 
 | CI tooling | 4 |
 | Chore script | 4 |
 
-## Before merge
-
 AI!: It seems this file is overcomplicated. Unslop, brofy. Remove obvious and duplicated statements. Be careful with instructions that are optional, but arent worded like that.
-
-- [Instruction] Cap checks at 5/7 when all external systems are mocked or emulated, including captured replays.
-  - [Why] Simulated responses cannot confirm live behavior.
-
-- [Instruction] When running locally with production environment variables, block or mock production writes and mock or emulate all remaining dependencies.
-  - [Why] A branch under test could change live data.
 
 AI!: A proof is not an ensurance a process/discipline (like TDD) was executed. That process belong to other skills. A commit is not a proof.
 
-## Evidence data and quality
+## Evidence quality
 
 - [Instruction] Include complete redacted commands, payloads and outputs in evidence, verification and reproduction records even when they exceed prose limits.
   - [Why] Readers cannot reproduce a check from a truncated command or result.
 
-- [Instruction] Keep raw evidence in the untracked `proofs/` folder for the worktree's lifetime.
-  - [Why] Reviewers need to check evidence independently while the checkout exists.
-
 - [Instruction] Before saving evidence or sharing it, mask secrets, tokens, personal data, authorization headers and cookie headers.
   - [Why] Anyone who can read the saved record could reuse exposed credentials.
 
-  - [Example] Cleanup leaves proof intact. When a delivery report is due, re-check that its evidence links resolve. A dead link counts as `NOT PROVEN`.
+- [Instruction] Treat missing or broken evidence links as `NOT PROVEN` until you can inspect the record.
+  - [Why] A link alone cannot establish the result.
 
-- [Instruction] Name each entry `proofs/<slug>/<commit7>-<what>-<session8>.<ext>`. Use `<commit7>-dirty` when tracked files had uncommitted changes.
-  - [Why] The filename identifies the tested commit or shows that the check included uncommitted changes.
+- [Instruction] Rerun checks if tracked files were dirty, the tested commit is absent from HEAD or later commits changed more than tests and documentation. Until then, mark the result `NOT PROVEN`.
+  - [Why] An earlier run may describe different behavior.
 
-  - [Example] In `a1b2c3d-dirty-api-call-1a2b3c4d.json`, `-dirty` matches `git describe --dirty`. Untracked files do not count.
+Untracked files do not make a run dirty. The only qualifying test and documentation paths are `**/tests/**`, `*.test.*`, `test-*.sh`, root-level `*.md`, `docs/**` and `README*`. Every changed path must qualify.
 
-  - [Example] Evidence stays `NOT PROVEN` until you rerun the check if tracked changes were uncommitted, HEAD lacks the recorded commit or later changes go beyond tests and docs.
+Skills, agents, references, `AGENTS.md` and `CLAUDE.md` count as code because they affect execution.
 
-  - [Example] A commit is test- or doc-only when every path matches a test glob (`**/tests/**`, `*.test.*`, `test-*.sh`) or a doc glob (repo-root `*.md`, `docs/**`, `README*`).
-
-  - [Example] Skill, agent, reference, `AGENTS.md` and `CLAUDE.md` files count as code, since the harness loads them.
-
-- [Instruction] For each check, gate, script or manual probe, show that it fails when you introduce the problem it should catch. Until then, mark the item `NOT PROVEN`.
+- [Instruction] When claiming that a check, gate, script or manual probe detects a problem, demonstrate a failure with that problem present. Otherwise mark detection `NOT PROVEN`.
   - [Why] A check that always passes cannot detect a regression.
 
-- [Instruction] Before claiming a fix or comparing results, reproduce the original behavior twice for intermittent symptoms and once otherwise. Identify missing evidence in a `NOT PROVEN` line.
+- [Instruction] Before claiming a fix or comparing results, reproduce the original behavior twice for intermittent symptoms and once otherwise. Mark missing evidence `NOT PROVEN`.
   - [Why] Without the original symptom, you have no way to compare behavior before and after the fix.
 
   - [Example] The claim stays `NOT PROVEN` if you omit the state before or after the change or use a different path than agreed.
 
-- [Instruction] Check each proof against all six questions below.
+- [Instruction] Check the user path, action, result and side effects. Apply the remaining questions when the proof involves a dry run, measurements or local processes.
   - [Why] A missing check can hide a failure, an unexpected write or interference with another session.
 
 | Check | What a reviewer verifies |

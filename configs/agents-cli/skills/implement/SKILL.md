@@ -519,7 +519,7 @@ Then try the next-best proof. Record the shortfall as a nonblocking Important `N
 
   - In a parallel wave, stamp the worker checkout before cleanup and save the copy in the delivery checkout.
 
-  - Keep the directory untracked.
+  - Keep the directory untracked for the lifetime of the worktree.
 
 - Before writing any bytes, mask tokens, authorization and cookie headers, secrets and PII in the stream or in memory.
 
