@@ -33,7 +33,7 @@ AI!: The line below and the evaluate-skill descriptions should mention "eval" at
 
 For frontmatter, see [cost and time caps](../../formats/frontmatter-caps.md) for exact fields and [Claude Code](https://code.claude.com/docs/en/skills) or [Codex](https://developers.openai.com/codex/skills/) for invocation settings.
 
-## Before editing
+## Links in standards
 
 AI!: Remove the bullet below. I no longer use skill-creator a loooong time.
 
@@ -43,7 +43,7 @@ AI!: Remove the bullet below. I no longer use skill-creator a loooong time.
 - [Instruction] Group links at the start of each `*-standards` skill, before its first section. Say when to follow each one. Keep literal examples of link syntax with their rules.
   - [Why] Readers can find the right guidance before starting work without opening every linked file.
 
-## Skill structure
+## Skill files and size limits
 
 Each skill has a `SKILL.md` with YAML frontmatter and a Markdown body. Sessions load metadata, invocations load the body and specific cases load files in `references/`.
 
@@ -57,7 +57,7 @@ AI!: Not sure if the bullet below should be 2 instructions
 - [Instruction] Keep executable helpers in `scripts/` and output templates in `assets/`. Identify the step or tool that uses each one.
   - [Why] A tool can consume a template without loading its contents into the model's context.
 
-## Frontmatter
+## Frontmatter fields
 
 AI!: instructions-budget dont even make sense out of *standards files. I think we should have a "linter" that blocks / instruct-why-pairs out of *standards files, and only in its SKILL.md file (never in its references etc), and one that requires them to contain those.
 
@@ -108,7 +108,7 @@ The planned budget of 200 counts global AGENTS.md instructions, selected standar
 
 Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for manual invocation. Explicit `$skill` calls still work.
 
-## Naming and discovery
+## Names and triggers
 
 - [Instruction] Name a callable skill for what the caller wants it to return or do.
   - [Why] Callers choose a skill by name before reading how it works.
@@ -129,7 +129,7 @@ AI!: I guess the main point about the one below, and it should be CRITICAL, is t
 - [Instruction] Say what the skill writes by default in its description.
   - [Why] The caller decides whether to invoke the skill before loading its body.
 
-## Public interfaces and ownership
+## Public entry points and shared tools
 
 - [Instruction] Tell callers what each operation accepts, returns and writes.
   - [Why] Callers can prepare inputs and use the result without reading the skill's private files.
@@ -154,7 +154,7 @@ AI!: This is kind of slop. Unslop it, brofy, and explain better about the agents
 
   - [Example] `python3 ~/unix-utils/configs/agents-cli/scripts/check-skill-boundaries.py <skills-directory>`
 
-## Instructions and examples
+## Rules and output templates
 
 - [Instruction] Explain why each directive matters.
   - [Why] Readers need the reason to handle cases the examples omit.
@@ -167,7 +167,7 @@ AI!: Below you should mention the agents/formats folder, and probably specify wh
 - [Instruction] Provide an exact template when a skill requires a specific output format.
   - [Why] A caller can copy a template without guessing where each field belongs.
 
-## Supporting files
+## Links to supporting files
 
 - [Instruction] Make every supporting resource reachable from `SKILL.md`. Add a relative Markdown link where readers need it, including in another linked document. Explain when to follow it.
   - [Why] Readers can miss a rule or tool when the only way to find it is to browse the folder.
@@ -197,15 +197,6 @@ AI!: The why below is also incomplete. Without inlining an "always-on" piece, it
 
   - [Example] `cloud-deploy/SKILL.md` selects one of `references/aws.md`, `references/gcp.md` or `references/azure.md`.
 
-```
-cloud-deploy/
-├── SKILL.md (workflow + selection)
-└── references/
-    ├── aws.md
-    ├── gcp.md
-    └── azure.md
-```
-
 ### Splitting and naming
 
 - [Instruction] Merge two bundled files if no run reads one without the other. Trim the result or justify a budget override.
@@ -227,7 +218,7 @@ cloud-deploy/
 - [Instruction] Break bundled files past ~512 words into `## ` sections, except `assets/flowchart.md`.
   - [Why] Without headings, readers must scan the whole file to locate one topic.
 
-## Workflow skills
+## Workflow diagrams
 
 AI!: Just be sure, do we still have "workflow" skills, or are they "action skills" now?
 
@@ -241,7 +232,7 @@ AI!: The flowchart-authoring guide should a link below
 - [Instruction] Read the flowchart authoring guide before writing or regenerating a skill's diagram.
   - [Why] Its node IDs, section order and render checks keep both views of the workflow consistent.
 
-## Shared behavior
+## Flags and automatic mode
 
 - [Instruction] Use the same name for each flag, marker or step with the same behavior across skills.
   - [Why] Different names for one behavior force callers and searches to account for every variant.
@@ -254,7 +245,7 @@ AI!: I think the below server for action skills only, right?
 - [Instruction] In every skill, `--auto` accepts setup defaults, reports an error for setup questions without defaults and lets an AI judge decide the rest.
   - [Why] One meaning lets a caller pass `--auto` to any skill without learning a per-skill variant.
 
-## Improving an unreliable skill
+## Missed triggers and skipped steps
 
 - [Instruction] Use `evaluate-skill` to reproduce a missed trigger or ignored instruction before rewriting the skill.
   - [Why] A faulty test can make a good description look ineffective. An early return in the trigger runner once did this.
