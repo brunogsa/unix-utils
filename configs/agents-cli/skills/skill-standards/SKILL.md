@@ -8,22 +8,34 @@ instructions-budget: 64
 
 # Skill standards
 
+AI!: It seems the headings here should be revisited.
+
+AI!: Not sure this the bullet below is needed. This repo AGENTS.md should provide enough info about the symlinks of it and so. The personal-environment skill should load when needed and provide the adittional details/knowledge
+
 - [Instruction] Load [personal-environment](../personal-environment/SKILL.md) before editing skill files.
   - [Why] Installed directories can be symlinks. Git tracks the versioned source.
 
+AI!: Not sure this should instruction below is necessary. I think that either instruct-why-pairs should be a format, not a skill, and the instruction is kept. Or, the skill is kept and it loads by itself when needed and it appears here just as a link/reference, not as a instruction. Also, there is a why important below that is, the instruct-why-pairs serve for controlling in a more deterministic way the instruction budget, for an advance context management
+
 - [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing a `*-standards` skill, but not an ordinary skill.
   - [Why] Those skills carry `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` markers ordinary prose lacks.
+
+AI!: The why below seems slop. I think the point is more about having a proper organization for this repo, and a more consistent shape for them, making it easier for me keep up with the harness evolution
 
 - [Instruction] Use the [skill taxonomy](references/skill-taxonomy.md) to create or split skills, assign ownership, place formats or choose reference examples.
   - [Why] Independent callers need one owner for shared decisions.
 
 [Budget overrides](references/budget-overrides.md) cover overages and exceptions. [Flowchart authoring](references/flowchart-authoring.md) covers workflow diagrams. [Agent dispatch](../dispatch-and-verify-agents/SKILL.md) covers delegation.
 
+AI!: The line below and the evaluate-skill descriptions should mention "eval" at a point, to make sure people understand this is about evals.
+
 [Evaluate-skill](../evaluate-skill/SKILL.md) handles trigger tests, grading, comparisons and description optimization.
 
 For frontmatter, see [cost and time caps](../../formats/frontmatter-caps.md) for exact fields and [Claude Code](https://code.claude.com/docs/en/skills) or [Codex](https://developers.openai.com/codex/skills/) for invocation settings.
 
 ## Before editing
+
+AI!: Remove the bullet below. I no longer use skill-creator a loooong time.
 
 - [Instruction] Use this skill directly when writing or editing SKILL.md. Never load `skill-creator` first.
   - [Why] The upstream guidance can conflict with this repo's rules for budgets and shared formats.
@@ -35,35 +47,47 @@ For frontmatter, see [cost and time caps](../../formats/frontmatter-caps.md) for
 
 Each skill has a `SKILL.md` with YAML frontmatter and a Markdown body. Sessions load metadata, invocations load the body and specific cases load files in `references/`.
 
+AI!: I guess we should make the bullet below CRITICAL. I have been seeing lots of references that are not really lazy loadable, and was gamed by AI to keep the lines limit
+
 - [Instruction] Aim for fewer than 500 lines in SKILL.md. Trim repetition first. Only move material that meets the [optional reading rules](#optional-reading).
   - [Why] A shorter file saves no context if every caller still needs the same text elsewhere.
+
+AI!: Not sure if the bullet below should be 2 instructions
 
 - [Instruction] Keep executable helpers in `scripts/` and output templates in `assets/`. Identify the step or tool that uses each one.
   - [Why] A tool can consume a template without loading its contents into the model's context.
 
 ## Frontmatter
 
+AI!: instructions-budget dont even make sense out of *standards files. I think we should have a "linter" that blocks / instruct-why-pairs out of *standards files, and only in its SKILL.md file (never in its references etc), and one that requires them to contain those.
+
+AI!: We should have linters that verify ALL Skills frontmatter are valid, considering those below, including its char limits, accept values etc
+
+
 | Field | Meaning in SKILL.md |
 |---|---|
 | `name` | Required identifier, up to 64 characters |
 | `description` | Required trigger and purpose, up to 250 characters |
-| `compatibility` | Optional environment requirements |
 | `user-invocable` | Human command access, defaults to `true` |
 | `disable-model-invocation` | Blocks automatic invocation when `true`, defaults to `false` |
 | `instructions-budget` | Maximum marked instructions, required for `*-standards`, optional elsewhere |
 | `words-budget` | Word limit, default 2048, maximum 4096 |
 | `cap-*` | Optional dollar and minute limits with sample counts for time |
 
-- [Instruction] Keep a skill's frontmatter, including its name and description, under ~100 words.
-  - [Why] Frontmatter uses context even in sessions that never invoke the skill.
+
+AI!: Just to ensure I dont forget, skill's descriptions should tell what you find there, what you get, when to use etc
+
+AI!: The bullet below should include the cap-* frontmatters
 
 - [Instruction] Only the user may set or raise `instructions-budget` or `words-budget`.
-  - [Why] Authors could otherwise make an overage disappear by changing the limit.
+  - [Why] LLM could otherwise make an overage disappear by changing the limit.
 
 - [Instruction] Set a cost or time cap only when you can measure it reliably.
   - [Why] Frequent false alarms make real overruns easy to miss.
 
 ### Who can invoke the skill
+
+AI!: The perf-budget should be handled by harness-perf-check skill, not here. Here, we should at most explain that a disable-model-invocation=true does not always load in context, so remember to set it if only the user is intended to invoke it
 
 The planned budget of 200 counts global AGENTS.md instructions, selected standards instructions, agents and skills the model can invoke in Claude Code. Omitted flags use the defaults above.
 
@@ -91,6 +115,8 @@ Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for
 
   - [Example] `read-plan-tasks` returns the tasks in a plan. `measure-code-changes` measures a diff.
 
+AI!: I guess the main point about the one below, and it should be CRITICAL, is that the "trigger" for skills should ideally not overlapp, so LLM does not get confused when to invoque each one.
+
 - [Instruction] Check a proposed name alongside the existing names nearest in meaning.
   - [Why] Two names can each read clearly alone and still send a caller to the wrong skill.
 
@@ -103,17 +129,19 @@ Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for
 - [Instruction] Say what the skill writes by default in its description.
   - [Why] The caller decides whether to invoke the skill before loading its body.
 
-  - [Example] The name `watch-pr` suggests observation. Its description tells callers that it pushes base updates and CI fixes by default.
-
 ## Public interfaces and ownership
 
 - [Instruction] Tell callers what each operation accepts, returns and writes.
   - [Why] Callers can prepare inputs and use the result without reading the skill's private files.
 
+AI!: About the one below, ensure that if a skill need to mention an internal of another skill, that is a sign it needs to be a new skill. Ensure that is clear somewhere here. The second point is that, thus, we never call another skill references/internals directly, nor an entrypoint of a skill anchor.
+
 - [Instruction] CRITICAL: Call another skill only through its public entry point.
   - [Why] The skill can then reorganize its files and steps without breaking callers.
 
   - [Example] A writer links to [doc-sections-standards](../doc-sections-standards/SKILL.md). That skill chooses which supporting files to load.
+
+AI!: This is kind of slop. Unslop it, brofy, and explain better about the agents-cli/scripts and agents-cli/formats for shared globals. Remove duplication if any.
 
 - [Instruction] Put code that independent callers use in a named shared package.
   - [Why] Changing one caller's private files should leave the others working.
@@ -126,11 +154,6 @@ Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for
 
   - [Example] `python3 ~/unix-utils/configs/agents-cli/scripts/check-skill-boundaries.py <skills-directory>`
 
-- [Instruction] Inspect unresolved runtime paths and instructions manually.
-  - [Why] Static checks can miss paths built at runtime.
-
-The checker's `--show-data` option includes history and fixtures.
-
 ## Instructions and examples
 
 - [Instruction] Explain why each directive matters.
@@ -139,20 +162,10 @@ The checker's `--show-data` option includes history and fixtures.
 - [Instruction] Cite shared session rules instead of repeating them.
   - [Why] When a rule changes, readers may find two versions and be unable to tell which applies.
 
+AI!: Below you should mention the agents/formats folder, and probably specify which folder (assets?) the templates generally lives at. Also, the template should have the structure. A separated prose should explain how to use that template.
+
 - [Instruction] Provide an exact template when a skill requires a specific output format.
   - [Why] A caller can copy a template without guessing where each field belongs.
-
-```markdown
-## Report structure
-ALWAYS use this exact template:
-# [Title]
-## Executive summary
-## Key findings
-## Recommendations
-```
-
-- [Instruction] Show paired inputs and outputs for behavior patterns such as commit message style.
-  - [Why] A pair shows readers at a glance how the input becomes the output.
 
 ## Supporting files
 
@@ -166,8 +179,12 @@ ALWAYS use this exact template:
 
 ### Optional reading
 
+AI!: I think below we arent talking only about prose. Any reference-like file should behave like that, right?
+
 - [Instruction] CRITICAL: Keep prose in a separate file only when you can name a common case that skips it. State when to read it at the link.
   - [Why] A reference that everyone opens adds a file read without saving context.
+
+AI!: The why below is also incomplete. Without inlining an "always-on" piece, it maskarades the budgets, allowing AI to game them.
 
 - [Instruction] Inline required reading in SKILL.md or the step that always needs it. Trim it to fit or propose a budget override.
   - [Why] Readers can miss a required step when the instructions look optional.
@@ -210,15 +227,16 @@ cloud-deploy/
 - [Instruction] Break bundled files past ~512 words into `## ` sections, except `assets/flowchart.md`.
   - [Why] Without headings, readers must scan the whole file to locate one topic.
 
-- [Instruction] Give any `references/` file over ~300 lines its own table of contents.
-  - [Why] Readers can locate a section without loading the entire file.
-
 ## Workflow skills
+
+AI!: Just be sure, do we still have "workflow" skills, or are they "action skills" now?
 
 A workflow skill coordinates dependent steps.
 
 - [Instruction] Give every workflow skill, and only workflow skills, an `assets/flowchart.md`.
   - [Why] Readers can trace decisions without loading the diagram on every invocation.
+
+AI!: The flowchart-authoring guide should a link below
 
 - [Instruction] Read the flowchart authoring guide before writing or regenerating a skill's diagram.
   - [Why] Its node IDs, section order and render checks keep both views of the workflow consistent.
@@ -227,6 +245,8 @@ A workflow skill coordinates dependent steps.
 
 - [Instruction] Use the same name for each flag, marker or step with the same behavior across skills.
   - [Why] Different names for one behavior force callers and searches to account for every variant.
+
+AI!: I think the below server for action skills only, right?
 
 - [Instruction] Give a skill an `--auto` mode unless it never asks the human anything and never makes a judgment call.
   - [Why] `--auto` lets a skill caller or an unattended run proceed without stalling on a human.
