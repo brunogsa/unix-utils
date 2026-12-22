@@ -2,6 +2,7 @@
 built from them."""
 
 import os
+import re
 from dataclasses import dataclass
 
 from perf_check.budgets import (
@@ -30,6 +31,7 @@ from perf_check.text_measures import (
 )
 
 TOOL_SCOPED_LABEL = "SKILL.md bullets naming one tool"
+MODEL_INVOCATION_DISABLED = re.compile(rb"^disable-model-invocation:\s+true(?:\s+#.*)?\s*$")
 TOOL_SCOPED_TEXT = (
     "Each bullet opens a clause with In/Under/On/For Codex or Claude Code. Move its"
     " steps to references/codex.md or references/claude-code.md, keeping a pointer"
@@ -49,6 +51,7 @@ class Skill:
     missing_why: list
     why_over: list
     tool_scoped_bullets: list
+    is_model_invocable: bool
 
     @property
     def issues(self):
@@ -80,6 +83,7 @@ def measure_skill(path):
         missing_why=missing_why_sites(path, lines),
         why_over=over_cap_why_lines(path, lines),
         tool_scoped_bullets=unreferenced_tool_scoped_bullet_sites(path, lines),
+        is_model_invocable=not any(MODEL_INVOCATION_DISABLED.match(line) for line in frontmatter),
     )
 
 

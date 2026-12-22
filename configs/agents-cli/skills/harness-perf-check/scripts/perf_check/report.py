@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 
-from perf_check.budgets import WHY_BYTES_BUDGET, status_of
+from perf_check.budgets import COMBINED_INSTRUCTIONS_BUDGET, WHY_BYTES_BUDGET, status_of
 from perf_check.bundled_audit import bundled_row, bundled_section, measure_bundled
 from perf_check.claude_md import claude_md_rows, claude_md_sections, measure_claude_md
 from perf_check.external_checks import agent_contract, density_section, skill_boundaries_failed
@@ -31,6 +31,7 @@ from perf_check.standards_audit import (
     excluded_rows,
     missing_budget_section,
     ratio_section,
+    shared_instruction_count,
     standards_failed,
     standards_rows,
     unmigrated_section,
@@ -112,6 +113,9 @@ def _status_table(targets, claude, skills, bundled, marker_findings):
     )
     standards = [skill for skill in skills if skill.is_standards]
     total_rows, is_standards_over = standards_rows(standards)
+    combined_rows, is_combined_over = _combined_instruction_rows(
+        claude=claude, standards=standards, skills=skills, agent_count=len(agent_files(targets.agents_dir))
+    )
     marker_rows = [
         f"| CRITICAL [Instruction] missing [Why] | {len(missing_why)} | 0"
         f" | {status_of(len(missing_why), 0)} |",
@@ -124,13 +128,28 @@ def _status_table(targets, claude, skills, bundled, marker_findings):
         bundle_row,
         contract_row,
         *total_rows,
+        *combined_rows,
         *marker_rows,
         *excluded_rows(standards),
     ]
     is_over = any(
-        (is_claude_over, is_skills_over, is_bundled_over, is_contract_over, is_standards_over)
+        (is_claude_over, is_skills_over, is_bundled_over, is_contract_over,
+         is_standards_over, is_combined_over)
     ) or bool(missing_why or why_over)
     return rows, is_over, contract_section
+
+
+def _combined_instruction_rows(*, claude, standards, skills, agent_count):
+    skill_count = sum(1 for skill in skills if skill.is_model_invocable and skill.name != "synced")
+    global_count = claude.instructions if claude else 0
+    total = global_count + shared_instruction_count(standards) + agent_count + skill_count
+    budget = COMBINED_INSTRUCTIONS_BUDGET
+    rows = [
+        f"| Canonical agent count | {agent_count} | - | - |",
+        f"| Model-invocable skill count | {skill_count} | - | - |",
+        f"| Combined instruction load | {total} | {budget} | {status_of(total, budget)} |",
+    ]
+    return rows, total > budget
 
 
 def _missing_why_section(missing_why):

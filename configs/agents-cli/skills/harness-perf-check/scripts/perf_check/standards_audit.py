@@ -31,10 +31,14 @@ def _ratio(skill):
     return ratio_percent(skill.criticals, skill.instructions)
 
 
+def shared_instruction_count(standards):
+    return sum(skill.instructions for skill in standards if _is_shared(skill))
+
+
 def standards_rows(standards):
     """The two shared-total rows and whether either is over."""
     shared = [skill for skill in standards if _is_shared(skill)]
-    measured = sum(skill.instructions for skill in shared)
+    measured = shared_instruction_count(standards)
     declared = sum(int(skill.instructions_budget or 0) for skill in shared)
     is_undeclared = any(skill.instructions_budget is None for skill in shared)
     declared_status = "OVER" if is_undeclared else status_of(declared, STANDARDS_INSTRUCTIONS_BUDGET)
