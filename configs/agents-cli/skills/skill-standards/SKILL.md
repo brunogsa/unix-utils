@@ -42,7 +42,7 @@ Each skill has a `SKILL.md` with YAML frontmatter and a Markdown body. Sessions 
 
 AI!: I guess we should make the bullet below CRITICAL. I have been seeing lots of references that are not really lazy loadable, and was gamed by AI to keep the lines limit
 
-- [Instruction] Aim for fewer than 500 lines in SKILL.md. Trim repetition first. Only move material that meets the [optional reading rules](#optional-reading).
+- [Instruction] CRITICAL: Aim for fewer than 500 lines in `SKILL.md`. Cut repetition first. Move only [optional reading](#optional-reading) out of the file.
   - [Why] A shorter file saves no context if every caller still needs the same text elsewhere.
 
 AI!: Not sure if the bullet below should be 2 instructions
