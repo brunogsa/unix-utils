@@ -49,13 +49,19 @@ When automating a manual check, follow the manual-verification checklist rule in
 - [Instruction] Let the user revise and confirm the list before recording it in the spec or plan.
   - [Why] Reviewers need an agreed list to spot omissions.
 
+AI!: I expected no mention of brainstorm-how and to-plan in this file
+
 - [Instruction] Record the user's prod-check intent as yes or no during `brainstorm-how` or `to-plan`.
   - [Why] This decision determines whether Medium requires production verification.
+
+AI!: Not sure this bullet below should live here
 
 - [Instruction] Check every agreed item at every `rate-change-risk` tier, including Low.
   - [Why] Each agreed item still needs evidence at the depth its tier requires.
 
 ## Required scores by category
+
+AI!: I think we should present the score scale first, then the required score per category
 
 Use these minimums before merge. The plan checker reads each category and score here.
 
@@ -94,6 +100,8 @@ At 6/7, require a real response from a sandbox, staging, user acceptance, prepro
 
 ## Before merge
 
+AI!: It seems this file is overcomplicated. Unslop, brofy. Remove obvious and duplicated statements. Be careful with instructions that are optional, but arent worded like that.
+
 - [Instruction] Run the service and infrastructure locally before merge. Use remote production-like environments or mocks for external systems.
   - [Why] Local runs expose integration failures before deployment.
 
@@ -102,6 +110,8 @@ At 6/7, require a real response from a sandbox, staging, user acceptance, prepro
 
 - [Instruction] When running locally with production environment variables, block or mock production writes and mock or emulate the remaining dependencies.
   - [Why] A branch under test could change live data.
+
+AI!: A proof is not an ensurance a process/discipline (like TDD) was executed. That process belong to other skills. A commit is not a proof.
 
 - [Instruction] Record [TDD](../test-driven-development/SKILL.md) RED and GREEN commits and the verifier's raw RED log. Outside the chain, record both commits, both test titles and the RED failure reason.
   - [Why] The record shows the test failed for the intended reason before the implementation passed it.
@@ -165,10 +175,14 @@ At 6/7, require a real response from a sandbox, staging, user acceptance, prepro
 - [Instruction] Record shortfalls as nonblocking Important findings in delivery records. Use `NOT PROVEN: <item> - actual <N>/7 or unassessed, required <M>/7 - <why>`.
   - [Why] Readers need to see how much of the agreed proof the check established.
 
+AI!: I expected no mention about PRs here. The PR skills that should mention this one.
+
 - [Instruction] Put the gap in the scenario's fenced block and both scores in [PR evidence](../pr-proof-section/SKILL.md).
   - [Why] Each audience needs to see the shortfall.
 
 ## Checks after merge
+
+AI!: A proof standards does not depends on the risk tier. A good practice is a good practice for a proof, no matter the delivery risk tier. I am finding it weird seeing risk tier mentions here, it seems they should happen somewhere else
 
 - [Instruction] Label checks possible only after merge `PENDING AFTER DEPLOY: <item> - required score <N>/7 - <who checks, when>`. Omit the score for unscored actions.
   - [Why] A check that cannot run yet has no failure to report.
@@ -187,6 +201,8 @@ At 6/7, require a real response from a sandbox, staging, user acceptance, prepro
 - [Instruction] Require 7/7 immediately after deployment only for High or for Medium with prod-check intent set to yes.
   - [Why] Only a production check can inform an immediate rollback decision.
 
+AI!: Again, I expected no mention to implement skill here. Maybe implement should reference this one, not the opposite.
+
 - [Instruction] List human-owned actions in the delivery report's Attention section. Never let `implement` run them.
   - [Why] Actions such as applying Terraform remain under human control.
 
@@ -195,3 +211,5 @@ At 6/7, require a real response from a sandbox, staging, user acceptance, prepro
 
 - [Instruction] If a deployment check fails, prepare a hotfix or revert and wait for the user's decision.
   - [Why] The user chooses how to restore service.
+
+AI!: I guess those prose and tables on this files should probably be refactored to be a reference, if lazy loadable, or maybe even a different skill? Let's discuss this
