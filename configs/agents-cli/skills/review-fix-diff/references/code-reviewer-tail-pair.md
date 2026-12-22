@@ -24,7 +24,9 @@ Use `review_refactor_*` for `refactor`. Use `review_auto-review_*` with distinct
 
 Follow the [review rules](../../prepare-review-context/SKILL.md) for shared evidence, report format and permitted changes. Abort if anyone makes an unauthorized change.
 
-Use each reviewer's validation result. If a review fails, identify the failed or missing report. Summarize the usable results and merge duplicates in the summary.
+Reuse validation results for correctness and testing. The coordinator runs [validate-review-report](../../validate-review-report/SKILL.md) on the refactor report.
+
+Identify failed or missing reports. Summarize usable results and merge duplicates.
 
 Return the reports to the caller. A Yes authorizes only the review.
 
