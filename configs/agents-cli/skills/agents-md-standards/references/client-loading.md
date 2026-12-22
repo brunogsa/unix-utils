@@ -1,29 +1,35 @@
-# Client loading
+# Which instructions does the client load?
 
-Check the installed client’s documentation and the repository layout. Which instructions load depends on the client, version, settings and working directory.
+Check the installed version, settings and starting directory before relying on a file.
 
 ## Codex CLI
 
-- Inspect global instructions and the path from the project root to the working directory. At each directory, Codex looks for an override, the standard file, then any configured fallback filenames.
+[Codex discovery rules](https://developers.openai.com/codex/guides/agents-md/) apply at session start.
 
-- If a package falls outside that path, check its local instructions explicitly. Test from both the root and the package before assuming the client loads them automatically.
+- In the Codex home directory, the first nonempty file wins. Codex checks `AGENTS.override.md` before `AGENTS.md`.
 
-[OpenAI's Codex prompting guide](https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide)
+- In the project, Codex walks from the root to the working directory. Each directory contributes at most one file. It checks the override, then `AGENTS.md`, then configured fallback names.
+
+- Instructions closer to the working directory take precedence. The combined project files must fit `project_doc_max_bytes`, which defaults to 32 KiB.
+
+Starting at the root can leave package instructions outside the search path. Check them explicitly before working in that package.
 
 ## Claude Code
 
-- Check which project instruction files the client is configured to read. Releases with direct `AGENTS.md` support can prefer `CLAUDE.md` or `CLAUDE.local.md` in the default configuration.
+[Claude Code's loading guide](https://code.claude.com/docs/en/memory#agentsmd) describes direct `AGENTS.md` support starting in v2.1.277.
 
-- Where direct loading is unavailable, use the documented `@AGENTS.md` import from `CLAUDE.md` or retain an existing working symlink.
+By default, a project `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in the working directory or an ancestor takes precedence over direct `AGENTS.md` loading. Check the Project instructions setting for overrides.
 
-- Check nested rules separately. Claude Code loads Claude-specific rules and `AGENTS.md` under different conditions.
+When direct loading applies, opening a file in a subdirectory with the Read tool can load that directory's `AGENTS.md`. Check for local Claude files there too.
 
-[Anthropic's instruction-loading guide](https://code.claude.com/docs/en/memory#agentsmd)
+If the client needs both files or lacks direct support, `CLAUDE.md` can import `@AGENTS.md`. Keep a working symlink when it already supplies the shared instructions.
 
-## Verification
+A Markdown link points readers to a document. An import adds the document's contents to the session, so splitting a long file into imports saves no context.
 
-- Check which instructions load from each relevant starting directory. Use the client’s diagnostics if available, or a fresh read-only session with a distinctive, harmless instruction.
+## Verify the result
 
-- Check that symlinks resolve inside the checkout and that a shared instruction loads once. Verify path-scoped rules with an operation that accesses a matching file.
+- Start fresh sessions at the root and in the affected package. Check the client's diagnostics or ask it to identify a distinctive, harmless rule in each file.
 
-- Report untested clients, settings, versions, or starting directories explicitly.
+- Confirm that symlinks resolve inside the checkout and each shared file loads once. Access a matching file to test rules that depend on the path.
+
+- Report any clients, versions, settings or starting directories you could not test.

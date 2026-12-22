@@ -13,8 +13,7 @@ Use these rules when writing repository instructions. [agents-md-review](../agen
 
 AI!: bro, wtf. Initially it feels this below can be removed.
 
-- [Instruction] Consult [client loading](references/client-loading.md) when adding or moving an instruction file, supporting another client, or investigating a loading problem.
-  - [Why] Clients resolve instruction files differently.
+[Client loading](references/client-loading.md) explains which file wins when you move instructions, add a client or investigate a rule the agent missed.
 
 AI!: The bullet below does not help me understand what is this about and why is this important
 
