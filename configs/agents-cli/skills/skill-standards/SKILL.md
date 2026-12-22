@@ -167,8 +167,11 @@ AI!: This is kind of slop. Unslop it, brofy, and explain better about the agents
 
 AI!: Below you should mention the agents/formats folder, and probably specify which folder (assets?) the templates generally lives at. Also, the template should have the structure. A separated prose should explain how to use that template.
 
-- [Instruction] Provide an exact template when a skill requires a specific output format.
-  - [Why] A caller can copy a template without guessing where each field belongs.
+- [Instruction] For fixed output, put the exact template in `assets/` for one skill or with its shared format in `agents-cli/formats/`.
+  - [Why] A caller can copy the structure without guessing where each field belongs.
+
+- [Instruction] Explain how to fill in the template outside the template itself.
+  - [Why] Readers can copy it without carrying instructions into their output.
 
 ## Links to supporting files
 
