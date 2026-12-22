@@ -57,7 +57,7 @@ You may not spawn any subagent.
      text(await tools.exec_command({cmd:"<capture command>",yield_time_ms:1000}));
      ```
 
-   - If the capture yields a session ID, immediately poll it with standalone `functions.exec` calls until exit. Copy the empty poll below exactly, replacing `12345` with the actual numeric session ID. Keep `yield_time_ms:1000` and never exceed `10000`.
+   - If capture yields a session ID, immediately repeat the standalone `functions.exec` poll below until exit. Replace only `12345` with that numeric ID. Keep `yield_time_ms:1000`.
      - [Why] The hook matches each whole poll and rejects waits above 10000 ms. A rejected poll or an intervening call can disconnect the stamp from its capture.
 
      ```js
