@@ -1,0 +1,122 @@
+22 December 2026. Writing for people, from chat to technical documentation
+
+Bruno approved this direction for candidate 30, pstack's technical-writing. He will review the plan before implementation. The proposal reuses existing skills so it adds no new entry to the skill list. The sources below describe editorial practices. Their effect on agent performance remains unmeasured.
+
+Everyday communication
+
+Consolidate the six existing clear-writing rules in global AGENTS.md. An agent should be able to answer a routine question well without loading any writing skill.
+
+Adapt the tone, language and depth to the reader. Use English with Bruno and Brazilian Portuguese for his team. Lead with the answer or action. Name who does what. Use familiar words, replace vague claims with concrete facts and keep one term for each concept. Group related details and use lists when they help.
+
+For example, "I finished the changes. The tests are still running." tells Bruno what he can rely on. "A alteração está pronta. Os testes ainda estão em andamento." gives his team the same information in natural Portuguese. English grammar conventions need not carry across languages.
+
+Document choice and ownership
+
+Evolve design-docs into technical-writing. Start with what the reader wants to do and what they already know. Check which document owns the information before choosing a format or example. The current heading mentions five documents, but the table has six. Preserve all six.
+
+- An architecture decision record (ADR) preserves a significant choice, alternatives and reasons.
+- A high-level design (HLD) explains the system, its components and their relationships.
+- A low-level design (LLD) describes a component's contracts, data and behavior.
+- A spec records requirements and testable acceptance criteria for a feature.
+- A plan guides implementation, ordering and verification.
+- An experiment report preserves the question, method, results and limitations.
+
+Retain the design records and experiment reports. Specs and plans remain temporary. Keep shared formats in formats/, preserve the templates and human-approved examples, and leave drafting with the existing workflows. Update callers, including the spec and plan writers and editors.
+
+Keep the entry point short. A tutorial author should be able to skip engineering document conventions. Separate guidance into references only when some callers can skip it. Possible subjects include design documents, tutorials, procedures, references and explanations. These are reading paths, not a required directory layout.
+
+Add routes for tutorials, procedures and how-to guides, runbooks and standard operating procedures, reference material and explanation. Diátaxis distinguishes learning from working and doing from understanding. Use its compass to identify what readers need. The original guidance can inform a single paragraph, and useful sections may coexist in a document. Avoid interpreting the categories as a requirement to create four files.
+
+The existing test runner illustrates the distinctions.
+
+- A tutorial guides a newcomer through finding a suite and running ./run-tests.py <suite-file-path>. Show what success looks like at each step.
+- A how-to guide helps a contributor run affected suites and recover if the runner rejects a directory. A runbook adds operational checks and recovery steps where needed.
+- A reference lists arguments, exit codes, restrictions and environment variables for lookup.
+- An explanation describes why sessions share a worker budget and how headroom checks help.
+
+Document quality and section ownership
+
+Keep document-wide quality in doc-standards. Put prerequisites, warnings and action locations before the relevant action. Lead with the common case. Number ordered steps and use parallel bullets for unordered items. Preserve heading hierarchy and descriptive links. "Resolve connection timeouts" helps a reader more than "Considerations".
+
+Show expected results where readers need to verify progress. Keep a prerequisite in the procedure itself, even if a notice or appendix would look tidier. Define unfamiliar terms and use exact identifiers when readers must act on them.
+
+Revisit the executive-summary requirement and page limits for short guides, command references and exhaustive lookup material. A five-step guide may need only a goal and prerequisites. A complete reference may exceed a design document's page budget. No replacement thresholds were agreed.
+
+Technical-writing decides which sections serve the reader. Doc-sections-standards explains how to write executive summaries, glossaries and appendices. Keep each document's format requirements with its owner.
+
+For pull requests, lead with the change, the risk and what reviewers need to decide. Keep supporting detail and proof accessible in the appendix. A small metrics table can stay in the main text when it changes the decision. Leave commit conventions to commit-standards.
+
+Prose revision and neighboring skills
+
+Keep unslop responsible for revising prose, including ambiguous modifier placement, pronouns without clear antecedents, the scope of and/or, long noun chains, vague claims, translation issues, tone and unnecessarily elaborate words. Preserve rhythm, technical accuracy and expressed uncertainty.
+
+Three examples show how an edit can change meaning.
+
+- "Only administrators can delete failed jobs" restricts who can act. "Administrators can delete only failed jobs" restricts which jobs they may delete.
+- "The worker sends the result to the coordinator. The coordinator updates the tasklist." Replacing the second "coordinator" with "it" hides who owns the update.
+- "Notify administrators and developers with active accounts" leaves the account condition unclear. If it applies just to developers, write "Notify every administrator. Notify developers only if their accounts are active." Check intent before choosing a reading.
+
+Bro simplifies a previous answer on request. Teach investigates a subject and explains it at the reader's pace. Reframe supplies precise vocabulary and helps the reader reconsider the problem. Unslop edits a draft while preserving its meaning and tone.
+
+What to adopt, adapt and decline
+
+- Adopt Diátaxis as a reader-centered compass, visible feedback in tutorials, task completion in procedures, predictable lookup in reference, and reasons and context in explanation.
+- Adopt Google's guidance on procedures, context before action, notices, headings and writing for global audiences. Adapt examples to existing document owners and the language of their readers.
+- Adopt precise modifier placement and translation-friendly clarity from Global English and controlled technical English guidance. ASD-STE100 is a controlled technical language standard. Decline universal 20-word and 25-word sentence caps or blanket bans on grammatical forms. Such constraints can undermine precision, natural rhythm and usable Portuguese.
+- Adopt Microsoft's simple, human voice and the Rio Grande do Sul plain-language guidance on putting important information first and matching the audience. Keep universal clarity distinct from language-specific grammar conventions.
+- Keep pstack's preference for concrete claims and conversational rhythm. Give code examples the project's indentation. Preserve reasoned opinions in decision documents. Do not force a new page for every reader goal or ban all metrics tables in pull requests. Each blanket restriction can make the relevant decision harder to understand.
+
+Keep research links close to the eventual owners. Record what was adopted, adapted or declined and why, so future maintainers can evaluate changes against the original context instead of treating pstack's interpretation as source authority.
+
+Verification ideas for the plan
+
+These are proposed ways to verify the eventual changes. The plan should decide the applicable checks.
+
+- Compare before-and-after ordinary chat and a Portuguese team message for clarity, tone, precision and preservation of meaning.
+- Route the four test-runner examples and all six existing engineering artifacts, checking that the intended owner and relevant reference are reached.
+- Try a short procedure, an exhaustive reference and a technical decision document to evaluate whether the revised document-quality rules preserve useful information.
+- Check that shared formats, examples and callers still resolve after the skill evolves. Inspect instruction counts and duplicated ownership before and after the change.
+
+Research sources
+
+Pstack source was pinned to commit 559923e0c8236ab1ca43d0ccf56a634248053548.
+
+- Pstack technical-writing https://github.com/cursor/plugins/blob/559923e0c8236ab1ca43d0ccf56a634248053548/pstack/skills/technical-writing/SKILL.md#L1-L59
+
+Diátaxis original guidance
+
+- Home https://diataxis.fr/
+- Compass https://diataxis.fr/compass/
+- How to apply the framework https://diataxis.fr/how-to-use-diataxis/
+- Tutorials https://diataxis.fr/tutorials/
+- How-to guides https://diataxis.fr/how-to-guides/
+- Reference https://diataxis.fr/reference/
+- Explanation https://diataxis.fr/explanation/
+
+Google developer documentation style guide
+
+- Home https://developers.google.com/style
+- Procedures https://developers.google.com/style/procedures
+- Notices https://developers.google.com/style/notices
+- Headings https://developers.google.com/style/headings
+- Global audiences https://developers.google.com/style/translation
+
+Global English and controlled technical English
+
+- Global English Style Guide publisher excerpt https://www.sas.com/content/dam/sasdam/documents/20260302/the-global-english-style-guide-excerpt.pdf (only the introduction was checked)
+- ASD-STE100 overview https://www.asd-ste100.org/about_STE.html
+- Issue 9 procedures https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf#page=87
+- Issue 9 sentence length https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf#page=110
+
+The publisher's PDF was retrieved on retry. Pages 87, 95, 103 and 110 were checked directly. The word limits are specific to controlled technical English.
+
+Voice and plain language
+
+- Microsoft voice https://learn.microsoft.com/en-us/style-guide/brand-voice-above-all-simple-human
+- Rio Grande do Sul plain language and accessibility https://matriz.rs.gov.br/linguagem-simples-e-acessibilidade
+
+Historical harness comparison, from local commit c2b2278de1df9efca9273c2c3a70de41bc7a0f20. The following pinned GitHub URLs preserve the exact source locations used in the research. Availability of this local commit on GitHub had not been confirmed.
+
+- Existing clear-writing rules https://github.com/brunogsa/unix-utils/blob/c2b2278de1df9efca9273c2c3a70de41bc7a0f20/configs/agents-cli/AGENTS.md#L52-L73
+- Existing six engineering routes https://github.com/brunogsa/unix-utils/blob/c2b2278de1df9efca9273c2c3a70de41bc7a0f20/configs/agents-cli/skills/design-docs/SKILL.md#L120-L178
+- Existing document quality rules https://github.com/brunogsa/unix-utils/blob/c2b2278de1df9efca9273c2c3a70de41bc7a0f20/configs/agents-cli/skills/doc-standards/SKILL.md#L49-L82

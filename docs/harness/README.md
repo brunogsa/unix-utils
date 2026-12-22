@@ -4,6 +4,7 @@ Bruno decides what goes into this record. Add or revise an entry only when he as
 
 ## Diary
 
+- [22 December 2026](diary/2026-12-22.txt) records the approved direction and research sources for improving writing across the harness, pending plan review.
 - [21 December 2026](diary/2026-12-21.txt) covers skill ownership, design principles, verification and the cost of waiting for agents. Only trailing spaces and one dash changed.
 
 ## Backlog
