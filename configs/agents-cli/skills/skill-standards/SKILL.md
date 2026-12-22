@@ -228,9 +228,9 @@ AI!: The why below is also incomplete. Without inlining an "always-on" piece, it
 
 AI!: Just be sure, do we still have "workflow" skills, or are they "action skills" now?
 
-A workflow skill coordinates dependent steps.
+A workflow is an action skill that coordinates dependent steps. A single operation can be an action without a workflow.
 
-- [Instruction] Give every workflow skill, and only workflow skills, an `assets/flowchart.md`.
+- [Instruction] Include `assets/flowchart.md` for every action that coordinates a workflow and only for those actions.
   - [Why] Readers can trace decisions without loading the diagram on every invocation.
 
 AI!: The flowchart-authoring guide should a link below
