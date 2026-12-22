@@ -38,7 +38,7 @@ AI!: This file needs to be unslopped and brofied.
 
 AI!: I think saying "agent cannot discover" can limit it wrongly. Even when agents can discover that, an index is sometimes helpful, even if via a link/reference.
 
-- [Instruction] Give exact commands for important workflows an agent cannot discover in the repository.
+- [Instruction] Give the exact commands readers need for common builds, tests and checks.
   - [Why] A guessed command can run the wrong checks.
 
   - [Example] For a test that needs a database, include the command, working directory and required service.
@@ -49,6 +49,9 @@ AI!: I think saying "agent cannot discover" can limit it wrongly. Even when agen
   - [Example] Name the supported platforms, the source of generated files or the boundary an integration test must exercise.
 
 ## Where to find details
+
+- [Instruction] Index the few directories, workflows and guides that help readers choose where to start, even when a search could find them.
+  - [Why] Search can find several plausible paths without telling readers which one the team uses.
 
 - [Instruction] Link to the source the team maintains and say when to open it.
   - [Why] Readers can follow one current version when the procedure changes.
