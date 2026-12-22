@@ -46,7 +46,11 @@ The verifier makes that judgment. The commit hook enforces it.
 
 - Store each step's commit SHA and the RED log path with the caller's evidence so the caller can preserve them later.
 
-- After each GREEN commit, the verifier step runs `scripts/check-green-revert.py` with `--repo`, `--red`, `--green` and the RED log's test command.
+- After GREEN, send an independent verifier both commit IDs, the repository path and the RED log path.
+
+  - Have it run [check-green-revert.py](../../../scripts/check-green-revert.py) with `--repo`, `--red`, `--green` and the RED log's test command after `--`.
+
+  - Require the verifier's result and saved log before accepting the layer. A missing result leaves the layer unverified.
 
   - It checks that the tests pass at GREEN and that undoing GREEN makes an assertion fail.
 
