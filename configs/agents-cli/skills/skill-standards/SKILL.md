@@ -47,8 +47,11 @@ AI!: I guess we should make the bullet below CRITICAL. I have been seeing lots o
 
 AI!: Not sure if the bullet below should be 2 instructions
 
-- [Instruction] Keep executable helpers in `scripts/` and output templates in `assets/`. Identify the step or tool that uses each one.
-  - [Why] A tool can consume a template without loading its contents into the model's context.
+- [Instruction] Keep executable helpers in `scripts/` and output templates in `assets/`.
+  - [Why] A tool can use a template without loading it into the model's context.
+
+- [Instruction] Identify the step or tool that uses each helper or template.
+  - [Why] A reader needs to know when to run the helper or use the template.
 
 ## Frontmatter fields
 
