@@ -19,10 +19,6 @@ Start with what a user can see or retrieve. If the user cannot observe the outco
 
 For example, a receipt proves the service accepted an order. To prove delivery, show the delivered item or a matching delivery record.
 
-AI!: I expected no mention of brainstorm-how and to-plan in this file
-
-AI!: Not sure this bullet below should live here
-
 ## The proof scale
 
 The score measures how directly the evidence checks the claim.
@@ -51,8 +47,6 @@ For infrastructure only, `terraform plan` against the real account can support 6
 
 ## Required scores by category
 
-AI!: I think we should present the score scale first, then the required score per category
-
 Use these minimums before merge. The plan checker reads each category and score here.
 
 | Delivery type | Required score |
@@ -69,10 +63,6 @@ Use these minimums before merge. The plan checker reads each category and score 
 | Refactor | 4 |
 | CI tooling | 4 |
 | Chore script | 4 |
-
-AI!: It seems this file is overcomplicated. Unslop, brofy. Remove obvious and duplicated statements. Be careful with instructions that are optional, but arent worded like that.
-
-AI!: A proof is not an ensurance a process/discipline (like TDD) was executed. That process belong to other skills. A commit is not a proof.
 
 ## Evidence quality
 
@@ -111,11 +101,3 @@ Skills, agents, references, `AGENTS.md` and `CLAUDE.md` count as code because th
 | Dry runs | For a dry run or test mode, did the observer verify which file, network and Git operations it skipped? |
 | Measurements | For latency, counts or coverage, how many runs support the result, how much did the values vary and what limits a twofold improvement? |
 | Cleanup | Did the local run stop only processes it started, without killing processes by name? |
-
-AI!: I expected no mention about PRs here. The PR skills that should mention this one.
-
-AI!: A proof standards does not depends on the risk tier. A good practice is a good practice for a proof, no matter the delivery risk tier. I am finding it weird seeing risk tier mentions here, it seems they should happen somewhere else
-
-AI!: Again, I expected no mention to implement skill here. Maybe implement should reference this one, not the opposite.
-
-AI!: I guess those prose and tables on this files should probably be refactored to be a reference, if lazy loadable, or maybe even a different skill? Let's discuss this
