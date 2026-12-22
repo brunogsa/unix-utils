@@ -26,6 +26,12 @@ review_comment_catches = __import__("review_comment_catches")
 parse_ts = __import__("usage_report_core").parse_ts
 
 MERGED_AT = parse_ts("2026-11-10T16:00:00Z")
+ADDRESS_SIGNATURES = (
+    "_via Claude Code (`address-pr-comments`)_",
+    "_via Codex (`address-pr-comments`)_",
+    "_via Claude Code (`address-pr-comments --auto`, juiz automático)_",
+    "_via Codex (`address-pr-comments --auto`, juiz automático)_",
+)
 
 
 def done_run(start, end):
@@ -214,21 +220,22 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(counts["pointers"], [])
 
     def test_should_treat_it_as_AI_output_though_it_is_posted_under_the_developer_s_login_if_a_reply_carries_the_AI_signature_of_address_pr_comments(self):
-        signed_reply_under_developer_login = comment(
-            "https://github.com/example/repo/pull/9#discussion_r15",
-            "2026-11-10T14:20:00Z", author_kind="developer",
-            code_pushed_at=parse_ts("2026-11-10T12:00:00Z"),
-            body="A null due date crashes the sync.\n\n"
-                 "_via Claude Code (`address-pr-comments`)_")
         review_said_done = done_run(
             "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
 
-        counts = review_comment_catches.count_comment_catches(
-            [signed_reply_under_developer_login], [review_said_done],
-            MERGED_AT)
+        for signature in ADDRESS_SIGNATURES:
+            with self.subTest(signature=signature):
+                signed_reply = comment(
+                    "https://github.com/example/repo/pull/9#discussion_r15",
+                    "2026-11-10T14:20:00Z", author_kind="developer",
+                    code_pushed_at=parse_ts("2026-11-10T12:00:00Z"),
+                    body=f"A null due date crashes the sync.\n\n{signature}")
 
-        self.assertEqual(counts["escapes"], 0)
-        self.assertEqual(counts["pointers"], [])
+                counts = review_comment_catches.count_comment_catches(
+                    [signed_reply], [review_said_done], MERGED_AT)
+
+                self.assertEqual(counts["escapes"], 0)
+                self.assertEqual(counts["pointers"], [])
 
     def test_should_never_count_it_as_a_human_catch_if_a_comment_comes_from_a_bot_account(self):
         failing_null_check_from_bot = comment(
@@ -618,7 +625,6 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         review_said_done = done_run(
             "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
         pr_url = "https://github.com/example/repo/pull/163"
-        signature = "_via Claude Code (`address-pr-comments`)_"
         null_id_drops_record = comment(
             f"{pr_url}#discussion_r91", "2026-11-10T14:20:00Z",
             matches_ai_finding=False, thread="thread-null-id")
@@ -628,23 +634,40 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         cache_never_expires = comment(
             f"{pr_url}#discussion_r93", "2026-11-10T15:10:00Z",
             matches_ai_finding=False, thread="thread-null-id")
-        replies = [
-            {"at": parse_ts("2026-11-10T15:00:00Z"),
-             "thread": "thread-null-id",
-             "body": f"Feito {pr_url}/commits/abc123\n\n{signature}"},
-            {"at": parse_ts("2026-11-10T15:05:00Z"),
-             "thread": "thread-retry",
-             "body": "A backoff already exists: the client retries "
-                     f"through {pr_url}/commits/def456\n\n{signature}"},
-        ]
+        timeout_is_too_short = comment(
+            f"{pr_url}#discussion_r94", "2026-11-10T14:30:00Z",
+            matches_ai_finding=False, thread="thread-timeout")
+        blank_name_crashes = comment(
+            f"{pr_url}#discussion_r95", "2026-11-10T14:35:00Z",
+            matches_ai_finding=False, thread="thread-name")
 
-        counts = review_comment_catches.count_own_pr_comment_catches(
-            [null_id_drops_record, retry_should_back_off,
-             cache_never_expires],
-            replies, [review_said_done], MERGED_AT, pr_url=pr_url)
+        for signature in ADDRESS_SIGNATURES:
+            with self.subTest(signature=signature):
+                replies = [
+                    {"at": parse_ts("2026-11-10T15:00:00Z"),
+                     "thread": "thread-null-id",
+                     "body": f"Feito {pr_url}/commits/abc123\n\n{signature}"},
+                    {"at": parse_ts("2026-11-10T15:05:00Z"),
+                     "thread": "thread-retry",
+                     "body": "A backoff already exists: the client retries "
+                             f"through {pr_url}/commits/def456\n\n{signature}"},
+                    {"at": parse_ts("2026-11-10T15:06:00Z"),
+                     "thread": "thread-timeout",
+                     "body": "Feito https://github.com/example/repo/pull/164/"
+                             f"commits/fed789\n\n{signature}"},
+                    {"at": parse_ts("2026-11-10T15:07:00Z"),
+                     "thread": "thread-name",
+                     "body": f"Feito {pr_url}/commits/aaa111"},
+                ]
 
-        self.assertEqual(counts["escapes"], 1)
-        self.assertEqual(counts["pointers"], [null_id_drops_record["url"]])
+                counts = review_comment_catches.count_own_pr_comment_catches(
+                    [null_id_drops_record, retry_should_back_off,
+                     cache_never_expires, timeout_is_too_short,
+                     blank_name_crashes],
+                    replies, [review_said_done], MERGED_AT, pr_url=pr_url)
+
+                self.assertEqual(counts["escapes"], 1)
+                self.assertEqual(counts["pointers"], [null_id_drops_record["url"]])
 
     def test_should_count_an_own_PR_comment_with_no_traced_reply_as_APPLIED_when_its_signed_reply_after_any_re_prefix_is_today_s_Apply_reply_whatever_the_PR_s_merge_date(self):
         review_said_done = done_run(
