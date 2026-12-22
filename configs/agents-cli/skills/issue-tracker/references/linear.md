@@ -1,6 +1,6 @@
 # Linear adapter
 
-Use the Linear MCP plugin (`mcp__plugin_linear_linear__*`) for the operations in `../SKILL.md`. Load the tools first with ToolSearch `select:<tool names>`.
+Discover the installed Linear tools in the active client. Use the returned names and schemas for the operations below. Claude Code and Codex can expose different prefixes.
 
 The tool names below come from the plugin's ToolSearch schemas on 2026-12-19.
 Never call the removed snake_case tools (`get_issue`, `save_issue`, `list_comments`, `save_comment`).
@@ -9,7 +9,10 @@ Writing changes requires a UUID. For an identifier like `ABC-399` or a URL, firs
 
 ## Check access
 
-Run ToolSearch `select:mcp__plugin_linear_linear__RetrieveEntities`. If it returns no schema, the plugin is missing. Return `linear plugin` as the missing prerequisite.
+Look up `RetrieveEntities` in the active Linear connector without reading any issues. If the schema is missing, return `linear plugin` as the missing prerequisite.
+
+- Claude Code uses ToolSearch `select:mcp__plugin_linear_linear__RetrieveEntities`.
+- Codex lists the available Linear tools. Look for `RetrieveEntities`.
 
 ## Read taxonomy
 

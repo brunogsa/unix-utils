@@ -15,7 +15,7 @@ Every tracker call runs through the [issue-tracker](../../issue-tracker/SKILL.md
 
 - A **Blocked-by link** points to an existing PR or Clarify issue. Copy the dependencies only after all three plan dependency checks pass.
 
-- **Check access** runs before any tracker call. Use `linear=` from `get-enabled-modules.py` for Linear and issue-tracker's Check access for Jira and GitHub.
+- **Check access** runs before any tracker call. Use the issue-tracker operation for every tracker.
 
 - A **`[Clarify]`** task sits outside the PR Breakdown. Its separate issue can block PRs.
 
@@ -75,7 +75,7 @@ flowchart TD
   n3b["3b. Ask once for tracker, container and team, with a do-not-export option"]:::gate
   n3c{"3c. Did the user decline?"}
   n3c1(["3c1. Close without tracker calls"])
-  n4["4. Check access: linear= from get-enabled-modules.py, or /issue-tracker Check access"]:::hook
+  n4["4. Check access: /issue-tracker Check access"]:::hook
   n5{"5. Does the tracker have access?"}
   n5a(["5a. Name the missing prerequisite and stop"])
   n6{"6. Did the plan name the tracker, without --auto?"}
@@ -244,7 +244,7 @@ def export_plan_to_tracker(path=None, auto=False):                    # 1 ·
         if asked_inputs.declined:                                     # 3c ·
             return                                                    # 3c1 ·
         tracker = asked_inputs.tracker
-    access = check_access(tracker)                                    # 4 · linear= or /issue-tracker Check access
+    access = check_access(tracker)                                    # 4 · /issue-tracker Check access
     if not access.ok:                                                 # 5 ·
         return report_missing_prerequisite(access)                    # 5a ·
     if asked_inputs is None and not auto:                             # 6 ·

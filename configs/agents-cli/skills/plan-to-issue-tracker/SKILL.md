@@ -37,11 +37,7 @@ Read the tracker from the plan's document-level `Issues:` line, `Issues: <tracke
 
 A legacy `Linear: \`<URL>\`` line means tracker `linear` with that container. Accept it until 2027-03-19.
 
-Check access before making any other call to the tracker.
-
-- `linear`: run `~/unix-utils/configs/agents-cli/scripts/get-enabled-modules.py` through the `~/.claude` symlink and read its `linear=` line. Never edit the symlink target to change the result.
-
-- `jira` or `github`: run issue-tracker's Check access. It returns `ok` or the missing prerequisite.
+Run the issue-tracker skill’s Check access operation for the selected tracker before making any other call. It returns `ok` or the missing prerequisite.
 
 If access fails, name the missing prerequisite and stop. Do not ask about exporting or make any tracker calls.
 
