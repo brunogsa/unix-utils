@@ -39,10 +39,15 @@ AI!: The line below should be an instruction? Random proses between instructions
 - [Instruction] Explain how the defect causes the failure before proposing a fix.
   - [Why] A change that hides the symptom can leave the defect in place.
 
-- [Instruction] If unexpected failures follow shared code edits or a merge, stash *only* the suspect files with `git stash push -- <file1> <file2>`. Rerun the check, then run `git stash pop`.
-  - [Why] Testing the baseline shows which failures predate the change.
+- [Instruction] After a merge or a shared code change, rerun unexpected failures on the baseline without your changes.
+  - [Why] The baseline distinguishes existing failures from regressions you introduced.
 
-If a failure also occurs without your change, report it as a Scout and ship your change separately. Failures seen only with your change are yours to fix.
+  - [Example] In a clean checkout of the baseline commit, run the same failing command with the same inputs.
+
+AI!: Not sure the rationalization table below
+
+- [Instruction] Put unrelated fixes on the tasklist. Report baseline failures as Scouts and ship your change separately. Fix failures your change introduced.
+  - [Why] Mixing unrelated fixes obscures which change corrected the failure.
 
 - [Instruction] When a failure spans layers, record what enters and leaves each boundary in one run. Keep secrets out of the logs.
   - [Why] Comparing adjacent observations shows where the data changed or disappeared.
@@ -73,22 +78,7 @@ printf 'TOKEN %s\n' "${token_state:-absent}"
 - [Instruction] Find a working example of the same pattern in the codebase. Read it in full and list every difference.
   - [Why] A difference that looks incidental may explain the failure.
 
-AI!: Not sure the rationalization table below
-
-- [Instruction] If you catch yourself saying any phrase in the table below, stop and re-evaluate before continuing.
-  - [Why] These phrases excuse skipping a step and guessing at the cause.
-
-- [Example]
-
-| Phrase | Reality |
-|---|---|
-| "Quick fix for now, investigate later" | The first fix sets the pattern. Do it right the first time. |
-| "Just try X and see if it works" | Without a hypothesis, you can keep guessing without learning what caused the bug. |
-| "It's probably X, let me fix that" | You need evidence before you act on that guess. |
-| "I don't fully understand this but this might work" | Then it might also break things you don't see. |
-| "While I'm here, let me also fix Y" | One variable at a time. Y goes on the task list. |
-| "One more fix attempt" (after 2 failed) | Three failures point to a wrong hypothesis or a flaw in the architecture. Escalate. |
-
+## Escalation after three failed fixes
 
 AI!: The example below is an instruction hidden
 
