@@ -45,9 +45,6 @@ AI!: I expected no mention of brainstorm-how and to-plan in this file
 
 AI!: Not sure this bullet below should live here
 
-- [Instruction] Check every agreed item at every `rate-change-risk` tier, including Low.
-  - [Why] Each agreed item still needs evidence at the depth its tier requires.
-
 ## Required scores by category
 
 AI!: I think we should present the score scale first, then the required score per category
