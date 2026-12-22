@@ -1,89 +1,84 @@
 # AGENTS.md
 
-unix-utils bootstraps the workstation and version-controls its configuration. It is the base of the personal tooling stack and has no dependency on the companion repos.
+The root `CLAUDE.md` symlink gives Claude Code and Codex CLI the same repository instructions.
 
-The root `CLAUDE.md` symlink gives Claude Code and Codex CLI the same repository guidance.
+Use [agents-md-standards](configs/agents-cli/skills/agents-md-standards/SKILL.md) to edit repository instructions and [agents-md-review](configs/agents-cli/skills/agents-md-review/SKILL.md) to review them.
 
 ## Supported platforms and agents
 
-**Support macOS and Linux, including Ubuntu and Xubuntu, with both Claude Code and Codex CLI.**
+Support Claude Code and Codex CLI on macOS and Linux, including Ubuntu and Xubuntu. When features or paths differ, follow Claude Code and give Codex the closest equivalent or name its fallback.
 
-Use Claude Code as the reference when the clients differ. Give Codex the closest equivalent or name its fallback for vendor-specific features and paths.
-
-Prefer OS-independent paths. If a tool requires literal home paths, cover both `/Users/...` and `/home/...`. Preserve existing portability when changing shared scripts or configuration.
+Keep shared scripts and configuration portable. Prefer OS-independent paths. If a tool requires literal home paths, cover both `/Users/...` and `/home/...`.
 
 ## Setup and repository layout
 
-```bash
-./install.sh
-```
+Run [`./install.sh`](install.sh) to set up or update the workstation. It detects the OS and needs no companion repos. It replaces `~/.config/copyq`, so check for local data before running it.
 
-[`install.sh`](install.sh) is the rerunnable workstation bootstrap and the source for packages, plugins, and symlinks. It detects the OS itself so a fresh machine can run it before installing the companion repos.
+[`configs/`](configs/) holds the shared CopyQ and Espanso configurations and Xubuntu's XFCE shortcuts.
 
-- `configs/` holds the symlink sources, including the shared CopyQ and Espanso configurations and the Xubuntu-specific XFCE shortcuts.
+Paths in this table start at [`configs/agents-cli/`](configs/agents-cli/). Changes here can affect other repos.
 
-- `configs/agents-cli/` holds the installed instructions, skills, hooks, and client configuration. Changes here can affect other repos.
+| What to change | Where to edit |
+| --- | --- |
+| Global instructions for both clients | `AGENTS.md` |
+| A skill's rules or workflow | `skills/<name>/SKILL.md` |
+| Resources private to one skill | Its `references/` for optional reading, `assets/` for templates and `scripts/` for tools |
+| A format with independent readers or writers | `formats/<name>.md` or `formats/<name>/FORMAT.md` with companion files |
+| Shared commands | `scripts/` |
+| Libraries for reuse across workflows | Named packages under `lib/`, such as `lib/review/` |
+| Agent definitions | `agents/*.md` for shared agents and `codex/agents/*.toml` for Codex only |
+| Event handlers | `hooks/` for code. Register hooks in Claude Code's `settings.json` or Codex's `codex/hooks.json` |
+| Tests | `hooks/tests/` for hooks, `scripts/tests/` beside the scripts they cover and `tests/` for checks across components |
+| Client settings | `settings.json` for Claude Code and `codex/config.toml` for Codex |
 
-- Edit the [harness diary and backlog](docs/harness/README.md) only when Bruno requests the change or approves it in advance.
+Use the [skill taxonomy](configs/agents-cli/skills/skill-standards/references/skill-taxonomy.md) when creating or reorganizing skills or deciding what to share.
+
+Edit the [harness diary and backlog](docs/harness/README.md) only at Bruno's request or with his prior approval.
 
 ## Editing configuration
 
-- Edit the versioned source under `configs/`. Commands such as Claude Code's `/config`, `git config --global`, and `gh auth setup-git` can replace an installed symlink with a regular file.
+- Read and edit tracked sources under `configs/`, including skills. Installed links can point to stale copies. Claude Code's `/config`, `git config --global` and `gh auth setup-git` can replace symlinks with regular files.
 
-- Use the [personal-environment skill](configs/agents-cli/skills/personal-environment/SKILL.md) for installed paths, permissions, and symlink handling.
+- Use [personal-environment](configs/agents-cli/skills/personal-environment/SKILL.md) for installed paths, permissions and symlinks.
 
-- Mirror additions and removals of packages, plugins, MCP servers, config files, and symlink targets in `install.sh` so fresh and existing installs agree.
+- The installer links `~/.codex/agents` and `/etc/codex/config.toml` to output under `configs/agents-cli/.generated/`. After editing agent definitions, run `configs/agents-cli/scripts/render-codex-agents.py` if the hook missed the update.
 
-- Install each enabled Claude plugin explicitly. Keep intentionally disabled plugins out of the installer because installing them enables them in the shared settings file.
+- Mirror additions and removals of packages, plugins, MCP servers, config files and symlink targets in `install.sh`.
+
+- Install each enabled Claude plugin explicitly. Omit disabled plugins because installation enables them in shared settings.
 
 - Leave session changes to `model` and `effortLevel` in `configs/agents-cli/settings.json` unstaged. Commit intended changes to other settings separately.
 
-- Prefer CLI scripts and skills for workflows the shell can support. Use MCP for capabilities that require it.
+- Prefer CLI scripts and skills. Use MCP only when the shell lacks a required capability.
 
-- Default new first-party scripts to Python (`.py`), including hooks and tests, so they share the repository's test and quality-metrics tooling. Preserve vendor scripts as supplied.
-
-- Read and edit shared skill files in the versioned skills directory so installed symlinks cannot hide a stale copy.
-
-- When creating or reorganizing skills, use the [skill taxonomy](configs/agents-cli/skills/skill-standards/references/skill-taxonomy.md) to decide where each responsibility belongs.
-
-- When editing repository instruction files, use [agents-md-standards](configs/agents-cli/skills/agents-md-standards/SKILL.md). For reviews, use [agents-md-review](configs/agents-cli/skills/agents-md-review/SKILL.md).
+- Default to Python for new first-party scripts, hooks and tests. Preserve vendor scripts as supplied.
 
 ## Delivery risk
 
-For [rate-change-risk](configs/agents-cli/skills/rate-change-risk/SKILL.md), rate changes to this repository Low by default and cap the tier at Medium.
+For [rate-change-risk](configs/agents-cli/skills/rate-change-risk/SKILL.md), default to Low and cap this repo at Medium. Keep all safety and verification checks at either tier.
 
-Most workstation changes are reversible through Git. Use Medium when a plausible failure leaves lasting harm that a Git revert cannot repair.
+Use Medium for plausible harm a Git revert cannot repair, including loss of local or untracked data, secret disclosure, destructive operations or weakened safeguards that allow them.
 
-Examples include loss of local or untracked data, disclosure of secrets, destructive operations, and weakened safeguards that permit those outcomes.
-
-Standalone tmux, Neovim, and Ghostty configuration changes are always Low. In mixed changes, assess the other changes against the Medium criteria.
-
-An installer deleting existing CopyQ files can lose local data, whereas changing a reversible keybinding is Low.
-
-The risk tier does not waive existing safety or verification requirements.
+Standalone tmux, Neovim and Ghostty configuration changes are always Low. In mixed changes, assess the rest against the Medium criteria.
 
 ## Testing
 
-Run affected suites by suite file path through the repository runner. It refuses a directory.
+Find affected suites by searching for the changed script or entrypoint. Check [pytest.ini](pytest.ini) for filename patterns. Pass suite files to the [runner](run-tests.py). It rejects directories.
 
 ```bash
 ./run-tests.py <suite-file-path> [<suite-file-path>...]
 ```
 
-- Find affected suites by searching for the changed script or entrypoint. Pytest discovers suites using the filename patterns in `pytest.ini`.
+- Reserve a full `./run-tests.py` run for batch completion or shared test infrastructure changes. Follow the global limits for slow commands.
 
-- Reserve a full `./run-tests.py` run for the end of a batch or changes to shared test infrastructure, subject to the global limits for slow runs.
+- Runs by the same user share the [xdist worker budget](conftest.py) of 75% of available logical CPUs, rounded down with a minimum of one.
 
-- Test runs under the same user share an xdist worker budget of 75% of available logical CPUs, rounded down with a minimum of one, to leave headroom for interactive work.
+- Only when the user explicitly says they are stepping away, run `UNIX_UTILS_AWAY=1 ./run-tests.py` with the usual arguments. Keep it local to each command. Use the default when uncertain.
 
-- Only when the user explicitly says they are stepping away, run `UNIX_UTILS_AWAY=1 ./run-tests.py` with the usual arguments. This leaves one logical CPU for the OS, with a minimum of one worker. The headroom check still applies.
+  Away mode leaves one logical CPU for the OS, with at least one worker. The headroom check still applies.
 
-- Keep the setting local to each command so it cannot persist after the user returns. Use the default whenever their absence is uncertain.
-
-- Treat exit 1 as a failed run and exit 2 as a headroom refusal. On exit 2, check machine load before retrying.
-
-- After editing an agent definition, refresh generated Codex agents with `configs/agents-cli/scripts/render-codex-agents.py` if the Codex render hook has not updated them.
+- Exit 1 means failure. Exit 2 means the headroom check refused the run. Check machine load before retrying.
 
 ## Git workflow
 
-Commit directly to the default branch for this sole-maintainer repo.
+Commit directly to the default branch.
