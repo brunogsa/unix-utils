@@ -25,18 +25,7 @@ Leave solution choices to `brainstorm-how`. It needs an agreed problem definitio
 
 Use [tasklist](../tasklist/SKILL.md) to add one `[Reminder]` per step. Follow the order below even when all reminders are already present.
 
-### 1. Pre-flight: detect the optional module
-
-Run `~/unix-utils/configs/agents-cli/scripts/get-enabled-modules.py` through the `~/.claude` symlink and read its `arco=` line. Never edit the symlink target to change the result.
-
-- If `arco=false`, skip to step 2 with no module selected. Never show the opt-in question.
-- If `arco=true`, use the [client question tool](../personal-environment/SKILL.md) once to offer to run `sdd:sdd-grill` after the interview. Put your recommendation first and allow free text.
-
-Ask only when the module is installed so the user can choose an option the machine can run.
-
-If the user declines, skip all Arco calls for this run.
-
-### 2. Run the interview
+### 1. Run the interview
 
 Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) to define the problem. Supply the starting context, notes path and brief path below.
 
@@ -68,43 +57,9 @@ The answer tells you what evidence to list at the end of each branch in the spec
 
 If the request appears to contain separable parts, follow [`references/decompose-scope.md`](references/decompose-scope.md).
 
-### 3. Hand off
+### 2. Offer `to-spec`
 
-With no module selected, go straight to step 4.
-
-If selected, call `sdd:sdd-grill` last. A nested skill can return control to the main context without resuming this skill. See [Claude Code issue 17351](https://github.com/anthropics/claude-code/issues/17351).
-
-Do not schedule anything after that call that depends on this text remaining loaded.
-
-In unix-utils commit `b0f41b385b4961ae1528d4b923e3a5830841397b`, a test on 2.1.285 resumed the calling skill in all 19 runs. It used a simple nested skill in a headless session.
-
-Keep the precautions because the real module takes longer and requires interaction.
-
-Complete these steps in order before handing over control.
-
-1. Create two tasklist `[Reminder]` entries. Include each full instruction inline with the resolved absolute scratchpad path.
-
-   - Persist: "Write every finding `sdd:sdd-grill` produced into `<scratchpad>/notes.md` under its five fixed headings, and append them as their own section to `<scratchpad>/brainstorm-why-brief.md` with evidence. Do this before offering anything."
-
-   - Offer: "Ask in an ask-me call, recommended first, whether to run `to-spec` next, with a free-text 'something else' option always open. Do not run it until the user picks it."
-
-2. Cite the user's `AGENTS.md` and personal skills. State that their instructions take precedence over conflicting instructions in the nested skill.
-
-   Never copy the preferences inline. Copies can become outdated when `AGENTS.md` changes.
-
-3. Invoke `sdd:sdd-grill` (the glossary's "load a skill").
-
-Record this skill's findings yourself. Never delegate that work to `to-spec`. The Persist reminder preserves this instruction if control returns to the main context.
-
-Continue the interview if the module is unavailable or fails. This includes a rename, removal, timeout, no response, 5xx, authentication failure or permission denial.
-
-- Tell the user explicitly that the module failed and why.
-- Follow step 2 of this skill until the interview ends.
-- Complete the Persist and Offer reminders, then finish as in step 4.
-
-### 4. Offer `to-spec`
-
-With no module selected, use one ask-me call to offer `to-spec` to write the spec. Put the recommended answer first and always allow a free-text "something else" response.
+Use the [client question tool](../personal-environment/SKILL.md) once to offer [to-spec](../to-spec/SKILL.md) to write the spec. Put the recommended answer first and always allow a free-text "something else" response.
 
 Do not run `to-spec` until the user picks it.
 

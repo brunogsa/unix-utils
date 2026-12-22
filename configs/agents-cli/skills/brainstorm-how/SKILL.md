@@ -42,12 +42,6 @@ Use [tasklist](../tasklist/SKILL.md) to add one `[Reminder]` per step below. Cre
 
 ### 1. Run the interview
 
-Skip module selection. This skill uses no modules, so never run `get-enabled-modules.py`.
-
-Never offer `sdd-grill-tech`, even with the Acme plugin installed.
-
-`sdd-grill-tech` requires an Acme `domains/**/<initiative>/prd.md` with `status != draft`. This workflow never produces that file. A `spec_<slug>.md` in the current directory cannot satisfy the requirement.
-
 Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) to settle how the solution will work. Supply the starting context, notes path and brief path below.
 
 - **Start** with the approved spec if available. Otherwise use the conversation and any investigation documents, tickets or threads the user identifies. In both cases, inspect the affected code.

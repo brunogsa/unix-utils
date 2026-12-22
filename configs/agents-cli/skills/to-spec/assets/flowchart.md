@@ -21,8 +21,6 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **`qualitative_pass`** defaults to yes and controls the qualitative checklist. The skill saves this setting in a JSON file in the session scratchpad.
 
-- **`sdd-grill`** is an optional brainstorm check. SDD means spec-driven development. The writer can start even if the checklist is missing.
-
 - **Spec writer, editor, and reviewer** are separate agents. The writer produces the spec, the editor applies accepted changes, and the reviewer checks the spec or its changed lines.
 
 - **`--spec-only`** runs deterministic gates for the spec. Exit 0 passes, 1 reports findings, and 2 means a check cannot run.
@@ -175,7 +173,6 @@ def to_spec():
 
     # 7 · Step 3 · Derive the slug from the original request. Send absolute
     # paths, plus the observable-success answer when one was needed.
-    # An absent sdd-grill section still permits dispatch.
     result = dispatch_spec_writer(context, brief, verification)
     if result.errored or not exists(result.path):           # 8 ·
         return report_write_failure(result)                # 8a ·

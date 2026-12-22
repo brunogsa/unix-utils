@@ -33,11 +33,7 @@ Read only these three sources.
 - `<scratchpad>/notes.md` in the scratchpad directory named in this session's system prompt.
 - Read the [product brief](../../formats/brief.md) at `<scratchpad>/brainstorm-why-brief.md`.
 
-`brainstorm-why` saves its findings here, including any `sdd:sdd-grill` output. There is no need to repeat that work.
-
 **Stop if the brief is missing.** Tell the user `brainstorm-why` has not run and offer to run it. Never reconstruct the brief from the conversation.
-
-**Dispatch even if the `sdd-grill` section is missing or empty.** `brainstorm-why` runs `sdd-grill` only on request. Never ask the user to supply its output.
 
 If neither the brief nor the invocation says how the end user can verify success, ask in step 2 before dispatch.
 
