@@ -148,6 +148,20 @@ def test_one_excess_production_file_still_fails_with_tests_in_the_guide(path, la
     assert recommendation_error(evidence, "Medium") == "review guide exceeds the Medium cap of 2 files"
 
 
+def test_high_risk_rejects_a_fifth_production_file_even_with_test_recommendations():
+    paths = [
+        "checkout.spec.ts",
+        "tests/billing.test.py",
+        "checkout.ts",
+        "provider.ts",
+        "orders.ts",
+        "billing.py",
+        "payments.py",
+    ]
+    evidence = guide_with_recommendations("Alto", [recommend_file(path) for path in paths])
+    assert recommendation_error(evidence, "High") == "review guide exceeds the High cap of 4 files"
+
+
 def test_a_test_file_recommendation_still_needs_its_paragraph():
     link = "- [checkout.spec.ts:42](https://github.com/owner/repo/blob/abc1234/checkout.spec.ts#L42)"
     evidence = guide_with_recommendations("Baixo", [link])
