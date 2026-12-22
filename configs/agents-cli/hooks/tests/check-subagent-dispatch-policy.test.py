@@ -329,6 +329,13 @@ model: sonnet
 Fixture for a sonnet-pinned agent that declares no override.
 """
 
+HARNESS_REVIEWER_AGENT = """---
+name: harness-reviewer
+model: opus
+---
+Never spawn an agent.
+"""
+
 CUSTOM_ADVISOR_CODEX_AGENT = f"""name = "custom-advisor"
 description = "Fixture mirroring the Codex-only advisor agent."
 model = "{CODEX_MODEL_MAP["opus"]}"
@@ -606,6 +613,70 @@ class TestAdvisorAvailability:
         assert _decision(advisor) == "deny"
         assert ADVISOR_POLICY_NAME in _deny_reason(advisor)
         assert _decision(other) == "allow"
+
+
+class TestHarnessReviewerDispatch:
+    @pytest.mark.parametrize("tool_name", ["spawn_agent", "collaborationspawn_agent"])
+    @pytest.mark.parametrize("tool_input", [
+        {"agent_type": "custom-advisor", "fork_turns": "none"},
+        {"agent_type": "spec-writer"},
+        {"agent_type": "harness-reviewer", "fork_turns": "none"},
+        {"message": "Inspect the test log."},
+    ], ids=["advisor", "regular", "reviewer", "default"])
+    def test_should_deny_every_child_spawn_by_a_harness_reviewer_even_with_advisor_enabled(
+        self, tmp_path, enabled_advisor_guard, tool_name, tool_input,
+    ):
+        _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
+        _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
+        _write_agent(tmp_path, "harness-reviewer", HARNESS_REVIEWER_AGENT)
+
+        result = _run_codex_guard_process(
+            tool_input, tmp_path, enabled_advisor_guard,
+            caller_agent_type="harness-reviewer", tool_name=tool_name,
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert _decision(result) == "deny"
+        assert "harness-reviewer" in _deny_reason(result)
+
+    @pytest.mark.parametrize("enabled", [True, False], ids=["advisor-on", "advisor-off"])
+    @pytest.mark.parametrize("tool_name,history", [
+        ("spawn_agent", {"fork_turns": "none"}),
+        ("collaborationspawn_agent", {"fork_turns": "none"}),
+        ("spawn_agent", {"fork_context": False}),
+    ], ids=["current-bare", "current-namespaced", "legacy"])
+    def test_should_allow_harness_reviewer_started_without_parent_history(
+        self, tmp_path, enabled, tool_name, history,
+    ):
+        script = _guard_with_advisor_policy(tmp_path, enabled)
+        _write_agent(tmp_path, "harness-reviewer", HARNESS_REVIEWER_AGENT)
+
+        result = _run_codex_guard_process(
+            {"agent_type": "harness-reviewer", **history}, tmp_path, script, tool_name=tool_name,
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert _decision(result) == "allow"
+
+    @pytest.mark.parametrize("enabled", [True, False], ids=["advisor-on", "advisor-off"])
+    @pytest.mark.parametrize("tool_name", ["spawn_agent", "collaborationspawn_agent"])
+    @pytest.mark.parametrize("history", [
+        {}, {"fork_turns": "all"}, {"fork_turns": "2"},
+        {"fork_context": True}, {"fork_context": True, "fork_turns": "none"},
+    ], ids=["omitted", "all", "partial", "legacy-inherited", "mixed"])
+    def test_should_deny_harness_reviewer_started_with_parent_history(
+        self, tmp_path, enabled, tool_name, history,
+    ):
+        script = _guard_with_advisor_policy(tmp_path, enabled)
+        _write_agent(tmp_path, "harness-reviewer", HARNESS_REVIEWER_AGENT)
+
+        result = _run_codex_guard_process(
+            {"agent_type": "harness-reviewer", **history}, tmp_path, script, tool_name=tool_name,
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert _decision(result) == "deny"
+        assert 'fork_turns="none"' in _deny_reason(result)
 
 
 class TestUnloadableDependency:

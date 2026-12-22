@@ -147,13 +147,27 @@ def test_generated_codex_workers_check_the_advisor_switch_before_consulting(tmp_
     assert result.returncode == 0, result.stderr
     for path in sorted(out.glob("*.toml")):
         instructions = tomllib.loads(path.read_text())["developer_instructions"]
-        if path.stem == "custom-advisor":
+        if path.stem in {"custom-advisor", "harness-reviewer"}:
             assert "Never spawn an agent." in instructions
             assert ADVISOR_DISPATCH not in instructions
+            assert 'scripts/advisor_policy.py' not in instructions
         else:
             assert 'Consult only if it prints "on".' in instructions, path.name
             assert 'scripts/advisor_policy.py' in instructions, path.name
             assert FRESH_ADVISOR_DISPATCH in instructions, path.name
+
+
+def test_renders_harness_reviewer_without_permission_to_consult_advisors(tmp_path):
+    agents = tmp_path / "agents"
+    out = tmp_path / "out"
+    body = "Review the harness.\nNever spawn an agent.\n"
+    write_agent(agents, "harness-reviewer", "Reviews harness changes", body)
+
+    result = run_script("--agents-dir", str(agents), "--out-dir", str(out))
+
+    assert result.returncode == 0, result.stderr
+    reviewer = tomllib.loads((out / "harness-reviewer.toml").read_text())
+    assert reviewer["developer_instructions"] == body
 
 
 def test_gitignore_ignores_the_generated_folder():
