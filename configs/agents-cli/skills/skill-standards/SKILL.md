@@ -12,9 +12,6 @@ AI!: It seems the headings here should be revisited.
 
 AI!: Not sure this the bullet below is needed. This repo AGENTS.md should provide enough info about the symlinks of it and so. The personal-environment skill should load when needed and provide the adittional details/knowledge
 
-- [Instruction] Load [personal-environment](../personal-environment/SKILL.md) before editing skill files.
-  - [Why] Installed directories can be symlinks. Git tracks the versioned source.
-
 AI!: Not sure this should instruction below is necessary. I think that either instruct-why-pairs should be a format, not a skill, and the instruction is kept. Or, the skill is kept and it loads by itself when needed and it appears here just as a link/reference, not as a instruction. Also, there is a why important below that is, the instruct-why-pairs serve for controlling in a more deterministic way the instruction budget, for an advance context management
 
 - [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing a `*-standards` skill, but not an ordinary skill.
