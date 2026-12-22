@@ -18,6 +18,8 @@ Open [`references/no-root-cause.md`](references/no-root-cause.md) when you concl
 - [Instruction] Reproduce the bug and explain why it happens before you call anything a fix.
   - [Why] Treating a symptom can hide the defect, introduce new bugs and waste hours testing the wrong cause.
 
+AI!: The line below should be an instruction? Random proses between instructions feels weird to a *standards skill
+
 Reproduce the bug, gather evidence and trace the data flow backward. Then propose a cause and run the smallest test that can disprove it.
 
 ## The feedback loop
@@ -68,17 +70,11 @@ echo "=== signing script level ==="; security find-identity -v
 
 The secrets reached the workflow but never reached the build script.
 
-- [Instruction] Prefix every temporary debug log with the same run tag, such as `[DEBUG-x7q]`.
-  - [Why] One grep finds every tagged line for cleanup, so temporary logs are less likely to ship.
-
-- [Instruction] Trace an incorrect value back to its origin one stack frame at a time.
-  - [Why] Guessing where to start can skip the frame where the value first goes wrong.
-
 ## Hypothesis discipline
 
 ### State and test one hypothesis
 
-- [Instruction] List 3-5 possible causes you can disprove before testing any of them. Rank them by likelihood. Test the most likely first.
+- [Instruction] List 2-4 possible causes you can disprove before testing any of them. Rank them by likelihood. Test the most likely first.
   - [Why] Listing alternatives reduces bias toward the first idea. Ranking prioritizes tests of likely causes.
 
 - [Instruction] **State your hypothesis before changing the system to test it. Say "I believe X causes the bug because Y. I’ll test it with Z".**
@@ -95,6 +91,8 @@ The secrets reached the workflow but never reached the build script.
 - [Instruction] Find a working example of the same pattern in the same codebase. Read it in full and list every difference.
   - [Why] Dismissing a difference with "That can't matter" may hide the cause.
 
+AI!: Not sure the rationalization table below
+
 - [Instruction] If you catch yourself saying any phrase in the table below, stop and re-evaluate before continuing.
   - [Why] These phrases excuse skipping a step and guessing at the cause.
 
@@ -108,6 +106,9 @@ The secrets reached the workflow but never reached the build script.
 | "I don't fully understand this but this might work" | Then it might also break things you don't see. |
 | "While I'm here, let me also fix Y" | One variable at a time. Y goes on the task list. |
 | "One more fix attempt" (after 2 failed) | Three failures point to a wrong hypothesis or a flaw in the architecture. Escalate. |
+
+
+AI!: The example below is an instruction hidden
 
 - [Instruction] **CRITICAL: After three failed fixes, stop and escalate. State their shared premise in one sentence. Question the layer boundaries and data model as well as the code.**
   - [Why] Three failures challenge the shared premise, especially if each fix produces a new symptom.
