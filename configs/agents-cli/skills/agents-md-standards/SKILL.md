@@ -17,8 +17,7 @@ AI!: bro, wtf. Initially it feels this below can be removed.
 
 AI!: The bullet below does not help me understand what is this about and why is this important
 
-- [Instruction] Consult [examples and evidence](references/examples-and-evidence.md) when deciding what belongs in an unfamiliar repository type or justifying a guideline.
-  - [Why] The examples record the evidence behind the repository-specific choices.
+[Examples and evidence](references/examples-and-evidence.md) show when a command, directory or link prevents a mistake. Use them to decide what earns space in the root file.
 
 ## Instruction format
 
