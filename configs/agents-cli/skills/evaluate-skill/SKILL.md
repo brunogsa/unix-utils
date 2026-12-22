@@ -1,6 +1,6 @@
 ---
 name: evaluate-skill
-description: "Test why a skill failed to trigger, grade its outputs, compare variants or improve its description. Writes local evaluation results and recommends changes."
+description: "Run skill evals to diagnose missed triggers, grade outputs, compare variants or improve a description. Writes local results and recommends changes."
 ---
 
 # Evaluate a skill

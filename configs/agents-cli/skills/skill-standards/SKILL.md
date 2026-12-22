@@ -25,7 +25,7 @@ AI!: The why below seems slop. I think the point is more about having a proper o
 
 AI!: The line below and the evaluate-skill descriptions should mention "eval" at a point, to make sure people understand this is about evals.
 
-[Evaluate-skill](../evaluate-skill/SKILL.md) handles trigger tests, grading, comparisons and description optimization.
+[Evaluate-skill](../evaluate-skill/SKILL.md) runs evals to test triggers, grade outputs, compare variants and improve descriptions.
 
 For frontmatter, see [cost and time caps](../../formats/frontmatter-caps.md) for exact fields and [Claude Code](https://code.claude.com/docs/en/skills) or [Codex](https://developers.openai.com/codex/skills/) for invocation settings.
 
