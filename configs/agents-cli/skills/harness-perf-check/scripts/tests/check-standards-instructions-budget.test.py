@@ -17,7 +17,7 @@ MISSING_BUDGET_SECTION = r"^## \*-standards skills with no `instructions-budget`
 OVER_BUDGET_SECTION = r"^## Skills over their `instructions-budget`"
 EXCLUDED = (
     "skill-standards agent-standards agents-md-standards doc-sections-standards"
-    " slack-standards script-standards"
+    " slack-standards script-standards hook-standards"
 )
 INSTRUCTION_PAIR = (
     "- [Instruction] Never bundle unrelated changes into one commit.\n"
@@ -155,6 +155,7 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
         "doc-sections-standards": 4,
         "slack-standards": 1,
         "script-standards": 2,
+        "hook-standards": 6,
     }
     for name, budget in budgets.items():
         write_standards(fixture, name, f"instructions-budget: {budget}")
@@ -181,6 +182,31 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
     assert lines_containing(report, "- agents-md-standards: 2 [Instruction] (>1 budget)") == (
         "- agents-md-standards: 2 [Instruction] (>1 budget)"
     )
+
+
+@pytest.mark.parametrize(
+    "instruction_count, expected_status, expected_exit",
+    [(6, "OK", 0), (7, "OVER", 1)],
+)
+def test_hook_standards_enforce_their_six_instruction_budget_locally(
+    fixture, fake_home, instruction_count, expected_status, expected_exit
+):
+    write_standards(fixture, "foo-standards", "instructions-budget: 200")
+    hook_standards = write_standards(fixture, "hook-standards", "instructions-budget: 6")
+    extra_pairs = "".join(
+        f"- [Instruction] Verify hook case {case}.\n  - [Why] Each case exercises a distinct input.\n"
+        for case in range(1, instruction_count)
+    )
+    hook_standards.write_text(hook_standards.read_text(encoding="utf-8") + extra_pairs, encoding="utf-8")
+
+    result = run_check(fixture, fake_home)
+
+    assert declared_total_cells(result.stdout) == "200 OK"
+    assert measured_total_cells(result.stdout) == "| 1 | 200 | OK |"
+    assert lines_containing(result.stdout, "| hook-standards [Instruction] count |") == (
+        f"| hook-standards [Instruction] count | {instruction_count} | 6 | {expected_status} |"
+    )
+    assert result.returncode == expected_exit
 
 
 @pytest.mark.parametrize("name", EXCLUDED.split())

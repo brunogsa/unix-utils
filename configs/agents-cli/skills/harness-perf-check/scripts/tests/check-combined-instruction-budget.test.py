@@ -95,6 +95,7 @@ def test_shared_standards_count_instructions_with_existing_specialized_exclusion
         "logging-standards": 2,
         "code-comment-standards": 3,
         "script-standards": 7,
+        "hook-standards": 6,
         "skill-standards": 11,
         "agent-standards": 13,
         "agents-md-standards": 17,
@@ -120,12 +121,13 @@ def test_only_explicit_model_invocation_disable_in_frontmatter_excludes_authored
     skill(fixture, "body-mention", body="\ndisable-model-invocation: true\n")
     skill(fixture, "code-standards", metadata="instructions-budget: 1\n")
     skill(fixture, "script-standards", metadata="instructions-budget: 1\n")
+    skill(fixture, "hook-standards", count=6, metadata="instructions-budget: 6\n")
     skill(fixture, "synced/bucket/upstream")
 
     result = run_check(fixture, fake_home)
 
-    assert measured(result.stdout, SKILLS) == "6"
-    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 8 | 200 | OK |"
+    assert measured(result.stdout, SKILLS) == "7"
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 9 | 200 | OK |"
     assert result.returncode == 0
 
 
