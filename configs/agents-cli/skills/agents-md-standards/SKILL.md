@@ -23,8 +23,8 @@ AI!: The bullet below does not help me understand what is this about and why is 
 
 AI!: I think saying "in plain prose" can be misleading, or at least inacurate. The point here is that we should FORBID instruct-why-pairs in repos AGENTS.md, since that is a personal mechanism for controlling performance budgets.
 
-- [Instruction] Write every repo's AGENTS.md or CLAUDE.md in plain prose without `[Instruction]`/`[Why]` markers, unix-utils and its companion repos included.
-  - [Why] Repo files have no marker budget, so markers add noise and can conflict with the team's format.
+- [Instruction] Never use `[Instruction]` and `[Why]` pairs in a repository's `AGENTS.md` or `CLAUDE.md`, including unix-utils and its companion repos.
+  - [Why] These markers measure personal instruction budgets. Repository files follow the team's conventions.
 
 ## What belongs in the file
 
