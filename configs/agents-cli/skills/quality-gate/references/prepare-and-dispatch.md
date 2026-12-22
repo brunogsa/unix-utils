@@ -52,6 +52,8 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
 
 5. Use [scout-review](../../scout-review/SKILL.md) to snapshot pending Scouts once before dispatch. Pass the active vendor and session ID. Use its export outcomes to decide whether the worker starts.
 
+6. For code reviews, request assertion evidence only from [testing-review](../../testing-review/SKILL.md) once per pinned diff. Give every testing run and retry the same result or failure.
+
 Prepare the comment-format result once using the [leg contract](../../prepare-review-context/SKILL.md). Give each worker its prepared inputs, including any concern text.
 
 For PRs, also give correctness-review the [plan and PR rules](../SKILL.md#4-plan-and-pr-rules-for-correctness-review). Record exact paths and run numbers before dispatch.

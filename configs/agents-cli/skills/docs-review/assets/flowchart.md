@@ -17,16 +17,16 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Flowchart
 
-[Review-common flowchart](../../prepare-review-context/SKILL.md)
+See [review preparation](../../prepare-review-context/SKILL.md) and [report writing](../../write-review-report/SKILL.md).
 
 ```mermaid
 flowchart TD
   n1(["1. Request documentation and logging review"]):::start
   n2{"2. Step 1 · Caller assigned a review leg?"}
-  n2a["2a. Run /prepare-review-context to prepare one review"]:::skill
-  n2b["2b. Dispatch reviewer · agent-pinned · background · serial"]:::dispatch
-  n2c["2c. Run /validate-review-report to validate the returned report"]:::skill
-  n2d(["2d. Report the verified path or failure"])
+  n2a["2a. Run /prepare-review-context for the comparison and report path"]:::skill
+  n2b["2b. Coordinate shared evidence for the pinned diff"]
+  n2c["2c. Dispatch reviewer · agent-pinned · background · serial"]:::dispatch
+  n2d(["2d. Return the validated result or failure"])
   n3{"3. Inputs match the review scope and assigned output?"}
   n3a(["3a. Report invalid or missing inputs"])
   n4["4. Step 2 · Load /code-standards"]:::skill
@@ -34,7 +34,7 @@ flowchart TD
   n6["6. Load /code-comment-standards for changed comments and docstrings"]:::skill
   n7["7. Load /logging-standards for changed logs"]:::skill
   n8["8. Judge changed text and diagnostic context, then filter supplied formatting rows"]
-  n9["9. Step 3 · Write the verdict and report the path"]:::state
+  n9["9. Step 3 · Run /write-review-report and return the validated result or failure"]:::skill
 
   n1 --> n2
   n2 -->|"Standalone"| n2a
@@ -63,10 +63,10 @@ The function names describe what the coordinator does.
 ```python
 def review(request):  # 1 · Request a review.
     if not request.is_assigned_leg():  # 2 · Step 1
-        inputs = run_review_common_for_one_review(request)  # 2a ·
-        result = dispatch_reviewer(inputs)  # 2b ·
-        verdict = validate_review_verdict(result)  # 2c ·
-        return report_path_or_failure(verdict)  # 2d ·
+        inputs = run_skill("prepare-review-context", request)  # 2a ·
+        prepare_shared_evidence(inputs)  # 2b ·
+        result = dispatch_reviewer(inputs)  # 2c ·
+        return result  # 2d ·
 
     if not inputs_match_scope_and_output(request):  # 3 ·
         return report_invalid_inputs()  # 3a ·
@@ -78,5 +78,5 @@ def review(request):  # 1 · Request a review.
     if request.changes_logs():
         load_skill("logging-standards")  # 7 ·
     findings = judge_documentation_and_filter_comment_format_rows(request)  # 8 ·
-    return write_and_report_verdict(findings, request.verdict_path)  # 9 · Step 3
+    return run_skill("write-review-report", findings, request.verdict_path)  # 9 · Step 3
 ```

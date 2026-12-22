@@ -1,17 +1,23 @@
 ---
 name: testing-review
-description: "Review changed tests and behavioral coverage for gaps and weakened assertions. Use for /testing-review, review these tests, and quality-gate dispatch."
+description: "Review changed tests and behavioral coverage for /testing-review or quality-gate. Write a verdict on gaps and weak assertions, or prepare assertion evidence only for a coordinator."
 ---
 
 # Testing review
 
 ## 1. Accept or prepare the review inputs
 
-If a coordinator assigned you this review, check the supplied context and report path against the [review leg contract](../prepare-review-context/SKILL.md). Report this review as failed if any input is missing or unusable.
+For an evidence-only request, use the supplied pinned diff and run directory. Prepare assertion evidence below, return its path, failure or reason to skip, then stop.
 
-For a standalone review, run /prepare-review-context for the current scope and report path. Give both to one reviewer with a fresh context.
+If assigned this review, check the supplied context and report path against the [review leg contract](../prepare-review-context/SKILL.md). Report missing or unusable inputs as a failure. Otherwise continue at step 2.
 
-Run /validate-review-report on the result. Return the report path or explain why validation failed.
+For a standalone review, act as coordinator. Run /prepare-review-context for the scope and report path. Follow its coordinator instructions for shared evidence, including the assertion check below.
+
+Give the prepared inputs and path to one reviewer with a fresh context. Return the reviewer's validated result or failure and stop.
+
+### Prepare assertion evidence
+
+If the diff includes changed test files present in the reviewed snapshot, follow the [assertion lens](references/assertion-lens.md) preparation once. Share the evidence path or failure across runs and retries. Otherwise report that no test files remain to scan.
 
 ## 2. Review the evidence
 
@@ -29,7 +35,7 @@ Check for unjustified skips, focus markers that suppress other tests, removed te
 
 For each finding, name the behavior the tests no longer protect. Prefer test titles that describe behavior. Avoid naming internal calls or using references readers need another document to understand.
 
-When the diff changes test files, run the [assertion lens](references/assertion-lens.md) on them. It finds tests whose bodies assert nothing that the code under test controls.
+For changed test files present in the reviewed snapshot, follow the [assertion lens](references/assertion-lens.md) review steps. Judge each flag against the source yourself. Leave the shared evidence untouched and never dispatch another worker.
 
 Use coverage only when supplied. If the report shows a changed branch or condition that no test covers, name an input that reaches it and propose a concrete test.
 

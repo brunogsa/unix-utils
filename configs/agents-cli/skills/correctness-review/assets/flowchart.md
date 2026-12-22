@@ -19,21 +19,21 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Flowchart
 
-[Review-common flowchart](../../prepare-review-context/SKILL.md)
+See [review preparation](../../prepare-review-context/SKILL.md) and [report writing](../../write-review-report/SKILL.md).
 
 ```mermaid
 flowchart TD
   n1(["1. Request correctness review"]):::start
   n2{"2. Step 1 · Caller assigned a review leg?"}
-  n2a["2a. Run /prepare-review-context to prepare one review"]:::skill
-  n2b["2b. Dispatch reviewer · agent-pinned · background · serial"]:::dispatch
-  n2c["2c. Run /validate-review-report to validate the returned report"]:::skill
-  n2d(["2d. Report the verified path or failure"])
+  n2a["2a. Run /prepare-review-context for the comparison and report path"]:::skill
+  n2b["2b. Coordinate shared evidence for the pinned diff"]
+  n2c["2c. Dispatch reviewer · agent-pinned · background · serial"]:::dispatch
+  n2d(["2d. Return the validated result or failure"])
   n3{"3. Inputs match the review scope and assigned output?"}
   n3a(["3a. Report invalid or missing inputs"])
   n4["4. Step 2 · Load /code-standards"]:::skill
   n5["5. Trace intent, edge cases, failure paths, and invariants"]
-  n6["6. Step 3 · Write the verdict and report the path"]:::state
+  n6["6. Step 3 · Run /write-review-report and return the validated result or failure"]:::skill
 
   n1 --> n2
   n2 -->|"Standalone"| n2a
@@ -59,15 +59,15 @@ Function names describe coordinator actions.
 ```python
 def review(request):  # 1 · Request a review.
     if not request.is_assigned_leg():  # 2 · Step 1
-        inputs = run_review_common_for_one_review(request)  # 2a ·
-        result = dispatch_reviewer(inputs)  # 2b ·
-        verdict = validate_review_verdict(result)  # 2c ·
-        return report_path_or_failure(verdict)  # 2d ·
+        inputs = run_skill("prepare-review-context", request)  # 2a ·
+        prepare_shared_evidence(inputs)  # 2b ·
+        result = dispatch_reviewer(inputs)  # 2c ·
+        return result  # 2d ·
 
     if not inputs_match_scope_and_output(request):  # 3 ·
         return report_invalid_inputs()  # 3a ·
 
     load_skill("code-standards")  # 4 · Step 2
     findings = trace_behavior_against_intent_and_invariants(request)  # 5 ·
-    return write_and_report_verdict(findings, request.verdict_path)  # 6 · Step 3
+    return run_skill("write-review-report", findings, request.verdict_path)  # 6 · Step 3
 ```

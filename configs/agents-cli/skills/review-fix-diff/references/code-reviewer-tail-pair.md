@@ -8,6 +8,8 @@ If the caller supplies only a batch range, prepare it once. Use the pinned start
 
 Include tracked uncommitted edits only if the caller selected the working-tree option. Supply the caller's resolved spec and plan when available.
 
+If `testing` is selected, request assertion evidence only from [testing-review](../../testing-review/SKILL.md) once for the pinned diff. Pass the result or failure to the testing reviewer.
+
 Dispatch one fresh `reviewer` in the background for each key in `selected_reviews`. Run the selected reviews in parallel and skip the rest.
 
 | Key | Review skill |
@@ -22,7 +24,7 @@ Use `review_refactor_*` for `refactor`. Use `review_auto-review_*` with distinct
 
 Follow the [review rules](../../prepare-review-context/SKILL.md) for shared evidence, report format and permitted changes. Abort if anyone makes an unauthorized change.
 
-If a reviewer fails, identify the missing report and summarize the usable results. Check findings once and merge duplicates in the summary.
+Use each reviewer's validation result. If a review fails, identify the failed or missing report. Summarize the usable results and merge duplicates in the summary.
 
 Return the reports to the caller. A Yes authorizes only the review.
 

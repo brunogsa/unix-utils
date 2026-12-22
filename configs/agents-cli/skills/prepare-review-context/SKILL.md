@@ -6,6 +6,8 @@ user-invocable: false
 
 # Prepare review context
 
+Return the pinned comparison, report path and missing inputs to the caller. The coordinator prepares evidence and dispatches reviewers after this skill returns.
+
 ## Reuse a prepared context
 
 If the caller supplies a prepared context directory, read its receipts. Compare the repository, comparison range and working-tree policy with the requested scope.
@@ -34,6 +36,10 @@ Use `--working-tree` only when a standalone local skill or the final comment rev
 
 For incremental reviews, use `--exclude-through <base-tip-sha>` to exclude history imported from the base branch. For full PR reviews, use `--diff-file <patch>` after verifying that the adapter's snapshot matches the pinned review.
 
+Return the comparison files and report path. Stop here, including when proof preparation requested the comparison.
+
+## 2. Coordinator responsibilities
+
 Share the context once before starting reviewers. A standalone review follows the same rules with one reviewer.
 
 ### Required files and evidence
@@ -48,7 +54,9 @@ Share the context once before starting reviewers. A standalone review follows th
 
 ### Shared checks and permissions
 
-- Before starting reviewers, use [proof-review](../proof-review/SKILL.md) to complete shared checks and establish baselines. Supply the results and explain any missing outputs.
+- The coordinator completes shared checks and baselines once through [proof-review](../proof-review/SKILL.md) in preparation mode. Supply the results and explain any missing outputs.
+
+- When testing review is selected, request [assertion evidence](../testing-review/SKILL.md) once for the pinned diff. Pass the result to every testing reviewer.
 
 - Run `/check-doc-format comments --skip-unknown` once on the source paths under local review. Send the result or failure to the documentation reviewer.
 
@@ -60,13 +68,11 @@ Share the context once before starting reviewers. A standalone review follows th
 
 - A working-tree diff needs separate evidence for uncommitted edits.
 
-## 2. Supply context to reviewers
+### Supply context to reviewers
 
 Give each reviewer the same context, its skill name and its exact report path. Each reviewer applies its own criteria and writes its own result.
 
 Repeat preparation only if the scope or inputs change. On retry, reuse the context and supply a fresh output path.
-
-Return the context directory and missing inputs to each caller. The caller owns its report and can request [report writing](../write-review-report/SKILL.md) separately.
 
 ### Reviewer responsibilities
 
@@ -82,13 +88,13 @@ Return the context directory and missing inputs to each caller. The caller owns 
 
 - Treat missing or malformed results as incomplete reviews. Reuse all preparation on retry. For another judgment, use a separate output path and the same completed evidence.
 
-## 3. Validate findings
+### Finding ownership
 
 Assign one owner to each underlying defect. Correctness owns runtime failures, testing owns weak tests, security owns secret exposure, and refactor owns unnecessary wrappers.
 
 One reviewer's measurements can support another reviewer's finding. Merge similar symptoms at different sites only when a single fix addresses them.
 
-Validate the proposed findings once using the [shared rubric](../write-review-report/SKILL.md). Record each rejection and its reason.
+For reviews using [write-review-report](../write-review-report/SKILL.md), the writer checks candidates, records rejections and validates the report. Quality-gate separately confirms findings and validates the merged report.
 
 ## Workflow diagram
 
