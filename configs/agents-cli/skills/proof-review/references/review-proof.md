@@ -22,6 +22,8 @@ Compare the actual score against the required score and any planned score. Expla
 
 Keep agreed checks that can run only after merge in staging or production `PENDING AFTER DEPLOY` until runnable. Include the owner and timing.
 
+When reviewing a PR, raise an Important finding for an omitted post-deploy check, owner or timing. Accept the author's format if it supplies all three.
+
 For other items below the required score or with an unassessed actual score, raise one Important `NOT PROVEN` finding per item and identify the missing observation.
 
 Raise a Recommended finding when the evidence meets the required score but falls short of the plan.

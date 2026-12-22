@@ -269,9 +269,9 @@ On refresh, also pass the published body and available CI results. The renderer 
 
   - If you cannot safely share the proof, explain why in `Lacunas de verificação`. Use `Nível não aferido` if readers cannot inspect a record that supports the claimed level.
 
-- Under `Após o deploy`, list only the plan's checks and actions due after deployment.
+- Under `Após o deploy`, include each pending check or action once. Include follow-ups for `NOT PROVEN` items requiring production verification.
 
-  Give each item a row with its required level, owner and timing. Omit the level for actions without a proof target.
+  Name the item, owner and timing relative to deployment. Include the required level only when the item has a proof target.
 
   - List human-checked rows in the delivery report's Attention list with owner and timing.
 

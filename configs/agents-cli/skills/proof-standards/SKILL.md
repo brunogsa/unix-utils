@@ -29,7 +29,7 @@ Apply the redaction rules below before saving or sharing any of these records. T
 
 ## Manual proof in a checkout
 
-Record multi-step, environment-dependent or irreversible manual checks in `proof_<slug>.md` in the current working directory. Keep the file untracked through PR handoff even when a delivery report exists.
+Record multi-step, environment-dependent or irreversible manual checks in `proof_<slug>.md` in the current working directory. Keep the file untracked through handoff even when a delivery report exists.
 
 Use the template to append each dated check and its redacted evidence under its task. Leave existing artifacts for the human to clean up.
 
@@ -105,14 +105,10 @@ AI!: A proof is not an ensurance a process/discipline (like TDD) was executed. T
   - [Why] Readers cannot reproduce a check from a truncated command or result.
 
 - [Instruction] Keep raw evidence in the untracked `proofs/` folder for the worktree's lifetime.
-  - [Why] Reviewers need to check evidence independently through merge and from the PR body after cleanup.
+  - [Why] Reviewers need to check evidence independently while the checkout exists.
 
-  - [Example] A PR includes the full text up to 100 lines and 64 KB. For larger files, it includes the cited rows and the path in the working directory.
-
-  - [Example] For an image or video, the PR includes the GitHub upload link and the path in the working directory.
-
-- [Instruction] Before saving evidence to `proofs/` or sharing it in a PR, mask secrets, tokens, personal data, authorization headers and cookie headers.
-  - [Why] A PR body and a shared folder outlive the session, so an unmasked secret leaks to every later reader.
+- [Instruction] Before saving evidence or sharing it, mask secrets, tokens, personal data, authorization headers and cookie headers.
+  - [Why] Anyone who can read the saved record could reuse exposed credentials.
 
   - [Example] Cleanup leaves proof intact. When a delivery report is due, re-check that its evidence links resolve. A dead link counts as `NOT PROVEN`.
 
@@ -160,9 +156,6 @@ AI!: A proof is not an ensurance a process/discipline (like TDD) was executed. T
 
 AI!: I expected no mention about PRs here. The PR skills that should mention this one.
 
-- [Instruction] Put the gap in the scenario's fenced block and both scores in [PR evidence](../pr-proof-section/SKILL.md).
-  - [Why] Each audience needs to see the shortfall.
-
 ## Checks after merge
 
 AI!: A proof standards does not depends on the risk tier. A good practice is a good practice for a proof, no matter the delivery risk tier. I am finding it weird seeing risk tier mentions here, it seems they should happen somewhere else
@@ -172,14 +165,6 @@ AI!: A proof standards does not depends on the risk tier. A good practice is a g
 
 - [Instruction] Add each pending check as an after-deploy leaf in the criterion's `Proofs` tree.
   - [Why] A pre-merge reviewer can then distinguish pending work from missing proof.
-
-- [Instruction] Raise an Important finding if PR evidence omits an agreed post-deploy check, its owner or its timing. Accept the author's format in a colleague's PR.
-  - [Why] Without an owner and a deadline, reviewers can miss a pending check.
-
-- [Instruction] Under `Após o deploy` in PR evidence, list each pending item and each `NOT PROVEN` item requiring production verification once. Include the fields below.
-  - [Why] A single list prevents duplicate assignments.
-
-  - [Example] Item | required score or `-` for unscored actions | before or after deployment | owner | when to check
 
 - [Instruction] Require 7/7 immediately after deployment only for High or for Medium with prod-check intent set to yes.
   - [Why] Only a production check can inform an immediate rollback decision.

@@ -6,8 +6,6 @@ Use the category names and minimum scores in [proof-standards](../SKILL.md). Ris
 
 Delivery can proceed even when evidence falls short. `NOT PROVEN` records a shortfall. `PENDING AFTER DEPLOY` identifies a check that can run only after merge.
 
-[PR evidence](../../pr-proof-section/SKILL.md) shows the actual and required levels.
-
 ## Rows
 
 | Delivery type | Examples of proof | Does not count |

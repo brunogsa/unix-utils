@@ -1,24 +1,25 @@
 <!-- Template for proof_<slug>.md in the checkout.
 
-Keep this file untracked through PR handoff so the human can review it and clean up.
+Keep this file untracked through handoff so the human can review it and clean up.
 
-Write one bold line per check with the timestamp, action and outcome marker. Indent a code block with the complete redacted command, payload and output for the smallest sufficient check.
-Prefer searchable text that readers can compare. Avoid screenshots unless the agreed proof list includes before and after screenshots or videos of each state.
-Append checks under their tasks. Never replace earlier entries. -->
+Append each dated check under its task. Keep earlier entries. Use a bold line for the action and outcome, then a fenced block with the complete redacted command, payload and output.
 
-# Manual Tests - Evidences
+Prefer searchable text. Use screenshots or video when the agreed check calls for each state's before and after views. -->
+
+# Manual checks
 
 ## Task N: <task title>
 
-- **YYYY-MM-DD HH:MM - Short description of what you checked; observed result.** ✓
+- **YYYY-MM-DD HH:MM - Short description of what you checked. Observed result.** ✓
   ```
   <full redacted command, payload and output of this check>
   ```
 
-- **YYYY-MM-DD HH:MM - Another check; observed result.** ✓
+- **YYYY-MM-DD HH:MM - Another check. Observed result.** ✓
   ```
   <artifact>
   ```
 
 ## Task M: <task title>
+
 - ...

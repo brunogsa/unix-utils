@@ -1,7 +1,6 @@
 # Shared PR evidence
 
-Read [the proof catalog](../../proof-standards/SKILL.md).
-Use the PR merge base and the full snapshot SHA to classify tests.
+Use [proof standards](../../proof-standards/SKILL.md) to interpret scores. Classify tests against the PR merge base and full snapshot SHA.
 
 - Compare relevant tests at both commits. Put unchanged behavior assertions, including moves and renames, in `Preexistentes`. Put new tests and materially changed cases in `Novos ou alterados`.
   - Report any coverage lost when tests were removed as a gap.
@@ -27,6 +26,14 @@ Use the PR merge base and the full snapshot SHA to classify tests.
 
 - Copy proof-review's actual, planned (when available), and required scores for each proof item, including successes. Keep the agreed proof targets when the risk changes.
   - Do not assign actual scores from badges, claims, plans, or counts. Link the reviewed evidence and its execution SHA.
+
+### Publishing captures
+
+Keep each selected manual run's redacted fenced output verbatim. Only omit content inside an oversized payload. Identify the exact omission and keep the request, response and status.
+
+For other text artifacts, include complete redacted text up to 100 lines and 64 KB. Above either limit, include the cited rows and identify the local capture.
+
+For images and videos, include the approved GitHub upload link and identify the local file. Only link to evidence reviewers can open. Redact paths before publication.
 
 ## Markdown contract
 
