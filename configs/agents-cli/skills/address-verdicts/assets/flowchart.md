@@ -348,7 +348,8 @@ flowchart TD
 
 ### 10. Close with validation and a report
 
-The [proof-review skill](../../proof-review/SKILL.md) explains how to reuse matching receipts and check new committed snapshots.
+Use [proof-review](../../proof-review/SKILL.md) with `check-once` for clean commits, including merge and apply checks and refactor baselines.
+Run checks covering intentional tracked edits directly and save their logs without receipts. Unexpected changes make commit verification unavailable.
 
 Marked runs use their per-branch checks and CI watch.
 A qualifying quality-gate invocation receives the finding outcomes, test command and manifest of checks still due on the final commit.
@@ -357,9 +358,11 @@ A qualifying quality-gate invocation receives the finding outcomes, test command
 flowchart TD
   n59(["59. Applied findings and validation receipts"]):::start
   n59 --> n60{"60. Step 6 · Does this run own final validation?"}
-  n60 -->|"Yes"| n60a[["60a. Call /proof-review with the final range"]]:::skill
+  n60 -->|"Yes, clean commit"| n60a[["60a. Call /proof-review check-once with the final check inputs"]]:::skill
   n60 -->|"No"| n60b["60b. Hand off receipts to the caller or stack workflow"]
-  n60a & n60b --> n61["61. Record developer skips where outcome rules allow them"]:::state
+  n60 -->|"Yes, checking intentional edits"| n60c["60c. Save the direct check's exit code and log without a receipt"]:::state
+  n60 -->|"Yes, unexpected changes or missing command"| n60d["60d. Report validation unavailable"]
+  n60a & n60b & n60c & n60d --> n61["61. Record developer skips where outcome rules allow them"]:::state
   n61 --> n62["62. Report findings, fix verification, warnings, validation counts, and timing"]
   n62 --> n63{"63. Invoked by another skill?"}
   n63 -->|"Yes"| n63a(["63a. Return ledger and validation evidence to caller"])
@@ -635,10 +638,14 @@ def close_run(arguments, results):
     #      final range. Report failures without fixing them. Report a missing command
     #      as a failure to run. Marked branches use their own checks. Send the command
     #      and deferred integration manifest to a qualified quality-gate caller.
-    if owns_final_validation(arguments):                              # 60 ·
-        validation = call_proof_review(findings_and_receipts)          # 60a ·
-    else:
+    if not owns_final_validation(arguments):                          # 60 ·
         validation = hand_off_receipts(arguments, findings_and_receipts) # 60b ·
+    elif missing_command_or_unexpected_changes():
+        validation = report_unavailable()                              # 60d ·
+    elif check_covers_intentional_edits():
+        validation = run_directly_and_save_log_and_exit_code()         # 60c ·
+    else:
+        validation = proof_review_check_once(final_check_inputs())     # 60a ·
     record_eligible_unselected_findings_as_developer_skips(results)      # 61 ·
     report = compose_ledger_with_counts_timing_and_warnings(results, validation)  # 62 ·
     if arguments.invoked_by_skill:                                      # 63 ·

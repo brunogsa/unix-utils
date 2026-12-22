@@ -25,27 +25,19 @@ Give every worker that inventory, including on retries and repeated reviews.
 Use a clean checkout of the pinned SHA. If the review includes uncommitted edits, state that receipts cover only committed files.
 Run the checks under the gate's [headroom and heavy-command rules](../../quality-gate/SKILL.md).
 
-Keep mutation testing disabled in quality-gate. Mark proof as unavailable if the machine lacks capacity or another problem prevents the run.
+Skip mutation testing during proof preparation for quality-gate. The coordinator handles mutation testing separately under its metrics policy.
 
-```sh
-python3 <proof-review-dir>/scripts/run-check-once.py \
-  --run-dir <RUN_DIR> --cwd <checkout-cwd> --commit <REVIEWED> \
-  --scope <scope> --environment <environment> -- <exact argv>
-```
+Mark proof as unavailable if the machine lacks capacity or another problem prevents the run.
 
-The [check runner](../scripts/run-check-once.py) stores one receipt and full log per repository, checkout working directory, commit, command, scope, and environment.
+Use the [check-once procedure](../SKILL.md#run-one-check-with-check-once) for each distinct check at the reviewed SHA. Record the returned status and evidence paths in the inventory.
 
 For receipt maintenance, see the [atomic writer](../scripts/atomic_write.py) and [runner tests](../scripts/tests/).
-
-Pass identical inputs for identical checks. Even a failed check gets a receipt.
-
-Read the receipt's exit code and problem field to tell whether the check failed or the result is unavailable.
 
 If a check fails, reproduce the failure at the pinned merge base in one clean worktree of the same repository.
 
 Use the same scope, command and fixture. If the fixture cannot match or the revisions are identical, explain why baseline proof is unavailable.
 
-Supply `--base-cwd <base-cwd> --base-commit <BASE_SHA>` before the `--` separator to request a baseline receipt when the reviewed check is red.
+For this comparison, add `--base-cwd <base-cwd> --base-commit <BASE_SHA>` before the runner's `--` separator. It runs the baseline only when the reviewed check fails.
 The runner lists the baseline separately. Its exit status still represents the reviewed check.
 
 When a check fails in pinned CI but passes locally, use the CI log to identify the failure.

@@ -17,6 +17,8 @@ The [skill steps](../SKILL.md) govern execution. The pseudo-code comments match 
 
 ## Flowchart
 
+### Prepare and review proof
+
 ~~~mermaid
 flowchart TD
   n1["1. Start /proof-review"]:::start
@@ -56,6 +58,29 @@ flowchart TD
 ~~~
 
 [Review context](../../prepare-review-context/SKILL.md). [Risk rating](../../rate-change-risk/SKILL.md). [Proof standards](../../proof-standards/SKILL.md).
+
+### Run one check without a review
+
+~~~mermaid
+flowchart TD
+  n12["12. Start /proof-review check-once with the caller's exact inputs"]:::start
+  n13["13. Apply /proof-standards and the caller's safety and resource limits"]:::skill
+  n14["14. Run run-check-once.py to reuse or write a receipt and full log"]:::hook
+  n15{"15. Valid receipt and log with no recorded problem?"}:::gate
+  n15a["15a. Return unavailable with the reason and any evidence"]
+  n16["16. Return passed for zero or failed otherwise, with exit code, paths and reuse flag"]
+  n12 --> n13 -->|"Allowed"| n14 --> n15
+  n13 -->|"Blocked"| n15a
+  n15 -->|"No"| n15a
+  n15 -->|"Yes"| n16
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
 
 ## Pseudo-code
 
@@ -103,4 +128,13 @@ def judge_prepared_proof(inventory, risk):
     standards = load_evidence_standards()
     # 10 · Judge the prepared proof and write findings and evidence section
     return write_proof_report(inventory, risk, standards)
+
+
+def check_once(inputs):                                                # 12 ·
+    if not safe_and_within_limits(inputs):                             # 13 ·
+        return unavailable_with_reason(inputs)                         # 15a ·
+    result = run_or_reuse_check(inputs)                                # 14 ·
+    if not valid_receipt_and_log(result) or result.problem:            # 15 ·
+        return unavailable_with_evidence(result)                       # 15a ·
+    return report_check("passed" if result.exit_code == 0 else "failed", result)  # 16 ·
 ```
