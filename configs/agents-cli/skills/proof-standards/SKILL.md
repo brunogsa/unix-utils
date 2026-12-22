@@ -45,6 +45,24 @@ AI!: I expected no mention of brainstorm-how and to-plan in this file
 
 AI!: Not sure this bullet below should live here
 
+## The proof scale
+
+The score measures how directly the evidence checks the claim.
+
+| Score | What we have |
+|---|---|
+| 1/7 | Someone says it works. |
+| 2/7 | We can point to the code or documentation supporting the claim. |
+| 3/7 | We can walk through exactly how the behavior occurs. |
+| 4/7 | A test calls the implementation directly and checks the result. |
+| 5/7 | We use the product as a caller would, with external dependencies simulated or controlled. |
+| 6/7 | We exercise the behavior against real external systems outside production. |
+| 7/7 | We verify the behavior in production after deployment. |
+
+At 5/7, prefer captured data through the CLI, API or UI. LocalStack, local DynamoDB and PostgreSQL in Docker qualify.
+
+At 6/7, require a real response from a sandbox, staging, user acceptance, preproduction or read-only production service. Count staging deployments before merge only where permitted. Only infrastructure can earn 6/7 with `terraform plan` against the real account.
+
 ## Required scores by category
 
 AI!: I think we should present the score scale first, then the required score per category
@@ -65,24 +83,6 @@ Use these minimums before merge. The plan checker reads each category and score 
 | Refactor | 4 |
 | CI tooling | 4 |
 | Chore script | 4 |
-
-## The proof scale
-
-The score measures how directly the evidence checks the claim.
-
-| Score | What we have |
-|---|---|
-| 1/7 | Someone says it works. |
-| 2/7 | We can point to the code or documentation supporting the claim. |
-| 3/7 | We can walk through exactly how the behavior occurs. |
-| 4/7 | A test calls the implementation directly and checks the result. |
-| 5/7 | We use the product as a caller would, with external dependencies simulated or controlled. |
-| 6/7 | We exercise the behavior against real external systems outside production. |
-| 7/7 | We verify the behavior in production after deployment. |
-
-At 5/7, prefer captured data through the CLI, API or UI. LocalStack, local DynamoDB and PostgreSQL in Docker qualify.
-
-At 6/7, require a real response from a sandbox, staging, user acceptance, preproduction or read-only production service. Count staging deployments before merge only where permitted. Only infrastructure can earn 6/7 with `terraform plan` against the real account.
 
 ## Before merge
 
