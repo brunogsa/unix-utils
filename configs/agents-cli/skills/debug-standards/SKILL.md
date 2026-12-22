@@ -80,9 +80,12 @@ printf 'TOKEN %s\n' "${token_state:-absent}"
 
 ## Escalation after three failed fixes
 
+- [Instruction] **CRITICAL: Stop and escalate after three failed fixes. State their shared premise in one sentence and question the layer boundaries, data model and code.**
+  - [Why] Repeated failures suggest the fixes share a faulty assumption.
+
 AI!: The example below is an instruction hidden
 
-- [Instruction] **CRITICAL: After three failed fixes, stop and escalate. State their shared premise in one sentence. Question the layer boundaries and data model as well as the code.**
-  - [Why] Three failures challenge the shared premise, especially if each fix produces a new symptom.
+- [Instruction] After three failed fixes, search the web for the exact symptom. Remove secrets and private details from the query.
+  - [Why] A known issue in the same version may explain why local fixes failed.
 
-  - [Example] Then search the web for the exact symptom, such as the error message, a stack trace fragment, the library and version, or the framework and error code.
+  - [Example] Search for the error code and framework version or a distinctive stack frame and library version.
