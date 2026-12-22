@@ -88,13 +88,10 @@ Use these minimums before merge. The plan checker reads each category and score 
 
 AI!: It seems this file is overcomplicated. Unslop, brofy. Remove obvious and duplicated statements. Be careful with instructions that are optional, but arent worded like that.
 
-- [Instruction] Run the service and infrastructure locally before merge. Use remote production-like environments or mocks for external systems.
-  - [Why] Local runs expose integration failures before deployment.
-
 - [Instruction] Cap checks at 5/7 when all external systems are mocked or emulated, including captured replays.
   - [Why] Simulated responses cannot confirm live behavior.
 
-- [Instruction] When running locally with production environment variables, block or mock production writes and mock or emulate the remaining dependencies.
+- [Instruction] When running locally with production environment variables, block or mock production writes and mock or emulate all remaining dependencies.
   - [Why] A branch under test could change live data.
 
 AI!: A proof is not an ensurance a process/discipline (like TDD) was executed. That process belong to other skills. A commit is not a proof.
@@ -143,38 +140,10 @@ AI!: A proof is not an ensurance a process/discipline (like TDD) was executed. T
 | Measurements | For latency, counts or coverage, how many runs support the result, how much did the values vary and what limits a twofold improvement? |
 | Cleanup | Did the local run stop only processes it started, without killing processes by name? |
 
-## When evidence falls short
-
-- [Instruction] Attempt each agreed pre-merge check. If a repository capability is missing, file a task, try the next-best proof and record `NOT PROVEN`, in that order.
-  - [Why] Recording the missing capability before accepting weaker evidence keeps the original requirement visible.
-
-- [Instruction] File work repository gaps as `[Side][Recommended]` and fix them in separate PRs. Reserve `[Harness]` for unix-utils.
-  - [Why] Missing verification tools need their own work outside the delivery.
-
-- [Instruction] Record shortfalls as nonblocking Important findings in delivery records. Use `NOT PROVEN: <item> - actual <N>/7 or unassessed, required <M>/7 - <why>`.
-  - [Why] Readers need to see how much of the agreed proof the check established.
-
 AI!: I expected no mention about PRs here. The PR skills that should mention this one.
-
-## Checks after merge
 
 AI!: A proof standards does not depends on the risk tier. A good practice is a good practice for a proof, no matter the delivery risk tier. I am finding it weird seeing risk tier mentions here, it seems they should happen somewhere else
 
-- [Instruction] Label checks possible only after merge `PENDING AFTER DEPLOY: <item> - required score <N>/7 - <who checks, when>`. Omit the score for unscored actions.
-  - [Why] A check that cannot run yet has no failure to report.
-
-- [Instruction] Add each pending check as an after-deploy leaf in the criterion's `Proofs` tree.
-  - [Why] A pre-merge reviewer can then distinguish pending work from missing proof.
-
 AI!: Again, I expected no mention to implement skill here. Maybe implement should reference this one, not the opposite.
-
-- [Instruction] List human-owned actions in the delivery report's Attention section. Never let `implement` run them.
-  - [Why] Actions such as applying Terraform remain under human control.
-
-- [Instruction] Resume AI-owned checks in `implement` when the user confirms deployment or `watch-pr` tracks deployment through its opt-in `gh run watch` mode.
-  - [Why] An earlier check could exercise the previous release.
-
-- [Instruction] If a deployment check fails, prepare a hotfix or revert and wait for the user's decision.
-  - [Why] The user chooses how to restore service.
 
 AI!: I guess those prose and tables on this files should probably be refactored to be a reference, if lazy loadable, or maybe even a different skill? Let's discuss this

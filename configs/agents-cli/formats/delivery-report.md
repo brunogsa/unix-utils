@@ -22,7 +22,14 @@ The Actual Evidence Score comes from an independent assessment of surviving curr
 
 ## Open items
 
-Put `NOT PROVEN` and `PENDING AFTER DEPLOY` lines in fenced blocks dated YYYY-MM-DD. The form for a failed or unfinished deployment is
+Put gaps and pending items in the scenario's fenced block dated YYYY-MM-DD. Omit the score for unscored actions.
+
+```text
+NOT PROVEN: <item> - actual <N>/7 or unassessed, required <M>/7 - <why>
+PENDING AFTER DEPLOY: <item> - required score <N>/7 - <who checks, when>
+```
+
+For a failed or unfinished deployment, use this form.
 
 ```text
 NOT PROVEN: post-deploy check - actual <N>/7 or unassessed, required <M>/7 - deploy failed|not finished

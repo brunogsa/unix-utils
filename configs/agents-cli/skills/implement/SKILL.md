@@ -499,6 +499,14 @@ A worker using the delivery checkout can return its existing path directly.
 
 - Record each capture path or proof gap in the unit's scratchpad notes for §8.4. Keep the captured content in `proofs/`.
 
+##### Run the agreed checks
+
+Attempt each agreed pre-merge check. For service or infrastructure changes, run the affected components locally against remote production-like environments or mocks. Apply [proof standards](../proof-standards/SKILL.md) before using production variables.
+
+If a missing capability prevents a check, file a task first. In work repositories, use `[Side][Recommended]` and a separate PR. Reserve `[Harness]` for unix-utils.
+
+Then try the next-best proof. Record the shortfall as a nonblocking Important `NOT PROVEN` finding in the [delivery report](../../formats/delivery-report.md#open-items). Keep checks possible only after deployment pending.
+
 ##### Store captures
 
 - Read `git rev-parse --short=7 HEAD` and use the first seven hex characters.
@@ -789,7 +797,7 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
 
 3. For a requested PR, [rate the branch and reconcile after-deploy rows](references/batch-end-pr.md#rate-the-tier-first) first.
 
-   Write and check the [delivery report](#write-the-delivery-report) for final HEAD, even without a PR or gate commits.
+   [Run any outstanding agreed checks](#run-the-agreed-checks) for final HEAD. Write and check the [delivery report](#write-the-delivery-report) even without a PR or gate commits.
 
    For a requested PR, if scoring, recapture or cleanup changes the proof, [reconcile the after-deploy rows again](references/batch-end-pr.md#prepare-pr-evidence-before-the-report). Update and recheck the report before opening the PR.
 
