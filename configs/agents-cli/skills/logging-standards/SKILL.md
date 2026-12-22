@@ -1,63 +1,68 @@
 ---
 name: logging-standards
-description: Use before adding, changing or reviewing log statements, progress reporting or tracing. Choose the event, level, fields and context to log.
+description: Use when adding, changing or reviewing logs, progress updates or traces. Covers what to log, which level to use and how to protect sensitive data.
 user-invocable: false
 instructions-budget: 15
 ---
 
 # Logging standards
 
-For runtime messages, see [code-standards](../code-standards/SKILL.md). For project terms, see [doc-standards](../doc-standards/SKILL.md).
+See [code standards](../code-standards/SKILL.md) for runtime messages and [documentation standards](../doc-standards/SKILL.md) for project terms.
 
-## Responsibility and progress
+## Where to log
 
-- [Instruction] Let the controller own logging. Avoid duplicate `info` across layers. Helpers may log at `debug`, or at `info` only for facts the controller cannot observe.
-  - [Why] When only one layer logs each fact, readers know where to look and see each event once.
+- [Instruction] Let the controller handle logging. Avoid duplicate `info` entries across layers. Helpers can use `debug`. Use `info` in a helper only for facts the controller cannot see.
+  - [Why] Duplicate entries make one event look like several.
 
-- [Instruction] When a caller provides context for logging or tracing, group the request ID, user and trace in one optional `ctx` object.
-  - [Why] Separate parameters for these values complicate every layer, even where the business logic ignores them.
+- [Instruction] When the caller supplies logging or tracing context, group the request ID, user and trace in one optional `ctx` object.
+  - [Why] Otherwise every layer has to pass separate values that the business logic may never use.
 
-- [Instruction] For work that takes more than one minute, log progress at regular intervals. Include completed work and the total when known.
-  - [Why] People need to tell whether a calculation or a slow transfer is still making progress.
+## Which level to use
 
-- [Instruction] Show progress in I/O loops with a counter like `[3/70] item-name`.
-  - [Why] If a loop seems to hang, the counter shows whether it is advancing and where it stopped.
+- [Instruction] Choose the level by cause. Use `info` for expected events and invalid caller input, `warn` for degraded service or recovery, and `error` for failures that need action.
+  - [Why] Warnings for invalid requests make normal traffic look like a service problem.
 
-## Fields and sensitive data
+  - [Example] `info` covers a 400 for invalid input, a lookup with no match, a disabled feature flag, an operation starting or ending, and an outbound call.
 
-- [Instruction] Write logs with separate, searchable fields for the level, timestamp, correlation or trace ID, message and context. Do not combine them into one string.
-  - [Why] Separate fields let engineers filter by request ID or level without parsing the message.
+  - [Example] `warn` covers a fallback after the primary service fails, a successful retry or recovery from an unexpected state.
 
-- [Instruction] On failure, log the full input that caused it. Exclude secrets and mask sensitive values unless the user approved those fields.
-  - [Why] The input lets engineers reproduce the error without searching for the original request.
+  - [Example] `error` covers a call that fails after all retries or a payload no mapper can process.
 
-- [Instruction] Keep every log key and use `null` for an empty field.
-  - [Why] `null` confirms an empty field. A missing key may mean an old deployment or code that never ran.
-  - [Example] Replace `...(category && { category })` with `category: category ?? null`. In JavaScript, `category: undefined` also drops the key.
+- [Instruction] When `info` reports counts, IDs or status, pair it with a `debug` entry containing the full permitted payload. Sort copies of arrays for the log.
+  - [Why] Short summaries cost less to write and scan. Engineers can enable details without changing the order of the original data.
 
-- [Instruction] Search the codebase with grep and reuse the existing log key for the value when one exists.
-  - [Why] A search for one key misses records that use the other.
-  - [Example] Replace `extendContext({ cnpj: CNPJ })` with `extendContext({ schoolDocNumber: CNPJ })` to match the name the rest of the code already logs.
+## What to record
 
-- [Instruction] Before shipping logs, ask which sensitive fields to include. Check CPF, CNPJ, email, addresses, tokens and free text individually. Never log secret credentials.
-  - [Why] Including a field by default can expose personal data. Omitting it by default also skips the decision.
+- [Instruction] Before shipping logs, ask the user which sensitive fields to include. Check CPF, CNPJ, email, addresses, tokens and free text individually. Never log secret credentials.
+  - [Why] A field that helps diagnose one problem can expose someone's personal data.
 
-## Levels and messages
+- [Instruction] When an operation fails, log the full input that caused it. Always remove secrets. Mask other sensitive values unless the user approved those specific fields.
+  - [Why] Engineers can reproduce the failure without tracking down the original request.
 
-- [Instruction] Choose the log level by cause. Use `warn` for system degradation and `info` for invalid caller input.
-  - [Why] If each bad request generates a warning, the warning rate tracks traffic and obscures system health.
-  - [Example] Use `info` for expected outcomes like a 400 for an invalid body, a lookup with no match, a disabled feature flag, operation start and end, or outbound calls.
+- [Instruction] Give the level, timestamp, correlation or trace ID, message and context separate searchable fields.
+  - [Why] Engineers can filter by request or level without parsing a string.
 
-  - [Example] Use `warn` when the system recovers, for example by using a fallback after the primary fails, retrying successfully or returning to normal after an unexpected state.
+- [Instruction] Use `grep` to find the key the codebase already uses for a value. Reuse it when it exists.
+  - [Why] A search for one key misses entries under another.
+  - [Example] If the application logs `schoolDocNumber`, use `extendContext({ schoolDocNumber: CNPJ })` instead of introducing `cnpj`.
 
-  - [Example] Use `error` for failures that require action, such as a call to another service that failed after every retry or a payload no mapper can process.
+- [Instruction] Keep every key. Use `null` for an empty field.
+  - [Why] A missing key can mean an older version ran or the code never reached that step.
+  - [Example] In JavaScript, use `category: category ?? null`. Both `...(category && { category })` and `category: undefined` can omit the key from JSON.
 
-- [Instruction] Pair each `info` log of counts, IDs or status with a `debug` log containing the full permitted payload. Sort copies of the arrays for the log.
-  - [Why] Short `info` entries cost less to write and take less time to scan. Engineers can enable `debug` for details.
+## How to show progress
 
-- [Instruction] Never add branches, variables, pass-through parameters or early returns solely for logging. Use context already available at the call site.
-  - [Why] An inline log gives the same information without adding another execution path for readers to trace.
-  - [Example] Replace `if (professorLines.length > 0) { logger.debug({ message: '…' }) }` with an unconditional log that includes `professorLinesCount: professorLines.length` in the payload.
+- [Instruction] For work lasting more than a minute, log progress regularly. Include the amount completed and the total when known.
+  - [Why] People can tell whether a long calculation or transfer is still advancing.
 
-- [Instruction] Make every reducer, accessor and template expression in logs tolerate undefined or empty inputs so logging never interrupts the operation.
-  - [Why] If logging crashes, engineers lose the evidence they need to diagnose the original failure.
+- [Instruction] Show progress in I/O loops with a counter such as `[3/70] item-name`.
+  - [Why] If the loop stalls, the last entry identifies where it stopped.
+
+## Keep logging safe
+
+- [Instruction] Use values already available where you log. Never add branches, variables, pass-through parameters or early returns just for logging.
+  - [Why] Extra control flow makes the operation harder to follow.
+  - [Example] Log `professorLinesCount: professorLines.length` even when the count is zero. Skip the `if (professorLines.length > 0)` guard.
+
+- [Instruction] Handle empty or undefined inputs in every reducer, property lookup and template expression used for logging.
+  - [Why] A log statement that throws can interrupt the operation and hide the original failure.
