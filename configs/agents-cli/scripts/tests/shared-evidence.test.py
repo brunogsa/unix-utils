@@ -77,9 +77,81 @@ def test_automated_evidence_requires_a_file_quoted_title_and_level_for_every_tes
         CHECK(evidence, "Medium")
 
 
-def test_low_guide_cannot_recommend_files():
+def test_low_guide_cannot_recommend_production_files():
     with pytest.raises(ValueError, match="cap of 0 files"):
         CHECK(EVIDENCE.replace("Risco: Médio", "Risco: Baixo"), "Low")
+
+
+def guide_with_recommendations(label, recommendations):
+    before, guide = EVIDENCE.split("<summary>Arquivos recomendados</summary>\n\n", 1)
+    return (
+        before.replace("Risco: Médio", f"Risco: {label}")
+        + "<summary>Arquivos recomendados</summary>\n\n"
+        + "\n".join(recommendations)
+        + "\n\n</details>"
+        + guide.split("</details>", 1)[1]
+    )
+
+
+def recommend_file(path, label=None):
+    return f"- [{label or path}:42](https://github.com/owner/repo/blob/abc1234/{path}#L42) Verificar o fluxo de compra."
+
+
+def recommendation_error(evidence, tier):
+    try:
+        CHECK(evidence, tier)
+    except ValueError as error:
+        return str(error)
+    return None
+
+
+@pytest.mark.parametrize(
+    ("tier", "risk_label", "code_files"),
+    [
+        ("Low", "Baixo", []),
+        ("Medium", "Médio", ["checkout.ts", "provider.ts"]),
+        ("High", "Alto", ["checkout.ts", "provider.ts", "orders.ts", "billing.py"]),
+    ],
+)
+def test_test_recommendations_do_not_use_the_code_file_allowance(tier, risk_label, code_files):
+    test_files = [
+        "src/checkout.spec.ts",
+        "tests/checkout.test.py",
+        "src/provider.integration.spec.ts",
+        "src/checkout.e2e.test.ts",
+        "integration/checkout.integration.spec.ts",
+        "e2e/checkout.e2e.test.ts",
+    ]
+    recommendations = [recommend_file(path) for path in test_files + code_files]
+    evidence = guide_with_recommendations(risk_label, recommendations)
+    assert recommendation_error(evidence, tier) is None
+
+
+@pytest.mark.parametrize(
+    ("path", "label"),
+    [
+        ("orders.ts", "orders.test.ts"),
+        ("checkout.test.ts/orders.ts", "orders.ts"),
+        ("orders.ts?name=orders.test.ts", "orders.ts"),
+        ("integration/orders.ts", "orders.ts"),
+    ],
+    ids=["misleading-label", "test-like-parent", "test-like-query", "integration-directory-only"],
+)
+def test_one_excess_production_file_still_fails_with_tests_in_the_guide(path, label):
+    recommendations = [
+        recommend_file("checkout.spec.ts"),
+        recommend_file("checkout.ts"),
+        recommend_file("provider.ts"),
+        recommend_file(path, label),
+    ]
+    evidence = guide_with_recommendations("Médio", recommendations)
+    assert recommendation_error(evidence, "Medium") == "review guide exceeds the Medium cap of 2 files"
+
+
+def test_a_test_file_recommendation_still_needs_its_paragraph():
+    link = "- [checkout.spec.ts:42](https://github.com/owner/repo/blob/abc1234/checkout.spec.ts#L42)"
+    evidence = guide_with_recommendations("Baixo", [link])
+    assert recommendation_error(evidence, "Low") == "a file recommendation needs a link followed by a paragraph"
 
 
 def test_recommended_file_needs_a_paragraph_next_to_its_link():
