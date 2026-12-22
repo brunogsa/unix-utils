@@ -183,7 +183,7 @@ AI!: I think below we arent talking only about prose. Any reference-like file sh
 AI!: The why below is also incomplete. Without inlining an "always-on" piece, it maskarades the budgets, allowing AI to game them.
 
 - [Instruction] Inline required reading in SKILL.md or the step that always needs it. Trim it to fit or propose a budget override.
-  - [Why] Readers can miss a required step when the instructions look optional.
+  - [Why] Splitting required reading hides its total cost from file budgets and makes required steps look optional.
 
 - [Instruction] Keep SKILL.md tool-neutral. Put tool-specific steps in `references/claude-code.md` or `references/codex.md` and explain when to read each.
   - [Why] Each session needs instructions for just one tool.
