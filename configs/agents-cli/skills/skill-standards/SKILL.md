@@ -33,9 +33,6 @@ For frontmatter, see [cost and time caps](../../formats/frontmatter-caps.md) for
 
 AI!: Remove the bullet below. I no longer use skill-creator a loooong time.
 
-- [Instruction] Use this skill directly when writing or editing SKILL.md. Never load `skill-creator` first.
-  - [Why] The upstream guidance can conflict with this repo's rules for budgets and shared formats.
-
 - [Instruction] Group links at the start of each `*-standards` skill, before its first section. Say when to follow each one. Keep literal examples of link syntax with their rules.
   - [Why] Readers can find the right guidance before starting work without opening every linked file.
 
