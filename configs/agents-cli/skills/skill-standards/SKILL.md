@@ -14,8 +14,7 @@ AI!: Not sure this the bullet below is needed. This repo AGENTS.md should provid
 
 AI!: Not sure this should instruction below is necessary. I think that either instruct-why-pairs should be a format, not a skill, and the instruction is kept. Or, the skill is kept and it loads by itself when needed and it appears here just as a link/reference, not as a instruction. Also, there is a why important below that is, the instruct-why-pairs serve for controlling in a more deterministic way the instruction budget, for an advance context management
 
-- [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing a `*-standards` skill, but not an ordinary skill.
-  - [Why] Those skills carry `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` markers ordinary prose lacks.
+[Instruction and reason pairs](../instruct-why-pairs/SKILL.md) give standards a consistent structure so the audit can count instructions against their budgets.
 
 AI!: The why below seems slop. I think the point is more about having a proper organization for this repo, and a more consistent shape for them, making it easier for me keep up with the harness evolution
 
