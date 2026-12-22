@@ -4,7 +4,8 @@ Each `proof-standards` row gives examples of evidence the user accepts or reject
 
 Use the category names and minimum scores in [proof-standards](../SKILL.md). Risk determines whether production verification is also required.
 
-Delivery can proceed even when evidence falls short. In delivery records, use `NOT PROVEN` for a shortfall and `PENDING AFTER DEPLOY` for a check that runs after merge.
+Delivery can proceed even when evidence falls short. `NOT PROVEN` records a shortfall. `PENDING AFTER DEPLOY` identifies a check that can run only after merge.
+
 [PR evidence](../../pr-proof-section/SKILL.md) shows the actual and required levels.
 
 ## Rows
@@ -23,3 +24,11 @@ Delivery can proceed even when evidence falls short. In delivery records, use `N
 | Refactor | The same suite passing before and after the change | A passing run after the change alone |
 | CI tooling | Output from the run that exercises the changed workflow | A badge without the run output |
 | Chore script | The script's output showing the expected effect | The command alone |
+
+## Reporting gaps
+
+- A missing sandbox leaves a gap even after the local test passes. `NOT PROVEN: Protheus readback - actual 4/7, required 6/7 - no Protheus sandbox reachable`.
+
+- If staging deploys only after merge, a Low risk alarm check can require 6/7 and remain `PENDING AFTER DEPLOY`. Without a later check, report the best pre-merge proof as `NOT PROVEN`.
+
+- An unscored action uses `PENDING AFTER DEPLOY: <action> - <who, when>`. A human applying Terraform owns that action.
