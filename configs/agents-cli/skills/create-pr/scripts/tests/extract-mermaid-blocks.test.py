@@ -99,6 +99,33 @@ def test_should_keep_nonmatching_closing_fences_inside_the_block(tmp_path):
     assert _run(plan) == (0, b"```mermaid\n````\n``` text\n```\r\n```\v\n\t```\t\n", b"")
 
 
+@pytest.mark.parametrize("appendix", [
+    b"Interview brief", b"Original solution brief", b"Original problem brief",
+])
+def test_should_emit_public_diagrams_and_exclude_private_diagrams(tmp_path, appendix):
+    public_diagram = b"```mermaid\ngraph LR\nClient --> Server\n```\n"
+    plan = _source(
+        tmp_path, "Plan.md",
+        b"## Task Design\n" + public_diagram
+        + b"\n## " + appendix + b"\n### Interview notes\n## Task Design\n"
+        b"```mermaid\ngraph LR\nPrivate --> Decision\n```\n",
+    )
+
+    assert _run(plan) == (0, public_diagram, b"")
+
+
+def test_should_report_no_diagrams_when_only_interview_brief_contains_one(tmp_path):
+    plan = _source(
+        tmp_path, "Plan.md",
+        b"## Task Design\nPublic scope\n\n## Interview brief\n"
+        b"```mermaid\ngraph LR\nPrivate --> Decision\n```\n",
+    )
+
+    status, stdout, _ = _run(plan)
+
+    assert (status, stdout) == (2, b"")
+
+
 def test_should_emit_unterminated_blocks_per_file_with_one_aggregate_warning(tmp_path):
     plan = _source(tmp_path, "Plan.md", b"```mermaid\ngraph LR\n\n\n")
     empty = _source(tmp_path, "Empty.md", b"")
@@ -109,6 +136,17 @@ def test_should_emit_unterminated_blocks_per_file_with_one_aggregate_warning(tmp
         b"```mermaid\ngraph LR\n\n\n\n```mermaid\ngraph TD\n",
         UNTERMINATED,
     )
+
+
+def test_should_reject_the_whole_batch_on_indented_private_boundary(tmp_path):
+    spec = _source(tmp_path, "Spec.md", b"```mermaid\ngraph LR\nPublic --> Step\n```\n")
+    plan = _source(tmp_path, "Plan.md", b" ## Interview brief\n```mermaid\ngraph LR\nPrivate --> Step\n```\n")
+
+    status, output, error = _run(spec, plan)
+
+    assert (status, output) == (1, b"")
+    assert b"interview" in error
+    assert b"Private" not in error
 
 
 def test_should_report_no_blocks_for_nonmatching_opening_fences(tmp_path):

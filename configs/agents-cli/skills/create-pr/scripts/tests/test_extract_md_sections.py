@@ -113,6 +113,42 @@ def test_extracts_to_eof_without_an_appendix(tmp_path):
     assert (result.returncode, result.stdout, result.stderr) == (0, TASK_DESIGN, b"")
 
 
+@pytest.mark.parametrize("appendix", [
+    b"Interview brief", b"Original solution brief", b"Original problem brief",
+])
+def test_excludes_interview_sections_even_when_requested_by_name(tmp_path, appendix):
+    (tmp_path / "plan.md").write_bytes(
+        b"# Plan\n\n" + TASK_DESIGN
+        + b"\n## " + appendix + b"\nPrivate decision\n"
+        b"### Interview notes\n## Task Design\nPrivate task design\n"
+        b"```mermaid\ngraph LR\nPrivate --> Decision\n```\n"
+    )
+
+    result = extract(tmp_path, b"plan.md", b"Task Design", appendix)
+
+    assert (result.returncode, result.stdout) == (0, TASK_DESIGN)
+
+
+def test_refuses_a_raw_interview_without_its_private_boundary(tmp_path):
+    (tmp_path / "plan.md").write_bytes(TASK_DESIGN + b"\n# Interview brief for Private work\nPrivate reply\n")
+
+    result = extract(tmp_path, b"plan.md", b"Task Design")
+
+    assert (result.returncode, result.stdout) == (1, b"")
+    assert b"interview" in result.stderr
+    assert b"Private" not in result.stderr
+
+
+def test_extracts_public_section_even_with_an_unclosed_private_fence(tmp_path):
+    (tmp_path / "plan.md").write_bytes(
+        TASK_DESIGN + b"\n## Interview brief\n```mermaid\nPrivate --> Decision\n"
+    )
+
+    result = extract(tmp_path, b"plan.md", b"Task Design")
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, TASK_DESIGN, b"")
+
+
 @pytest.mark.parametrize("opener", [b"```", b"~~~"], ids=["backtick", "tilde"])
 def test_refuses_an_unclosed_fence_without_printing_a_partial_section(tmp_path, opener):
     (tmp_path / "plan.md").write_bytes(
