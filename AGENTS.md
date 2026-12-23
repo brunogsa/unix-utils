@@ -37,7 +37,7 @@ Edit the [harness diary and backlog](docs/harness/README.md) only at Bruno's req
 
 ## Editing configuration
 
-- Read and edit tracked sources under `configs/`, including skills. Installed links can point to stale copies. Claude Code's `/config`, `git config --global` and `gh auth setup-git` can replace symlinks with regular files.
+- Read and edit tracked sources under `configs/`, including skills. Installed copies can go stale. Claude Code's `/config`, `git config --global` and `gh auth setup-git` can replace symlinks with regular files.
 
 - Use [personal-environment](configs/agents-cli/skills/personal-environment/SKILL.md) for installed paths, permissions and symlinks.
 
@@ -81,4 +81,14 @@ Find affected suites by searching for the changed script or entrypoint. Check [p
 
 ## Git workflow
 
-Commit directly to the default branch.
+Commit inline changes directly to `master` by default. This includes work planned in Claude Code or Codex's built-in planning mode.
+
+When implementing a custom spec or plan from [to-spec](configs/agents-cli/skills/to-spec/SKILL.md) or [to-plan](configs/agents-cli/skills/to-plan/SKILL.md), use the following PR workflow even if the client also generated a plan.
+
+Check out a feature branch before starting that implementation. Never commit it directly to `master`.
+
+After the required checks, use [create-pr](configs/agents-cli/skills/create-pr/SKILL.md) to open a draft GitHub PR for each reviewable change.
+
+Target `master` for independent changes. For dependent changes, follow [implement](configs/agents-cli/skills/implement/SKILL.md) to stack PRs. Target the parent branch and identify any other dependencies still visible in the diff.
+
+Send Bruno the PR links in review order. Leave merging to Bruno unless he explicitly asks you to merge. Never enable auto-merge.
