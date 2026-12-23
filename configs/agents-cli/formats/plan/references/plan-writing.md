@@ -40,7 +40,7 @@ Keep every heading. For sections that do not apply, write `N/A - <reason>` as th
 
 - PR Breakdown defaults to one PR per plan. In that case write only `Single PR.` because parsers match it exactly.
 
-- In a multi-PR plan with independent PRs, replace the PR Breakdown DAG with `N/A - no PR dependencies`.
+- For multi-PR plans, follow the [PR dependency diagram rules](../FORMAT.md#pr-dependency-diagram), including for independent PRs.
 
 ## Reading order and prose
 

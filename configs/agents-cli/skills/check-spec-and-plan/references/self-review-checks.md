@@ -136,5 +136,6 @@ Without a spec, skip that script. Check the plan's UTACs and DTACs.
 
 ## PR and Task dependency DAGs
 
-- `/read-plan-tasks validate-prs <plan>` checks the PR Breakdown's `Depends on:` graph (no dependencies for `Single PR.`). Exit 1 blocks.
-- `/read-plan-tasks validate-tasks <plan>` validates the Task Breakdown's graph. Exit 1 blocks.
+Run `/read-plan-tasks validate-prs <plan>` and `/read-plan-tasks validate-tasks <plan>`. Exit 1 blocks approval.
+
+The fresh reviewer blocks mismatches between `Depends on` and [PR diagram](../../../formats/plan/FORMAT.md#pr-dependency-diagram) nodes, arrows, rounds or counts.

@@ -119,7 +119,7 @@ List the criteria the PR delivers in `**Covers**:`. In the adjacent `**Tests**:`
 
 In `**Gates**:`, list the no-code `[Gate]` task numbers and pre-merge or pre-deploy checks this PR requires (`3`). Write `none` if there are no gates.
 
-If any PR depends on another, put a Mermaid dependency diagram before the PR headings. The graph must be directed and acyclic. Otherwise write `N/A - no PR dependencies`.
+Start with the [PR dependency diagram grouped by round](../FORMAT.md#pr-dependency-diagram) for every multi-PR plan.
 
 ## Decision logs
 

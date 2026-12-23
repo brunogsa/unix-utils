@@ -1,4 +1,4 @@
-# Contract merge dependency diagrams
+# Contract merge task dependencies
 
 The [contract merge plan](plan_2027-contract-merge.md) describes each numbered task and pull request in full.
 
@@ -9,8 +9,6 @@ The [contract merge plan](plan_2027-contract-merge.md) describes each numbered t
 - **Enablement and follow-ups** cover rollout by brand and the SKU output changes that follow the last brand's rollout.
 
 - **Rollout preparation** includes shadow testing to compare original and merged outputs and a fake webhook to resend agreement upserts.
-
-- **Task and pull request dependencies** point from prerequisites to the tasks or pull requests that need them. Overview edges group shared prerequisites.
 
 ## Task dependencies
 
@@ -190,73 +188,4 @@ flowchart LR
   T22 --> T23
   T11 --> T25
   T22 --> T25
-```
-
-## Pull request dependencies
-
-### Pull request dependency overview
-
-Each arrow means the destination depends on the source. `PRN` identifies [pull request N in the plan](plan_2027-contract-merge.md#pr-breakdown).
-
-The overview shows dependencies between groups. Each group's diagram shows all prerequisites for its pull requests, including those in other groups.
-
-```mermaid
-flowchart TD
-  foundation["Ship API and algorithm wiring"]
-  proof["Ship rollout scripts"]
-  rollout["Ship ALFA, BETA and GAMA enablement"]
-  cleanup["Ship SKU output follow-ups"]
-  foundation -->|"Requires PR6"| proof
-  foundation -->|"Requires PR6, PR7, PR8, PR9, PR10"| rollout
-  proof -->|"Requires PR15"| rollout
-  foundation -->|"Requires PR9"| cleanup
-  rollout -->|"Requires PR18"| cleanup
-```
-
-### Ship API and algorithm wiring
-
-```mermaid
-flowchart TD
-  PR2 --> PR3
-  PR3 --> PR4
-  PR4 --> PR5
-  PR5 --> PR6
-  PR6 --> PR7
-  PR7 --> PR8
-  PR8 --> PR9
-  PR9 --> PR10
-```
-
-### Ship rollout scripts
-
-```mermaid
-flowchart TD
-  PR6 --> PR12
-  PR12 --> PR13
-  PR12 --> PR15
-  PR6 --> PR15
-```
-
-### Ship ALFA, BETA and GAMA enablement
-
-```mermaid
-flowchart TD
-  PR6 --> PR16
-  PR7 --> PR16
-  PR10 --> PR16
-  PR15 --> PR16
-  PR8 --> PR17
-  PR16 --> PR17
-  PR9 --> PR18
-  PR17 --> PR18
-```
-
-### Ship SKU output follow-ups
-
-```mermaid
-flowchart TD
-  PR9 --> PR19
-  PR18 --> PR19
-  PR9 --> PR21
-  PR18 --> PR21
 ```

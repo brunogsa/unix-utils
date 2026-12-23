@@ -21,7 +21,7 @@ Link to the Appendix Extended Glossary only for essential extra terms. Write "No
 ---
 ## AS-IS
 
-Start with one visible Mermaid map of existing systems and relationships. Include a compact, visible legend for custom markers. Cite evidence for facts beyond the diagram.
+Open with one visible Mermaid map of current systems and relationships. Show a short legend for custom markers. Cite other facts.
 
 Limit all formats combined, including Mermaid, to 256 rendered words. Apply the summary's paragraph and sentence limits.
 
@@ -32,9 +32,9 @@ Without a current system, write only `N/A - <reason>`.
 
 ### Architecture
 
-Open with one visible Mermaid diagram of the chosen architecture and its relationships. Follow the AS-IS legend rule.
+Open with one visible Mermaid diagram of the chosen architecture and relationships. Follow AS-IS legend rules.
 
-Apply AS-IS limits per TO-BE subsection, excluding Mermaid text. Put implementation details in the corresponding appendix tasks. Use diagrams alone when sufficient.
+Apply AS-IS limits per subsection, excluding Mermaid. Keep implementation details in appendix tasks. Omit redundant prose.
 
 Link consequential choices to the collapsed Technical Decisions appendix.
 
@@ -50,7 +50,7 @@ Without interface or boundary changes, write only `N/A - <reason>`.
 
 ### General Flow
 
-Lead with one visible Mermaid diagram of execution steps and branches. Follow the AS-IS legend rule. Within TO-BE word and paragraph limits, describe exceptions or limits beyond the diagram.
+Open with one visible Mermaid diagram of steps and branches. Follow AS-IS legend rules. Explain remaining exceptions within TO-BE limits.
 
 For trivial changes or those without a flow, write only `N/A - <reason>`.
 
@@ -78,7 +78,7 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
 
 Every entry holds a visible title and three separate, closed blocks in the order shown.
 
-Keep copied UTACs in their spec groups. Replace an empty group's body with the single line `None`. At least one group must contain criteria.
+Preserve spec groups for copied UTACs. Write only `None` in empty groups. Include at least one criterion.
 
 ### Happy Path
 
@@ -178,11 +178,22 @@ Keep copied UTACs in their spec groups. Replace an empty group's body with the s
 ---
 ## PR Breakdown
 
+```mermaid
+flowchart TD
+    subgraph R1["Round 1 · 1 PR"]
+        PR1["PR-1"]
+    end
+    subgraph R2["Round 2 · 1 PR"]
+        PR2["PR-2"]
+    end
+    PR1 --> PR2
+```
+
 ### PR-1.
 
 **Tasks**: [Task 1]
 
-**Depends on**:
+**Depends on**: none
 
 **Covers**:
 
@@ -202,7 +213,7 @@ Keep copied UTACs in their spec groups. Replace an empty group's body with the s
 
 **Tasks**: [Task 2]
 
-**Depends on**:
+**Depends on**: PR-1
 
 **Covers**:
 

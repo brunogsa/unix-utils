@@ -28,6 +28,18 @@ Apply the word limits and diagram conventions independently to each of the four 
 
 Put Threat Model in the appendix as a collapsed security checklist. Keep threats without mitigations visible in Open Questions for approval.
 
+## PR dependency diagram
+
+In a multi-PR plan, show the dependency rounds in a Mermaid flowchart before the PR entries. For one PR, the entire section reads `Single PR.`
+
+- Put all independent PRs in round 1, including isolated PRs. Each remaining PR belongs one round after its latest prerequisite in `**Depends on**:`.
+
+- Give each round a subgraph such as `subgraph R1["Round 1 · 2 PRs"]`. Use `PR1`, `PR2` and so on as node IDs. Keep the PR number visible.
+
+- Draw an arrow `PR1 --> PR2` for each prerequisite listed by PR-2 in `**Depends on**:`. Use only these edges. Round membership adds no execution barrier or issue tracker dependency.
+
+- When splitting a large graph, repeat prerequisites in their original round. Keep the total PR count for that round in every diagram and show every PR and dependency across the diagrams.
+
 ## Task dependency diagram
 
 If no task depends on another, write `N/A - no task dependencies`. Otherwise open with a Mermaid flowchart showing every task.
