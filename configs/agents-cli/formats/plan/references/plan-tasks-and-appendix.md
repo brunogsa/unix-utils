@@ -33,7 +33,7 @@ Number tasks in execution order. Use the breakdown's links for `**Depends on**:`
 
 Write `none`, a lone `- none` bullet or one `- Task N` bullet per dependency. Never mix `- none` with `- Task N`.
 
-If any task depends on another, start with a Mermaid diagram of task dependencies. Draw a directed graph without cycles. Otherwise write `N/A - no task dependencies`.
+Start with the [task dependency diagram grouped by PR](../FORMAT.md#task-dependency-diagram) or its no-dependencies marker.
 
 Use one entry per task in the appendix, including its details. A single entry keeps dependencies, proof and files together for execution.
 

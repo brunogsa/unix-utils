@@ -228,7 +228,7 @@ Keep copied UTACs in their spec groups. Replace an empty group's body with the s
 
 ## Task Breakdown
 
-<!-- Each PR links to its tasks here. Keep each task and its details together. -->
+Show [task dependencies grouped by PR](../FORMAT.md#task-dependency-diagram) or write `N/A - no task dependencies`. Keep each task with its details.
 
 ### 1.
 

@@ -28,6 +28,18 @@ Apply the word limits and diagram conventions independently to each of the four 
 
 Put Threat Model in the appendix as a collapsed security checklist. Keep threats without mitigations visible in Open Questions for approval.
 
+## Task dependency diagram
+
+If no task depends on another, write `N/A - no task dependencies`. Otherwise open with a Mermaid flowchart showing every task.
+
+- Put each PR's `**Tasks**:` in a Mermaid `subgraph` labeled with its number and a short title. For `Single PR.`, group all implementation tasks under "Single PR".
+
+- Label each `[Gate]` and `[Clarify]` task by type and place it outside the PR groups.
+
+- Draw each `**Depends on**:` arrow from the prerequisite task to the task that needs it, even across PRs. Keep the graph acyclic.
+
+- When splitting a large graph, repeat prerequisites inside their original PR groups where applicable. Keep the separate PR dependency diagram in PR Breakdown.
+
 ## Plan without a spec
 
 Write `N/A - plan-only run` on the `Spec:` line. Include each task's acceptance criteria in its appendix entry so reviewers can check its test requirements.

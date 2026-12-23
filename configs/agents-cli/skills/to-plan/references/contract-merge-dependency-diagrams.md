@@ -16,8 +16,9 @@ The [contract merge plan](plan_2027-contract-merge.md) describes each numbered t
 
 ### Task dependency overview
 
-Each arrow means the destination depends on the source. `TN` identifies [the task numbered N in the plan](plan_2027-contract-merge.md#task-breakdown).
-The overview shows dependencies between groups. Each group's diagram shows all prerequisites for its tasks, including those in other groups.
+Arrows point from prerequisites to the tasks that need them. `TN` identifies [task N](plan_2027-contract-merge.md#task-breakdown). In the detailed diagrams, each box groups tasks by [pull request](plan_2027-contract-merge.md#pr-breakdown).
+
+The overview groups tasks by phase. Each phase below repeats the prerequisites it needs from earlier phases.
 
 ```mermaid
 flowchart TD
@@ -34,14 +35,62 @@ flowchart TD
 
 ### Define and wire the merge algorithm
 
+**Build the pipeline and ALFA use case**
+
 ```mermaid
-flowchart TD
+flowchart LR
+  subgraph PR2["PR-2 OpenAPI contract"]
+    T1
+  end
+  subgraph PR3["PR-3 Rename v1"]
+    T2
+  end
+  subgraph PR4["PR-4 Pure pipeline"]
+    T3["T3 Classifier"]
+    T4["T4 Types and checks"]
+    T5["T5 SKU index"]
+    T6["T6 Merge and grades"]
+  end
+  subgraph PR5["PR-5 ALFA use case"]
+    T7
+  end
   T1 --> T7
   T2 --> T7
   T3 --> T4
   T4 --> T5
   T5 --> T6
   T6 --> T7
+```
+
+**Connect the controller, orders and consumers**
+
+```mermaid
+flowchart LR
+  subgraph PR2["PR-2 OpenAPI contract"]
+    T1
+  end
+  subgraph PR4["PR-4 Pure pipeline"]
+    T3["T3 Classifier"]
+    T6["T6 Merge and grades"]
+  end
+  subgraph PR5["PR-5 ALFA use case"]
+    T7
+  end
+  subgraph PR6["PR-6 ALFA controller"]
+    T8
+  end
+  subgraph PR7["PR-7 ALFA orders"]
+    T13
+  end
+  subgraph PR8["PR-8 BETA fork"]
+    T9
+  end
+  subgraph PR9["PR-9 GAMA fork"]
+    T11
+  end
+  subgraph PR10["PR-10 ALFA consumer"]
+    T12
+  end
   T7 --> T8
   T1 --> T8
   T6 --> T9
@@ -61,7 +110,19 @@ flowchart TD
 ### Prepare rollout scripts
 
 ```mermaid
-flowchart TD
+flowchart LR
+  subgraph PR6["PR-6 ALFA controller"]
+    T8
+  end
+  subgraph PR12["PR-12 Agreements by CNPJ"]
+    T16
+  end
+  subgraph PR13["PR-13 Fake webhook"]
+    T17
+  end
+  subgraph PR15["PR-15 Shadow test"]
+    T19
+  end
   T8 --> T16
   T16 --> T17
   T16 --> T19
@@ -71,7 +132,34 @@ flowchart TD
 ### Enable ALFA, BETA and GAMA
 
 ```mermaid
-flowchart TD
+flowchart LR
+  subgraph PR6["PR-6 ALFA controller"]
+    T8
+  end
+  subgraph PR7["PR-7 ALFA orders"]
+    T13
+  end
+  subgraph PR8["PR-8 BETA fork"]
+    T9
+  end
+  subgraph PR9["PR-9 GAMA fork"]
+    T11
+  end
+  subgraph PR10["PR-10 ALFA consumer"]
+    T12
+  end
+  subgraph PR15["PR-15 Shadow test"]
+    T19
+  end
+  subgraph PR16["PR-16 Enable ALFA"]
+    T20
+  end
+  subgraph PR17["PR-17 Enable BETA"]
+    T21
+  end
+  subgraph PR18["PR-18 Enable GAMA"]
+    T22
+  end
   T8 --> T20
   T12 --> T20
   T13 --> T20
@@ -85,7 +173,19 @@ flowchart TD
 ### Complete SKU output follow-ups
 
 ```mermaid
-flowchart TD
+flowchart LR
+  subgraph PR9["PR-9 GAMA fork"]
+    T11
+  end
+  subgraph PR18["PR-18 Enable GAMA"]
+    T22
+  end
+  subgraph PR19["PR-19 Supplementary flag"]
+    T23
+  end
+  subgraph PR21["PR-21 GAMA bonus flag"]
+    T25
+  end
   T11 --> T23
   T22 --> T23
   T11 --> T25
@@ -97,6 +197,7 @@ flowchart TD
 ### Pull request dependency overview
 
 Each arrow means the destination depends on the source. `PRN` identifies [pull request N in the plan](plan_2027-contract-merge.md#pr-breakdown).
+
 The overview shows dependencies between groups. Each group's diagram shows all prerequisites for its pull requests, including those in other groups.
 
 ```mermaid

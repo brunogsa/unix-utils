@@ -5,9 +5,9 @@ description: "Turn already-held context into plan_[slug].md by dispatching plan-
 
 # To Plan
 
-For `example <section>`, return the requested section from the [finished plan example](references/plan_2027-contract-merge.md). Stop before the authoring workflow without writing any files.
+For `example <section>`, return the requested section from the [finished plan example](references/plan_2027-contract-merge.md). For Task Breakdown or PR Breakdown, include the matching [dependency diagrams](references/contract-merge-dependency-diagrams.md).
 
-For a dependency diagram example, use the [contract merge diagrams](references/contract-merge-dependency-diagrams.md).
+For diagram examples alone, return the requested diagrams. Stop after showing examples without writing files or starting the authoring workflow.
 
 Use existing context to produce `plan_<slug>.md`, review it, and offer `plan-to-issue-tracker`.
 
