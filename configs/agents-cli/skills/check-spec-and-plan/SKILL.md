@@ -7,6 +7,10 @@ description: "Check a spec, a plan, or a paired spec and plan before human revie
 
 Use the document paths and review settings the caller provides. Report what went wrong and which checks failed. The caller decides whether to have the editors revise the documents.
 
+Before any standalone or paired check, run the [public document extractor](../../scripts/extract-public-document.py) on each local document. Save stdout to fresh scratchpad copies with the original filenames. Stop on failure.
+
+Use only those copies for validation, coverage, rendering and reviewer inputs. Refresh them after edits. Editors apply fixes to the originals above the private record.
+
 Run `~/unix-utils/configs/agents-cli/scripts/check-spec-and-plan.py` with one of the following operations.
 
 - `validate PLAN [SPEC]` runs the automated checks. `validate --spec-only SPEC` checks a spec before a plan exists.

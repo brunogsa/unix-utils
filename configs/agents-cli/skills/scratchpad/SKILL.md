@@ -18,11 +18,11 @@ Leave review files and anything the user needs throughout the worktree's lifetim
 
 ## Note-taking discipline
 
-- Keep two files in the scratchpad directory your system prompt names. Use `notes.md` for concise working notes and `<skill>-brief.md` for handoffs to readers without prior context.
+- Keep `notes.md` and one [interview brief](../../formats/interview-brief.md) per interview in the session scratchpad. Name each brief `<skill>-interview-brief.md`, adding a unique suffix before `.md` on collision.
   - Handoff details made the working notes too long to consult on each turn.
 
-- Write each `notes.md` entry as `trigger - short why` under `## Findings`, `## Decisions`, `## Rejected`, `## Open questions` or `## Artifacts`. Aim for about 128 characters.
-  - Fixed headings make notes easy to find. A hard limit would cut off the occasional longer note.
+- Write each `notes.md` entry as `trigger - short why` under `## Findings`, `## Decisions`, `## Rejected`, `## Open questions` or `## Artifacts`, following the shared [note format](../../formats/note.md).
+  - Fixed headings make notes easy to find.
 
 - **Record each item worth keeping in the appropriate file as soon as it comes up. Never rely on working memory.**
   - Compaction or session end can erase unwritten details without warning.
@@ -33,6 +33,9 @@ Leave review files and anything the user needs throughout the worktree's lifetim
 - In `notes.md`, save only details hard to reconstruct, including counts, verdicts, decisions and rejected approaches. Cite large items and references by path, line range or link without copying them.
   - Extra notes hide key decisions, and copied content goes stale when the source changes.
 
+- Link the active interview brief from `notes.md`. Keep interview decisions, questions and messages in the brief itself.
+  - A single record avoids conflicting copies during recovery.
+
 - Update or delete a `notes.md` entry as soon as it becomes inaccurate.
   - A reader who trusts an outdated entry may act on a decision that no longer applies.
 
@@ -41,6 +44,9 @@ Leave review files and anything the user needs throughout the worktree's lifetim
 
 - When you resume work or after compaction, reread `notes.md`. Trust it over what you remember.
   - Compaction summarizes the session. The file preserves the original notes for verification.
+
+- For an active interview, read the goal, next step, decisions and open questions, then the latest relevant round. Consult earlier rounds and research as needed.
+  - The summaries let you resume without rereading every message.
 
 - If a subagent needs your notes, include the full path to your scratchpad in the prompt you send it.
   - Each subagent receives only its own scratchpad directory and cannot infer yours.

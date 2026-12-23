@@ -1,8 +1,8 @@
 # Plan format
 
-The [plan template](assets/plan-template.md) defines the headings. The plan records decisions from the [solution brief](../brief.md#solution-brief).
+The [plan template](assets/plan-template.md) defines the headings. The plan records decisions from the [solution brief](../interview-brief.md#solution-brief).
 
-Follow [sources in specs and plans](../document-sources.md). Carry the necessary context into the plan, including appendix sections that copied criteria link to. Preserve their anchors.
+Follow [sources in specs and plans](../document-sources.md). Carry the necessary context into the plan, including appendix sections that copied criteria link to. Preserve their anchors. Keep the [local interview record](../document-sources.md#local-interview-record) last.
 
 - Use [writing rules and limits](references/plan-writing.md) for the plan body, diagrams and overall structure.
 

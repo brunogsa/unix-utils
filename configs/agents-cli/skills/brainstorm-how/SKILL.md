@@ -1,13 +1,13 @@
 ---
 name: brainstorm-how
-description: "Interview the user on the how (architecture, approach, alternatives, risks) for a settled problem, before a plan. USE on 'brainstorm how', 'brainstorm the HOW', 'how should we fix/build this'. Then offer to-plan. Not for why/what, code, review."
+description: "Use on 'brainstorm how', 'brainstorm the HOW' or 'how should we fix/build this' for a settled problem. Interview on architecture, alternatives and risks, save a local solution brief and offer to-plan. Exclude why/what, code and review."
 ---
 
 # Brainstorm How
 
 Interview the user about architecture, approach and risks. Pass the agreed design to `to-plan`.
 
-Do not write a document such as `plan_<slug>.md` or dispatch a writer, editor or reviewer agent.
+Do not write a plan or dispatch a writer, editor or reviewer agent.
 
 Leave the working tree unchanged.
 
@@ -29,7 +29,7 @@ A spec can inform the interview but is optional.
 
 Prefer an approved `spec_<slug>.md` in the current working directory.
 
-Choose the source before step 1.
+Choose the source before step 1. Use [interview-for-decisions](../interview-for-decisions/SKILL.md) from the first question, including spec selection. Keep one [solution brief](../../formats/interview-brief.md#solution-brief) through proof confirmation and the plan offer.
 
 - **Exactly one `spec_*.md`**. Use it and print the resolved path.
 - **Several**. Use the spec named in the invocation. Otherwise, number the options and ask the user to choose with the [client question tool](../personal-environment/SKILL.md).
@@ -42,13 +42,11 @@ Use [tasklist](../tasklist/SKILL.md) to add one `[Reminder]` per step below. Cre
 
 ### 1. Run the interview
 
-Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) to settle how the solution will work. Supply the starting context, notes path and brief path below.
+For a selected spec, use only the [public document extractor's](../../scripts/extract-public-document.py) output throughout the interview. Stop on failure. Pass the original path to the next workflow.
 
-- **Start** with the approved spec if available. Otherwise use the conversation and any investigation documents, tickets or threads the user identifies. In both cases, inspect the affected code.
+Start or continue the interview with the selected source and what you learned by inspecting the affected code.
 
-- Address every `**HOW:**` entry in the spec, regardless of heading. Earlier stages deferred these questions to this interview.
-- Keep notes in `<scratchpad>/notes.md` throughout the interview. Use the scratchpad directory named in this session's system prompt.
-- Have the interviewer write the [solution brief](../../formats/brief.md#solution-brief) to `<scratchpad>/brainstorm-how-brief.md` at close. Use the path it returns.
+Address every `**HOW:**` entry in the spec, regardless of heading. Earlier stages deferred these questions to this interview.
 
 Limit the interview to how the solution works, including architecture, approach, alternatives, risks, mitigations and failure modes.
 
@@ -101,7 +99,7 @@ Use the spec's answers to the following questions. Ask once for any missing answ
 
 Use one ask-me call for all missing answers. Give the recommended answer first. Ask about the production check only in this call, never again during the run.
 
-In `<scratchpad>/brainstorm-how-brief.md`, pair each confirmed proof with its criterion and record the user's answer about checking production.
+In the active solution brief, pair each confirmed proof with its criterion. Record what the end user can verify and the user's answer about checking production.
 
 `to-plan` copies each proof to its criterion's Proofs tree. It records the answer on the `Prod check after deploy: yes|no` line in the plan's Executive Summary.
 
@@ -113,9 +111,7 @@ Reusing answers here and in `to-plan` spares the user a repeat decision.
 
 Use one ask-me call to offer `to-plan` to write the plan. Put the recommended choice first and always allow a free-text "something else" answer.
 
-Do not run `to-plan` until the user picks it.
-
-Skip `/clear` because `to-plan` needs this session's context alongside `notes.md` and the brief.
+Once the interviewer records the choice and returns the brief path, run [to-plan](../to-plan/SKILL.md) only if the user picked it. Pass that exact path and the approved spec when available.
 
 ## Flowchart (human-facing)
 

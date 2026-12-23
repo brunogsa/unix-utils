@@ -1,32 +1,42 @@
 ---
 name: interview-for-decisions
-description: "Use before asking the user a question or offering choices. For interviews, write decisions, reasons and unresolved questions to the requested notes and brief."
+description: "Use before asking the user a question or offering choices, even a single clarification or a question about a spec or plan. Update a local interview brief with each message and return its path and open questions."
 user-invocable: false
 ---
 
 # Interview for decisions
 
-For a single clarification, use only [the question rules](#group-independent-numbered-questions). The interview steps apply when the caller requests a series of decisions.
+Use one [interview brief](../../formats/interview-brief.md) throughout each interview, even for a single clarification. Only the interviewer updates it and its link in the scratchpad, including after handoff.
 
-For open questions in a written spec or plan, use [document questions](references/document-questions.md) and return the decisions for its editor. For an exploratory interview, use the brief workflow below.
+For a written spec or plan, also follow [document questions](references/document-questions.md) so its editor knows where each decision belongs.
 
-Accept the caller's objective, initial context, notes path and brief path.
+## Start or resume the brief
 
-Return the brief path and remaining open questions to the caller after the exploratory interview.
+Before asking anything, create the brief in the [session scratchpad](../scratchpad/SKILL.md) for the calling skill. Use `interview-for-decisions` for a standalone clarification. Follow the scratchpad naming rules so a new interview never overwrites an earlier one.
 
-## Build the design tree
+Link the actual path from `notes.md`. Start with the caller's objective and context, the user's original message and all known questions. Apply the [message rules](#record-as-you-go) from the first message.
 
-Build a design tree from the initial request. Each node represents an open decision. Its children depend on that decision.
+After compaction, follow the scratchpad recovery steps. Reconcile any newer visible replies with the latest saved message and continue in the same file.
 
-Before drafting the tree, check the relevant code, configuration and git history. Omit questions those sources answer.
+## Record as you go
 
-## Run rounds on the frontier
+Save each user message immediately, before continuing. Include partial answers, unsolicited additions and corrections, even when several messages arrive in one round.
 
-The frontier is the set of questions the user can answer now because every decision they depend on is settled.
+1. Summarize what prompted the message. Include enough of the numbered choices to explain a reply like "2, then 1" after the question closes.
 
-Ask only those questions in each round. When the user settles a decision, include the questions it unlocks in the next round.
+2. Save the message verbatim.
 
-Asking too early forces the user to guess the answer to an earlier question. If that answer changes, the user has to decide again.
+3. Put your interpretation last so the user can spot a misunderstanding in the edit. Continue without a separate confirmation pause. Silence never confirms your reading.
+
+In the same update, record decisions and reasons, including which earlier choice a correction replaces. Keep unanswered parts open. Update the next step when useful.
+
+Record new questions as they arise. Save brief findings from code and web research with their sources as you learn them. Follow the brief format for links, history and note length.
+
+## Choose the next questions
+
+Check relevant code, configuration and git history first. Omit questions those sources answer. For a single clarification, go straight to the [question rules](#group-independent-numbered-questions) once you have checked the facts.
+
+For several decisions, map which answers depend on others. Ask only questions whose prerequisites are settled. An earlier answer can change which follow-ups matter.
 
 ## Group independent numbered questions
 
@@ -34,7 +44,7 @@ Before opening the question picker, explain in chat what the implementation does
 
 Cite the relevant primary sources when professional practice informs the decision.
 
-Number each question. Group independent decisions up to the question tool's limit so the user can answer them in one round.
+Group independent decisions up to the question tool's limit so the user can answer them in one round. Before asking, save each numbered question and what its options mean in the brief.
 
 Assign independent work before waiting for answers. Only work that depends on the decisions needs to wait.
 
@@ -56,26 +66,14 @@ After each batch, use the latest answers to decide which questions the user can 
 
 Split facts from decisions before asking. A fact is anything the codebase, config, git history, or a web search can answer.
 
-Have a subagent check the facts in the background. Keep that research out of the interview and the main session.
+Have a subagent check the facts in the background and return findings with sources for the brief.
 
 Ask the user only about preferences, priorities and context that only they know.
 
 Asking the user to look up a fact costs an interview round an agent could save.
 
-## Record as you go
-
-At the end of each round, write settled answers and their reasons under `## Decisions` in `notes.md`. Record alternatives and why the user rejected them under `## Rejected`.
-
 ## Close the interview
 
-End the interview once no question is ready to ask and you have explicitly set aside every unresolved question.
+If the user cannot settle a question after one follow-up, defer it and its dependent questions in the brief. Skip them in later rounds. Respect any caller limit on follow-ups.
 
-If the user cannot settle a question after one follow-up, record it under `## Open questions` in `notes.md`.
-
-Leave that question and those that depend on it out of subsequent rounds. Include the unresolved question in the brief.
-
-Each question left open costs the user another round later.
-
-At close, write the [interview brief](../../formats/brief.md) once at the path the caller named. Writing it earlier would give the caller incomplete results.
-
-Return the path so the caller can append later findings or verification decisions without recreating the brief.
+Close once every question is settled or explicitly deferred. Return the same brief's absolute path and remaining open questions to the caller. For later corrections or findings about this interview, use that path and preserve the earlier rounds.

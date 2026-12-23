@@ -136,7 +136,7 @@ flowchart TD
   n14 --> n15["15. Diff against scratchpad and dispatch spec-reviewer on the diff only (agent-pinned · background · serial)"]:::dispatch
   n15 --> n16["16. Last spec-editor call with accepted diff findings and gate misses (agent-pinned · foreground · serial)"]:::dispatch
   n16 --> n17["17. Report all rulings, disabled checks, remaining gate misses, and the final edit call's review status"]
-  n17 --> n18(["18. Step 6 · Give the spec path and offer brainstorm-how"])
+  n17 --> n18(["18. Step 6 · Attach private briefs, verify public copy and offer brainstorm-how"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -212,6 +212,7 @@ def to_spec():
     # 17 · Give every applied or skipped ruling, its reason, disabled checks,
     # remaining gate misses, and the final call's missing follow-up review.
     report_findings(findings, post_apply_findings)
+    attach_private_briefs_and_verify_public_copy(spec)
     return offer_brainstorm_how(spec)  # 18 · Step 6
 
 

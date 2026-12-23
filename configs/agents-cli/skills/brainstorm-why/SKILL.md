@@ -1,13 +1,13 @@
 ---
 name: brainstorm-why
-description: "Interview the user on the why/what (business and product framing, never the how), then offer to-spec. USE when user says 'brainstorm', or asks to scope, frame, or define what to build. Writes no documents. Never for code, bug fixes, or review."
+description: "Use when the user says 'brainstorm' or asks to scope, frame or define what to build. Interview on why and what, save a local problem brief and offer to-spec. Leave design to brainstorm-how. Never for code, bug fixes or review."
 ---
 
 # Brainstorm Why
 
 Ask who needs what, why now and how the user will recognize success. Pass the agreed answers to `to-spec`.
 
-Do not produce a document such as `spec_<slug>.md` or a plan. Do not dispatch a writer, editor, or reviewer.
+Do not write a spec or plan or dispatch a writer, editor or reviewer.
 
 Leave the working tree unchanged.
 
@@ -27,11 +27,9 @@ Use [tasklist](../tasklist/SKILL.md) to add one `[Reminder]` per step. Follow th
 
 ### 1. Run the interview
 
-Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) to define the problem. Supply the starting context, notes path and brief path below.
+Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) with the original request and what you learned by inspecting the relevant code.
 
-- **Start** with the original request and what you learned by inspecting the relevant code.
-- Keep notes in `<scratchpad>/notes.md` throughout the interview. Use the scratchpad directory named in this session's system prompt.
-- Have the interviewer write the [problem brief](../../formats/brief.md#problem-brief) to `<scratchpad>/brainstorm-why-brief.md` at close. Use the path it returns.
+Ask for a [problem brief](../../formats/interview-brief.md#problem-brief). Keep the interview open through the spec offer so the interviewer captures every reply in the same file.
 
 Limit questions to the problem, goal, success metrics, beneficiaries and constraints. Include the acceptance criteria end users can observe and how each could fail.
 
@@ -43,11 +41,9 @@ Ask only about unresolved decisions that affect the requirements.
 
 If the user or your draft raises a solution, design, layout or tool choice, identify it as a HOW in one line.
 
-Save the HOW question for the brief under `## Open questions` in `notes.md`. Then return to the unresolved WHY question and ask it.
+Defer the HOW under `## Open questions` in the brief. Keep any answer in the verbatim round without treating it as an agreed design. Ask the unresolved WHY again.
 
 `to-spec` lists deferred HOW questions under `### Deferred design questions`. Once the problem is clear, `brainstorm-how` addresses them.
-
-If the user answers a HOW during this interview, record only the deferred question and ask the WHY again. Separate the HOW from any draft that mixes WHY and HOW.
 
 When success is settled, ask what the end user observes that proves it, and record the answer in the brief.
 
@@ -61,9 +57,7 @@ If the request appears to contain separable parts, follow [`references/decompose
 
 Use the [client question tool](../personal-environment/SKILL.md) once to offer [to-spec](../to-spec/SKILL.md) to write the spec. Put the recommended answer first and always allow a free-text "something else" response.
 
-Do not run `to-spec` until the user picks it.
-
-Skip `/clear` before the handoff. `to-spec` needs both this session's context and its scratchpad.
+Once the interviewer records the choice and returns the brief path, run `to-spec` only if the user picked it. Pass that exact path so the writer gets the right interview even after earlier runs.
 
 ## Flowchart (human-facing)
 

@@ -65,7 +65,7 @@ flowchart TD
     n2d["2d. Add tasklist reminder for Step 4 · Create the draft PR"]:::state
   end
   n2 --> n2a --> n2b --> n2c --> n2d
-  n2d --> n3["3. Step 1 · Load proof-standards and discover context and proof sources"]:::skill
+  n2d --> n3["3. Step 1 · Load proof-standards and filter private interviews from context before use"]:::skill
   n3 --> n4["4. Resolve the Git base ref and literal origin branch when available"]
   n4 -->|"Git ref and optional origin branch"| n5["5. Dispatch changes-gatherer · agent-pinned · background · ∥ with input resolution"]:::dispatch
   n5 --> n6{"6. Spec, plan batch, evidence, ticket, or report choice unresolved?"}
@@ -170,6 +170,7 @@ def create_pr(parent=None, risk_tier_file=None):                 # 1 ·
     selection = resolve_paths_batch_and_ticket(context)        # 6 ·
     if selection.has_questions:
         selection = interview_once(selection)                  # 6a ·
+    selection = use_public_document_copies(selection)
     ideal_path = record_resolved_answers(selection, base_ref, origin_branch)  # 7 ·
     appendix, tier = derive_appendix_and_risk(selection, risk_tier_file)  # 8 ·
     digest = collect_digest(gatherer)                          # 9 ·

@@ -25,9 +25,12 @@ A generic "^# " line, such as a "# comment" inside a ``` or
 ~~~ fenced code block, is never treated as this boundary -
 only the exact "# Appendix" text is.
 
-A "## " line inside a ``` or ~~~ fenced code block is sample
-content, not a real heading - it never opens, closes, or
-ends a kept section. A fence closes only on a line of the same
+Before parsing sections or fences, extract-public-document.py
+cuts off the document at the first reserved interview heading,
+even inside a code fence. See its --help for the reserved lines.
+
+Other "## " lines inside a ``` or ~~~ fenced code block are
+sample content. A fence closes only on a line of the same
 marker, at least as long as the opener, with no info string.
 
 Usage:

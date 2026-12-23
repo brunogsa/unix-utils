@@ -1,8 +1,8 @@
 # Spec format
 
-The [problem brief](../brief.md#problem-brief) supplies the goals, constraints and user-visible outcomes for the spec.
+The [problem brief](../interview-brief.md#problem-brief) supplies the goals, constraints and user-visible outcomes for the spec.
 
-The English file `spec_<slug>.md` contains the main text and an appendix.
+The English file `spec_<slug>.md` contains the main text and an appendix. Keep the [local interview record](../document-sources.md#local-interview-record) last.
 
 See [glossary guidance](#glossary) and [size limits](#size-limits).
 

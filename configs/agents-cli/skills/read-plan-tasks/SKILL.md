@@ -5,7 +5,9 @@ description: "Read tasks, dependencies, PR groupings, and planned tests from an 
 
 # Read plan tasks
 
-Run `../../scripts/read-plan-tasks.py` relative to this skill with the requested operation and original plan path. Pass each path as a separate shell argument so names can contain spaces.
+Run the [public document extractor](../../scripts/extract-public-document.py) on the plan. Save stdout to a fresh scratchpad copy and stop on failure. Interview examples can contain task headings.
+
+Run `../../scripts/read-plan-tasks.py` relative to this skill with the requested operation and public copy. Pass each path as a separate shell argument so names can contain spaces.
 
 Return the script's stdout and exit status to the caller.
 
@@ -21,6 +23,7 @@ Return the script's stdout and exit status to the caller.
 | `validate-tasks PLAN`, `validate-prs PLAN`, `validate-projection PLAN` | Run only the requested structural check. |
 
 The parser reads `### N.` task entries under `## Task Breakdown` in the plan's literal `# Appendix` section.
+
 It reads each PR's tasks from the `**Tasks**:` line of its `### PR-N.` entry. Each `[Task N]` link resolves to the corresponding task heading.
 
 Pass along the parser's messages and failure status. Run `validate PLAN` first if the caller needs to tell whether the plan is invalid or the selection is simply empty.

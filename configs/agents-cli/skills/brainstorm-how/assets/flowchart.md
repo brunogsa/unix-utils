@@ -5,13 +5,13 @@ lines-budget: off
 
 # Brainstorm How flow
 
-The [owning skill](../SKILL.md) defines the workflow. Update both views when it changes.
+The steps in the [owning skill](../SKILL.md) take precedence. Update both views when they change.
 
 The numbered pseudo-code comments match the diagram node IDs.
 
 ## Glossary
 
-- **Brief** - `brainstorm-how-brief.md` in the session scratchpad. It carries the interview decisions and proof into `to-plan`.
+- **Brief**. The active solution interview file in the scratchpad, for example `brainstorm-how-interview-brief.md`. It carries decisions and proof into `to-plan`.
 
 - **Deferred HOW question**. A solution or design decision left open while the team settled the problem.
 
@@ -23,7 +23,7 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 - **[Reminder]** - A tasklist entry that keeps a step visible after the conversation is summarized.
 
-- **Scratchpad and interview-for-decisions**. The scratchpad stores working notes. The skill guides each round of questions and decides when enough is settled to end the interview.
+- **Interviewer**. The interview-for-decisions skill updates the brief after each message and links it from scratchpad notes.
 
 - **Spec** - An approved specification in the current working directory. It can provide a starting point for the interview and describe how the user agreed to verify success.
 
@@ -55,7 +55,7 @@ flowchart TD
   n1(["1. Invoke /brainstorm-how with a settled problem"]):::start
   n1 --> n2{"2. How many specifications are in the current directory?"}
   n2 -->|"One"| n2a["2a. Print and use its path"]
-  n2 -->|"Several"| n2b["2b. Ask the user to pick from a numbered list"]:::gate
+  n2 -->|"Several"| n2b["2b. Use the named spec or ask through /interview-for-decisions and record the choice"]:::gate
   n2 -->|"None"| n2c{"2c. Is the problem settled in the available context?"}
   n2c -->|"No"| n2c1(["2c1. Suggest Brainstorm Why and stop"])
   n2c -->|"Yes"| n2c2["2c2. Use the settled problem and linked material"]
@@ -83,21 +83,22 @@ Use `interview-for-decisions` for architecture, alternatives, risks and failure 
 
 Use [design-checks](../../design-checks/SKILL.md) to agree on scope and recovery before closing the interview.
 
-The interview skill records notes in the session scratchpad and decides when to close the interview.
-
 ```mermaid
 flowchart TD
 
   n4(["4. Resolved problem and seeded reminders"]):::start
-  n4 --> n5["5. Step 1 · Read code and conventions, then run the solution interview"]:::gate
-  n5 --> n6["6. Receive the brief from the interviewer at close"]:::state
+  n4 --> n5["5. Step 1 · Start or continue /interview-for-decisions with the chosen source and code findings"]:::skill
+  n5 --> n6["6. Compare designs and record each reply in the solution brief"]:::gate
   n6 --> n7["7. Step 2 · Load proof-standards and read its proof catalog"]:::skill
   n7 --> n8{"8. Is any verification choice missing from the spec?"}
   n8 -->|"Yes"| n8a["8a. Ask once for missing choices and confirm proposed proof"]:::gate
   n8 -->|"No"| n9["9. Record final-user verification, the proof list, and prod-check intent in the brief"]:::state
   n8a --> n9
   n9 --> n10["10. Step 3 · Recommend to-plan and accept a free-text alternative"]:::gate
-  n10 --> n11(["11. Keep session context and wait for the user's choice"])
+  n10 --> n11["11. Record the choice and close the interview with the same brief"]:::state
+  n11 --> n12{"12. Did the user choose to-plan?"}
+  n12 -->|"No"| n12a(["12a. Leave the brief in the scratchpad"])
+  n12 -->|"Yes"| n13["13. Pass the returned brief path and any approved spec to /to-plan"]:::skill
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -114,6 +115,7 @@ The function names describe workflow actions. The pseudo-code does not run.
 ```python
 
 def brainstorm_how():                                             # 1 ·
+    interview = None
     specs = find_specs_in_current_directory()                     # 2 ·
     problem = None
     match len(specs):
@@ -124,28 +126,30 @@ def brainstorm_how():                                             # 1 ·
                 return suggest_brainstorm_why()                   # 2c1 ·
             problem = recover_settled_problem_and_links()         # 2c2 ·
         case _:
-            problem = ask_which_spec(numbered_list(specs))        # 2b ·
+            problem, interview = use_named_spec_or_interview(specs)  # 2b ·
 
     add_reminder("Interview on the solution")                     # 3a ·
     add_reminder("Settle the proof list")                          # 3b ·
     add_reminder("Offer to-plan")                                 # 3c ·
-    interview_on_solution(problem)                               # 4 ·
+    return interview_on_solution(problem, interview)              # 4 ·
 
 
-def interview_on_solution(problem):
-    # 5 · Step 1 · Use the codebase and deferred HOW questions with
-    # the interview-for-decisions. Keep notes.md during the interview.
-    notes = run_solution_interview(problem)
-    brief = interviewer.close_and_write_brief(notes)                      # 6 ·
+def interview_on_solution(problem, interview):
+    # 5 · Step 1 · Include deferred HOW questions and findings from the affected code.
+    interview = start_or_continue(interview, problem, code_findings())
+    interview.compare_designs_and_record_replies()                # 6 ·
 
     catalog = load_evidence_standards()                           # 7 · Step 2 ·
     verification = read_spec_verification()
     if verification.has_missing_choices():                       # 8 ·
         # 8a · Ask only what is missing, in one call with recommended answers.
         # Suggest proof citing catalog rows and ask for prod intent on every tier.
-        verification = confirm_missing_choices(verification, catalog)
-    append_verification_to_brief(brief, verification)             # 9 ·
+        verification = interview.confirm_missing_choices(verification, catalog)
+    interview.record_verification(verification)                   # 9 ·
 
-    offer_to_plan_or_free_text()                                 # 10 · Step 3 ·
-    return wait_for_choice_keep_session_context()                 # 11 ·
+    choice = interview.offer_to_plan_or_free_text()                # 10 · Step 3 ·
+    path = interview.record_choice_and_close(choice)               # 11 ·
+    if not choice.starts_plan:                                    # 12 ·
+        return path                                               # 12a ·
+    return to_plan(path, problem.approved_spec_if_any)             # 13 ·
 ```

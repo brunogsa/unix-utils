@@ -5,11 +5,7 @@ description: "Export a plan_[slug].md to Linear, Jira or GitHub, one issue per p
 
 # Plan To Issue Tracker
 
-Export one issue per PR in `plan_<slug>.md` using the user's content and the way they organize issues in the tracker.
-
-Export only from the plan to the tracker. Never reconstruct the plan from the tracker.
-
-The plan preserves the decision log, dependency graph and planned tests that the tracker cannot represent.
+Export one issue per PR in `plan_<slug>.md` using the user's organization. Never reconstruct the plan from the tracker. It lacks the full decision log, dependencies and tests.
 
 Make every tracker call through the [issue-tracker](../issue-tracker/SKILL.md) skill's operations, naming the tracker each time. Never call a tracker's tools directly, and never delegate to `core:to-issue` or `sdd:export-linear`.
 
@@ -25,6 +21,8 @@ If the path is missing, use the plan `to-plan` just wrote. Ask for the path if n
 
 Running with `--auto` approves the export. Ask no questions.
 
+For interactive choices, use [interview-for-decisions](../interview-for-decisions/SKILL.md). Keep those replies local.
+
 If the tracker or container is missing, stop with an error naming the input (`tracker` or `container`).
 
 An AI judge settles every other choice as described below.
@@ -33,31 +31,27 @@ An AI judge settles every other choice as described below.
 
 ### 1. Pre-flight: resolve the tracker and check access
 
+Run the [public document extractor](../../scripts/extract-public-document.py) on the plan and any sibling spec. Save stdout in separate scratchpad copies. Stop before tracker calls on failure or an exposed [private record](../../formats/document-sources.md#local-interview-record).
+
+Use only these copies for every export read, including task parsing, comments, diagrams and container descriptions. Write tracker IDs and URLs only to the corresponding public entries in the original plan. Preserve its private suffix unchanged.
+
 Read the tracker from the plan's document-level `Issues:` line, `Issues: <tracker> \`<container URL>\``, where the tracker is `linear`, `jira` or `github`.
 
 A legacy `Linear: \`<URL>\`` line means tracker `linear` with that container. Accept it until 2027-03-19.
 
-Run the issue-tracker skill’s Check access operation for the selected tracker before making any other call. It returns `ok` or the missing prerequisite.
-
-If access fails, name the missing prerequisite and stop. Do not ask about exporting or make any tracker calls.
-
-The user cannot export to a tracker this machine cannot reach.
+Run issue-tracker's Check access first. On failure, name the missing prerequisite and stop before asking for export approval or making further calls.
 
 If the plan names a tracker and access succeeds, ask once whether to export to it. Use the [client question tool](../personal-environment/SKILL.md).
 
 Put the recommended answer first and include a free-text "something else" option. `--auto` skips this question.
 
-If the plan names no tracker, ask for the tracker, container and team together in one ask-me call. Include "do not export" so the user can decline in the same call.
-
-Accept a URL or name for the container and team. You can only list the options once you know which tracker to use. Then check access to the selected tracker.
-
-Under `--auto`, a plan with no tracker stops the run with an error naming `tracker`.
+Without a tracker, ask once for tracker, container and team, accepting names or URLs and offering "do not export". Check access after selection. Under `--auto`, report missing `tracker` and stop.
 
 If the user declines, make no tracker calls during the run.
 
 ### 2. Read the plan and count its PRs
 
-Request the PR breakdown from [read-plan-tasks](../read-plan-tasks/SKILL.md) using the approved plan path.
+Pass the public plan copy to [read-plan-tasks](../read-plan-tasks/SKILL.md) for the PR breakdown.
 
 Use the returned task IDs and branches to select the corresponding plan text and its `**Issue**:` fields, or legacy `**Linear**:` fields until 2027-03-19.
 
@@ -209,7 +203,7 @@ Copy any Mermaid diagram in a decision unchanged. Linear and GitHub render a `me
 
 If the tasks record no decision, post no comment at all. Never post an empty comment or a placeholder.
 
-Then set the container description from `spec_<slug>.md` when it sits beside the plan, through issue-tracker's Read container description and Update container description.
+For a sibling spec, use its public copy with issue-tracker's Read container description and Update container description.
 
 Take its `## Background / Context` and `## Functional Decisions` sections.
 

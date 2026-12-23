@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
 import os
+import runpy
 import sys
+from pathlib import Path
 from typing import BinaryIO, TextIO
 
 
+SHARED_SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
+public_lines = runpy.run_path(str(SHARED_SCRIPTS_DIR / "extract-public-document.py"))["public_lines"]
 OPEN_FENCE = b"```mermaid"
 CLOSE_FENCE = b"```"
 COUNT_EXAMPLE = "LC_ALL=C grep -c '^[[:blank:]]*```mermaid[[:blank:]]*$' <file>"
 
 
 def print_usage(stream: TextIO) -> None:
-    print(rf"""extract-mermaid-blocks - Print every ```mermaid
+    print(rf"""extract-mermaid-blocks - Print every public ```mermaid
 fenced block from Markdown files.
+
+Before parsing fences, extract-public-document.py cuts off each
+document at the first reserved interview heading, even inside a
+code fence. See its --help for the reserved lines.
 
 Emits each block with its fences intact, in file order, blocks
 separated by a blank line, so the output pastes straight into
@@ -76,6 +84,9 @@ def print_blocks(filenames: list[str]) -> int:
         try:
             with open(filename, "rb") as source:
                 blocks, is_unterminated = read_blocks(source)
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 1
         except OSError:
             sys.stderr.buffer.write(b"error: cannot read file: " + os.fsencode(filename) + b"\n")
             return 1
@@ -98,7 +109,7 @@ def print_blocks(filenames: list[str]) -> int:
 def read_blocks(source: BinaryIO) -> tuple[bytearray, bool]:
     blocks = bytearray()
     is_inside_block = False
-    for line in source:
+    for line in public_lines(source):
         record = line.removesuffix(b"\n")
         fence = record.strip(b" \t")
         if not is_inside_block:

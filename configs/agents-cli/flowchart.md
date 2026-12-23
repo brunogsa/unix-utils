@@ -1499,7 +1499,7 @@ flowchart TB
 
 ### Live state and handoff files have different owners
 
-`notes.md` is the running scratchpad record. It groups terse entries under Findings, Decisions, Rejected, Open questions, and Artifacts. A separate `<skill>-brief.md` gives the receiving workflow the interview seed, decisions, alternatives, and evidence. The session reads notes again after compaction and moves actionable findings into the live tasklist. [Notes contract](skills/scratchpad/SKILL.md) · [Interview handoff](skills/interview-for-decisions/SKILL.md)
+`notes.md` is the running scratchpad record. It groups terse entries under Findings, Decisions, Rejected, Open questions, and Artifacts. Link to the active [interview brief](formats/interview-brief.md) in `notes.md`. The interviewer saves each reply before continuing. The session reads notes again after compaction and moves actionable findings into the live tasklist. [Notes contract](skills/scratchpad/SKILL.md) · [Interview handoff](skills/interview-for-decisions/SKILL.md)
 
 [Offload](skills/offload-tasklist/SKILL.md) exports unfinished tasks as [backlog entries](formats/backlog.md) in the checkout's `tasklist.md` by default.
 
@@ -1521,7 +1521,7 @@ flowchart TB
     human -->|"Answers questions and approves handoff"| interview
     interview -->|"Provides settled answers and rationale"| notes
     notes -->|"Writes or updates working notes"| scratch
-    interview -->|"Writes the handoff brief"| brief
+    interview -->|"Updates the brief each round"| brief
     listener -->|"Reads the supplied handoff path"| brief
     tasks -->|"Updates actionable work"| live
     human -->|"Chooses to offload unfinished tasks"| offload

@@ -19,7 +19,7 @@ You inherit no session context. Use the supplied brief, optional spec, facts, no
 
 For a **full write**, the caller provides the following inputs.
 - The spec file's absolute path.
-- Caller-supplied session facts and notes, plus the optional absolute path to `brainstorm-how-brief.md`.
+- Caller-supplied session facts and notes, plus the optional absolute path to the solution interview brief.
 - The output path or a slug for `plan_<slug>.md` in the current working directory.
 - Optionally, a planning-conventions file (ADR/HLD/LLD or other naming constraints) the plan must respect.
 
@@ -94,7 +94,7 @@ Write the plan even if information is missing. Record each gap as a `**QUESTION:
 
 Keep deferred `**HOW:**` entries in the spec. Use answers from the solution brief and report unresolved entries to the caller without turning them into plan questions.
 
-If supplied, read the [solution brief](~/unix-utils/configs/agents-cli/formats/brief.md#solution-brief) in `brainstorm-how-brief.md` before writing. It may contain decisions the spec omitted. You do not inherit the interview context.
+If supplied, read the [solution brief](~/unix-utils/configs/agents-cli/formats/interview-brief.md#solution-brief) at the supplied path before writing. Keep raw interview exchanges and private links out of deliverable sections. It may contain decisions the spec omitted. You do not inherit the interview context.
 
 Incorporate its `## Decisions` into the plan as a spec writer would incorporate them into Functional Decisions.
 

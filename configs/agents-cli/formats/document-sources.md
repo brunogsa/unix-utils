@@ -15,3 +15,13 @@ Never link to local paths, temporary files, uncommitted work, moving revisions o
 For unpublished material, include the relevant facts in the appendix and link there. Alternatively, cite the material after an authorized commit and publication. Omit secrets and private data. Flag any essential evidence you cannot include or verify.
 
 File paths in commands and task file lists identify work. They may appear as code, but cannot substitute for a citation.
+
+## Local interview record
+
+Only local, untracked specs and plans may carry [interview briefs](interview-brief.md). Keep this history separate from the document's assertions and citations. Include independently approved decisions in the relevant public sections.
+
+After review, end the appendix with the exact standalone heading `## Interview brief`. Include each relevant brief once in its own Markdown fence longer than any backtick run inside. Preserve the original text. Omit the section when there was no interview.
+
+Reserve that heading and the historical headings `## Original solution brief` and `## Original problem brief` for this boundary. Everything from the first such line through EOF is private, even inside fences. Keep all later document edits above it.
+
+Only text before the boundary may be published. Stop publication if the record lacks a valid boundary.

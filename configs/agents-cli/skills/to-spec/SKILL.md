@@ -11,7 +11,7 @@ Use the information you already have to write `spec_<slug>.md`, review it and of
 
 Do not interview the user to gather more context. Ask about missing end-user proof before drafting, then settle open questions in the written spec.
 
-Write no findings and append nothing to any brief or to `notes.md`. Each skill must save its own findings so `to-spec` never has to reconstruct them.
+Use [interview-for-decisions](../interview-for-decisions/SKILL.md) to record every question and reply, including preliminary choices. Retain the returned paths. Only the interviewer updates briefs and their pointers.
 
 Use the [spec format](../../formats/spec/FORMAT.md) and its template. For title patterns, see [EARS](https://alistairmavin.com/ears/). Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
 
@@ -31,7 +31,7 @@ Read only these three sources.
 
 - The live session context.
 - `<scratchpad>/notes.md` in the scratchpad directory named in this session's system prompt.
-- Read the [product brief](../../formats/brief.md) at `<scratchpad>/brainstorm-why-brief.md`.
+- Follow the returned path or the link in notes to the [problem brief](../../formats/interview-brief.md#problem-brief), normally `<scratchpad>/brainstorm-why-interview-brief.md`.
 
 **Stop if the brief is missing.** Tell the user `brainstorm-why` has not run and offer to run it. Never reconstruct the brief from the conversation.
 
@@ -55,7 +55,7 @@ Before starting the writer, use one ask-me call for the unresolved review settin
 
 Save the answer as a boolean in `<scratchpad>/sdd_<session_id>.json` under that exact field name. Preserve all other fields.
 
-Ask again on each run. Never write the answer into the spec or any committed file.
+Ask again on each run. Retain the reply in the private interview record. Keep review settings out of the public spec and committed files.
 
 If `qualitative_pass` is false, skip only the qualitative checklist. Always run the mandatory reviewer checks. Withhold approval unless they pass.
 
@@ -69,7 +69,8 @@ Ask the writer and editors to apply [the source rules](../../formats/document-so
 
 Dispatch `agent(subAgent=spec-writer, title=Write the spec)` in the background and wait for it. The subagent uses a separate scratchpad, so pass these inputs.
 
-- The absolute path to `brainstorm-why-brief.md` in this session's scratchpad.
+- The actual absolute path to the problem interview brief.
+- The step 2 brief path, including any confirmed proof choices or unresolved questions.
 - The slug.
 - The absolute path to this session's `notes.md`, if it exists.
 
@@ -153,11 +154,15 @@ Name any checks the toggle disabled and disclose that no reviewer read the final
 
 Review the full spec once. Then review only the editor's changes, once. After the final batch, run the automated checks without another review.
 
-You may fill in missing details from memory after the interview. A fresh reviewer sees only what the spec explains.
+Check missing details against the recorded replies. A fresh reviewer sees only what the spec explains.
 
 Reviewing the changes can catch defects or failed checks introduced by the editor before the user reads the spec.
 
 ### 6. Offer `brainstorm-how`
+
+Before handoff, pass the actual problem and follow-up brief paths to `spec-editor` for the [local interview record](../../formats/document-sources.md#local-interview-record). Skip this when no brief exists.
+
+Verify each brief appears intact once. Compare the [public copy](../../scripts/extract-public-document.py) with the reviewed spec. Stop on any change to its content. Keep the local record out of publication.
 
 Give the user the spec's path and offer `brainstorm-how`. Do not run it in this session.
 

@@ -37,13 +37,11 @@ If evidence is missing or a rule leaves room for doubt, choose the most conserva
 
   - Never use the default base for a stacked PR. The digest would include the parent's commits.
 
-- The gatherer needs only the branch and base for the diff. It can start before the user chooses a spec, plan or `PR-N`.
+- Find top-level `spec_*.md` and `plan_*.md`. Use unique matches. Number multiple candidates for **(A) Spec/plan choice**. Without either, use the digest alone.
 
+- Run the [public document extractor](../../scripts/extract-public-document.py) on each spec and plan first. Stop on failure or an exposed [private record](../../formats/document-sources.md#local-interview-record).
 
-- Search the top level of the current directory with the globs `spec_*.md plan_*.md`.
-  - Use each unique match automatically. If either glob has multiple matches, number its candidates and ask **(A) Spec/plan choice**.
-
-  - If neither matches, use only the changes digest without asking.
+  Save stdout to separate scratchpad copies. Use only those copies for selection, summaries, sections, diagrams, checks and agent inputs. Exclude interviews from every PR field.
 
 - **Find evidence in the current working directory.** Request the manual proof file list from [proof-standards](../proof-standards/SKILL.md). Look for delivery reports separately with the top-level glob `delivery-report_*.md`.
   - Use all manual evidence files for this change. For ambiguous candidates, list them under **(C) Evidence artifacts** and accept multiple selections. Zero means "none".
@@ -77,14 +75,9 @@ If evidence is missing or a rule leaves room for doubt, choose the most conserva
 
   - Step 2 uses the digest. Keep the raw diff out of the main session.
 
-- **Ask (A) through (E) as separate questions in one call.** Use the [client question tool](../personal-environment/SKILL.md).
-  - Omit questions already answered. Skip the call if all answers are known.
-  - Each question requires its own answer. Combining them forces the user to give one answer for several decisions.
+- Ask only unresolved questions A through E separately in one [interview](../interview-for-decisions/SKILL.md). Skip the call when all answers are known.
 
-- Once answered, create `./pr_<slug>_pr<N>.ideal.md` with an HTML comment logging each answer.
-  - Record spec/plan, PR-N, base, all selected evidence paths, delivery report and ticket in that hidden comment.
-
-  - The comment keeps the answers available after the conversation is compacted. Use it instead of a separate scratchpad.
+- Start `./pr_<slug>_pr<N>.ideal.md` with an HTML comment listing only the public input paths, PR-N, base, selected evidence paths, delivery report and ticket. Never include interview text.
 
 - **Choose the appendix sections without asking the user.** Use the spec and plan you found. Keep the appendix even when neither exists. Write `### References` separately.
 

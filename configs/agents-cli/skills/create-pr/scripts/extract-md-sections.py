@@ -7,6 +7,7 @@ from pathlib import Path
 
 SHARED_SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
 FENCES = runpy.run_path(str(SHARED_SCRIPTS_DIR / "parse-fences.py"))
+public_lines = runpy.run_path(str(SHARED_SCRIPTS_DIR / "extract-public-document.py"))["public_lines"]
 HEADING_PREFIX = "## "
 HORIZONTAL_WHITESPACE = " \t"
 
@@ -23,6 +24,9 @@ def main(args):
 
     try:
         lines = read_records(file_arg)
+    except ValueError as error:
+        write_diagnostic(str(error))
+        return 1
     except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
         write_diagnostic(f"error: file not found: {file_arg}")
         return 1
@@ -67,8 +71,11 @@ def read_records(path):
         raise FileNotFoundError(path)
 
     # Split on LF to preserve carriage returns in the output.
-    with open(path, encoding="utf-8", errors="surrogateescape", newline="\n") as document:
-        return [line.removesuffix("\n") for line in document]
+    with open(path, "rb") as document:
+        return [
+            line.removesuffix(b"\n").decode("utf-8", errors="surrogateescape")
+            for line in public_lines(document)
+        ]
 
 
 def requested_headings(titles, document_lines):
@@ -136,9 +143,12 @@ A generic "^# " line, such as a "# comment" inside a ``` or
 ~~~ fenced code block, is never treated as this boundary -
 only the exact "# Appendix" text is.
 
-A "## " line inside a ``` or ~~~ fenced code block is sample
-content, not a real heading - it never opens, closes, or
-ends a kept section. A fence closes only on a line of the same
+Before parsing sections or fences, extract-public-document.py
+cuts off the document at the first reserved interview heading,
+even inside a code fence. See its --help for the reserved lines.
+
+Other "## " lines inside a ``` or ~~~ fenced code block are
+sample content. A fence closes only on a line of the same
 marker, at least as long as the opener, with no info string.
 
 Usage:

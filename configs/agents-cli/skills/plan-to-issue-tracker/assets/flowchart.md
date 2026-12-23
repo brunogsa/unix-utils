@@ -68,7 +68,7 @@ The first phase uses only local reads and the access check. Without access or ex
 ```mermaid
 flowchart TD
   n1(["1. /plan-to-issue-tracker with optional plan path and --auto"]):::start
-  n2["2. Step 1 · Read the tracker from the Issues: line or a legacy Linear: line"]
+  n2["2. Step 1 · Read Issues: or legacy Linear: from the public copy"]
   n3{"3. Does the plan name a tracker?"}
   n3a{"3a. Running under --auto?"}
   n3a1(["3a1. Stop with an error naming tracker"])
@@ -234,7 +234,10 @@ The function names illustrate the steps. They do not refer to real APIs, so this
 
 ```python
 def export_plan_to_tracker(path=None, auto=False):                    # 1 ·
-    tracker, container = read_issues_line_or_legacy_linear_line(path)  # 2 · Step 1
+    original = resolve_given_recent_or_requested_path(path)
+    public_path = public_document_copy(original)
+    spec = public_copy_if_present(find_adjacent_spec(original))
+    tracker, container = read_issues_line_or_legacy_linear_line(public_path)  # 2 · Step 1
     asked_inputs = None
     if not tracker:                                                   # 3 ·
         if auto:                                                      # 3a ·
@@ -251,7 +254,7 @@ def export_plan_to_tracker(path=None, auto=False):                    # 1 ·
         if not ask_once_for_export_approval(tracker):                 # 6a ·
             return                                                    # 6a1 ·
 
-    plan = read_pr_breakdown(resolve_given_recent_or_requested_path(path)) # 7 · Step 2
+    plan = read_pr_breakdown(public_path)                             # 7 · Step 2
     if not plan.prs:                                                  # 8 ·
         return report_no_prs()                                        # 8a ·
     try:
@@ -267,10 +270,10 @@ def export_plan_to_tracker(path=None, auto=False):                    # 1 ·
     except TrackerUnavailable as failure:                             # 11 ·
         return report_plan_only_with_failed_call(plan, failure)       # 11a ·
 
-    return export_resolved_plan(plan, tracker, taxonomy, destination, auto) # 12 ·
+    return export_resolved_plan(original, plan, spec, tracker, taxonomy, destination, auto) # 12 ·
 
 
-def export_resolved_plan(plan, tracker, taxonomy, destination, auto): # 13 ·
+def export_resolved_plan(original, plan, spec, tracker, taxonomy, destination, auto): # 13 ·
     # Flat Jira and GitHub labels hold no groups, so those entries get no label.
     entries = derive_single_select_labels(plan, taxonomy)             # 14 · Step 4
     for entry in ambiguous_label_entries(entries):                    # 15 ·
@@ -295,15 +298,15 @@ def export_resolved_plan(plan, tracker, taxonomy, destination, auto): # 13 ·
                 return report_url_tree(plan, outcome)
 
         # Renames a legacy **Linear** field to **Issue** in the same write.
-        record_issue_url_in_backticks(plan, entry, issue)             # 17f ·
+        record_issue_url_in_backticks(original, entry, issue)             # 17f ·
         if issue.created and outcome.is_first_creation:
-            write_issues_line_replacing_legacy_linear_line(plan, tracker, destination)
+            write_issues_line_replacing_legacy_linear_line(original, tracker, destination)
         outcome.record_issue(entry, issue)
 
-    return export_context_and_report(plan, outcome)                   # 18 ·
+    return export_context_and_report(plan, spec, outcome)                   # 18 ·
 
 
-def export_context_and_report(plan, outcome):                         # 19 ·
+def export_context_and_report(plan, spec, outcome):                         # 19 ·
     if dependency_graph_checks_all_accepted(plan):                    # 20 ·
         link_results = link_blocked_by_and_read_back(plan, outcome)   # 21 ·
         if link_results.unwritten:                                    # 22 ·
@@ -312,9 +315,9 @@ def export_context_and_report(plan, outcome):                         # 19 ·
         record_dependencies_not_exported(outcome, plan)               # 20a ·
 
     comments = comment_pt_br_decisions_for_prs_with_decisions(plan, outcome) # 23 ·
-    spec = find_adjacent_spec(plan)                                   # 24 ·
+    has_spec = spec is not None                                      # 24 ·
     description = None
-    if not spec:
+    if not has_spec:
         leave_container_description_as_found()                        # 24a ·
     elif description_unsupported_or_externally_authored(outcome):     # 25 ·
         record_description_handback_or_skip(outcome)                  # 25a ·

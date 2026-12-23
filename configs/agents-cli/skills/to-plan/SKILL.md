@@ -13,7 +13,7 @@ Use existing context to produce `plan_<slug>.md`, review it, and offer `plan-to-
 
 During the context interview, ask only about questions left open in the written plan. Never interview the user to gather new context.
 
-Write no findings of your own and append nothing to briefs or `notes.md`. Each skill must record its own findings.
+Use [interview-for-decisions](../interview-for-decisions/SKILL.md) to record every question and reply, including preliminary choices. Retain the returned paths. Only the interviewer updates briefs and their pointers.
 
 Use [plan format](../../formats/plan/FORMAT.md) for the document template and writing rules. Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
 
@@ -38,8 +38,10 @@ Always give `plan-writer` both sources.
 
 Include each of the following files if it exists.
 
-- `spec_<slug>.md`.
-- Read the [briefs](../../formats/brief.md) at `<scratchpad>/brainstorm-why-brief.md` and `<scratchpad>/brainstorm-how-brief.md`.
+- For `spec_<slug>.md`, run the [public document extractor](../../scripts/extract-public-document.py) first. Save stdout under the same filename in the scratchpad. Stop on failure.
+
+  Use only that copy for HOW questions, proof choices, writers, reviewers and paired checks.
+- Follow the returned paths or notes links to available [interview briefs](../../formats/interview-brief.md), normally `brainstorm-why-interview-brief.md` and `brainstorm-how-interview-brief.md` in the scratchpad.
 
 **The spec is optional.** Produce a plan even if `spec_<slug>.md` is missing.
 
@@ -59,7 +61,7 @@ Use any review settings the user chose in this request or its follow-up. Before 
 
 Save the answers in `<scratchpad>/sdd_<session_id>.json` as booleans under those exact field names. Preserve all other fields.
 
-Never write the answers into the plan or any committed file.
+Retain the replies in the private interview record. Keep review settings out of the public plan and committed files.
 
 If `qualitative_pass` is false, skip only the qualitative checklist. Always run the mandatory reviewer checks. Withhold approval unless they pass.
 
@@ -73,7 +75,7 @@ Build the proof list from the Proofs section of each user criterion (UTAC) and d
 
 Reuse how the end user will verify success, the agreed proofs and the decision about checking production.
 
-Look in the spec's Proofs sections and `Prod check after deploy` line or in `<scratchpad>/brainstorm-how-brief.md`.
+Look in the spec's Proofs sections and `Prod check after deploy` line or in the solution interview brief.
 
 Ask once, only for details missing from both sources.
 
@@ -113,7 +115,7 @@ Dispatch `agent(subAgent=plan-writer, title=Write the plan)` in the background a
 
 - Absolute paths to `notes.md` and each existing brief. The subagent has its own scratchpad directory.
 - The slug.
-- The spec's path, when one exists.
+- The path to the public spec copy, when one exists.
 - Instructions to wrap the body of each section for scripts or agents in a `<details>` block collapsed by default. Leave its `##` heading outside the block.
 
 This includes the combined `## Files to Create or Modify` list and any other section intended for scripts or the agent doing the work.
@@ -198,11 +200,15 @@ List the checks each toggle disabled. Tell the user that no reviewer read the fi
 
 Review the full plan once. Then review only the editor's changes, once. After applying the findings from that review, run only the automated checks.
 
-This session knows the context and may fill gaps in the plan from memory. A fresh reviewer can spot those gaps.
+Check missing details against the recorded replies. A fresh reviewer can spot those gaps.
 
 Reviewing the diff can catch defects or gate failures that `plan-editor` introduced before the user reads the plan.
 
 ### 6. Offer `plan-to-issue-tracker`
+
+Before handoff, pass the actual solution and follow-up brief paths to `plan-editor` for the [local interview record](../../formats/document-sources.md#local-interview-record). Skip this when no brief exists.
+
+Verify each brief appears intact once. Compare the [public copy](../../scripts/extract-public-document.py) with the reviewed plan. Stop on any change to its content. Keep the local record out of publication.
 
 Give the user the plan's path and offer `plan-to-issue-tracker`, which exports it to Linear, Jira or GitHub.
 

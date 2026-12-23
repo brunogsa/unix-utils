@@ -145,7 +145,7 @@ Use the listed defaults unless the developer already chose otherwise in the invo
 
   Stop if neither exists. Save the exact Git ref and the literal override in the state file for batch-end PR dispatch.
 
-Use [interview-for-decisions](../interview-for-decisions/SKILL.md) to group decisions without defaults. The [client guide](../personal-environment/SKILL.md) identifies each client's question tool.
+Group and record clarifications without defaults via [interview-for-decisions](../interview-for-decisions/SKILL.md). See [client question tools](../personal-environment/SKILL.md).
 
 - **Plan pick**, only when §1.1 found multiple candidates.
 - **Plan path**, only when §1.1 found no plan. Stop if the path is still missing (§1.1).
