@@ -117,18 +117,19 @@ def test_should_not_end_a_sentence_at_e_g_i_e_a_decimal_such_as_1_5_or_a_file_na
 
 
 @pytest.mark.parametrize("kind", ["Spec", "Plan"])
-def test_should_not_count_the_prod_check_after_deploy_line_as_an_executive_summary_paragraph_or_sentence(tmp_path, kind):
-    prod_check = "Prod check after deploy: yes. Verify the merged offer in production. Check the sync log. Watch the alert."
-    result = run_gate(tmp_path, f"# {kind}: Merged offers\n\n" + section("Executive Summary", *FOUR_PARAGRAPHS, prod_check))
+def test_production_check_metadata_does_not_consume_an_executive_summary_paragraph(tmp_path, kind):
+    header = f"# {kind}: Merged offers\n\nProd check after deploy: yes\n\n"
+    result = run_gate(tmp_path, header + section("Executive Summary", *FOUR_PARAGRAPHS))
 
     assert result.returncode == 0
     assert "Executive Summary: 4 paragraphs, sentences per paragraph 1, 1, 1, 1" in result.stdout
 
 
 @pytest.mark.parametrize("kind", ["Spec", "Plan"])
-def test_should_still_fail_5_real_paragraphs_when_the_prod_check_after_deploy_line_follows(tmp_path, kind):
+def test_should_still_fail_5_real_paragraphs_after_production_check_metadata(tmp_path, kind):
     paragraphs = tuple(f"Paragraph {number} names one offer." for number in range(1, 6))
-    result = run_gate(tmp_path, f"# {kind}: Merged offers\n\n" + section("Executive Summary", *paragraphs, "Prod check after deploy: no"))
+    header = f"# {kind}: Merged offers\n\nProd check after deploy: no\n\n"
+    result = run_gate(tmp_path, header + section("Executive Summary", *paragraphs))
 
     assert result.returncode == 1
     assert "Executive Summary: 5 paragraphs, at most 4 allowed" in result.stdout
@@ -165,7 +166,7 @@ def test_counts_goals_after_fenced_heading_examples_and_ends_at_the_next_real_to
 def test_accepts_background_and_goals_at_their_exact_limits(tmp_path):
     body = (
         "# Spec: Merged offers\n\n"
-        + section("Background and Context", " ".join(["offer"] * 512))
+        + section("Background and Context", "- " + " ".join(["offer"] * 511))
         + section("Goals and Success Metrics / KPIs", *bullets(4))
     )
     result = run_gate(tmp_path, body)
@@ -342,7 +343,7 @@ def test_should_fail_a_plan_whose_technical_facts_section_holds_257_words_printi
 @pytest.mark.parametrize("words,expected_exit", [(256, 0), (257, 1)])
 def test_as_is_section_has_a_limit_of_256_rendered_words(tmp_path, words, expected_exit):
     diagram = "```mermaid\nflowchart TD\n    Input --> Validation\n```"
-    prose = " ".join(["offer"] * (words - 12))
+    prose = "- " + " ".join(["offer"] * (words - 13))
     plan = (
         "# Plan: Merged offers\n\n"
         + section("AS-IS", diagram, "<!-- This hidden comment must not count. -->", prose)
@@ -373,6 +374,35 @@ def plan_prose_doc(section_name=None, blocks=()):
             for name in PLAN_PROSE_SECTIONS[1:]
         )
     )
+
+
+@pytest.mark.parametrize("name", ["Executive Summary", "Background and Context", "Context Diagram", *PLAN_PROSE_SECTIONS])
+@pytest.mark.parametrize("words,expected_exit", [(64, 0), (65, 1)])
+def test_each_short_paragraph_allows_up_to_64_words_across_lines(tmp_path, name, words, expected_exit):
+    paragraph = "offer " * 32 + "\n" + " ".join(["offer"] * (words - 32))
+    body = plan_prose_doc(name, (paragraph,)) if name in PLAN_PROSE_SECTIONS else spec_doc(name, paragraph)
+    result = run_gate(tmp_path, body)
+
+    assert result.returncode == expected_exit, result.stdout
+    if expected_exit:
+        assert f"{name}: 65 words in one paragraph, at most 64 allowed" in result.stdout
+
+
+@pytest.mark.parametrize("example", ["  ```markdown\n## Example\n  ```", "~~~~text\n~~~\n## Example\n~~~~"])
+def test_a_quoted_heading_cannot_hide_overlong_summary_prose(tmp_path, example):
+    body = spec_doc("Executive Summary", example, " ".join(["offer"] * 65))
+    result = run_gate(tmp_path, body)
+
+    assert result.returncode == 1, result.stdout
+    assert "Executive Summary: 65 words in one paragraph" in result.stdout
+
+
+def test_excludes_an_indented_code_sample_from_the_short_paragraph_limit(tmp_path):
+    example = "  ```text\n" + " ".join(["offer"] * 65) + "\n  ```"
+    result = run_gate(tmp_path, spec_doc("Executive Summary", example, "Release the fix."))
+
+    assert result.returncode == 0, result.stdout
+    assert "Executive Summary: 1 paragraphs" in result.stdout
 
 
 def test_accepts_four_paragraphs_of_four_sentences_in_each_plan_section_independently(tmp_path):
@@ -433,7 +463,7 @@ def test_accepts_a_plan_design_with_only_diagrams(tmp_path):
 @pytest.mark.parametrize("words,expected_exit", [(256, 0), (257, 1)])
 def test_each_to_be_section_caps_rendered_words_excluding_the_diagram(tmp_path, name, words, expected_exit):
     diagram = "```mermaid\nflowchart TD\n    Input --> Validation\n```"
-    prose = " ".join(["offer"] * words)
+    prose = "- " + " ".join(["offer"] * (words - 1))
     result = run_gate(tmp_path, plan_prose_doc(name, (diagram, prose)))
 
     assert result.returncode == expected_exit, result.stdout

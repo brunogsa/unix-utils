@@ -100,11 +100,11 @@ Copy the spec to the session scratchpad before the first gate run. The copy is t
 
 Run `/check-spec-and-plan validate --spec-only <spec>` before the step-4 interview. Include any failures in the interview's `spec-editor` call. Repeat the checks after every `spec-editor` call in this step.
 
-Send all accepted findings and current gate failures to `spec-editor` in one call per round.
+Route any cap failure through the [milestone split format](../../formats/milestone-split.md) before ordinary fixes. Agree on deliverable boundaries with the user, retain the original locally and run the gates and fresh review for each resulting spec before handoff.
+
+Send accepted findings and ordinary gate failures to `spec-editor` in one call per round.
 
 Allow at most 2 calls to fix gate failures. Count the interview call as the first. If any gates still fail after the second, report the failures and stop the step.
-
-Section limits and the criterion cap qualify for the single reorganization pass below.
 
 Treat exit 1 as a finding to fix. For exit 2 or a `FAIL exit=2` line, inspect the diagnostic.
 
@@ -112,17 +112,7 @@ If the spec has a formatting error such as an unclosed code fence, send it to th
 
 If the command is invalid, a dependency is missing or a template is unavailable, report the check as failed. Do not mark the spec as validated.
 
-**If the spec exceeds a section limit or has more than 64 user criteria, dispatch `spec-editor` exactly once to reorganize it within the template limits.**
-
-Tell the editor to rank each list by usefulness before trimming it. Keep the most useful items regardless of when the author wrote them.
-
-If a section or the criterion count still exceeds its limit, stop the step. Propose separate specs for changes the team can ship independently and explain their dependencies.
-
-Recommend starting with the most valuable change those dependencies allow. Ask the user before splitting.
-
-A second pass would cut content the user approved. Only the user can decide whether to split the work.
-
-Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` in the background. Supply only the spec path and assign the checks below.
+Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` in the background. Supply the spec path, the local index path for a milestone spec and the checks below.
 
 - Always verify [source access and self-containment](../../formats/document-sources.md) from the spec alone. Flag missing context, broken anchors and unsupported claims.
 

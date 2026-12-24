@@ -61,6 +61,7 @@ Run the formal checks in this order.
 | Every diagram renders | [`check-mermaid-renders.py`](scripts/check-mermaid-renders.py) | a diagram `mmdc` cannot parse | Always on |
 | Each document stands alone | [`check-document-links.py`](scripts/check-document-links.py), then a fresh reviewer | local links, unpinned files, inaccessible sources or missing context under the [source rules](../../formats/document-sources.md) | Always on |
 | Every template section is written | [`check-sections.py`](scripts/check-sections.py) | a dropped heading, misplaced Glossary or missing leading Mermaid diagram in the design sections or Context Diagram (unless N/A applies) | Always on |
+| PR and task entries match the plan format | [`check-plan-entries.py`](scripts/check-plan-entries.py) | missing fields, malformed disclosures, oversized task paragraphs or wrong link targets | Always on for plans |
 | Every criterion entry is well formed | [`check-tac-shape.py`](scripts/check-tac-shape.py) | invalid title, block layout or scores, repeated criterion number or more than 64 UTACs in specs or DTACs in plans | Always on |
 | Proofs are readable and sufficient | `spec-reviewer` or `plan-reviewer` | missing score legend, unclear artifact or observation, planned score below required, or actual score in a spec or plan | Always on |
 | Every section stays within its limits | [`check-section-limits.py`](scripts/check-section-limits.py) | a section over its limits, a Glossary over eight entries, or an invalid Extended Glossary link or section | Always on |

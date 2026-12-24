@@ -66,6 +66,37 @@ def _write_plan(tmp_path, text):
 
 
 class TestTaskIdsPrintedForTheBranch:
+    @pytest.mark.parametrize("branch", ["feature/revisão", "`feature/revisão`"])
+    def test_should_recognize_existing_utf8_branch_names(self, tmp_path, branch):
+        entry = _pr_entry("PR-6. Revisão", "**Tasks**: 3, 8", f"**Branch**: {branch}")
+        plan = _write_plan(tmp_path, _plan_with_breakdown(entry))
+        completed = _run(plan, "feature/revisão")
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout == "3,8\n"
+
+    def test_should_return_only_shipped_ids_from_linked_bullets(self, tmp_path):
+        plan = _write_plan(tmp_path, _plan_with_breakdown(f"""### PR-9. Implement rules
+
+<details>
+<summary>Review changes</summary>
+
+**Tasks**:
+
+- [Task 13. Handle 405, 409](#task-13)
+- [Task 27. Reject unknown states](#task-27)
+
+**Dependencies**:
+
+- [Task 4. Check approval](#task-4)
+
+**Branch**: `{BRANCH_PR9}`
+
+</details>
+"""))
+        completed = _run(plan, BRANCH_PR9)
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout == "13,27\n"
+
     def test_should_print_the_task_ids_of_the_pr_whose_branch_matches_exactly_as_a_comma_list_without_spaces(
         self, tmp_path
     ):
@@ -224,7 +255,9 @@ class TestFailures:
         assert "PR-9. Rho child and fork" in completed.stderr
         assert "PR-25. contractMerge2 on v2 SKU routes" in completed.stderr
 
-    @pytest.mark.parametrize("tasks_line", ["", "**Tasks**:"], ids=["missing", "empty"])
+    @pytest.mark.parametrize(
+        "tasks_line", ["", "**Tasks**:", "**Tasks**: 2, broken"], ids=["missing", "empty", "partial"]
+    )
     def test_should_fail_naming_the_pr_heading_when_the_matching_entry_lists_no_task_ids(
         self, tmp_path, tasks_line
     ):

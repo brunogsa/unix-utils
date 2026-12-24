@@ -2,6 +2,8 @@
 
 Spec: spec_widget.md
 
+Prod check after deploy: no
+
 ## Executive Summary
 
 N/A - fixture for the projection check.
@@ -30,7 +32,12 @@ flowchart LR
 
 ### Interfaces & Boundaries
 
-The HTTP response streams CSV using the existing export permission.
+```mermaid
+flowchart LR
+    Request --> Permission{Can export?}
+    Permission -->|Yes| CSV[CSV response]
+    Permission -->|No| Denied[HTTP 403]
+```
 
 ### General Flow
 
@@ -64,6 +71,7 @@ sequenceDiagram
 
 #### Happy Path
 
+<a id="utac-1"></a>
 ##### UTAC-1: When the operator requests an export, the system shall stream the file
 <details>
 <summary>Scenario in Gherkin</summary>
@@ -74,6 +82,7 @@ sequenceDiagram
 
 </details>
 
+<a id="user-tests-1"></a>
 <details>
 <summary>Automated tests</summary>
 
@@ -82,6 +91,7 @@ sequenceDiagram
 
 </details>
 
+<a id="user-proofs-1"></a>
 <details>
 <summary>Proofs</summary>
 
@@ -95,6 +105,7 @@ sequenceDiagram
 
 - **F1:** a batch above the row cap
 
+<a id="utac-3"></a>
 ##### UTAC-3: If the batch exceeds the row cap, then the system shall reject the export
 **Covers:** F1
 <details>
@@ -106,6 +117,7 @@ sequenceDiagram
 
 </details>
 
+<a id="user-tests-3"></a>
 <details>
 <summary>Automated tests</summary>
 
@@ -114,6 +126,7 @@ sequenceDiagram
 
 </details>
 
+<a id="user-proofs-3"></a>
 <details>
 <summary>Proofs</summary>
 
@@ -127,6 +140,7 @@ sequenceDiagram
 
 - **E1:** an empty batch
 
+<a id="utac-2"></a>
 ##### UTAC-2: When the batch is empty, the system shall return an empty file
 **Covers:** E1
 <details>
@@ -138,6 +152,7 @@ sequenceDiagram
 
 </details>
 
+<a id="user-tests-2"></a>
 <details>
 <summary>Automated tests</summary>
 
@@ -146,6 +161,7 @@ sequenceDiagram
 
 </details>
 
+<a id="user-proofs-2"></a>
 <details>
 <summary>Proofs</summary>
 
@@ -173,36 +189,94 @@ None
 
 ## PR Breakdown
 
+<a id="pr-1"></a>
 ### PR-1. [ ] Widget export streaming
 
-**Tasks**: [Task 1], [Task 2]
+<details>
+<summary>Review PR 1</summary>
 
-**Covers**: UTAC-1, UTAC-2
+**Deliverable**:
 
-**Tests**: T1
+Stream CSV exports, including empty batches.
 
-**Depends on**: none
+**Tasks**:
+
+- [Task 1. Stream the CSV writer](#task-1)
+- [Task 2. Add the row-cap setting](#task-2)
+
+**Dependencies**:
+
+- none
+
+**Acceptance criteria**:
+
+- [UTAC-1: When the operator requests an export, the system shall stream the file](#utac-1)
+- [UTAC-2: When the batch is empty, the system shall return an empty file](#utac-2)
+
+**Tests**:
+
+- [Export test 1](#user-tests-1)
+- [Export test 2](#user-tests-2)
+
+**Proofs**:
+
+- [Export proof 1](#user-proofs-1)
+- [Export proof 2](#user-proofs-2)
+
+**Launch strategy**:
+
+Start with small exports on Stage.
+
+**Rollback**:
+
+Restore the previous CSV writer.
 
 **Branch**: `feat/widget-export-stream`
 
+</details>
+
+<a id="pr-2"></a>
 ### PR-2. [ ] Widget export row cap
 
-**Tasks**: [Task 4]
+<details>
+<summary>Review PR 2</summary>
 
-**Covers**: UTAC-3
+**Deliverable**:
 
-**Tests**: T4
+Reject exports over the configured cap.
 
-**Depends on**: PR-1
+**Tasks**:
 
-**Gates**: [Task 3]
+- [Task 4. Reject over-cap batches](#task-4)
+
+**Dependencies**:
+
+- [PR-1. Widget export streaming](#pr-1)
+- [Task 3. Prove on Stage that a 10k-row export finishes under 30s](#task-3)
+
+**Acceptance criteria**:
+
+- [UTAC-3: If the batch exceeds the row cap, then the system shall reject the export](#utac-3)
+
+**Tests**:
+
+- [Export test 3](#user-tests-3)
+
+**Proofs**:
+
+- [Export proof 3](#user-proofs-3)
+
+**Launch strategy**:
+
+Check the cap on Stage before enabling production limits.
+
+**Rollback**:
+
+Disable the cap.
 
 **Branch**: `feat/widget-export-cap`
 
-[Task 1]: #1-stream-the-csv-writer
-[Task 2]: #2-add-the-row-cap-setting
-[Task 3]: #3-gate-prove-on-stage-that-a-10k-row-export-finishes-under-30s
-[Task 4]: #4-reject-over-cap-batches
+</details>
 
 ## Open Questions
 
@@ -212,16 +286,26 @@ N/A - no open question; streaming covers the full range without pagination.
 
 ## Task Breakdown
 
+<a id="task-1"></a>
 ### 1. Stream the CSV writer
 
-**Depends on**: none
+<details>
+<summary>Review task 1</summary>
 
-**Brief Description**: Add the streaming CSV writer and wire the happy/corner paths.
+**Dependencies**:
+
+- none
+
+**Brief Description**:
+
+Add the streaming CSV writer and wire the happy/corner paths.
 
 **Testable Acceptance criteria**:
 - Covers UTAC-1 and UTAC-2 through the 2 tests tagged T1.
 
-**Verification**: `npm test -- widget-export`
+**Verification**:
+
+- `npm test -- widget-export`
 
 **Files (logical order)**:
 - `src/widget-export/stream.ts`
@@ -229,17 +313,28 @@ N/A - no open question; streaming covers the full range without pagination.
 **Commits (sketch, minimum)**:
   1. `~/repo` - `feat(widget-export): stream CSV for a batch`
 
+</details>
+
+<a id="task-2"></a>
 ### 2. Add the row-cap setting
 
-**Depends on**:
-- Task 1
+<details>
+<summary>Review task 2</summary>
 
-**Brief Description**: Add the configurable row-cap setting the export reads.
+**Dependencies**:
+
+- [Task 1. Stream the CSV writer](#task-1)
+
+**Brief Description**:
+
+Add the configurable row-cap setting the export reads.
 
 **Testable Acceptance criteria**:
 - The over-cap response task verifies the setting through its cap test.
 
-**Verification**: `npm test -- widget-export`
+**Verification**:
+
+- `npm test -- widget-export`
 
 **Files (logical order)**:
 - `src/widget-export/row-cap-setting.ts`
@@ -247,35 +342,60 @@ N/A - no open question; streaming covers the full range without pagination.
 **Commits (sketch, minimum)**:
   1. `~/repo` - `feat(widget-export): add the row-cap setting`
 
+</details>
+
+<a id="task-3"></a>
 ### 3. [Gate] Prove on Stage that a 10k-row export finishes under 30s
 
-**Depends on**: none
+<details>
+<summary>Review task 3</summary>
 
-**Brief Description**: Run one 10k-row export on Stage and record its duration in the evidence file.
+**Dependencies**:
+
+- none
+
+**Brief Description**:
+
+Run one 10k-row export on Stage and record its duration in the evidence file.
 
 **Testable Acceptance criteria**:
 - one Stage export of 10k rows finishes under 30s
 
-**Verification**: the evidence file holds the export's request and its duration
+**Verification**:
 
+- the evidence file holds the export's request and its duration
+
+</details>
+
+<a id="task-4"></a>
 ### 4. Reject over-cap batches
 
-**Depends on**:
-- Task 2
-- Task 3
+<details>
+<summary>Review task 4</summary>
 
-**Brief Description**: Add the row-cap check and 413 response.
+**Dependencies**:
+
+- [Task 2. Add the row-cap setting](#task-2)
+- [Task 3. Prove on Stage that a 10k-row export finishes under 30s](#task-3)
+
+**Brief Description**:
+
+Add the row-cap check and 413 response.
 
 **Testable Acceptance criteria**:
 - Covers UTAC-3 through the 1 test tagged T4.
 
-**Verification**: `npm test -- widget-export`
+**Verification**:
+
+- `npm test -- widget-export`
 
 **Files (logical order)**:
 - `src/widget-export/cap-check.ts`
 
 **Commits (sketch, minimum)**:
   1. `~/repo` - `feat(widget-export): reject batches over the row cap`
+
+</details>
 
 ## Files to Create or Modify
 

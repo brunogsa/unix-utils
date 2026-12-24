@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import importlib.util
 import re
+import runpy
 import sys
 from functools import partial
 from pathlib import Path
@@ -10,6 +11,7 @@ from document_checks import run_document_check
 
 SHARED_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 DOC_LENGTH_COUNTER = SHARED_SCRIPTS / "count-doc-length.py"
+FENCES = runpy.run_path(str(SHARED_SCRIPTS / "parse-fences.py"))
 
 USAGE = "usage: check-section-limits.py <doc>"
 
@@ -32,6 +34,7 @@ TECHNICAL_DECISIONS = "Technical Decisions"
 
 PARAGRAPH_COUNT = 4
 SENTENCE_LIMIT = 4
+PARAGRAPH_WORD_LIMIT = 64
 WORD_LIMITS = {BACKGROUND: 512, AS_IS: 256, TECHNICAL_FACTS: 256,
                **dict.fromkeys(TO_BE_DESIGN_SECTIONS, 256), TECHNICAL_DECISIONS: 256}
 BULLET_LIMITS = {GOALS: 4, GLOSSARY: 8, USER_STORIES: 8, REQUIREMENTS: 8}
@@ -44,15 +47,13 @@ ANY_TOP_HEADING = re.compile(r"^#{1,2} ")
 SUBSECTION_HEADING = re.compile(r"^### (?P<name>.*?)[ \t]*$")
 ANY_SUBSECTION_HEADING = re.compile(r"^#{1,3} ")
 NON_PROSE_BLOCK = re.compile(r"^\s*(?:#{1,6} |[-*+] |\d+[.)] |\||\[[^\]]+\]:|<!--)")
-FENCE = re.compile(r"^(```|~~~)")
 HTML_COMMENT_LINE = re.compile(r"^[ \t]*<!--.*-->[ \t]*$")
 SEPARATOR_LINE = re.compile(r"^---[ \t]*$")
 TOP_LEVEL_BULLET = re.compile(r"^[-*+] ")
 SUB_BULLET = re.compile(r"^[ \t]+[-*+] ")
 CODE_SPAN = re.compile(r"`[^`]*`")
 ABBREVIATION = re.compile(r"\b(?:e\.g|i\.e)\.")
-PROD_CHECK_LINE = re.compile(r"^Prod check after deploy:")
-SENTENCE_END =re.compile(r"[.?!][)\"'*_`]*(?=\s|$)")
+SENTENCE_END = re.compile(r"[.?!][)\"'*_`]*(?=\s|$)")
 
 
 def load_doc_length_counter():
@@ -71,7 +72,7 @@ Usage:
   check-section-limits.py <doc>
 
 Both plans and specs keep Executive Summary at most 4 prose paragraphs of
-at most 4 sentences, excluding `Prod check after deploy:` lines. A spec
+at most 4 sentences and 64 words each. A spec
 also applies that prose limit to Background and Context and Context Diagram.
 Background and Context keeps at most 512 words; Goals at most 4
 bullets, Glossary at most 8, User Stories at most 8 and Non-Functional
@@ -81,7 +82,7 @@ User Stories and requirements written as bullets only. A plan keeps
 AS-IS (or legacy Technical Facts) at most 256 words, and Architecture,
 Interfaces & Boundaries and General Flow each at most 256 words excluding
 Mermaid diagrams. Each design section keeps at most 4 prose paragraphs of
-at most 4 sentences each. Each expanded Technical Decisions record keeps at
+at most 4 sentences and 64 words each. Each expanded Technical Decisions record keeps at
 most 256 words including its summary. Both plans and specs allow at most 8 main
 Glossary entries and an optional nonempty Extended Glossary in the
 Appendix, linked on its own line at the end of the main Glossary.
@@ -134,10 +135,7 @@ def is_extension_link_line(line):
 def read_sections(text, heading_pattern=SECTION_HEADING, boundary_pattern=ANY_TOP_HEADING):
     sections = {}
     current = None
-    is_in_fence = False
-    for line in text.splitlines():
-        if FENCE.match(line):
-            is_in_fence = not is_in_fence
+    for line, is_in_fence in scan_lines(text.splitlines()):
         heading = None if is_in_fence else heading_pattern.match(line)
         if heading:
             current = sections.setdefault(heading.group("name"), [])
@@ -223,16 +221,21 @@ def check_decision_limits(name, lines):
 
 
 def check_prose(name, lines):
-    if name == EXECUTIVE_SUMMARY:
-        lines = [line for line in lines if not PROD_CHECK_LINE.match(line)]
     paragraphs = [" ".join(block) for block in list_blocks(lines) if not NON_PROSE_BLOCK.match(block[0])]
     sentence_counts = [count_sentences(paragraph) for paragraph in paragraphs]
     measured = f"{name}: {len(paragraphs)} paragraphs, sentences per paragraph {', '.join(map(str, sentence_counts))}"
-    problems = []
-    if len(paragraphs) > PARAGRAPH_COUNT:
-        problems.append(f"{name}: {len(paragraphs)} paragraphs, at most {PARAGRAPH_COUNT} allowed")
-    problems += list_long_entry_problems(name, sentence_counts)
-    return measured, problems
+    return measured, check_small_paragraphs(name, paragraphs)
+
+
+def check_small_paragraphs(name, paragraphs, *, max_paragraphs=PARAGRAPH_COUNT):
+    problems = list_long_entry_problems(name, map(count_sentences, paragraphs))
+    if len(paragraphs) > max_paragraphs:
+        problems.append(f"{name}: {len(paragraphs)} paragraphs, at most {max_paragraphs} allowed")
+    for paragraph in paragraphs:
+        words = len(paragraph.split())
+        if words > PARAGRAPH_WORD_LIMIT:
+            problems.append(f"{name}: {words} words in one paragraph, at most {PARAGRAPH_WORD_LIMIT} allowed")
+    return problems
 
 
 def check_bullets(name, lines):
@@ -268,15 +271,14 @@ def list_shown_lines(lines):
     return [line for line in lines if not SEPARATOR_LINE.match(line) and not HTML_COMMENT_LINE.match(line)]
 
 
+def scan_lines(lines):
+    events, _ = FENCES["scan_fence_events"](lines, indent=True)
+    for line, event in zip(lines, events):
+        yield line, event.in_fence or bool(event.event)
+
+
 def list_unfenced_lines(lines):
-    unfenced = []
-    is_in_fence = False
-    for line in list_shown_lines(lines):
-        if FENCE.match(line):
-            is_in_fence = not is_in_fence
-        elif not is_in_fence:
-            unfenced.append(line)
-    return unfenced
+    return list_shown_lines(line for line, fenced in scan_lines(lines) if not fenced)
 
 
 def list_blocks(lines):

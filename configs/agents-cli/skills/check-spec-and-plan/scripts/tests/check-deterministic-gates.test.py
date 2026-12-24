@@ -31,6 +31,7 @@ SKILL_GATES = (
     "check-sections.py",
     "check-document-links.py",
     "check-test-distribution.py",
+    "check-plan-entries.py",
     "check-pr-dag.py",
     "check-tasks-dag.py",
     "check-pr-task-projection.py",
@@ -236,6 +237,7 @@ def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_pl
             f"check-document-links.py {plan}",
             f"check-document-links.py {spec}",
             f"check-test-distribution.py {plan}",
+            f"check-plan-entries.py {plan}",
             f"check-pr-dag.py {plan}",
             f"check-tasks-dag.py {plan}",
             f"check-pr-task-projection.py {plan}",
@@ -255,7 +257,7 @@ def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_pl
             f"count-doc-length.py {spec}",
         ]
     )
-    assert count_prefix(result.stdout, "PASS ") == 32
+    assert count_prefix(result.stdout, "PASS ") == 33
     assert "PASS exit=0 check-ac-coverage.py (plan+spec)" in result.stdout.splitlines()
 
 

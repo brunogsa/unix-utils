@@ -24,6 +24,6 @@ Return the script's stdout and exit status to the caller.
 
 The parser reads `### N.` task entries under `## Task Breakdown` in the plan's literal `# Appendix` section.
 
-It reads each PR's tasks from the `**Tasks**:` line of its `### PR-N.` entry. Each `[Task N]` link resolves to the corresponding task heading.
+Each `### PR-N.` entry lists task links under `**Tasks**:`. The PR breakdown reports only parent PRs from `**Dependencies**:`. Task links there are gates.
 
 Pass along the parser's messages and failure status. Run `validate PLAN` first if the caller needs to tell whether the plan is invalid or the selection is simply empty.

@@ -12,10 +12,11 @@ PLAN_SECTION = PR_BREAKDOWN["PLAN_SECTION"]
 PlanSectionError = PR_BREAKDOWN["PlanSectionError"]
 WRITE_ERROR = PLAN_SECTION["write_error"]
 
-USAGE = "usage: check-pr-dependencies-ready.py <plan-file> <PR-N> <worktree-path>"
+USAGE = """usage: check-pr-dependencies-ready.py <plan-file> <PR-N> <worktree-path>
+       check-pr-dependencies-ready.py --tasks <plan-file> <task-ids>"""
 TASK_BREAKDOWN_HEADING = r"^Task Breakdown[[:space:]]*$"
 TASK_HEADING = re.compile(r"### (?P<id>[0-9]+)\.")
-TASK_STATUS = re.compile(r"\[(?P<status>[^]]+)\]")
+TASK_STATUS = re.compile(r"\s*\[(?P<status>[^]]+)\]")
 BLANK_CHARACTERS = " \t\v\f\r"
 
 
@@ -27,8 +28,10 @@ def main(args):
         print(USAGE, file=sys.stderr)
         return 2
 
-    plan_file, pr_label, worktree = args
     try:
+        if args[0] == "--tasks":
+            return check_unit_tasks(args[1], args[2])
+        plan_file, pr_label, worktree = args
         check_paths(plan_file, worktree=worktree)
         entries_by_label = PR_BREAKDOWN["read_entries_by_label"](plan_file, pr_label=pr_label)
     except PlanSectionError as error:
@@ -36,19 +39,52 @@ def main(args):
             WRITE_ERROR(error.message)
         return error.status
 
-    parent_labels = split_list(entries_by_label[pr_label].deps)
+    entry = entries_by_label[pr_label]
+    parent_labels = split_list(entry.deps)
+    statuses = read_task_statuses(plan_file)
+    check = ParentCheck(pr_label=pr_label, worktree=worktree, statuses=statuses)
+    check.diagnostics.extend(check.outstanding_tasks(pr_label, task_ids=entry.gates))
+    if check.diagnostics:
+        WRITE_ERROR("\n".join(check.diagnostics))
+        return 1
     if not parent_labels:
         print(f"OK: {pr_label} has no parents (DAG root).")
         return 0
 
-    statuses = read_task_statuses(plan_file)
-    check = ParentCheck(pr_label=pr_label, worktree=worktree, statuses=statuses)
     for parent_label in parent_labels:
         check.check_parent(entries_by_label.get(parent_label), label=parent_label)
     if check.diagnostics:
         WRITE_ERROR("\n".join(check.diagnostics))
         return 1
     return check_no_stray_commits(pr_label=pr_label, worktree=worktree, parent_branches=check.parent_branches)
+
+
+def check_unit_tasks(plan_file, task_ids):
+    selected = set(split_list(task_ids))
+    if not selected or not all(task.isdecimal() for task in selected):
+        raise PlanSectionError(2, USAGE)
+    reader = runpy.run_path(str(PLAN_TASKS / "parse-task-dependencies.py"))
+    try:
+        edges = dict(reader["read_task_edges"](plan_file))
+    except reader["PlanSectionError"] as error:
+        raise PlanSectionError(error.status, error.message) from None
+    statuses = read_task_statuses(plan_file)
+    required = set()
+    for task in selected:
+        label = f"Task {task}"
+        if label not in edges or task not in statuses:
+            raise PlanSectionError(1, f"error: {label} was not found in the Task Breakdown")
+        required.update(parent.removeprefix("Task ") for parent in split_list(edges[label]))
+    required.difference_update(selected)
+    for entry in PR_BREAKDOWN["read_pr_breakdown"](plan_file).entries:
+        tasks = PR_BREAKDOWN["read_task_list"](entry.tasks)
+        if selected.intersection(split_list(tasks)):
+            required.update(split_list(entry.gates))
+    pending = [task for task in sorted(required, key=int) if statuses.get(task) != "Done"]
+    if pending:
+        raise PlanSectionError(1, "error: expected [Done] for " + ", ".join(f"Task {n}" for n in pending))
+    print("OK: outside task dependencies and PR gates are Done.")
+    return 0
 
 
 def check_paths(plan_file, *, worktree):
@@ -73,7 +109,7 @@ def read_task_statuses(plan_file):
     for _, line in PR_BREAKDOWN["unfenced_rows"](enumerate(lines)):
         heading = TASK_HEADING.match(line)
         if heading:
-            status = TASK_STATUS.search(line)
+            status = TASK_STATUS.match(line, heading.end())
             statuses.setdefault(heading.group("id"), status.group("status") if status else "")
     return statuses
 
@@ -96,7 +132,7 @@ class ParentCheck:
                 " (dangling dependency)"
             )
             return
-        self.diagnostics.extend(self.outstanding_tasks(entry))
+        self.diagnostics.extend(self.outstanding_tasks(entry.label, task_ids=entry.tasks))
         if not entry.branch:
             self.diagnostics.append(
                 f"error: {label} has no Branch: clause on its PR Breakdown line"
@@ -109,13 +145,13 @@ class ParentCheck:
                 f"error: worktree HEAD does not descend from {label}'s recorded branch: {entry.branch}"
             )
 
-    def outstanding_tasks(self, entry):
-        for task_id in split_list(entry.tasks):
+    def outstanding_tasks(self, label, *, task_ids):
+        for task_id in split_list(task_ids):
             status = self.statuses.get(task_id)
             if status is None:
-                yield f"error: {entry.label}'s Task {task_id} was not found in the Task Breakdown"
+                yield f"error: {label}'s Task {task_id} was not found in the Task Breakdown"
             elif status != "Done":
-                yield f"error: {entry.label} has an outstanding task: Task {task_id} (status: {status or 'none'})"
+                yield f"error: {label} has an outstanding task: Task {task_id} (status: {status or 'none'})"
 
     def is_ancestor_of_head(self, branch):
         ancestry = subprocess.run(
@@ -170,13 +206,18 @@ def print_help():
 
 Usage:
   check-pr-dependencies-ready.py <plan-file> <PR-N> <worktree-path>
+  check-pr-dependencies-ready.py --tasks <plan-file> <task-ids>
 
-For every PR-M in PR-N's "Depends on:" list, checks that every task in
+Use --tasks with comma-separated IDs before each unit, including
+resumes. Checks [Done] for dependencies outside the unit and
+linked PR gates without inspecting Git history.
+
+Use the first form only for a fresh branch. Check linked gate tasks.
+For every PR-M in PR-N's dependencies, checks that every task in
 PR-M's "Tasks:" list carries a "[Done]" marker in the Task Breakdown,
 and that the branch PR-M's "Branch: `<name>`" clause records is an
 ancestor of the worktree's HEAD. Then checks that HEAD carries no
-non-merge commit outside every parent's branch. A PR with no parent
-passes at once.
+non-merge commit outside every parent's branch.
 
 stdin: unused
 stdout: one "OK: ..." line when PR-N is ready

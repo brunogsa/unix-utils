@@ -31,11 +31,11 @@ A **light write** takes the same inputs except the spec path. Derive any missing
 
    Get the template path from `~/unix-utils/configs/agents-cli/scripts/get-authoring-template.py plan`.
 
-   The template defines DTAC-n entries, Automated tests and Proofs trees, the `Prod check after deploy: yes|no` line, `[Task N]` links and the appendix Task Breakdown.
+   The template defines DTAC-n entries, Automated tests and Proofs trees, the opening metadata, linked tasks and the appendix Task Breakdown.
 
    Keep AS-IS within 256 words.
 
-   Follow the plan format for AS-IS and the ordered TO-BE subsections Architecture, Interfaces & Boundaries, and General Flow. Respect their word limits, diagram placement and visible legends.
+   Follow the plan format for AS-IS and the ordered TO-BE subsections Architecture, Interfaces & Boundaries, and General Flow. Respect section limits, required diagrams and legends. Write plainly and apply `unslop` before handoff.
 
    Write the Glossary for a reader without project context.
 
@@ -76,7 +76,7 @@ A **light write** takes the same inputs except the spec path. Derive any missing
 
    Apply `bro` and `unslop` to each proof. Use the required category minimum and flag planned scores below it.
 
-9. If the format of a finished section is unclear, request that section with `to-plan example <section>`.
+9. Use the [current plan template](~/unix-utils/configs/agents-cli/formats/plan/assets/plan-template.md) to resolve section syntax.
 
 Use these conventions directly. Write the plan's own content. Never copy instructions or example text from a reference.
 

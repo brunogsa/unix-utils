@@ -20,6 +20,8 @@ Return a clear verdict with your reasons and supporting evidence.
 
 ## Inputs
 
+Review one spec per fresh dispatch. For a split project, use the navigation index to check the spec's boundaries.
+
 The caller supplies the spec, the plan for context if one exists, and a specific review question.
 
 The caller may request a fresh-eyes read, a UTAC-to-proof coverage check, a failure-mode review, a check that each mechanism traces to a UTAC, or a review of scope and simplicity.

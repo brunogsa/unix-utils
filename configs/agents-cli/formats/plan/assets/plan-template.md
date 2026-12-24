@@ -4,26 +4,24 @@ Spec:
 
 Issues:
 
+Prod check after deploy: yes|no
+
 ---
 ## Executive Summary
 
-Limit prose to four short paragraphs of up to four sentences each.
-
-Prod check after deploy: yes|no
+Use up to four small paragraphs.
 
 ---
 ## Glossary
 
-Simplify wording and define up to eight terms for newcomers.
-
-Link to the Appendix Extended Glossary only for essential extra terms. Write "None." if definitions are unnecessary.
+Define up to eight terms.
 
 ---
 ## AS-IS
 
 Open with one visible Mermaid map of current systems and relationships. Show a short legend for custom markers. Cite other facts.
 
-Limit all formats combined, including Mermaid, to 256 rendered words. Apply the summary's paragraph and sentence limits.
+Limit all formats combined, including Mermaid, to 256 rendered words. Apply the summary limits.
 
 Without a current system, write only `N/A - <reason>`.
 
@@ -32,9 +30,9 @@ Without a current system, write only `N/A - <reason>`.
 
 ### Architecture
 
-Open with one visible Mermaid diagram of the chosen architecture and relationships. Follow AS-IS legend rules.
+Open with one visible Mermaid diagram of the chosen architecture and relationships. Use the same legend.
 
-Apply AS-IS limits per subsection, excluding Mermaid. Keep implementation details in appendix tasks. Omit redundant prose.
+Apply AS-IS limits except for Mermaid.
 
 Link consequential choices to the collapsed Technical Decisions appendix.
 
@@ -42,15 +40,15 @@ For trivial changes, write only `N/A - <reason>`.
 
 ### Interfaces & Boundaries
 
-Describe contracts, signatures or types, state ownership, operation steps and what each caller must know. Start with Mermaid if it clarifies relationships.
+Open with Mermaid showing contracts, ownership and trust boundaries.
 
-Show where the code validates external input, converts types and handles errors. Keep pure business rules separate from small I/O adapters. Avoid rechecking trusted domain data. Keep framework types outside domain logic.
+Show input validation and type conversion.
 
 Without interface or boundary changes, write only `N/A - <reason>`.
 
 ### General Flow
 
-Open with one visible Mermaid diagram of steps and branches. Follow AS-IS legend rules. Explain remaining exceptions within TO-BE limits.
+Open with one visible Mermaid diagram of steps and branches. Follow AS-IS legend rules. Explain exceptions.
 
 For trivial changes or those without a flow, write only `N/A - <reason>`.
 
@@ -99,6 +97,8 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
 
 #### Happy Path
 
+<a id="dtac-1"></a>
+
 ##### DTAC-1: When <trigger>, the system shall <response>
 <details>
 <summary>Scenario in Gherkin</summary>
@@ -109,6 +109,8 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
 
 </details>
 
+<a id="tests-1"></a>
+
 <details>
 <summary>Automated tests</summary>
 
@@ -116,6 +118,8 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
   - `it("title"); // T1`
 
 </details>
+
+<a id="proofs-1"></a>
 
 <details>
 <summary>Proofs</summary>
@@ -130,6 +134,8 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
 
 - **F1:** <failure>
 
+<a id="dtac-2"></a>
+
 ##### DTAC-2: If <failure>, then the system shall <response>
 **Covers:** F1
 
@@ -142,6 +148,8 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
 
 </details>
 
+<a id="tests-2"></a>
+
 <details>
 <summary>Automated tests</summary>
 
@@ -149,6 +157,8 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
   - `it("rejects invalid input without saving"); // T2`
 
 </details>
+
+<a id="proofs-2"></a>
 
 <details>
 <summary>Proofs</summary>
@@ -163,6 +173,8 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
 
 - **E1:** <edge input or state>
 
+<a id="dtac-3"></a>
+
 ##### DTAC-3: When <edge input or state>, the system shall <response>
 **Covers:** E1
 
@@ -175,6 +187,8 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
 
 </details>
 
+<a id="tests-3"></a>
+
 <details>
 <summary>Automated tests</summary>
 
@@ -182,6 +196,8 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
   - `it("returns an empty result for an empty batch"); // T3`
 
 </details>
+
+<a id="proofs-3"></a>
 
 <details>
 <summary>Proofs</summary>
@@ -206,45 +222,87 @@ flowchart TD
     PR1 --> PR2
 ```
 
-### PR-1.
+<a id="pr-1"></a>
 
-**Tasks**: [Task 1]
+### PR-1. Title
 
-**Depends on**: none
+<details>
+<summary>Show PR details</summary>
 
-**Covers**:
+**Deliverable**:
 
-**Tests**:
+State the outcome.
 
-**Revert steps**:
+**Tasks**:
 
-**Flag or smaller first step**:
+- [Task 1. Title](#task-1)
 
-**Branch**:
+**Dependencies**:
 
-**Issue**:
+- none
 
-[Task 1]: #1
+**Acceptance criteria**:
 
-### PR-2.
-
-**Tasks**: [Task 2]
-
-**Depends on**: PR-1
-
-**Covers**:
+- [DTAC-1: When \<trigger>, the system shall \<response>](#dtac-1)
 
 **Tests**:
 
-**Revert steps**:
+- [Planned tests](#tests-1)
 
-**Flag or smaller first step**:
+**Proofs**:
 
-**Branch**:
+- [Planned evidence](#proofs-1)
 
-**Issue**:
+**Launch strategy**:
 
-[Task 2]: #2
+Explain safe introduction.
+
+**Rollback**:
+
+Describe how to undo it.
+
+</details>
+
+<a id="pr-2"></a>
+
+### PR-2. Title
+
+<details>
+<summary>Show PR details</summary>
+
+**Deliverable**:
+
+State the outcome.
+
+**Tasks**:
+
+- [Task 2. Title](#task-2)
+
+**Dependencies**:
+
+- [PR-1. Title](#pr-1)
+
+**Acceptance criteria**:
+
+- [DTAC-2: If \<failure>, then the system shall \<response>](#dtac-2)
+
+**Tests**:
+
+- [Planned tests](#tests-2)
+
+**Proofs**:
+
+- [Planned evidence](#proofs-2)
+
+**Launch strategy**:
+
+Explain safe introduction.
+
+**Rollback**:
+
+Describe how to undo it.
+
+</details>
 
 ---
 ## Open Questions
@@ -256,17 +314,28 @@ flowchart TD
 
 ## Task Breakdown
 
-Show [task dependencies grouped by PR](../FORMAT.md#task-dependency-diagram) or write `N/A - no task dependencies`. Keep each task with its details.
+Show the [task diagram](../FORMAT.md#task-dependency-diagram).
 
-### 1.
+<a id="task-1"></a>
 
-**Depends on**:
+### 1. Title
+
+<details>
+<summary>Show task details</summary>
+
+**Dependencies**:
+
+- none
 
 **Brief Description**:
+
+Describe the work.
 
 **Testable Acceptance criteria**:
 
 **Verification**:
+
+- Specify a check and its expected result.
 
 **Files (logical order)**:
 
@@ -274,25 +343,38 @@ Show [task dependencies grouped by PR](../FORMAT.md#task-dependency-diagram) or 
 
 **Commits (sketch, minimum)**:
 
-### 2.
+</details>
 
-**Depends on**:
+<a id="task-2"></a>
+
+### 2. Title
+
+<details>
+<summary>Show task details</summary>
+
+**Dependencies**:
+
+- [Task 1. Title](#task-1)
 
 **Brief Description**:
+
+Describe the work.
 
 **Testable Acceptance criteria**:
 
 **Verification**:
+
+- Specify a check and its expected result.
 
 **Files (logical order)**:
 
 **Layers (innermost first, optional)**:
 
 **Commits (sketch, minimum)**:
+
+</details>
 
 ## Files to Create or Modify
-
-<!-- For every machine-facing section, keep the ## heading outside the collapsed <details> block containing its body. -->
 
 <details>
 <summary>Files union</summary>

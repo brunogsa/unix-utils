@@ -1,6 +1,8 @@
 #!/usr/bin/env -S PYTHONCOERCECLOCALE=0 python3
 import os
+import re
 import runpy
+import string
 import subprocess
 import sys
 from pathlib import Path
@@ -10,6 +12,12 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 FENCES = runpy.run_path(str(SCRIPTS / "parse-fences.py"))
 FENCE_CLOSER_WHITESPACE = " \t"
 USAGE = "usage: plan-section.py <plan-file> <marker> <heading-pattern>"
+LINK_BULLET = re.compile(r"- \[(.+)\]\((#[^\s()]+)\)")
+ESCAPED_PUNCTUATION = re.compile(r"\\([" + re.escape(string.punctuation) + r"])")
+ENTRY_LINK = re.compile(r"(Task |PR-)([0-9]+)(?:\. .+)?")
+STATUS = r"(?:\[(?:Doing|Done|Blocked|Deferred|Dropped)\][ \t]*)?"
+SPLIT_TITLE = re.compile(STATUS + r"Forced refactors split out of (PR-\d+)")
+FIELD = re.compile(r"\*\*([^*]+)\*\*:[ \t]*(.*)")
 
 
 def main(args):
@@ -41,6 +49,54 @@ class PlanSectionError(Exception):
         super().__init__(message)
         self.status = status
         self.message = message
+
+
+def linked_bullet(text):
+    link = LINK_BULLET.fullmatch(text.rstrip())
+    if not link or "](" in link[1]:
+        return None
+    return ESCAPED_PUNCTUATION.sub(r"\1", link[1]), link[2]
+
+
+def linked_entry_fields(lines):
+    fields = {}
+    values = None
+    for line in lines:
+        field = FIELD.fullmatch(line)
+        if field:
+            values = [field[2]] if field[2] else []
+            fields.setdefault(field[1], values)
+        elif line.strip() == "</details>":
+            values = None
+        elif values is not None and line.strip():
+            values.append(line)
+    return fields
+
+
+def entry_anchor(kind, *, number):
+    return f"#{kind.lower()}-{number}"
+
+
+def linked_ids(lines, *, allow_pr=False):
+    tasks = []
+    prs = []
+    if lines == ["- none"]:
+        return tasks, prs
+    if not lines:
+        raise PlanSectionError(1, "error: expected linked bullets or '- none'")
+    for line in lines:
+        link = linked_bullet(line)
+        ref = ENTRY_LINK.fullmatch(link[0]) if link else None
+        if not ref or (ref[1] == "PR-" and not allow_pr):
+            raise PlanSectionError(1, f"error: invalid dependency or task link: {line}")
+        kind = "task" if ref[1] == "Task " else "pr"
+        if link[1] != entry_anchor(kind, number=ref[2]):
+            raise PlanSectionError(1, f"error: link target disagrees with label: {line}")
+        if kind == "task":
+            tasks.append(ref[2])
+        else:
+            prs.append(f"PR-{ref[2]}")
+    return tasks, prs
 
 
 def read_plan_section(plan_file, *, marker, pattern):

@@ -120,6 +120,8 @@ def list_section_problems(block, doc_kind):
         expected.append(criterion_grammar.TESTS_MARKER)
     expected.append(criterion_grammar.PROOFS_MARKER)
     lines = [line.strip() for line in block if line.strip()]
+    if doc_kind == "plan":
+        lines = [line for line in lines if not re.fullmatch(r'<a id="(?:(?:user-)?(?:tests|proofs)|[ud]tac)-\d+"></a>', line)]
     if lines and lines[0].startswith("**Covers:**"):
         lines.pop(0)
     remaining = "\n".join(lines).removesuffix("\n---")

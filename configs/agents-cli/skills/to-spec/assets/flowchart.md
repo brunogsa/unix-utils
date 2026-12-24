@@ -107,14 +107,12 @@ flowchart TD
   n10["10. Step 5 · Read self-review rules and the review-loop rules"]:::state
   n10 --> n11["11. Use check-spec-and-plan to validate the spec"]:::hook
   n11 --> n12{"12. What failed?"}
-  n12 -->|"Other document defect, including excess pages"| n12f{"12f. Two gate-fix calls already made?"}
+  n12 -->|"Ordinary document defect"| n12f{"12f. Two gate-fix calls already made?"}
   n12f -->|"No"| n12a["12a. Fix every miss in one spec-editor call (agent-pinned · foreground · serial)"]:::dispatch
   n12a --> n11
   n12f -->|"Yes"| n12g(["12g. Report the remaining misses to the user and stop"])
-  n12 -->|"Section limit or criterion cap"| n12c{"12c. Limits already reorganized once?"}
-  n12c -->|"No"| n12d["12d. Reorganize once through spec-editor, ranking each list before the cut (agent-pinned · foreground · serial)"]:::dispatch
-  n12d --> n11
-  n12c -->|"Yes"| n12e(["12e. Propose independently shippable specs and ask before splitting"]):::gate
+  n12 -->|"Page, section or criterion cap"| n12c["12c. Agree on milestone boundaries before ordinary repairs"]:::gate
+  n12c --> n12d["12d. Keep the original locally. Check and obtain a fresh review of each split spec"]:::state
   n12 -->|"Check could not run"| n12b(["12b. Report the unavailable gate and stop without a passing verdict"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -187,7 +185,9 @@ def to_spec():
         # For an external answer, recommend an open entry with the question
         # link, the premise, and what a contrary answer would reopen.
         answers = ask_in_batches(questions, max_per_call=4)
-        # 9b · One editor call carries the answers and the first gate misses.
+        if misses.misses_limit_or_cap:
+            return split_and_review_specs(spec, answers)
+        # 9b · One editor call carries the answers and ordinary gate misses.
         # Keep only questions the user explicitly defers.
         apply_in_one_spec_editor_call(spec, answers, misses)
         gate_fix_calls = 1
@@ -199,7 +199,7 @@ def to_spec():
     check_gates(spec, gate_fix_calls)
 
     # 13 · Run judged checks regardless of the qualitative toggle.
-    findings = dispatch_spec_reviewer(spec, qualitative)
+    findings = dispatch_spec_reviewer(spec, qualitative, milestone_index_if_available)
     # 14 · One editor call carries every accepted finding and gate miss.
     apply_accepted_and_misses_in_one_call(findings)
 
@@ -217,7 +217,6 @@ def to_spec():
 
 
 def check_gates(document, gate_fix_calls):
-    reorganized = False
     while True:
         # 11 · Reuse these gates after every editor batch.
         result = run_deterministic_gates(document, spec_only=True)
@@ -225,10 +224,7 @@ def check_gates(document, gate_fix_calls):
             case 0:
                 return
             case 1 if result.misses_limit_or_cap:
-                if reorganized:                        # 12c ·
-                    return propose_split_and_ask_user()  # 12e ·
-                reorganize_once_through_spec_editor()  # 12d ·
-                reorganized = True
+                stop_current_review_and_split_specs(document)  # 12c and 12d
             case 1 if gate_fix_calls >= 2:                # 12f ·
                 return report_remaining_misses_and_stop(result)  # 12g ·
             case 1:

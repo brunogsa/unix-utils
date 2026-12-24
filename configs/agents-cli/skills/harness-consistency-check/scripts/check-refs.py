@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import os
 import re
+import runpy
 import sys
+from pathlib import Path
 
 
 USAGE = """check-refs.py - Verify cross-references in one or more files
@@ -21,8 +23,8 @@ oversight.
 
 Resolves each target relative to the referencing file's own
 directory. Confirms the target exists (file or directory).
-When the ref carries `#anchor`, verifies a heading in the
-target slugifies (GitHub-style) to it.
+When the ref carries `#anchor`, checks for a GitHub-style
+heading slug or an explicit HTML anchor in the target.
 
 Usage:
   check-refs.py <file> [file...]
@@ -42,7 +44,8 @@ Exit codes:
       every broken ref gets listed, never just the first"""
 
 MARKDOWN_SUFFIXES = (".md", ".markdown")
-FENCE_DELIMITER = re.compile(r"\s*(```|~~~)", re.ASCII)
+FENCES = runpy.run_path(str(Path(__file__).resolve().parents[3] / "scripts" / "parse-fences.py"))
+EXPLICIT_ANCHOR = re.compile(r"""<a\s+id=(["'])([^"']+)\1\s*></a>""")
 HEADING = re.compile(r"#{1,6}\s", re.ASCII)
 HEADING_MARKER = re.compile(r"#{1,6}\s+", re.ASCII)
 NON_SLUG_CHARACTERS = re.compile(r"[^a-z0-9 _-]")
@@ -72,14 +75,10 @@ def read_lines(path):
 
 
 def get_unfenced_lines(lines):
-    unfenced = []
-    is_in_fence = False
-    for line_number, line in enumerate(lines, start=1):
-        if FENCE_DELIMITER.match(line):
-            is_in_fence = not is_in_fence
-        elif not is_in_fence:
-            unfenced.append((line_number, line))
-    return unfenced
+    events, _ = FENCES["scan_fence_events"](lines, indent=True)
+    for line_number, event in enumerate(events, start=1):
+        if not event.in_fence and not event.event:
+            yield line_number, lines[line_number - 1]
 
 
 # GitHub replaces spaces one at a time, not as a collapsed run:
@@ -100,6 +99,9 @@ def has_heading_anchor(*, target_path, anchor):
         return False
     seen_counts = {}
     for _, line in get_unfenced_lines(lines):
+        explicit = EXPLICIT_ANCHOR.fullmatch(line.strip())
+        if explicit and explicit.group(2) == anchor:
+            return True
         if not HEADING.match(line):
             continue
         slug = get_heading_slug(line)

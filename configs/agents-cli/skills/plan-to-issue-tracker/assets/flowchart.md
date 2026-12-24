@@ -13,7 +13,7 @@ Every tracker call runs through the [issue-tracker](../../issue-tracker/SKILL.md
 
 - **`--auto`** runs unattended. Choosing this option approves the export. A missing tracker or container stops the run. The skill chooses the recommended label.
 
-- A **Blocked-by link** points to an existing PR or Clarify issue. Copy the dependencies only after all three plan dependency checks pass.
+- A **Blocked-by link** points to a parent PR, a clarification issue or a verified external blocker. Validate dependencies before writing any issue.
 
 - **Check access** runs before any tracker call. Use the issue-tracker operation for every tracker.
 
@@ -52,8 +52,8 @@ flowchart TD
 
   access -->|"Reachable tracker and approved export"| inputs
   access -->|"No access, approval declined, or no tracker under --auto"| stopped
-  inputs -->|"Parsed plan and live taxonomy"| issues
-  inputs -->|"Zero PRs or no container under --auto"| stopped
+  inputs -->|"Validated dependencies, verified prerequisites and live taxonomy"| issues
+  inputs -->|"Invalid plan, unverified prerequisites, zero PRs or missing container under --auto"| stopped
   issues -->|"Each eligible issue recorded"| issues
   issues -->|"Eligible entries exhausted"| relations
   issues -->|"Issue write failed"| partial
@@ -108,11 +108,13 @@ flowchart TD
 
 ### Parse the plan and resolve the container
 
-At this point you can reach the chosen tracker. Reading its taxonomy changes nothing. If the tracker fails before a first write is possible, continue with the plan alone.
+Validate both graphs and their projection on the public plan copy. For milestones, verify entry requirements against the local index. Each outside dependency needs a verified outcome or blocking issue.
 
 ```mermaid
 flowchart TD
-  n7(["7. Step 2 · Resolve and parse the plan's PR Breakdown"]):::start
+  n7(["7. Step 2 · Validate dependencies and parse the public PR breakdown"]):::start
+  n7a{"7a. Did validation, parsing and milestone checks pass?"}
+  n7b(["7b. Report the blocker and stop before any tracker write"])
   n8{"8. Does the breakdown contain any PRs?"}
   n8a(["8a. Report zero PRs and zero issue writes"])
   n9["9. Step 3 · Run /issue-tracker Read taxonomy before any write"]:::skill
@@ -124,7 +126,9 @@ flowchart TD
   n11a(["11a. Name the failed call and continue with the plan alone"])
   n12(["12. Carry the parsed plan and selected taxonomy into issue preparation"])
 
-  n7 --> n8
+  n7 --> n7a
+  n7a -->|"No"| n7b
+  n7a -->|"Yes"| n8
   n8 -->|"No"| n8a
   n8 -->|"Yes"| n9 --> n10
   n9 -->|"Read failed"| n11
@@ -194,8 +198,7 @@ Wait until both issues exist before linking them. If a later operation fails, ke
 ```mermaid
 flowchart TD
   n19(["19. Existing issues from the export"]):::start
-  n20{"20. Did all three dependency graph checks accept the plan?"}
-  n20a["20a. Record unexported dependencies for the report"]
+  n20["20. Collect parent PR, clarification and external blockers for editable issues"]
   n21["21. Run /issue-tracker Link blocked-by, then Read blocked-by, for links with both endpoints"]:::skill
   n22{"22. Any link left unwritten?"}
   n22a["22a. Name both ends and continue with the remaining operations"]
@@ -208,9 +211,7 @@ flowchart TD
   n27["27. Record any rejected comment or container description update"]
   n28(["28. Step 7 · Report the URL tree, handbacks, skips, and every incomplete write"])
 
-  n19 --> n20
-  n20 -->|"No"| n20a --> n23
-  n20 -->|"Yes"| n21 --> n22
+  n19 --> n20 --> n21 --> n22
   n22 -->|"Yes"| n22a --> n23
   n22 -->|"No"| n23
   n23 --> n24
@@ -254,7 +255,9 @@ def export_plan_to_tracker(path=None, auto=False):                    # 1 ·
         if not ask_once_for_export_approval(tracker):                 # 6a ·
             return                                                    # 6a1 ·
 
-    plan = read_pr_breakdown(public_path)                             # 7 · Step 2
+    plan = validate_graphs_and_projection_then_parse(public_path)     # 7 · Step 2
+    if plan.failed or not milestone_requirements_verified(plan):     # 7a ·
+        return report_blocker_without_writes(plan)                    # 7b ·
     if not plan.prs:                                                  # 8 ·
         return report_no_prs()                                        # 8a ·
     try:
@@ -307,12 +310,10 @@ def export_resolved_plan(original, plan, spec, tracker, taxonomy, destination, a
 
 
 def export_context_and_report(plan, spec, outcome):                         # 19 ·
-    if dependency_graph_checks_all_accepted(plan):                    # 20 ·
-        link_results = link_blocked_by_and_read_back(plan, outcome)   # 21 ·
-        if link_results.unwritten:                                    # 22 ·
-            record_missing_link_endpoints(outcome, link_results)      # 22a ·
-    else:
-        record_dependencies_not_exported(outcome, plan)               # 20a ·
+    blockers = collect_blockers_for_editable_issues(plan, outcome)    # 20 ·
+    link_results = link_blocked_by_and_read_back(blockers, outcome)   # 21 ·
+    if link_results.unwritten:                                        # 22 ·
+        record_missing_link_endpoints(outcome, link_results)          # 22a ·
 
     comments = comment_pt_br_decisions_for_prs_with_decisions(plan, outcome) # 23 ·
     has_spec = spec is not None                                      # 24 ·

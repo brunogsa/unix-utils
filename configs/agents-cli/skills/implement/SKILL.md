@@ -80,7 +80,7 @@ For a plan approved in chat, record the approved tasks with [tasklist](../taskli
 
 Keep the approved scope and verification, then report the results.
 
-Otherwise, search only the current directory's top level.
+Use an explicit plan path when supplied. Otherwise search only the current directory's top level.
 
 ```bash
 ls -1 plan_*.md spec_*.md 2>/dev/null
@@ -156,17 +156,15 @@ Record all choices for §2.3 to save in the state file.
 
 ### 1.3. Re-validate all three dependency checks - once, before any execution
 
+For a `Milestone:` plan, verify `Entry requirements` against the collection's local index, even for a single task. Stop if either is missing. Hold each affected item until its outside dependencies are satisfied.
+
 Run all three checkers on the resolved plan before §2 creates any entries.
 
 ```bash
 ~/unix-utils/configs/agents-cli/scripts/read-plan-tasks.py validate <plan-file>
 ```
 
-The first two checkers validate the dependencies in the Task Breakdown and PR Breakdown separately.
-
-Both can pass when a task depends on an unlisted task in a later PR. Under §2.3's "absent id counts as satisfied" rule, the dependent task runs too early.
-
-Only `/read-plan-tasks validate-projection` catches this.
+The first two checks validate the task and PR graphs separately. The projection check catches missing PR dependencies.
 
 **Run all three once per invocation**, with or without PR labels. Never repeat them per task, per PR or on retry.
 
@@ -288,7 +286,7 @@ Each state file has exactly this shape:
   - Each row is `Task N<TAB>Task A,Task B`. Convert the second field to bare ids such as `["3", "5"]`, or `[]` for an empty field.
   - Set `depends_on` now. Without it, `implement-loop-state.py` selects the lowest ID first and cannot check dependencies.
 
-  - Count an ID missing from the unit's `tasks[]` as satisfied. It belongs to an earlier PR that `pr-awareness.md` requires to be `[Done]`.
+  - Keep every dependency ID. The scheduler checks tasks inside the unit. §3.1 verifies outside prerequisites before dispatch.
 
 - `stack.order` is this unit's confirmed layer order (§1.2). When `stack.wanted` is true, §3.4 follows this order, overriding the script's ordering based solely on dependencies.
   - Keeps its default unless the developer explicitly asked for stacked delivery (§1.2).
@@ -315,11 +313,13 @@ Run §3 once before each unit's first dispatch. Never repeat it mid-loop.
 
 ### 3.1. Check out this unit's branch - once, here, by the orchestrator
 
-**Only the orchestrator ever creates or switches a branch.**
+Before checkout or dispatch, including on resume, check this unit's comma-separated task IDs against a [fresh public plan copy](../read-plan-tasks/SKILL.md).
 
-Every task in the unit commits on the branch this step leaves checked out.
+```bash
+~/.claude/skills/implement/scripts/check-pr-dependencies-ready.py --tasks <plan-file> <task-ids>
+```
 
-On a plain `<task-ids>` run, stay on the current branch.
+Stop on failure. Outside prerequisites, including clarify tasks and PR gates, require `[Done]`. For plain task IDs, stay on the current branch after this check.
 
 On a PR-label run, ask once. Under `--auto`, run the script and follow its answer without asking.
 
@@ -327,7 +327,7 @@ On a PR-label run, ask once. Under `--auto`, run the script and follow its answe
 ~/.claude/skills/implement/scripts/need-git-checkout.py <plan-file> <PR-N>
 ```
 
-For `no`, dispatch this PR's tasks on the current branch. For `yes`, create its branch now per [`references/pr-branch-creation.md`](references/pr-branch-creation.md).
+For `no`, stay on the current branch. For `yes`, only the orchestrator may [create or resume the PR branch](references/pr-branch-creation.md). Continue to §3.2 in both cases.
 
 ### 3.2. Capture `BATCH_BASE_SHA`, then recap what it sits on
 
@@ -788,6 +788,8 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
 
 1. **Split forced refactors off the feature PR - only when `pr.wanted: true`.** Follow [`forced-refactor-split.md`](references/forced-refactor-split.md), which also says why it runs first.
 
+   A milestone split exits 2 before moving commits. Pause publication and allocate a unique PR number in the index before splitting manually. After any split, update both breakdown diagrams and revalidate the plan before publishing.
+
 2. **Re-push gate fixes.** If `git rev-list --count '@{u}..HEAD'` is positive, push again with the same explicit refspec.
 
    - A push failure halts at §5.5. The `by-hand` route skips the push per §8.1.
@@ -816,7 +818,7 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
 
 ## Supporting tools
 
-- Check [branch selection](scripts/need-git-checkout.py), [branch names](scripts/get-pr-branch-name.py) and [PR dependencies](scripts/check-pr-dependencies-ready.py) before checkout.
+- Check [task readiness](scripts/check-pr-dependencies-ready.py), [branch selection](scripts/need-git-checkout.py) and [branch names](scripts/get-pr-branch-name.py) before checkout.
 - Use [task ordering](scripts/resolve-task-order.py) for stacks and [loop state](scripts/implement-loop-state.py) to advance or halt execution.
 - At batch end, check the [push route](scripts/get-push-route.py), [plan IDs](scripts/check-plan-id-leaks.py) and [delivery report](scripts/check-delivery-report.py).
 - For feature PRs, see [forced refactors](scripts/split-forced-refactors.py).

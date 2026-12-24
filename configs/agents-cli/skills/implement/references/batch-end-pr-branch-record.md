@@ -11,17 +11,7 @@ In the same pass, record each task's layer per [`stacked-by-task-batch-end.md`](
 
 Make both edits in one pass in this PR's entry in the plan's PR Breakdown.
 
-```
-### PR-N. [Done] <theme>
-
-**Tasks**: <N, N>
-
-**Depends on**: <none | PR-N>
-
-**Branch**: `<branch-name>`
-```
-
-- **`Branch:` field**. Run `git branch --show-current` now and record the result once, regardless of whether step 2 succeeds.
+- **`Branch:` field**. Run `git branch --show-current` now. Record the result once inside the PR's collapsed body as `` **Branch**: `<branch-name>` ``, regardless of whether step 2 succeeds.
 
 - **PR-level status marker**. Mark this PR's heading **`[Done]`** as in §6.
   All tasks must already be `[Done]`. Unfinished units halt at §5.5.
@@ -29,8 +19,7 @@ Make both edits in one pass in this PR's entry in the plan's PR Breakdown.
 
 Edit both fields inline as for task markers. Never script the edits.
 
-Each PR has a `###` heading and one line per field in the [plan format](../../../formats/plan/FORMAT.md).
-Older plans use a single numbered-list line for the same fields. `/read-plan-tasks pr-breakdown` accepts both formats. Preserve the existing one.
+Keep the [plan format](../../../formats/plan/FORMAT.md) anchors, linked bullets and closed disclosure intact. Preserve older plans' inline fields or numbered lists.
 Keep the backticks. `/read-plan-tasks pr-breakdown` reads the branch name between them, including periods.
 
 ## Why every PR records here, and only here

@@ -22,13 +22,11 @@ On `yes`, resolve `<pr_branch>` before dispatch.
 
   - An earlier run may have halted at §5.5 after creating this branch. Clearing the halt requires a fresh `/implement` invocation of the same PR.
 
-  - If the branch exists, run `git checkout <pr_branch>` without `-b` and skip all steps below.
-
-  - The dependency check already passed when the branch was created. For a branch with multiple parents, it checked ancestry against every parent.
+  - On resume, require §3.1's `--tasks` check, then run `git checkout <pr_branch>` and continue to §3.2. Skip the new-branch base check below because the child may already have its own commits.
 
 ## Creating the branch - zero, one, or many parents
 
-- For a new branch, count the parents in the PR Breakdown's `Depends on:` field.
+- For a new branch, count only PR links under `Dependencies` (legacy `Depends on`). Task links are readiness checks.
 
   - **Zero parents** (a second independent root reached after an earlier PR's batch already ran) → branch explicitly from §1.2's base branch: `git checkout -b <pr_branch> <base-branch>`.
 
@@ -71,7 +69,7 @@ On `yes`, resolve `<pr_branch>` before dispatch.
 
     Exit 0 → dispatch this PR's tasks.
 
-  - **Two or more parents** (diamond dependency) → resolve each parent's branch name from its own PR Breakdown entry first, in the order listed in `Depends on:`.
+  - **Two or more parents** (diamond dependency) → resolve each parent's branch name from its own PR Breakdown entry first, in dependency order.
 
     - Read it from column 4 of `/read-plan-tasks pr-breakdown <plan-file>`, as in the single-parent case.
 

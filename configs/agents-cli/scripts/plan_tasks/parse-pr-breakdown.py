@@ -33,6 +33,8 @@ class PrEntry:
     tasks: str
     deps: str
     branch: str
+    gates: str = ""
+    split_from: str = ""
 
 
 @dataclass(frozen=True)
@@ -82,7 +84,10 @@ def read_pr_entries(plan_file):
     """Return the PR entries, or raise PlanSectionError: status
     1 for a trivial section, 2 for an unreadable plan or a
     section with no PR-N entry."""
-    breakdown = read_pr_breakdown(plan_file)
+    try:
+        breakdown = read_pr_breakdown(plan_file)
+    except PlanSectionError as error:
+        raise PlanSectionError(2, error.message) from None
     if breakdown.is_trivial:
         raise PlanSectionError(1, None)
     if not breakdown.entries:
@@ -123,20 +128,50 @@ def read_pr_breakdown(plan_file):
     first_line, body = section
     lines = [record.decode("latin-1") for record in body]
     significant_lines = [line for line in lines if line.strip(BLANK_CHARACTERS)]
-    rows = unfenced_rows(enumerate(lines, first_line))
-    label_of = pr_entry_label_reader(line for _, line in rows)
-    labeled_rows = [(number, line, label_of(line)) for number, line in rows]
+    labeled_rows = label_rows(lines, first_line=first_line)
     return PrBreakdown(significant_lines, parse_entries(labeled_rows), labeled_rows)
 
 
+def parse_pr_rows(lines):
+    return parse_entries(label_rows(lines, first_line=1))
+
+
+def label_rows(lines, *, first_line):
+    rows = unfenced_rows(enumerate(lines, first_line))
+    label_of = pr_entry_label_reader(line for _, line in rows)
+    return [(number, line, label_of(line)) for number, line in rows]
+
+
 def parse_entries(labeled_rows):
-    drafts = []
+    entries = []
     for _, line, label in labeled_rows:
         if label:
-            drafts.append(EntryDraft(label))
-        if drafts:
-            drafts[-1].read_fields(line)
-    return [draft.to_entry() for draft in drafts]
+            entries.append((label, []))
+        if entries:
+            entries[-1][1].append(line)
+    return [parse_entry(body, label=label) for label, body in entries]
+
+
+def parse_entry(body, *, label):
+    fields = PLAN_SECTION["linked_entry_fields"](body)
+    if "Dependencies" not in fields and "Deliverable" not in fields:
+        draft = EntryDraft(label)
+        for line in body:
+            draft.read_fields(line)
+        return draft.to_entry()
+
+    tasks, _ = PLAN_SECTION["linked_ids"](fields.get("Tasks"))
+    gates, deps = PLAN_SECTION["linked_ids"](fields.get("Dependencies"), allow_pr=True)
+    branch = BRANCH_CLAUSE.search("Branch: " + " ".join(fields.get("Branch", [])))
+    split = PLAN_SECTION["SPLIT_TITLE"].fullmatch(body[0].removeprefix(f"### {label}. "))
+    return PrEntry(
+        label=label,
+        tasks=", ".join(tasks),
+        deps=",".join(deps),
+        branch=branch[1] if branch else "",
+        gates=",".join(gates),
+        split_from=split[1] if split and not tasks else "",
+    )
 
 
 def pr_entry_label_reader(lines):
@@ -223,8 +258,9 @@ Usage:
 
 Reads the "## PR Breakdown" section. Entries are "### PR-N" headings,
 or, in plans written before that grammar, list lines with a bold PR-N
-label. Fenced sample markup is ignored. A Tasks clause written as
-[Task <n>] shortcut links prints as their task numbers.
+label. Fenced sample markup is ignored. Linked Tasks bullets and
+[Task <n>] shortcuts print as task numbers. Dependencies lists
+only PR labels in the TSV. Gate tasks remain in the task graph.
 
 stdin: unused
 stdout: one line per entry, as <label> TAB <tasks> TAB <deps> TAB <branch>

@@ -53,7 +53,7 @@ def print_help():
 Usage:
   need-git-checkout.py <plan-file> <PR-N>
 
-Prints "no" only when PR-N's entry reads "Depends on: none" and no PR
+Prints "no" only when PR-N has no parent PR and no PR
 Breakdown entry carries a "Branch: `<name>`" clause yet. Prints "yes"
 for a PR with any parent, or once any PR has recorded its branch.
 

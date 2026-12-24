@@ -283,6 +283,17 @@ def test_should_ignore_fenced_section_examples_and_a_separator_between_criteria(
     assert (result.returncode, result.stdout) == (0, "")
 
 
+def test_plan_links_can_target_the_next_criterion_and_its_evidence(run_gate):
+    first = criterion(user_criterion_id(1), tests_block=TESTS_BLOCK)
+    second = criterion(user_criterion_id(2), tests_block=TESTS_BLOCK)
+    second = second.replace(TESTS_BLOCK, '<a id="user-tests-2"></a>\n' + TESTS_BLOCK)
+    second = second.replace("<details>\n<summary>Proofs", '<a id="user-proofs-2"></a>\n<details>\n<summary>Proofs')
+    document = plan_doc(first, '<a id="utac-2"></a>\n', second)
+    result = run_gate(document)
+    assert (result.returncode, result.stdout) == (0, "")
+    assert run_gate(document.replace('id="utac-2"', 'id="unrelated"')).returncode == 1
+
+
 def test_should_accept_covers_before_the_scenario_and_headings_grouping_plan_criteria(run_gate):
     entry = criterion(delivery_criterion_id(1), tests_block=TESTS_BLOCK).replace(
         "<details>", f"\n**Covers:** {user_criterion_id(1)}\n\n<details>", 1,

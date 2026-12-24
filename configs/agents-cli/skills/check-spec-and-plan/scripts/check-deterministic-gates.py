@@ -114,6 +114,7 @@ def list_gates(docs):
         doc_gate(GATE, "plan", "check-document-links.py", plan, [script("check-document-links.py"), plan]),
         doc_gate(GATE, "spec", "check-document-links.py", spec, [script("check-document-links.py"), spec]),
         doc_gate(GATE, "plan", "check-test-distribution.py", plan, [script("check-test-distribution.py"), plan]),
+        doc_gate(GATE, "plan", "check-plan-entries.py", plan, [script("check-plan-entries.py"), plan]),
         doc_gate(GATE, "plan", "check-pr-dag.py", plan, [str(PLAN_READER), "validate-prs", plan]),
         doc_gate(GATE, "plan", "check-tasks-dag.py", plan, [str(PLAN_READER), "validate-tasks", plan]),
         doc_gate(GATE, "plan", "check-pr-task-projection.py", plan, [str(PLAN_READER), "validate-projection", plan]),

@@ -73,13 +73,25 @@ def read_task_edges(plan_file):
 
 
 def parse_tasks(lines):
-    tasks = []
+    entries = []
     for line in lines:
         heading = TASK_HEADING.match(line)
         if heading:
-            tasks.append(TaskDependencies(f"Task {heading.group(1)}"))
-        elif tasks:
-            tasks[-1].read_line(line)
+            entries.append((f"Task {heading.group(1)}", []))
+        elif entries:
+            entries[-1][1].append(line)
+
+    tasks = []
+    for label, body in entries:
+        task = TaskDependencies(label)
+        fields = PLAN_SECTION["linked_entry_fields"](body)
+        if "Dependencies" in fields:
+            ids, _ = PLAN_SECTION["linked_ids"](fields["Dependencies"])
+            task.deps = [f"Task {number}" for number in ids]
+        else:
+            for line in body:
+                task.read_line(line)
+        tasks.append(task)
     return tasks
 
 
@@ -140,9 +152,9 @@ Usage:
   read-plan-tasks.py task-dependencies <plan-file>
   parse-task-dependencies.py <plan-file>
 
-Reads the "## Task Breakdown" section's "### N." task headings and
-their **Depends on** field: an inline "none", or a bare field over
-either a lone "- none" bullet or one "- Task N" bullet per dependency.
+Reads the "## Task Breakdown" section's "### N." headings and the
+linked task bullets under **Dependencies**: or a lone "- none".
+Older plans can use their original **Depends on** field.
 
 stdin: unused
 stdout: one line per task, as Task N TAB <comma-separated Task labels>

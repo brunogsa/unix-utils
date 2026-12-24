@@ -10,6 +10,8 @@ Use the [spec template](assets/spec-template.md). Keep the template instructions
 
 Follow [testable acceptance criteria](../tac.md) for EARS titles, scenarios, coverage inventories and [proof entries](../tac.md#proofs).
 
+Use the [milestone split format](../milestone-split.md) when a spec exceeds a cap.
+
 ## Spec structure and appendix
 
 The template lists each section's limits beside its heading.
@@ -28,11 +30,13 @@ Limit each AC's Given/When/Then body to 128 words, roughly the 70th percentile i
 
 Follow the template order. Start with the Executive Summary, Glossary, Background and Goals. Continue with the Context Diagram, User Stories and requirements. Finish with Testable Acceptance Criteria.
 
+Record `Prod check after deploy: yes|no` once in the opening metadata.
+
 Apply the prose limit separately to Executive Summary, Background and Context, and Context Diagram.
 
-Keep each section to four short paragraphs or fewer. Limit each paragraph to four sentences.
+Keep each section to four [small paragraphs](../small-paragraph.md) or fewer.
 
-Exclude diagrams, tables, code blocks, lists and link definitions from the prose count. In the Executive Summary only, also exclude the `Prod check after deploy` line. Move extra detail to the appendix.
+Exclude diagrams, tables, code blocks, lists and link definitions from the prose count. Move extra detail to the appendix.
 
 - Keep every paragraph to 5 lines or fewer. Use bullets for lists of three or more items and tables for items that share the same fields.
 

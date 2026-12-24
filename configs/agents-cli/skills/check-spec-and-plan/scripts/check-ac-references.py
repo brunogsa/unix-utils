@@ -114,6 +114,8 @@ def find_citations(lines):
     in_breakdown = False
     in_ac_field = False
     in_appendix = False
+    in_pr = False
+    in_coverage = False
 
     for number, text in enumerate(lines, start=1):
         in_fence, fence_char, fence_len = toggle_fence(
@@ -124,6 +126,13 @@ def find_citations(lines):
 
         is_field_line = False
         if not in_fence:
+            if SECTION_HEADING.match(text):
+                in_pr = text.rstrip() == "## PR Breakdown"
+                in_coverage = False
+            if FIELD_MARKER.match(text) or BREAKDOWN_ENTRY_HEADING.match(text) or text == "</details>":
+                in_coverage = in_pr and text.rstrip() in ("**Acceptance criteria**:", "**Tests**:", "**Proofs**:")
+            if in_coverage and re.fullmatch(r"- \[.+\]\(#[^\s()]+\)", text):
+                continue
             in_breakdown, in_ac_field, is_field_line = read_field_state(
                 text, in_breakdown, in_ac_field
             )

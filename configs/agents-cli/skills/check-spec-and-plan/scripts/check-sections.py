@@ -18,6 +18,8 @@ PLAN_SHAPE_HEADINGS = (AS_IS, TO_BE, ARCHITECTURE, INTERFACES, GENERAL_FLOW)
 LEGACY_PLAN_SHAPE_HEADINGS = (AS_IS, TO_BE, "### Architecture & Interfaces", GENERAL_FLOW)
 EXECUTIVE_SUMMARY, GLOSSARY = "## Executive Summary", "## Glossary"
 CONTEXT_DIAGRAM = "## Context Diagram"
+DOCUMENT_TITLE = re.compile(r"^# (?:Spec|Plan)\b")
+PROD_CHECK = "Prod check after deploy:"
 
 
 class CheckError(Exception):
@@ -76,11 +78,23 @@ def check_sections(*, doc, template):
         check_appendix_sides(doc_lines=doc_lines, template_lines=template_lines, names=(doc_name, template_name))
     if {EXECUTIVE_SUMMARY, GLOSSARY}.issubset(template_sections):
         check_glossary_order(doc_lines)
+    if EXECUTIVE_SUMMARY in template_sections and any(DOCUMENT_TITLE.match(line) for line in template_lines):
+        check_production_metadata(doc_lines)
     if any(line == "# Plan" or line.startswith("# Plan:") for line in template_lines):
         check_plan(doc_lines, doc_scanned, template_lines)
     if CONTEXT_DIAGRAM in template_sections:
         check_leading_diagrams(scanned_lines=doc_scanned, required={CONTEXT_DIAGRAM})
     return len(template_sections)
+
+
+def check_production_metadata(lines):
+    title = next((index for index, line in enumerate(lines) if DOCUMENT_TITLE.match(line)), len(lines))
+    first_section = next(index for index, line in enumerate(lines) if line.startswith(SECTION_PREFIX))
+    choices = [index for index, line in enumerate(lines) if line.strip().startswith(PROD_CHECK)]
+    if len(choices) == 1 and title < choices[0] < first_section:
+        if lines[choices[0]].rstrip() in (f"{PROD_CHECK} yes", f"{PROD_CHECK} no"):
+            return
+    raise CheckError(1, [f"FAIL: put '{PROD_CHECK} yes' or '{PROD_CHECK} no' exactly once between the title and first section."])
 
 
 def check_glossary_order(doc_lines):
@@ -123,18 +137,15 @@ def check_design_diagrams(scanned_lines):
     bodies = dict(section_bodies(scanned_lines, 2))
     bodies.update(section_bodies(bodies[TO_BE], 3))
     for heading in (AS_IS, ARCHITECTURE, INTERFACES, GENERAL_FLOW):
-        if not valid_design_diagram(bodies[heading], heading):
+        if not valid_design_diagram(bodies[heading]):
             raise CheckError(1, [f"FAIL: {heading} must open with one nonempty Mermaid diagram or use a standalone 'N/A - <reason>' body."])
 
 
-def valid_design_diagram(body, heading):
+def valid_design_diagram(body):
     if standalone_na(body):
         return True
     diagram_count = sum(event.event == "open" and event.tail.strip() == "mermaid" for _, event in body)
-    if diagram_count:
-        return diagram_count == 1 and leading_mermaid(body)
-    first_line = next((line.strip() for line, _ in body if line.strip()), "")
-    return heading == INTERFACES and bool(first_line) and not first_line.startswith("N/A")
+    return diagram_count == 1 and leading_mermaid(body)
 
 
 def check_heading_order(lines, first, second):
@@ -179,7 +190,7 @@ def read_scanned_lines(path):
     lines = text.split("\n")
     if text.endswith("\n"):
         lines.pop()
-    events, opener_line = FENCES["scan_fence_events"](lines)
+    events, opener_line = FENCES["scan_fence_events"](lines, indent=True)
     if opener_line is not None:
         raise CheckError(2, [f"error: unclosed code fence opened at line {opener_line} in {path}"])
     return list(zip(lines, events))
@@ -261,15 +272,16 @@ def print_help():
 Checks that a doc keeps every '## ' section its template defines. When
 the template has a '# Appendix' line, the doc must have one too, and
 each shared section must sit on the same side of it as in the template.
-Headings inside code fences are ignored.
+Headings inside code fences are ignored. Specs and plans with Executive
+Summary require a single 'Prod check after deploy: yes' or 'no' choice
+between the document title and first section.
 Templates with Executive Summary and Glossary require Glossary as the next
 H2 after Executive Summary. A declared Context Diagram must open with a
 nonempty Mermaid diagram or a standalone N/A reason.
 Plan templates declaring AS-IS and TO-BE require them in that order, with
 Architecture, Interfaces & Boundaries and General Flow under TO-BE, in that
 order. Each opens with one nonempty Mermaid diagram or a standalone N/A
-reason. Interfaces & Boundaries may omit the diagram. Legacy plans keep
-their declared architecture and flow checks.
+reason. Legacy plans keep their declared architecture and flow checks.
 
 stdin: unused
 stdout: an OK line naming the template section count

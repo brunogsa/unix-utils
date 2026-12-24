@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import re
+import runpy
 import string
 import subprocess
 import sys
@@ -33,6 +34,8 @@ from typing import NamedTuple, NoReturn
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
 from quality_metrics.atomic_write import write_text_atomically
+
+PLAN_SECTION = runpy.run_path(str(Path(__file__).resolve().parents[3] / "scripts" / "plan_tasks" / "plan-section.py"))
 
 FORCED_REFACTOR_GATE = "metrics"
 MAX_FILES = 2
@@ -48,7 +51,7 @@ PR_ENTRY_HEADING_RE = re.compile(r"^### PR-(\d+)\.", re.M)
 # A PR entry ends at the next heading or the --- divider.
 PR_ENTRY_END_RE = re.compile(r"^(#{2,3} |---)", re.M)
 DEPENDS_LINE_RE = re.compile(r"^\*\*Depends on\*\*:[ \t]*(.*)$", re.M)
-BRANCH_LINE_RE = re.compile(r"^\*\*Branch\*\*:[ \t]*(.*)$", re.M)
+BRANCH_LINE_RE = re.compile(r"^\*\*Branch\*\*:[ \t]*(?:\n\s*(?=`))?(.*)$", re.M)
 PR_LABEL_RE = re.compile(r"PR-\d+")
 REFACTOR_PR_ENTRY_TEMPLATE = """\
 ### {label}. Forced refactors split out of {feature_pr}
@@ -157,24 +160,66 @@ def get_plan_with_feature_pr_branch(plan_text, feature_pr, behavior_branch):
     return plan_text[: branch.start()] + branch_line + plan_text[branch.end():]
 
 
+def split_linked_pr(plan_text, feature_pr, label, refactor_branch):
+    start, end = get_pr_entry_span(plan_text, feature_pr)
+    feature = plan_text[start:end]
+    fields = PLAN_SECTION["linked_entry_fields"](feature.splitlines())
+    try:
+        PLAN_SECTION["linked_ids"](fields["Dependencies"], allow_pr=True)
+    except PLAN_SECTION["PlanSectionError"] as error:
+        fail_on_bad_plan(error.message)
+    title = f"Forced refactors split out of {feature_pr}"
+    link = f"- [{label}. {title}](#{label.lower()})"
+    dependencies = "\n".join(fields["Dependencies"])
+    updated = link if dependencies == "- none" else f"{dependencies}\n{link}"
+    original = f"**Dependencies**:\n\n{dependencies}"
+    if original not in feature:
+        fail_on_bad_plan(f"{feature_pr} needs a Dependencies bullet list")
+    feature = feature.replace(original, f"**Dependencies**:\n\n{updated}", 1)
+    verification = []
+    for name in ("Acceptance criteria", "Tests", "Proofs"):
+        bullets = fields.get(name)
+        if not bullets or not all(PLAN_SECTION["linked_bullet"](line) for line in bullets):
+            fail_on_bad_plan(f"{feature_pr} needs linked {name} bullets")
+        verification.append(f"**{name}**:\n\n" + "\n".join(bullets))
+    entry = "\n\n".join([
+        f'<a id="{label.lower()}"></a>\n\n### {label}. {title}',
+        f"<details>\n<summary>{title}</summary>",
+        f"**Deliverable**:\n\nIsolate the refactors from {feature_pr} and preserve existing behavior.",
+        "**Tasks**:\n\n- none",
+        original,
+        *verification,
+        f"**Launch strategy**:\n\nMerge before {feature_pr} after the behavior checks pass.",
+        f"**Rollback**:\n\nRevert dependent changes before reverting {label}.",
+        f"**Branch**: `{refactor_branch}`",
+        "**Issue**:",
+        "</details>",
+    ])
+    return plan_text[:start] + feature + plan_text[end:], entry
+
+
 def get_plan_with_refactor_entry(plan_text, feature_pr, split_branches):
     start, end = get_pr_breakdown_span(plan_text)
+    if re.search(r"^Milestone: ", plan_text[:start], re.M):
+        fail_on_bad_plan("allocate a unique PR number in the milestone index before splitting manually")
     numbers = PR_ENTRY_HEADING_RE.findall(plan_text, start, end)
     if not numbers:
         fail_on_bad_plan("the PR Breakdown has no PR entry")
     label = f"PR-{max(map(int, numbers)) + 1}"
     last_label = f"PR-{numbers[-1]}"
-    plan_text, dependencies = add_dependency_to_feature_pr(
-        plan_text, feature_pr, label
-    )
+    first, after = get_pr_entry_span(plan_text, feature_pr)
+    if "**Dependencies**:" in plan_text[first:after]:
+        plan_text, new_entry = split_linked_pr(plan_text, feature_pr, label, split_branches.refactor)
+    else:
+        plan_text, dependencies = add_dependency_to_feature_pr(plan_text, feature_pr, label)
+        new_entry = REFACTOR_PR_ENTRY_TEMPLATE.format(
+            label=label,
+            feature_pr=feature_pr,
+            dependencies=", ".join(dependencies) or "none",
+            refactor_branch=split_branches.refactor,
+        )
     plan_text = get_plan_with_feature_pr_branch(
         plan_text, feature_pr, split_branches.behavior
-    )
-    new_entry = REFACTOR_PR_ENTRY_TEMPLATE.format(
-        label=label,
-        feature_pr=feature_pr,
-        dependencies=", ".join(dependencies) or "none",
-        refactor_branch=split_branches.refactor,
     )
     _, last_end = get_pr_entry_span(plan_text, last_label)
     head = plan_text[:last_end].rstrip("\n")

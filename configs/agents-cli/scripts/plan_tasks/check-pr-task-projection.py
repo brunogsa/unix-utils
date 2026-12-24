@@ -67,15 +67,7 @@ PLAN_SECTION = SCRIPT_DIR / "plan-section.py"
 TASK_DEPENDENCIES = runpy.run_path(str(SCRIPT_DIR / "parse-task-dependencies.py"))
 PlanSectionError = TASK_DEPENDENCIES["PlanSectionError"]
 
-PR_HEADING_SPLIT_RE = re.compile(r"^###[ \t]+[^\n]*?PR-(\d+)", re.M)
-PR_BOLD_SPAN_SPLIT_RE = re.compile(r"\*\*[^*]*PR-(\d+)[^*]*\*\*")
-
-# A field ends at the next period or the line break, whichever
-# comes first: the heading grammar gives each field its own
-# line, while the older one-line grammar separates them with
-# periods.
-TASKS_FIELD_RE = re.compile(r"\*?\*?Tasks\*?\*?:\s*(?P<tasks>[^.\n]*)")
-DEPENDS_FIELD_RE = re.compile(r"\*?\*?Depends on\*?\*?:\s*(?P<deps>[^.\n]*)")
+PR_BREAKDOWN = runpy.run_path(str(SCRIPT_DIR / "parse-pr-breakdown.py"))
 
 # A plan-status marker ([Done], [Doing], ...) may sit
 # between the task number and the tag.
@@ -112,22 +104,17 @@ def extract_section(plan_file: Path, heading_pattern: str) -> str:
 def parse_pr_entries(section: str):
     """Return (pr_tasks, pr_deps): PR-id -> claimed task ids,
     and PR-id -> the PR ids it depends on."""
-    split_re = (
-        PR_HEADING_SPLIT_RE
-        if PR_HEADING_SPLIT_RE.search(section)
-        else PR_BOLD_SPAN_SPLIT_RE
-    )
-    chunks = split_re.split(section)
+    try:
+        entries = PR_BREAKDOWN["parse_pr_rows"](section.splitlines())
+    except PR_BREAKDOWN["PlanSectionError"] as error:
+        print(error.message, file=sys.stderr)
+        sys.exit(error.status)
     pr_tasks: dict[str, list[str]] = {}
     pr_deps: dict[str, list[str]] = {}
-    for pid, body in zip(chunks[1::2], chunks[2::2]):
-        # First occurrence wins: past its fields, an entry runs
-        # into free prose that may name a task or a PR without
-        # claiming it.
-        tasks_match = TASKS_FIELD_RE.search(body)
-        deps_match = DEPENDS_FIELD_RE.search(body)
-        pr_tasks[pid] = re.findall(r"\d+", tasks_match.group("tasks")) if tasks_match else []
-        pr_deps[pid] = re.findall(r"PR-(\d+)", deps_match.group("deps")) if deps_match else []
+    for entry in entries:
+        pid = entry.label.removeprefix("PR-")
+        pr_tasks[pid] = re.findall(r"\d+", entry.tasks)
+        pr_deps[pid] = re.findall(r"PR-(\d+)", entry.deps)
     return pr_tasks, pr_deps
 
 

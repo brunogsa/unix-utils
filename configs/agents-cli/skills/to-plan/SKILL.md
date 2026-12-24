@@ -7,7 +7,7 @@ description: "Turn already-held context into plan_[slug].md by dispatching plan-
 
 For `example Testable Acceptance Criteria`, show the [current template](../../formats/plan/assets/plan-template.md#testable-acceptance-criteria) and explain how the [TAC format](../../formats/tac.md) separates user and delivery criteria.
 
-For other `example <section>` requests, return that section from the [finished plan example](references/plan_2027-contract-merge.md). Include the [task diagrams](references/contract-merge-dependency-diagrams.md) for Task Breakdown or the [PR rounds](references/contract-merge-pr-diagrams.md) for PR Breakdown.
+For other `example <section>` requests, show the [current template](../../formats/plan/assets/plan-template.md). Use the [finished plan](references/plan_2027-contract-merge.md) for content examples and label its entry syntax as legacy. Include the [task diagrams](references/contract-merge-dependency-diagrams.md) for Task Breakdown or the [PR rounds](references/contract-merge-pr-diagrams.md) for PR Breakdown.
 
 For diagram examples alone, return the requested diagrams. Stop after showing examples without writing files or starting the authoring workflow.
 
@@ -87,7 +87,7 @@ Ask how the end user will verify success and about `Prod check after deploy: yes
 
 Pass the confirmed result to `plan-writer` in step 4. Use [acceptance criteria](../../formats/tac.md) to place each agreed proof under its criterion.
 
-Put the production check decision on the Executive Summary's `Prod check after deploy: yes|no` line.
+Put the production check decision on the opening metadata line `Prod check after deploy: yes|no`.
 
 If a spec exists, ask how to verify each Testable Acceptance Criterion. Each `#### UTAC-n` entry in the spec represents one such criterion, or TAC.
 
@@ -164,7 +164,7 @@ Before the first gate run, copy the plan to the session scratchpad. The copy is 
 
 Run the automated checks with `/check-spec-and-plan validate <plan> [<spec>]`. Pass the spec path when one exists.
 
-Run them before the step-4 interview and include all failures in the interview's `plan-editor` call. Repeat the same checks after every `plan-editor` call in this step.
+Run them before the step-4 interview and after each `plan-editor` call. Route any cap failure through the [milestone split format](../../formats/milestone-split.md) before ordinary fixes. Retain the originals locally. Before handoff, verify each pair has passed its checks and separate fresh spec and plan reviews.
 
 Dispatch `plan-editor` once per round with every accepted finding and every current gate failure.
 
@@ -172,7 +172,7 @@ Allow at most 2 calls to fix gate failures. Count the interview call as the firs
 
 Treat exit 1 as a finding to fix. For exit 2 or `FAIL exit=2`, inspect the diagnostic.
 
-Send plan defects such as page overages, unclosed fences or missing required sections to `plan-editor` and rerun the gates.
+Send ordinary plan defects such as unclosed fences or missing required sections to `plan-editor` and rerun the gates.
 
 If the command, template or a dependency prevents the check from running, report it as unavailable. Neither a plan defect nor an unavailable check counts as a pass.
 

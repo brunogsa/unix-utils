@@ -100,6 +100,10 @@ def assert_result(result, status, stdout, stderr=""):
              "source.md": "See [target](target.md#some-heading) for details.\n"},
             (), "source.md", id="anchor-matches-a-heading-in-the-target"),
         pytest.param(
+            {"plan.md": '<a id="dtac-1"></a>\n\n##### DTAC-1: When a task runs\n',
+             "source.md": "See [delivery criterion](plan.md#dtac-1).\n"},
+            (), "source.md", id="explicit-anchor-is-independent-of-the-heading"),
+        pytest.param(
             {"skill-b/shared.md": "# Shared\nBody.\n",
              "skill-a/source.md": "See [shared](../skill-b/shared.md)"
                                   " for details.\n"},
@@ -215,6 +219,12 @@ def test_passes_a_file_whose_every_ref_resolves_or_is_no_ref(
                           " for details.\n"},
             "source.md", ["1 -> target.md#usage-some-comment"],
             id="anchor-matching-only-a-comment-inside-a-fence"),
+        pytest.param(
+            {"plan.md": '~~~~markdown\n```\n<a id="dtac-1"></a>\n```\n~~~~\n'
+                        '`<a id="dtac-1"></a>`\n<a id="dtac-10"></a>\n',
+             "source.md": "See [delivery criterion](plan.md#dtac-1).\n"},
+            "source.md", ["1 -> plan.md#dtac-1"],
+            id="examples-and-partial-ids-cannot-satisfy-an-anchor"),
         pytest.param(
             {"skill-a/source.md": "See [`skill-b/thing.md`]"
                                   "(../skill-b/thing.md) for details.\n",

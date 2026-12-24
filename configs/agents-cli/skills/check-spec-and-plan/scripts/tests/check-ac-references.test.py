@@ -79,6 +79,15 @@ def test_should_pass_the_spec_heading_of_a_retired_acceptance_criterion(tmp_path
     assert (result.returncode, result.stdout) == (0, "")
 
 
+@pytest.mark.parametrize("label", ["Acceptance criteria", "Tests", "Proofs"])
+def test_local_criterion_links_belong_in_pr_coverage_fields_only(tmp_path, run_checker, label):
+    bullet = "- [UTAC-5: The user shall see a receipt](#utac-5)\n"
+    pr = f"## PR Breakdown\n### PR-1. Receipts\n**{label}**:\n\n{bullet}"
+    assert run_checker(write_doc(tmp_path, pr)).returncode == 0
+    assert run_checker(write_doc(tmp_path, pr + "**Rollback**:\n\n" + bullet)).returncode == 1
+    assert run_checker(write_doc(tmp_path, pr + "See UTAC-5")).returncode == 1
+
+
 def test_should_pass_the_plan_coverage_list_header_of_an_acceptance_criterion(tmp_path, run_checker):
     doc = write_doc(tmp_path, "- **UTAC-3** Each CNPJ syncs as its own Escola\n")
     result = run_checker(doc)

@@ -88,6 +88,38 @@ def pr_entry(number, tasks, covers, tests=None):
 REVIEWED_CRITERIA = CONSISTENT_CRITERIA + review_criterion("DTAC-3: Delivery check", "T2")
 REVIEWED_TASKS = task(1, "UTAC-1, UTAC-2") + task(2, "UTAC-2, DTAC-3")
 TWO_PR_BREAKDOWN = pr_entry(1, [1], "UTAC-1, UTAC-2", "T1") + pr_entry(2, [2], "UTAC-2, DTAC-3", "T2")
+LINKED_PR = """### PR-8. Validate an export
+
+<details>
+<summary>Show details</summary>
+
+**Tasks**:
+
+- [Task 7. Read](#task-7)
+- [Task 16. Check](#task-16)
+
+**Dependencies**:
+
+- none
+
+**Acceptance criteria**:
+
+- [UTAC-8: Read an export](#utac-8)
+- [DTAC-8: Check a read](#dtac-8)
+- [DTAC-9: Review](#dtac-9)
+
+**Tests**:
+
+- [Read](#user-tests-8)
+- [Check](#tests-8)
+- [Review](#task-16)
+
+**Proofs**:
+
+- [Review](#task-16)
+
+</details>
+"""
 
 
 def _write_plan(
@@ -420,6 +452,39 @@ def test_passes_a_single_pr_plan_which_holds_no_pr_coverage_list_and_no_pr_tests
 
     assert result.returncode == 0, result.stderr
     assert "0 PR coverage lists" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("breakdown", "failure"),
+    [
+        (LINKED_PR, ""),
+        (LINKED_PR.replace("- [UTAC-8: Read an export](#utac-8)", ""), "omits UTAC-8"),
+        (LINKED_PR.replace("#dtac-8", "#task-16"), "invalid link #task-16"),
+        (LINKED_PR.replace("#user-tests-8", "#tests-8"), "omits T7"),
+        (LINKED_PR.replace("- [Review](#task-16)\n\n**Proofs**", "**Proofs**"), "omits T16"),
+        (LINKED_PR.replace("#tests-8", "#tests-99"), "#tests-99"),
+    ],
+    ids=["valid", "missing-criterion", "wrong-criterion", "missing-user-tests", "missing-review", "wrong-tests"],
+)
+def test_checks_linked_pr_criteria_and_tests_against_its_own_tasks(tmp_path, _run, breakdown, failure):
+    plan = _write_plan(
+        tmp_path,
+        criteria=(
+            criterion("UTAC-8: Read an export", ("reads the export", "T7"))
+            + criterion("DTAC-8: Check a read", ("checks a read", "T7"))
+            + review_criterion("DTAC-9: Review", "T16")
+        ),
+        tasks=task(7, "UTAC-8, DTAC-8") + task(16, "DTAC-9"),
+        pr_breakdown=breakdown,
+    )
+
+    result = _run(str(plan))
+
+    assert result.returncode == int(bool(failure)), result.stderr
+    if failure:
+        assert failure in result.stderr
+    else:
+        assert "1 PR coverage lists" in result.stdout
 
 
 def test_ignores_a_tagged_review_check_in_an_appendix_example(tmp_path, _run):

@@ -2,6 +2,8 @@
 
 The [plan template](assets/plan-template.md) defines the headings. The plan records decisions from the [solution brief](../interview-brief.md#solution-brief).
 
+Use the [milestone split format](../milestone-split.md) when a spec or plan exceeds a cap.
+
 Follow [sources in specs and plans](../document-sources.md). Carry the necessary context into the plan, including appendix sections that copied criteria link to. Preserve their anchors. Keep the [local interview record](../document-sources.md#local-interview-record) last.
 
 - Use [writing rules and limits](references/plan-writing.md) for the plan body, diagrams and overall structure.
@@ -30,13 +32,13 @@ Put Threat Model in the appendix as a collapsed security checklist. Keep threats
 
 ## PR dependency diagram
 
-In a multi-PR plan, show the dependency rounds in a Mermaid flowchart before the PR entries. For one PR, the entire section reads `Single PR.`
+In a multi-PR plan, show the dependency rounds in a Mermaid flowchart before the PR entries. For one PR, use the same entry fields and omit the diagram.
 
-- Put all independent PRs in round 1, including isolated PRs. Each remaining PR belongs one round after its latest prerequisite in `**Depends on**:`.
+- Put all independent PRs in round 1, including isolated PRs. Each remaining PR belongs one round after its latest prerequisite in `**Dependencies**:`.
 
 - Give each round a subgraph such as `subgraph R1["Round 1 · 2 PRs"]`. Use `PR1`, `PR2` and so on as node IDs. Keep the PR number visible.
 
-- Draw an arrow `PR1 --> PR2` for each prerequisite listed by PR-2 in `**Depends on**:`. Use only these edges. Round membership adds no execution barrier or issue tracker dependency.
+- Draw an arrow `PR1 --> PR2` for each PR prerequisite listed by PR-2 in `**Dependencies**:`. Use only these edges. Round membership adds no execution barrier or issue tracker dependency.
 
 - When splitting a large graph, repeat prerequisites in their original round. Keep the total PR count for that round in every diagram and show every PR and dependency across the diagrams.
 
@@ -44,11 +46,11 @@ In a multi-PR plan, show the dependency rounds in a Mermaid flowchart before the
 
 If no task depends on another, write `N/A - no task dependencies`. Otherwise open with a Mermaid flowchart showing every task.
 
-- Put each PR's `**Tasks**:` in a Mermaid `subgraph` labeled with its number and a short title. For `Single PR.`, group all implementation tasks under "Single PR".
+- Put each PR's `**Tasks**:` in a Mermaid `subgraph` labeled with its number and a short title. Use the same grouping for a one-PR plan.
 
 - Label each `[Gate]` and `[Clarify]` task by type and place it outside the PR groups.
 
-- Draw each `**Depends on**:` arrow from the prerequisite task to the task that needs it, even across PRs. Keep the graph acyclic.
+- Draw each `**Dependencies**:` arrow from the prerequisite task to the task that needs it, even across PRs. Keep the graph acyclic.
 
 - When splitting a large graph, repeat prerequisites inside their original PR groups where applicable. Keep the separate PR dependency diagram in PR Breakdown.
 

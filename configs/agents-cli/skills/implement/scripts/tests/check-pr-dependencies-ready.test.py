@@ -90,6 +90,101 @@ PR_2_ON_PR_1 = "2. **PR-2** - Core loop. Tasks: 3. Depends on: PR-1."
 
 
 class TestReady:
+    @pytest.mark.parametrize("status, expected", [("[Done]", 0), ("", 1)])
+    def test_should_recheck_gates_without_rejecting_child_commits_on_resume(
+        self, tmp_path, repo_with_ancestor_branch, status, expected,
+    ):
+        repo = repo_with_ancestor_branch(tmp_path, "resume", "feat-parent")
+        repo.commit("child.txt", "resume child work")
+        plan = write_plan(tmp_path, "resume", f"""### 1. [Done] Prepare
+### 4. {status}[Gate] Approve
+### 8. Resume""", """### PR-1. Prepare
+
+**Tasks**: 1
+**Depends on**: none
+**Branch**: `feat-parent`
+
+### PR-2. Resume
+
+**Tasks**:
+
+- [Task 8. Resume](#task-8)
+
+**Dependencies**:
+
+- [PR-1. Prepare](#pr-1)
+- [Task 4. Approve](#task-4)
+""")
+        result = run_python_cli(SCRIPT, "--tasks", plan, "8")
+        assert result.returncode == expected, result.stderr
+        if expected:
+            assert "Task 4" in result.stderr
+        else:
+            base = run_script(tmp_path, plan, "PR-2", repo.path)
+            assert base.returncode == 1
+            assert "resume child work" in base.stderr
+
+    @pytest.mark.parametrize("status, expected", [("[Done]", 0), ("[Blocked]", 1), ("", 1)])
+    def test_should_check_outside_dependencies_for_direct_ids(self, tmp_path, status, expected):
+        plan = write_plan(tmp_path, "direct", f"""### 1. {status}[Clarify] Confirm scope
+### 4. {status}[Gate] Approve
+### 8. Submit
+
+**Dependencies**:
+
+- [Task 1. Confirm scope](#task-1)
+- [Task 9. Prepare](#task-9)
+
+### 9. Prepare""", """### PR-2. Submit
+
+**Tasks**:
+
+- [Task 8. Submit](#task-8)
+- [Task 9. Prepare](#task-9)
+
+**Dependencies**:
+
+- [Task 4. Approve](#task-4)
+""")
+        result = run_python_cli(SCRIPT, "--tasks", plan, "8, 9")
+        assert result.returncode == expected, result.stderr
+        if expected:
+            assert "Task 1" in result.stderr
+            assert "Task 4" in result.stderr
+        assert "Task 9" not in result.stderr
+
+    def test_should_require_a_completed_prerequisite_even_without_pr_entries(self, tmp_path):
+        plan = write_plan(tmp_path, "outside", """### 3. Only an example of [Done]
+### 5. Deliver
+
+**Depends on**:
+- Task 3
+""", "Single PR.")
+        result = run_python_cli(SCRIPT, "--tasks", plan, "5")
+        assert result.returncode == 1
+        assert "Task 3" in result.stderr
+
+    @pytest.mark.parametrize("status, expected", [("[Done]", 0), ("[Blocked]", 1), ("", 1)])
+    def test_should_check_gate_tasks_even_without_parent_pr(self, tmp_path, seed_repo, status, expected):
+        plan = write_plan(tmp_path, "gate", f"### 19. {status}[Gate] Verify the rollout", """### PR-12. Release
+
+<details>
+<summary>Release</summary>
+
+**Tasks**:
+
+- [Task 31. Roll out](#task-31)
+
+**Dependencies**:
+
+- [Task 19. Verify the rollout](#task-19)
+
+</details>""")
+        result = run_script(tmp_path, plan, "PR-12", seed_repo)
+        assert result.returncode == expected, result.stderr
+        if expected:
+            assert "Task 19" in result.stderr
+
     def test_should_pass_when_every_parent_pr_is_done_and_head_descends_from_each_parents_branch_tip(
         self, tmp_path, repo_with_ancestor_branch,
     ):

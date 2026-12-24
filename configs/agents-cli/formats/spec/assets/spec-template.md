@@ -1,13 +1,13 @@
 # Spec:
 
+Prod check after deploy: yes|no
+
 ---
 ## Executive Summary
 
-<!-- Limit: at most 4 short paragraphs, at most 4 sentences each. -->
+<!-- Limit: at most 4 small paragraphs. -->
 
 Summarize the problem, the intended outcome and what changes for the reader.
-
-Prod check after deploy: yes|no
 
 ---
 ## Glossary
@@ -21,7 +21,7 @@ Link to an Extended Glossary in the Appendix only if readers need more definitio
 ---
 ## Background and Context
 
-<!-- Limit: at most 512 words and 4 short paragraphs of at most 4 sentences each. -->
+<!-- Limit: at most 512 words and 4 small paragraphs. -->
 
 ---
 ## Goals and Success Metrics / KPIs
@@ -33,7 +33,7 @@ Link to an Extended Glossary in the Appendix only if readers need more definitio
 
 Start with a Mermaid diagram from the user's perspective. Use `N/A - <reason>` for a trivial change or one with no flow to show.
 
-Give custom markers a visible legend. Explain only what the diagram cannot show. Limit prose to four short paragraphs of up to four sentences each.
+Give custom markers a visible legend. Explain only what the diagram cannot show. Limit prose to four small paragraphs.
 
 ---
 ## User Stories

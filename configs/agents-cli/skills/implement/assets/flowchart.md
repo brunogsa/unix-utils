@@ -77,6 +77,7 @@ flowchart TD
   checkout -->|"Checks pass"| seed
   checkout -->|"Checks fail"| finished
   seed --> unit
+  unit -->|"Readiness or base check failed"| halt
   unit -->|"Multiple eligible tasks"| wave
   unit -->|"One eligible task"| dispatch
   unit -->|"No eligible task"| advance
@@ -86,7 +87,6 @@ flowchart TD
   dispatch -->|"Accepted or failed report"| advance
   advance -->|"Retry or next chunk"| dispatch
   advance -->|"Next eligible task"| unit
-  advance -->|"Wait for sibling"| advance
   advance -->|"Unit ready for gates"| push
   advance -->|"Cannot proceed"| halt
   push -->|"Branch state recorded"| gates
@@ -94,7 +94,7 @@ flowchart TD
   gates -->|"Checks pass or are disabled"| package
   gates -->|"Required check cannot clear"| halt
   package -->|"Proof written"| draft
-  package -->|"Push fails"| halt
+  package -->|"Split, revalidation or push fails"| halt
   draft -->|"Next delivery unit"| unit
   draft -->|"Pull request dispatch fails"| halt
   draft -->|"Final delivery, with CI watch if enabled"| finished
@@ -189,8 +189,8 @@ On acceptance or fallback, continue to **Validate dependencies and prepare the c
 
 ~~~mermaid
 flowchart TD
-  n10["10. Step 1.3 · Run task graph, pull request graph, and projection checks once"]:::hook
-  n11{"11. Did all three checks pass?"}
+  n10["10. Step 1.3 · Check milestone requirements, both graphs and their projection once"]:::hook
+  n11{"11. Did preflight pass?"}
   n11a(["11a. Stop with the checker diagnostic"])
   n12{"12. Worktree requested?"}
   n12a["12a. Load worktree setup"]:::skill
@@ -256,15 +256,18 @@ flowchart TD
 ~~~
 
 Task entries track status. Mark the first active and the rest pending. Create three to five reminders per unit so each step survives compaction and can finish independently.
-Then **Start the unit and choose eligible tasks**.
+
+Then [start the unit and choose a dispatch lane](#start-the-unit-and-choose-a-dispatch-lane).
 
 ### Start the unit and choose a dispatch lane
 
 ~~~mermaid
 flowchart TD
-  n18{"18. Step 3.1 · Does this pull request unit need a branch checkout?"}:::hook
-  n18a["18a. Load pull request branch creation"]:::skill
-  n18b["18b. Orchestrator creates branch once, resolving any half-built branch with the user"]:::gate
+  n18{"18. Step 3.1 · Are outside task prerequisites and PR gates done?"}:::hook
+  n18a(["18a. Halt before checkout or dispatch"]):::gate
+  n18b{"18b. Does this PR need a checkout?"}:::hook
+  n18c["18c. Load PR branch rules"]:::skill
+  n18d["18d. Resume or create the branch. Check the base for new branches with parents."]:::gate
   n19["19. Step 3.2 · Record batch base commit and recap its commit messages"]:::state
   n19a{"19a. Does this unit need a full-suite baseline?"}
   n19b["19b. Track baseline capture in the tasklist"]:::state
@@ -277,9 +280,10 @@ flowchart TD
   n22{"22. How many tasks are eligible for a worktree wave?"}:::hook
   n23["23. Step 3.4 · Mark task active, give breadcrumb, and claim eligible tracker issue"]:::state
 
-  n18 -->|"Yes"| n18a
-  n18a --> n18b --> n19
-  n18 -->|"No, or task-ID run"| n19
+  n18 -->|"No or check failed"| n18a
+  n18 -->|"Yes"| n18b
+  n18b -->|"Yes"| n18c --> n18d --> n19
+  n18b -->|"No, or task-ID run. Stay on the current branch"| n19
   n19 --> n19a
   n19a -->|"Yes"| n19b --> n19c --> n20
   n19a -->|"No"| n20
@@ -300,7 +304,9 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-A new unit starts at the checkout decision. Ask once for a PR-label checkout in an interactive run. With `--auto`, act on the checkout script's answer.
+Run [the readiness check](../scripts/check-pr-dependencies-ready.py) with `--tasks` on a fresh public plan copy for every unit, including resumes. Require `[Done]` for outside dependencies such as clarifications and for linked PR gates.
+
+Ask once for a PR-label checkout in an interactive run. With `--auto`, follow the checkout script. Only new branches with parents need ancestry and stray-commit checks. Halt on failure.
 
 Capture a baseline before the unit's first dispatch. Save the suite inventory, log path, and failure signatures. A timed-out or failed capture leaves those fields empty.
 
@@ -546,6 +552,8 @@ flowchart TD
   n43e["43e. Recheck affected changes through step 5.1"]:::dispatch
   n43f(["43f. Halt without a current PASS"])
   n44["44. Step 8.4 · Split forced refactors when a pull request is wanted"]:::hook
+  n44a(["44a. Pause publication for manual milestone numbering or a failed check"]):::gate
+  n44b["44b. Update both breakdown diagrams and revalidate the plan"]:::hook
   n45{"45. New commits to push on the remote route?"}
   n45a["45a. Re-push explicit branch refspecs"]:::gate
   n45b{"45b. Re-push succeeded?"}
@@ -559,7 +567,11 @@ flowchart TD
   n43d -->|"Yes"| n43e
   n43e -->|"PASS"| n44
   n43e -->|"Failed or missing"| n43f
-  n44 --> n45
+  n44 -->|"Milestone needs a split"| n44a
+  n44 -->|"Split changed the plan"| n44b
+  n44b -->|"Failed"| n44a
+  n44b -->|"Passed"| n45
+  n44 -->|"No plan change"| n45
   n45 -->|"Yes"| n45a
   n45a --> n45b
   n45b -->|"Yes"| n45c
@@ -576,7 +588,9 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-When the split moves commits, push the refactor branch and the behavior branch. The next phase opens one pull request per split branch instead of the feature pull request.
+A required milestone split stops before moving commits. Allocate a unique PR number in the index before splitting manually.
+
+After a split, update both diagrams and validate the changed plan before publishing. Push the refactor and behavior branches. Open one pull request per branch in the next phase.
 
 Before resuming this phase, confirm a clear publication result when quality-gate ran. A held or missing result goes to **Halt or close the invocation** before any branch mutation or pull request.
 
@@ -632,7 +646,7 @@ Open each PR after both gates. Write the description once using the final diff a
 
 After each successful create, record its PR number under Artifacts in `notes.md` for the run's final watch.
 
-A failed pull request dispatch goes to **Halt or close the invocation**. A failed within-unit link is reported in the package. Start each remaining PR unit at branch checkout.
+A failed pull request dispatch goes to **Halt or close the invocation**. Report a failed within-unit link in the package. Start each remaining PR unit at the [readiness check](#start-the-unit-and-choose-a-dispatch-lane).
 
 Verify the guide in the authored description at the final commit. Set the watch phase before polling.
 Pass recorded PR numbers and the watch auto-solve setting to `/watch-pr`, then report its CI outcomes.
@@ -743,7 +757,7 @@ def implement(invocation):
                 break
             show_diagnostic_and_ask_again(result)
 
-    checks = validate_task_dag_pr_dag_and_projection(plan)                 # 10 · Step 1.3
+    checks = validate_milestone_requirements_graphs_and_projection(plan)   # 10 · Step 1.3
     if checks.failed:                                                    # 11 ·
         return stop(checks.stderr)                                       # 11a ·
     if options.worktree:                                                 # 12 ·
@@ -788,9 +802,11 @@ def implement(invocation):
 
 
 def run_unit(unit):
-    if unit.is_pr and should_checkout_for_label(unit):                   # 18 · Step 3.1
-        load("pr-branch-creation")                                       # 18a ·
-        create_branch_or_resolve_half_built_branch(unit)                   # 18b ·
+    if not tasks_ready(public_document_copy(unit.plan), unit.task_ids):   # 18 · Step 3.1
+        raise HaltRequired(unit)                                         # 18a ·
+    if unit.is_pr and should_checkout_for_label(unit):                    # 18b ·
+        load("pr-branch-creation")                                       # 18c ·
+        resume_or_create_and_check_new_branch_base_or_halt(unit)           # 18d ·
     state.batch_base_sha = record_head_and_recap_commit_messages()        # 19 · Step 3.2
     if unit.full_suite:                                                   # 19a ·
         with track_baseline_capture():                                   # 19b ·
@@ -962,7 +978,13 @@ def publish_and_gate(unit):
     split = skip_split_for_no_pr()
     wants_pr = options.pr and route != "by-hand"
     if wants_pr:                                                                # 44 · Step 8.4
-        split = split_forced_refactors_and_push_or_halt(unit)
+        split = split_forced_refactors(unit)
+        if split.requires_manual_milestone_number:
+            raise HaltRequired(unit)                                            # 44a ·
+        if split.plan_changed:
+            update_both_diagrams_and_revalidate_or_halt(unit)                   # 44b ·
+        if split.moved:
+            push_split_branches_or_halt(split)
     new_commits = unit_has_new_commits(unit)
     if route != "by-hand" and new_commits and not split.moved:                  # 45 ·
         pushed = repush_explicit_refs(unit)                                       # 45a ·

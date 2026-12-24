@@ -95,13 +95,13 @@ Use the spec's answers to the following questions. Ask once for any missing answ
 - For each missing item in the **proof list**, propose a specific artifact and describe what to look for in it.
   - Give its Planned Evidence Score out of 7, the planned method, and its Required Score from the applicable category in the proof catalog. Ask the user to confirm them.
 
-- Read `Prod check after deploy: yes|no` in the spec's Executive Summary to see whether the user wants a **production check** after deployment. If missing, ask regardless of risk tier.
+- Read `Prod check after deploy: yes|no` in the spec metadata to see whether the user wants a **production check** after deployment. If missing, ask regardless of risk tier.
 
 Use one ask-me call for all missing answers. Give the recommended answer first. Ask about the production check only in this call, never again during the run.
 
 In the active solution brief, pair each confirmed proof with its criterion. Record what the end user can verify and the user's answer about checking production.
 
-`to-plan` copies each proof to its criterion's Proofs tree. It records the answer on the `Prod check after deploy: yes|no` line in the plan's Executive Summary.
+`to-plan` copies each proof to its criterion's Proofs tree. It records the answer on the `Prod check after deploy: yes|no` line in the plan metadata.
 
 Reusing answers here and in `to-plan` spares the user a repeat decision.
 

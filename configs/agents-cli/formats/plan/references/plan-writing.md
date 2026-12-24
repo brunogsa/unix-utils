@@ -38,7 +38,7 @@ Keep every heading. For sections that do not apply, write `N/A - <reason>` as th
 
 - In Task Breakdown, replace the dependency DAG with `N/A - no task dependencies` when all tasks are independent or there is only one task.
 
-- PR Breakdown defaults to one PR per plan. In that case write only `Single PR.` because parsers match it exactly.
+- Use one complete PR entry even when only one PR is needed.
 
 - For multi-PR plans, follow the [PR dependency diagram rules](../FORMAT.md#pr-dependency-diagram), including for independent PRs.
 
@@ -66,7 +66,7 @@ When readers know the facts first, they can check each design choice against the
 
 ## Testable acceptance criteria
 
-Record production checks in the Executive Summary. Omit standalone Test Design, Verification and Verification per TAC sections.
+Record `Prod check after deploy: yes|no` once in the opening metadata. Omit standalone Test Design, Verification and Verification per TAC sections.
 
 Follow the [TAC format](../../tac.md). Preserve every spec UTAC's ID, group, inventory IDs, coverage, verbatim title and scenario. Give DTACs their own inventories.
 
@@ -85,13 +85,13 @@ Record agreed checks under each criterion. Put executable cases in `Automated te
 
 Apply the prose limit separately to Executive Summary, AS-IS, Architecture, Interfaces & Boundaries, and General Flow.
 
-Keep each section to four short paragraphs or fewer. Limit each paragraph to four sentences.
+Keep each section to four [small paragraphs](../../small-paragraph.md) or fewer.
 
-Exclude diagrams, tables, code blocks, lists and link definitions from the prose count. In the Executive Summary only, also exclude the `Prod check after deploy` line. Move extra detail to the appendix.
+Exclude diagrams, tables, code blocks, lists and link definitions from the prose count. Move supporting detail to the appendix. Split plans over the source limits into smaller pairs of specs and plans.
 
 ## Diagram conventions
 
-Give custom markers a visible legend. Start AS-IS, Architecture and General Flow with one main Mermaid diagram each. Place the optional Interfaces & Boundaries diagram first if used.
+Give custom markers a visible legend. Start AS-IS, Architecture and General Flow with one main Mermaid diagram each. Start Interfaces & Boundaries with a diagram when applicable.
 
 Write only `N/A - <reason>` in any section that does not apply.
 
@@ -99,7 +99,7 @@ Write only `N/A - <reason>` in any section that does not apply.
 
 - **Architecture** uses a simple flowchart or C4 level 1 (C4L1) diagram to show proposed components and their relationships.
 
-- **Interfaces & Boundaries** shows the chosen contracts and types, who owns each piece of state and where trust boundaries lie. Use a diagram only if it clarifies the relationships.
+- **Interfaces & Boundaries** shows the chosen contracts and types, who owns each piece of state and where trust boundaries lie. Show this in Mermaid.
 
 - **General Flow** uses a sequence diagram or flowchart to show where execution starts, what data moves, which modules run in what order and where execution branches. Omit code.
 

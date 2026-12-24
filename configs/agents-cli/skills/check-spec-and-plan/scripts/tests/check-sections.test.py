@@ -462,14 +462,15 @@ def test_rejects_a_second_mermaid_diagram_in_the_same_design_section(tmp_path, r
 
 
 @pytest.mark.parametrize("body,expected_exit", [
-    pytest.param("The API accepts validated requests.", 0, id="optional_diagram"),
+    pytest.param("The API accepts validated requests.", 1, id="missing_diagram"),
+    pytest.param("| Owner | Contract |\n|---|---|\n| Exporter | CSV |", 1, id="table_only"),
     pytest.param(f"{DIAGRAM}\n\nThe API accepts validated requests.", 0, id="leading_diagram"),
     pytest.param(f"The API accepts validated requests.\n\n{DIAGRAM}", 1, id="late_diagram"),
     pytest.param("```mermaid\n  \n```", 1, id="empty_diagram"),
     pytest.param("N/A -   ", 1, id="na_without_reason"),
     pytest.param("N/A - No interface change.\n\nAdditional prose.", 1, id="na_with_prose"),
 ])
-def test_interfaces_diagram_is_optional_but_must_be_leading_and_nonempty_if_present(
+def test_interfaces_require_a_leading_diagram_or_a_reason_why_the_section_does_not_apply(
     tmp_path, run_checker, body, expected_exit,
 ):
     result = check_plan_shape(
@@ -501,7 +502,7 @@ def test_spec_with_as_is_and_to_be_headings_does_not_require_plan_diagrams(tmp_p
 ])
 def test_glossary_must_immediately_follow_executive_summary(tmp_path, run_checker, kind, headings, expected_exit):
     template = write_fixture(tmp_path, "template", f"# {kind}: [Title]\n\n## Executive Summary\n\n## Glossary\n\n## Background")
-    doc = write_fixture(tmp_path, "doc", f"# {kind}: Merged offers\n\n" + "\n\n".join(headings))
+    doc = write_fixture(tmp_path, "doc", f"# {kind}: Merged offers\n\nProd check after deploy: no\n\n" + "\n\n".join(headings))
     result = run_checker(doc, template)
 
     assert result.returncode == expected_exit, result.stderr
@@ -530,9 +531,33 @@ def test_spec_context_diagram_must_lead_or_explain_its_absence(tmp_path, run_che
         assert "Context Diagram" in result.stderr
 
 
+@pytest.mark.parametrize("kind", ["Plan", "Spec"])
+@pytest.mark.parametrize("metadata,summary,expected_exit", [
+    pytest.param("Prod check after deploy: yes", "Ready.", 0, id="yes"),
+    pytest.param("Prod check after deploy: no", "Ready.", 0, id="no"),
+    pytest.param("", "Ready.", 1, id="missing"),
+    pytest.param("Prod check after deploy: maybe", "Ready.", 1, id="undecided"),
+    pytest.param("", "Prod check after deploy: no", 1, id="in_summary"),
+    pytest.param("Prod check after deploy: yes", "Prod check after deploy: yes", 1, id="repeated"),
+    pytest.param("```text\nProd check after deploy: no\n```", "Ready.", 1, id="quoted_only"),
+    pytest.param("Prod check after deploy: yes", "```text\nProd check after deploy: no\n```", 0, id="quoted_copy"),
+])
+def test_production_check_choice_belongs_once_between_the_title_and_first_section(
+    tmp_path, run_checker, kind, metadata, summary, expected_exit,
+):
+    title = f"# {kind}: Merged offers"
+    template = write_fixture(tmp_path, "template", f"{title}\n\nProd check after deploy: yes|no\n\n## Executive Summary")
+    doc = write_fixture(tmp_path, "doc", f"{title}\n\n{metadata}\n\n## Executive Summary\n\n{summary}")
+    result = run_checker(doc, template)
+
+    assert result.returncode == expected_exit, result.stderr
+    if expected_exit:
+        assert "Prod check after deploy" in result.stderr
+
+
 def test_spec_does_not_require_context_diagram_when_omitted_from_template(tmp_path, run_checker):
     template = write_fixture(tmp_path, "template", "# Spec: [Title]\n\n## Executive Summary")
-    doc = write_fixture(tmp_path, "doc", "# Spec: Merged offers\n\n## Executive Summary\n\nOne offer.")
+    doc = write_fixture(tmp_path, "doc", "# Spec: Merged offers\n\nProd check after deploy: no\n\n## Executive Summary\n\nOne offer.")
     result = run_checker(doc, template)
 
     assert result.returncode == 0, result.stderr

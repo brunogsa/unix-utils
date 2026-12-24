@@ -32,6 +32,10 @@ Start each nonempty failure or corner case group with a list of the failures or 
 
 - Cover every item with at least one criterion or mark it `N/A - <reason>` on its own line.
 
+## Anchors in plans
+
+Place `<a id="utac-1"></a>` or `<a id="dtac-1"></a>` immediately before its criterion heading. Anchor tests and proofs at `user-tests-1` and `user-proofs-1` for UTACs or `tests-1` and `proofs-1` for DTACs.
+
 ## EARS titles
 
 Write one Easy Approach to Requirements Syntax (EARS) sentence per title. Include the outcome so readers can understand the scenario without expanding it.

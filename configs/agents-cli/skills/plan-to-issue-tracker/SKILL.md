@@ -9,7 +9,7 @@ Export one issue per PR in `plan_<slug>.md` using the user's organization. Never
 
 Make every tracker call through the [issue-tracker](../issue-tracker/SKILL.md) skill's operations, naming the tracker each time. Never call a tracker's tools directly, and never delegate to `core:to-issue` or `sdd:export-linear`.
 
-The issue-tracker skill defines the calls for each tracker. Both other skills replace the plan's task structure with their own longer issue bodies.
+Both other skills replace the plan's task structure.
 
 A container can be a Linear initiative or project, a Jira project or epic, or a GitHub repo or Projects v2 project.
 
@@ -51,15 +51,13 @@ If the user declines, make no tracker calls during the run.
 
 ### 2. Read the plan and count its PRs
 
-Pass the public plan copy to [read-plan-tasks](../read-plan-tasks/SKILL.md) for the PR breakdown.
+Run [read-plan-tasks](../read-plan-tasks/SKILL.md) validation and read the PR breakdown from the public copy. Stop on errors before any tracker write.
 
-Use the returned task IDs and branches to select the corresponding plan text and its `**Issue**:` fields, or legacy `**Linear**:` fields until 2027-03-19.
+For a `Milestone:` plan, check `Entry requirements` against its local index. Hold export if either is missing or an outside dependency lacks a verified outcome or verified blocking issue. Keep the index local.
 
-If the parser reports an error, stop before writing anything to the tracker.
+Use returned IDs, including gaps, to find the matching PRs, tasks and `**Issue**:` fields inside collapsed entries. Accept legacy `**Linear**:` fields until 2027-03-19.
 
 If the PR Breakdown lists zero PRs, report zero tracker writes and stop. Never invent a catch-all issue.
-
-A catch-all issue would break the one-to-one mapping between issues and PRs.
 
 ### 3. Read the live taxonomy
 
@@ -83,13 +81,7 @@ Apply this step only when the tracker's live labels include the `Application` an
 
 Jira and GitHub have no label groups. Leave the PR unlabeled there and report why.
 
-Choose exactly one value per issue for each single-select group.
-
-- `Application`.
-
-- `Issue Type`.
-
-Derive each value from the PR's tasks.
+Derive one value per group from the PR's tasks.
 
 Never set `Issue Origin`. Acme's plugins and skills manage that field.
 
@@ -105,17 +97,15 @@ Set a milestone only for feature PRs on trackers that support milestones. Leave 
 
 - Never ask about a PR if its labels are clear.
 
-Each group accepts one value. Other PRs can proceed while the user resolves an ambiguous label.
-
 ### 5. Write one issue per PR
 
 #### Match each issue before writing
 
 Translate titles into PT-BR before lookup. Use the same title for creation. Check each PR in this order.
 
-- **The PR has an `**Issue**:` field, or a legacy `**Linear**:` field until 2027-03-19.** Read that issue by the URL and treat it as the match. Never create a second one.
+- **Recorded URL.** Read the linked issue. Never create a second one.
 
-- **The field is absent.** Search by title within the chosen container, through issue-tracker's List or search issues, before creating anything.
+- **Absent or empty field.** Search by title within the chosen container before creating anything.
 
 - **The search finds one issue.** Treat it as the match and write its URL into the field.
 
@@ -163,7 +153,7 @@ Use the following rules for each clarify issue.
 
 Set the container, the team where the tracker has teams, the labels from step 4, and the milestone where the PR is a feature.
 
-Use the PR title from the plan. Copy the full plan entry for each task listed under `**Tasks**:`, preserving its structure. Never substitute Acme's suggested body.
+Use the PR title. Copy each task linked under `**Tasks**:` from the public plan, preserving its structure. For taskless forced refactors, use `Deliverable`. Replace local anchors with readable labels. Never substitute Acme's suggested body.
 
 Keep the decision log, dependency graph and appendix out of the issue body.
 
@@ -171,7 +161,7 @@ Write every issue in PT-BR. For a plan entry in another language, finalize the t
 
 Preserve tags, identifiers and task structure.
 
-After creating each issue, write its URL in backticks in the PR's `**Issue**:` field in the plan.
+Write each URL in backticks in its entry's `**Issue**:` field. Insert missing fields inside the closed body.
 
 If the entry still uses `**Linear**:`, rename it to `**Issue**:` in the same write.
 
@@ -183,17 +173,11 @@ Leave `Issues:` untouched if the run writes no issues.
 
 #### Dependencies and decisions
 
-Once all issues exist, use issue-tracker's Link blocked-by to copy each PR's `Depends on` relations to its issue. Add links only to issues you may update.
+Once all issues exist, use Link blocked-by on issues you may update. Link each PR to its parents in `Dependencies` (legacy `Depends on`) and any outstanding external blockers.
 
-For each PR issue you may update, check every task's `**Depends on**:` field. If it lists a clarify task, mark the PR issue as blocked by that clarify issue too.
-
-Wait until all issues exist before adding links. Each link needs both the blocked issue and the issue blocking it.
+Check task links in PR and task dependencies. Link each blocking clarify issue. Keep other gate tasks in the issue text without creating extra issues.
 
 Verify each relation with issue-tracker's Read blocked-by.
-
-Use the validate operation of [read-plan-tasks](../read-plan-tasks/SKILL.md) before export. A successful check confirms that the dependencies between PRs match the dependencies between their tasks.
-
-Trackers do not say whether they detect circular dependencies or limit the length of dependency chains. Local validation catches cycles and inconsistent dependencies before export.
 
 Once the issues exist, skip those you returned to the user unchanged. For each PR issue you may update, post the PR's decisions in one issue-tracker Comment.
 

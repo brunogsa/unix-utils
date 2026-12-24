@@ -30,7 +30,7 @@ Choose how to sync the stack once, immediately after resolving the labels.
 
 Check the graph first, then the extension. Both must support `native`.
 
-- Choose `merge` if any PR lists two or more parents in `Depends on:`. Native stacks require a linear chain and cannot represent a diamond.
+- Choose `merge` if any PR lists two or more parent PRs under `Dependencies` (legacy `Depends on`). Native stacks require a linear chain.
 - For a linear chain, choose `native` if `gh stack --help` exits 0, confirming the `gh-stack` extension is installed. Otherwise choose `merge`.
 
 **This decision uses the dependencies between PRs.** §1.2's gates in [`stacked-by-task.md`](stacked-by-task.md) separately check the dependencies between tasks within each PR.
@@ -54,15 +54,17 @@ The pair distinguishes PRs of the same plan within a run and across worktrees.
 
 Create every file upfront in SKILL.md §2.3. If PR-2 halts, PR-3's file still shows every task as `pending`, recording that work never started.
 
-## Branch creation (only when a checkout is needed)
+## Branch selection
 
-`need-git-checkout.py` (SKILL.md §3.1) reads only the plan. It checks this PR's `Depends on:` and whether any PR has a `Branch:` field from an earlier batch's push.
+Run [§3.1's task check](../SKILL.md#31-check-out-this-units-branch---once-here-by-the-orchestrator) even for roots and resumes. Only a new branch with parents needs the Git base check.
+
+`need-git-checkout.py` (SKILL.md §3.1) checks parent PRs and any `Branch:` recorded by an earlier batch.
 
 On `no`, commit on the current branch, `<feat_branch>`. Defer writing `Branch:` until "Branch recording" below.
 
 A later PR then branches as `<feat_branch>-pr<N>`, never `<feat_branch>/pr<N>`, which git refuses while `<feat_branch>` exists.
 
-On `yes`, follow [`pr-branch-creation.md`](pr-branch-creation.md) to resolve and create the branch. Skip that file on `no`.
+On `yes`, follow [`pr-branch-creation.md`](pr-branch-creation.md) to create or resume the branch. Skip that file on `no`.
 
 ## Branch recording (the plan's `Branch:` clause)
 

@@ -50,9 +50,7 @@ For a [local interview record](~/unix-utils/configs/agents-cli/formats/document-
    When editing the Glossary, use the plan format to keep it understandable for a reader without project context.
 
 3. To close a question, resolve its `**QUESTION:**` entry with the supplied answer. Set Open Questions to `None` once all entries are closed.
-4. Add every new task under the appendix's `## Task Breakdown`. Link implementation tasks from their PR with `[Task N]` and its definition.
-
-   List Gates under `**Gates**:` and Clarify tasks only in the dependencies of affected tasks.
+4. Add new tasks under the appendix's `## Task Breakdown`. Use the [plan format](~/unix-utils/configs/agents-cli/formats/plan/FORMAT.md) for linked tasks and PR dependencies.
 
 5. For new or revised criteria, preserve the plan template's DTAC-n format. Check the grammar in `~/unix-utils/configs/agents-cli/scripts/plan_tasks/criterion_grammar.py`. Keep AS-IS within 256 words.
 

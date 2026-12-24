@@ -80,6 +80,111 @@ DANGLING_PRS = """\
 """
 
 
+LINKED_TASKS = """\
+## Task Breakdown
+
+### 8. Read the export
+
+<details>
+<summary>Details</summary>
+
+**Dependencies**:
+
+- none
+
+</details>
+
+### 11. [Gate] Verify the snapshot
+
+<details>
+<summary>Details</summary>
+
+**Dependencies**:
+
+- [Task 8. Read the export](#task-8)
+
+</details>
+
+### 15. Write 2 reports
+
+<details>
+<summary>Details</summary>
+
+**Dependencies**:
+
+- [Task 8. Read the export](#task-8)
+
+- [Task 11. Verify the snapshot](#task-11)
+
+**Verification**:
+
+- [Task 15. Write 2 reports](#task-15)
+
+</details>
+
+### 16. Publish
+
+<details>
+<summary>Details</summary>
+
+**Dependencies**:
+
+- [Task 15. Write 2 reports](#task-15)
+
+</details>
+"""
+
+LINKED_PRS = """\
+## PR Breakdown
+
+### PR-4. Export
+
+<details>
+<summary>Details</summary>
+
+**Tasks**:
+
+- [Task 8. Read the export](#task-8)
+
+**Dependencies**:
+
+- none
+
+**Branch**: `export`
+
+</details>
+
+### PR-9. Publish
+
+<details>
+<summary>Details</summary>
+
+**Deliverable**:
+
+Report on PR-2. Depends on: legacy fields.
+
+**Tasks**:
+
+- [Task 15. Write 2 reports](#task-15)
+- [Task 16. Publish](#task-16)
+
+**Dependencies**:
+
+- [PR-4. Export](#pr-4)
+- [Task 11. Verify the snapshot](#task-11)
+
+**Tests**:
+
+- [PR-8. Compare](#tests-8)
+
+**Branch**:
+
+`publish`
+
+</details>
+"""
+
+
 @pytest.fixture
 def dispatcher_environment(tmp_path, child_process_env):
     home = tmp_path / "home"
@@ -284,6 +389,57 @@ def test_should_validate_the_task_graph_then_the_pr_graph_then_their_projection(
         "OK: 1 PR label(s)",
         "OK: 2 task(s) across 1 PR(s)",
     ]
+
+
+def test_linked_tasks_preserve_dependency_order_and_gate_tasks(tmp_path, run_dispatcher):
+    plan = write_plan(tmp_path, LINKED_TASKS, LINKED_PRS)
+    result = run_dispatcher("task-dependencies", str(plan))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [
+        "Task 8\t", "Task 11\tTask 8", "Task 15\tTask 8,Task 11", "Task 16\tTask 15",
+    ]
+
+
+def test_linked_prs_read_only_shipped_tasks_and_pr_dependencies(tmp_path, run_dispatcher):
+    plan = write_plan(tmp_path, LINKED_TASKS, LINKED_PRS)
+    result = run_dispatcher("pr-breakdown", str(plan))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["PR-4\t8\t\texport", "PR-9\t15, 16\tPR-4\tpublish"]
+    assert run_dispatcher("pr-tasks", str(plan), "PR-9").stdout == "15, 16\n"
+
+
+def test_linked_prs_preserve_the_projection_across_sparse_numbers(tmp_path, run_dispatcher):
+    plan = write_plan(tmp_path, LINKED_TASKS, LINKED_PRS)
+    result = run_dispatcher("validate", str(plan))
+    assert result.returncode == 0, result.stderr
+    assert "4 task(s) across 2 PR(s)" in result.stdout
+
+
+def test_linked_prs_need_the_pr_dependency_even_if_the_gate_remains(tmp_path, run_dispatcher):
+    prs = LINKED_PRS.replace("- [PR-4. Export](#pr-4)", "")
+    result = run_dispatcher("validate", str(write_plan(tmp_path, LINKED_TASKS, prs)))
+    assert result.returncode == 1
+    assert "Task 15 in PR-9 depends on Task 8" in result.stderr
+
+
+@pytest.mark.parametrize("label", ["Task 8. Read the export", "PR-4. Export"])
+def test_mismatched_dependency_targets_never_dispatch(tmp_path, run_dispatcher, label):
+    plan = write_plan(tmp_path, LINKED_TASKS, LINKED_PRS)
+    source = plan.read_text()
+    anchor = "task-8" if label.startswith("Task") else "pr-4"
+    plan.write_text(source.replace(f"[{label}](#{anchor})", f"[{label}](#pr-7)"))
+    result = run_dispatcher("validate", str(plan))
+    assert result.returncode == 1
+    assert "link" in result.stderr
+
+
+@pytest.mark.parametrize("command", [("pr-breakdown",), ("pr-tasks", "PR-9")])
+def test_bad_pr_links_are_distinct_from_an_absent_pr(tmp_path, run_dispatcher, command):
+    prs = LINKED_PRS.replace("(#pr-4)", "(#pr-7)")
+    plan = write_plan(tmp_path, LINKED_TASKS, prs)
+    result = run_dispatcher(command[0], str(plan), *command[1:])
+    assert result.returncode == 2
+    assert "link target" in result.stderr
 
 
 def test_should_stop_validating_at_a_task_graph_cycle_before_reading_the_pr_graph(tmp_path, dispatch_in_process):

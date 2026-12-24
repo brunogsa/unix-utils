@@ -44,11 +44,11 @@ PLAN_TASKS_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"
 CRITERIA_SECTION = "Testable Acceptance Criteria"
 CRITERIA_HEADING = re.compile(rf"^## {CRITERIA_SECTION}[ \t]*$")
 TASKS_HEADING = re.compile(r"^## Task Breakdown[ \t]*$")
-PR_COVERS_LINE = re.compile(r"^\*\*Covers\*\*:(.*)$")
+PR_COVERS_LINE = re.compile(r"^\*\*(?:Covers|Acceptance criteria)\*\*:(.*)$")
 PR_TESTS_LINE = re.compile(r"^\*\*Tests\*\*:(.*)$")
+PR_PROOFS_LINE = re.compile(r"^\*\*Proofs\*\*:(.*)$")
 TASK_TAG = re.compile(r"T\d+")
 GATE_TASK_TAG = re.compile(r"^### \d+\.\s*\[Gate\]")
-TASK_LINK = re.compile(r"\[Task (\d+)\]")
 REVIEW_CHECK_TAG = re.compile(r"\((T\d+)\)")
 
 # A load failure exits 2, the same as any other diagnostic here.
@@ -151,21 +151,56 @@ def read_tag_lines(rows, entries):
     return tag_lines
 
 
-def read_pr_field_lines(rows, *, field_line, token_pattern):
-    """{PR label: (line number, tokens)} for each PR entry's
-    field line, with the tokens `token_pattern` finds on it. An
-    entry with no such line maps to its heading line and no
-    tokens."""
+def read_pr_field_lines(rows, *, field_line, token_pattern=None):
     coverage = {}
     label = None
+    reading_links = False
     for number, text, heading in rows:
         if heading:
             label = heading
             coverage[label] = (number, set())
+        if heading or text.startswith(("**", "</details>")):
+            reading_links = False
         field = field_line.match(text)
         if label and field:
-            coverage[label] = (number, set(token_pattern.findall(field.group(1))))
+            tokens = set(token_pattern.findall(field.group(1))) if token_pattern else set()
+            coverage[label] = (number, tokens)
+            reading_links = not field.group(1).strip()
+        elif reading_links:
+            link = DESIGN_TESTS["PLAN_SECTION"]["linked_bullet"](text)
+            if link:
+                coverage[label][1].add(link[1])
     return coverage
+
+
+def test_target(criterion):
+    prefix, number = criterion.split("-")
+    return f"#user-tests-{number}" if prefix == "UTAC" else f"#tests-{number}"
+
+
+def linked_test_tags(targets, *, tasks, task_coverage):
+    tags = set()
+    valid = set()
+    for task in tasks:
+        criteria = {test_target(ac) for ac in task_coverage.get(task, set())}
+        task_link = f"#task-{task}"
+        valid.add(task_link)
+        valid.update(criteria)
+        if task in task_coverage and (task_link in targets or criteria <= targets):
+            tags.add(f"T{task}")
+    return tags, targets - valid
+
+
+def find_split_mismatches(pr, *, source, fields):
+    if not source or not source.tasks or pr.label not in source.deps.split(","):
+        return [f"{pr.label} must be a dependency of its originating feature {pr.split_from}"]
+    problems = []
+    for name, by_label in fields.items():
+        line, links = by_label[pr.label]
+        expected = by_label[source.label][1]
+        if not links or links != expected or not all(link.startswith("#") for link in links):
+            problems.append(f"line {line}: {pr.label} **{name}** must match links in {source.label}")
+    return problems
 
 
 def find_pr_list_mismatches(plan, *, task_coverage, tag_lines):
@@ -189,13 +224,28 @@ def find_pr_list_mismatches(plan, *, task_coverage, tag_lines):
         utf8_rows, field_line=PR_COVERS_LINE, token_pattern=criterion_grammar.CRITERION_ID
     )
     tests_by_label = read_pr_field_lines(utf8_rows, field_line=PR_TESTS_LINE, token_pattern=TASK_TAG)
+    fields = {
+        "Acceptance criteria": covers_by_label,
+        "Tests": tests_by_label,
+        "Proofs": read_pr_field_lines(utf8_rows, field_line=PR_PROOFS_LINE),
+    }
+    by_label = {entry.label: entry for entry in breakdown.entries}
     mismatches = []
+    listed_tags = set()
     for pr in breakdown.entries:
-        tasks = [int(number) for number in TASK_LINK.findall(pr.tasks)]
-        mismatches += find_covers_mismatches(pr.label, tasks, covers_by_label, task_coverage)
-        mismatches += find_tests_mismatches(pr.label, tasks, tests_by_label, task_coverage)
+        if pr.split_from:
+            mismatches += find_split_mismatches(pr, source=by_label.get(pr.split_from), fields=fields)
+            continue
+        tasks = [int(number) for number in pr_criteria.TASK_NUMBER.findall(pr.tasks)]
+        mismatches += find_covers_mismatches(pr.label, tasks, covers_by_label[pr.label], task_coverage)
+        line, tags = tests_by_label[pr.label]
+        if any(tag.startswith("#") for tag in tags):
+            tags, invalid = linked_test_tags(tags, tasks=tasks, task_coverage=task_coverage)
+            for target in sorted(invalid):
+                mismatches.append(f"line {line}: {pr.label} **Tests** has unrelated link {target}")
+        listed_tags.update(tags)
+        mismatches += find_tests_mismatches(pr.label, tasks, (line, tags), task_coverage)
 
-    listed_tags = set().union(*(tags for _, tags in tests_by_label.values()))
     for task in sorted(task_coverage):
         if f"T{task}" not in listed_tags:
             mismatches.append(
@@ -204,10 +254,15 @@ def find_pr_list_mismatches(plan, *, task_coverage, tag_lines):
     return mismatches, len(breakdown.entries)
 
 
-def find_covers_mismatches(label, tasks, covers_by_label, task_coverage):
-    """The mismatch of one PR's `**Covers**:` list, if any."""
+def find_covers_mismatches(label, tasks, coverage, task_coverage):
     expected = set().union(*(task_coverage.get(task, set()) for task in tasks))
-    line, listed = covers_by_label[label]
+    line, listed = coverage
+    linked = any(target.startswith("#") for target in listed)
+    if linked:
+        for target in sorted(listed):
+            if not criterion_grammar.CRITERION_ID.fullmatch(target[1:].upper()):
+                return [f"line {line}: {label} **Acceptance criteria** has invalid link {target}"]
+        listed = {target[1:].upper() for target in listed}
     extra = pr_criteria.sorted_criteria(listed - expected)
     missing = pr_criteria.sorted_criteria(expected - listed)
     parts = []
@@ -215,14 +270,15 @@ def find_covers_mismatches(label, tasks, covers_by_label, task_coverage):
         parts.append(f"lists {', '.join(extra)} that its tasks' tests do not cover")
     if missing:
         parts.append(f"omits {', '.join(missing)} that they cover")
-    return [f"line {line}: {label} **Covers** {'; '.join(parts)}"] if parts else []
+    field = "Acceptance criteria" if linked else "Covers"
+    return [f"line {line}: {label} **{field}** {'; '.join(parts)}"] if parts else []
 
 
-def find_tests_mismatches(label, tasks, tests_by_label, task_coverage):
+def find_tests_mismatches(label, tasks, tests, task_coverage):
     """The mismatch of one PR's `**Tests**:` line, if any: it
     must equal the tags of its listed tasks that have tests."""
     expected = {f"T{task}" for task in tasks if task in task_coverage}
-    line, listed = tests_by_label[label]
+    line, listed = tests
     extra = sorted(listed - expected, key=lambda tag: int(tag[1:]))
     missing = sorted(expected - listed, key=lambda tag: int(tag[1:]))
     parts = []

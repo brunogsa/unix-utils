@@ -8,7 +8,7 @@ Use the template's `### N.` heading for each task under the appendix's Task Brea
 
 Use these fields to explain what to verify and where to start.
 
-- **Testable Acceptance criteria** states what "done" looks like for this task. **Verification** names the command or test that proves it works.
+- **Testable Acceptance criteria** states what "done" looks like for this task. **Verification** lists the checks and expected outcomes in bullets, with optional sub-bullets.
 
 - **Files (logical order)** lists files in reading order. Keep this list accurate even if the task may touch other files.
 

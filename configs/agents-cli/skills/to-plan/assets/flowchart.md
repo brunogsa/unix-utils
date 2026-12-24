@@ -108,7 +108,9 @@ flowchart TD
   n11["11. Step 5 · Read self-review rules and the review-loop rules"]:::state
   n11 --> n12["12. Use check-spec-and-plan to validate the plan and optional spec"]:::hook
   n12 --> n13{"13. What failed?"}
-  n13 -->|"Document defect, including excess length"| n13c{"13c. Two gate-fix calls already made?"}
+  n13 -->|"Ordinary document defect"| n13c{"13c. Two gate-fix calls already made?"}
+  n13 -->|"Page, section or criterion cap"| n13e["13e. Split by milestone before ordinary repairs and keep originals locally"]:::state
+  n13e --> n13f["13f. Check each pair and obtain separate fresh spec and plan reviews"]:::gate
   n13c -->|"No"| n13a["13a. Fix every miss in one plan-editor call (agent-pinned · foreground · serial)"]:::dispatch
   n13a --> n12
   n13c -->|"Yes"| n13d(["13d. Report the remaining misses to the user and stop"])
@@ -185,7 +187,9 @@ def to_plan():
         # 10a · Step 4 · Give recommended answers first, up to four per call.
         # Recommend a Clarify task and interim premise for outside answers.
         answers = ask_in_batches(questions, max_per_call=4)
-        # 10b · One editor call carries the answers and the first gate misses.
+        if misses.misses_limit_or_cap:
+            return split_and_review_pairs(plan, spec, answers)
+        # 10b · One editor call carries the answers and ordinary gate misses.
         # Put decisions in the plan and keep only questions the user defers.
         apply_in_one_plan_editor_call(plan, answers, misses)
         gate_fix_calls = 1
@@ -221,6 +225,8 @@ def check_gates(document, gate_fix_calls):
         match classify_diagnostics(result):
             case 0:
                 return
+            case 1 if result.misses_limit_or_cap:
+                stop_current_review_and_split_pairs(document)  # 13e and 13f
             case 1 if gate_fix_calls >= 2:                # 13c ·
                 return report_remaining_misses_and_stop(result)  # 13d ·
             case 1:

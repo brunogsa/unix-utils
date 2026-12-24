@@ -1,5 +1,7 @@
 # Spec: Widget export
 
+Prod check after deploy: no
+
 ## Executive Summary
 
 Operators need a way to save a widget batch for offline use. The export streams CSV for batches of up to 10,000 rows in under 30 seconds.

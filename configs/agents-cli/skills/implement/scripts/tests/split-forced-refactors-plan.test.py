@@ -64,6 +64,122 @@ def split_plan(tmp_path_factory, run_split, build_feature_repo):
     return split
 
 
+LINKED_PLAN = """## PR Breakdown
+
+<a id="pr-2"></a>
+### PR-2. Handle requests
+
+<details>
+<summary>Request handling</summary>
+
+**Deliverable**:
+
+Validate input.
+
+**Tasks**:
+
+- [Task 6. Handle requests](#task-6)
+
+**Dependencies**:
+
+- [PR-8. Prepare input](#pr-8)
+- [Task 5. Verify access](#task-5)
+
+**Acceptance criteria**:
+
+- [DTAC-4: The API shall validate inputs](#dtac-4)
+
+**Tests**:
+
+- [Invalid inputs](#tests-4)
+
+**Proofs**:
+
+- [Route checks](#proofs-4)
+
+**Launch strategy**:
+
+Enable for one user.
+
+**Rollback**:
+
+Restore the setting.
+
+**Branch**: `feature/pr-3-metrics-gate`
+
+</details>
+
+<a id="pr-8"></a>
+### PR-8. Prepare input
+
+<details>
+<summary>Prepare</summary>
+
+**Tasks**:
+
+- [Task 1. Parse](#task-1)
+
+**Dependencies**:
+
+- none
+
+</details>
+
+## Open Questions
+
+None.
+"""
+
+
+def test_should_retain_gate_and_parent_links_and_reuse_verification_for_forced_split(split_plan):
+    plan, report = split_plan(LINKED_PLAN)
+    text = plan.read_text()
+    feature = get_pr_entry(text, "PR-2")
+    refactor = get_pr_entry(text, "PR-9")
+    assert report["pr_entry"] == "PR-9"
+    assert '<a id="pr-9"></a>\n\n### PR-9.' in text
+    assert "(#pr-9)" in feature
+    assert f"**Branch**: `{FEATURE_BRANCH}b`" in feature
+    assert f"**Branch**: `{FEATURE_BRANCH}a`" in refactor
+    assert "**Tasks**:\n\n- none" in refactor
+    for link in ("#task-5", "#pr-8", "#tests-4", "#proofs-4", "#dtac-4"):
+        assert link in feature and link in refactor
+    assert text.count("<details>") == text.count("</details>") == 3
+    assert run_plan_checker("validate-prs", plan).returncode == 0
+
+
+def test_should_not_allocate_a_local_pr_number_in_a_milestone(capsys):
+    with pytest.raises(SystemExit) as failure:
+        split_forced_refactors.get_plan_with_refactor_entry(
+            "Milestone: M03\n" + LINKED_PLAN, "PR-2", split_forced_refactors.SplitBranches("a", "b")
+        )
+    assert failure.value.code == 2
+    assert "milestone index" in capsys.readouterr().err
+
+
+def test_should_split_a_single_pr_with_a_multiline_branch():
+    root = LINKED_PLAN.split('<a id="pr-8"></a>')[0].replace(
+        "- [PR-8. Prepare input](#pr-8)\n- [Task 5. Verify access](#task-5)", "- none"
+    ).replace("**Branch**: ", "**Branch**:\n\n")
+    updated, label = split_forced_refactors.get_plan_with_refactor_entry(
+        root, "PR-2", split_forced_refactors.SplitBranches("a", "b")
+    )
+    assert label == "PR-3"
+    assert "**Dependencies**:\n\n- [PR-3. Forced refactors split out of PR-2](#pr-3)" in updated
+    assert "**Dependencies**:\n\n- none" in get_pr_entry(updated, "PR-3")
+    assert "**Branch**: `b`" in get_pr_entry(updated, "PR-2")
+    assert FEATURE_BRANCH not in updated
+
+
+def test_should_refuse_to_copy_broken_verification_links():
+    with pytest.raises(SystemExit) as failure:
+        split_forced_refactors.get_plan_with_refactor_entry(
+            LINKED_PLAN.replace("- [Route checks](#proofs-4)", "- missing"),
+            "PR-2", split_forced_refactors.SplitBranches("a", "b"),
+        )
+    assert failure.value.code == 2
+
+
 def test_should_append_the_refactor_prs_entry_and_make_the_feature_pr_depend_on_it(
     split_plan,
 ):

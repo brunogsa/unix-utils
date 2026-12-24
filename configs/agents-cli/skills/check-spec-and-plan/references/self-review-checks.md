@@ -105,7 +105,7 @@ Extra sections and `N/A - <reason>` pass.
 
 For plans, `## AS-IS`, `### Architecture` and `### General Flow` must open with a visible Mermaid diagram or contain only `N/A - <reason>`.
 
-Diagrams are optional for `### Interfaces & Boundaries`. Follow the [plan format](../../../formats/plan/FORMAT.md) for limits and Technical Decisions.
+Start applicable `### Interfaces & Boundaries` sections with Mermaid. Follow the [plan format](../../../formats/plan/FORMAT.md) for limits and Technical Decisions.
 
 For specs, `## Context Diagram` must open with a visible Mermaid diagram or contain only `N/A - <reason>`.
 
@@ -139,4 +139,4 @@ Without a spec, skip that script. Check the plan's DTACs.
 
 Run `/read-plan-tasks validate-prs <plan>` and `/read-plan-tasks validate-tasks <plan>`. Exit 1 blocks approval.
 
-The fresh reviewer blocks mismatches between `Depends on` and [PR diagram](../../../formats/plan/FORMAT.md#pr-dependency-diagram) nodes, arrows, rounds or counts.
+The fresh reviewer blocks mismatches between `Dependencies` and [PR diagram](../../../formats/plan/FORMAT.md#pr-dependency-diagram) nodes, arrows, rounds or counts.
