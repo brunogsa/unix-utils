@@ -1,36 +1,4 @@
 #!/usr/bin/env python3
-"""check-ac-references.py - flag every line of a spec or plan
-that cites a user or delivery criterion by its `UTAC-<n>` or
-`DTAC-<n>` ID instead of spelling out the behavior. Lines at or
-below the plan's `# Appendix` line are not scanned for those
-IDs. A legacy acceptance-criterion ID fails anywhere, naming
-the rename-criterion-ids.py command that fixes the file.
-
-Anchors - the places another gate joins on the ID - are exempt:
-  - the authored `#### UTAC-<n>:`, `#### DTAC-<n>:` and
-    `### Retired: UTAC-<n>` headings
-  - the plan's `- **UTAC-<n>**` coverage-list headers
-  - inside a fence, a trailing
-    `// UTAC-<n>... T<n>... [on-demand]` annotation, or the
-    exact line
-    `// UTAC-<n> - prose, verified by direct-coder diff review,
-    no test`
-  - the bullet lines of a `## Task Breakdown` entry's
-    `**Testable Acceptance criteria**` field, which
-    plan_criteria.py joins on
-
-Only the anchor itself is exempt: an ID elsewhere on the same
-line, such as one inside an it() title before its annotation,
-still counts.
-
-Usage:
-  check-ac-references.py <doc> [<doc>...]
-
-stdout: one `<file>:<line>: <text>` per line citing an ID
-stderr: a diagnostic on a usage error or an unreadable file
-exit: 0 no citation; 1 at least one citation; 2 usage error, or
-      a file missing, unreadable or not valid UTF-8
-"""
 
 import importlib.util
 import re
@@ -58,7 +26,6 @@ FIELD_MARKER = re.compile(r"^\*\*[^*]+\*\*:")
 # Each pattern matches only the anchor, so the rest of the line
 # is still scanned.
 LINE_ANCHORS = (
-    re.compile(r"^#{3,4} (?:UTAC|DTAC)-\d+:"),
     re.compile(r"^### Retired: (?:UTAC|DTAC)-\d+"),
     re.compile(r"^[ \t]*- \*\*(?:UTAC|DTAC)-\d+\*\*"),
 )
@@ -107,6 +74,9 @@ def strip_anchors(text, is_fenced):
         return TRAILING_ANNOTATION.sub("", text)
     if PR_COVERAGE_LIST.match(text):
         return ""
+    heading = criterion_grammar.CRITERION_HEADING.match(text)
+    if heading:
+        return heading.group("title")
     for anchor in LINE_ANCHORS:
         text = anchor.sub("", text, count=1)
     return text
@@ -186,10 +156,19 @@ def read_lines(path):
     sys.exit(2)
 
 
+def print_help():
+    print(USAGE)
+    print("""Flag UTAC and DTAC references in prose before the appendix.
+Criterion headings, coverage lists, test annotations and task criteria
+may use IDs. The rest of each criterion title is still checked.
+Legacy criterion IDs fail anywhere in the document.
+Exit 0 for no citations, 1 for findings and 2 for usage or read errors.""")
+
+
 def main():
     args = sys.argv[1:]
     if args and args[0] in ("-h", "--help"):
-        print(USAGE)
+        print_help()
         return 0
     if not args:
         print(USAGE, file=sys.stderr)

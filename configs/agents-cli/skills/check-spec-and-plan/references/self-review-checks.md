@@ -1,32 +1,33 @@
 # Self-review checks
 
-Read before human review. A spec is optional.
-
 ## Who checks what
 
-Run [the offline link check](../scripts/check-document-links.py) on each document through the gate runner. It checks destination syntax only.
+The [offline link check](../scripts/check-document-links.py) checks destination syntax only.
 
 Before comparing documents, have the fresh reviewer read each in isolation and apply [the source rules](../../../formats/document-sources.md). Verify internal anchors, published lines and public URLs. Reject dependencies on a checkout, scratchpad or companion file even in plain prose.
 
 **Deterministic checks** run in scripts or renderers.
 
-- These include `scripts/check-mermaid-renders.py`, the density checks, `check-hard-wrap.py`, `scripts/check-sections.py`, `scripts/check-test-distribution.py`.
-  - `scripts/check-ac-item-coverage.py` checks criterion groups and inventory coverage in each document. Invalid groups or coverage references block approval.
+- Checks include `scripts/check-mermaid-renders.py`, density, `check-hard-wrap.py`, `scripts/check-sections.py`, `scripts/check-test-distribution.py`.
+  - [`count-doc-length.py`](../../../scripts/count-doc-length.py) enforces core and total page limits.
+  - `scripts/check-ac-item-coverage.py` blocks invalid criterion groups or inventory coverage references.
   - `/read-plan-tasks validate-prs`, `/read-plan-tasks validate-tasks`, `/read-plan-tasks validate-projection`, `scripts/check-files-union.py`, `check-ac-task-consistency.py`, `check-ac-references.py`.
   - With a spec, include `check-ac-coverage.py`, `check-coverage-checklists.py` and `check-ac-references.py` on the spec.
 
 - Run `scripts/check-deterministic-gates.py <plan> [<spec>]` or `--spec-only <spec>`. Checks report `SKIP` when the document they need is absent.
 
-- Let the Mermaid fixer use its assigned model. `check-subagent-dispatch-policy.py` rejects overrides.
+- Use the Mermaid fixer's assigned model.
 
 Assign **judged checks** to `spec-reviewer` for specs or `plan-reviewer` for plans. Include test design, task breakdown and which criteria justify the work.
 
 - These include the qualitative review, whether tests prove their criteria, "proofs are readable and sufficient", "how would this break?" and both optional checks.
 
+- For plans, supply available interview brief paths alongside the public spec. Require independent [decision coverage](../../../formats/plan/references/plan-writing.md#testable-acceptance-criteria) before approval.
+
 - Read [the optional checks](self-review-toggle-checks.md) only for enabled checks.
 - Use `effort=high` for each reviewer. `xhigh` and `max` take longer without improving accuracy.
 
-Finish SKILL.md's automated checks and fixes before starting reviewers.
+Finish automated checks and fixes before review.
 
 ## Qualitative pass
 
@@ -53,7 +54,7 @@ Assign both documents to the reviewer (`title=Qualitative review of spec and pla
   - Verify this independently with grep.
   - Criteria and tests can miss code that still reads a deleted field.
 
-- **Human review.** Can a newcomer do the work using only the repository and the plan above `# Appendix`? Does that core fit the [page limits](../../doc-standards/SKILL.md)?
+- **Human review.** Can a newcomer execute the plan using the repository and the main text?
 
 ## Mechanical defects - one repaired, one reported
 
@@ -100,7 +101,7 @@ Return failed items to the editor and re-check them before approval.
 
 Use `scripts/check-sections.py <doc> <template>` to list missing `## ` headings. Exit 1 blocks approval.
 
-The runner calls `get-authoring-template.py` for each official template. Extra sections and `N/A - <reason>` bodies pass.
+Extra sections and `N/A - <reason>` pass.
 
 For plans, `## AS-IS`, `### Architecture` and `### General Flow` must open with a visible Mermaid diagram or contain only `N/A - <reason>`.
 
@@ -110,19 +111,19 @@ For specs, `## Context Diagram` must open with a visible Mermaid diagram or cont
 
 Check diagram content and exceptions in the [spec format](../../../formats/spec/FORMAT.md) or [plan format](../../../formats/plan/FORMAT.md).
 
-The editor fixes diagram placement and omissions. `check-mermaid-renders.py` verifies rendering. The Mermaid fixer repairs render failures.
+The editor fixes diagram placement and omissions. The Mermaid fixer repairs render failures.
 
 ## Every test has a task
 
 `scripts/check-test-distribution.py <plan>` checks that each test under Automated tests has a `// T<n>` tag that identifies a `### <n>.` task in the appendix's Task Breakdown.
 
-List tests without matching tasks. Any entry blocks approval.
+Unmatched tests block approval.
 
-Read test entries only through `/read-plan-tasks design-tests`.
+Read tests through `/read-plan-tasks design-tests` only.
 
 ## How would this break?
 
-Assign the documents to the reviewer (`title=Judge failure-mode coverage`). Never review them yourself. Authors can overlook unrealistic failure scenarios.
+Assign the documents to the reviewer (`title=Judge failure-mode coverage`).
 
 With a spec, `scripts/check-coverage-checklists.py <spec>` verifies the appendix's `## Coverage Checklists` are complete. Exit 1 blocks approval.
 
@@ -132,7 +133,7 @@ Check every omitted failure or corner case and every `None` group against the us
 
 Flag unsupported exclusions and gaps in the agreed inventory, including items marked `N/A` without a sound reason.
 
-Without a spec, skip that script. Check the plan's UTACs and DTACs.
+Without a spec, skip that script. Check the plan's DTACs.
 
 ## PR and Task dependency DAGs
 

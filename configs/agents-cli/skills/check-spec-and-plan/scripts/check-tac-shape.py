@@ -13,7 +13,6 @@ USAGE = "usage: check-tac-shape.py <doc>"
 FIRST_SCORE, LAST_SCORE = 1, 7
 AFTER_DEPLOY_SCORE = 7
 PROOF_CATALOG = Path(__file__).resolve().parents[2] / "proof-standards/SKILL.md"
-PLAN_ONLY_HEADER = re.compile(r"^Spec:[ \t]*N/A\b", re.MULTILINE)
 CRITERION_CAP = 64
 SCENARIO_WORDS = ("given", "when", "then")
 EARS_KEYWORD = re.compile(r"\bshall\b")
@@ -38,9 +37,9 @@ category score from the proof catalog. Review-only plans may explain N/A
 in Automated tests. An after-deploy leaf has planned score 7 and names
 who checks and when.
 A spec declares no DTAC, and no criterion number is declared twice.
-A document holds at most 64 criteria: a spec counts its UTACs, a plan
-whose Spec line reads N/A counts UTACs and DTACs together, and any other
-plan counts its DTACs only, since it copies its spec's UTACs.
+Specs allow up to 64 UTACs and plans allow up to 64 DTACs.
+Copied UTACs are exempt from the plan cap. In older plan-only documents,
+the cap counts both kinds of criteria.
 
 stdout: one `<doc>:<line>: <criterion id>: <problem>` per problem
 stderr: a diagnostic on a usage error or an unreadable document
@@ -56,7 +55,10 @@ def check_document_criteria(path, text, kind):
 
 
 def list_problems(path, text, doc_kind):
-    lines = list(criterion_grammar._unfenced_lines(text, None))
+    lines = list(criterion_grammar.unfenced_lines(text))
+    if doc_kind == "plan":
+        outer_close = criterion_grammar.user_section_close(lines)
+        lines = [row for row in lines if row[0] != outer_close]
     entries = [entry for entry in criterion_grammar.read_entries(text) if entry.kind != "legacy"]
     problems = []
     declared_ids = set()
@@ -67,7 +69,7 @@ def list_problems(path, text, doc_kind):
             found.append("declared twice")
         declared_ids.add(entry.id)
         problems += [f"{path}:{entry.line}: {entry.id}: {problem}" for problem in found]
-    counted = count_toward_cap(entries, doc_kind, is_plan_only=bool(PLAN_ONLY_HEADER.search(text)))
+    counted = count_toward_cap(entries, doc_kind, is_plan_only=criterion_grammar.is_plan_only(lines))
     if counted > CRITERION_CAP:
         problems.append(f"{path}: {counted} criteria, cap is {CRITERION_CAP}")
     return problems
@@ -125,7 +127,8 @@ def list_section_problems(block, doc_kind):
         section = DETAILS_SECTION.match(remaining)
         if not section or section.group("summary") != marker:
             return [section_order_problem(marker, section)]
-        if SECTION_TAG.search(section.group("body")):
+        body_lines = section.group("body").splitlines()
+        if any(SECTION_TAG.search(criterion_grammar.mask_inline_code(line)) for line in body_lines):
             return [f"nested or malformed details block under {marker}"]
         remaining = remaining[section.end():]
     if remaining:

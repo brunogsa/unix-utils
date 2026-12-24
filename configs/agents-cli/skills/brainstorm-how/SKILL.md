@@ -74,7 +74,7 @@ Record risks, IDs and covered outcomes in the brief using the criterion groups i
 
 Reuse the spec's IDs and coverage. Ask only about unresolved decisions that affect the design.
 
-Ask what the system must do to show that the chosen approach works. Write each delivery criterion as a plan DTAC (`#### DTAC-n`).
+Ask what the system must do to show that the chosen approach works. Use the [plan DTAC format](../../formats/tac.md) for each delivery criterion.
 
 Without a spec, use the same checklist and walk through the user’s workflow. List observable failures and corner cases before drafting testable acceptance criteria for users (UTACs).
 

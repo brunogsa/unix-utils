@@ -12,7 +12,14 @@ PLAN_TASKS_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"
 
 sys.path.insert(0, str(PLAN_TASKS_SCRIPTS))
 from plan_criteria import read_task_details
-from pr_criteria import CheckFailure, read_criterion_titles, read_stack, read_text, sorted_criteria
+from pr_criteria import (
+    CRITERION_HEADINGS_HELP,
+    CheckFailure,
+    read_criterion_titles,
+    read_stack,
+    read_text,
+    sorted_criteria,
+)
 
 # Loaded by path because the hyphenated name blocks an import.
 DESIGN_TESTS = runpy.run_path(str(PLAN_TASKS_SCRIPTS / "extract-design-tests.py"))
@@ -43,20 +50,17 @@ class TestTitle(TypedDict):
 
 
 def print_help():
-    print("""trace-tac.py - trace each Testable Acceptance Criterion to its PR, tasks and tests
+    print(f"""trace-tac.py - trace each Testable Acceptance Criterion to its PR, tasks and tests
 
-A user criterion is a spec `#### UTAC-<n>: <title>` heading; a delivery
-criterion is a plan `#### DTAC-<n>: <title>` heading. Leave the spec out
-for a plan-only plan: every criterion then comes from the plan. The plan
-maps a criterion to tasks through the `**Testable Acceptance criteria**`
-field of each task entry in the appendix `## Task Breakdown`, and to a PR
-through the `## PR Breakdown` (as check-pr-criteria.py reads them). A
-legacy acceptance-criterion heading fails, naming the rename command.
+{CRITERION_HEADINGS_HELP}
+
+The `**Testable Acceptance criteria**` field under `## Task Breakdown`
+links criteria to tasks. The `## PR Breakdown` section links tasks to PRs.
+For legacy criterion headings, the error includes the rename command.
 
 A test proves a criterion when a test file under --repo holds a test or
 describe title that cites the criterion id (`UTAC-3`, `utac_3`), quotes
-its title, or equals a test title in the criterion's own `**Automated
-tests**` tree in the plan.
+its title, or equals a title under Automated tests for that criterion in the plan.
 
 Usage:
   trace-tac.py [<spec>] <plan> [--repo DIR] [--tac <criterion id>]
@@ -66,9 +70,9 @@ Usage:
 
 stdout: a JSON list, uncovered criteria first, then user criteria before
         delivery criteria, each by number:
-        [{"ac": "UTAC-1", "title": "...", "pr": "PR-1", "tasks": [1],
-          "tests": [{"file": "...", "line": 2, "name": "..."}],
-          "status": "covered"}]
+        [{{"ac": "UTAC-1", "title": "...", "pr": "PR-1", "tasks": [1],
+          "tests": [{{"file": "...", "line": 2, "name": "..."}}],
+          "status": "covered"}}]
 stderr: the error, or the usage text on a usage error
 exit: 0 every traced criterion has a test; 1 one has none, or a missing
       spec, plan or criterion; 2 usage error""")

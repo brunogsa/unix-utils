@@ -22,7 +22,7 @@ Use the spec only as context for the plan. Only `spec-reviewer` reviews a spec o
 
 ## Inputs
 
-The caller supplies the plan path, the spec path if one exists, and a specific review question.
+The caller supplies the plan path, optional spec, interview sources and a review question. Read a supplied original plan only for its private interview record.
 
 The caller may request a fresh-eyes read, a criterion-to-test coverage check, a failure-mode review, a check that each mechanism traces to a criterion, or a review of scope and simplicity.
 
@@ -42,17 +42,7 @@ Use the Skill tool to load `code-standards` and `test-standards` once each. Chec
 
 Most plans change code and tests. Skip both skills for a plan limited to documentation or configuration.
 
-Earlier reviews missed wrapper helpers, vague verbs in names, silent degradation and unrestricted string types in plans.
-
-Batch all deterministic checks in one `Bash` call. Separate commands with `;` and label each with `echo`. Never issue one call per fact.
-
-A check is deterministic here if its answer does not depend on another check's output. Examples include `git log`, listing a test directory, searching for a convention and checking linter availability.
-
-Adding a tool result to context costs 12.5× as much as rereading it. Batching reduces the number of turns without reducing the checks.
-
-Issue independent `Read` calls in the same message for the same reason.
-
-Reserve follow-up turns for checks that depend on earlier output, such as reading a file a search identified or inspecting a newly discovered test.
+Batch independent deterministic checks and reads. Separate follow-up calls only when they depend on earlier output.
 
 ## Procedure
 
@@ -86,15 +76,15 @@ Reserve follow-up turns for checks that depend on earlier output, such as readin
 
    For each finding, cite the specific plan location and propose a concrete correction.
 
-   Challenge missing happy paths, failures and edge cases, including any unjustified `None` in the three criterion groups.
+   Challenge missing happy paths, failures and edge cases, including any unjustified `None` in either kind's groups.
 
    Assess each N/A reason and check whether each Covers reference addresses the listed failure or edge case. Check that the plan preserves spec criteria and their coverage.
 
-   Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) when reviewing criterion groups, scenarios and proofs. Check each `#### DTAC-n:` title against the EARS patterns.
+   Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) when reviewing groups, scenarios, proofs and `##### DTAC-n:` EARS titles.
+
+   Independently compare the interview and spec against [decision-to-criterion coverage](~/unix-utils/configs/agents-cli/formats/plan/references/plan-writing.md#testable-acceptance-criteria). Flag missing decisions, superficial coverage, unjustified grouping and broken links through tasks and PRs.
 
    The title must name the concrete system and summarize the entire scenario, including its outcome. The shape check only verifies that the title contains "shall".
-
-   Avoid unrelated criticism.
 
    For a plan without a spec, compare each task's acceptance criteria with its planned tests. Check every proof against the [category minimum](~/unix-utils/configs/agents-cli/skills/proof-standards/SKILL.md#required-scores-by-category).
 

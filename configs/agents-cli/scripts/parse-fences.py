@@ -30,6 +30,11 @@ from typing import NamedTuple
 FENCE_MARKERS = ("```", "~~~")
 COLUMN_ZERO_FENCE = re.compile(r"(```|~~~)")
 INDENTED_FENCE = re.compile(r"[ \t]*(```|~~~)")
+INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)")
+
+
+def mask_inline_code(text):
+    return INLINE_CODE.sub("code", text)
 
 
 class FenceEvent(NamedTuple):

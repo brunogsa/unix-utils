@@ -166,9 +166,16 @@ NEW_SHAPE_PLAN = """\
 
 ## Testable Acceptance Criteria
 
-### UTAC-1: Plan PRs export to Linear
+### User Testable Acceptance Criteria
+
 <details>
-<summary>Scenario</summary>
+<summary>Criteria copied from the spec</summary>
+
+#### Happy Path
+
+##### UTAC-1: Plan PRs export to Linear
+<details>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a plan
 - **When** it is exported
@@ -176,10 +183,13 @@ NEW_SHAPE_PLAN = """\
 
 </details>
 
-**Automated tests**
+<details>
+<summary>Automated tests</summary>
 
 - `scripts/tests/export.test.py`
   - `it("writes one issue per plan PR"); // T1`
+
+</details>
 
 <details>
 <summary>Proofs</summary>
@@ -187,6 +197,25 @@ NEW_SHAPE_PLAN = """\
 - Test output from the plan exporter.
   - **Planned Evidence Score** - 4/7. Run the exporter on a plan.
   - **Required Score for category 'Harness, skills & docs'** - 2/7.
+
+</details>
+
+</details>
+
+### Delivery Testable Acceptance Criteria
+
+#### Failure Scenarios
+
+- **F1:** An issue already exists.
+
+##### DTAC-1: Skip duplicate issues
+**Covers:** F1
+
+<details>
+<summary>Automated tests</summary>
+
+- `scripts/tests/export.test.py`
+  - `it("skips a PR linked to an issue"); // T2`
 
 </details>
 
@@ -199,7 +228,7 @@ NEW_SHAPE_PLAN = """\
 **Depends on**: none
 
 [Task 1]: #1-export-the-plan-prs-to-linear
-[Task 2]: #2-recompose-the-existing-pr-body
+[Task 2]: #2-skip-existing-issues
 
 # Appendix
 
@@ -212,14 +241,27 @@ NEW_SHAPE_PLAN = """\
 **Testable Acceptance criteria**:
 - Covers UTAC-1 through the 1 test tagged T1.
 
-### 2. Recompose the existing PR body
+### 2. Skip existing issues
 
 **Depends on**:
 - Task 1
 
 **Testable Acceptance criteria**:
-- Covers UTAC-1 through the 1 test tagged T1.
+- Covers DTAC-1 through the 1 test tagged T2.
 """
+
+
+def test_should_list_tests_for_copied_user_and_delivery_criteria_in_plan_order(tmp_path, run_dispatcher):
+    plan = tmp_path / "plan_widget.md"
+    plan.write_text(NEW_SHAPE_PLAN, encoding="utf-8")
+
+    result = run_dispatcher("design-tests", str(plan))
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [
+        "writes one issue per plan PR\tscripts/tests/export.test.py\tUTAC-1\tT1",
+        "skips a PR linked to an issue\tscripts/tests/export.test.py\tDTAC-1\tT2",
+    ]
 
 
 @pytest.mark.parametrize("operation", ["validate-tasks", "validate-projection", "validate-prs"])

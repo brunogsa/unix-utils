@@ -23,7 +23,7 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **Spec writer, editor, and reviewer** are separate agents. The writer produces the spec, the editor applies accepted changes, and the reviewer checks the spec or its changed lines.
 
-- **`--spec-only`** runs deterministic gates for the spec. Exit 0 passes, 1 reports findings, and 2 means a check cannot run.
+- **`--spec-only`** runs deterministic gates for the spec. Inspect the diagnostic on exit 2. A length check returns 2 for a document defect, which the runner reports as a finding.
 
 ## Flowchart
 
@@ -106,16 +106,16 @@ Continue to [Review and close](#review-and-close) when the gates pass.
 flowchart TD
   n10["10. Step 5 · Read self-review rules and the review-loop rules"]:::state
   n10 --> n11["11. Use check-spec-and-plan to validate the spec"]:::hook
-  n11 --> n12{"12. Runner exit code?"}
-  n12 -->|"1"| n12f{"12f. Two gate-fix calls already made?"}
+  n11 --> n12{"12. What failed?"}
+  n12 -->|"Other document defect, including excess pages"| n12f{"12f. Two gate-fix calls already made?"}
   n12f -->|"No"| n12a["12a. Fix every miss in one spec-editor call (agent-pinned · foreground · serial)"]:::dispatch
   n12a --> n11
   n12f -->|"Yes"| n12g(["12g. Report the remaining misses to the user and stop"])
-  n12 -->|"1, section limit or criterion cap"| n12c{"12c. Limits already reorganized once?"}
+  n12 -->|"Section limit or criterion cap"| n12c{"12c. Limits already reorganized once?"}
   n12c -->|"No"| n12d["12d. Reorganize once through spec-editor, ranking each list before the cut (agent-pinned · foreground · serial)"]:::dispatch
   n12d --> n11
   n12c -->|"Yes"| n12e(["12e. Propose independently shippable specs and ask before splitting"]):::gate
-  n12 -->|"2 or FAIL exit=2"| n12b(["12b. Report the unavailable gate and stop without a passing verdict"])
+  n12 -->|"Check could not run"| n12b(["12b. Report the unavailable gate and stop without a passing verdict"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -221,7 +221,7 @@ def check_gates(document, gate_fix_calls):
     while True:
         # 11 · Reuse these gates after every editor batch.
         result = run_deterministic_gates(document, spec_only=True)
-        match result.effective_exit_code:  # 12 · Treat FAIL exit=2 as exit 2.
+        match classify_diagnostics(result):
             case 0:
                 return
             case 1 if result.misses_limit_or_cap:

@@ -116,6 +116,7 @@ class Tree:
             self.stub(self.sdd / gate, 0)
         for gate in FORMAT_GATES:
             self.stub(self.shared / gate, 0)
+        self.stub(self.shared / "count-doc-length.py", 0)
         self.call_log = self.skills / "calls.log"
         self.call_log.write_text("")
         self.plan = self.skills / "plan.md"
@@ -173,7 +174,7 @@ class Tree:
                 "validate-projection": "check-pr-task-projection.py",
             }[command]
             path = self.skill_gate(gate_name)
-        else:
+        elif path != self.shared / "count-doc-length.py":
             assert path.parent == self.sdd and path.name in SKILL_GATES
         if not path.is_file():
             raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), path)
@@ -250,9 +251,11 @@ def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_pl
             f"check-tac-shape.py {spec}",
             f"check-section-limits.py {plan}",
             f"check-section-limits.py {spec}",
+            f"count-doc-length.py {plan}",
+            f"count-doc-length.py {spec}",
         ]
     )
-    assert count_prefix(result.stdout, "PASS ") == 30
+    assert count_prefix(result.stdout, "PASS ") == 32
     assert "PASS exit=0 check-ac-coverage.py (plan+spec)" in result.stdout.splitlines()
 
 
@@ -305,6 +308,35 @@ def test_runs_the_section_limits_gate_on_a_spec_and_on_a_plan(tree, run_checker)
     assert "PASS exit=0 check-section-limits.py (spec)" in spec_result.stdout.splitlines()
 
 
+def test_reports_both_sizes_for_each_document_and_fails_the_oversized_one(tree):
+    counter = tree.shared / "count-doc-length.py"
+    counter.unlink()
+    counter.symlink_to(CLI_SCRIPT.parents[3] / "scripts" / counter.name)
+    tree.plan.write_text("word " * 3001)
+    tree.spec.write_text("Intro\n# Appendix\nNotes")
+
+    result = tree.run(tree.plan, tree.spec)
+
+    assert result.returncode == 1
+    assert "FAIL exit=2 count-doc-length.py (plan)" in result.stdout
+    assert "OVER core: 3001 words" in result.stdout
+    assert "PASS exit=0 count-doc-length.py (spec)" in result.stdout
+    assert "core words: 1\n" in result.stdout
+    assert "total words: 4\n" in result.stdout
+
+
+@pytest.mark.parametrize("document", ["spec", "plan"])
+def test_length_blocks_either_document_alone(tree, run_checker, document):
+    tree.stub(tree.shared / "count-doc-length.py", 2, "OVER total: 8001 words")
+    args = ["--spec-only", tree.spec] if document == "spec" else [tree.plan]
+
+    result = run_checker(*args)
+
+    assert result.returncode == 1
+    assert f"FAIL exit=2 count-doc-length.py ({document})" in result.stdout
+    assert "OVER total: 8001 words" in result.stdout
+
+
 def test_runs_no_per_criterion_verification_table_gate_when_a_spec_is_passed(tree):
     result = tree.run(tree.plan, tree.spec)
 
@@ -321,7 +353,7 @@ def test_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given
     assert "check-coverage-checklists.py" not in calls
     assert "SKIP exit=- check-coverage-checklists.py" in result.stdout
     assert "PASS exit=0 check-coverage-checklists.py" not in result.stdout
-    assert count_prefix(result.stdout, "SKIP ") == 12
+    assert count_prefix(result.stdout, "SKIP ") == 13
 
 
 def test_runs_the_coverage_gate_on_a_plan_with_no_spec(tree, run_checker):
@@ -454,6 +486,7 @@ def test_should_run_exactly_the_spec_gates_and_report_the_plan_gates_as_skipped_
             f"check-ac-references.py {spec}",
             f"check-tac-shape.py {spec}",
             f"check-section-limits.py {spec}",
+            f"count-doc-length.py {spec}",
         ]
     )
     assert "plan-template.md" not in tree.calls()

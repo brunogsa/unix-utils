@@ -130,12 +130,34 @@ def test_should_read_the_document_kind_after_a_leading_frontmatter_block_of_comm
     assert (result.returncode, result.stdout) == (0, "")
 
 
-def test_should_pass_a_plan_only_plan_holding_user_and_delivery_criteria(run_gate):
+def test_should_read_nested_user_proofs_without_consuming_the_outer_closing_tag(run_gate):
+    user = criterion(user_criterion_id(1), tests_block=TESTS_BLOCK).replace("### ", "##### ")
+    delivery = criterion(delivery_criterion_id(1), tests_block=TESTS_BLOCK).replace("### ", "##### ")
+    parts = (
+        "### User Testable Acceptance Criteria\n\n<details>\n<summary>Criteria copied from the spec</summary>\n\n"
+        "#### Happy Path\n\nNone\n\n#### Failure Scenarios\n\nNone\n\n#### Corner Cases\n\n"
+        + user + "\n</details>\n\n### Delivery Testable Acceptance Criteria\n\n#### Happy Path\n\n" + delivery
+    )
+    document = plan_doc(parts, spec_line="spec_merge.md")
+    result = run_gate(document)
+    assert (result.returncode, result.stdout) == (0, "")
+    malformed = document.replace(PLANNED_SCORE, "", 1)
+    assert_fails_naming(run_gate(malformed), user_criterion_id(1), "planned score")
+
+
+def test_should_check_both_entry_kinds_in_a_standalone_shape_check(run_gate):
     result = run_gate(plan_doc(
         criterion(user_criterion_id(1), tests_block=TESTS_BLOCK),
         criterion(delivery_criterion_id(1), tests_block=TESTS_BLOCK),
     ))
 
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_should_ignore_quoted_details_tags_in_the_scenario_and_tests(run_gate):
+    entry = criterion(delivery_criterion_id(1), tests_block=TESTS_BLOCK)
+    example = entry.replace("two contracts", "a `<details>` block").replace("merged offer\");", "</details>\");")
+    result = run_gate(plan_doc(example))
     assert (result.returncode, result.stdout) == (0, "")
 
 
@@ -486,11 +508,13 @@ COPIED_FROM_SPEC = "spec_merged-offers.md"
     [
         lambda: spec_doc(*user_criteria(65)),
         lambda: plan_doc(*delivery_criteria(65), *user_criteria(10, plan=True), spec_line=COPIED_FROM_SPEC),
+        lambda: plan_doc(*delivery_criteria(65)),
         lambda: plan_doc(*user_criteria(40, plan=True), *delivery_criteria(25)),
     ],
     ids=[
         "a spec with 65 user criteria",
         "a full-run plan with 65 delivery criteria",
+        "a plan-only plan with 65 delivery criteria",
         "a plan-only plan with 40 user and 25 delivery criteria",
     ],
 )

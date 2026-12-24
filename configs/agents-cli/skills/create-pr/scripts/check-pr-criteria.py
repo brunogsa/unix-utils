@@ -9,6 +9,7 @@ PLAN_TASKS_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"
 
 sys.path.insert(0, str(PLAN_TASKS_SCRIPTS))
 from pr_criteria import (
+    CRITERION_HEADINGS_HELP,
     SINGLE_PR_LABEL,
     CheckFailure,
     find_pr,
@@ -34,14 +35,12 @@ NEXT_HEADING = re.compile(r"^#{1,6} ", re.MULTILINE)
 
 HELP = f"""check-pr-criteria.py - tie a stacked PR to the acceptance criteria it proves
 
-A user criterion is a spec `#### UTAC-<n>: <title>` heading; a delivery
-criterion is a plan `#### DTAC-<n>: <title>` heading. The plan assigns
-either to a PR through the tasks a `## PR Breakdown` entry lists under
-**Tasks**: and the `**Testable Acceptance criteria**` field of each
-task's entry under the appendix `## Task Breakdown`. A `Single PR.` plan is one PR, {SINGLE_PR_LABEL}.
-Leave the spec out for a plan-only plan: every criterion then comes
-from the plan. A legacy acceptance-criterion heading fails, naming the
-rename-criterion-ids.py command.
+{CRITERION_HEADINGS_HELP}
+
+Under `## PR Breakdown`, each PR lists its tasks in `**Tasks**:`.
+Under `## Task Breakdown`, each task lists its criteria in
+`**Testable Acceptance criteria**`. A `Single PR.` plan uses {SINGLE_PR_LABEL}.
+For legacy criterion headings, the error includes the rename-criterion-ids.py command.
 
 {USAGE}
 

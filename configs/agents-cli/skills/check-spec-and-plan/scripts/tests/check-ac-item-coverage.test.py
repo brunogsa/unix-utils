@@ -218,17 +218,17 @@ def test_should_exit_2_naming_the_file_when_the_spec_is_missing(tmp_path):
 @pytest.fixture(params=["spec", "plan"])
 def grouped_document(tmp_path, request, run_checker):
     kind = request.param
-    prefix = "DTAC" if kind == "plan" else "UTAC"
     path = tmp_path / f"{kind}_export.md"
     failures = failure("- **F1:** disk is full\n", ac(3, "F1"))
     corners = corner(EDGE_ITEMS, EDGE_ACS)
 
     def check(happy=HAPPY, failure_part=failures, corner_part=corners):
-        document = (
-            "# Export batches\n\n## Testable Acceptance Criteria\n\n"
-            + LEGEND + happy + failure_part + corner_part + "## Open Questions\n\nNone.\n"
-        )
-        path.write_text(document.replace("UTAC-", f"{prefix}-"))
+        groups = happy + failure_part + corner_part
+        if kind == "plan":
+            document = PLAN_ONLY + DELIVERY + plan_groups(groups).replace("UTAC-", "DTAC-")
+        else:
+            document = "# Spec: Export batches\n\n## Testable Acceptance Criteria\n\n" + LEGEND + groups
+        path.write_text(document + "## Open Questions\n\nNone.\n")
         return path, run_checker(path)
 
     return check
@@ -331,3 +331,116 @@ def test_should_preserve_legacy_criterion_rename_diagnostic(grouped_document):
     path, result = grouped_document(happy=HAPPY.replace("UTAC-", f"{legacy}-"))
     assert result.returncode == 1
     assert str(path) in result.stdout and "rename-criterion-ids.py" in result.stdout
+
+
+PLAN = "# Plan: Export batches\n\nSpec: spec_export.md\n\n## Testable Acceptance Criteria\n\n"
+PLAN_ONLY = PLAN.replace("spec_export.md", "N/A - plan-only run") + LEGEND
+USER = "### User Testable Acceptance Criteria\n\n"
+DELIVERY = "### Delivery Testable Acceptance Criteria\n\n"
+OPEN_USER = "<details>\n<summary>Criteria copied from the spec</summary>\n\n"
+CLOSE_USER = "</details>\n\n"
+
+
+def plan_groups(groups):
+    return "\n".join("#" + line if line.startswith("###") else line for line in groups.split("\n"))
+
+
+USER_GROUPS = plan_groups(HAPPY + failure("- **F1:** disk full\n", ac(3, "F1")) + corner(EDGE_ITEMS, EDGE_ACS))
+DELIVERY_GROUPS = USER_GROUPS.replace("UTAC-", "DTAC-")
+EMPTY_GROUPS = "#### Happy Path\n\nNone\n\n#### Failure Scenarios\n\nNone\n\n#### Corner Cases\n\nNone\n\n"
+USER_SECTION = USER + OPEN_USER + USER_GROUPS + CLOSE_USER
+DELIVERY_SECTION = DELIVERY + DELIVERY_GROUPS
+
+
+@pytest.mark.parametrize("legend", ["", LEGEND], ids=["no legend", "scoring legend"])
+def test_paired_plan_can_reuse_inventory_numbers_for_deliveries(tmp_path, run_checker, legend):
+    path = tmp_path / "plan_export.md"
+    path.write_text(PLAN + legend + USER_SECTION + DELIVERY_SECTION)
+    result = run_checker(path)
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_paired_plan_can_have_no_delivery_criteria(tmp_path, run_checker):
+    path = tmp_path / "plan_export.md"
+    path.write_text(PLAN + USER_SECTION + DELIVERY + EMPTY_GROUPS)
+    result = run_checker(path)
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+@pytest.mark.parametrize("literal", ["`<details>`", "``</details>``", "`<details open>`"])
+def test_plan_ignores_details_tags_quoted_in_criterion_titles_and_the_preamble(tmp_path, run_checker, literal):
+    path = tmp_path / "plan_export.md"
+    body = USER_SECTION + DELIVERY_SECTION
+    path.write_text(PLAN + "Examples use " + literal + ".\n\n" + body.replace("stream a CSV", f"show {literal}"))
+    result = run_checker(path)
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_plan_rejects_real_details_beside_quoted_tags(tmp_path, run_checker):
+    path = tmp_path / "plan_export.md"
+    path.write_text(PLAN_ONLY + DELIVERY_SECTION.replace("stream a CSV", "show `</details>` <details>"))
+    result = run_checker(path)
+    assert result.returncode == 1
+    assert "details" in result.stdout
+
+
+def test_paired_plan_ignores_a_fenced_plan_only_example(tmp_path, run_checker):
+    path = tmp_path / "plan_export.md"
+    example = "\n\n````markdown\nSpec: N/A\n```html\n</details>\n```\n````\n"
+    path.write_text(PLAN.replace("spec_export.md", "spec_export.md" + example) + USER_SECTION + DELIVERY_SECTION)
+    result = run_checker(path)
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+@pytest.mark.parametrize("section", [USER_SECTION, DELIVERY_SECTION], ids=["copied", "delivery"])
+def test_plan_rejects_wrappers_around_one_group(tmp_path, run_checker, section):
+    path = tmp_path / "plan_export.md"
+    wrapped = section.replace("#### Happy Path", OPEN_USER + "#### Happy Path")
+    wrapped = wrapped.replace("#### Failure Scenarios", CLOSE_USER + "#### Failure Scenarios")
+    path.write_text(PLAN + (USER_SECTION + DELIVERY_SECTION).replace(section, wrapped))
+    result = run_checker(path)
+    assert result.returncode == 1
+    assert "details" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("body", "diagnostic"),
+    [
+        (PLAN + DELIVERY_SECTION, "User Testable Acceptance Criteria"),
+        (PLAN + USER_SECTION, "Delivery Testable Acceptance Criteria"),
+        (PLAN + DELIVERY_SECTION + USER_SECTION, "User Testable Acceptance Criteria"),
+        (PLAN + USER_SECTION * 2 + DELIVERY_SECTION, "User Testable Acceptance Criteria"),
+        (PLAN + USER_SECTION + DELIVERY_SECTION * 2, "Delivery Testable Acceptance Criteria"),
+        (PLAN_ONLY + USER_SECTION + DELIVERY_SECTION, "Delivery Testable Acceptance Criteria"),
+        (PLAN + USER + OPEN_USER + EMPTY_GROUPS + CLOSE_USER + DELIVERY_SECTION, "None"),
+        (PLAN + USER + USER_GROUPS + DELIVERY_SECTION, "details"),
+        (PLAN + USER_SECTION.replace("<details>", "<details open>", 1) + DELIVERY_SECTION, "details"),
+        (PLAN + USER_SECTION.removesuffix(CLOSE_USER) + DELIVERY_SECTION, "details"),
+        (PLAN + USER + OPEN_USER + CLOSE_USER + USER_GROUPS + DELIVERY_SECTION, "details"),
+        (PLAN + USER_SECTION.replace("#### Corner Cases", CLOSE_USER + OPEN_USER + "#### Corner Cases") + DELIVERY_SECTION, "details"),
+        (PLAN_ONLY + DELIVERY + OPEN_USER + DELIVERY_GROUPS + CLOSE_USER, "details"),
+        (PLAN_ONLY + OPEN_USER + DELIVERY_SECTION + CLOSE_USER, "details"),
+        (PLAN_ONLY + DELIVERY + LEGEND + DELIVERY_GROUPS, "details"),
+        (PLAN_ONLY + DELIVERY + "#### Happy Path\n\n" + OPEN_USER + CLOSE_USER + DELIVERY_GROUPS.split("\n\n", 1)[1], "details"),
+        (PLAN + USER_SECTION.replace("UTAC-", "DTAC-", 1) + DELIVERY_SECTION, "UTAC"),
+        (PLAN_ONLY + DELIVERY_SECTION.replace("DTAC-", "UTAC-", 1), "DTAC"),
+        (PLAN_ONLY + DELIVERY_SECTION.replace("##### DTAC-", "#### DTAC-", 1), "#####"),
+        (PLAN + USER_SECTION + DELIVERY_SECTION.replace("**Covers:** E1", "**Covers:** E2"), "E2"),
+        (PLAN + USER_SECTION.replace("**E1:**", "**E2:**") + DELIVERY_SECTION, "E1"),
+        (PLAN + HAPPY + failure("", "None") + corner("", "None"), "User Testable Acceptance Criteria"),
+    ],
+    ids=[
+        "missing-user", "missing-delivery", "reversed", "duplicate-user", "duplicate-delivery",
+        "user-in-plan-only", "no-copied-criteria", "missing-wrapper", "open-wrapper", "unclosed-wrapper",
+        "closed-before-groups", "split-wrappers", "collapsed-delivery", "collapsed-delivery-heading",
+        "legend-inside-delivery", "details-before-title",
+        "delivery-in-user", "user-in-delivery", "wrong-title-level", "undefined-delivery-item",
+        "user-cannot-cite-delivery-inventory", "historical-plan",
+    ],
+)
+def test_plan_structure_reports_misplaced_groups_and_criteria(tmp_path, run_checker, body, diagnostic):
+    path = tmp_path / "plan_export.md"
+    path.write_text(body)
+    result = run_checker(path)
+    assert result.returncode == 1, result.stderr
+    assert diagnostic in result.stdout

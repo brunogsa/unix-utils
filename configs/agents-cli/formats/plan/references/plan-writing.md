@@ -64,15 +64,17 @@ State the facts first, then explain the solution they support.
 
 When readers know the facts first, they can check each design choice against the constraints that justify it.
 
-## Criterion proofs and production checks
+## Testable acceptance criteria
 
-Use the template's criterion blocks for tests and proof. Record whether to check production after deployment in the Executive Summary. Omit the standalone Test Design, Verification and Verification per TAC sections.
+Record production checks in the Executive Summary. Omit standalone Test Design, Verification and Verification per TAC sections.
 
-Follow [testable acceptance criteria](../../tac.md) for groups, titles, scenarios and proof entries. Keep copied UTACs in their original groups. Copy titles and scenarios verbatim.
+Follow the [TAC format](../../tac.md). Preserve every spec UTAC's ID, group, inventory IDs, coverage, verbatim title and scenario. Give DTACs their own inventories.
 
-Give each criterion an `Automated tests` block between `Scenario in Gherkin` and `Proofs`. For review-only criteria, explain why no automated test applies and put the review check in `Proofs`.
+Derive DTACs from every approved source decision before drafting tasks. Name each affected skill, artifact or behavior, intended change, preserved behavior and verification. Group decisions only when their observable behavior and verification are identical.
 
-Record the checks agreed in the interview so reviewers can spot missing evidence before work begins.
+Account for every decision by its disposition (adopted, modified, removed, declined, deferred or already covered). Record why any decision needs no delivery work. Trace decisions to criteria, criteria to tasks, and tasks to PRs in both directions. Include source context and links under the [source rules](../../document-sources.md).
+
+Record agreed checks under each criterion. Put executable cases in `Automated tests`. For review-only criteria, explain why there and put the review check in `Proofs`.
 
 ## Glossary
 
@@ -155,9 +157,5 @@ When a change affects retries, migrations, queues, timeouts, idempotency or pers
 - If you cannot locate a module, file or pattern, record an Open Question. Never invent a name or guess what unread code does.
 
 - Write the plan in English regardless of the spec's language.
-
-- Carry every spec criterion into the plan with its original group, UTAC ID, inventory IDs and coverage. Extend the inventories for delivery risks.
-
-- Associate executable tests with the criterion they prove. Record direct review in the proof tree for prose-only criteria.
 
 - Each gap in the spec goes under Open Questions with a `**QUESTION:**` marker. Deferred `**HOW:**` entries stay in the spec.

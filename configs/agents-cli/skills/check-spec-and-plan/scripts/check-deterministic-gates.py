@@ -9,6 +9,7 @@ SHARED_SCRIPTS = SKILL_SCRIPTS.parents[2] / "scripts"
 TEMPLATE_LOOKUP = SHARED_SCRIPTS / "get-authoring-template.py"
 FORMAT_CHECKER = SHARED_SCRIPTS / "check-doc-format.py"
 PLAN_READER = SHARED_SCRIPTS / "read-plan-tasks.py"
+LENGTH_COUNTER = SHARED_SCRIPTS / "count-doc-length.py"
 
 USAGE = "usage: check-deterministic-gates.py <plan-file> [<spec-file>] | --spec-only <spec-file>"
 
@@ -134,6 +135,8 @@ def list_gates(docs):
         doc_gate(GATE, "spec", "check-tac-shape.py", spec, [script("check-tac-shape.py"), spec]),
         doc_gate(GATE, "plan", "check-section-limits.py", plan, [script("check-section-limits.py"), plan]),
         doc_gate(GATE, "spec", "check-section-limits.py", spec, [script("check-section-limits.py"), spec]),
+        doc_gate(GATE, "plan", LENGTH_COUNTER.name, plan, [str(LENGTH_COUNTER), plan]),
+        doc_gate(GATE, "spec", LENGTH_COUNTER.name, spec, [str(LENGTH_COUNTER), spec]),
     ]
     return gates
 
@@ -151,8 +154,6 @@ def script(name):
 
 
 def run_gate(gate):
-    """Print the gate's row, plus its output indented when it
-    did not pass, and return its status word."""
     if gate.argv is None:
         print(f"SKIP exit=- {gate.name} ({gate.label})", flush=True)
         return "SKIP"
@@ -164,7 +165,7 @@ def run_gate(gate):
     else:
         status = "FAIL"
     print(f"{status} exit={status_code} {gate.name} ({gate.label})", flush=True)
-    if status != "PASS" and output:
+    if output and (status != "PASS" or gate.name == LENGTH_COUNTER.name):
         indented = b"".join(b"  " + line + b"\n" for line in output.removesuffix(b"\n").split(b"\n"))
         sys.stdout.buffer.write(indented)
         sys.stdout.buffer.flush()

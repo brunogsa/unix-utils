@@ -53,7 +53,11 @@ When the user asks for a plainer version of your last explanation, use [bro](../
 
 Open with an executive summary. Define recurring terms in a glossary when readers need them. Put supporting detail in an appendix so readers can follow the main argument without it.
 
-For paged documents, count rendered pages. For Markdown, count 500 words per page.
+For paged documents, count rendered pages. For Markdown, [count-doc-length.py](../../scripts/count-doc-length.py) reports source lines, words and pages for the core and the entire document.
+
+The core ends before the first top-level `# Appendix` outside code fences and details blocks. The total includes that heading and everything after it. Without an appendix, both counts cover the whole document.
+
+Every source line counts, including blank lines. Each whitespace-separated token counts toward the 500 words per page, including markup, diagrams and the full text of nested or collapsed blocks.
 
 - [Instruction] **CRITICAL: Aim for one page of core content. Never exceed six pages of core content.**
   - [Why] The longer the main text, the harder it is to find the decision and its supporting evidence.

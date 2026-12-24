@@ -57,9 +57,14 @@ sequenceDiagram
 
 </details>
 
-### Happy Path
+### User Testable Acceptance Criteria
 
-#### UTAC-1: When the operator requests an export, the system shall stream the file
+<details>
+<summary>Criteria copied from the spec</summary>
+
+#### Happy Path
+
+##### UTAC-1: When the operator requests an export, the system shall stream the file
 <details>
 <summary>Scenario in Gherkin</summary>
 
@@ -86,11 +91,11 @@ sequenceDiagram
 
 </details>
 
-### Failure Scenarios
+#### Failure Scenarios
 
 - **F1:** a batch above the row cap
 
-#### UTAC-3: If the batch exceeds the row cap, then the system shall reject the export
+##### UTAC-3: If the batch exceeds the row cap, then the system shall reject the export
 **Covers:** F1
 <details>
 <summary>Scenario in Gherkin</summary>
@@ -118,11 +123,11 @@ sequenceDiagram
 
 </details>
 
-### Corner Cases
+#### Corner Cases
 
 - **E1:** an empty batch
 
-#### UTAC-2: When the batch is empty, the system shall return an empty file
+##### UTAC-2: When the batch is empty, the system shall return an empty file
 **Covers:** E1
 <details>
 <summary>Scenario in Gherkin</summary>
@@ -149,6 +154,22 @@ sequenceDiagram
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
 </details>
+
+</details>
+
+### Delivery Testable Acceptance Criteria
+
+#### Happy Path
+
+None
+
+#### Failure Scenarios
+
+None
+
+#### Corner Cases
+
+None
 
 ## PR Breakdown
 

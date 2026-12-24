@@ -1,25 +1,3 @@
-"""pr_criteria.py - map a spec's user criteria and a plan's
-delivery criteria to the PRs of a plan.
-
-A user criterion has a spec heading `#### UTAC-<n>: <title>`.
-A delivery criterion has a plan heading
-`#### DTAC-<n>: <title>`. Each `## PR Breakdown` entry lists
-its tasks under **Tasks**:. A PR covers the criteria in
-each task's `**Testable Acceptance criteria**` field in the
-`## Task Breakdown` appendix.
-A `Single PR.` plan is one PR, PR-1.
-
-Usage:
-  import sys
-  sys.path.insert(0, "<agents-cli>/scripts/plan_tasks")
-  import pr_criteria
-
-stdin: none
-stdout: none
-exit: not a command; imported by check-pr-criteria.py and
-  trace-tac.py
-"""
-
 import re
 import runpy
 from dataclasses import dataclass
@@ -33,6 +11,10 @@ PR_BREAKDOWN = runpy.run_path(str(Path(__file__).resolve().parent / "parse-pr-br
 
 SINGLE_PR_LABEL = "PR-1"
 TASK_NUMBER = re.compile(r"\d+")
+CRITERION_HEADINGS_HELP = """Specs use `#### UTAC-<n>: <title>` for user criteria.
+Plans use `##### UTAC-<n>: <title>` for copied user criteria and
+`##### DTAC-<n>: <title>` for delivery criteria.
+Omit the spec to read all titles from the plan."""
 
 
 class CheckFailure(Exception):

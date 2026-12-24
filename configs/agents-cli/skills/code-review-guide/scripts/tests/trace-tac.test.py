@@ -26,22 +26,23 @@ def test_help_describes_tracing_criteria_to_task_breakdown(capsys):
     assert "trace each Testable Acceptance Criterion" in captured.out
     assert "Task Breakdown" in captured.out
     assert "`#### UTAC-<n>: <title>`" in captured.out
-    assert "`#### DTAC-<n>: <title>`" in captured.out
+    assert "`##### UTAC-<n>: <title>`" in captured.out
+    assert "`##### DTAC-<n>: <title>`" in captured.out
     assert captured.err == ""
 
 SPEC = """# Spec: Widget export
 
 ## Acceptance criteria
 
-### UTAC-1: Export streams a CSV
+#### UTAC-1: Export streams a CSV
 
 The operator gets a CSV file.
 
-### UTAC-2: Empty batch yields header-only CSV
+#### UTAC-2: Empty batch yields header-only CSV
 
 An empty batch still downloads.
 
-### UTAC-3: Over-cap batch is rejected
+#### UTAC-3: Over-cap batch is rejected
 
 A batch above the row cap gets a 413.
 """
@@ -57,28 +58,28 @@ PLAN_TEMPLATE = f"""# Plan: Widget export
 
 ## Testable Acceptance Criteria
 
-### UTAC-1: Export streams a CSV
+##### UTAC-1: Export streams a CSV
 
 **Automated tests**
 
 - `tests/export.test.ts`
   - `it("{STREAM_TEST_TITLE}"); // T1`
 
-### UTAC-2: Empty batch yields header-only CSV
+##### UTAC-2: Empty batch yields header-only CSV
 
 **Automated tests**
 
 - `tests/empty.test.ts`
   - `it("{EMPTY_TEST_TITLE}"); // T1`
 
-### UTAC-3: Over-cap batch is rejected
+##### UTAC-3: Over-cap batch is rejected
 
 **Automated tests**
 
 - `tests/cap.test.ts`
   - `it("{CAP_TEST_TITLE}"); // T2`
 
-### DTAC-1: {DELIVERY_TITLE}
+##### DTAC-1: {DELIVERY_TITLE}
 
 **Automated tests**
 

@@ -85,6 +85,18 @@ def python_tokens(lines):
 
 
 class TestPythonLibrary:
+    def test_masks_only_code_between_equal_backtick_runs(self):
+        lib = load_python_lib()
+        text = "<details> `</details>` and ``a ` <details> b`` </details>"
+
+        assert lib.mask_inline_code(text) == "<details> code and code </details>"
+
+    def test_unmatched_backticks_leave_markup_visible(self):
+        lib = load_python_lib()
+        text = "``<details>`"
+
+        assert lib.mask_inline_code(text) == text
+
     @pytest.mark.parametrize("name", list(CORPUS))
     def test_marks_each_line_the_way_the_commonmark_rule_requires(self, name):
         lines, expected = CORPUS[name]

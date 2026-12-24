@@ -43,7 +43,7 @@ A **light write** takes the same inputs except the spec path. Derive any missing
 
    Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) for titles, scenarios and proof entries.
 
-2. For a plan-only write, mark the spec N/A and author every criterion as a DTAC-n entry.
+2. Apply [decision-to-criterion coverage](~/unix-utils/configs/agents-cli/formats/plan/references/plan-writing.md#testable-acceptance-criteria) before drafting tasks. For plan-only runs, mark the spec N/A.
 
 3. Use `task-breakdown` for task ordering and dependencies. Extend the [base task entry](~/unix-utils/configs/agents-cli/formats/task.md) as the plan format requires.
 
@@ -59,8 +59,6 @@ A **light write** takes the same inputs except the spec path. Derive any missing
 
 5. Use the Skill tool to load `code-standards` and `test-standards` once each. Most plans change code and tests.
    - Skip them only for a doc/config-only plan.
-
-   - Previous plans included a wrapper helper, a name with a vague verb, silent degradation and an unrestricted string type.
 
    Apply the test title rules and coverage checklist to each scenario. Include domain-specific cases. Use the dispatch rules for prose-only tasks.
 
@@ -105,8 +103,6 @@ Use the supplied facts, verification decisions, notes and any available brief. A
 Before reporting, run `check-doc-format.py` on the plan for density, hard wrap, bullet gaps and bullet structure. Fix every violation in place without dropping information.
 
 - The caller runs the gates after handover. Skipping this check leaves known formatting problems for the caller.
-
-- One generated plan had 37 violations, including 19 density, 14 hard-wrap and 4 bullet-gap violations.
 
 ## Boundaries
 

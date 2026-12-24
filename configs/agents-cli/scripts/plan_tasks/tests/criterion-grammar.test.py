@@ -160,6 +160,11 @@ def test_should_skip_a_criterion_heading_inside_a_code_fence():
     assert [(e.id, e.line) for e in grammar.read_entries(text)] == [("UTAC-1", 1), ("DTAC-4", 11)]
 
 
+def test_should_skip_example_headings_surrounded_by_shorter_fences():
+    text = "````markdown\n```\n##### UTAC-2: Example\n```\n````\n##### DTAC-3: A real delivery\n"
+    assert [(e.id, e.line) for e in grammar.read_entries(text)] == [("DTAC-3", 6)]
+
+
 def test_should_read_user_and_delivery_criteria_in_document_order_from_a_plan_only_plans_testable_acceptance_criteria_section():
     plan = PLAN_ONLY_PLAN + "\n### UTAC-77: Outside the section\n"
 
@@ -168,7 +173,8 @@ def test_should_read_user_and_delivery_criteria_in_document_order_from_a_plan_on
     assert [(e.id, e.kind) for e in entries] == [("UTAC-1", "user"), ("DTAC-1", "delivery")]
 
 
-def test_should_extract_grouped_criteria_with_their_scenarios_tests_and_proofs():
+@pytest.mark.parametrize("depth", [4, 5])
+def test_should_extract_grouped_criteria_with_their_scenarios_tests_and_proofs(depth):
     user = ENTRY_UTAC_1.replace("### ", "#### ", 1)
     delivery = ENTRY_DTAC_1.replace("### ", "#### ", 1)
     grouped = (
@@ -177,6 +183,8 @@ def test_should_extract_grouped_criteria_with_their_scenarios_tests_and_proofs()
         + "\n### Corner Cases\n\nNone\n\n"
         + f"```markdown\n#### UTAC-{77}: Example criterion\n```\n"
     )
+    if depth == 5:
+        grouped = grouped.replace("### ", "#### ")
     entries = grammar.read_entries(grouped, section="Testable Acceptance Criteria")
 
     assert len(entries) == 2

@@ -72,17 +72,34 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
 
 </details>
 
-<!-- Limit: at most 64 criteria; a full-run plan copies its spec's UTACs, so the cap counts only its DTACs, and a plan-only plan counts both. -->
+<!-- Maximum 64 DTACs. Omit the user subsection without a spec. -->
 
-<!-- A UTAC copied from the spec keeps its title and scenario verbatim and gains the Automated tests tree. -->
+### User Testable Acceptance Criteria
 
-Every entry holds a visible title and three separate, closed blocks in the order shown.
+<details>
+<summary>Criteria copied from the spec</summary>
 
-Preserve spec groups for copied UTACs. Write only `None` in empty groups. Include at least one criterion.
+#### Happy Path
 
-### Happy Path
+<!-- Copy UTAC titles and scenarios verbatim throughout. Use level five and add Automated tests. -->
 
-#### DTAC-1: When <trigger>, the system shall <response>
+#### Failure Scenarios
+
+<!-- Copy entries and inventory. -->
+
+#### Corner Cases
+
+<!-- Copy entries and inventory. -->
+
+</details>
+
+### Delivery Testable Acceptance Criteria
+
+<!-- Use None for empty groups. Keep titles visible. -->
+
+#### Happy Path
+
+##### DTAC-1: When <trigger>, the system shall <response>
 <details>
 <summary>Scenario in Gherkin</summary>
 
@@ -109,11 +126,11 @@ Preserve spec groups for copied UTACs. Write only `None` in empty groups. Includ
 
 </details>
 
-### Failure Scenarios
+#### Failure Scenarios
 
 - **F1:** <failure>
 
-#### DTAC-2: If <failure>, then the system shall <response>
+##### DTAC-2: If <failure>, then the system shall <response>
 **Covers:** F1
 
 <details>
@@ -142,11 +159,11 @@ Preserve spec groups for copied UTACs. Write only `None` in empty groups. Includ
 
 </details>
 
-### Corner Cases
+#### Corner Cases
 
 - **E1:** <edge input or state>
 
-#### DTAC-3: When <edge input or state>, the system shall <response>
+##### DTAC-3: When <edge input or state>, the system shall <response>
 **Covers:** E1
 
 <details>

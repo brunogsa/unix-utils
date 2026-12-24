@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-# count-doc-length.py - Length of a doc body in collapsed words.
-#
-# Usage:
-#   count-doc-length.py <doc.md>
-#
-# stdin: unused
-# stdout: `words: <n>`, `lines: <n>`, `pages: <n.n>`, then a
-#   `FLAG line <n>: <reason>` line per flagged block
-# exit: 0 clean, 1 usage error, 2 a block was flagged
-
 import importlib.util
 import re
 import sys
@@ -30,6 +20,8 @@ except Exception as error:
     sys.exit(1)
 
 WORDS_PER_PAGE = 500
+CORE_PAGE_LIMIT = 6
+TOTAL_PAGE_LIMIT = 16
 WORDS_PER_MINUTE = 238
 SECONDS_PER_MINUTE = 60
 EXIT_OK = 0
@@ -54,6 +46,10 @@ DETAILS_CLOSE = re.compile(r"^\s*</details>")
 OPEN_ATTRIBUTE = re.compile(r"\sopen(?=\s|=|$)")
 SECTION_HEADING = re.compile(r"^##\s+(.+?)\s*$")
 SUMMARY = re.compile(r"<summary>(.*?)</summary>")
+SOURCE_TAG = re.compile(
+    r"<details(?P<attributes>(?:\s[^>]*)?)>|(?P<close></details\s*>)|<summary>(?P<summary>.*?)</summary>",
+    re.IGNORECASE,
+)
 
 IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
 
@@ -92,6 +88,19 @@ class DetailsWalker:
         if DETAILS_CLOSE.match(line):
             return self._leave()
         return self._inside(line)
+
+    def read_source_markup(self, line, number):
+        markup = HIDDEN_MARKUP.sub("", parse_fences.mask_inline_code(line))
+        heading = SECTION_HEADING.match(markup)
+        if self.depth == 0 and heading:
+            self.section = heading.group(1)
+        for tag in SOURCE_TAG.finditer(markup):
+            if tag.lastgroup == "attributes":
+                self._enter(tag["attributes"], number)
+            elif tag.lastgroup == "close" and self.depth:
+                self._leave()
+            elif tag.lastgroup == "summary" and self.depth == 1:
+                self.summary = tag["summary"]
 
     def finish(self):
         """The lines a block still open at the end of the doc
@@ -236,11 +245,6 @@ def is_appendix_heading(item, walker):
 
 
 def rendered_line_words(text):
-    """Word count of each nonblank line a reader sees: a
-    collapsed block shows only its summary text, an opened
-    block shows summary and body, a fenced block is plain
-    text and a diagram is one line. Also returns the
-    `(line, reason)` flags the walk raised."""
     walker = DetailsWalker()
     counts = []
     number = 1
@@ -253,7 +257,47 @@ def rendered_line_words(text):
     return counts, walker.flags
 
 
+def source_core(lines):
+    walker = DetailsWalker()
+    events, _ = parse_fences.scan_fence_events(lines, indent=True)
+    for index, event in enumerate(events):
+        if event.in_fence or event.event:
+            continue
+        line = lines[index]
+        if is_appendix_heading(line, walker):
+            return index, walker.flags
+        walker.read_source_markup(line, index + 1)
+    walker.finish()
+    return len(lines), walker.flags
+
+
+def source_report(*, scope, lines, page_limit):
+    words = sum(len(line.split()) for line in lines)
+    word_limit = page_limit * WORDS_PER_PAGE
+    report = [
+        f"{scope} words: {words}",
+        f"{scope} lines: {len(lines)}",
+        f"{scope} pages: {words / WORDS_PER_PAGE}",
+    ]
+    is_over = words > word_limit
+    if is_over:
+        report.append(f"OVER {scope}: {words} words exceed the {page_limit}-page limit of {word_limit} words")
+    return report, is_over
+
+
+def print_help():
+    print(f"""Usage: count-doc-length.py <doc.md>
+
+Count Markdown source lines, whitespace-separated words and pages.
+The core ends before # Appendix. The total includes the entire file.
+Limits at {WORDS_PER_PAGE} words per page are {CORE_PAGE_LIMIT} core pages and {TOTAL_PAGE_LIMIT} total pages.
+Exit 0 within limits, 1 for bad input, 2 for excess length or flagged details blocks.""")
+
+
 def main(argv):
+    if argv[1:] in (["--help"], ["-h"]):
+        print_help()
+        return EXIT_OK
     if len(argv) != 2:
         print("usage: count-doc-length.py <doc.md>", file=sys.stderr)
         return EXIT_USAGE
@@ -261,15 +305,16 @@ def main(argv):
     if not doc_path.is_file():
         print(f"error: file not found: {doc_path}", file=sys.stderr)
         return EXIT_USAGE
-    text = doc_path.read_text(encoding="utf-8")
-    counts, flags = rendered_line_words(text)
-    words = sum(counts)
-    print(f"words: {words}")
-    print(f"lines: {len(counts)}")
-    print(f"pages: {words / WORDS_PER_PAGE:.1f}")
+    with doc_path.open(encoding="utf-8") as source:
+        lines = [line.removesuffix("\n") for line in source]
+    core_end, flags = source_core(lines)
+    core, is_core_over = source_report(scope="core", lines=lines[:core_end], page_limit=CORE_PAGE_LIMIT)
+    total, is_total_over = source_report(scope="total", lines=lines, page_limit=TOTAL_PAGE_LIMIT)
+    print(*core, *total, sep="\n")
     for number, reason in flags:
         print(f"FLAG line {number}: {reason}")
-    return EXIT_FLAGGED if flags else EXIT_OK
+    has_findings = flags or is_core_over or is_total_over
+    return EXIT_FLAGGED if has_findings else EXIT_OK
 
 
 if __name__ == "__main__":

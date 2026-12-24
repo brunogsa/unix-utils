@@ -26,7 +26,7 @@ CRITERIA = {
 
 def build_spec(criteria=None):
     criteria = CRITERIA if criteria is None else criteria
-    blocks = [f"### {criterion}: {title}\n\n- **Given** a school list\n" for criterion, title in criteria.items()]
+    blocks = [f"#### {criterion}: {title}\n\n- **Given** a school list\n" for criterion, title in criteria.items()]
     return "# Spec\n\n## Acceptance Criteria\n\n" + "\n".join(blocks)
 
 
@@ -39,7 +39,7 @@ def build_plan(task_criteria, pr_tasks, plan_criteria=None):
     criteria_section = ""
     if plan_criteria:
         criteria_section = "## Testable Acceptance Criteria\n\n" + "".join(
-            f"### {criterion}: {title}\n\n- **Given** a school list\n\n" for criterion, title in plan_criteria.items()
+            f"##### {criterion}: {title}\n\n- **Given** a school list\n\n" for criterion, title in plan_criteria.items()
         )
     if isinstance(pr_tasks, str):
         prs = pr_tasks + "\n"
@@ -102,7 +102,8 @@ def test_help_describes_the_three_commands_without_input_files(run, flag):
     assert "validate    every spec and plan criterion sits in exactly one PR" in stdout
     assert "check-body  the body's `## Evidências` section" in stdout
     assert "`#### UTAC-<n>: <title>`" in stdout
-    assert "`#### DTAC-<n>: <title>`" in stdout
+    assert "`##### UTAC-<n>: <title>`" in stdout
+    assert "`##### DTAC-<n>: <title>`" in stdout
     assert stderr == ""
 
 

@@ -15,7 +15,7 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **`[Clarify]` task** tracks a question for someone outside the team. Stating what the plan assumes lets work continue unless the answer changes that assumption.
 
-- **Deterministic gates** are automated checks. They return 0 for success, 1 for a finding or 2 when a check cannot run. Mandatory reviewer checks still run without the qualitative checklist.
+- **Deterministic gates** run automatically. Inspect exit 2 diagnostics. The length check returns 2 for findings. Mandatory reviews run even without the qualitative checklist.
 
 - **Machine-facing sections** contain instructions or data for agents. Their headings remain visible while their bodies are collapsed by default.
 
@@ -107,12 +107,12 @@ Continue to [Review and close](#review-and-close) when the gates pass.
 flowchart TD
   n11["11. Step 5 · Read self-review rules and the review-loop rules"]:::state
   n11 --> n12["12. Use check-spec-and-plan to validate the plan and optional spec"]:::hook
-  n12 --> n13{"13. Runner exit code?"}
-  n13 -->|"1"| n13c{"13c. Two gate-fix calls already made?"}
+  n12 --> n13{"13. What failed?"}
+  n13 -->|"Document defect, including excess length"| n13c{"13c. Two gate-fix calls already made?"}
   n13c -->|"No"| n13a["13a. Fix every miss in one plan-editor call (agent-pinned · foreground · serial)"]:::dispatch
   n13a --> n12
   n13c -->|"Yes"| n13d(["13d. Report the remaining misses to the user and stop"])
-  n13 -->|"2 or FAIL exit=2"| n13b(["13b. Report the unavailable gate and stop without a passing verdict"])
+  n13 -->|"Check could not run"| n13b(["13b. Report the unavailable gate and stop without a passing verdict"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -128,7 +128,7 @@ Return to [Run deterministic checks](#run-deterministic-checks) after each edit 
 
 ```mermaid
 flowchart TD
-  n14["14. Dispatch plan-reviewer once (agent-pinned · background · serial), with qualitative checks if selected"]:::dispatch
+  n14["14. Dispatch plan-reviewer with plan, optional spec and interview briefs (agent-pinned · background · serial)"]:::dispatch
   n14 --> n15["15. One plan-editor call with accepted findings and gate misses (agent-pinned · foreground · serial)"]:::dispatch
   n15 --> n16["16. Diff against scratchpad and dispatch plan-reviewer on the diff only (agent-pinned · background · serial)"]:::dispatch
   n16 --> n17["17. Last plan-editor call with accepted diff findings and gate misses (agent-pinned · foreground · serial)"]:::dispatch
@@ -153,7 +153,7 @@ def to_plan():
     # 2 · Step 1 · Use the plan format for the template and writing rules.
     # Use live context and notes, plus any spec and available briefs.
     # Put gaps in Open Questions instead of filling them by inference.
-    context, spec = ground_plan_from_existing_sources()
+    context, spec, briefs = ground_plan_from_existing_sources()
     # 3 · Step 2 · Ask all three questions up front, recommending defaults.
     toggles = ask_review_toggles()
     # 4 · Preserve any unrelated fields already in the scratchpad JSON.
@@ -197,13 +197,13 @@ def to_plan():
     check_gates(plan, gate_fix_calls)
 
     # 14 · Run judged checks regardless of the qualitative toggle.
-    findings = dispatch_plan_reviewer(plan, spec, qualitative)
+    findings = dispatch_plan_reviewer(plan, spec, briefs, qualitative)
     # 15 · One editor call carries every accepted finding and gate miss.
     apply_accepted_and_misses_in_one_call(findings)
 
     # 16 · Review the changed lines once, with enough context to read them.
     edits = unified_diff(baseline, plan)
-    post_apply_findings = dispatch_plan_reviewer_on_diff(plan, edits)
+    post_apply_findings = dispatch_plan_reviewer_on_diff(plan, spec, briefs, edits)
 
     # 17 · This final editor call gets gates without another review.
     apply_accepted_and_misses_in_one_call(post_apply_findings)
@@ -218,7 +218,7 @@ def check_gates(document, gate_fix_calls):
     while True:
         # 12 · Reuse these gates after every editor batch.
         result = run_deterministic_gates(document, spec_if_available)
-        match result.effective_exit_code:  # 13 · Treat FAIL exit=2 as exit 2.
+        match classify_diagnostics(result):
             case 0:
                 return
             case 1 if gate_fix_calls >= 2:                # 13c ·

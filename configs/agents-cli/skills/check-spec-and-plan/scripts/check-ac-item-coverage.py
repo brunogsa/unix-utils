@@ -1,45 +1,37 @@
 #!/usr/bin/env python3
 
-import importlib
-import importlib.util
 import re
 import sys
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR))
+import criterion_grammar
+from document_checks import DOC_KIND, read_first_heading_line
+
 USAGE = """usage: check-ac-item-coverage.py <spec-or-plan>
 Validate the Happy Path, Failure Scenarios and Corner Cases groups under
-Testable Acceptance Criteria. Each group contains #### criterion headings
-or literal None. Failure and corner criteria cite their own inventory items
+Testable Acceptance Criteria. Plans group ##### criteria by kind, with the
+copied user groups in one closed details block and the delivery groups visible.
+Specs use #### titles. Empty groups contain only None.
+Failure and corner criteria cite their own inventory items
 on a Covers line immediately below the criterion heading.
 exit: 0 valid, 1 findings, 2 usage or read error"""
 
 TAC_HEADING = re.compile(r"^## Testable Acceptance Criteria[ \t]*$")
 SECTION_END = re.compile(r"^#{1,2} ")
-CATEGORY_HEADING = re.compile(r"^### (.+?)[ \t]*$")
+DETAILS_TAG = re.compile(r"</?details\b[^>]*>", re.IGNORECASE)
 ITEM = re.compile(r"^[ \t]*- \*\*([EF]\d+):\*\*[ \t]*(.*)$")
 COVERS = re.compile(r"^\*\*Covers:\*\*(.*)$")
 ITEM_TOKEN = re.compile(r"\b[EF]\d+\b")
 NOT_APPLICABLE = re.compile(r"^N/A - \S")
 
-# Each category names the item list its criteria must cite.
 CATEGORY_PREFIXES = {"Happy Path": None, "Failure Scenarios": "F", "Corner Cases": "E"}
 CATEGORY_NAMES = {"E": "corner case", "F": "failure mode"}
 
-PARSE_FENCES = SCRIPT_DIR.parents[2] / "scripts" / "parse-fences.py"
-_spec = importlib.util.spec_from_file_location("parse_fences", PARSE_FENCES)
-
-try:
-    if _spec is None or _spec.loader is None:
-        raise ImportError("no import spec")
-    parse_fences = importlib.util.module_from_spec(_spec)
-    _spec.loader.exec_module(parse_fences)
-except Exception as error:
-    print(f"check-ac-item-coverage.py: cannot load {PARSE_FENCES}: {error}", file=sys.stderr)
-    sys.exit(2)
-
-sys.path.insert(0, str(SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"))
-criterion_grammar = importlib.import_module("criterion_grammar")
+USER = criterion_grammar.USER_SECTION
+DELIVERY = criterion_grammar.DELIVERY_SECTION
+PLAN_PREFIXES = {USER: "UTAC", DELIVERY: "DTAC"}
 
 
 class Criterion:
@@ -51,7 +43,10 @@ class Criterion:
 
 
 class Section:
-    def __init__(self):
+    def __init__(self, plan_prefix=None):
+        self.plan_prefix = plan_prefix
+        self.group_marker = "#### " if plan_prefix else "### "
+        self.title_marker = "#" + self.group_marker
         self.items = {}
         self.criteria = []
         self.legacy_lines = []
@@ -59,18 +54,10 @@ class Section:
 
 
 def read_section_lines(lines):
-    """(line number, text) pairs of the unfenced lines inside
-    the Testable Acceptance Criteria section, or None when the
-    spec has no such section."""
-    in_fence, fence_char, fence_len = False, "", 0
     in_section = False
     found = False
     section_lines = []
-    for number, text in enumerate(lines, start=1):
-        was_fenced = in_fence
-        in_fence, fence_char, fence_len = parse_fences.toggle_fence(text, in_fence, fence_char, fence_len)
-        if was_fenced or in_fence:
-            continue
+    for number, text in lines:
         if SECTION_END.match(text):
             in_section = bool(TAC_HEADING.match(text))
             found = found or in_section
@@ -80,17 +67,88 @@ def read_section_lines(lines):
     return section_lines if found else None
 
 
+def plan_sections(lines, *, plan_only):
+    expected = [DELIVERY] if plan_only else [USER, DELIVERY]
+    headings = [(index, text.rstrip()) for index, (_, text) in enumerate(lines) if text.startswith("### ")]
+    if [title for _, title in headings] != expected:
+        number = lines[headings[0][0]][0] if headings else 1
+        section = Section()
+        section.findings.append((number, "expected these plan headings in order: " + ", ".join(expected)))
+        return [section]
+    sections = []
+    for index, (start, title) in enumerate(headings):
+        end = headings[index + 1][0] if index + 1 < len(headings) else len(lines)
+        section = Section(PLAN_PREFIXES[title])
+        contents = lines[start + 1:end]
+        if title == USER:
+            contents = user_groups(heading=lines[start], lines=contents, section=section)
+        check_plan_details(contents, section=section)
+        parse_groups(contents, section=section, require_criterion=title == USER or plan_only)
+        sections.append(section)
+    check_preamble(lines[:headings[0][0]], section=sections[0])
+    return sections
+
+
+def details_tags(text):
+    return DETAILS_TAG.findall(criterion_grammar.mask_inline_code(text))
+
+
+def check_preamble(lines, *, section):
+    tags = []
+    for number, text in lines:
+        tags.extend(details_tags(text))
+        if text.startswith("#") or ITEM.match(text) or COVERS.match(text):
+            section.findings.append((number, "place groups and inventory under the plan's criterion kind"))
+    if tags and tags != ["<details>", "</details>"]:
+        section.findings.append((lines[0][0], "close the scoring legend details before the plan groups"))
+
+
+def user_groups(*, heading, lines, section):
+    contents = [(number, text) for number, text in lines if text.strip()]
+    is_wrapped = (
+        len(contents) >= 3
+        and contents[0][1].strip() == "<details>"
+        and re.fullmatch(r"<summary>\s*\S.*</summary>", contents[1][1].strip())
+        and criterion_grammar.user_section_close([heading, *contents]) == contents[-1][0]
+    )
+    if not is_wrapped:
+        section.findings.append((heading[0], "wrap all user groups in one closed <details> block with a summary"))
+        return lines
+    return contents[2:-1]
+
+
+def check_plan_details(lines, *, section):
+    depth = 0
+    in_criterion = False
+    for number, text in lines:
+        if criterion_grammar.ANY_HEADING.match(text):
+            if depth:
+                section.findings.append((number, "keep group and criterion headings outside additional details blocks"))
+            in_criterion = bool(criterion_grammar.CRITERION_HEADING.match(text))
+        for tag in details_tags(text):
+            if not in_criterion:
+                section.findings.append((number, "place details blocks only inside individual entries under each group"))
+                return
+            depth += -1 if tag.startswith("</") else 1
+            if depth < 0:
+                section.findings.append((number, "unexpected closing details tag"))
+                return
+    if depth:
+        section.findings.append((lines[-1][0], "close all criterion details blocks"))
+
+
 def split_groups(section_lines, section):
     groups = []
     for number, text in section_lines:
         heading = criterion_grammar.CRITERION_HEADING.match(text)
-        category = CATEGORY_HEADING.match(text)
-        if category and not heading:
-            groups.append((number, category.group(1), []))
+        if text.startswith(section.group_marker) and not heading:
+            groups.append((number, text.removeprefix(section.group_marker).rstrip(), []))
+        elif section.plan_prefix and not heading and criterion_grammar.ANY_HEADING.match(text):
+            section.findings.append((number, f"expected a {section.title_marker}{section.plan_prefix}-n: title or a group like #### Happy Path"))
         elif groups:
             groups[-1][2].append((number, text))
         elif heading or ITEM.match(text) or COVERS.match(text):
-            section.findings.append((number, "place criteria and inventory inside the ### Happy Path, Failure Scenarios or Corner Cases groups"))
+            section.findings.append((number, "place criteria and inventory inside the Happy Path, Failure Scenarios or Corner Cases groups"))
             if heading and criterion_grammar.KIND_BY_PREFIX[heading.group("prefix")] == "legacy":
                 section.legacy_lines.append(number)
     return groups
@@ -102,7 +160,8 @@ def check_group_order(groups, section):
     if actual == expected:
         return
     line = groups[0][0] if groups else 1
-    section.findings.append((line, "expected exactly ### Happy Path, ### Failure Scenarios, ### Corner Cases in that order"))
+    headings = ", ".join(section.group_marker + name for name in expected)
+    section.findings.append((line, f"expected exactly {headings} in that order"))
 
 
 def record_item(section, number, item, prefix, has_criterion):
@@ -119,8 +178,10 @@ def record_item(section, number, item, prefix, has_criterion):
 def record_criterion(section, number, text, heading, prefix):
     if criterion_grammar.KIND_BY_PREFIX[heading.group("prefix")] == "legacy":
         section.legacy_lines.append(number)
-    if not text.startswith("#### "):
-        section.findings.append((number, "use a #### criterion heading within its group"))
+    if not text.startswith(section.title_marker):
+        section.findings.append((number, f"use a {section.title_marker}criterion heading within its group"))
+    if section.plan_prefix and heading.group("prefix") != section.plan_prefix:
+        section.findings.append((number, f"{heading.group('id')}: this subsection requires {section.plan_prefix} criteria"))
     criterion = Criterion(name=heading.group("id"), line=number, prefix=prefix)
     section.criteria.append(criterion)
     return criterion
@@ -168,21 +229,19 @@ def check_group(group, section):
     item_count = len(section.items)
     has_criterion = read_group_entries(lines, section, prefix)
     if not has_criterion:
-        section.findings.append((number, f"{name}: add a #### criterion or literal None"))
+        section.findings.append((number, f"{name}: add a {section.title_marker}criterion or literal None"))
     if prefix and len(section.items) == item_count:
         section.findings.append((number, f"{name}: list a **{prefix}<n>:** item before criteria, or use literal None"))
 
 
-def parse_section(section_lines):
-    section = Section()
+def parse_groups(section_lines, *, section, require_criterion):
     groups = split_groups(section_lines, section)
     check_group_order(groups, section)
     for group in groups:
         check_group(group, section)
-    if not section.criteria:
+    if require_criterion and not section.criteria:
         line = groups[0][0] if groups else 1
         section.findings.append((line, "at least one acceptance criterion is required; all groups cannot be None"))
-    return section
 
 
 def find_uncited_items(section):
@@ -219,22 +278,28 @@ def find_criterion_findings(section):
     return findings
 
 
-def find_findings(path, lines):
+def find_findings(path, text):
+    lines = list(criterion_grammar.unfenced_lines(text))
     section_lines = read_section_lines(lines)
     if section_lines is None:
         return [f"{path}: has no ## Testable Acceptance Criteria section"]
-    section = parse_section(section_lines)
-    located = sorted(section.findings + find_uncited_items(section) + find_criterion_findings(section))
-    legacy = [criterion_grammar.legacy_failure(path, line, "heading") for line in section.legacy_lines]
-    return (
-        legacy
-        + [f"{path}:{line}: {message}" for line, message in located]
-    )
+    kind = DOC_KIND.match(read_first_heading_line(text))
+    if kind and kind.group(1) == "Plan":
+        sections = plan_sections(section_lines, plan_only=criterion_grammar.is_plan_only(lines))
+    else:
+        sections = [Section()]
+        parse_groups(section_lines, section=sections[0], require_criterion=True)
+    findings = []
+    for section in sections:
+        located = sorted(section.findings + find_uncited_items(section) + find_criterion_findings(section))
+        findings.extend(criterion_grammar.legacy_failure(path, line, "heading") for line in section.legacy_lines)
+        findings.extend(f"{path}:{line}: {message}" for line, message in located)
+    return findings
 
 
-def read_lines(path):
+def read_document(path):
     try:
-        return Path(path).read_text(encoding="utf-8").splitlines()
+        return Path(path).read_text(encoding="utf-8")
     except FileNotFoundError:
         print(f"error: file not found: {path}", file=sys.stderr)
     except (OSError, UnicodeDecodeError) as error:
@@ -249,7 +314,7 @@ def main(args):
     if len(args) != 1 or args[0].startswith("-"):
         print(USAGE, file=sys.stderr)
         return 2
-    findings = find_findings(args[0], read_lines(args[0]))
+    findings = find_findings(args[0], read_document(args[0]))
     for finding in findings:
         print(finding)
     return 1 if findings else 0

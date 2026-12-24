@@ -89,7 +89,7 @@ Follow these rules alongside the template and example.
 
 ## Camada 2: acceptance-criteria coverage
 
-- Quote each testable criterion verbatim from a spec `#### UTAC-<n>` or plan `#### DTAC-<n>` entry among the intent sources.
+- Quote each testable criterion verbatim from the spec or plan among the intent sources. Follow the [TAC format](../../../formats/tac.md) to locate the entry.
   - Never cite it by bare number, which the reader cannot open.
 
 - Map tests only when their bodies exercise the criterion's input and assert its outcome. Titles alone prove neither.

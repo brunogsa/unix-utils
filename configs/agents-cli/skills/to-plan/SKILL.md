@@ -5,7 +5,9 @@ description: "Turn already-held context into plan_[slug].md by dispatching plan-
 
 # To Plan
 
-For `example <section>`, return the requested section from the [finished plan example](references/plan_2027-contract-merge.md). Include the [task diagrams](references/contract-merge-dependency-diagrams.md) for Task Breakdown or the [PR rounds](references/contract-merge-pr-diagrams.md) for PR Breakdown.
+For `example Testable Acceptance Criteria`, show the [current template](../../formats/plan/assets/plan-template.md#testable-acceptance-criteria) and explain how the [TAC format](../../formats/tac.md) separates user and delivery criteria.
+
+For other `example <section>` requests, return that section from the [finished plan example](references/plan_2027-contract-merge.md). Include the [task diagrams](references/contract-merge-dependency-diagrams.md) for Task Breakdown or the [PR rounds](references/contract-merge-pr-diagrams.md) for PR Breakdown.
 
 For diagram examples alone, return the requested diagrams. Stop after showing examples without writing files or starting the authoring workflow.
 
@@ -130,7 +132,7 @@ Make no offers, including `plan-to-issue-tracker` or a retry. Never present a fa
 
 Check the file on disk even if the agent says "done".
 
-Check the plan against the template. Happy Path, Failure Scenarios and Corner Cases must each appear once, in that order.
+Check the plan against the [criterion groups](../../formats/tac.md#criterion-groups). Keep delivery titles visible.
 
 Block approval for threats without mitigations. Flag any planned evidence score below the [category minimum](../proof-standards/SKILL.md). Keep both scores fixed during implementation.
 
@@ -170,11 +172,11 @@ Allow at most 2 calls to fix gate failures. Count the interview call as the firs
 
 Treat exit 1 as a finding to fix. For exit 2 or `FAIL exit=2`, inspect the diagnostic.
 
-Send plan defects such as unclosed fences or missing required sections to `plan-editor` and rerun the gates.
+Send plan defects such as page overages, unclosed fences or missing required sections to `plan-editor` and rerun the gates.
 
 If the command, template or a dependency prevents the check from running, report it as unavailable. Neither a plan defect nor an unavailable check counts as a pass.
 
-Then dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan)` in the background. Supply only the plan path and the spec path if one exists.
+Then dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan)` in the background. Supply the plan path, optional public spec path and available interview brief paths.
 
 Always ask the reviewer to verify [source access and self-containment](../../formats/document-sources.md) from the plan alone before comparing it with the spec. Check copied anchors and task prerequisites.
 
@@ -184,7 +186,7 @@ Decide each finding yourself and dispatch `plan-editor` once with every finding 
 
 After the last `plan-editor` batch, rerun the gates and run `diff -u <copy> <plan>`.
 
-Dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan edits)` in the background with that diff and the plan path.
+Dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan edits)` in the background with that diff and the same source paths.
 
 The reviewer judges only the changed lines and reads enough surrounding context to understand them.
 
@@ -200,7 +202,7 @@ List the checks each toggle disabled. Tell the user that no reviewer read the fi
 
 Review the full plan once. Then review only the editor's changes, once. After applying the findings from that review, run only the automated checks.
 
-Check missing details against the recorded replies. A fresh reviewer can spot those gaps.
+Require the fresh reviewer to check [decision-to-criterion coverage](../../formats/plan/references/plan-writing.md#testable-acceptance-criteria) against the recorded replies and spec.
 
 Reviewing the diff can catch defects or gate failures that `plan-editor` introduced before the user reads the plan.
 

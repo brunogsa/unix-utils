@@ -6,13 +6,21 @@ The [criterion parser](../scripts/plan_tasks/criterion_grammar.py) reads the sam
 
 ## Criterion groups
 
-Start the section with the template's collapsed `How evidence is scored` scale. Use these headings once each, in order.
+Start the section with the template's collapsed `How evidence is scored` scale.
+
+In specs, use these headings once each, in order.
 
 1. `### Happy Path`
 2. `### Failure Scenarios`
 3. `### Corner Cases`
 
-Write `#### UTAC-n: title` for a user criterion or `#### DTAC-n: title` for a delivery criterion. Read older third-level titles only when extracting existing criteria.
+Write `#### UTAC-n: title` for a user criterion in specs.
+
+In plans, place `### User Testable Acceptance Criteria` immediately after the scale. Enclose all three groups in one closed-by-default `<details>` block. Omit this subsection in plan-only runs.
+
+Next, place `### Delivery Testable Acceptance Criteria` without an enclosing `<details>` block. Within each subsection, use the same three group names in order at heading level four. Use `##### UTAC-n: title` or `##### DTAC-n: title` respectively.
+
+Keep inventory and criterion IDs scoped to their criterion kind. Read older heading levels only when extracting existing criteria. Limit plans to 64 DTACs.
 
 An empty group contains only `None`. At least one group must contain a criterion. Ignore fenced examples when checking groups.
 
@@ -46,7 +54,7 @@ Replace `DTAC-2: Lint gate` with `DTAC-2: When a pull request adds a lint suppre
 
 ## Scenario and proof blocks
 
-Keep the title visible. Use separate `<details>` blocks at the same level for `Scenario in Gherkin` and `Proofs`, in that order. In plans, insert `Automated tests` between them.
+Keep each title visible within its group. Use separate `<details>` blocks at the same level for `Scenario in Gherkin` and `Proofs`, in that order. In plans, insert `Automated tests` between them.
 
 Put each opening tag, `<summary>` line and closing tag on its own line. Leave blank lines around Markdown content. Omit `open` so readers can expand each block independently.
 

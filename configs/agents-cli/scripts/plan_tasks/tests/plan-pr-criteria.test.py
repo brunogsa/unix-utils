@@ -50,7 +50,7 @@ def test_only_declared_criteria_are_read_from_unfenced_task_fields():
     )
 
 
-@pytest.mark.parametrize("heading", ["###", "####"])
+@pytest.mark.parametrize("heading", ["###", "####", "#####"])
 def test_without_a_spec_the_plan_supplies_user_and_delivery_titles(tmp_path, heading):
     plan = tmp_path / "plan_validation.md"
     plan.write_text(
@@ -66,24 +66,26 @@ def test_without_a_spec_the_plan_supplies_user_and_delivery_titles(tmp_path, hea
     }
 
 
-@pytest.mark.parametrize("heading", ["###", "####"])
-def test_with_a_spec_the_spec_supplies_user_titles_and_the_plan_supplies_delivery_titles(tmp_path, heading):
+@pytest.mark.parametrize("spec_heading,plan_heading", [("###", "###"), ("####", "####"), ("####", "#####")])
+def test_with_a_spec_the_spec_supplies_user_titles_and_the_plan_supplies_delivery_titles(
+    tmp_path, spec_heading, plan_heading
+):
     plan = tmp_path / "plan_validation.md"
     plan.write_text(
         "## Testable Acceptance Criteria\n"
-        f"{heading} UTAC-{2}: Reject invalid values\n"
-        f"{heading} UTAC-{8}: Reject invalid fields\n"
-        f"{heading} DTAC-{10}: Verify the validation path in CI\n",
+        f"{plan_heading} UTAC-2: Reject invalid values\n"
+        f"{plan_heading} UTAC-8: Reject invalid fields\n"
+        f"{plan_heading} DTAC-10: Verify the validation path in CI\n",
         encoding="utf-8",
     )
     spec = tmp_path / "spec_validation.md"
     spec.write_text(
         "## Testable Acceptance Criteria\n"
-        f"{heading} UTAC-{2}: Explain invalid values\n"
+        f"{spec_heading} UTAC-2: Explain invalid values\n"
         "```markdown\n"
-        f"{heading} UTAC-{5}: Example criterion\n"
+        f"{spec_heading} UTAC-5: Example criterion\n"
         "```\n"
-        f"{heading} UTAC-{12}: Preserve accepted values\n",
+        f"{spec_heading} UTAC-12: Preserve accepted values\n",
         encoding="utf-8",
     )
 

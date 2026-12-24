@@ -14,11 +14,15 @@ exit: not a command; imported by the spec and plan checkers
 """
 
 import re
+import runpy
 from dataclasses import dataclass, field
 from pathlib import Path
 
 LEGACY_PREFIX_SPLIT_FOR_ID_SWEEP = "A" + "C"
-RENAME_SCRIPT = Path(__file__).resolve().parents[1] / "rename-criterion-ids.py"
+SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+RENAME_SCRIPT = SCRIPTS_DIR / "rename-criterion-ids.py"
+FENCES = runpy.run_path(str(SCRIPTS_DIR / "parse-fences.py"))
+mask_inline_code = FENCES["mask_inline_code"]
 
 UTAC_ID = re.compile(r"\bUTAC-(\d+)\b")
 DTAC_ID = re.compile(r"\bDTAC-(\d+)\b")
@@ -26,15 +30,17 @@ CRITERION_ID = re.compile(r"\b(?:UTAC|DTAC)-\d+\b")
 LEGACY_ID = re.compile(rf"\b{LEGACY_PREFIX_SPLIT_FOR_ID_SWEEP}-(\d+)\b")
 
 CRITERION_HEADING = re.compile(
-    rf"^#{{3,4}} (?P<id>(?P<prefix>UTAC|DTAC|{LEGACY_PREFIX_SPLIT_FOR_ID_SWEEP})-(?P<number>\d+)):[ \t]*(?P<title>.*?)[ \t]*$"
+    rf"^#{{3,5}} (?P<id>(?P<prefix>UTAC|DTAC|{LEGACY_PREFIX_SPLIT_FOR_ID_SWEEP})-(?P<number>\d+)):[ \t]*(?P<title>.*?)[ \t]*$"
 )
 KIND_BY_PREFIX = {"UTAC": "user", "DTAC": "delivery", LEGACY_PREFIX_SPLIT_FOR_ID_SWEEP: "legacy"}
 
 ENTRY_PARTS = ("title", "scenario", "automated_tests", "proofs")
 
 SECTION_HEADING = re.compile(r"^## (?P<name>.*?)[ \t]*$")
+USER_SECTION = "### User Testable Acceptance Criteria"
+DELIVERY_SECTION = "### Delivery Testable Acceptance Criteria"
+PLAN_ONLY_HEADER = re.compile(r"^Spec:[ \t]*N/A\b")
 ANY_HEADING = re.compile(r"^#{1,6} ")
-FENCE = re.compile(r"^[ \t]*(```|~~~)")
 TESTS_MARKER = "<summary>Automated tests</summary>"
 PROOFS_MARKER = "<summary>Proofs</summary>"
 SECTION_MODES = {
@@ -99,6 +105,34 @@ class Entry:
     proofs: list = field(default_factory=list)
 
 
+def is_plan_only(lines):
+    for _, text in lines:
+        if SECTION_HEADING.match(text):
+            break
+        if PLAN_ONLY_HEADER.match(text):
+            return True
+    return False
+
+
+def user_section_close(lines):
+    inside_user = False
+    depth = 0
+    for number, text in lines:
+        if text.rstrip() == USER_SECTION:
+            inside_user = True
+        elif not inside_user:
+            continue
+        elif text.startswith(("# ", "## ", "### ")):
+            break
+        elif text.strip() == "<details>":
+            depth += 1
+        elif text.strip() == "</details>":
+            depth -= 1
+            if depth == 0:
+                return number
+    return None
+
+
 def read_entries(text, section=None):
     """Return every criterion entry in document order.
 
@@ -106,7 +140,7 @@ def read_entries(text, section=None):
     """
     entries = []
     reader = None
-    for line_number, line in _unfenced_lines(text, section):
+    for line_number, line in unfenced_lines(text, section=section):
         heading = CRITERION_HEADING.match(line)
         if reader and (heading or ANY_HEADING.match(line)):
             reader.finish_proof()
@@ -154,14 +188,12 @@ def entry_shape(entry):
     return tuple(part for part in ENTRY_PARTS if held[part])
 
 
-def _unfenced_lines(text, section):
-    in_fence = False
+def unfenced_lines(text, *, section=None):
     in_section = section is None
-    for line_number, line in enumerate(text.split("\n"), start=1):
-        if FENCE.match(line):
-            in_fence = not in_fence
-            continue
-        if in_fence:
+    lines = text.split("\n")
+    events, _ = FENCES["scan_fence_events"](lines, indent=True)
+    for line_number, (line, event) in enumerate(zip(lines, events), start=1):
+        if event.event or event.in_fence:
             continue
         section_heading = SECTION_HEADING.match(line)
         if section is not None and section_heading:

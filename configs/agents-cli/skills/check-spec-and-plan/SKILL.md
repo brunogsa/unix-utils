@@ -9,7 +9,9 @@ Use the document paths and review settings the caller provides. Report what went
 
 Before any standalone or paired check, run the [public document extractor](../../scripts/extract-public-document.py) on each local document. Save stdout to fresh scratchpad copies with the original filenames. Stop on failure.
 
-Use only those copies for validation, coverage, rendering and reviewer inputs. Refresh them after edits. Editors apply fixes to the originals above the private record.
+Validate, render and review only the public copies. Refresh them after edits. Editors apply fixes to the originals above the private record.
+
+For decision coverage, give the plan reviewer the approved interview briefs separately as private context. If the only copy is inside the original plan, supply that path solely to read its [private interview record](../../formats/document-sources.md#local-interview-record). Keep it out of public copies and reports.
 
 Run `~/unix-utils/configs/agents-cli/scripts/check-spec-and-plan.py` with one of the following operations.
 
@@ -59,10 +61,12 @@ Run the formal checks in this order.
 | Every diagram renders | [`check-mermaid-renders.py`](scripts/check-mermaid-renders.py) | a diagram `mmdc` cannot parse | Always on |
 | Each document stands alone | [`check-document-links.py`](scripts/check-document-links.py), then a fresh reviewer | local links, unpinned files, inaccessible sources or missing context under the [source rules](../../formats/document-sources.md) | Always on |
 | Every template section is written | [`check-sections.py`](scripts/check-sections.py) | a dropped heading, misplaced Glossary or missing leading Mermaid diagram in the design sections or Context Diagram (unless N/A applies) | Always on |
-| Every criterion entry is well formed | [`check-tac-shape.py`](scripts/check-tac-shape.py) | missing title or collapsed blocks (Scenario, Automated tests for plans, Proofs), malformed proof item or scores, repeated criterion number or more than 64 criteria | Always on |
+| Every criterion entry is well formed | [`check-tac-shape.py`](scripts/check-tac-shape.py) | invalid title, block layout or scores, repeated criterion number or more than 64 UTACs in specs or DTACs in plans | Always on |
 | Proofs are readable and sufficient | `spec-reviewer` or `plan-reviewer` | missing score legend, unclear artifact or observation, planned score below required, or actual score in a spec or plan | Always on |
 | Every section stays within its limits | [`check-section-limits.py`](scripts/check-section-limits.py) | a section over its limits, a Glossary over eight entries, or an invalid Extended Glossary link or section | Always on |
+| Each document fits its page limits | [`count-doc-length.py`](../../scripts/count-doc-length.py) | a spec or plan over either [Markdown source limit](../doc-standards/SKILL.md), or a flagged details block | Always on |
 | Every criterion has a test | [`check-ac-coverage.py`](scripts/check-ac-coverage.py), then `plan-reviewer` | a plan criterion with no test under Automated tests and no review check under Proofs, or a spec UTAC the plan does not copy verbatim | Always on |
+| Every decision has delivery coverage | `plan-reviewer` | missing or superficial [decision-to-criterion coverage](../../formats/plan/references/plan-writing.md#testable-acceptance-criteria) against the interview and spec | Always on |
 | Every cited criterion is its task's | [`check-ac-task-consistency.py`](scripts/check-ac-task-consistency.py) | a test whose `// T<n>` task omits its criterion, or a PR coverage list that differs from what its tasks' tests cover | Always on |
 | Every test has a task | [`check-test-distribution.py`](scripts/check-test-distribution.py) | a test under Automated tests whose `// T<n>` tag names no task in Task Breakdown | Always on |
 | How would this break? | [`check-coverage-checklists.py`](scripts/check-coverage-checklists.py), then `spec-reviewer` for specs or `plan-reviewer` for plans | incomplete checklists or missing ways each criterion could fail in production | Always on |

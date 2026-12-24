@@ -26,7 +26,7 @@ Remove HTML comments. Keep headings and PT-BR sentences verbatim, in order. Fill
 - Rename `functionNode` in node and edges.
 - {FUNCTION}, {PARAMS}, {RETURN_TYPE}, {NODE_DOES}: code node. {EXTERNAL_SYSTEM}, {PROTOCOL}, {CALLS}: external system. {EDGE_LABEL}: payload in PT-BR.
 - {METRIC}, {VALUE}, {LIMIT}, {UNTESTED_LINES}: over-limit metric, or untested lines.
-- {TAC_TEXT}, {TAC_URL}: verbatim spec `#### UTAC-<n>` or plan `#### DTAC-<n>` criterion and commit permalink.
+- {TAC_TEXT}, {TAC_URL}: verbatim criterion from the spec or plan and its commit permalink.
 - {ASSERTS}: one PT-BR line explaining what the assertions check.
 - {VERDICT}: sim or não. {JUDGMENT_NOTE}: one supporting PT-BR clause.
 - {ASSERT_LINE}: supporting assertion's line.

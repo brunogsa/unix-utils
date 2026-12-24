@@ -20,7 +20,7 @@ Follow the JSON order. It puts uncovered TACs first because missing tests are th
 
 For the current TAC, show these four parts in this order.
 
-- Quote the TAC's `#### UTAC-<n>` or `#### DTAC-<n>` heading and scenario from the spec or plan.
+- Quote the criterion heading and scenario from the spec or plan. Specs use level 4 for UTACs. Plans use level 5 for both UTACs and DTACs.
 
 - Show its trace row with the PR, tasks, status and each test's `file:line` and name.
 
