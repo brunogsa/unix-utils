@@ -63,17 +63,17 @@ Standalone tmux, Neovim and Ghostty configuration changes are always Low. In mix
 
 ## Testing
 
-Find affected suites by searching for the changed script or entrypoint. Check [pytest.ini](pytest.ini) for filename patterns. Pass suite files to the [runner](run-tests.py). It rejects directories.
+Find affected suites by searching for the changed script or entrypoint. Check [pytest.ini](configs/agents-cli/pytest.ini) for filename patterns. Pass suite files to the [runner](configs/agents-cli/run-tests.py). It rejects directories.
 
 ```bash
-./run-tests.py <suite-file-path> [<suite-file-path>...]
+./configs/agents-cli/run-tests.py <suite-file-path> [<suite-file-path>...]
 ```
 
-- Reserve a full `./run-tests.py` run for batch completion or shared test infrastructure changes. Follow the global limits for slow commands.
+- Reserve a full `./configs/agents-cli/run-tests.py` run for batch completion or shared test infrastructure changes. Follow the global limits for slow commands.
 
-- Runs by the same user share the [xdist worker budget](conftest.py) of 75% of available logical CPUs, rounded down with a minimum of one.
+- Runs by the same user share the [xdist worker budget](configs/agents-cli/conftest.py) of 75% of available logical CPUs, rounded down with a minimum of one.
 
-- Only when the user explicitly says they are stepping away, run `UNIX_UTILS_AWAY=1 ./run-tests.py` with the usual arguments. Keep it local to each command. Use the default when uncertain.
+- Only when the user explicitly says they are stepping away, run `UNIX_UTILS_AWAY=1 ./configs/agents-cli/run-tests.py` with the usual arguments. Keep it local to each command. Use the default when uncertain.
 
   Away mode leaves one logical CPU for the OS, with at least one worker. The headroom check still applies.
 

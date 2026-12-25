@@ -1,10 +1,3 @@
-"""Blackbox tests for check-agent-contract.py.
-
-Usage:
-  ./run-tests.py configs/agents-cli/scripts/tests/\
-check-agent-contract.test.py
-"""
-
 import importlib
 import os
 import subprocess

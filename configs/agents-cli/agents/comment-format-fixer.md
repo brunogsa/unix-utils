@@ -54,7 +54,7 @@ Accept only source files the caller created or edited this session in a supporte
 - After any edit to the checker or its `comment_format/` modules, run all five suites. They must pass.
 
   ```bash
-  ~/unix-utils/run-tests.py \
+  ~/unix-utils/configs/agents-cli/run-tests.py \
     ~/unix-utils/configs/agents-cli/tools/doc-format/tests/check-comment-format.test.py \
     ~/unix-utils/configs/agents-cli/tools/doc-format/tests/check-comment-format-dialects.test.py \
     ~/unix-utils/configs/agents-cli/tools/doc-format/tests/comment-cli.test.py \

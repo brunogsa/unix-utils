@@ -3,10 +3,6 @@
 Fixtures: none on disk. Each test writes a spec or plan to
 tmp_path from the builders below, so no run can be steered by a
 planning document its author is still editing.
-
-Usage:
-  ./run-tests.py configs/agents-cli/skills/\
-check-spec-and-plan/scripts/tests/check-tac-shape.test.py
 """
 
 import importlib.util

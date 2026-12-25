@@ -447,39 +447,15 @@ pipx inject pytest 'markdown-it-py>=3,<5'
 
 pipx inject pytest pytest-xdist
 
-# pyrightconfig.json - point the type checker at the pipx
-# pytest venv's site-packages.
-#
-# pipx isolates pytest in its own venv, on no interpreter
-# path Pyright resolves against, so every test file that
-# imports pytest reports "Import 'pytest' could not be
-# resolved" - noise that buries real import errors.
-#
-# Generated here, not committed: the path embeds the pipx
-# home and the CPython minor version, both machine- and
-# OS-specific. Pyright does not expand ${env:HOME} inside
-# pyrightconfig.json, so no committed literal fits both.
 pytest_site_packages_matches=(
     "$(pipx environment --value PIPX_LOCAL_VENVS)"/pytest/lib/python*/site-packages
 )
 pytest_site_packages="${pytest_site_packages_matches[${#pytest_site_packages_matches[@]}-1]}"
 
 if [[ -d "$pytest_site_packages" ]]; then
-    cat > ~/unix-utils/pyrightconfig.json <<EOF
-{
-  "extraPaths": ["configs/agents-cli/scripts", "$pytest_site_packages"]
-}
-EOF
-    echo "pyrightconfig.json -> $pytest_site_packages"
-
-    # The scripts tree's committed pyrightconfig.json shadows
-    # this root one for files under it and cannot name this
-    # path either, so it points at this gitignored link.
     ln -sfn "$pytest_site_packages" ~/unix-utils/configs/agents-cli/scripts/.pytest-site-packages
 else
-    # Unresolvable rather than silently wrong: a stale config
-    # would keep reporting the import error it exists to fix.
-    echo "WARNING: no pipx pytest site-packages found; pyrightconfig.json not written" >&2
+    echo "WARNING: Pyright cannot find pytest in pipx" >&2
 fi
 
 # Runs unconditionally on macOS and Linux, never skipped on an
@@ -517,13 +493,7 @@ ln -sf ~/unix-utils/configs/agents-cli/scripts ~/.claude/
 ln -sf ~/unix-utils/configs/agents-cli/agents ~/.claude/
 ln -sf ~/unix-utils/configs/agents-cli/settings.json ~/.claude/
 
-# Pyright walks up from a file's path as opened, not from
-# its symlink target, and ~/.claude has no .git, so files
-# opened through the symlinks above never find the repo's
-# generated config without this link.
-if [[ -f ~/unix-utils/pyrightconfig.json ]]; then
-    ln -sf ~/unix-utils/pyrightconfig.json ~/.claude/pyrightconfig.json
-fi
+ln -sf ~/unix-utils/configs/agents-cli/pyrightconfig.json ~/.claude/pyrightconfig.json
 
 # ccstatusline's own config, rendered via statusLine.command.
 #

@@ -18,6 +18,20 @@ TEST_REQUIREMENTS_FILES = [
     "dev-requirements.txt",
 ]
 TEST_DEPENDENCY_GROUPS = ["test", "dev"]
+HARNESS_DIR = Path("configs/agents-cli")
+HARNESS_TEST_PACKAGES = ("pytest-xdist", "pyyaml", "markdown-it-py>=3,<5")
+
+
+def pytest_command_for_tree(repo_dir, command):
+    root = Path(repo_dir)
+    if (root / "pytest.ini").is_file() or not (root / HARNESS_DIR / "pytest.ini").is_file():
+        return command
+    separator = command.index("--")
+    uv = command[:separator]
+    for package in HARNESS_TEST_PACKAGES:
+        if package not in uv:
+            uv.extend(["--with", package])
+    return [*uv, *command[separator:], str(HARNESS_DIR)]
 
 
 def _read_pyproject(repo_dir):

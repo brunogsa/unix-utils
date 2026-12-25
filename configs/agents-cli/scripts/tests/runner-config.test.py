@@ -25,21 +25,18 @@ import unittest
 from contextlib import contextmanager
 from pathlib import Path
 
-# This file sits at configs/agents-cli/scripts/tests/,
-# so the repo root is four parents up: tests -> scripts ->
-# agents-cli -> configs -> repo root.
-REPO_ROOT = Path(__file__).resolve().parents[4]
-PYTEST_INI = REPO_ROOT / "pytest.ini"
+HARNESS_ROOT = Path(__file__).resolve().parents[2]
+PYTEST_INI = HARNESS_ROOT / "pytest.ini"
 
 # The five suites that predate this work's *.test.py convention
 # and must keep collecting once python_files also matches the
 # new pattern.
 PRE_EXISTING_SUITES = [
-    "configs/agents-cli/skills/brag/scripts/tests/test_parsers_parity.py",
-    "configs/agents-cli/skills/usage-audit/scripts/tests/test_build_usage_viewer.py",
-    "configs/agents-cli/skills/usage-audit/scripts/tests/test_claude_usage_report.py",
-    "configs/agents-cli/skills/usage-audit/scripts/tests/test_config_change_ledger.py",
-    "configs/agents-cli/lib/review/scripts/tests/test_delivered_work_ledger.py",
+    "skills/brag/scripts/tests/test_parsers_parity.py",
+    "skills/usage-audit/scripts/tests/test_build_usage_viewer.py",
+    "skills/usage-audit/scripts/tests/test_claude_usage_report.py",
+    "skills/usage-audit/scripts/tests/test_config_change_ledger.py",
+    "lib/review/scripts/tests/test_delivered_work_ledger.py",
 ]
 
 FIXTURE_PY_BODY = "def test_fixture_passes():\n    assert 1 + 1 == 2\n"
@@ -57,10 +54,10 @@ def run_fixture_pytest(tmp_path, *extra_args, auto_workers=1):
 def prepare_worker_probe(checkout):
     checkout.mkdir()
     (checkout / "pytest.ini").write_text(PYTEST_INI.read_text())
-    (checkout / "conftest.py").write_text((REPO_ROOT / "conftest.py").read_text())
-    helper = Path("configs/agents-cli/scripts/git_ignored.py")
+    (checkout / "conftest.py").write_text((HARNESS_ROOT / "conftest.py").read_text())
+    helper = Path("scripts/git_ignored.py")
     (checkout / helper).parent.mkdir(parents=True)
-    (checkout / helper).write_text((REPO_ROOT / helper).read_text())
+    (checkout / helper).write_text((HARNESS_ROOT / helper).read_text())
     (checkout / "sample-check.test.py").write_text(FIXTURE_PY_BODY)
     (checkout / "worker_probe.py").write_text(
         "import os\n"
@@ -310,22 +307,22 @@ class TestRunnerConfigHappy(unittest.TestCase):
     def test_should_list_each_pre_existing_suite_as_a_path_that_resolves_under_the_repo_root(self):
         for suite in PRE_EXISTING_SUITES:
             self.assertTrue(
-                (REPO_ROOT / suite).is_file(),
+                (HARNESS_ROOT / suite).is_file(),
                 msg=f"{suite} does not resolve to a real file under "
-                    f"{REPO_ROOT} - PRE_EXISTING_SUITES entries must be "
-                    f"repo-root-relative paths, not substrings")
+                    f"{HARNESS_ROOT} - PRE_EXISTING_SUITES entries must be "
+                    f"harness-relative paths, not substrings")
 
     def test_should_still_list_all_five_pre_existing_test_prefixed_suites_after_the_config_change(self):
         with tempfile.TemporaryDirectory() as tmp:
             result = subprocess.run(
                 [sys.executable, "-m", "pytest", "--collect-only", "-q",
                  "--basetemp", str(Path(tmp) / "pytest-tmp")],
-                cwd=REPO_ROOT, capture_output=True, text=True,
+                cwd=HARNESS_ROOT, capture_output=True, text=True,
             )
 
         self.assertEqual(
             result.returncode, 0,
-            msg=f"repo-root collection failed:\n{result.stdout}{result.stderr}")
+            msg=f"harness collection failed:\n{result.stdout}{result.stderr}")
 
         for suite in PRE_EXISTING_SUITES:
             self.assertIn(
@@ -339,11 +336,11 @@ class TestAssertionIntrospection(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             (tmp_path / "pytest.ini").write_text(PYTEST_INI.read_text())
-            conftest = REPO_ROOT / "conftest.py"
+            conftest = HARNESS_ROOT / "conftest.py"
             if conftest.is_file():
                 (tmp_path / "conftest.py").write_text(conftest.read_text())
-                helper = REPO_ROOT / "configs/agents-cli/scripts/git_ignored.py"
-                helper_copy = tmp_path / "configs/agents-cli/scripts/git_ignored.py"
+                helper = HARNESS_ROOT / "scripts/git_ignored.py"
+                helper_copy = tmp_path / "scripts/git_ignored.py"
                 helper_copy.parent.mkdir(parents=True)
                 helper_copy.write_text(helper.read_text())
             (tmp_path / "sample-check.test.py").write_text(
@@ -365,10 +362,7 @@ class TestExplicitSuiteSelection(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.checkout = Path(tmp.name) / "checkout"
         prepare_worker_probe(self.checkout)
-        agents_dir = Path("configs/agents-cli")
-        nested_conftest = REPO_ROOT / agents_dir / "conftest.py"
-        (self.checkout / agents_dir / "conftest.py").write_text(nested_conftest.read_text())
-        self.suites = agents_dir / "selection_cases"
+        self.suites = Path("selection_cases")
         suite_dir = self.checkout / self.suites
         suite_dir.mkdir()
         (suite_dir / "first.test.py").write_text(FIXTURE_PY_BODY)

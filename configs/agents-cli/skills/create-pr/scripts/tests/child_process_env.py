@@ -1,1 +1,1 @@
-../../../../../../tests/support/child_process_env.py
+../../../../tests/support/child_process_env.py

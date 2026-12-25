@@ -1,10 +1,3 @@
-"""Blackbox tests for post-resume-prompt-after-api-error.py.
-
-Usage:
-  ./run-tests.py configs/agents-cli/hooks/tests/\
-post-resume-prompt-after-api-error.test.py
-"""
-
 import hashlib
 import importlib
 import json

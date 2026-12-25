@@ -39,6 +39,7 @@ from quality_metrics.related_e2e_specs import (
     first_jest_error_line,
     summed_hits,
 )
+from quality_metrics.python_test_deps import pytest_command_for_tree
 from quality_metrics.repo_paths import repo_relative_hits
 from quality_metrics.tool_map import LazyToolMap
 from quality_metrics.tools import PYTHON_MODULE_COMMAND, ToolError, run_command, run_tool
@@ -775,10 +776,12 @@ def run_repo_jest(repo, timeout_seconds=None, base_ref=None, changed_paths=()):
 
 
 def _run_pytest_cov_retrying_offline_when_uv_unavailable(repo, pytest_arguments, *, env, timeout_seconds):
-    result = run_command([*PYTEST_COV_COMMAND, *pytest_arguments], cwd=repo, env=env, timeout=timeout_seconds)
+    command = pytest_command_for_tree(repo, [*PYTEST_COV_COMMAND, *pytest_arguments])
+    result = run_command(command, cwd=repo, env=env, timeout=timeout_seconds)
     if result.returncode == 0 or not UV_PYTEST_COV_UNAVAILABLE.search(result.stderr):
         return result
-    return run_command([*PYTEST_COV_OFFLINE_COMMAND, *pytest_arguments], cwd=repo, env=env, timeout=timeout_seconds)
+    offline = pytest_command_for_tree(repo, [*PYTEST_COV_OFFLINE_COMMAND, *pytest_arguments])
+    return run_command(offline, cwd=repo, env=env, timeout=timeout_seconds)
 
 
 def run_repo_pytest_cov(repo, timeout_seconds=None, base_ref=None, changed_paths=()):

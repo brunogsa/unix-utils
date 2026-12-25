@@ -1,13 +1,11 @@
 import importlib
 import json
-from pathlib import Path
 
 import pytest
 
 
 @pytest.fixture
-def aggregator(monkeypatch):
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]))
+def aggregator():
     return importlib.import_module("scripts.aggregate_benchmark")
 
 

@@ -41,7 +41,7 @@ def main(arguments):
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
     instruction_status = report.run_report(targets)
-    runtime_status = runtime.check_runtime(repo, skill / "suite-baselines.json") if own_repo or not arguments else 0
+    runtime_status = runtime.check_runtime(agents_cli, skill / "suite-baselines.json") if own_repo or not arguments else 0
     if instruction_status or runtime_status:
         return 1
     print("All budgets met ✓")

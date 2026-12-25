@@ -120,7 +120,7 @@ class RunnerOutcome(NamedTuple):
 def test_main_reports_the_gate_and_suite_outcomes(
     runner, monkeypatch, capsys, tmp_path, outcome: RunnerOutcome,
 ):
-    gate = tmp_path / "configs/agents-cli/scripts/check-machine-headroom.py"
+    gate = tmp_path / "scripts/check-machine-headroom.py"
     fake_pytest = tmp_path / "bin" / "pytest"
     make_executable(gate)
     make_executable(fake_pytest)
@@ -180,7 +180,7 @@ def test_main_reports_the_gate_and_suite_outcomes(
 
 @pytest.fixture
 def timed_main(runner, monkeypatch, tmp_path, capsys):
-    gate = tmp_path / "configs/agents-cli/scripts/check-machine-headroom.py"
+    gate = tmp_path / "scripts/check-machine-headroom.py"
     make_executable(gate)
     fake_pytest = tmp_path / "bin" / "pytest"
     make_executable(fake_pytest)

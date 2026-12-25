@@ -174,7 +174,7 @@ Use the actual worker count to look up [the baseline](suite-baselines.json). Rep
 
 A missing or incompatible measurement, incomplete run or test failure fails the audit.
 
-When explicitly calibrating, time one successful full run per worker count with `./run-tests.py -- -n N`. Verify how many workers actually ran. Record the machine, commit and seconds.
+When explicitly calibrating, time one successful full run per worker count with `~/unix-utils/configs/agents-cli/run-tests.py -- -n N`. Verify how many workers actually ran. Record the machine, commit and seconds.
 
 Keep the shared worker limits. Never update a baseline automatically.
 

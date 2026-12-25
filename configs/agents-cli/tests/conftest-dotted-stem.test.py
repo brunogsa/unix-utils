@@ -1,7 +1,3 @@
-# conftest-dotted-stem.test.py - pytest suite for the repo-root
-# conftest.py, whose finder makes a failed assert in a
-# `<stem>.test.py` file print pytest's operand diff.
-#
 # Each scenario builds a throwaway rootdir holding copies of
 # the real conftest.py and pytest.ini, so pytest names the
 # test module from its path under that rootdir exactly as it
@@ -18,7 +14,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REAL_PYTEST = Path.home() / ".local" / "bin" / "pytest"
-GIT_IGNORED_HELPER = "configs/agents-cli/scripts/git_ignored.py"
+GIT_IGNORED_HELPER = "scripts/git_ignored.py"
 OPERAND_DIFF_LINE = "At index 0 diff"
 PASSING_TEST_BODY = "def test_should_pass():\n    assert True\n"
 FAILING_TEST_BODY = (

@@ -16,8 +16,6 @@ from types import SimpleNamespace
 
 import pytest
 
-SKILL_DIR = Path(__file__).resolve().parents[2]
-
 SKILL_MD = """---
 name: demo
 description: original description
@@ -46,7 +44,6 @@ LOOP_DEFAULTS = {
 
 
 def _load_run_loop(monkeypatch):
-    monkeypatch.syspath_prepend(str(SKILL_DIR))
     module = importlib.import_module("scripts.run_loop")
 
     # A fixed clock keeps every printed elapsed time at 0.0s and

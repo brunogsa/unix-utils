@@ -10,7 +10,6 @@ Usage:
 import importlib
 import json
 import subprocess
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,9 +17,6 @@ SKILL_DIR = Path(__file__).resolve().parents[2]
 
 
 def _load_improve_description():
-    # improve_description imports `scripts.utils`, which
-    # resolves against the skill directory.
-    sys.path.insert(0, str(SKILL_DIR))
     return importlib.import_module("scripts.improve_description")
 
 
