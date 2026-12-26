@@ -57,6 +57,7 @@ def executable(path, body):
 
 
 def git(repo, *args):
+    repo = Path(repo)
     return subprocess.check_output(
         ["git", "-C", repo, *args], text=True, env=support.isolated_env(repo.parent), timeout=10,
     ).strip()
@@ -203,7 +204,11 @@ def delivery(tmp_path):
     env = support.isolated_env(tmp_path)
     env.update(PATH=f"{tmp_path}:{env['PATH']}", PYTHONPATH=str(tmp_path), FIXTURE_CPUS="5")
     (tmp_path / "sitecustomize.py").write_text(CPU_COUNTS)
-    executable(tmp_path / "uv", FAKE_MACHINE)
+    launcher = tmp_path / "uv"
+    executable(launcher, FAKE_MACHINE)
+    preflight = subprocess.run([launcher, "--version"], env=env, timeout=10)
+    assert preflight.returncode == 127
+    assert not (Path(env["HOME"]) / "probes").exists()
     executable(tmp_path / "gh", '#!/bin/sh\nexit 1\n')
     run = Delivery(tmp_path, env)
     run.describe({1: [1], 2: [2]})
