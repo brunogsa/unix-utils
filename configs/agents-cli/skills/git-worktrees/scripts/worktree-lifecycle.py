@@ -444,7 +444,9 @@ def delete_integrated_branch(root, state, saved):
         return
     ref = f"refs/heads/{branch}"
     branches = git(root, "for-each-ref", "--format=%(refname)", ref).splitlines()
-    if saved["status"] == "deleting" and not branches:
+    if saved["status"] == "deleting":
+        if branches:
+            raise ValueError(f"{branch} must be absent after the previous deletion attempt")
         return
     checkout = integration_checkout(root, saved["destination"])
     verify_destination(root, saved, saved["tip"])
