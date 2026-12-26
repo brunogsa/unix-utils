@@ -1,0 +1,142 @@
+from dataclasses import replace
+
+from assignment_checkout import verified_directory
+from delivery_plan import Hold, git, read_plan, ready_base
+
+
+def with_completed(plan, record):
+    completed = {str(task) for task in record.get("completed", [])}
+    return replace(plan, done=plan.done | completed)
+
+
+def clean_directory(checkout):
+    path = verified_directory(checkout)
+    if git("status", "--porcelain", "--untracked-files=all", cwd=path):
+        raise Hold(f"{path} must be clean before integration")
+    for marker in ("index.lock", "MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD"):
+        if (path / git("rev-parse", "--git-path", marker, cwd=path)).exists():
+            raise Hold(f"{path} has unfinished Git work at {marker}")
+    return path
+
+
+def verify_integration(request, label, parents, record):
+    pr = request["prs"][label]
+    checkout = record["integration"]
+    if checkout["branch"] != pr["branch"] or record["owner"] != pr["owner"]:
+        raise Hold(f"{label} branch or owner changed")
+    if record["parent_tips"] != parents or record["root_tip"] != request["tip"]:
+        raise Hold(f"{label} parent or root tip changed")
+    return clean_directory(checkout)
+
+
+def finish(event, record, worker):
+    task = event["task"]
+    tip = event["tip"]
+    if task not in record["active"]:
+        if worker["finished_tip"] != tip:
+            raise Hold(f"Task {task} already reported another tip")
+        return record
+    git("merge-base", "--is-ancestor", worker["tip"], tip)
+    finished = {**worker, "tip": tip, "finished_tip": tip}
+    clean_directory(finished)
+    return {
+        **record, "workers": {**record["workers"], str(task): finished},
+        "active": [number for number in record["active"] if number != task],
+        "pending": [*record["pending"], task],
+    }
+
+
+def require_next(change, record, task):
+    remaining = [int(number) for number in change.tasks if int(number) not in record["completed"]]
+    if task not in record["pending"] or remaining[:1] != [task]:
+        raise Hold(f"Task {task} must be pending and next in plan order")
+
+
+def prepare(record, worker, path):
+    base = record["integration"]["tip"]
+    git("rebase", base, cwd=path)
+    tip = git("rev-parse", "HEAD", cwd=path)
+    git("merge-base", "--is-ancestor", base, tip)
+    updated = {**worker, "tip": tip}
+    clean_directory(updated)
+    candidate = {"pr": worker["pr"], "task": worker["task"], "base_tip": base, "tip": tip}
+    return {
+        **record, "candidate": candidate,
+        "workers": {**record["workers"], str(worker["task"]): updated},
+    }
+
+
+def verify_approval(event, candidate, owner):
+    if event["approved"] is not True or any(event[key] != value for key, value in candidate.items()):
+        raise Hold("Approval must match the prepared task and integration base")
+    if event["checks"] != candidate["tip"]:
+        raise Hold("Repeat checks on the prepared task tip")
+    review = event["review"]
+    reviewer = review["reviewer"]
+    if not isinstance(reviewer, str) or not reviewer.strip():
+        raise Hold("Independent review requires a named reviewer")
+    if reviewer.strip().casefold() == owner.strip().casefold():
+        raise Hold("The PR owner cannot provide independent review")
+    if review["verdict"] != "PASS" or review["tip"] != candidate["tip"]:
+        raise Hold("Repeat independent review on the prepared task tip")
+
+
+def advance(record, tip):
+    return {**record, "integration": {**record["integration"], "tip": tip}, "candidate": None}
+
+
+def integrate(event, record, path):
+    candidate = record.get("candidate")
+    if not candidate:
+        raise Hold("Prepare the next pending task before integration")
+    verify_approval(event, candidate, record["owner"])
+    git("merge", "--ff-only", candidate["tip"], cwd=path)
+    updated = advance(record, candidate["tip"])
+    clean_directory(updated["integration"])
+    task = candidate["task"]
+    return {
+        **updated, "completed": [*record["completed"], task],
+        "pending": [number for number in record["pending"] if number != task],
+    }
+
+
+def resume(event, record):
+    base = record["integration"]["tip"]
+    if event["approved"] is not True or event["base_tip"] != base:
+        raise Hold("Resume requires approval from the recorded integration base")
+    git("merge-base", "--is-ancestor", base, event["tip"])
+    return advance(record, event["tip"])
+
+
+def transition(request, record):
+    event = request["event"]
+    label = event["pr"]
+    action = event["action"]
+    if "batch" in event:
+        raise Hold("Submit each task in a batch separately in PR order")
+    plan = with_completed(read_plan(request), record)
+    if action == "resume":
+        record = resume(event, record)
+        if not record["workers"]:
+            raise Hold(f"{label} has no task to resume")
+        task = next(iter(record["workers"]))
+    else:
+        task = str(event["task"])
+    worker = record["workers"][task]
+    if worker["pr"] != label or task not in plan.changes[label].tasks:
+        raise Hold(f"Task {task} must belong to {label}")
+    if request["tasks"][task] != worker["scope"]:
+        raise Hold(f"Task {task} scope changed since dispatch")
+    parents = ready_base(request, plan, label, task, [])
+    integration = verify_integration(request, label, parents, record)
+    if action == "resume":
+        return record
+    if action == "finish":
+        return finish(event, record, worker)
+    require_next(plan.changes[label], record, event["task"])
+    path = clean_directory(worker)
+    if action == "prepare":
+        return prepare(record, worker, path)
+    if action == "integrate":
+        return integrate(event, record, integration)
+    raise Hold(f"Unknown coordinator action {action}")

@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from delivery_plan import Hold
+from task_integration import transition
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from quality_metrics.atomic_write import write_text_atomically
@@ -34,6 +35,16 @@ def save_record(directory, label, record):
     write_text_atomically(directory / f"{label}.json", json.dumps(record), temp_prefix=label)
 
 
+def update_pr(request, directory, result):
+    event = request["event"]
+    label = event["pr"]
+    updated = transition(request, result["prs"][label])
+    save_record(directory, label, updated)
+    result["prs"][label] = updated
+    if event["action"] == "prepare":
+        result["candidate"] = updated["candidate"]
+
+
 def coordinate(request, dispatch):
     result = {"status": "ok", "started": [], "held": [], "prs": {}}
     try:
@@ -44,7 +55,7 @@ def coordinate(request, dispatch):
             if action == "dispatch":
                 dispatch(request, directory, result)
             elif action != "status":
-                raise Hold(f"Unknown coordinator action {action}")
+                update_pr(request, directory, result)
     except (ValueError, OSError, KeyError, TypeError) as error:
         result.update(status="held", reason=str(error))
     return result

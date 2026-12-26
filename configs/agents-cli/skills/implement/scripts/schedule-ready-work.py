@@ -6,10 +6,11 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assignment_checkout import create_assignment, create_integration, verified_directory
+from assignment_checkout import create_assignment, create_integration
 from delivery_checkpoint import coordinate, save_record
 from delivery_plan import Hold, read_plan, ready_base
 from machine_headroom import headroom_hold
+from task_integration import verify_integration, with_completed
 
 
 def check_clients(request, mode, active):
@@ -114,12 +115,7 @@ def integration_record(request, label, parents, records):
     pr = request["prs"][label]
     if label in records:
         record = records[label]
-        checkout = record["integration"]
-        if checkout["branch"] != pr["branch"] or record["owner"] != pr["owner"]:
-            raise Hold(f"{label} branch or owner changed")
-        if record["parent_tips"] != parents or record["root_tip"] != request["tip"]:
-            raise Hold(f"{label} parent or root tip changed")
-        verified_directory(checkout)
+        verify_integration(request, label, parents, record)
         return record
     return {
         "integration": create_integration(request, label, parents),
@@ -137,7 +133,8 @@ def dispatch_selected(request, directory, result):
         try:
             active = request["active"] + result["started"]
             check_clients(request, plan.mode, active)
-            parents = ready_base(request, plan, label, number, active)
+            current = with_completed(plan, records.get(label, {}))
+            parents = ready_base(request, current, label, number, active)
             reason = headroom_hold(request.get("timeout_seconds", 30))
             if reason:
                 raise Hold(reason)
@@ -166,6 +163,8 @@ def print_help():
 Run from the primary repository with a trusted coordinator JSON snapshot on stdin.
 tick returns mode, started assignments, held tasks and headroom attempts.
 coordinate accepts event.action dispatch with eligible task IDs by PR or status to read saved assignments.
+finish records a task tip. prepare rebases it in plan order. integrate requires checks and independent PASS
+on that candidate. resume accepts an approved descendant of the recorded integration tip.
 heavy runs an active task command and returns its status and exit code.
 Exit 0 for a decision, 1 for invalid input.""")
 
