@@ -40,6 +40,20 @@ def test_help_explains_the_automatic_hook_and_how_to_supply_a_scope():
     assert "stdin" in result.stdout
 
 
+def test_pause_holds_integration_before_the_first_worker_launches():
+    result = check_scope({"paused": True, "assignments": [], "observed": {}})
+
+    assert result.returncode == 1
+    assert "paus" in result.stderr.lower()
+
+
+def test_pause_before_the_first_worker_launch_rejects_permissions_without_a_launch():
+    result = check_scope({"paused": True, "assignments": [], "observed": {}, "permissions": ["race"]})
+
+    assert result.returncode == 2
+    assert result.stderr.strip()
+
+
 def test_account_for_every_assignment_after_a_nested_pause():
     result = check_scope({
         "paused": True,
