@@ -68,7 +68,7 @@ def _codex_roles(agents_dir):
         raise TargetError(f"redirected agents source: {codex}")
     directory = codex / "agents"
     _check_agent_sources(directory, "*.toml")
-    return frozenset(path.stem for path in directory.glob("*.toml") if path.is_file())
+    return frozenset(path.resolve().stem for path in directory.glob("*.toml") if path.is_file())
 
 
 def require_inventory(targets):
