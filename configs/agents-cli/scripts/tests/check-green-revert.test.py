@@ -216,6 +216,73 @@ class TestProvenGreen:
         }
 
 
+@pytest.fixture
+def pytest_launcher(tmp_path, environment):
+    launcher = tmp_path / "pytest"
+    launcher.write_text(
+        f"#!{sys.executable} -E\n"
+        "import sys\n"
+        "from pytest import console_main\n"
+        "assert sys.flags.ignore_environment\n"
+        "sys.exit(console_main())\n",
+        encoding="utf-8",
+    )
+    launcher.chmod(0o755)
+    environment["PATH"] = f"{tmp_path}{os.pathsep}{environment['PATH']}"
+    return launcher
+
+
+class TestPytestCaches:
+    @pytest.mark.parametrize("runner", [f"{sys.executable} -m pytest", "pytest"])
+    def test_should_replay_both_invoice_runs_with_the_caller_options_and_release_the_slot(
+        self, repo, environment, pytest_launcher, runner, green_revert, capsys
+    ):
+        options_check = (
+            "def pytest_configure(config):\n"
+            "    assert config.cache is not None\n"
+            "    assert config.option.strict_markers\n"
+            "    assert config.invocation_params.args == ('-q', 'test_invoice.py')\n"
+        )
+        record(repo, environment, {"conftest.py": options_check}, "test: require invoice runner options")
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        environment.update(reserve_last_slot(repo), PYTEST_ADDOPTS="--strict-markers")
+        command = f"{runner} -q test_invoice.py"
+        arguments = check_arguments(repo, red, green, command)
+
+        with patch.dict(os.environ, environment, clear=True), patch.object(tempfile, "tempdir", environment["TMPDIR"]):
+            status = green_revert.main(arguments)
+            caller_environment = os.environ.copy()
+
+        output = capsys.readouterr()
+        assert status == 0, output.err
+        assert json.loads(output.out) == {
+            "red_commit": red, "green_commit": green, "reverted_exit": 1,
+            "reverted_is_intent_failure": True, "green_exit": 0, "verdict": "PASS",
+        }
+        assert arguments[-1] == command
+        assert caller_environment == environment
+        assert list(Path(environment["TMPDIR"]).iterdir()) == []
+        assert len(run_git(repo, environment, "worktree", "list").splitlines()) == 1
+        assert_slot_reusable(repo, environment)
+
+    def test_should_hold_the_slot_and_preserve_unknown_files_under_pytest_cache(
+        self, red_green_repo, environment, pytest_launcher
+    ):
+        repo, red, green = red_green_repo
+        reserve(repo, "batch", CAPACITY - 1)
+        command = "pytest test_invoice.py && mkdir -p .pytest_cache && echo notes > .pytest_cache/review"
+
+        result, report = check_cli(repo, environment, red, green, command)
+
+        assert (result.returncode, report["verdict"], report["reverted_exit"]) == (1, "FAIL", None)
+        checkout, = (repo / ".worktrees").iterdir()
+        assert (checkout / ".pytest_cache/review").read_text() == "notes\n"
+        assert ".pytest_cache/review" in result.stderr
+        assert run_git(checkout, environment, "diff", "--cached", "--name-only") == ""
+        assert reserve(repo, "waiting")["status"] == "queued"
+        assert list(Path(environment["TMPDIR"]).iterdir()) == []
+
+
 class TestUnprovenGreen:
     def test_should_fail_when_the_tests_without_green_fail_on_a_not_implemented_throw_before_asserting(
         self, repo, environment
