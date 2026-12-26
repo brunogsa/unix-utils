@@ -38,7 +38,10 @@ Record one attempt for each outcome. Only `result` and `signature` differ.
 
 Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` and follow its verdict. Only this script sets the retry count.
 
-- **`retry`** → retry the missing review directly or re-dispatch the **same task** as a fresh subagent (§4), passing the recorded failure as feedback.
+- **`retry`** → After a timeout, require [swarm](../../swarm/SKILL.md) to confirm the worker, descendants and subprocesses stopped before reassigning their work. Preserve edits and hold overlapping work while any stop remains uncertain.
+
+  - Repeat §4’s assignment checks. Retry only the missing review or give the **same task** and the recorded failure to a fresh subagent.
+
 - **`stuck`** → go to §5.3 below.
   - A `fail` or `timeout` becomes `stuck` when the script detects too many attempts or a repeated failure signature.
 

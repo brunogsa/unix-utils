@@ -6,13 +6,15 @@ user-invocable: false
 
 # Coordinate workers
 
+The [flowchart](assets/flowchart.md) is for human readers. Never load it during execution.
+
 Name one person or agent to integrate the result. For a plan, [implement](../implement/SKILL.md) owns acceptance, integration and publication. Workers report to that owner.
 
 ## Divide the work
 
 List the result, paths, shared resources and prerequisites for each assignment. Include generated files, shared state and callers. Run independent work in parallel within verified capacity. Serialize conflicting edits. Hold work whose scope is unclear.
 
-For example, two workers can implement separate adapters. Give one owner the shared registry and the final integration checks. Use [git-worktrees](../git-worktrees/SKILL.md) when workers would share an index.
+For example, before splitting two reports, the owner decides how to handle a missing measurement. Give each worker one report. The owner checks the combined result with a missing measurement and with complete data. Use [git-worktrees](../git-worktrees/SKILL.md) when workers would share an index.
 
 Use [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) for every launch and result, including nested work. Keep one list of assignment IDs, parents, actual worker handles, subprocesses and observed outcomes. After the check passes, register the ID before calling the client. Record a failed launch even if there is no worker handle.
 
@@ -30,7 +32,7 @@ Give the owner the verified changes, remaining holds and evidence. Check each ac
 
 On an explicit pause, shared safety risk or uncertain impact, stop new launches. Ask each worker to stop its descendants and subprocesses. Check the client’s worker list and process state against the roster, including launches still in flight. Repeat until every ID has a status. Report anything you cannot confirm.
 
-Run the [dispatch check](../dispatch-and-verify-agent/SKILL.md#check-one-assignment) with `paused` set to true and no launch. Include every ID, even when a parent has stopped. A pause always blocks acceptance.
+Run the [dispatch check](../dispatch-and-verify-agent/SKILL.md) with `paused` set to true and no launch. Include every ID, even when a parent has stopped. A pause always blocks acceptance.
 
 ```json
 {

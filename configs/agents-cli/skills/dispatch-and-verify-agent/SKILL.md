@@ -83,7 +83,7 @@ Inspect the actual output and check the assigned scope. Record every assignment 
 
 Use `running`, `failed_launch`, `stopped`, `unconfirmed` or `missing_evidence` for other outcomes. Omit an observation when you have none. A missing result, prohibited write or unsupported claim blocks acceptance.
 
-Run the same command without `launch` for the result or group being accepted. Include all its descendants in `assignments`. Only a successful check and the caller’s required reviews let the owner accept the work. Follow [swarm’s pause procedure](../swarm/SKILL.md#pause-and-resume) even for one worker.
+Run the same command without `launch` for the result or group being accepted. Include all its descendants in `assignments`. Only a successful check and the caller’s required reviews let the owner accept the work. Follow [swarm’s pause procedure](../swarm/SKILL.md) even for one worker.
 
 ## Changes to the personal harness
 

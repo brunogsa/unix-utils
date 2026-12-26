@@ -377,7 +377,7 @@ If the subagent identifies a helper or drift mid-task, it adds RED-GREEN lines a
 
 Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch. Non-empty stdout selects `tdd-green-coder` (§4.1). Empty stdout selects [`direct-coder`](references/direct-coder-dispatch.md).
 
-See [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) for the rationale.
+Use [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) before every launch, including each TDD step, retry and review. Hold affected work on a failed check. Have [swarm](../swarm/SKILL.md) coordinate groups and handle pauses.
 
 For `tdd-green-coder`, run the [test-driven-development skill](../test-driven-development/SKILL.md) chain innermost layer first. Use three dispatches per layer. Only `tdd-red-verifier` judges RED. Treat ungrouped work as one layer.
 
@@ -391,7 +391,7 @@ Omit the model. The check-subagent-dispatch-policy hook enforces each agent file
 
 Set `Monitor` to its maximum timeout of 30 minutes (`timeout_ms: 1800000`).
 
-On expiry, call `TaskStop` on the subagent. Record the resulting `timeout` and handle it like a `fail` (§5.2).
+On expiry, request a stop through the client. Have [swarm](../swarm/SKILL.md) check the worker and all descendants. Record the `timeout` under §5.2. Keep overlapping work on hold until every stop is confirmed.
 
 Both coders run `measure-quality-metrics.py --per-unit`. Before the first dispatch, prepare the tools and relay any `ask` records.
 
@@ -554,7 +554,7 @@ Use the subagent's report to advance the loop.
 
 ### 5.1. Verify commits and harness changes
 
-Use the agent's verification evidence. Check each **Commits** SHA (§4.4).
+Have [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) verify each result and its evidence, even for a single task. Hold acceptance on a missing or failed check. Check each **Commits** SHA (§4.4).
 
 ```bash
 git cat-file -e <sha>^{commit}
