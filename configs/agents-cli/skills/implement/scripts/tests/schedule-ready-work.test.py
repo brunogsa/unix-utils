@@ -1995,6 +1995,23 @@ def released_draft(*, delivery, confirmed_draft_after_cleanup):
     return confirmed_draft_after_cleanup
 
 
+@pytest.mark.parametrize("draft_fixture", ["confirmed_draft_after_cleanup", "released_draft"], ids=["ordinary", "paused"])
+@pytest.mark.parametrize("eligible", [
+    {"PR-2": [2]}, {"PR-1": []}, {"PR-1": [2]}, {"PR-1": [True]},
+], ids=["missing PR", "empty", "unrelated task", "boolean task"])
+def test_hold_open_draft_resume_without_authorization_for_the_completed_task(*, request, delivery, draft_fixture, eligible):
+    observed = request.getfixturevalue(draft_fixture)
+    before = delivery.coordinate("status")["prs"]
+    delivery.request["eligible"] = eligible
+    assert_hold(delivery.coordinate("resume", **observed), "")
+    assert delivery.coordinate("status")["prs"] == before
+    assert reservations(delivery) == {}
+    if draft_fixture == "released_draft":
+        assert_hold(delivery.coordinate("dispatch"), "paus")
+    else:
+        assert not (delivery.repo / ".git/delivery-payments/run.hold").exists()
+
+
 def test_resume_a_confirmed_open_draft_after_cleanup_without_a_global_pause_or_new_handoff(*, delivery, confirmed_draft_after_cleanup):
     before = delivery.coordinate("status")["prs"]
     assert not (delivery.repo / ".git/delivery-payments/run.hold").exists()
