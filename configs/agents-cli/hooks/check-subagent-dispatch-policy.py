@@ -551,7 +551,47 @@ def deny_without_adapter(reason):
     }))
 
 
+PRIVILEGED_ACTIONS = ("race", "lateral", "publish")
+LAUNCH_FIELDS = {"id", "action", "authorized", "capacity", "writes", "writes_allowed"}
 SCOPE_FIELDS = {"paused", "assignments", "observed", "launch", "permissions"}
+
+
+def validate_launch(launch, permissions, assignments):
+    if not isinstance(launch, dict):
+        raise ValueError("Supply a launch object")
+    if launch.keys() - LAUNCH_FIELDS:
+        raise ValueError(f"Unknown launch fields {launch.keys() - LAUNCH_FIELDS}")
+    worker = launch.get("id")
+    if not isinstance(worker, str) or not worker.strip():
+        raise ValueError("Supply a nonempty launch ID")
+    if worker in assignments:
+        raise ValueError(f"{worker} needs a fresh launch ID")
+    if launch.get("action") not in ("work", *PRIVILEGED_ACTIONS):
+        raise ValueError(f"{worker} needs a recognized action")
+    for field in ("authorized", "writes", "writes_allowed"):
+        if not isinstance(launch.get(field), bool):
+            raise ValueError(f"{worker} requires a boolean for {field}")
+    capacity = launch.get("capacity")
+    if capacity is not None and not isinstance(capacity, bool):
+        raise ValueError(f"{worker} requires boolean or null capacity")
+    if not isinstance(permissions, list) or any(action not in PRIVILEGED_ACTIONS for action in permissions):
+        raise ValueError(f"{worker} permissions must list actions from {PRIVILEGED_ACTIONS}")
+
+
+def launch_holds(launch, permissions):
+    reasons = []
+    action = launch["action"]
+    if action in PRIVILEGED_ACTIONS and action not in permissions:
+        reasons.append(f"{action} needs explicit permission")
+    if not launch["authorized"]:
+        reasons.append("authorization required")
+    if not launch.get("capacity"):
+        reasons.append("confirm available capacity")
+    if launch["writes"] and not launch["writes_allowed"]:
+        reasons.append("writes prohibited")
+    return [f"{launch['id']}: {reason}" for reason in reasons]
+
+
 OBSERVED_STATES = ("verified", "running", "stopped", "unconfirmed", "failed_launch", "missing_evidence")
 
 
@@ -582,6 +622,14 @@ def validate_assignments(assignments, observed):
 
 
 def dispatch_holds(scope, assignments, observed):
+    if "launch" in scope:
+        launch = scope["launch"]
+        permissions = scope.get("permissions", [])
+        validate_launch(launch, permissions, assignments)
+        holds = launch_holds(launch, permissions)
+        if scope["paused"]:
+            holds.append(f"{launch['id']}: dispatch paused")
+        return holds
     if not assignments or "permissions" in scope:
         raise ValueError("Supply assignments for verification or a launch for permission checks")
     if scope["paused"]:
@@ -648,6 +696,11 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--help"]:
+        print("Run without arguments as a PreToolUse hook or use --check-scope with JSON on stdin. "
+              "Supply paused, assignments and observed. Add launch and permissions to check a proposed launch. "
+              "Exit 0 when ready, 1 for holds or 2 for invalid input. See stderr for details.")
+        sys.exit(0)
     if sys.argv[1:] == ["--check-scope"]:
         sys.exit(check_scope())
     main()
