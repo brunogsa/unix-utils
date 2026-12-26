@@ -36,6 +36,9 @@ if [ "$(wc -l < "$HOME/readings")" -gt 1 ]; then
     mv "$HOME/next" "$HOME/readings"
 fi
 case "$result" in
+    waiting)
+        "$PROBE_PYTHON" -c "$WAIT_AT_PROBE" "$HOME/release" "$HOME/checking" || exit 3
+        echo HEADROOM=GO ;;
     stalled) exec sleep 2 ;;
     failed) echo HEADROOM=GO; exit 3 ;;
     HEADROOM=NO-GO*) echo "$result"; exit 1 ;;
@@ -704,6 +707,50 @@ def test_grant_the_last_cpu_slot_to_exactly_one_of_two_racing_sessions_and_reuse
         assert launch_probe(delivery, 1) == ("held", False)
     assert winner.result()["status"] == "finished"
     assert launch_probe(delivery, 1) == ("finished", True)
+
+
+def wait_for_marker(*, marker, job):
+    deadline = time.monotonic() + 10
+    while not marker.exists():
+        if job.done():
+            pytest.fail(f"Expected {marker} before {job.result()}")
+        assert time.monotonic() < deadline, marker
+        time.sleep(0.01)
+
+
+@pytest.mark.parametrize("readings", [("waiting",), (NO_GO, "waiting")], ids=["first-check", "retry"])
+def test_pause_during_a_headroom_check_prevents_the_waiting_worker_from_starting(*, delivery, readings):
+    delivery.describe({1: [1]})
+    worker, = delivery.start()["started"]
+    delivery.request.update(active=[worker], attempts=len(readings), timeout_seconds=15)
+    delivery.env.update(PROBE_PYTHON=sys.executable, WAIT_AT_PROBE=WAIT_FOR_RELEASE)
+    delivery.headroom(*readings)
+    with ThreadPoolExecutor(1) as pool, lease(delivery.home, "release"):
+        waiting = pool.submit(launch_probe, delivery, 1)
+        wait_for_marker(marker=delivery.home / "checking", job=waiting)
+        assert_hold(delivery.coordinate("pause", pr="PR-1"), "paus")
+        assert not (delivery.home / "worker-1").exists()
+    assert waiting.result() == ("held", False)
+
+
+def test_pause_and_account_for_a_peer_while_a_running_worker_keeps_the_last_cpu_slot_until_exit(delivery):
+    delivery.describe({1: [1, 2]})
+    delivery.env["FIXTURE_CPUS"] = "1"
+    worker, peer = delivery.start()["started"]
+    git(worker["path"], "commit", "--allow-empty", "-qm", "Task progress")
+    delivery.request["active"] = [{**worker, "tip": git(worker["path"], "rev-parse", "HEAD")}, peer]
+    marker = delivery.home / "running"
+    release = delivery.home / "release"
+    with ThreadPoolExecutor(1) as pool, lease(delivery.home, "release"):
+        running = pool.submit(delivery.heavy, 1, sys.executable, "-c", WAIT_FOR_RELEASE, str(release), str(marker))
+        wait_for_marker(marker=marker, job=running)
+        assert_hold(delivery.coordinate("pause", pr="PR-1"), "paus")
+        stopped = delivery.coordinate("account", pr="PR-1", task=2, stopped=True)
+        assert stopped["prs"]["PR-1"]["active"] == [1]
+        with pytest.raises(BlockingIOError):
+            lease(delivery.home / ".unix-utils-pytest-slots", 0).close()
+    assert running.result()["status"] == "finished"
+    lease(delivery.home / ".unix-utils-pytest-slots", 0).close()
 
 
 def test_share_cpu_slots_with_xdist_across_repositories_without_reserving_twice_for_a_test_worker(delivery):
@@ -1579,6 +1626,9 @@ def test_account_for_every_worker_on_a_failed_pull_request_before_retrying(deliv
     for worker in restarted["started"]:
         assert worker["path"] == delivery.workers[worker["task"]]["path"]
     assert delivery.coordinate("status")["prs"]["PR-3"]["active"] == [5]
+    for worker in restarted["started"]:
+        assert worker.get("attempt") == 2
+        assert worker == restarted["prs"]["PR-1"]["workers"][str(worker["task"])]
 
 
 @pytest.mark.parametrize("scope", ["shared", "unknown"])
@@ -1634,9 +1684,11 @@ def test_resume_a_paused_run_only_after_every_worker_stops_and_authority_is_rest
     resumed = delivery.coordinate("resume", pr="PR-1")
     assert resumed["status"] == "ok", resumed
     assert not resumed.get("started")
-    assert task_ids(delivery.coordinate("dispatch")) == [1, 2]
+    restarted = delivery.coordinate("dispatch")
+    assert task_ids(restarted) == [1, 2]
     assert reservations(delivery) == before
     assert task_ids(delivery.coordinate("dispatch")) == []
+    assert [worker.get("attempt") for worker in restarted["started"]] == [2, 2]
 
 
 def test_preserve_staged_edits_when_a_stopped_worker_checkout_cannot_be_reused(delivery):
@@ -1847,6 +1899,74 @@ def rejected_candidate(delivery):
     return candidate
 
 
+@pytest.mark.parametrize("action, fields", [
+    ("finish", {"attempt": 1}),
+    ("finish", {}),
+    ("finish", {"attempt": 2.0}),
+    ("finish", {"attempt": 3}),
+    ("fail", {"scope": "local", "attempt": 1}),
+    ("fail", {"scope": "shared", "attempt": 1}),
+    ("fail", {"scope": "unknown", "attempt": 1}),
+    ("account", {"stopped": True, "attempt": 1}),
+], ids=["late-finish", "missing-attempt", "fractional-type", "future-attempt",
+        "local-failure", "shared-failure", "unknown-failure", "late-stop"])
+def test_keep_the_revised_assignment_active_when_a_notice_cannot_identify_it(*, delivery, rejected_candidate, action, fields):
+    revised = delivery.coordinate("revise", **rejected_candidate)
+    assert revised["prs"]["PR-1"]["active"] == [1]
+    if action == "account":
+        assert_hold(delivery.coordinate("pause", pr="PR-1"), "paus")
+    notice = dict(fields)
+    if action == "finish":
+        notice["tip"] = rejected_candidate["tip"]
+    reply = delivery.coordinate(action, pr="PR-1", task=1, **notice)
+    assert delivery.coordinate("status")["prs"] == revised["prs"]
+    if action == "fail":
+        assert delivery.coordinate("dispatch")["status"] == "ok"
+    assert_hold(reply, "attempt")
+
+
+def test_reject_previous_notices_and_launch_receipts_after_retrying_the_same_checkout(delivery):
+    delivery.describe({1: [1]})
+    previous, = delivery.start()["started"]
+    failure = delivery.coordinate("fail", pr="PR-1", task=1, scope="local")
+    assert failure["prs"]["PR-1"]["failed"] == 1
+    assert delivery.coordinate("retry", pr="PR-1", task=1)["status"] == "ok"
+    restarted = delivery.coordinate("dispatch")
+    current, = restarted["started"]
+    delivery.request["active"] = [previous]
+    assert launch_probe(delivery, 1) == ("held", False)
+    assert_hold(delivery.coordinate("fail", pr="PR-1", task=1, scope="local", attempt=1), "attempt")
+    assert delivery.coordinate("status")["prs"] == restarted["prs"]
+    assert previous["attempt"] == 1 and current["attempt"] == 2
+    delivery.request["active"] = [current]
+    assert launch_probe(delivery, 1) == ("finished", True)
+    stopped = delivery.coordinate("fail", pr="PR-1", task=1, scope="local", attempt=current["attempt"])
+    assert stopped["prs"]["PR-1"]["failed"] == 1
+
+
+@pytest.mark.parametrize("change", ["finished", "failed", "held peer", "missing checkpoint", "helpers", "owner", "scope"])
+def test_withhold_heavy_work_when_the_saved_assignment_no_longer_authorizes_it(*, delivery, change):
+    delivery.describe({1: [1, 2]})
+    worker, peer = delivery.start()["started"]
+    if change == "finished":
+        assert delivery.finish(1)["status"] == "ok"
+        worker["tip"] = git(worker["path"], "rev-parse", "HEAD")
+    elif change in ("failed", "held peer"):
+        task = 1 if change == "failed" else 2
+        failure = delivery.coordinate("fail", pr="PR-1", task=task, scope="local")
+        assert failure["prs"]["PR-1"]["failed"] == task
+    elif change == "missing checkpoint":
+        (delivery.repo / ".git/delivery-payments/PR-1.json").unlink()
+    elif change == "helpers":
+        worker["helpers"] = []
+    elif change == "owner":
+        worker["owner"] = delivery.request["prs"]["PR-1"]["owner"] = "replacement"
+    elif change == "scope":
+        worker["scope"] = delivery.request["tasks"]["1"] = {**worker["scope"], "writes": ["different.py"]}
+    delivery.request["active"] = [worker, peer]
+    assert launch_probe(delivery, 1) == ("held", False)
+
+
 def test_return_the_rejected_assignment_once_and_integrate_only_after_fresh_review(*, delivery, rejected_candidate):
     slots = reservations(delivery)
     revised = delivery.coordinate("revise", **rejected_candidate)
@@ -1866,7 +1986,12 @@ def test_return_the_rejected_assignment_once_and_integrate_only_after_fresh_revi
     (path / "feature-1.py").write_text("amount = 42\n")
     git(path, "commit", "-qam", "Correct rejected amount")
     tip = git(path, "rev-parse", "HEAD")
-    assert delivery.coordinate("finish", pr="PR-1", task=1, tip=tip)["status"] == "ok"
+    assert worker.get("attempt") == 2
+    notice = {"pr": "PR-1", "task": 1, "tip": tip, "attempt": worker["attempt"]}
+    finished = delivery.coordinate("finish", **notice)
+    assert finished["status"] == "ok"
+    replay = delivery.coordinate("finish", **notice)
+    assert replay["status"] == "ok" and replay["prs"] == finished["prs"]
     corrected = delivery.prepare(1)
     assert corrected == {**rejected_candidate, "tip": tip}
     assert_hold(delivery.coordinate("integrate", **approval(rejected_candidate)), "")
