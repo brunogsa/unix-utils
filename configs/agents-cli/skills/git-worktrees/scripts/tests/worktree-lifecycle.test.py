@@ -556,8 +556,7 @@ def test_refuse_to_reset_capacity_when_a_managed_checkout_survives_the_lost_ledg
     assert git(path, "branch", "--show-current") == "orders"
 
 
-@pytest.fixture
-def interrupted(repo):
+def interrupt_creation(repo, *options):
     slots(repo, "batch", LIMIT - 1)
     slot, = slots(repo, "reports")
     hook = repo / ".git/hooks/post-checkout"
@@ -565,12 +564,47 @@ def interrupted(repo):
     hook.write_text("#!/bin/sh\nexit 1\n")
     hook.chmod(0o755)
     base = git(repo, "rev-parse", "HEAD")
-    failed = create(repo, "reports", slot)
+    failed = create(repo, "reports", slot, *options)
     hook.unlink()
     path = repo / ".worktrees/spring-reports"
-    assert_refused(failed, path, "reports")
+    assert_refused(failed, path, None if options else "reports")
     assert git(path, "rev-parse", "HEAD") == base
     return path, slot
+
+
+@pytest.fixture
+def interrupted(repo):
+    return interrupt_creation(repo)
+
+
+@pytest.mark.parametrize("options", [(), ("--detach",)], ids=["attached", "detached"])
+@pytest.mark.parametrize("retry", ["release", "reuse", "create"])
+def test_a_moved_interrupted_checkout_keeps_its_only_slot_and_registration(repo, options, retry):
+    path, slot = interrupt_creation(repo, *options)
+    moved = repo.parent / "moved"
+    git(repo, "worktree", "move", path, moved)
+    (moved / "draft").write_bytes(b"local work")
+    branch = git(moved, "branch", "--show-current") or None
+    registrations = git(repo, "worktree", "list", "--porcelain")
+    if retry == "create":
+        response = create(repo, "reports", slot, *options)
+    else:
+        reuse = ("--reuse",) if retry == "reuse" else ()
+        response = lifecycle(repo, "reconcile", "reports", slot, *reuse)
+    assert_refused(response, path, branch)
+    assert (moved / "draft").read_bytes() == b"local work"
+    assert git(repo, "worktree", "list", "--porcelain") == registrations
+    assert not os.path.lexists(path)
+    assert slots(repo, "reports") == [slot]
+    assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
+
+
+def test_release_an_interrupted_checkout_after_git_removes_it(repo, interrupted):
+    path, slot = interrupted
+    git(repo, "worktree", "remove", path)
+    assert outcome(lifecycle(repo, "reconcile", "reports", slot))[:2] == (0, "released")
+    slots(repo, "waiting")
+    assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
 
 
 def test_keep_an_interrupted_creation_reserved_until_its_owner_recovers_the_checkout(repo, interrupted):
@@ -735,6 +769,67 @@ def assert_retained(repo, result, *options, branch="orders", **kwargs):
     assert git(repo, "show-ref") == refs
     assert git(repo, "worktree", "list", "--porcelain") == registrations
     assert slots(repo, "orders") == [result.slot]
+
+
+def test_keep_the_checkout_and_receipt_when_a_clean_filter_hides_a_same_length_edit(repo, generated):
+    result, output = generated
+    git(repo, "config", "filter.billing.clean", "sed 's/^personal$/accepted/'")
+    (result.path / ".gitattributes").write_text("invoice filter=billing\n")
+    git(result.path, "add", ".gitattributes")
+    git(result.path, "commit", "-qm", "normalize invoice")
+    result = Result(result.path, result.slot, git(result.path, "rev-parse", "HEAD"))
+    git(repo, "merge", "--ff-only", result.tip)
+    (result.path / "invoice").write_bytes(b"personal")
+    assert git(result.path, "show", ":invoice") == "accepted"
+    assert git(result.path, "status", "--porcelain") == ""
+    receipt = repo / ".git" / f"worktree-{result.slot}.json"
+    original = receipt.read_bytes()
+    assert_retained(repo, result, "--output", output_receipt())
+    assert receipt.read_bytes() == original
+    assert output.read_bytes() == b"reproducible report"
+
+
+@pytest.mark.parametrize("algorithm", ["sha1", "sha256"])
+def test_remove_unchanged_binary_executable_and_dangling_link_with_special_names(repo, monkeypatch, algorithm):
+    monkeypatch.setenv("GIT_DEFAULT_HASH", algorithm)
+    repo = repository(repo.parent / algorithm)
+    path, slot = checkout(repo, "orders", "--destination", "main")
+    (path / "report\twith\nlines").write_bytes(b"\x00\xff\xfe")
+    (path / "export").write_bytes(b"export orders")
+    (path / "export").chmod(0o755)
+    (path / "latest").symlink_to("missing target")
+    git(path, "add", "--all")
+    git(path, "commit", "-qm", "add export fixtures")
+    result = Result(path, slot, git(path, "rev-parse", "HEAD"))
+    git(repo, "merge", "--ff-only", result.tip)
+    assert_removed(repo, result, cleanup(repo, result))
+
+
+def test_keep_a_changed_link_when_git_caches_the_same_size_and_timestamp(repo):
+    git(repo, "config", "core.trustctime", "false")
+    git(repo, "config", "core.checkStat", "minimal")
+    path, slot = checkout(repo, "orders", "--destination", "main")
+    link = path / "latest"
+    link.symlink_to("April")
+    os.utime(link, (100, 100), follow_symlinks=False)
+    git(path, "add", "latest")
+    git(path, "commit", "-qm", "publish monthly report")
+    result = Result(path, slot, git(path, "rev-parse", "HEAD"))
+    git(repo, "merge", "--ff-only", result.tip)
+    link.unlink()
+    link.symlink_to("March")
+    os.utime(link, (100, 100), follow_symlinks=False)
+    assert git(path, "status", "--porcelain") == ""
+    assert_retained(repo, result)
+
+
+def test_keep_local_executable_permissions_when_git_ignores_mode_changes(repo, integrated):
+    git(repo, "config", "core.fileMode", "false")
+    invoice = integrated.path / "invoice"
+    invoice.chmod(0o755)
+    assert git(integrated.path, "status", "--porcelain") == ""
+    assert_retained(repo, integrated)
+    assert invoice.stat().st_mode & 0o100
 
 
 def test_inspect_progress_only_at_the_pinned_descendant_and_keep_the_original_base(repo):
@@ -1297,6 +1392,42 @@ esac
     assert_removed(repo, integrated, cleanup(repo, integrated))
     assert git(repo, "show-ref") == before
     assert outcome(reserve(repo, "overflow")) == (0, "queued", 0)
+
+
+@pytest.fixture
+def deleted_branch_without_confirmation(repo, integrated, monkeypatch):
+    wrapper = intercept_git(monkeypatch, integrated, """
+case " $* " in
+  *" branch -d "*|*" branch --delete "*)
+    "$REAL_GIT" "$@"
+    exit 1 ;;
+esac
+""")
+    assert_refused(cleanup(repo, integrated), integrated.path, "orders")
+    wrapper.unlink()
+    assert git(repo, "branch", "--list", "orders") == ""
+    assert not integrated.path.exists()
+    return integrated
+
+
+def test_retry_preserves_a_branch_recreated_at_the_same_tip_after_deletion(repo, deleted_branch_without_confirmation):
+    result = deleted_branch_without_confirmation
+    git(repo, "branch", "orders", result.tip)
+    git(repo, "config", "branch.orders.description", "customer follow-up")
+    assert_refused(cleanup(repo, result), result.path, "orders")
+    assert git(repo, "rev-parse", "refs/heads/orders") == result.tip
+    assert git(repo, "config", "branch.orders.description") == "customer follow-up"
+    assert slots(repo, "orders") == [result.slot]
+
+
+def test_retry_releases_the_slot_once_when_the_deleted_branch_stays_absent(repo, deleted_branch_without_confirmation):
+    result = deleted_branch_without_confirmation
+    slots(repo, "batch", LIMIT - 1)
+    assert_removed(repo, result, cleanup(repo, result))
+    slots(repo, "waiting")
+    assert_removed(repo, result, cleanup(repo, result))
+    assert git(repo, "branch", "--list", "orders") == ""
+    assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
 
 
 def test_keep_the_branch_and_slot_when_unforced_removal_fails_then_reconcile_before_retry(repo, integrated, monkeypatch):
