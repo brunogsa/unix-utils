@@ -1545,3 +1545,115 @@ def test_preserve_staged_edits_when_a_stopped_worker_checkout_cannot_be_reused(d
     assert reservations(delivery) == before
     assert git(path, "show", ":partial") == "unreviewed"
     assert (path / "partial").read_bytes() == b"unreviewed"
+
+
+def release_completed_task(*, delivery, worker, tip):
+    owner = ["--run", worker["run"], "--item", worker["item"]]
+    commands = [["reconcile", *owner, "--slot", slot] for slot in worker["helpers"]]
+    commands.append(["cleanup", *owner, "--slot", worker["slot"], "--accepted-tip", tip, "--stopped"])
+    for command in commands:
+        receipt = subprocess.check_output(
+            [sys.executable, LIFECYCLE, *command], cwd=delivery.repo, env=delivery.env, text=True, timeout=20,
+        )
+        assert json.loads(receipt)["status"] == "released", receipt
+    assert worker["item"] not in reservations(delivery)
+    assert not Path(worker["path"]).exists()
+    assert git(delivery.repo, "branch", "--list", worker["branch"]) == ""
+    assert git(delivery.repo, "rev-parse", worker["destination"]) == tip
+
+
+def complete_first_task_and_release_checkout(delivery):
+    state = delivery.start()
+    assert task_ids(state) == [1], state
+    accepted = delivery.complete(1)
+    delivery.done.append(1)
+    delivery.write_plan()
+    release_completed_task(delivery=delivery, worker=delivery.workers[1], tip=accepted["tip"])
+    return accepted, Path(state["prs"]["PR-1"]["integration"]["path"])
+
+
+def push_feature_branch(*, repo, tip):
+    git(repo, "push", "-q", "-u", "origin", "feature-1")
+    git(repo, "fetch", "-q", "origin")
+    assert git(repo, "rev-parse", "origin/feature-1") == tip
+    ref = "refs/heads/feature-1"
+    assert git(repo, "ls-remote", "--refs", "origin", ref) == f"{tip}\t{ref}"
+
+
+def pushed_feature(delivery):
+    remote = delivery.repo.parent / "origin.git"
+    git(delivery.repo, "init", "-q", "--bare", "--template=", "-b", "main", str(remote))
+    git(delivery.repo, "remote", "add", "origin", str(remote))
+    git(delivery.repo, "push", "-q", "origin", "main")
+    delivery.describe({1: [1]})
+    accepted, integration = complete_first_task_and_release_checkout(delivery)
+    push_feature_branch(repo=delivery.repo, tip=accepted["tip"])
+    return accepted, integration
+
+
+def test_retry_a_pushed_branch_once_after_verifying_the_matching_draft_is_absent(delivery):
+    accepted, _ = pushed_feature(delivery)
+    proposal = publication(accepted)
+    handoff = request_handoff(delivery, proposal)
+    observed = {**handoff, "verified": True, "draft": None}
+    assert_hold(delivery.coordinate("confirm", **observed), "")
+    absent = {**observed, "draft_absent": True}
+    for mismatch in ({"verified": False}, {"base": "foreign"}, {"branch": "foreign"}, {"tip": accepted["base_tip"]}):
+        assert_hold(delivery.coordinate("confirm", **{**absent, **mismatch}), "")
+    git(delivery.repo, "update-ref", "refs/remotes/origin/feature-1", "main")
+    assert_hold(delivery.coordinate("confirm", **absent), "")
+    assert_hold(delivery.coordinate("publish", **proposal), "reconcil")
+    git(delivery.repo, "fetch", "-q", "origin")
+    assert git(delivery.repo, "rev-parse", "origin/feature-1") == accepted["tip"]
+    reconciled = delivery.coordinate("confirm", **absent)
+    assert reconciled["status"] == "ok", reconciled
+    assert not reconciled.get("handoff")
+    assert request_handoff(delivery, proposal) == handoff
+    assert_hold(delivery.coordinate("publish", **proposal), "reconcil")
+    confirm_draft(delivery, handoff)
+    assert not delivery.coordinate("publish", **proposal).get("handoff")
+
+
+def test_publish_an_authorized_gate_fix_only_after_new_approval_checks_and_review(delivery):
+    accepted, integration = pushed_feature(delivery)
+    (integration / "feature-1.py").write_text("amount = 2\n")
+    git(integration, "commit", "-qam", "Correct amount after gate")
+    tip = git(integration, "rev-parse", "HEAD")
+    assert git(integration, "rev-parse", "HEAD^") == accepted["tip"]
+    change = {"pr": "PR-1", "base_tip": accepted["tip"], "tip": tip}
+    assert_hold(delivery.coordinate("resume", **change, approved=False), "")
+    resumed = delivery.coordinate("resume", **change, approved=True)
+    assert resumed["status"] == "ok", resumed
+    assert resumed["prs"]["PR-1"]["integration"]["tip"] == tip
+    push_feature_branch(repo=delivery.repo, tip=tip)
+    before = git(delivery.repo, "reflog", "show", "feature-1")
+    assert_hold(delivery.coordinate("publish", **publication(accepted)), "")
+    reviewed = publication({**accepted, **change})
+    for stale in ({"approved": False}, {"base_tip": accepted["base_tip"]},
+                  {"checks": accepted["tip"]}, {"review": approval(accepted)["review"]}):
+        assert_hold(delivery.coordinate("publish", **{**reviewed, **stale}), "")
+    handoff = request_handoff(delivery, reviewed)
+    assert handoff["tip"] == tip
+    assert handoff["base_tip"] == accepted["tip"]
+    assert git(delivery.repo, "reflog", "show", "feature-1") == before
+    assert git(delivery.repo, "rev-parse", "origin/feature-1") == tip
+
+
+def test_resume_after_task_cleanup_only_when_the_integration_branch_contains_the_completed_work(delivery):
+    delivery.describe({1: [1, 2]}, needs={2: [1]})
+    accepted, integration = complete_first_task_and_release_checkout(delivery)
+    assert_hold(delivery.coordinate("pause", pr="PR-1"), "paus")
+    git(integration, "reset", "--keep", accepted["base_tip"])
+    assert_hold(delivery.coordinate("resume", pr="PR-1"), "")
+    assert_hold(delivery.coordinate("dispatch"), "paus")
+    git(integration, "merge", "--ff-only", accepted["tip"])
+    resumed = delivery.coordinate("resume", pr="PR-1")
+    assert resumed["status"] == "ok", resumed
+    assert resumed["prs"]["PR-1"]["completed"] == [1]
+    assert not resumed["started"]
+    delivery.request["eligible"] = {"PR-1": [2]}
+    worker, = delivery.coordinate("dispatch")["started"]
+    assert worker["task"] == 2
+    assert git(worker["path"], "rev-parse", "HEAD") == accepted["tip"]
+    assert delivery.workers[1]["item"] not in reservations(delivery)
+    assert task_ids(delivery.coordinate("dispatch")) == []
