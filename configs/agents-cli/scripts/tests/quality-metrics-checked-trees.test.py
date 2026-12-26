@@ -80,6 +80,53 @@ def test_link_the_selected_checkouts_dependencies_from_each_root_without_exposin
         assert (tree / dependency / "invoices/version").read_text() == selected
 
 
+def test_ignored_links_to_other_worktrees_stay_out_of_the_selected_checkouts_measurement(
+    selected_checkouts, tmp_path,
+):
+    selected, _, roots = selected_checkouts
+    repo = roots[selected]
+    sibling = roots["shipping" if selected == "invoice" else "invoice"]
+    (sibling / "secret.local").write_text("private")
+    (repo / "settings.local").write_text(selected)
+    (repo / "alias.local").symlink_to(sibling / "secret.local")
+    redirect = tmp_path / "redirect"
+    redirect.symlink_to(sibling)
+    (repo / "cache.local").symlink_to(redirect)
+    tree = tmp_path / "measurement"
+    tree.mkdir()
+
+    with checked_trees.gitignored_files_linked(repo, tree, []):
+        assert linked_paths(tree) == {"settings.local": repo / "settings.local"}
+        assert (tree / "settings.local").read_text() == selected
+
+
+def test_dependencies_redirected_to_other_worktrees_stay_out_of_the_selected_checkouts_measurement(
+    selected_checkouts, tmp_path,
+):
+    selected, _, roots = selected_checkouts
+    repo = roots[selected]
+    sibling = roots["shipping" if selected == "invoice" else "invoice"]
+    foreign = sibling / "node_modules"
+    foreign.mkdir()
+    (foreign / "version").write_text("private")
+    local = repo / "app/node_modules"
+    local.mkdir(parents=True)
+    (local / "version").write_text(selected)
+    (repo / "node_modules").symlink_to(foreign)
+    redirect = tmp_path / "redirect"
+    redirect.symlink_to(sibling)
+    (repo / "web").mkdir()
+    (repo / "web/node_modules").symlink_to(redirect / "node_modules")
+    tree = tmp_path / "measurement"
+    tree.mkdir()
+
+    links = checked_trees.link_dependencies(repo=repo, tree=tree)
+
+    assert links == [tree / "app/node_modules"]
+    assert linked_paths(tree) == {"app/node_modules": local}
+    assert (tree / "app/node_modules/version").read_text() == selected
+
+
 def test_clean_checkout_matches_the_pinned_commit_on_a_branch_or_detached_head(tmp_path):
     repo = make_repo(tmp_path, {"src/app.py": "base\n"})
     pinned = head_of(repo)

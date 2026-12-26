@@ -434,6 +434,35 @@ class TestThrowawayCheckout:
         assert run_git(checkout, environment, "diff", "--cached", "--name-only") == ""
         assert reserve(repo, "waiting")["status"] == "queued"
 
+    @pytest.mark.parametrize(("phase", "source"), [
+        pytest.param("before-revert", REAL_SOURCE, id="before-revert"),
+        pytest.param("before-restore", STUB_SOURCE, id="before-restore"),
+    ])
+    def test_should_keep_the_delegated_checkout_and_slot_when_a_clean_filter_hides_edits(
+        self, repo, environment, tmp_path, phase, source,
+    ):
+        run_git(repo, environment, "config", "filter.invoice.clean", "sed '/^private_amount = 17$/d'")
+        record(repo, environment, {".gitattributes": "invoice.py filter=invoice\n"}, "Normalize invoice drafts")
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        delegation = reserve_last_slot(repo)
+        marker = tmp_path / "clean-diff"
+        condition = "git diff --cached --quiet" if phase == "before-revert" else "! git diff --cached --quiet"
+        command = (
+            f"if {condition}; then echo 'private_amount = 17' >> invoice.py && "
+            f"git diff --quiet -- invoice.py && git add invoice.py && git show :invoice.py > {marker}; fi; "
+            f"{TEST_COMMAND}"
+        )
+
+        result, report = check_cli(repo, {**environment, **delegation}, red, green, command)
+
+        assert marker.read_text() == source
+        assert (result.returncode, report["verdict"]) == (1, "FAIL")
+        checkout = repo / ".worktrees/autumn-verification"
+        assert str(checkout) in result.stderr
+        assert (checkout / "invoice.py").read_bytes() == (source + "private_amount = 17\n").encode()
+        assert run_git(checkout, environment, "show", ":invoice.py") == source.strip()
+        assert reserve(repo, "waiting")["status"] == "queued"
+
     def test_should_retain_a_staged_replacement_made_after_the_exact_revert(self, repo, environment, tmp_path):
         red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
         marker = tmp_path / "staged"
