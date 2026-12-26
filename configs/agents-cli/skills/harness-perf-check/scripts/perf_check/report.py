@@ -59,12 +59,7 @@ WHY_OVER_TEXT = (
 )
 
 
-def run_report(targets):
-    try:
-        require_inventory(targets)
-    except TargetError as error:
-        print(f"ERROR: {error}", file=sys.stderr)
-        return 1
+def _measure_inventory(targets):
     claude = measure_claude_md(targets.claude_md) if os.path.isfile(targets.claude_md) else None
     skills = [
         measure_skill(path, full_inventory=targets.full_inventory)
@@ -74,7 +69,10 @@ def run_report(targets):
     root = Path(targets.skills_dir).resolve().parent
     formats = format_files(root / "formats")
     bundled.extend(measure_bundled(path, root) for path in formats)
-    standards = [skill for skill in skills if skill.is_standards]
+    return claude, skills, bundled, formats
+
+
+def _marker_findings(claude, skills, bundled, standards):
     missing_why = (claude.missing_why if claude else []) + [
         site for skill in standards for site in skill.missing_why
     ]
@@ -83,9 +81,20 @@ def run_report(targets):
         + [line for skill in skills for line in skill.why_over]
         + [line for file in bundled for line in file.why_over]
     )
-    table, is_table_over, contract_section = _status_table(
-        targets, claude, skills, bundled, (missing_why, why_over)
-    )
+    return missing_why, why_over
+
+
+def run_report(targets):
+    try:
+        require_inventory(targets)
+    except TargetError as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+    claude, skills, bundled, formats = _measure_inventory(targets)
+    standards = [skill for skill in skills if skill.is_standards]
+    findings = _marker_findings(claude, skills, bundled, standards)
+    missing_why, why_over = findings
+    table, is_table_over, contract_section = _status_table(targets, claude, skills, bundled, findings)
     sections = (
         (claude_md_sections(claude) if claude else [])
         + skill_sections(skills)
