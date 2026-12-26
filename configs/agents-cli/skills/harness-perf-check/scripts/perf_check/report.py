@@ -67,7 +67,10 @@ def run_report(targets):
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
     claude = measure_claude_md(targets.claude_md) if os.path.isfile(targets.claude_md) else None
-    skills = [measure_skill(path) for path in top_level_skill_files(targets.skills_dir)]
+    skills = [
+        measure_skill(path, full_inventory=targets.full_inventory)
+        for path in top_level_skill_files(targets.skills_dir)
+    ]
     bundled = [measure_bundled(path, targets.skills_dir) for path in bundled_files(targets.skills_dir)]
     root = Path(targets.skills_dir).resolve().parent
     formats = format_files(root / "formats")
@@ -128,8 +131,12 @@ def _status_table(targets, claude, skills, bundled, marker_findings):
         targets.contract_script, targets.agents_dir, agent_entry_count(targets.agents_dir)
     )
     standards = [skill for skill in skills if skill.is_standards]
-    total_rows, common_findings = standards_rows(standards)
+    total_rows, common_findings = standards_rows(standards, targets.full_inventory)
+    invocation_errors = [
+        f"- {skill.name}: {skill.invocation_error}" for skill in skills if skill.invocation_error
+    ]
     combined_rows, findings = _combined_instruction_rows(
+        invocation_errors=invocation_errors,
         claude=claude, standards=standards, skills=skills, agent_count=len(agent_files(targets.agents_dir))
     )
     findings.extend(common_findings)
@@ -159,11 +166,13 @@ def _status_table(targets, claude, skills, bundled, marker_findings):
     return rows, is_over, contract_section
 
 
-def _combined_instruction_rows(*, claude, standards, skills, agent_count):
-    skill_count = sum(skill.is_model_invocable for skill in skills)
+def _combined_instruction_rows(*, claude, standards, skills, agent_count, invocation_errors):
+    skill_count = None if invocation_errors else sum(skill.is_model_invocable for skill in skills)
     principles = sum(skill.name.startswith("principle-") for skill in skills)
     global_count = claude.instructions if claude else 0
-    total = global_count + shared_instruction_count(standards) + agent_count + skill_count
+    total = None
+    if skill_count is not None:
+        total = global_count + shared_instruction_count(standards) + agent_count + skill_count
     limits = [
         ("Canonical agent count", agent_count, AGENTS_BUDGET),
         ("Model-invocable skill count", skill_count, MODEL_INVOCABLE_SKILLS_BUDGET),
@@ -172,13 +181,15 @@ def _combined_instruction_rows(*, claude, standards, skills, agent_count):
     ]
     rows = [
         f"| {label} | {count} | {limit} | {status_of(count, limit)} |"
+        if count is not None else f"| {label} | N/A | {limit} | INVALID |"
         for label, count, limit in limits
     ]
     limits.extend([
         ("CLAUDE.md [Instruction] count", global_count, CLAUDE_INSTRUCTIONS_BUDGET),
         ("Skill count", len(skills), SKILLS_COUNT_BUDGET),
     ])
-    return rows, count_overages(limits)
+    measured = [entry for entry in limits if entry[1] is not None]
+    return rows, invocation_errors + count_overages(measured)
 
 
 def _missing_why_section(missing_why):

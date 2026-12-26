@@ -33,18 +33,19 @@ def shared_instruction_count(standards):
     return sum(skill.instructions for skill in standards if _is_shared(skill))
 
 
-def standards_rows(standards):
+def standards_rows(standards, full_inventory):
     shared = [skill for skill in standards if _is_shared(skill)]
     measured = shared_instruction_count(standards)
     declared = sum(int(skill.instructions_budget or 0) for skill in shared)
     is_undeclared = any(skill.instructions_budget is None for skill in shared)
     declared_status = "OVER" if is_undeclared else status_of(declared, STANDARDS_INSTRUCTIONS_BUDGET)
+    declared_value = "N/A" if full_inventory and is_undeclared else declared
     rows = [
         f"| *-standards [Instruction] total (excl. {EXCLUDED_LABEL}) | {measured}"
         f" | {STANDARDS_INSTRUCTIONS_BUDGET}"
         f" | {status_of(measured, STANDARDS_INSTRUCTIONS_BUDGET)} |",
         f"| *-standards declared instructions-budget total (excl. {EXCLUDED_LABEL})"
-        f" | {declared} | {STANDARDS_INSTRUCTIONS_BUDGET} | {declared_status} |",
+        f" | {declared_value} | {STANDARDS_INSTRUCTIONS_BUDGET} | {declared_status} |",
     ]
     findings = count_overages([
         ("Common instruction total", measured, STANDARDS_INSTRUCTIONS_BUDGET),
