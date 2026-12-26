@@ -10,6 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 
 RUNTIME_LIMIT_RATIO = 1.25
+MAX_WORKERS = 11
 WORKER_COUNTS = re.compile(r"^xdist: (\d+) workers, (\d+) items$", re.MULTILINE)
 PASS_COUNTS = re.compile(r"^pytest: (\d+) passed, 0 failed, 0 skipped, 0 errors$", re.MULTILINE)
 
@@ -44,7 +45,9 @@ def get_complete_workers(output: str) -> int:
     workers, = WORKER_COUNTS.findall(output)
     passed, = PASS_COUNTS.findall(output)
     worker_count, items = map(int, workers)
-    if worker_count <= 0 or items <= 0 or items != int(passed):
+    if not 1 <= worker_count <= MAX_WORKERS:
+        raise ValueError(f"suite used {worker_count} workers, expected 1 through {MAX_WORKERS}")
+    if items <= 0 or items != int(passed):
         raise ValueError("suite must pass every collected item with positive worker and item counts")
     return worker_count
 

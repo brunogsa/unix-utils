@@ -151,9 +151,9 @@ scripts/check.py <path>    # repo mode
 
 User and unix-utils audits run the entire suite once through `run-tests.py`. Measure elapsed time including the runner’s headroom check. Ordinary test runs have no time limit.
 
-Use the actual worker count to look up [the baseline](suite-baselines.json). Report workers, seconds, baseline, limit, percentage change and verdict.
+Compare unrounded elapsed time against [the baseline](suite-baselines.json) for the same machine and actual worker count, 1 through 11. Equality at 125% fails.
 
-A missing or incompatible measurement, incomplete run or test failure fails the audit.
+Report workers, seconds, baseline, limit, percentage change and verdict. Invalid or missing baselines, unverified runs and failed or incomplete tests fail the audit.
 
 When explicitly calibrating, time one successful full run per worker count with `./run-tests.py -- -n N`. Verify how many workers actually ran. Record the machine, commit and seconds.
 
