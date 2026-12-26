@@ -62,4 +62,4 @@ Read `outcome` in the JSON.
 
   - List the finding file in the package for the human, because the commits stay in the feature PR until someone resolves it.
 
-Halt at §5.5 on any push failure, as in §8.1 and the next step.
+Handle push failures as in [§8.1](../SKILL.md). Preserve pending split branches and their order.

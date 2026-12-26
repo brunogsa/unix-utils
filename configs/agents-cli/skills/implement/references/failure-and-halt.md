@@ -73,6 +73,16 @@ If the result contains a `task` ID, repeat §3.4 for that task.
 For `task: "none"`, read `reason`. Either the terminal task lacks `[Done]` and blocks all remaining work, or the dispatch budget ran out.
 **Skip the gates** and go to §5.5.
 
+## Pending publication
+
+If only access to GitHub blocks a push, draft or update, keep that action pending. Record the failure, branch, base and head commits, completed checks and next action in session notes. Keep the current phase. Never record an unconfirmed push, present an incomplete package or mark delivery complete.
+
+Run the leak check and both enabled gates locally. Pin the final checked commits. Prepare other eligible branches in order. Respect explicit delivery, merge and approval prerequisites. Failed gates, divergent branches and uncertain bases still require §5.5.
+
+For branch selection and ancestry checks only, use a scratch copy of the plan. Add missing `Branch:` fields there for finished local units after verifying their tips against the checked commits. Pass that copy to `need-git-checkout.py`, branch lookup and the dependency guard. Keep the original plan's push records untouched. Never substitute a local tip for a required remote check.
+
+When access returns, reconcile remote refs and existing PRs before retrying in dependency order. Rerun affected checks if inputs changed. Verify each remote result before advancing its delivery state. If only blocked work remains, apply §5.5 and preserve the queue for a fresh run.
+
 ## §5.5 - Halt: stop where you stand and wait for the human
 
 Use this halt procedure for all of the following cases.
@@ -80,12 +90,11 @@ Use this halt procedure for all of the following cases.
 - A `halted` or `halt-budget` verdict (§5.2 above, or §5.4).
 - §5.3 finds no runnable task and at least one terminal task lacks `[Done]`.
 - [the implementation workflow](../SKILL.md), §8.3 repo-green gate exhausting its fix attempts with a batch-caused failure still red.
-- [the implementation workflow](../SKILL.md), §8.1 push failing - no remote, a rejected non-fast-forward, missing credentials.
-- [the implementation workflow](../SKILL.md), §8.4 PR dispatch failing when a PR was requested.
+- A push or PR failure outside [pending publication](#pending-publication).
 
 Follow the same steps in every case.
 
-- Set `phase: "halted"` in this unit's state file and every remaining unit's file. The Stop hook checks the whole session and blocks if any unit remains at `tasks`.
+- Set `phase: "halted"` for every unfinished unit, including earlier units awaiting publication. The Stop hook checks the whole session.
 
 - Write into `<scratchpad>/notes.md`, per blocked task, **exactly what a human must do to clear it**.
 

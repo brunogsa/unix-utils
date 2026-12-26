@@ -1,6 +1,6 @@
 # Optional batch gates
 
-Read only the gates enabled in §1.2. Run them after the push and before the review package.
+Read only the gates enabled in §1.2. Run them after the leak check and before the review package, including during [pending publication](failure-and-halt.md#pending-publication).
 
 ## The quality-gate tail (§8.2)
 

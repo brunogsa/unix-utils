@@ -15,7 +15,7 @@ Make both edits in one pass in this PR's entry in the plan's PR Breakdown.
 
 - **PR-level status marker**. Mark this PR's heading **`[Done]`** as in §6.
   All tasks must already be `[Done]`. Unfinished units halt at §5.5.
-  The marker records completed code. Failure to open the PR still halts the run (§5.5).
+  The marker records completed code. Track [pending publication](failure-and-halt.md#pending-publication) separately.
 
 Edit both fields inline as for task markers. Never script the edits.
 

@@ -82,7 +82,7 @@ Resolve labels and decide checkout separately for each PR. Never repeat `impleme
 
 When a PR fails and the run stops, later PR entries remain `pending`.
 
-**Check after each PR's §8.** Proceed only if every task in the current PR reached `[Done]` and the entire batch end finished.
+**Check after each PR's §8.** If only [publication is pending](failure-and-halt.md#pending-publication), follow that procedure for eligible local work. Otherwise require every task in the current PR to reach `[Done]` and the entire batch end to finish.
 
 Require completion only for gates enabled in §1.2. Requiring a disabled gate to pass would block all later PRs.
 

@@ -645,12 +645,12 @@ Start only when §5.4's `gates` verdict sets `phase` to `gates`.
 
 Run the batch-end steps over `<BATCH_BASE_SHA>..HEAD`, then present the batch for asynchronous review.
 
-- Right after §8.1's push and before either gate, run `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>`. Commit and re-push a fix for each reported line until the command exits 0.
+- After the §8.1 push attempt and before either gate, run `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>`. Commit and re-push fixes until clean. Queue any push awaiting GitHub access.
   - Reviewers cannot decode `UTAC-<n>`, `DTAC-<n>` or `T<n>` IDs from an uncommitted plan.
 
   - Example. Bad: `// UTAC-9 T4`. Good: the rule in plain language, or a committed doc cited as `// UTAC-4 - docs/designs/<doc>.md#utac-4`.
 
-**Run §8.1, §8.2, §8.3 and §8.4 in order**. Finish each stage before starting the next.
+**Run §8.1 through §8.4 in order.** For [pending publication](references/failure-and-halt.md#pending-publication), defer only the steps that require GitHub.
 
 - **§8.1. Push the branch and record it.** Always push unless `~/.claude/skills/implement/scripts/get-push-route.py` prints `by-hand` (main/master). No PR exists yet.
 
@@ -685,13 +685,11 @@ Push before later steps can stall. Two audited batches went about 40 hours witho
 
    - A pushed branch with no PR is an ordinary outcome.
    - **On a stacked run**, [`stacked-by-task-batch-end.md`](references/stacked-by-task-batch-end.md) replaces this step.
-   - **Halt on any push failure** per [`failure-and-halt.md`](references/failure-and-halt.md) §5.5. This includes a missing remote, a rejected non-fast-forward or missing credentials.
-     - Name the failure, keep the state file, print nothing further.
+   - On push failure, [check what can still proceed](references/failure-and-halt.md#pending-publication) before applying §5.5.
 
-1a. **Run `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>` until it exits 0** immediately after pushing and before either gate. Commit and re-push a fix for each reported line.
-   - See §8 for the rule.
+1a. **Run §8's leak check until it exits 0** before either gate.
 
-2. **For PR-label runs, record the branch** per [`batch-end-pr-branch-record.md`](references/batch-end-pr-branch-record.md).
+2. **After a confirmed push or the `by-hand` skip, record the branch for PR-label runs** per [`batch-end-pr-branch-record.md`](references/batch-end-pr-branch-record.md).
    - On PR-label runs, write the `Branch:` clause and PR-level `[Done]` marker.
    - **Halt at §5.5 on any failure here.**
 
@@ -792,7 +790,7 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
 
 2. **Re-push gate fixes.** If `git rev-list --count '@{u}..HEAD'` is positive, push again with the same explicit refspec.
 
-   - A push failure halts at §5.5. The `by-hand` route skips the push per §8.1.
+   - Handle push failures as in §8.1. The `by-hand` route skips the push.
 
 3. For a requested PR, [rate the branch and reconcile after-deploy rows](references/batch-end-pr.md#rate-the-tier-first) first.
 
@@ -801,7 +799,7 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
    For a requested PR, if scoring, recapture or cleanup changes the proof, [reconcile the after-deploy rows again](references/batch-end-pr.md#prepare-pr-evidence-before-the-report). Update and recheck the report before opening the PR.
 
 4. **Open the PR - only when `pr.wanted: true`.** Follow [`batch-end-pr.md`](references/batch-end-pr.md), which lists gate commits under **"Unexpected extras"**.
-   - **Any failure there is a §5.5 halt**, per that file's own closing rule.
+   - Follow that file's failure procedure before continuing.
    - For `pr.wanted: false`, report no PR in the package and continue.
 
 5. **Check the authored PR evidence when step 4 opened a PR.** Confirm the shared evidence section in the description reflects the final snapshot.

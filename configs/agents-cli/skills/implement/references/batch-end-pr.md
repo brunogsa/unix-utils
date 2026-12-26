@@ -85,7 +85,7 @@ The push runs even when the developer wants no PR.
 
     - **`<base-branch>` is the literal parent PR branch for a dependent PR.**
 
-      Copy `Branch:` verbatim from the parent's PR Breakdown entry. The run stops if the parent's push fails to record it. Give the composer `refs/remotes/origin/<parent-branch>` as its Git base ref.
+      Copy `Branch:` verbatim from the parent's PR Breakdown entry. Wait for the verified parent push and branch record before composing the child PR. Give the composer `refs/remotes/origin/<parent-branch>` as its Git base ref.
 
       - Targeting the base selected during setup would include the parent's commits in this PR's diff until the parent merges.
 
@@ -131,8 +131,6 @@ The single watch covers every PR recorded there per [`watch-after-push.md`](watc
 
 ## On failure
 
-**Halt the run on any reported failure**, including a missing `gh` or a failed create or update. Never print a partial package.
-
-Follow §5.5. Name the failure in one short message, keep the state file and print nothing further.
+For a missing `gh` or failed create or update, follow [pending publication](failure-and-halt.md#pending-publication). Apply §5.5 to other failures. Never print a partial package.
 
 Once this run's last PR has just been created under `Mode: native`, continue to [`batch-end-pr-native-link.md`](batch-end-pr-native-link.md) to register the stack. Skip otherwise.

@@ -54,8 +54,7 @@ On `yes`, resolve `<pr_branch>` before dispatch.
 
     The guard blocks dispatch if the parent's PR Breakdown entry lacks `Branch:`. It accepts no alternative ancestry source.
 
-    Under "The per-PR loop and fail-fast" in [`pr-awareness.md`](pr-awareness.md), this PR starts only after its parent completes the entire batch.
-    Only the parent's §8 push writes its `Branch:` clause per [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md).
+    Use the parent's [confirmed branch record](batch-end-pr-branch-record.md). For a code-only dependency awaiting publication, use the [verified scratch copy](failure-and-halt.md#pending-publication) for the same checks.
 
       The check also rejects a wrong base when HEAD includes a non-merge commit absent from every parent branch.
 

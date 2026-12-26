@@ -7,6 +7,8 @@ lines-budget: off
 
 The [implement skill](../SKILL.md) defines the workflow. Its numbered steps take precedence over the diagrams and pseudo-code. Match numbered comments to diagram node IDs to check coverage.
 
+The diagrams and pseudocode below assume GitHub access. When access alone fails, follow [pending publication](../references/failure-and-halt.md#pending-publication) in place of every push or PR halt below. Keep local checks running. Resume the remote steps in order once access returns.
+
 ## Glossary
 
 - **Agent dispatch** - The agent definition specifies its model. A background agent runs while the orchestrator continues. ∥ means the agents run at the same time.

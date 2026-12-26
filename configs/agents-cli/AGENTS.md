@@ -21,6 +21,10 @@
 
 ## Decisions and uncertainty
 
+- [Instruction] When a step is blocked, defer only the work that depends on it. Continue all other authorized work until nothing can proceed safely.
+  - [Why] A missing permission, service or decision can delay one step while the rest of the work remains possible.
+  - [Example] If GitHub is unavailable, prepare and verify eligible branches locally. Queue their draft PRs in dependency order.
+
 - [Instruction] Before asking me, check my request, earlier answers and corrections. If a search can answer your question, do that yourself.
   - [Why] Every unnecessary question interrupts my work and delays yours.
 
