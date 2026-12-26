@@ -13,10 +13,14 @@ AGENTS_CLI_SCRIPTS = Path(__file__).resolve().parents[4] / "scripts"
 BUNDLED_PATTERNS = ("*/references/*.md", "*/assets/*.md")
 
 
-def without_ignored(paths):
+def shared_script(name):
     if str(AGENTS_CLI_SCRIPTS) not in sys.path:
         sys.path.insert(0, str(AGENTS_CLI_SCRIPTS))
-    return importlib.import_module("git_ignored").drop_ignored(paths)
+    return importlib.import_module(name)
+
+
+def without_ignored(paths):
+    return shared_script("git_ignored").drop_ignored(paths)
 
 
 def skill_dirs(skills_dir):

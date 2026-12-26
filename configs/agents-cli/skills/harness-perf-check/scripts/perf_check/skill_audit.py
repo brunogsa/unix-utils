@@ -5,6 +5,8 @@ import os
 import re
 from dataclasses import dataclass
 
+import yaml
+
 from perf_check.budgets import (
     SKILL_DESC_BUDGET,
     SKILL_LINES_BUDGET,
@@ -14,6 +16,7 @@ from perf_check.budgets import (
     SKILLS_COUNT_BUDGET,
     status_of,
 )
+from perf_check.file_listing import shared_script
 from perf_check.text_measures import (
     FRONTMATTER_FENCE,
     char_count,
@@ -71,6 +74,13 @@ def _frontmatter_error(lines, frontmatter):
         return "missing frontmatter"
     if len(frontmatter) + 2 > len(lines):
         return "unclosed frontmatter"
+    try:
+        fields = shared_script("check-skill-authoring").header(b"\n".join(lines).decode("utf-8"))
+    except (ValueError, yaml.YAMLError) as error:
+        return f"invalid frontmatter: {error}"
+    for key in ("name", "description"):
+        if key not in fields or not fields[key].value.strip():
+            return f"missing {key}"
     return None
 
 
