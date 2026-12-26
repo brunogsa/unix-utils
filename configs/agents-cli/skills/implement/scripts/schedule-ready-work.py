@@ -83,6 +83,10 @@ def heavy(request, task, kind, command):
     return launch(request, task, kind, command, retry_policy(request))
 
 
+def coordinate(request):
+    return {"started": [], "held": [], "prs": {}}
+
+
 def print_help():
     print("""schedule-ready-work.py tick | heavy TASK cpu|xdist -- COMMAND [ARG ...]
 
@@ -100,6 +104,8 @@ def main(args):
         request = json.load(sys.stdin)
         if args == ["tick"]:
             result = tick(request)
+        elif args == ["coordinate"]:
+            result = coordinate(request)
         elif len(args) >= 5 and args[0] == "heavy" and args[3] == "--":
             result = heavy(request, int(args[1]), args[2], args[4:])
         else:

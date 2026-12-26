@@ -83,7 +83,7 @@ def assert_held(reply, task, reason):
     assert reason in reasons[task].lower(), reasons
 
 
-def assert_isolated(repo, workers):
+def assert_isolated(repo, workers, *, helpers=1):
     paths = [Path(worker["path"]) for worker in workers]
     assert all(path.parent == repo / ".worktrees" for path in paths)
     assert len(set(paths)) == len(workers)
@@ -94,7 +94,7 @@ def assert_isolated(repo, workers):
         reservation, = [record for record in records if record["item"] == worker["item"]]
         assert reservation["run"] == worker["run"]
         assert reservation["slots"] == [worker["slot"], *worker["helpers"]]
-        assert len(worker["helpers"]) == 1
+        assert len(worker["helpers"]) == helpers
         assert git(worker["path"], "branch", "--show-current") == worker["branch"]
 
 
@@ -107,6 +107,7 @@ class Delivery:
         self.parents = {}
         self.needs = {}
         self.done = []
+        self.workers = {}
         self.request = {
             "plan": str(self.plan), "run": "payments", "mode": "merge", "clients": 6,
             "authorized": True, "base": "main", "tip": git(self.repo, "rev-parse", "HEAD"),
@@ -181,10 +182,11 @@ class Delivery:
         self.request["active"] = [worker for worker in self.request["active"] if worker["pr"] != f"PR-{pr}"]
         return tip
 
-    def invoke(self, *args):
+    def invoke(self, *args, event=None):
+        request = self.request if event is None else {**self.request, "event": event}
         response = subprocess.run(
             [sys.executable, SCHEDULER, *args], cwd=self.repo, env=self.env,
-            input=json.dumps(self.request), text=True, capture_output=True, timeout=30,
+            input=json.dumps(request), text=True, capture_output=True, timeout=30,
         )
         assert response.returncode == 0, response.stderr
         return json.loads(response.stdout)
@@ -197,6 +199,21 @@ class Delivery:
 
     def heavy(self, task, *command, kind="cpu"):
         return self.invoke("heavy", str(task), kind, "--", *command)
+
+    def coordinate(self, action, **fields):
+        return self.invoke("coordinate", event={"action": action, **fields})
+
+    def start(self, eligible=None):
+        self.request["eligible"] = eligible if eligible is not None else {
+            f"PR-{pr}": tasks for pr, tasks in self.groups.items()
+            if self.request["prs"][f"PR-{pr}"]["status"] == "pending"
+        }
+        for number, task in self.request["tasks"].items():
+            task["writes"] = [f"feature-{number}.py"]
+        self.write_plan()
+        reply = self.coordinate("dispatch")
+        self.workers.update({entry["task"]: entry for entry in reply.get("started", [])})
+        return reply
 
 
 @pytest.fixture
@@ -674,3 +691,162 @@ def test_share_cpu_slots_with_xdist_across_repositories_without_reserving_twice_
     assert reply["exit"] == 0
     assert (delivery.home / "xdist-held").is_file()
     assert launch_probe(delivery, 2) == ("finished", True)
+
+
+def race(*actions):
+    barrier = Barrier(len(actions))
+
+    def compete(action):
+        barrier.wait(timeout=10)
+        return action()
+
+    with ThreadPoolExecutor(max_workers=len(actions)) as pool:
+        return list(pool.map(compete, actions))
+
+
+def assert_hold(reply, reason):
+    assert reply.get("status") == "held", reply
+    assert reason in reply["reason"].lower(), reply
+    assert not reply.get("handoff")
+    assert not reply.get("started")
+
+
+def reservations(delivery):
+    records = json.loads((delivery.repo / ".git/worktree-capacity.json").read_text())
+    return {entry["item"]: entry["slots"] for entry in records}
+
+
+def test_dispatch_only_selected_tasks_and_recover_each_active_checkout_from_a_new_coordinator(delivery):
+    delivery.describe({1: [4, 2, 7], 2: [6, 8]})
+    state = delivery.start({"PR-1": [4, 2], "PR-2": [6]})
+    assert [entry["task"] for entry in state.get("started", [])] == [4, 2, 6], state
+    assert state["status"] == "ok"
+    assert_isolated(delivery.repo, state["started"])
+    integrations = []
+    for label, tasks in (("PR-1", [4, 2]), ("PR-2", [6])):
+        record = state["prs"][label]
+        assert record["active"] == tasks
+        assert record["completed"] == record["pending"] == []
+        integration = record["integration"]
+        integrations.append(integration)
+        assert integration["branch"] == delivery.request["prs"][label]["branch"]
+        assert integration["destination"] == "origin/" + integration["branch"]
+        assert git(integration["path"], "rev-parse", "HEAD") == delivery.request["tip"]
+        for task in tasks:
+            worker = delivery.workers[task]
+            assert worker["pr"] == label
+            assert worker["destination"] == integration["branch"]
+            assert git(worker["path"], "rev-parse", "HEAD") == integration["tip"]
+    assert_isolated(delivery.repo, integrations, helpers=0)
+    assert sorted(map(len, reservations(delivery).values())) == [1, 1, 2, 2, 2]
+    before = reservations(delivery)
+    for action in ("status", "dispatch", "status"):
+        restored = delivery.coordinate(action)
+        assert restored["prs"] == state["prs"]
+        assert restored["started"] == []
+        assert reservations(delivery) == before
+
+
+def test_create_the_integration_base_once_and_give_every_selected_task_the_same_parent_merge(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3, 4, 5]}, parents={3: [2, 1]})
+    first = delivery.publish(2)
+    second = delivery.publish(1)
+    state = delivery.start({"PR-3": [3, 4]})
+    assert [item["task"] for item in state.get("started", [])] == [3, 4], state
+    assert set(state["prs"]) == {"PR-3"}
+    integration = state["prs"]["PR-3"]["integration"]
+    assert git(integration["path"], "show", "-s", "--format=%P") == f"{first} {second}"
+    assert git(integration["path"], "rev-parse", "HEAD") == integration["tip"]
+    for worker in state["started"]:
+        assert git(worker["path"], "rev-parse", "HEAD") == integration["tip"]
+        assert worker["parent_tips"] == {"feature-2": first, "feature-1": second}
+    assert git(delivery.repo, "rev-parse", "feature-2") == first
+    assert git(delivery.repo, "rev-parse", "feature-1") == second
+    assert sorted(map(len, reservations(delivery).values())) == [1, 2, 2]
+
+
+def test_serialize_racing_dispatches_and_keep_the_same_worker_and_helper_slots_on_retry(delivery):
+    delivery.describe({1: [1]})
+    delivery.write_plan()
+    delivery.request["eligible"] = {"PR-1": [1]}
+
+    def dispatch():
+        return delivery.coordinate("dispatch")
+
+    replies = race(dispatch, dispatch)
+    assert sum(len(reply.get("started", [])) for reply in replies) == 1, replies
+    worker, = [entry for reply in replies for entry in reply["started"]]
+    assert worker["task"] == 1
+    saved = delivery.coordinate("status")["prs"]["PR-1"]
+    assert saved["active"] == [1]
+    before = reservations(delivery)
+    assert sorted(map(len, before.values())) == [1, 2]
+    assert before[worker["item"]] == [worker["slot"], *worker["helpers"]]
+    assert task_ids(dispatch()) == []
+    assert reservations(delivery) == before
+    assert delivery.coordinate("status")["prs"]["PR-1"] == saved
+
+
+def test_queue_the_worker_when_its_helper_would_exceed_capacity_and_reuse_the_reserved_branch(delivery):
+    occupied = subprocess.run(
+        [sys.executable, LIFECYCLE, "reserve", "--run", "orders", "--item", "reports", "--helpers", "125"],
+        cwd=delivery.repo, env=delivery.env, text=True, capture_output=True, check=True,
+    )
+    assert len(json.loads(occupied.stdout)["slots"]) == 126
+    delivery.describe({1: [1, 2]})
+    first = delivery.start({"PR-1": [1]})
+    assert_held(first, 1, "worktree")
+    assert task_ids(first) == []
+    assert first["status"] == "ok"
+    before = reservations(delivery)
+    assert sorted(map(len, before.values())) == [1, 126]
+    assert task_ids(delivery.coordinate("dispatch")) == []
+    assert reservations(delivery) == before
+    assert git(delivery.repo, "branch", "--list", "tasks/*") == ""
+
+
+def test_preserve_a_foreign_branch_when_a_task_checkout_fails_after_reservation(delivery):
+    git(delivery.repo, "branch", "tasks/payments/PR-1-task-1")
+    foreign = delivery.repo.parent / "foreign"
+    git(delivery.repo, "worktree", "add", "-q", str(foreign), "tasks/payments/PR-1-task-1")
+    (foreign / "invoice").write_bytes(b"external changes")
+    git(foreign, "add", "invoice")
+    reply = delivery.start()
+    assert [worker["task"] for worker in reply.get("started", [])] == [2], reply
+    assert reply["status"] == "ok"
+    assert_held(reply, 1, "branch")
+    before = reservations(delivery)
+    assert len(before[delivery.workers[2]["item"]]) == 2
+    assert task_ids(delivery.coordinate("dispatch")) == []
+    assert reservations(delivery) == before
+    assert git(foreign, "show", ":invoice") == "external changes"
+    assert (foreign / "invoice").read_bytes() == b"external changes"
+    assert git(foreign, "rev-parse", "HEAD") == delivery.request["tip"]
+
+
+@pytest.mark.parametrize("invalid", ["unauthorized", "wrong-pr", "missing", "stale-parent", "capacity"])
+def test_verify_authorized_tasks_and_their_parents_before_creating_any_worktree(delivery, invalid):
+    delivery.describe({1: [1], 2: [2, 3]}, parents={2: [1]})
+    delivery.publish(1)
+    delivery.write_plan()
+    delivery.request["eligible"] = {"PR-2": [3]}
+    if invalid == "unauthorized":
+        delivery.request["authorized"] = False
+    elif invalid == "wrong-pr":
+        delivery.request["eligible"]["PR-2"] = [3, 1]
+    elif invalid == "missing":
+        delivery.request.pop("eligible")
+    elif invalid == "stale-parent":
+        git(delivery.repo, "update-ref", "refs/remotes/origin/feature-1", "main")
+    else:
+        delivery.headroom(NO_GO)
+    reply = delivery.coordinate("dispatch")
+    reasons = {
+        "unauthorized": "author", "wrong-pr": "eligible", "missing": "eligible",
+        "stale-parent": "parent", "capacity": "headroom",
+    }
+    assert reasons[invalid] in reply.get("reason", "").lower(), reply
+    assert_hold(reply, reasons[invalid])
+    assert reply["reason"]
+    assert git(delivery.repo, "branch", "--list", "feature-2") == ""
+    assert not (delivery.repo / ".git/worktree-capacity.json").exists()
