@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -62,18 +63,28 @@ MANUAL = "disable-model-invocation: true\n"
 COMPONENTS = (GLOBAL, STANDARDS, AGENTS, SKILLS)
 
 
-def inventory(tmp_path, home, *, global_rules=1, common=(1,), roles=1, automatic=1, manual=0, principles=0):
-    fixture = new_fixture(tmp_path, instructions(global_rules))
+@dataclass(frozen=True, kw_only=True)
+class InventoryCounts:
+    global_rules: int = 1
+    common: tuple[int, ...] = (1,)
+    roles: int = 1
+    automatic: int = 1
+    manual: int = 0
+    principles: int = 0
+
+
+def inventory(tmp_path, home, counts):
+    fixture = new_fixture(tmp_path, instructions(counts.global_rules))
     names = ("code", "test", "debug", "task", "doc", "commit", "logging", "code-comment", "proof")
-    for name, count in zip(names, common):
+    for name, count in zip(names, counts.common):
         skill(fixture, f"{name}-standards", count, f"instructions-budget: {count}\n" + MANUAL)
-    for number in range(roles):
+    for number in range(counts.roles):
         agent(home, f"reviewer-{number}")
-    for number in range(automatic):
+    for number in range(counts.automatic):
         skill(fixture, f"review-{number}")
-    for number in range(manual):
+    for number in range(counts.manual):
         skill(fixture, f"manual-{number}", metadata=MANUAL)
-    for number in range(principles):
+    for number in range(counts.principles):
         skill(fixture, f"principle-{number}", count=5)
     return fixture
 
@@ -86,10 +97,11 @@ def test_historical_inventories_show_all_four_counts_and_fail_the_combined_limit
     tmp_path, fake_home, counts, expected_total,
 ):
     global_rules, _, roles, automatic = counts
-    fixture = inventory(
-        tmp_path, fake_home, global_rules=global_rules, common=(54, 55, 14, 14, 14, 13, 13, 10, 9),
+    historical = InventoryCounts(
+        global_rules=global_rules, common=(54, 55, 14, 14, 14, 13, 13, 10, 9),
         roles=roles, automatic=automatic,
     )
+    fixture = inventory(tmp_path, fake_home, historical)
 
     result = run_check(fixture, fake_home)
 
@@ -105,10 +117,11 @@ def test_historical_inventories_show_all_four_counts_and_fail_the_combined_limit
 def test_combined_load_allows_up_to_256_even_when_a_component_fails(
     tmp_path, fake_home, automatic, expected_total, status,
 ):
-    fixture = inventory(
-        tmp_path, fake_home, global_rules=32, common=(32, 32, 16, 8, 8, 8, 8, 8, 8),
+    counts = InventoryCounts(
+        global_rules=32, common=(32, 32, 16, 8, 8, 8, 8, 8, 8),
         roles=16, automatic=automatic,
     )
+    fixture = inventory(tmp_path, fake_home, counts)
 
     result = run_check(fixture, fake_home)
 
@@ -127,7 +140,8 @@ def test_each_inventory_cap_applies_even_when_combined_load_is_low(
 ):
     count = limit + offset
     other_authored = 2 if label == AUTHORED else 0
-    fixture = inventory(tmp_path, fake_home, **{field: count - other_authored})
+    counts = InventoryCounts(**{field: count - other_authored})
+    fixture = inventory(tmp_path, fake_home, counts)
 
     result = run_check(fixture, fake_home)
 
