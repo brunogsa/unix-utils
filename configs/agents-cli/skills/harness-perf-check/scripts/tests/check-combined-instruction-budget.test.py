@@ -1,4 +1,9 @@
+import subprocess
+from pathlib import Path
+
 import pytest
+
+import perf_check_support
 
 from perf_check_support import (
     AGENTS_CLI_DIR,
@@ -12,6 +17,7 @@ from perf_check_support import (
 
 TOTAL = "Combined instruction load"
 AGENTS = "Canonical agent count"
+CONTRACT = "Agent-authoring contract failures"
 SKILLS = "Model-invocable skill count"
 GLOBAL = "CLAUDE.md [Instruction] count"
 STANDARDS = "*-standards [Instruction] total"
@@ -235,11 +241,57 @@ def test_checkout_counts_its_own_roles_and_global_symlink_once(checkout, fake_ho
 
     assert [measured(result.stdout, label) for label in COMPONENTS] == ["2", "9", "3", "0"]
     assert measured(result.stdout, TOTAL) == "14"
+    assert measured(result.stdout, CONTRACT) == "0 of 3"
     assert result.returncode == 0
+
+
+@pytest.mark.parametrize("invalid_role,failures,exit_code", [
+    (False, "0 of 3", 0),
+    (True, "1 of 3", 1),
+])
+def test_checkout_validates_canonical_roles_even_when_installed_and_checkout_checkers_fail(
+    checkout, fake_home, invalid_role, failures, exit_code,
+):
+    installed = fake_home / ".claude" / "scripts" / "check-agent-contract.py"
+    installed.unlink()
+    installed.symlink_to("/usr/bin/false")
+    (checkout / "scripts").mkdir()
+    (checkout / "scripts" / installed.name).symlink_to("/usr/bin/false")
+    if invalid_role:
+        (checkout / "agents" / "reviewer.md").write_text("Missing required metadata.\n")
+
+    result = run_check(checkout, fake_home)
+
+    assert measured(result.stdout, CONTRACT) == failures
+    assert result.returncode == exit_code
+    if invalid_role:
+        assert "== reviewer.md" in result.stdout
+
+
+def test_full_audit_reports_a_failed_agent_contract_checker(checkout, fake_home, monkeypatch):
+    run_helper = perf_check_support.run_helper_cli
+
+    def fail_contract_check(command, **kwargs):
+        if Path(command[0]).name == "check-agent-contract.py":
+            return subprocess.CompletedProcess(command, 2, b"", None)
+        return run_helper(command, **kwargs)
+
+    monkeypatch.setattr(perf_check_support, "run_helper_cli", fail_contract_check)
+
+    result = run_check(checkout, fake_home)
+
+    assert result.returncode == 1
+    assert "Agent contract check failed" in result.stdout
+    assert "All budgets met" not in result.stdout
 
 
 @pytest.mark.parametrize("content", [
     pytest.param("  \n\t", id="blank-skill"),
+    pytest.param("---\n---\nVerify cases.\n", id="empty-frontmatter"),
+    pytest.param(
+        "---\nname: triage-cases\ndescription: [\n" + MANUAL + "---\nVerify cases.\n",
+        id="malformed-description-before-manual-invocation",
+    ),
     pytest.param(
         "---\nname: triage-cases\ndescription: Review cases.\n\n# Review cases\n" + MANUAL,
         id="unclosed-frontmatter",
@@ -331,7 +383,6 @@ def test_unrelated_projects_can_lack_personal_guidance_and_roles(tmp_path, fake_
     ("empty", "agents"),
     ("partial", "SKILL.md"),
     ("malformed", "code-standards"),
-    ("skipped", "agent"),
     ("weakened", "code-standards"),
     ("redefined", "unknown-standards"),
 ])
@@ -351,10 +402,6 @@ def test_full_audits_identify_each_unverifiable_input_and_fail(checkout, fake_ho
         (checkout / "skills" / "unfinished").mkdir()
     elif fault == "malformed":
         standard.write_text(standard.read_text().replace("instructions-budget: 1", "instructions-budget: no"))
-    elif fault == "skipped":
-        checker = fake_home / ".claude" / "scripts" / "check-agent-contract.py"
-        checker.unlink()
-        checker.symlink_to("/usr/bin/false")
     elif fault == "weakened":
         skill(checkout, "code-standards", 2, "instructions-budget: 33\n")
     else:

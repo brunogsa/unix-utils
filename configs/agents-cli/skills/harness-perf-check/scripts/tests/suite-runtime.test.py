@@ -74,6 +74,18 @@ def test_the_runtime_limit_uses_the_unrounded_duration(measure, elapsed, expecte
     assert ("OK" if expected == 0 else "OVER") in output
 
 
+@pytest.mark.parametrize("elapsed,expected,status", [
+    (787.094430259, 0, "OK"),
+    (787.094430260, 1, "OVER"),
+    (787.094430261, 1, "OVER"),
+])
+def test_one_worker_must_finish_at_least_one_nanosecond_below_the_exact_limit(measure, elapsed, expected, status):
+    code, output = measure(workers=1, baseline_workers=1, sample=629.675544208, elapsed=elapsed)
+
+    assert code == expected
+    assert status in output
+
+
 @pytest.mark.parametrize(("workers", "expected"), [(1, 0), (11, 0), (12, 1)])
 def test_only_one_through_eleven_workers_qualify_even_with_a_matching_sample(measure, workers, expected):
     status, output = measure(workers=workers, baseline_workers=workers)
