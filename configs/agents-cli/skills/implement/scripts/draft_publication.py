@@ -1,9 +1,8 @@
-from delivery_plan import Hold, git, verify_tip
-from task_integration import verify_approval, verify_record
+from delivery_plan import Hold, git, open_chain, read_plan, verify_tip
+from task_integration import verify_approval, verify_identity, verify_record
 
 
-def destination(request, label, record):
-    change = verify_record(request, label, record)
+def destination(request, label, record, change):
     if [int(task) for task in change.tasks] != record["completed"]:
         raise Hold(f"{label} must integrate every task before publication")
     candidate = record.get("gate_fix") or record["accepted"]
@@ -15,9 +14,28 @@ def destination(request, label, record):
     }
 
 
-def verify_observation(event, expected):
+def verify_open_draft(request, label, record):
+    plan = read_plan(request)
+    parents, _ = open_chain(request, plan, label)
+    pr = request["prs"][label]
+    if pr["status"] != "open" or type(pr["draft"]) is not int or pr["draft"] != record["draft"]:
+        raise Hold(f"{label} requires the confirmed open draft")
+    verify_identity(request, label, parents, record)
+    expected = destination(request, label, record, plan.changes[label])
+    if pr["tip"] != expected["tip"]:
+        raise Hold(f"{label} draft changed since confirmation")
+    event = request["event"]
+    if event["pr"] == label:
+        verify_confirmation(event, {**expected, "draft": record["draft"]})
+
+
+def verify_confirmation(event, expected):
     if event["verified"] is not True or any(event[key] != value for key, value in expected.items()):
         raise Hold("Verify the draft at the recorded base, branch and tip")
+
+
+def verify_observation(event, expected):
+    verify_confirmation(event, expected)
     draft = event["draft"]
     if draft is None:
         ref = f"refs/remotes/origin/{expected['branch']}"
@@ -39,7 +57,8 @@ def publication(request, record):
     pending = record.get("publication")
     if pending and action != "confirm":
         raise Hold("Reconcile the outstanding publication before proceeding")
-    expected = destination(request, event["pr"], record)
+    change = verify_record(request, event["pr"], record)
+    expected = destination(request, event["pr"], record, change)
     if record.get("draft"):
         verify_observation(event, {**expected, "draft": record["draft"]})
         return record

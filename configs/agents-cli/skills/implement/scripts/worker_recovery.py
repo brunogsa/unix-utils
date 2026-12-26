@@ -1,5 +1,6 @@
-from delivery_plan import Hold, git
-from task_integration import clean_directory, verify_record
+from delivery_plan import Hold, git, read_plan, ready_base
+from draft_publication import verify_open_draft
+from task_integration import clean_directory, require_next, verify_integration, verify_record, with_completed
 
 
 def stop_worker(record, task):
@@ -13,7 +14,10 @@ def verify_stopped(request, label, record):
         raise Hold(f"{label} must account for workers {record['active']}")
     if record.get("publication"):
         raise Hold(f"{label} must reconcile publication before resuming")
-    verify_record(request, label, record)
+    if record.get("draft") and request["prs"][label]["status"] == "open":
+        verify_open_draft(request, label, record)
+    else:
+        verify_record(request, label, record)
     for worker in record["workers"].values():
         if worker["task"] in record["completed"]:
             git("merge-base", "--is-ancestor", worker["tip"], record["integration"]["tip"])

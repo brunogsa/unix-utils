@@ -99,7 +99,7 @@ def open_chain(request, plan, label, ancestors=()):
         raise Hold(f"{label} requires verified completed tasks")
     if record["status"] == "merged":
         git("merge-base", "--is-ancestor", record["tip"], request["tip"])
-        return 0
+        return {}, 0
     if record["status"] != "open" or record["branch"] != change.branch:
         raise Hold(f"{label} requires an open recorded branch")
     tips, depth = parent_tips(request, plan, change.parents, (*ancestors, label))
@@ -108,7 +108,7 @@ def open_chain(request, plan, label, ancestors=()):
     verify_tip(record["branch"], record["tip"])
     for tip in (tips or {request["base"]: request["tip"]}).values():
         git("merge-base", "--is-ancestor", tip, record["tip"])
-    return depth + 1
+    return tips, depth + 1
 
 
 def parent_tips(request, plan, parents, ancestors=()):
@@ -116,7 +116,8 @@ def parent_tips(request, plan, parents, ancestors=()):
     depth = 0
     for label in parents:
         try:
-            depth = max(depth, open_chain(request, plan, label, ancestors))
+            _, parent_depth = open_chain(request, plan, label, ancestors)
+            depth = max(depth, parent_depth)
             parent = request["prs"][label]
             if parent["status"] == "open":
                 tips[parent["branch"]] = parent["tip"]

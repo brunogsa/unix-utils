@@ -24,14 +24,18 @@ def clean_directory(checkout):
     return path
 
 
-def verify_integration(request, label, parents, record):
+def verify_identity(request, label, parents, record):
     pr = request["prs"][label]
     checkout = record["integration"]
     if checkout["branch"] != pr["branch"] or record["owner"] != pr["owner"]:
         raise Hold(f"{label} branch or owner changed")
     if list(record["parent_tips"].items()) != list(parents.items()) or record["root_tip"] != request["tip"]:
         raise Hold(f"{label} parent or root tip changed")
-    return clean_directory(checkout)
+
+
+def verify_integration(request, label, parents, record):
+    verify_identity(request, label, parents, record)
+    return clean_directory(record["integration"])
 
 
 def finish(event, record, worker):
