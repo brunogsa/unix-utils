@@ -102,7 +102,7 @@ def integrate(event, record, path):
     clean_directory(updated["integration"])
     task = candidate["task"]
     return {
-        **updated, "accepted": candidate, "completed": [*record["completed"], task],
+        **updated, "accepted": candidate, "gate_fix": None, "completed": [*record["completed"], task],
         "pending": [number for number in record["pending"] if number != task],
     }
 
@@ -112,7 +112,10 @@ def resume(event, record):
     if event["approved"] is not True or event["base_tip"] != base:
         raise Hold("Resume requires approval from the recorded integration base")
     git("merge-base", "--is-ancestor", base, event["tip"])
-    return advance(record, event["tip"])
+    updated = advance(record, event["tip"])
+    if record.get("accepted") and event["tip"] != base:
+        updated["gate_fix"] = {**record["accepted"], "base_tip": base, "tip": event["tip"]}
+    return updated
 
 
 def verify_assignment(request, plan, label, record, number):

@@ -6,7 +6,7 @@ def destination(request, label, record):
     change = verify_record(request, label, record)
     if [int(task) for task in change.tasks] != record["completed"]:
         raise Hold(f"{label} must integrate every task before publication")
-    candidate = record["accepted"]
+    candidate = record.get("gate_fix") or record["accepted"]
     if candidate["tip"] != record["integration"]["tip"]:
         raise Hold(f"{label} needs review of the current integration tip")
     return {
