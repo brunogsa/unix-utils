@@ -79,6 +79,10 @@ def next_record(request, records, directory):
         return recover_workers(request, records, (directory / "run.hold").exists())
     if record.get("failed") and action != "finish":
         raise Hold(f"{event['pr']} requires a retry after worker failure")
+    label = event["pr"]
+    if action == "resume" and record.get("draft") and request["prs"][label]["status"] == "open":
+        verify_run(request, {label: record})
+        return record
     needs_publication = action in ("publish", "confirm") or record.get("publication") or record.get("draft")
     if needs_publication:
         return publication(request, record)

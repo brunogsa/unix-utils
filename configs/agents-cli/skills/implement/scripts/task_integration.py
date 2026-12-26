@@ -122,12 +122,16 @@ def resume(event, record):
     return updated
 
 
-def verify_assignment(request, plan, label, record, number):
+def verify_scope(request, plan, label, record, number):
     if number not in plan.changes[label].tasks:
         raise Hold(f"Task {number} must belong to {label}")
     worker = record["workers"][number]
     if worker["pr"] != label or worker["scope"] != request["tasks"][number]:
         raise Hold(f"{label} task {number} changed since dispatch")
+
+
+def verify_assignment(request, plan, label, record, number):
+    verify_scope(request, plan, label, record, number)
     if int(number) not in request["eligible"][label]:
         raise Hold(f"{label} task {number} requires authorization")
     return ready_base(request, plan, label, number, [])

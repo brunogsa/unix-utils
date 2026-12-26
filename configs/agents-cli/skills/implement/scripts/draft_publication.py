@@ -1,5 +1,5 @@
 from delivery_plan import Hold, git, open_chain, read_plan, verify_tip
-from task_integration import verify_approval, verify_identity, verify_record
+from task_integration import verify_approval, verify_identity, verify_record, verify_scope
 
 
 def destination(request, label, record, change):
@@ -21,6 +21,8 @@ def verify_open_draft(request, label, record):
     if pr["status"] != "open" or type(pr["draft"]) is not int or pr["draft"] != record["draft"]:
         raise Hold(f"{label} requires the confirmed open draft")
     verify_identity(request, label, parents, record)
+    for number in plan.changes[label].tasks:
+        verify_scope(request, plan, label, record, number)
     expected = destination(request, label, record, plan.changes[label])
     if pr["tip"] != expected["tip"]:
         raise Hold(f"{label} draft changed since confirmation")
