@@ -6,6 +6,7 @@ gate.
 import fnmatch
 import os
 import shutil
+import stat
 import tarfile
 import tempfile
 from contextlib import contextmanager
@@ -151,15 +152,30 @@ def _is_linkable(tree, name, config_names):
 
 
 def _is_safe_source(repo, source):
-    if not source.is_symlink():
-        return True
     try:
-        target = source.resolve(strict=True)
-    except (OSError, RuntimeError):
+        root = repo.resolve(strict=True)
+        pending = [source.resolve(strict=True)]
+        visited = set()
+        while pending:
+            target = pending.pop()
+            if ".worktrees" in target.relative_to(root).parts:
+                return False
+            if target in visited or not stat.S_ISDIR(target.stat().st_mode):
+                continue
+            visited.add(target)
+            pending.extend(_directory_and_link_targets(target))
+        return True
+    except (OSError, RuntimeError, ValueError):
         return False
-    root = repo.resolve()
-    relative = target.relative_to(root) if target.is_relative_to(root) else target
-    return ".worktrees" not in relative.parts
+
+
+def _directory_and_link_targets(directory):
+    with os.scandir(directory) as entries:
+        for entry in entries:
+            if entry.is_symlink():
+                yield Path(entry.path).resolve(strict=True)
+            elif entry.is_dir(follow_symlinks=False):
+                yield Path(entry.path)
 
 
 def link_dependencies(*, repo, tree):
