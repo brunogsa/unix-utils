@@ -66,7 +66,7 @@ def check_pause(request, directory, records):
         verify_run(request, records)
         checkpoint.unlink()
         return True
-    if action not in ("account", "finish", "confirm"):
+    if action not in ("account", "finish", "confirm", "reconcile_stopped"):
         raise Hold(checkpoint.read_text())
     return False
 
@@ -75,7 +75,7 @@ def next_record(request, records, directory):
     event = request["event"]
     record = records[event["pr"]]
     action = event["action"]
-    if action in ("fail", "account", "retry"):
+    if action in ("fail", "account", "retry", "reconcile_stopped"):
         return recover_workers(request, records, (directory / "run.hold").exists())
     if record.get("failed") and action != "finish":
         raise Hold(f"{event['pr']} requires a retry after worker failure")

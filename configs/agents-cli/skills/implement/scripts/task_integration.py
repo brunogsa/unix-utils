@@ -158,7 +158,7 @@ def verify_record(request, label, record):
     return plan.changes[label]
 
 
-def reconcile_task(event, record, worker):
+def verified_worker_tip(*, event, record, worker):
     task = worker["task"]
     if task in record["active"] or event["previous_tip"] != worker["tip"]:
         raise Hold(f"Task {task} requires the recorded stopped worker tip")
@@ -170,8 +170,28 @@ def reconcile_task(event, record, worker):
         raise Hold(f"Task {task} requires a changed tip on the current integration base")
     updated = {**worker, "tip": tip}
     clean_directory(updated)
-    git("merge-base", "--is-ancestor", base, tip)
-    return {**record, "candidate": None, "workers": {**record["workers"], str(task): updated}}
+    return updated
+
+
+def reconcile_task(event, record, worker):
+    updated = verified_worker_tip(event=event, record=record, worker=worker)
+    git("merge-base", "--is-ancestor", record["integration"]["tip"], updated["tip"])
+    return {**record, "candidate": None, "workers": {**record["workers"], str(worker["task"]): updated}}
+
+
+def reconcile_stopped(*, event, record, worker, change):
+    task = worker["task"]
+    if task in record["pending"]:
+        require_next(change, record, task)
+        base = record["integration"]["tip"]
+        if git("merge-base", worker["tip"], base) == base:
+            raise Hold(f"Task {task} already includes the current integration base")
+        return reconcile_task(event, record, worker)
+    if task in record["completed"]:
+        raise Hold(f"Task {task} has already been integrated")
+    updated = verified_worker_tip(event=event, record=record, worker=worker)
+    git("merge-base", "--is-ancestor", worker["tip"], updated["tip"])
+    return {**record, "workers": {**record["workers"], str(task): updated}}
 
 
 def transition(request, record):
@@ -191,6 +211,8 @@ def transition(request, record):
     integration = verify_integration(request, label, parents, record)
     if action == "finish":
         return finish(event, record, worker)
+    if action == "reconcile_stopped":
+        return reconcile_stopped(event=event, record=record, worker=worker, change=plan.changes[label])
     require_next(plan.changes[label], record, event["task"])
     if action == "reconcile_task":
         return reconcile_task(event, record, worker)

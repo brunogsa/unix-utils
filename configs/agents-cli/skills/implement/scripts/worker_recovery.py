@@ -2,7 +2,7 @@ from delivery_plan import Hold, git, read_plan, ready_base
 from draft_publication import verify_open_draft
 from machine_headroom import headroom_hold
 from task_integration import (
-    clean_directory, require_next, verify_eligible_tasks, verify_integration, verify_record, with_completed,
+    clean_directory, require_next, transition, verify_eligible_tasks, verify_integration, verify_record, with_completed,
 )
 
 
@@ -58,7 +58,7 @@ def verify_notice(event, records):
     action = event["action"]
     if action == "fail" and "task" not in event:
         return
-    if action not in ("finish", "fail", "account"):
+    if action not in ("finish", "fail", "account", "reconcile_stopped"):
         return
     task = event["task"]
     record = records[event["pr"]]
@@ -136,6 +136,10 @@ def recover_workers(request, records, pause):
         return {**stopped, "failed": event["task"]}
     if not pause and not record.get("failed"):
         raise Hold(f"{label} requires a pause or a failed task")
+    if action == "reconcile_stopped":
+        if event["stopped"] is not True or "attempt" not in event or type(event["task"]) is not int:
+            raise Hold(f"{label} requires a stopped task and its dispatch attempt")
+        return transition(request, record)
     if action == "account":
         if event["stopped"] is not True:
             raise Hold(f"{label} worker must confirm it stopped")
