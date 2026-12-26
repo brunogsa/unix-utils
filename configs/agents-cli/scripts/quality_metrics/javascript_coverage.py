@@ -19,7 +19,7 @@ NPM_INIT_TEST_STUB = 'echo "Error: no test specified"'
 #
 # Naming the files, rather than a bare `node --test`, measures
 # exactly the repo's suites and skips node_modules.
-NODE_TEST_SKIPPED_DIRS = {"node_modules", ".git", "coverage"}
+NODE_TEST_SKIPPED_DIRS = {"node_modules", ".git", ".worktrees", "coverage"}
 NODE_TEST_FILE_SUFFIX = ".test.js"
 
 

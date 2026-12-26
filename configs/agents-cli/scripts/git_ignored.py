@@ -52,6 +52,8 @@ def drop_ignored(paths, worktree=None):
     top = worktree or find_worktree_root(physical[kept[0]].parent)
     if top is None:
         return kept
+    managed = top / ".worktrees"
+    kept = [path for path in kept if not physical[path].is_relative_to(managed)]
     inside = [path for path in kept if physical[path].is_relative_to(top)]
     if not inside:
         return kept

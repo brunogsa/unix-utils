@@ -16,6 +16,7 @@ from quality_metrics.node_tools_install import LOCAL_NODE_MODULES, NODE_TOOLS_BI
 from quality_metrics.tools import ToolError, run_command, run_tool
 
 DEPENDENCY_DIRECTORY = "node_modules"
+EXCLUDE_WORKTREES = ":(exclude,top).worktrees"
 
 
 @contextmanager
@@ -51,7 +52,8 @@ def _extract_head(repo, head_ref, tree):
 
 def _copy_working_files(repo, tree):
     listed = run_tool(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=repo
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", EXCLUDE_WORKTREES],
+        cwd=repo,
     ).split("\0")
     for name in filter(None, listed):
         source = repo / name
@@ -130,7 +132,8 @@ def gitignored_files_linked(repo_dir, tree, config_names):
 
 def _gitignored_names(repo):
     listed = run_tool(
-        ["git", "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"],
+        ["git", "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory",
+         "--", EXCLUDE_WORKTREES],
         cwd=repo,
     ).split("\0")
     return [name.rstrip("/") for name in listed if name]
@@ -138,7 +141,7 @@ def _gitignored_names(repo):
 
 def _is_linkable(tree, name, config_names):
     path = Path(name)
-    is_excluded = DEPENDENCY_DIRECTORY in path.parts or ".git" in path.parts
+    is_excluded = bool({DEPENDENCY_DIRECTORY, ".git", ".worktrees"}.intersection(path.parts))
     if is_excluded or _is_config(name, config_names):
         return False
     link = tree / path

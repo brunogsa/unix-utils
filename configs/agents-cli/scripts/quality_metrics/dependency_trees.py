@@ -9,7 +9,7 @@ from pathlib import Path
 
 from quality_metrics.tools import ToolError, run_command, run_tool
 from quality_metrics.touched import FULL_COMMIT_ID
-from reserved_checkout import reserved_checkout
+from reserved_checkout import WorktreeQueued, reserved_checkout
 
 # The node tools `install.sh` installs into a gitignored folder
 # beside this package, which no export or fresh worktree holds.
@@ -87,6 +87,8 @@ def clean_checkout_of(repo_dir, head_ref):
         with reserved_checkout(repo_dir, revision, "metrics") as worktree:
             with _installed_tools(repo_dir, worktree):
                 yield worktree
+    except WorktreeQueued:
+        raise
     except (OSError, ToolError) as error:
         changes = run_command(["git", "-C", str(repo_dir), "diff", "--name-only", revision, "--"])
         raise ToolError(f"Cannot measure {head_ref} in {repo_dir}: {error}\n{changes.stdout.strip()}") from error

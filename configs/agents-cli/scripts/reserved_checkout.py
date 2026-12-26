@@ -13,6 +13,10 @@ LIFECYCLE = Path(__file__).resolve().parents[1] / "skills/git-worktrees/scripts/
 DELEGATION = ("HARNESS_WORKTREE_RUN", "HARNESS_WORKTREE_ITEM", "HARNESS_WORKTREE_SLOT")
 
 
+class WorktreeQueued(ToolError):
+    pass
+
+
 @contextmanager
 def _without_delegation():
     held = {name: os.environ.pop(name) for name in DELEGATION if name in os.environ}
@@ -31,7 +35,9 @@ def _lifecycle(repo, action, *arguments):
         reply = json.loads(result.stdout)
     except ValueError as error:
         raise ToolError(f"Worktree {action} failed in {repo}: {result.stderr.strip()}") from error
-    if result.returncode or reply["status"] == "queued":
+    if reply["status"] == "queued":
+        raise WorktreeQueued(f"Worktree {action} queued in {repo}")
+    if result.returncode:
         reason = reply.get("reason", reply["status"])
         raise ToolError(f"Worktree {action} held at {reply.get('path', repo)}: {reason}")
     return reply

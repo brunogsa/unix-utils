@@ -318,15 +318,18 @@ def jest_workspaces_for(repo, changed_paths):
 def _nested_worktree_paths(run_dir):
     """The real paths of the git worktrees that sit inside
     `run_dir`; none when it is not in a git repo."""
+    root = Path(run_dir).resolve()
+    managed = root / ".worktrees"
+    excluded = [str(managed)] if managed.is_dir() else []
     listing = run_command(["git", "-C", str(run_dir), "worktree", "list", "--porcelain"])
     if listing.returncode != 0:
-        return []
-    run_dir_prefix = os.path.realpath(run_dir) + os.sep
+        return excluded
+    run_dir_prefix = str(root) + os.sep
     worktree_paths = [
         os.path.realpath(line.removeprefix("worktree "))
         for line in listing.stdout.splitlines() if line.startswith("worktree ")
     ]
-    return [path for path in worktree_paths if path.startswith(run_dir_prefix)]
+    return excluded + [path for path in worktree_paths if path.startswith(run_dir_prefix)]
 
 
 def _configured_ignore_patterns(repo, run_dir, config_flags, timeout_seconds):

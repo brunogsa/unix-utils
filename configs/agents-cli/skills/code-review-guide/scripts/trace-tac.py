@@ -28,7 +28,7 @@ USAGE = "usage: trace-tac.py [<spec>] <plan> [--repo DIR] [--tac <criterion id>]
 OPTIONS = ("--repo", "--tac")
 
 TEST_FILE = re.compile(r"\.(?:test|spec)\.[^.]+$|^test_.*\.py$|_test\.(?:py|go)$|\.bats$")
-SKIPPED_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", "coverage"}
+SKIPPED_DIRS = {".git", ".worktrees", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", "coverage"}
 TEST_TITLES = (
     re.compile(r"""\b(?:it|test|describe|context)(?:\.\w+)?(?:\(.*?\))?\(\s*(["'`])(?P<name>.*?)\1"""),
     re.compile(r"^\s*(?:async\s+)?def\s+(?P<name>test\w*)"),
