@@ -6,6 +6,7 @@ import sys
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import ExitStack
+from copy import copy
 from pathlib import Path
 from threading import Barrier
 
@@ -487,12 +488,19 @@ def test_hold_a_failed_pull_request_and_its_descendants_while_unrelated_verified
     assert_held(reply, 3, "pr-2")
 
 
-def test_never_fall_back_to_the_main_checkout_when_one_ready_branch_lacks_an_isolated_worktree(delivery):
+def occupy_worktrees(delivery, count):
     result = subprocess.run(
-        [sys.executable, LIFECYCLE, "reserve", "--run", "orders", "--item", "reports", "--helpers", "125"],
+        [sys.executable, LIFECYCLE, "reserve", "--run", "orders", "--item", "reports", "--helpers", str(count - 1)],
         cwd=delivery.repo, env=delivery.env, text=True, capture_output=True, check=True,
     )
-    assert json.loads(result.stdout)["status"] == "reserved"
+    receipt = json.loads(result.stdout)
+    assert receipt["status"] == "reserved"
+    assert len(receipt["slots"]) == count
+    return receipt["slots"]
+
+
+def test_never_fall_back_to_the_main_checkout_when_one_ready_branch_lacks_an_isolated_worktree(delivery):
+    occupy_worktrees(delivery, 126)
     (delivery.repo / "invoices").write_text("local edits")
     git(delivery.repo, "add", "invoices")
     before = (delivery.repo / ".git/index").read_bytes()
@@ -813,22 +821,121 @@ def test_serialize_racing_dispatches_and_keep_the_same_worker_and_helper_slots_o
     assert delivery.coordinate("status")["prs"]["PR-1"] == saved
 
 
-def test_queue_the_worker_when_its_helper_would_exceed_capacity_and_reuse_the_reserved_branch(delivery):
-    occupied = subprocess.run(
-        [sys.executable, LIFECYCLE, "reserve", "--run", "orders", "--item", "reports", "--helpers", "125"],
-        cwd=delivery.repo, env=delivery.env, text=True, capture_output=True, check=True,
+def checkout_state(delivery):
+    return (
+        reservations(delivery),
+        git(delivery.repo, "show-ref", "--heads"),
+        git(delivery.repo, "worktree", "list", "--porcelain"),
     )
-    assert len(json.loads(occupied.stdout)["slots"]) == 126
-    delivery.describe({1: [1, 2]})
-    first = delivery.start({"PR-1": [1]})
-    assert_held(first, 1, "worktree")
-    assert task_ids(first) == []
-    assert first["status"] == "ok"
-    before = reservations(delivery)
-    assert sorted(map(len, before.values())) == [1, 126]
-    assert task_ids(delivery.coordinate("dispatch")) == []
-    assert reservations(delivery) == before
-    assert git(delivery.repo, "branch", "--list", "tasks/*") == ""
+
+
+@pytest.mark.parametrize("field", ["writes", "callers", "outputs"])
+def test_hold_new_work_when_a_running_workers_original_path_is_reassigned(delivery, field):
+    state = delivery.start({"PR-1": [1]})
+    assert task_ids(state) == [1]
+    before = checkout_state(delivery)
+    delivery.request["tasks"]["1"]["writes"] = ["replacement.py"]
+    delivery.request["tasks"]["2"][field] = ["feature-1.py"]
+    delivery.request["eligible"] = {"PR-2": [2]}
+    reply = delivery.coordinate("dispatch")
+    assert task_ids(reply) == []
+    assert_held(reply, 2, "scope")
+    assert delivery.coordinate("status")["prs"] == state["prs"]
+    assert checkout_state(delivery) == before
+
+
+@pytest.mark.parametrize("field", ["writes", "callers", "outputs"])
+def test_hold_disjoint_dispatch_when_a_running_workers_declared_scope_changes(delivery, field):
+    delivery.request["clients"] = 1
+    assert task_ids(delivery.tick()) == [1]
+    before = checkout_state(delivery)
+    delivery.request["clients"] = 2
+    delivery.request["tasks"]["1"][field] = ["replacement.py"]
+    reply = delivery.tick()
+    assert task_ids(reply) == []
+    assert_held(reply, 2, "scope")
+    assert checkout_state(delivery) == before
+
+
+def test_hold_dispatch_when_the_running_task_disappears_from_the_snapshot(delivery):
+    state = delivery.start({"PR-1": [1]})
+    assert task_ids(state) == [1]
+    before = checkout_state(delivery)
+    del delivery.request["tasks"]["1"]
+    delivery.request["eligible"] = {"PR-2": [2]}
+    reply = delivery.coordinate("dispatch")
+    assert task_ids(reply) == []
+    assert_held(reply, 2, "scope")
+    assert delivery.coordinate("status")["prs"] == state["prs"]
+    assert checkout_state(delivery) == before
+
+
+def test_hold_heavy_work_when_another_running_workers_scope_changes(delivery):
+    assert task_ids(delivery.tick()) == [1, 2]
+    before = checkout_state(delivery)
+    delivery.request["tasks"]["1"]["writes"] = ["replacement.py"]
+    assert launch_probe(delivery, 2) == ("held", False)
+    assert checkout_state(delivery) == before
+
+
+def test_queue_both_pull_requests_without_reserving_any_checkout_when_the_first_helper_cannot_fit(delivery):
+    occupied = occupy_worktrees(delivery, 126)
+    before = checkout_state(delivery)
+    assert reservations(delivery) == {"reports": occupied}
+    delivery.write_plan()
+    delivery.request["eligible"] = {"PR-1": [1], "PR-2": [2]}
+    for _ in range(2):
+        reply = delivery.coordinate("dispatch")
+        assert_held(reply, 1, "worktree")
+        assert_held(reply, 2, "worktree")
+        assert task_ids(reply) == []
+        assert_hold(reply, "worktree")
+        assert delivery.coordinate("status")["prs"] == {}
+        assert checkout_state(delivery) == before
+        assert git(delivery.repo, "branch", "--list", "tasks/*") == ""
+
+
+def assert_complete_group(delivery, reply, occupied):
+    worker, = reply["started"]
+    assert set(reply["prs"]) == {worker["pr"]}
+    integration = reply["prs"][worker["pr"]]["integration"]
+    assert_isolated(delivery.repo, [integration], helpers=0)
+    assert_isolated(delivery.repo, [worker])
+    assert reservations(delivery) == {
+        "reports": occupied,
+        integration["item"]: [integration["slot"]],
+        worker["item"]: [worker["slot"], *worker["helpers"]],
+    }
+
+
+def test_start_only_the_first_pull_request_once_when_just_its_task_and_helper_fit(delivery):
+    occupied = occupy_worktrees(delivery, 125)
+    reply = delivery.start()
+    assert task_ids(reply) == [1]
+    assert_held(reply, 2, "worktree")
+    assert_complete_group(delivery, reply, occupied)
+    before = checkout_state(delivery)
+    retry = delivery.coordinate("dispatch")
+    assert task_ids(retry) == []
+    assert_held(retry, 2, "worktree")
+    assert retry["prs"] == reply["prs"]
+    assert checkout_state(delivery) == before
+
+
+def test_grant_the_last_three_worktree_slots_to_one_complete_pull_request_across_racing_runs(delivery):
+    occupied = occupy_worktrees(delivery, 125)
+    delivery.write_plan()
+
+    delivery.request["eligible"] = {"PR-1": [1]}
+    invoices = copy(delivery)
+    invoices.request = {**delivery.request, "run": "invoices", "eligible": {"PR-2": [2]}}
+    replies = race(lambda: delivery.coordinate("dispatch"), lambda: invoices.coordinate("dispatch"))
+    assert sum(len(reply["started"]) for reply in replies) == 1, replies
+    loser, = [reply for reply in replies if not reply["started"]]
+    assert_hold(loser, "worktree")
+    assert loser["prs"] == {}
+    winner, = [reply for reply in replies if reply["started"]]
+    assert_complete_group(delivery, winner, occupied)
 
 
 def test_preserve_a_foreign_branch_when_a_task_checkout_fails_after_reservation(delivery):
