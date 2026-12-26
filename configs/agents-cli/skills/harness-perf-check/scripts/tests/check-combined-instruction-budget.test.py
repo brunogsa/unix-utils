@@ -346,16 +346,19 @@ def test_installed_audit_follows_inventory_links_and_requires_every_standard(che
         (installed / name).symlink_to(checkout / name, target_is_directory=True)
     (checkout / "skills" / "proof-standards" / "SKILL.md").unlink()
     run = subprocess.run
+    suite_calls = []
 
     def run_with_fake_suite(command, **kwargs):
         if Path(command[0]).name == "run-tests.py":
+            suite_calls.append(command)
             output = "xdist: 1 workers, 1 items\npytest: 1 passed, 0 failed, 0 skipped, 0 errors\n"
             return subprocess.CompletedProcess(command, 0, output)
         return run(command, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", run_with_fake_suite)
-    result = run_check("", fake_home)
+    result = perf_check_support.run_python_cli(CHECK_SCRIPT, env={**os.environ, "HOME": str(fake_home)})
 
+    assert len(suite_calls) == 1
     assert result.returncode == 1
     assert "proof-standards" in result.stdout + result.stderr
 
@@ -373,6 +376,7 @@ def test_shared_roles_count_once_and_codex_only_roles_can_exceed_the_agent_limit
     directory = checkout / "codex" / "agents"
     directory.mkdir(parents=True)
     (directory / "reviewer.toml").write_text('name = "reviewer"\ndescription = "Review cases."\n')
+    (directory / "alias.toml").symlink_to("reviewer.toml")
     if codex_only:
         (directory / "second-opinion.toml").write_text(
             'name = "second-opinion"\ndescription = "Review findings."\ndeveloper_instructions = "Review cases."\n'
@@ -468,6 +472,28 @@ def test_full_audits_name_unverifiable_skills_and_withhold_invocation_and_load_t
     assert measured(result.stdout, SKILLS) == "N/A"
     assert measured(result.stdout, TOTAL) == "N/A"
     assert "All budgets met" not in result.stdout
+
+
+@pytest.mark.parametrize("directory_and_name,description,invocation", [
+    pytest.param(("triage-cases", "review-cases"), "Review cases.", MANUAL, id="directory-mismatch"),
+    pytest.param(("triage_cases", "triage_cases"), "Review cases.", MANUAL, id="invalid-slug"),
+    pytest.param(("a" * 65, "a" * 65), "Review cases.", MANUAL, id="65-character-name"),
+    pytest.param(("triage-cases", "triage-cases"), "a" * 251, MANUAL, id="251-character-description"),
+    pytest.param(("triage-cases", "triage-cases"), "Review cases.", MANUAL + "  extra\n", id="continued-flag"),
+])
+def test_invalid_manual_skills_withhold_discovery_and_combined_load(
+    checkout, fake_home, directory_and_name, description, invocation,
+):
+    directory, name = directory_and_name
+    content = f"---\nname: {name}\ndescription: {description}\n{invocation}---\nVerify cases.\n"
+    write_skill(checkout, directory, content)
+
+    result = run_check(checkout, fake_home)
+
+    assert result.returncode == 1
+    assert directory in result.stdout + result.stderr
+    assert measured(result.stdout, SKILLS) == "N/A"
+    assert measured(result.stdout, TOTAL) == "N/A"
 
 
 def test_yaml_errors_identify_the_skill_without_printing_private_metadata(checkout, fake_home):
