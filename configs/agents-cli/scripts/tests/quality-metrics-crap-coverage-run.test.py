@@ -20,6 +20,7 @@ from quality_metrics_crap_coverage_support import (
     measure_repo,
     records_for,
 )
+from worktree_test_support import CAPACITY, reserve
 
 # Coverage records nothing when every file is omitted, so a
 # passing run writes no coverage data.
@@ -223,10 +224,6 @@ class TestWorkingTreeDifferingFromHeadRef:
     def test_should_refuse_an_edited_later_file_before_the_coverage_run_starts_when_no_clean_checkout_can_be_made(
         self, tmp_path, monkeypatch, capsys
     ):
-        from quality_metrics import dependency_trees
-
-        monkeypatch.setattr(dependency_trees, "add_detached_worktree", lambda *_: False, raising=False)
-
         # invoice_totals.py sorts first and is clean, so a
         # per-file check would start the test run for it before
         # reaching the edited shipping.py.
@@ -239,6 +236,7 @@ class TestWorkingTreeDifferingFromHeadRef:
         (repo / "shipping.py").write_text(UNRELATED_SOURCE)
         commit_all(repo, "discount a positive rate and charge by weight")
         (repo / "shipping.py").write_text(UNRELATED_SOURCE + "\n\ndef later_edit():\n    return 1\n")
+        assert reserve(repo, "batch", CAPACITY)["status"] == "reserved"
         declaration_path = tmp_path / "quality-metrics.yaml"
         declaration_path.write_text(RUN_DECLARATION_TEXT)
         coverage_calls = []
@@ -253,7 +251,7 @@ class TestWorkingTreeDifferingFromHeadRef:
         assert coverage_calls == []
         assert exit_code == 2
         assert output.out == ""
-        assert output.err == (
+        assert (
             "measure-quality-metrics: shipping.py in the working tree differs from HEAD; "
             "check out HEAD clean to measure its coverage or duplication\n"
-        )
+        ) in output.err

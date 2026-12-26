@@ -11,6 +11,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from checkout_roots import selected_checkouts
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import SCRIPTS_DIR, commit_all, git, head_of, make_repo
@@ -27,6 +29,55 @@ from quality_metrics.type_check import NODE_TOOLS_BIN
 
 TSC = NODE_TOOLS_BIN / "tsc"
 CHECKOUT_SCRIPTS = checkout_scripts_dir()
+
+
+def linked_paths(tree):
+    return {path.relative_to(tree).as_posix(): path.resolve() for path in tree.rglob("*") if path.is_symlink()}
+
+
+@pytest.mark.parametrize("exclusion", ["/.worktrees/", "/.worktrees/*\n!/.worktrees/keep"])
+def test_link_eligible_ignored_files_from_each_selected_root_without_linking_the_worktree_directory_or_its_contents(
+    selected_checkouts, tmp_path, exclusion
+):
+    selected, isolated, roots = selected_checkouts
+    (roots["primary"] / ".git/info/exclude").write_text(f"{exclusion}\n*.local\nnode_modules/\n")
+    (roots["primary"] / ".worktrees/keep").write_text("visible")
+    for name, root in [*roots.items(), (selected, isolated)]:
+        (root / f"{name}.local").write_text(name)
+        (root / "config.local").write_text("untrusted")
+        (root / "cache").mkdir()
+        (root / "cache/keep").write_text("visible")
+        (root / "cache/token.local").write_text(name)
+
+    tree = tmp_path / "measurement"
+    tree.mkdir()
+    for repo in (isolated, roots[selected]):
+        with checked_trees.gitignored_files_linked(repo, tree, ["config.local"]):
+            assert linked_paths(tree) == {
+                f"{selected}.local": repo / f"{selected}.local",
+                "cache/token.local": repo / "cache/token.local",
+            }
+            assert not (tree / ".worktrees").exists()
+        assert linked_paths(tree) == {}
+
+
+def test_link_the_selected_checkouts_dependencies_from_each_root_without_exposing_sibling_node_modules(
+    selected_checkouts, tmp_path
+):
+    selected, isolated, roots = selected_checkouts
+    for name, root in [*roots.items(), (selected, isolated)]:
+        package = root / name / "node_modules/invoices"
+        package.mkdir(parents=True)
+        (package / "version").write_text(name)
+
+    for repo in (isolated, roots[selected]):
+        tree = tmp_path / f"measurement-{repo.name}"
+        tree.mkdir()
+        links = checked_trees.link_dependencies(repo=repo, tree=tree)
+        dependency = f"{selected}/node_modules"
+        assert links == [tree / dependency]
+        assert linked_paths(tree) == {dependency: repo / dependency}
+        assert (tree / dependency / "invoices/version").read_text() == selected
 
 
 def test_clean_checkout_matches_the_pinned_commit_on_a_branch_or_detached_head(tmp_path):
@@ -250,6 +301,7 @@ def test_checked_tree_from_linked_worktree_can_run_the_primary_checkouts_pinned_
     })
     for module in (CHECKOUT_SCRIPTS / "quality_metrics").glob("*.py"):
         shutil.copy2(module, repo / modules / module.name)
+    shutil.copy2(CHECKOUT_SCRIPTS / "reserved_checkout.py", repo / scripts)
     helper = Path("hooks/lib/installed_tool_paths.py")
     destination = repo / scripts.parent / helper
     destination.parent.mkdir(parents=True)

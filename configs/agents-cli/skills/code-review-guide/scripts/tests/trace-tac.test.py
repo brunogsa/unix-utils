@@ -9,6 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from checkout_roots import selected_checkouts
+
 SCRIPT = Path(__file__).resolve().parent.parent / "trace-tac.py"
 CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT
 SCRIPT_SPEC = importlib.util.spec_from_file_location("trace-tac", SCRIPT)
@@ -176,6 +178,31 @@ def run(capsys):
         return SimpleNamespace(returncode=status, stdout=stdout, stderr=stderr)
 
     return trace
+
+
+def test_trace_criteria_to_the_selected_checkouts_tests_from_each_root_without_counting_sibling_tests(
+    tmp_path, run, selected_checkouts
+):
+    name, isolated, roots = selected_checkouts
+    spec = tmp_path / "spec_widget.md"
+    spec.write_text(SPEC)
+    plan = write_plan(tmp_path, pr_breakdown=STACKED_BREAKDOWN)
+    for label, root in [*roots.items(), (name, isolated)]:
+        write_file(root, f"tests/{label}.test.ts", f'it("UTAC-1 exports {label}", () => {{}});\n')
+    write_file(roots["shipping"], "tests/cap.test.ts", f'it("{CAP_TEST_TITLE}", () => {{}});\n')
+    if name == "shipping":
+        write_file(isolated, "tests/cap.test.ts", f'it("{CAP_TEST_TITLE}", () => {{}});\n')
+
+    baseline = run(spec, plan, "--repo", isolated)
+    result = run(spec, plan, "--repo", roots[name])
+
+    assert baseline.returncode == result.returncode == 1
+    criteria = {row["ac"]: row for row in json.loads(baseline.stdout)}
+    assert criteria["UTAC-1"]["tests"] == [
+        {"file": f"tests/{name}.test.ts", "line": 1, "name": f"UTAC-1 exports {name}"}
+    ]
+    assert criteria["UTAC-3"]["status"] == ("covered" if name == "shipping" else "uncovered")
+    assert json.loads(result.stdout) == json.loads(baseline.stdout)
 
 
 def test_traces_a_delivery_criterion_to_the_pr_and_tests_that_cover_it(tmp_path, run):
