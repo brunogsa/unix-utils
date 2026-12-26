@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 from pathlib import Path
 
@@ -47,10 +48,10 @@ def tracked_files(path):
         if not entry:
             continue
         metadata, name = entry.split("\t", 1)
-        flag, mode, _, stage = metadata.split()
+        flag, mode, oid, stage = metadata.split()
         if (flag, stage) != ("H", "0") or mode not in ("100644", "100755", "120000"):
             raise ValueError(f"{entry} requires a normal tracked index entry")
-        tracked[name] = mode
+        tracked[name] = (mode, oid)
     return tracked
 
 
@@ -73,6 +74,21 @@ def verify_output(file, digest):
         raise ValueError(f"{file} must match its recorded output")
 
 
+def tracked_blob(file, algorithm):
+    if file.is_symlink():
+        target = os.readlink(os.fsencode(file))
+        digest = hashlib.new(algorithm, f"blob {len(target)}\0".encode())
+        digest.update(target)
+        return "120000", digest.hexdigest()
+    with os.fdopen(os.open(file, os.O_RDONLY | os.O_NOFOLLOW), "rb") as source:
+        info = os.fstat(source.fileno())
+        mode = "100755" if info.st_mode & stat.S_IXUSR else "100644"
+        digest = hashlib.new(algorithm, f"blob {info.st_size}\0".encode())
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+        return mode, digest.hexdigest()
+
+
 def verify_contents(path, outputs, dependencies):
     tracked = tracked_files(path)
     if tracked.keys() & set(dependencies):
@@ -80,11 +96,15 @@ def verify_contents(path, outputs, dependencies):
     changes = git(path, "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=no")
     if changes:
         raise ValueError(f"{path} contains staged or unstaged changes")
+    algorithm = git(path, "rev-parse", "--show-object-format")
     for file in checkout_files(path):
         name = str(file.relative_to(path))
         if name == ".git" or (name in dependencies and file.is_symlink()):
             continue
-        if file.is_symlink() and tracked.get(name) != "120000":
-            raise ValueError(f"{file} must be a regular file")
-        if name not in tracked:
+        if name in tracked:
+            if tracked_blob(file, algorithm) != tracked.pop(name):
+                raise ValueError(f"{file} must match its indexed contents and mode")
+        else:
             verify_output(file, outputs.get(name))
+    if tracked:
+        raise ValueError(f"{path} must contain {next(iter(tracked))}")
