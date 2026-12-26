@@ -59,6 +59,7 @@ def require_next(change, record, task):
 
 def prepare(record, worker, path):
     base = record["integration"]["tip"]
+    verify_update(path, target=base, rebase=True)
     git("rebase", base, cwd=path)
     tip = git("rev-parse", "HEAD", cwd=path)
     git("merge-base", "--is-ancestor", base, tip)
