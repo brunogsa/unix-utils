@@ -49,7 +49,7 @@ def build_fake_home(root):
     return home
 
 
-def new_fixture(root, claude_md="# Principles\n"):
+def new_fixture(root, claude_md=MARKED_CLAUDE_MD):
     """A repo tree with an empty skills/ dir and a CLAUDE.md
     holding `claude_md`."""
     fixture = Path(root) / "fixture"
