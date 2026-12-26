@@ -108,10 +108,12 @@ def owned_slots(path, run, item):
     return slots
 
 
-def release_slot(path, *, owner, slot):
+def release_slot(path, *, owner, slot, resume=False):
     reservations = _read_reservations(path)
     run, item = owner
     slots = reservations.get(owner, [])
+    if resume and not any(slot in group for group in reservations.values()):
+        return
     if slot not in slots:
         raise ValueError(f"{run}/{item} must own slot {slot}")
     if slot == slots[0] and len(slots) > 1:

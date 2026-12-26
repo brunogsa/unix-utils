@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from quality_metrics.atomic_write import write_text_atomically
 from worktree_capacity import STATE_FILE, capacity_path, locked_capacity, owned_slots, release_slot, reserve, unique_fields
+from checkout_inventory import git, output_receipts, verify_contents
 
 
 WORKTREES = ".worktrees"
@@ -16,7 +17,7 @@ EXCLUSION = b"/.worktrees/"
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(description="Reserve worktree slots or create a reserved checkout.")
+    parser = argparse.ArgumentParser(description="Reserve, create, inspect, reconcile or clean up owned worktrees.")
     actions = parser.add_subparsers(dest="action", required=True)
     owner = argparse.ArgumentParser(add_help=False)
     owner.add_argument("--run", required=True)
@@ -46,11 +47,6 @@ def parse_arguments():
     cleanup.add_argument("--reuse", action="store_true")
     cleanup.add_argument("--output", action="append", default=[])
     return parser.parse_args()
-
-
-def git(repo, *args):
-    result = subprocess.run(["git", *args], cwd=repo, text=True, capture_output=True, check=True)
-    return result.stdout.removesuffix("\n")
 
 
 def exclude_checkouts(root, common):
@@ -84,9 +80,9 @@ def checkout_identity(path):
     return {**directory_identity(path), "registration": str(registration)}
 
 
-def verify_checkout(path, record):
-    if git(path, "rev-parse", "HEAD") != record["base"]:
-        raise ValueError(f"{path} must point to the reserved base")
+def verify_checkout(path, record, tip):
+    if git(path, "rev-parse", "HEAD") != tip:
+        raise ValueError(f"{path} must point to {tip}")
     if git(path, "branch", "--show-current") != (record["branch"] or ""):
         raise ValueError(f"{path} must use the reserved branch")
     identity = checkout_identity(path)
@@ -153,7 +149,7 @@ def completed_checkout(path, creating):
 
 
 def verify_ready(path, record):
-    verify_checkout(path, record)
+    verify_checkout(path, record, record["base"])
     for name in record["dependencies"]:
         source = required_directory(path.parent.parent, name)
         if (path / name).readlink() != source:
@@ -174,6 +170,8 @@ def create_reserved(path, *, args, state, owner, saved):
         **owner, "disposable": True,
         "branch": args.branch, "base": args.base, "kind": args.kind,
         "dependencies": sorted(set(args.require)),
+        "destination": args.destination,
+        "outputs": output_receipts(args.expected_output, args.run),
     }
     if saved is not None:
         if saved != {**record, "identity": saved.get("identity"), "status": "ready"}:
@@ -219,6 +217,8 @@ def operate_locked(path, *, state, args, registrations, saved):
         return create_reserved(path, args=args, state=state, owner=owner, saved=saved)
     if saved is not None:
         validate_checkout(saved, owner)
+    if args.action == "cleanup":
+        return cleanup(path, state=state, saved=saved, args=args)
     if args.action == "reconcile":
         return reconcile(path, state=state, saved=saved, registrations=registrations, args=args)
     return inspect(path, saved)
@@ -235,8 +235,6 @@ def registered_branch(path, registrations):
 
 
 def operate(repo: Path, args: argparse.Namespace) -> dict:
-    if args.action == "cleanup":
-        return {}
     path = repo / WORKTREES / f"{args.run}-{args.item}"
     branch = getattr(args, "branch", None)
     try:
@@ -247,15 +245,148 @@ def operate(repo: Path, args: argparse.Namespace) -> dict:
             path = root / WORKTREES / f"{args.run}-{args.item}"
             if args.action != "create":
                 branch = registered_branch(path, registrations)
-            path = reserved_path(path, capacity, args)
+            if args.action != "cleanup":
+                path = reserved_path(path, capacity, args)
             state = checkout_state(path, capacity, args.slot)
             saved = read_checkout(state) if state.exists() else None
             if saved and args.action != "create":
                 branch = saved.get("branch")
+            foreign_run = args.action == "cleanup" and saved and saved.get("run") != args.run
+            if foreign_run:
+                path = Path(saved["path"])
+                raise ValueError(f"{path} belongs to a different run")
+            if args.action == "cleanup":
+                path = cleanup_path(path, capacity, args, saved)
+                checkout_state(path, capacity, args.slot)
             return operate_locked(path, state=state, args=args, registrations=registrations, saved=saved)
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         reason = getattr(error, "stderr", None) or str(error)
         return {"status": "refused", "path": str(path), "branch": branch, "reason": reason.strip()}
+
+
+def cleanup_path(path, capacity, args, saved):
+    if not saved or not args.stopped or args.paused:
+        raise ValueError(f"{path} requires recorded ownership, stopped writers and an active run")
+    if saved.get("status") in ("released", "releasing"):
+        helper = path.with_name(f"{path.name}-{args.slot}")
+        return helper if saved.get("path") == str(helper) else path
+    slots = owned_slots(capacity, args.run, args.item)
+    releasing_primary = not args.reuse and slots[0] == args.slot
+    if releasing_primary and len(slots) > 1:
+        raise ValueError(f"{path} must return its helper reservations first")
+    return reserved_path(path, capacity, args)
+
+
+def verify_destination(root, saved, tip):
+    branch = saved["branch"]
+    if branch is None:
+        if tip != saved["base"]:
+            raise ValueError("A detached helper must retain its reserved tip")
+        return
+    if git(root, "rev-parse", "--verify", f"refs/heads/{branch}") != tip:
+        raise ValueError(f"{branch} must retain the accepted tip")
+    destination = saved["destination"]
+    if not destination or destination == branch:
+        raise ValueError(f"{branch} requires an independent destination")
+    git(root, "check-ref-format", f"refs/heads/{destination}")
+    if saved["kind"] == "task":
+        git(root, "merge-base", "--is-ancestor", tip, f"refs/heads/{destination}")
+        return
+    remote, _, published = destination.partition("/")
+    if published != branch or remote not in git(root, "remote").splitlines():
+        raise ValueError(f"{destination} must identify the published PR branch")
+    ref = f"refs/heads/{branch}"
+    if git(root, "ls-remote", "--exit-code", "--refs", "--", remote, ref) != f"{tip}\t{ref}":
+        raise ValueError(f"{destination} must retain the published tip")
+
+
+def verify_idle_checkout(path, saved, tip):
+    if path.is_symlink() or path.parent.is_symlink():
+        raise ValueError(f"{path} must use real directories")
+    verify_checkout(path, saved, tip)
+    registration = Path(saved["identity"]["registration"])
+    for marker in ("locked", "index.lock", "HEAD.lock", "MERGE_HEAD", "CHERRY_PICK_HEAD",
+                   "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer", "BISECT_LOG"):
+        if os.path.lexists(registration / marker):
+            raise ValueError(f"{path} requires completion of {marker}")
+    if (registration / "index").is_symlink():
+        raise ValueError(f"{path} requires its own index")
+    verify_destination(path.parent.parent, saved, tip)
+    verify_contents(path, saved["outputs"])
+    verify_checkout(path, saved, tip)
+
+
+def remove_checkout(path, state, pending):
+    tip = pending["tip"]
+    verify_idle_checkout(path, pending, tip)
+    save_checkout(state, pending)
+    if read_checkout(state) != pending:
+        raise ValueError(f"{path} must retain its removal intent")
+    verify_idle_checkout(path, pending, tip)
+    git(path.parent.parent, "worktree", "remove", str(path))
+
+
+def confirm_absence(path, saved):
+    registrations = git(path.parent.parent, "worktree", "list", "--porcelain", "-z").split("\0")
+    if os.path.lexists(path) or f"worktree {path}" in registrations:
+        raise ValueError(f"{path} must be absent from disk and Git")
+    verify_removal(path, {**saved, "status": "ready"})
+
+
+def delete_integrated_branch(root, state, saved):
+    branch = saved["branch"]
+    if not branch or saved["kind"] != "task":
+        return
+    ref = f"refs/heads/{branch}"
+    branches = git(root, "for-each-ref", "--format=%(refname)", ref).splitlines()
+    if saved["status"] == "deleting" and not branches:
+        return
+    verify_destination(root, saved, saved["tip"])
+    save_checkout(state, {**saved, "status": "deleting"})
+    git(root, "branch", "-d", "--", branch)
+    if git(root, "for-each-ref", "--format=%(refname)", ref):
+        raise ValueError(f"{branch} must be absent after safe deletion")
+
+
+def finish_cleanup(path, state, saved):
+    confirm_absence(path, saved)
+    delete_integrated_branch(path.parent.parent, state, saved)
+    if saved["reuse"]:
+        state.unlink()
+        return {"status": "vacant", "path": str(path)}
+    save_checkout(state, {**saved, "status": "releasing"})
+    return finish_release(path, state, saved)
+
+
+def finish_release(path, state, saved):
+    owner = (saved["run"], saved["item"])
+    release_slot(state.with_name(STATE_FILE), owner=owner, slot=saved["slot"], resume=True)
+    save_checkout(state, {**saved, "status": "released"})
+    return {"status": "released", "path": str(path)}
+
+
+def cleanup(path, *, state, saved, args):
+    tip = args.accepted_tip
+    if not tip or output_receipts(args.output, args.run) != saved["outputs"]:
+        raise ValueError(f"{path} requires acceptance and matching run outputs")
+    pending = {**saved, "tip": tip, "reuse": args.reuse}
+    if saved["status"] != "ready" and pending != saved:
+        raise ValueError(f"{path} must resume the recorded cleanup")
+    if saved["status"] == "releasing":
+        confirm_absence(path, saved)
+        return finish_release(path, state, saved)
+    if saved["status"] == "released":
+        return {"status": "released", "path": str(path)}
+    root = path.parent.parent
+    if git(root, "rev-parse", "--verify", "--end-of-options", f"{tip}^{{commit}}") != tip:
+        raise ValueError(f"{path} requires the full accepted revision")
+    git(root, "merge-base", "--is-ancestor", saved["base"], tip)
+    if saved["status"] == "ready" or (saved["status"] == "removing" and os.path.lexists(path)):
+        pending["status"] = "removing"
+        remove_checkout(path, state, pending)
+    elif saved["status"] not in ("removing", "deleting"):
+        raise ValueError(f"{path} requires a completed checkout or pending removal")
+    return finish_cleanup(path, state, pending)
 
 
 def inspect(path, saved):
