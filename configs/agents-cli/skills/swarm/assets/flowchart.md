@@ -11,7 +11,9 @@ This guide is for human readers. The steps in [SKILL.md](../SKILL.md) take prece
 
 - The **owner** decides which results to accept and integrate.
 
-- The **roster** tracks each assignment ID, its parent, worker handle, subprocesses and observed outcome.
+- The **roster** tracks every attempt for launch and pause checks. It records the ID, parent, worker handle, subprocesses, outcome and any replacement link.
+
+- The **acceptance roster** counts each required result once. Use only verified replacements for the same work. Include both attempts’ descendants and hold unresolved children.
 
 - A **race** means workers try competing solutions to the same problem.
 
@@ -39,7 +41,7 @@ flowchart TD
   n4 -->|"Separate indexes or no shared edits"| n5["5. Dispatch and verify assignments"]
   n5 -->|"Pause interrupts work"| n3a
   n5 -->|"Caller stops or no more work can proceed"| n6["6. Give the owner verified changes, evidence and holds. Coordination alone authorizes no commits or publication"]
-  n6 --> n7["7. Run /dispatch-and-verify-agent with each proposed group's full roster before acceptance"]:::skill
+  n6 --> n7["7. Run /dispatch-and-verify-agent with each group’s acceptance roster including all outstanding children"]:::skill
   n7 -->|"Check or required review missing or failed"| n7a["7a. Keep that group on hold"]
   n7 -->|"Checks and reviews pass"| n8["8. Owner decides whether to accept and integrate each group under the caller's stopping rules"]
 
@@ -56,12 +58,14 @@ flowchart TD
   n1 --> n2{"2. More authorized work within the caller's stopping rules?"}:::gate
   n2 -->|"Yes"| n2a{"2a. Clear scope, prerequisites met and explicit permission for any race?"}:::gate
   n2a -->|"No"| n2a1["2a1. Hold this assignment and its dependents. Continue unrelated work"] --> n2
-  n2a -->|"Yes"| n2b["2b. Check client slots and check-machine-headroom.py before launch. Recheck before heavy work"]:::hook
-  n2b --> n2c{"2c. Enough capacity within the shared CPU budget including nested workers?"}:::gate
+  n2a -->|"Yes"| n2b{"2b. First attempt or independently confirmed original worker, descendants and subprocesses inactive?"}:::gate
+  n2b -->|"No"| n2a1
+  n2b -->|"Yes"| n2b1["2b1. Check client slots and check-machine-headroom.py before launch. Recheck before heavy work"]:::hook
+  n2b1 --> n2c{"2c. Enough capacity within the shared CPU budget including nested workers?"}:::gate
   n2c -->|"No"| n2c1["2c1. Queue excess work. Recheck dependencies and capacity before retrying"] --> n2
   n2c -->|"Yes"| n2d["2d. Give current capacity and roster to /dispatch-and-verify-agent for the launch check"]:::skill
   n2d -->|"Blocked"| n2a1
-  n2d -->|"Passed"| n2e["2e. Register the assignment ID and parent before calling the client"]:::state
+  n2d -->|"Passed"| n2e["2e. Register fresh ID and parent. Link retries to the original ID for the same work"]:::state
   n2e --> n2f["2f. Launch independent assignments in parallel. Serialize conflicting edits"]
   n2f --> n2g["2g. Record handles, subprocesses and outcomes in one roster. Log attempts in /scratchpad"]:::skill
   n2g -->|"Launch failed even without a handle"| n2a1
@@ -125,7 +129,7 @@ def coordinate(goal):  # 1 ·
             continue
         report_verified_changes_evidence_and_holds(owner)  # 6 ·
         for group in proposed_groups:
-            if not dispatch_and_verify_agent_acceptance(group.full_roster, required_reviews):  # 7 ·
+            if not dispatch_and_verify_agent_acceptance(group.acceptance_roster, required_reviews):  # 7 ·
                 hold(group)  # 7a ·
                 continue
             owner.decide_acceptance_and_integration(group, caller.stopping_rules)  # 8 ·
@@ -142,14 +146,17 @@ def dispatch_and_verify_assignments(assignments):
         if not scope_and_dependencies_clear_and_any_race_permitted(task):  # 2a ·
             hold_with_dependents(task)  # 2a1 ·
             continue
-        capacity = check_slots_and_headroom_before_launch_and_heavy_work()  # 2b ·
+        if task.is_retry and not independently_confirm_original_tree_inactive(task):  # 2b ·
+            hold_with_dependents(task)  # 2a1 ·
+            continue
+        capacity = check_slots_and_headroom_before_launch_and_heavy_work()  # 2b1 ·
         if not capacity.fits_shared_cpu_budget_including_descendants():  # 2c ·
             queue_for_recheck(task)  # 2c1 ·
             continue
         if not dispatcher.check_launch(task, capacity, roster):  # 2d ·
             hold_with_dependents(task)  # 2a1 ·
             continue
-        roster.register(task.id, task.parent)  # 2e ·
+        roster.register(task.fresh_id, task.parent, task.original_id_for_same_work)  # 2e ·
         launch_in_parallel_unless_edits_conflict(task)  # 2f ·
         for attempt in observed_attempts():
             record_handles_processes_outcomes_and_session_notes(attempt)  # 2g ·

@@ -26,7 +26,7 @@ Parallel assignments solve different parts of a problem. Trying competing soluti
 
 Verify each result independently. A failed launch or missing evidence holds that assignment and its dependents. Preserve completed results. Continue unrelated authorized work as soon as its prerequisites pass.
 
-Give the owner the verified changes, remaining holds and evidence. Check each accepted group with its full roster. Record meaningful attempts in [session notes](../scratchpad/SKILL.md). Keep the caller’s stopping rules.
+Give the owner the verified changes, remaining holds and evidence. Follow [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) to link retries and check each group before acceptance. Keep every attempt in the launch and pause roster. Record meaningful attempts in [session notes](../scratchpad/SKILL.md). Keep the caller’s stopping rules.
 
 ## Pause and resume
 

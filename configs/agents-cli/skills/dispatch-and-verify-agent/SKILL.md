@@ -79,11 +79,23 @@ Proceed only on exit 0. On exit 1, preserve work and report the hold. On exit 2 
 
 ## Verify the result
 
-Inspect the actual output and check the assigned scope. Record every assignment ID, including failed launches. Map IDs to observed states in `observed`. Use `verified` only after checking the evidence.
+Inspect the actual output and check the assigned scope. Map IDs to states in `observed`. Use `verified` only after checking the evidence.
 
 Use `running`, `failed_launch`, `stopped`, `unconfirmed` or `missing_evidence` for other outcomes. Omit an observation when you have none. A missing result, prohibited write or unsupported claim blocks acceptance.
 
-Run the same command without `launch` for the result or group being accepted. Include all its descendants in `assignments`. Only a successful check and the caller’s required reviews let the owner accept the work. Follow [swarm’s pause procedure](../swarm/SKILL.md) even for one worker.
+Run the same command without `launch` for the result or group being accepted. List every required assignment and descendant in `assignments`. Limit `observed` to those IDs. Only a successful check and the caller’s required reviews let the owner accept the work.
+
+Keep every attempt, including failed launches, in the history for launch checks and [swarm’s pause procedure](../swarm/SKILL.md), even for one worker. Keep retry links in that history outside the check’s JSON.
+
+### Replace a failed attempt
+
+Before retrying, independently confirm that the original worker, all descendants and all subprocesses are inactive. Check launches in flight even if the client returned no handle. Hold the assignment and its dependents while activity remains uncertain.
+
+Give the replacement a fresh ID. Record the original ID and the exact work both attempts cover. Run the launch check against the full history. Verify the replacement’s scope and evidence independently before it can cover that work.
+
+For acceptance only, substitute the verified replacement ID once for the failed ID. Keep every descendant of either attempt unless its own verified replacement covers it. Any unresolved child blocks acceptance.
+
+For example, if `api/test` fails to launch, keep it in history. Once you confirm inactivity and verify the same tests under `api/test-2`, check `api` and `api/test-2` for acceptance. Include any other children of either attempt.
 
 ## Changes to the personal harness
 
