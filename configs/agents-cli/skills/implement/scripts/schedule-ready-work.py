@@ -6,7 +6,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assignment_checkout import create_assignment
+from assignment_checkout import create_assignment, create_integration, verified_directory
+from delivery_checkpoint import coordinate, save_record
 from delivery_plan import Hold, read_plan, ready_base
 from machine_headroom import headroom_hold
 
@@ -83,15 +84,88 @@ def heavy(request, task, kind, command):
     return launch(request, task, kind, command, retry_policy(request))
 
 
-def coordinate(request):
-    return {"started": [], "held": [], "prs": {}}
+def eligible_tasks(request, plan):
+    eligible = request.get("eligible")
+    if not isinstance(eligible, dict) or not eligible:
+        raise Hold("Dispatch requires eligible tasks by PR")
+    for label, tasks in eligible.items():
+        if label not in plan.changes or not isinstance(tasks, list) or not tasks:
+            raise Hold(f"Expected eligible tasks for a planned PR. Received {label}")
+        allowed = plan.changes[label].tasks
+        if any(type(task) is not int or str(task) not in allowed for task in tasks):
+            raise Hold(f"Every eligible task must belong to {label}")
+    return eligible
+
+
+def selected_tasks(request, plan, records):
+    eligible = eligible_tasks(request, plan)
+    occupied = {worker["task"] for worker in request["active"]}
+    for label, change in plan.changes.items():
+        record = records.get(label, {})
+        occupied.update(record.get("completed", []))
+        occupied.update(record.get("pending", []))
+        for number in change.tasks:
+            selected = int(number) in eligible.get(label, [])
+            if selected and int(number) not in occupied and number not in plan.done:
+                yield label, number
+
+
+def integration_record(request, label, parents, records):
+    pr = request["prs"][label]
+    if label in records:
+        record = records[label]
+        checkout = record["integration"]
+        if checkout["branch"] != pr["branch"] or record["owner"] != pr["owner"]:
+            raise Hold(f"{label} branch or owner changed")
+        if record["parent_tips"] != parents or record["root_tip"] != request["tip"]:
+            raise Hold(f"{label} parent or root tip changed")
+        verified_directory(checkout)
+        return record
+    return {
+        "integration": create_integration(request, label, parents),
+        "parent_tips": parents, "root_tip": request["tip"], "owner": pr["owner"],
+        "active": [], "completed": [], "pending": [], "workers": {},
+    }
+
+
+def dispatch_selected(request, directory, result):
+    plan = read_plan(request)
+    records = result["prs"]
+    workers = [record["workers"][str(task)] for record in records.values() for task in record["active"]]
+    request = {**request, "active": request["active"] + workers}
+    for label, number in selected_tasks(request, plan, records):
+        try:
+            active = request["active"] + result["started"]
+            check_clients(request, plan.mode, active)
+            parents = ready_base(request, plan, label, number, active)
+            reason = headroom_hold(request.get("timeout_seconds", 30))
+            if reason:
+                raise Hold(reason)
+            record = integration_record(request, label, parents, records)
+            if label not in records:
+                save_record(directory, label, record)
+                records[label] = record
+            worker = create_assignment(request, label, number, parents, integration=record["integration"])
+        except (Hold, KeyError) as error:
+            result["held"].append({"task": int(number), "reason": f"{label} task {number} held. {error}"})
+            continue
+        updated = {
+            **record, "workers": {**record["workers"], number: worker},
+            "active": [*record["active"], worker["task"]],
+        }
+        save_record(directory, label, updated)
+        records[label] = updated
+        result["started"].append(worker)
+    if result["held"] and not records:
+        raise Hold(result["held"][0]["reason"])
 
 
 def print_help():
-    print("""schedule-ready-work.py tick | heavy TASK cpu|xdist -- COMMAND [ARG ...]
+    print("""schedule-ready-work.py tick | coordinate | heavy TASK cpu|xdist -- COMMAND [ARG ...]
 
 Run from the primary repository with a trusted coordinator JSON snapshot on stdin.
 tick returns mode, started assignments, held tasks and headroom attempts.
+coordinate accepts event.action dispatch with eligible task IDs by PR or status to read saved assignments.
 heavy runs an active task command and returns its status and exit code.
 Exit 0 for a decision, 1 for invalid input.""")
 
@@ -105,11 +179,11 @@ def main(args):
         if args == ["tick"]:
             result = tick(request)
         elif args == ["coordinate"]:
-            result = coordinate(request)
+            result = coordinate(request, dispatch_selected)
         elif len(args) >= 5 and args[0] == "heavy" and args[3] == "--":
             result = heavy(request, int(args[1]), args[2], args[4:])
         else:
-            raise ValueError("Expected tick or heavy TASK cpu|xdist -- COMMAND")
+            raise ValueError("Expected tick, coordinate or heavy TASK cpu|xdist -- COMMAND")
     except (ValueError, TypeError, OSError, KeyError, subprocess.SubprocessError) as error:
         print(error, file=sys.stderr)
         return 1
