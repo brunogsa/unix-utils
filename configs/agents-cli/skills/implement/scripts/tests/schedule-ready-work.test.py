@@ -215,6 +215,32 @@ class Delivery:
         self.workers.update({entry["task"]: entry for entry in reply.get("started", [])})
         return reply
 
+    def finish(self, task, *, pr="PR-1"):
+        worker = self.workers[task]
+        path = Path(worker["path"])
+        feature = f"feature-{task}.py"
+        (path / feature).write_text(f"amount = {task}\n")
+        git(path, "add", feature)
+        git(path, "commit", "-qm", feature)
+        return self.coordinate("finish", pr=pr, task=task, tip=git(path, "rev-parse", "HEAD"))
+
+    def prepare(self, task, *, pr="PR-1"):
+        result = self.coordinate("prepare", pr=pr, task=task)
+        assert result["status"] == "ok", result
+        return result["candidate"]
+
+    def integrate(self, candidate, **changes):
+        reply = self.coordinate("integrate", **approval(candidate), **changes)
+        assert reply["status"] == "ok", reply
+        return reply
+
+    def complete(self, task, *, pr="PR-1"):
+        result = self.finish(task, pr=pr)
+        assert result["status"] == "ok", result
+        candidate = self.prepare(task, pr=pr)
+        self.integrate(candidate)
+        return candidate
+
 
 @pytest.fixture
 def delivery(tmp_path):
@@ -850,3 +876,236 @@ def test_verify_authorized_tasks_and_their_parents_before_creating_any_worktree(
     assert reply["reason"]
     assert git(delivery.repo, "branch", "--list", "feature-2") == ""
     assert not (delivery.repo / ".git/worktree-capacity.json").exists()
+
+
+def approval(candidate):
+    return {
+        **candidate, "approved": True, "checks": candidate["tip"],
+        "review": {"verdict": "PASS", "tip": candidate["tip"], "reviewer": "independent"},
+    }
+
+
+def test_keep_each_pull_requests_state_separate_when_the_coordinator_records_simultaneous_results(delivery):
+    delivery.start()
+    results = race(lambda: delivery.finish(1), lambda: delivery.finish(2, pr="PR-2"))
+    assert [result["status"] for result in results] == ["ok", "ok"], results
+    snapshot = delivery.coordinate("status")["prs"]
+    for label, task in (("PR-1", 1), ("PR-2", 2)):
+        assert snapshot[label]["pending"] == [task]
+        assert snapshot[label]["active"] == []
+    delivery.integrate(delivery.prepare(2, pr="PR-2"))
+    state = delivery.coordinate("status")["prs"]
+    assert state["PR-1"] == snapshot["PR-1"]
+    assert state["PR-2"]["completed"] == [2]
+
+
+def test_record_each_queue_change_once_after_duplicate_completion_notices(delivery):
+    delivery.describe({1: [1, 2, 3]}, needs={3: [1]})
+    delivery.start()
+    delivery.finish(2)
+    notice = {"pr": "PR-1", "task": 2, "tip": git(delivery.workers[2]["path"], "rev-parse", "HEAD")}
+    replay = delivery.coordinate("finish", **notice)
+    assert replay["prs"]["PR-1"]["pending"] == [2], replay
+    assert_hold(delivery.coordinate("prepare", pr="PR-1", task=2), "order")
+    first = delivery.complete(1)
+    dispatched = delivery.coordinate("dispatch")
+    assert task_ids(dispatched) == [3], dispatched
+    successor, = dispatched["started"]
+    assert git(successor["path"], "rev-parse", "HEAD") == first["tip"]
+    assert git(successor["path"], "show", "HEAD:feature-1.py") == "amount = 1"
+    before = reservations(delivery)
+    delivery.coordinate("finish", **notice)
+    assert task_ids(delivery.coordinate("dispatch")) == []
+    assert reservations(delivery) == before
+    delivery.integrate(delivery.prepare(2))
+    delivery.coordinate("finish", **notice)
+    state = delivery.coordinate("status")["prs"]["PR-1"]
+    assert state["completed"] == [1, 2]
+    assert state["pending"] == []
+    assert state["active"] == [3]
+
+
+def test_an_interrupted_checkpoint_preserves_the_previous_queue_for_a_replayed_notice(delivery):
+    delivery.describe({1: [1]})
+    previous = delivery.start()["prs"]["PR-1"]
+    startup = delivery.repo.parent / "sitecustomize.py"
+    startup.write_text(CPU_COUNTS + """
+from pathlib import Path
+replace_file = os.replace
+
+def interrupt_checkpoint(source, destination, **kwargs):
+    if Path(destination).name not in {"worktree-capacity.json"}:
+        Path(os.environ["HOME"], "interrupted").touch()
+        raise OSError("checkpoint interrupted")
+    return replace_file(source, destination, **kwargs)
+
+os.replace = interrupt_checkpoint
+""")
+    try:
+        assert_hold(delivery.finish(1), "interrupted")
+    finally:
+        startup.write_text(CPU_COUNTS)
+    assert (delivery.home / "interrupted").exists()
+    assert delivery.coordinate("status")["prs"]["PR-1"] == previous
+    tip = git(delivery.workers[1]["path"], "rev-parse", "HEAD")
+    replay = delivery.coordinate("finish", pr="PR-1", task=1, tip=tip)
+    assert replay["prs"]["PR-1"]["pending"] == [1]
+    assert replay["prs"]["PR-1"]["active"] == []
+
+
+@pytest.mark.parametrize("dirty", [False, True])
+def test_preserve_another_contributors_staged_changes_during_parallel_work(delivery, dirty):
+    feature = delivery.repo / "feature-1.py"
+    if dirty:
+        feature.write_bytes(b"staged\n")
+        git(delivery.repo, "add", feature.name)
+        feature.write_bytes(b"other edits\n")
+    index = delivery.repo / ".git/index"
+    before = index.read_bytes()
+    delivery.start()
+    delivery.complete(1)
+    assert index.read_bytes() == before
+    assert git(delivery.repo, "branch", "--show-current") == "main"
+    assert git(delivery.repo, "rev-parse", "main") == delivery.request["tip"]
+    assert feature.exists() == dirty
+    if dirty:
+        assert feature.read_bytes() == b"other edits\n"
+        assert git(delivery.repo, "show", ":feature-1.py") == "staged"
+
+
+def test_merge_a_batch_of_task_results_only_into_its_own_pull_request(delivery):
+    delivery.describe({1: [4, 2, 7], 2: [6, 8]})
+    state = delivery.start({"PR-1": [4, 2], "PR-2": [6]})
+    assert task_ids(state) == [4, 2, 6]
+    left = state["prs"]["PR-1"]["integration"]
+    right = state["prs"]["PR-2"]["integration"]
+    assert_isolated(delivery.repo, [left, right], helpers=0)
+    assert_isolated(delivery.repo, list(state["started"]))
+    assert {left["path"], right["path"]}.isdisjoint(worker["path"] for worker in state["started"])
+    for receipt in [left, right]:
+        assert receipt["destination"] == "origin/" + receipt["branch"]
+        assert receipt["helpers"] == []
+    delivery.finish(2)
+    delivery.complete(4)
+    second = delivery.prepare(2)
+    delivery.integrate(second)
+    assert git(left["path"], "ls-files").splitlines() == ["feature-2.py", "feature-4.py"]
+    assert git(right["path"], "rev-parse", "HEAD") == delivery.request["tip"]
+    assert git(delivery.workers[6]["path"], "ls-files") == ""
+    assert task_ids(delivery.coordinate("dispatch")) == []
+    assert sorted(map(len, reservations(delivery).values())) == [1, 1, 2, 2, 2]
+
+
+def child_delivery(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3, 4]}, parents={3: [2, 1]})
+    first = delivery.publish(2)
+    second = delivery.publish(1)
+    state = delivery.start({"PR-3": [3, 4]})
+    integration = state["prs"]["PR-3"]["integration"]
+    assert git(integration["path"], "show", "-s", "--format=%P") == f"{first} {second}"
+    return integration
+
+
+
+def test_rebase_the_second_disjoint_sibling_onto_the_first_before_checks_and_pass_and_fast_forward_only_to_the_reviewed_commit(delivery):
+    integration = child_delivery(delivery)
+    for worker in delivery.workers.values():
+        assert git(worker["path"], "rev-parse", "HEAD") == integration["tip"]
+    delivery.finish(4, pr="PR-3")
+    second = delivery.workers[4]["path"]
+    old = git(second, "rev-parse", "HEAD")
+    first = delivery.complete(3, pr="PR-3")
+    candidate = delivery.prepare(4, pr="PR-3")
+    assert candidate["base_tip"] == first["tip"]
+    assert git(second, "rev-parse", "HEAD^") == first["tip"]
+    assert git(second, "rev-parse", "HEAD") == candidate["tip"] != old
+    assert git(second, "show", "HEAD:feature-4.py") == "amount = 4"
+    assert git(integration["path"], "rev-parse", "HEAD") == first["tip"]
+    for changes in ({"checks": old}, {"review": {**approval(candidate)["review"], "tip": old}},
+                    {"checks": "failed"}, {"approved": False}):
+        denied = delivery.coordinate("integrate", **{**approval(candidate), **changes})
+        assert_hold(denied, "")
+        assert git(integration["path"], "rev-parse", "HEAD") == first["tip"]
+    delivery.integrate(candidate)
+    assert git(integration["path"], "rev-parse", "HEAD") == candidate["tip"]
+    assert git(integration["path"], "ls-files").splitlines() == [
+        "feature-1.py", "feature-2.py", "feature-3.py", "feature-4.py",
+    ]
+
+
+@pytest.mark.parametrize("change", ["integration", "task", "parent", "staged", "ownership", "interrupted"])
+def test_invalidate_acceptance_and_repeat_checks_and_fresh_review_when_the_integration_base_changes(delivery, change):
+    delivery.describe({1: [1], 2: [2]}, parents={2: [1]})
+    delivery.publish(1)
+    integration = delivery.start()["prs"]["PR-2"]["integration"]
+    delivery.finish(2, pr="PR-2")
+    candidate = delivery.prepare(2, pr="PR-2")
+    path = Path(integration["path"])
+    worker = delivery.workers[2]["path"]
+    if change == "integration":
+        git(path, "commit", "--allow-empty", "-qm", "other integration")
+    elif change == "task":
+        git(worker, "commit", "--allow-empty", "-qm", "after review")
+    elif change == "parent":
+        git(delivery.repo, "update-ref", "refs/remotes/origin/feature-1", "main")
+    elif change == "staged":
+        (path / "foreign").write_bytes(b"owned by another contributor")
+        git(path, "add", "foreign")
+    elif change == "ownership":
+        git(path, "switch", "-qc", "foreign")
+    else:
+        lock = Path(git(path, "rev-parse", "--path-format=absolute", "--git-path", "index.lock"))
+        lock.touch()
+    before = git(path, "rev-parse", "HEAD")
+    assert_hold(delivery.coordinate("integrate", **approval(candidate)), "")
+    assert git(path, "rev-parse", "HEAD") == before
+    assert git(delivery.repo, "rev-parse", "feature-2") == before
+    if change == "staged":
+        assert git(path, "show", ":foreign") == "owned by another contributor"
+    if change == "interrupted":
+        lock.unlink()
+        assert delivery.coordinate("status")["prs"]["PR-2"]["completed"] == []
+    if change == "integration":
+        assert_hold(delivery.coordinate("integrate", **approval(candidate)), "")
+        reconciled = delivery.coordinate("resume", pr="PR-2", approved=True, tip=before, base_tip=integration["tip"])
+        assert reconciled["status"] == "ok", reconciled
+        revised = delivery.prepare(2, pr="PR-2")
+        assert git(worker, "rev-parse", "HEAD^") == before
+        assert revised["tip"] != candidate["tip"]
+        stale = approval(candidate)
+        for field in ("checks", "review"):
+            assert_hold(delivery.coordinate("integrate", **{**approval(revised), field: stale[field]}), field)
+        delivery.integrate(revised)
+        assert git(path, "rev-parse", "HEAD") == revised["tip"]
+
+
+def test_reject_a_batch_merge_across_pull_requests(delivery):
+    delivery.start()
+    delivery.finish(1)
+    delivery.finish(2, pr="PR-2")
+    candidate = delivery.prepare(1)
+    other = delivery.prepare(2, pr="PR-2")
+    assert_hold(delivery.coordinate("integrate", **approval(candidate), batch=[candidate, other]), "batch")
+    switched = {**approval(candidate), "pr": "PR-2"}
+    assert_hold(delivery.coordinate("integrate", **switched), "")
+    for branch in ("feature-1", "feature-2"):
+        assert git(delivery.repo, "rev-parse", branch) == delivery.request["tip"]
+
+
+def test_keep_prior_work_and_both_reservations_when_siblings_conflict_during_rebase(delivery):
+    delivery.describe({1: [1, 2]})
+    integration = delivery.start()["prs"]["PR-1"]["integration"]
+    second = Path(delivery.workers[2]["path"])
+    (second / "feature-1.py").write_text("conflicting amount\n")
+    git(second, "add", "feature-1.py")
+    git(second, "commit", "-qm", "overlap with first worker")
+    delivery.finish(2)
+    original = git(second, "rev-parse", "HEAD")
+    first = delivery.complete(1)
+    before = reservations(delivery)
+    assert_hold(delivery.coordinate("prepare", pr="PR-1", task=2), "conflict")
+    assert git(integration["path"], "rev-parse", "HEAD") == first["tip"]
+    assert git(second, "show", f"{original}:feature-1.py") == "conflicting amount"
+    assert delivery.coordinate("status")["prs"]["PR-1"]["pending"] == [2]
+    assert delivery.coordinate("dispatch").get("started") == []
+    assert reservations(delivery) == before
