@@ -70,19 +70,23 @@ A plan that numbered the library change before the contract change still ships c
 
 ## Layer branches
 
-Use §3.1's verified PR assignment for layer 1. Apply the [PR base rules](pr-branch-creation.md), including all required parents.
+For the first layer, apply §3.1 and the [PR base rules](pr-branch-creation.md), including all required parents.
 
 For each later layer, recheck the preceding layer's accepted tip. Use [git-worktrees](../../git-worktrees/SKILL.md) to reserve, create and inspect a separate PR checkout at that commit. Name the new branch `<layer-1-branch>-t<task-id>` and record its publication destination.
 
 Use a hyphen in `-t<id>`. Git cannot create `<layer-1-branch>/t<id>` because `refs/heads/<layer-1-branch>` already exists as a file.
 
-Record `branch`, `worktree_path` and reservation ownership in the task's `tasks[]` entry before dispatch. Resume only after reconciling this run's records, checkout, bases and tips. Preserve unrelated branches and checkouts on collision.
+Reserve the layer's PR checkout and a private task checkout with peak helpers under §1.4. Record both owners, slots, paths, branches and verified tips in `notes.md` by task ID. Record the private checkout in `tasks[]`. Integrate only into that layer's PR branch under §5.1.
+
+Reconcile these records, live workers, reservations, bases, tips and drafts on resume. Preserve unrelated branches and checkouts on collision.
 
 ## Stacked mode is strictly sequential
 
-Disable parallel dispatch for the entire stack. Start only the next eligible task in the confirmed order. A later layer needs its predecessor's accepted commit as its base.
+Before §2, count open layers and those awaiting publication on this chain. Declare the next consecutive tasks in confirmed order that fit within four as one batch. If none fit, hold the queue. Keep the complete plan, order, dependencies and verified prerequisites in the run records.
 
-Count open layers and those awaiting publication on the same chain. At four, finish the admitted layers through batch end and leave the next task queued. This limit applies even with free slots among the repository's 128 reservations.
+Seed every requested task. Record the admitted IDs and pending queue in `notes.md`. For §2.3 through §8 use only the declared batch as the execution unit, including `tasks[]`, checks and gates. Never shrink it after dispatch.
+
+Apply all readiness and launch checks. Dispatch only the next ID in `stack.order` when eligible, even if another ID sorts first. Wait for acceptance before starting the next layer. Never run layers in parallel.
 
 After the user merges a parent, recheck the remaining bases, diffs, checks and reviews before resuming. Never merge a PR to free a layer without permission.
 

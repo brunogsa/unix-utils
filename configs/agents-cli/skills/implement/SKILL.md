@@ -56,7 +56,9 @@ At startup after pre-flight, on authorized resume, on each completion and whenev
 
 - Run [loop state](scripts/implement-loop-state.py) with `--eligible-set <state-file>` per active unit. Respect its budget, pending IDs and dependencies.
 
-- For PR labels, run [schedule-ready-work.py](scripts/schedule-ready-work.py) `coordinate` with [authorized, eligible assignments](references/scheduling.md). Dispatch only the new assignments it returns. A checkout alone never authorizes work.
+- When `stack.wanted` is true, follow [sequential layers](references/stacked-by-task.md#stacked-mode-is-strictly-sequential) even for PR labels. Skip `coordinate` throughout. Each layer has its own destination.
+
+- For other PR labels, run [schedule-ready-work.py](scripts/schedule-ready-work.py) `coordinate` with [authorized, eligible assignments](references/scheduling.md). Dispatch only the new assignments it returns. A checkout alone never authorizes work.
 
 - Have [swarm](../swarm/SKILL.md) coordinate disjoint work through [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md). Check paths, callers, outputs and ownership across active and proposed work. Serialize conflicts. Hold unknowns.
 
@@ -280,7 +282,7 @@ Each state file has exactly this shape:
 
   On resume, recover both choices from the original pre-flight record if the state file lacks `base`.
 
-- Create one `tasks[]` entry per resolved task ID in the unit. Set its status to `"in_progress"` at dispatch.
+- Create one `tasks[]` entry per resolved task ID in the unit. For per-task stacks, [declare the batch](references/stacked-by-task.md#stacked-mode-is-strictly-sequential) first. Set status to `"in_progress"` at dispatch.
   - Set `branch` for a stack layer or per-task worktree. Set `worktree_path` only for a per-task worktree.
   - Copy `worktree`, `pr`, `repo_green_gate.wanted` and `quality_gate.wanted` from §1.2.
   - `quality_gate.auto_fix` is §1.2's auto-fix choice, default true, read only when `wanted` is true.
@@ -556,7 +558,7 @@ Then try the next-best proof. Record the shortfall as a nonblocking Important `N
 
 After the final chunk, integrate private task branches in task order within their own PR. Wait for a single-base batch only within one PR. Never merge sibling PRs into each other.
 
-After [swarm](../swarm/SKILL.md) confirms that checkout's writers stopped, rebase each private task branch onto the current integration tip before final checks and fresh review. For PR labels, use [finish and prepare](references/scheduling.md#dispatch-and-integrate). Preserve the checkout and hold integration on conflict.
+After [swarm](../swarm/SKILL.md) confirms that checkout's writers stopped, rebase each private task branch onto its own destination before final checks and fresh review. Only for PR labels with `stack.wanted: false`, use [finish and prepare](references/scheduling.md#dispatch-and-integrate). Preserve the checkout and hold integration on conflict.
 
 Have [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) verify each result and its evidence, even for a single task. Hold acceptance on a missing or failed check. Check each **Commits** SHA (§4.4).
 
@@ -570,7 +572,7 @@ Exit 0 confirms existence only. Compare the artifact or diff with the assignment
 
 - For personal harness changes, require a fresh [harness-reviewer](../../agents/harness-reviewer.md) PASS on the whole task after the final chunk. Send missing or failed verdicts to §5.2.
 
-Record the integration base and reviewed commit. Recheck readiness and both tips under exclusive coordination. For PR labels, send [integrate](references/scheduling.md#dispatch-and-integrate). Fast-forward only from the unchanged base to the exact accepted commit. If either tip moved, invalidate acceptance, reconcile and repeat checks and fresh review.
+Record the integration base and reviewed commit. Recheck readiness and both tips under exclusive coordination. Only for PR labels with `stack.wanted: false`, send [integrate](references/scheduling.md#dispatch-and-integrate). Fast-forward only from the unchanged base to the exact accepted commit. If either tip moved, invalidate acceptance, reconcile and repeat checks and fresh review.
 
 After integration, verify the destination contains that commit. Record completion once in §5.4. Ask [git-worktrees](../git-worktrees/SKILL.md) to clean up each eligible task independently after preserving proof and confirming inactivity. Report retained paths, branches and reasons.
 
@@ -625,7 +627,7 @@ Before editing status, load [`task-status-markers`](../task-status-markers/SKILL
 
 ### PR-level status markers (PR Breakdown heading, PR-label runs only)
 
-At each PR's verified §8.1 push, add the `[<status>]` prefix to its PR Breakdown heading. Use only `[Done]` and edit inline, never by script.
+At the unit's final verified §8.1 push, add `[Done]` to its PR Breakdown heading. Edit inline, never by script.
 
 Follow "Branch record & PR-level status marker" in [the branch record](references/batch-end-pr-branch-record.md) for format and timing.
 
@@ -695,7 +697,7 @@ Reread §8 on entry after compaction.
 1a. **Run `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>` until it exits 0** immediately after pushing and before either gate. Commit and re-push a fix for each reported line.
    - See §8 for the rule.
 
-2. **After verifying a PR-label push, record the branch** per [branch record](references/batch-end-pr-branch-record.md).
+2. **After verifying the final layer or single PR push, record the unit branch** per [branch record](references/batch-end-pr-branch-record.md).
    - On PR-label runs, write the `Branch:` clause and PR-level `[Done]` marker.
    - **Halt at §5.5 on any failure here.**
 
@@ -803,8 +805,9 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
 
    For a requested PR, if scoring, recapture or cleanup changes the proof, [reconcile the after-deploy rows again](references/batch-end-pr.md#prepare-pr-evidence-before-the-report). Update and recheck the report before opening the PR.
 
-4. **Open a draft only with authority and `pr.wanted: true`.** For PR labels, require a new [draft handoff](references/scheduling.md#publish-and-reconcile) before [PR creation](references/batch-end-pr.md).
-   - Verify the target and head before creating it. Confirm the result with the scheduler. On resume reuse only a matching draft.
+4. **Open a draft only with authority and `pr.wanted: true`.** Verify the target and head before [PR creation](references/batch-end-pr.md). On resume reuse only a matching draft.
+   - For `stack.wanted: true`, [publish each admitted layer](references/stacked-by-task-batch-end.md). For other PR labels require a new [draft handoff](references/scheduling.md#publish-and-reconcile) before creation and confirm the result with the scheduler.
+
    - **Any failure there is a §5.5 halt**, per that file's own closing rule.
    - For `pr.wanted: false`, report no PR in the package and continue.
 
@@ -815,6 +818,7 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
    For each accepted PR, have [swarm](../swarm/SKILL.md) confirm all its workers and subprocesses stopped. Verify the retained local branch and live published remote branch both point to the accepted tip. Use [git-worktrees](../git-worktrees/SKILL.md) to clean up eligible PR checkouts independently. Never delete a PR branch.
 
 7. **Finalize the phase.**
+   - With [queued layers](references/stacked-by-task-batch-end.md#where-the-branch-gets-recorded), preserve the state and stop here.
    - Set `phase: "presented"`, then dispose of the state file with `trash <state-file>`, never `rm`.
    - `check-file-removal-recoverability.py` blocks `rm` because Git cannot recover the file in `/tmp`.
    - When removing the last state file, also run `trash /tmp/implement_<session_id>.expected` if present. Leaving that marker blocks Stop.

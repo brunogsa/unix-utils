@@ -8,13 +8,13 @@ Run [get-pr-branch-name.py](../scripts/get-pr-branch-name.py) with the PR label 
 
 The helper strips a final `-t<digits>` and then `-pr<digits>` or `/pr<digits>`. It appends `-pr<N>` to the feature name. The hyphen lets the original feature branch coexist with later branches in Git.
 
-Resume only a recorded assignment after [reconciling its owner and checkout](scheduling.md). An existing name alone cannot establish ownership. Hold a collision and report both the branch and the path.
+Resume only a recorded assignment after reconciling its owner and checkout. An existing name alone cannot establish ownership. Hold a collision and report both the branch and the path.
 
 ## Verify every parent
 
 Check the selected tasks and external prerequisites first. Task links constrain readiness. Only PR links under Dependencies or legacy Depends on supply parents. Recheck the recorded draft bases, live branch tips and verified results before using them.
 
-Use [the scheduler](scheduling.md) to prepare an isolated checkout on the verified base.
+Prepare the isolated checkout on the verified base through [layer branches](stacked-by-task.md#layer-branches) when `stack.wanted` is true or [the scheduler](scheduling.md) otherwise.
 
 - With no open parents, use the confirmed root tip. The current checkout may already contain unrelated changes.
 - With one open parent, start at its verified tip. Target its branch in the draft.

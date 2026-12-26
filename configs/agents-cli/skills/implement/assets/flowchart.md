@@ -77,7 +77,7 @@ flowchart TD
   checkout -->|"Checks pass"| seed
   checkout -->|"Checks fail"| finished
   seed --> unit
-  unit -->|"Ready PRs and tasks in plan order"| schedule
+  unit -->|"Ready assignments in plan order or confirmed layer order"| schedule
   unit -->|"Only pending events or capacity retries"| unit
   unit -->|"Blocked with no independent work"| halt
   schedule -->|"One or more eligible assignments"| dispatch
@@ -230,7 +230,7 @@ After identifying which units need a baseline, [seed the tasklist and state](#se
 
 ~~~mermaid
 flowchart TD
-  n15["15. Step 2.1 · Seed every task across all units in execution order"]:::state
+  n15["15. Step 2.1 · Declare batches within four layers per chain. Seed all requested tasks"]:::state
   n16["16. Step 2.2 · Number applicable batch-end reminders in order"]:::state
   subgraph reminders["Seed each applicable batch-end reminder upfront so it survives compaction"]
     direction TB
@@ -254,7 +254,7 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Task entries track status. Mark the first active and the rest pending. Create three to five reminders per unit so each step survives compaction and can finish independently.
+For per-task stacks, count open and unpublished layers first. Save the confirmed order, dependencies and queue. Only the next consecutive layers that fit enter batch state. Keep every task pending until dispatch. Create three to five reminders per batch.
 
 One coordinator serializes the queue, plan changes, branch records, PR checkpoints, integration and publication. [Check readiness across units](#check-readiness-across-units) after setup.
 
@@ -273,7 +273,7 @@ flowchart TD
   n18e --> n20
   n20["20. Step 3.3 · Require exact IDs and check implement-loop-state.py --eligible-set per unit"]:::hook
   n20 --> n21{"21. Step 5.4 · Native or --stacked-by-task?"}
-  n21 -->|"Yes"| n21a["21a. Select only the next verified layer in order"]
+  n21 -->|"Yes"| n21a["21a. Require the next confirmed layer to be eligible and its predecessor accepted"]
   n21 -->|"No"| n21b["21b. Select disjoint tasks within and across ready PRs without waiting for rounds"]
   n21a --> n21c
   n21b --> n21c{"21c. Within four open layers per chain and free of conflicts with active or proposed work?"}
@@ -298,7 +298,7 @@ flowchart TD
   n22a["22a. Run check-machine-headroom.py during ramp-up, on capacity changes and before each dispatch"]:::hook
   n22a --> n22b{"22b. CPU, memory, disk and client slots available?"}:::gate
   n22b -->|"No or unknown"| n22b1["22b1. Preserve results and workers. Queue, report and retry readiness with bounded delays and attempts"]
-  n22b -->|"Yes"| n22c["22c. For PR labels run schedule-ready-work.py coordinate. Hold assignments until launch checks pass"]:::hook
+  n22b -->|"Yes"| n22c["22c. Only PR labels with stack.wanted false use schedule-ready-work.py coordinate. Require launch checks"]:::hook
   n22c --> n22d["22d. Use /git-worktrees for each PR and task with peak helpers, including single assignments"]:::skill
   n22d -->|"Cannot fit within 128 repository slots"| n22b1
   n22d -->|"Reserved"| n22e{"22e. After parent merges, verified branch, isolated index, owner and base?"}:::gate
@@ -456,7 +456,7 @@ flowchart TD
   n32["32. Step 8.1 · Read branch, push explicit refspecs in order, record remote commit"]:::gate
   n33{"33. Did the push succeed?"}
   n33a["33a. Step 8.1 · Check for plan ID leaks, fix and re-push until clean"]:::hook
-  n34{"34. Pull request label run?"}
+  n34{"34. PR label with no further layers queued?"}
   n34a["34a. Load pull request branch record rules"]:::skill
   n35["35. Step 8.1 · Record final branch and PR marker. Children still need batch end"]:::state
   n36{"36. Stacked task delivery?"}
@@ -597,14 +597,14 @@ flowchart TD
   n37a["37a. Load pull request rules"]:::skill
   n37b{"37b. Is the unit stacked?"}
   n37b1["37b1. Open and record pull requests bottom-up via pr-creator (agent-pinned · background · serial)"]:::dispatch
-  n37b2a["37b2a. Register the unit's layer stack from its top branch"]:::hook
+  n37b2a["37b2a. Register the unit's layer stack only after its final layer"]:::hook
   n37b3["37b3. Open and record the unit pull request via pr-creator (agent-pinned · background · serial)"]:::dispatch
   n38{"38. Native cross-unit stack at its final pull request?"}:::skill
   n39["39. Link cross-unit stack, falling back to merge mode if linking fails"]:::hook
   n50a["50a. Verify the authored description has the guide for final HEAD"]:::skill
   n51["51. Step 8.4 · Print review package and complete remaining reminders"]:::state
   n51a["51a. Set watching and call /watch-pr with opened PRs and watch policy"]:::skill
-  n52["52. Mark presented and remove unit state and final expected marker"]:::state
+  n52["52. Preserve halted state for queued layers. Otherwise mark presented and remove finalized state"]:::state
   n51b{"51b. Accepted tip matches retained local and published remote branches, and /swarm confirms all writers stopped?"}:::skill
   n51c["51c. Use /git-worktrees for independent PR checkout cleanup. Retain PR branch"]:::skill
   n51d["51d. Preserve and report path, branch and reason"]
@@ -640,7 +640,7 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Open each PR after both gates. Write the description once using the final diff and evidence. Follow the same order for every layer of a stacked unit.
+Open each admitted layer's draft after both gates. Verify its own head and base. For PR labels without per-task stacks, require a scheduler handoff and confirmation. Hold dependent units until the last layer finishes. Recheck landed changes and remaining bases before resuming the queue.
 
 After each successful create, record its PR number under Artifacts in `notes.md` for the run's final watch.
 
@@ -778,6 +778,8 @@ def implement(invocation):
         load("full-suite-baseline")                                       # 14a ·
 
     for unit in units:
+        if unit.stack.wanted:
+            declare_next_batch_within_four_and_save_pending_queue(unit)    # 15 · Step 2.1
         seed_all_unit_task_entries(unit)                                  # 15 · Step 2.1
         # 16 · Step 2.2 · Number the reminders actually seeded for this unit.
         with number_and_prefix_reminders(unit):
@@ -803,6 +805,9 @@ def implement(invocation):
             try:
                 for task, report in new_reports_in_integration_order(unit, event):
                     process_report_in_task_order(task, report)
+                if not unit.state.attempts:
+                    propose_eligible_assignments(unit, verdict=None)
+                    continue
                 verdict = implement_loop_state(unit.state)                        # 30 · Step 5.4
                 if verdict.kind == "gates":
                     unit.state.phase = "gates"
@@ -851,7 +856,9 @@ def admit_in_plan_order_without_waiting_for_rounds():
         if not verified_cpu_memory_disk_and_client_capacity(capacity):            # 22b ·
             queue_report_and_schedule_bounded_rechecks_without_failed_attempts()   # 22b1 ·
             return
-        if task.has_pr_label:
+        if task.unit.stack.wanted:
+            require_verified_layer_destination_and_predecessor(task)               # 22c ·
+        elif task.has_pr_label:
             use_new_coordinate_assignment_or_hold(task)        # 22c ·
         tree = obtain_reserved_checkout_and_peak_helper_slots_or_reuse_verified(task)  # 22d ·
         if tree.queued:
@@ -979,7 +986,7 @@ def publish_and_gate(unit):
     while plan_id_leaks_remain(state.batch_base_sha):                          # 33a · Step 8.1
         commit_leak_fixes_and_repush_if_remote(route)
 
-    if unit.is_pr:                                                            # 34 ·
+    if unit.is_pr and not unit.queued_layers:                                 # 34 ·
         load("batch-end-pr-branch-record")                                     # 34a ·
         record_unit_branch_and_mark_pr_done(unit)                              # 35 · Step 8.1
     if state.stack.wanted:                                                    # 36 ·
@@ -1044,13 +1051,14 @@ def publish_and_gate(unit):
             prs = create_and_record_layer_prs_serially_bottom_up(unit)              # 37b1 ·
             if not all_layer_prs_opened(prs):
                 raise HaltRequired(unit)
-            link_unit_stack_or_note_failure(prs)                                    # 37b2a ·
+            if not unit.queued_layers:
+                link_unit_stack_or_note_failure(prs)                                # 37b2a ·
         else:
             # One PR per split branch when the split moved commits.
             prs = dispatch_pr_creator_and_record_unit_prs(unit, split)              # 37b3 ·
             if not all(pr.opened for pr in prs):
                 raise HaltRequired(unit)
-        if is_last_label_in_native_mode(unit):                                      # 38 ·
+        if not unit.queued_layers and is_last_label_in_native_mode(unit):            # 38 ·
             link_cross_unit_stack_or_write_merge_mode(prs)                          # 39 ·
     if prs:
         call_code_review_guide_in_main(prs, risk_tier)                               # 50a ·
@@ -1063,6 +1071,8 @@ def publish_and_gate(unit):
             request_independent_pr_checkout_cleanup_retaining_branches(unit)          # 51c ·
         if unit.checkout_retained:
             preserve_and_report_path_branch_and_reason(unit)                           # 51d ·
+    if unit.queued_layers:
+        return preserve_halted_state_and_queue_until_verified_landing(unit)        # 52 ·
     present_and_remove_finalized_unit_state(unit)                                  # 52 ·
 
 

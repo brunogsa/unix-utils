@@ -1,6 +1,8 @@
 # Coordinate selected PRs
 
-For PR-label runs, the coordinator runs [schedule-ready-work.py](../scripts/schedule-ready-work.py) from the primary repository root. Set `snapshot` to a trusted JSON file outside disposable checkouts. Refresh it before each event.
+For PR labels with `stack.wanted: false`, the coordinator runs [schedule-ready-work.py](../scripts/schedule-ready-work.py) from the primary repository root. [Per-task layers](stacked-by-task.md) have separate destinations.
+
+Set `snapshot` to a trusted JSON file outside disposable checkouts. Refresh it before each event.
 
 ```sh
 scheduler=~/unix-utils/configs/agents-cli/skills/implement/scripts/schedule-ready-work.py
@@ -56,17 +58,17 @@ Only the coordinator sets authorization, approval and verification fields. Keep 
 
 | Field | What to verify |
 | --- | --- |
-| `plan`, `mode` | Refresh the [validated plan](../../read-plan-tasks/SKILL.md). Preserve [stack mode](pr-awareness.md) on resume. Set `force_merge` only for an approved override and `stacked_by_task` for explicit per-task stacks. |
-| `authorized`, `eligible` | For new starts, intersect authorized tasks with [loop state](../scripts/implement-loop-state.py) `--eligible-set <state-file>` per PR. Convert IDs to integers. Omit exhausted units and empty lists. If none remain, use `status` and wait. For recovery and publication, revalidate and include all previously authorized task IDs in the affected PR, including completed ones. |
+| `plan`, `mode` | Refresh the [validated plan](../../read-plan-tasks/SKILL.md). Preserve [stack mode](pr-awareness.md) on resume. Set `force_merge` only for an approved override. |
+| `authorized`, `eligible` | For new starts, intersect authorized tasks with [loop state](../scripts/implement-loop-state.py) `--eligible-set <state-file>` per PR. Convert IDs to integers. Omit exhausted units and empty lists. If none remain, use `status` and wait. For revisions, recovery and publication, revalidate and include all previously authorized task IDs in the affected PR, including completed ones. |
 | `base`, `tip`, `prs` | Refresh origin and compare local and live remote tips. Verify [every parent](pr-branch-creation.md) against the [delivery plan](../scripts/delivery_plan.py), completed tasks and batch gates. For `open` parents supply `tip`, `draft_base` and `verified: true`. For `merged` parents verify their `tip` is in the root before setting `verified`. |
 | `tasks`, `gates` | Supply repository-relative paths in `writes`, `callers` and `outputs`. Require at least one write. Count peak extra checkouts in `helpers`. List every external approval in that task’s `requires`. For each name, verify the matching gate before setting `approved: true`, `verified: true` and `revision` equal to the root tip. |
-| `clients`, `active` | Reserve capacity for unrelated and nested launches first. Set `clients` to the remaining total, including this run’s workers. For `dispatch`, list only workers absent from stored checkpoints in `active`. Dispatch counts saved workers automatically. |
+| `clients`, `active` | Reserve capacity for unrelated and nested launches first. Set `clients` to the remaining total, including this run’s workers. For `dispatch` or `revise`, list only workers absent from stored checkpoints in `active`. Include the saved scope of every active worker in `tasks`. Stop if a declaration differs or is missing. |
 
 ## Dispatch and integrate
 
 Replace `event.action` and put its arguments alongside it. Keep the same `run`. Use `status` to compare [each `prs` checkpoint](../scripts/delivery_checkpoint.py) with the [unit state](pr-awareness.md) before replaying an interrupted event.
 
-1. Send `dispatch` at each [readiness check](../SKILL.md#schedule-the-selected-units). It reserves [separate PR and task checkouts](../scripts/assignment_checkout.py).
+1. Send `dispatch` at each [readiness check](../SKILL.md#schedule-the-selected-units). For a new PR, [reserve its checkout, first task and peak helpers together](../scripts/assignment_checkout.py). If the group cannot fit, queue it without creating a branch.
    - After a [capacity hold](../scripts/machine_headroom.py), repeat fresh dispatch checks with bounded delays and attempts, even without a completion. Verify each new `integration` base and record its pre-edit tip.
 
 2. For each new `started` receipt, verify ownership and checkout. Record branch, path, slots and `in_progress` before launch. Have [swarm](../../swarm/SKILL.md) track each [dispatch](../../dispatch-and-verify-agent/SKILL.md).
@@ -74,8 +76,11 @@ Replace `event.action` and put its arguments alongside it. Keep the same `run`. 
 3. After swarm confirms writers stopped, send `finish` with `pr`, numeric `task` and verified worker `tip`. It moves the task from `active` to `pending`.
 
 4. In PR task order, send `prepare` with `pr` and `task` to rebase onto the integration tip.
-   - Before rebase and fast-forward the [inventory check](../../git-worktrees/scripts/checkout_inventory.py) verifies tracked bytes and detects local files in incoming paths.
+   - Before rebase and fast-forward the [inventory check](../../../scripts/checkout_inventory.py) verifies tracked bytes and detects local files in incoming paths.
    - On a hold or conflict preserve the checkout. Run final checks and fresh independent review on `candidate.tip`.
+   - If the checks or review require fixes, follow [the retry rules](failure-and-halt.md). For an authorized retry send `revise` with the current candidate’s `pr`, `task`, `base_tip` and `tip`.
+
+     Only a new `started` receipt releases the same checkout for edits. Repeat steps 2 through 4.
 
 5. For [`integrate`](../scripts/task_integration.py), copy all candidate fields into the event, including `base_tip`. Add the [approval fields](#approval-fields) below. Verify the fast-forward and `completed` entry before recording acceptance once.
 
@@ -97,7 +102,7 @@ Read back the live branch and draft. Refresh origin. For `confirm`, copy the han
 
 For verified absence, use `draft: null`. If the branch already exists, verify its exact tip and supply `draft_absent: true` only after independently checking GitHub. Request one new handoff before retrying. Never repeat a verified push.
 
-On authorized `resume`, supply `pr`. For a confirmed draft, include the same handoff and observation fields as for `confirm`. Verify assignments, bases, workers, refs and reservations before reusing results. Never repeat parent merges or confirmed publication.
+To recheck one PR with `resume`, supply `pr`. For a confirmed draft, include the same handoff and observation fields as for `confirm`. Verify assignments, bases, workers, refs and reservations before reusing results. Never repeat parent merges or confirmed publication.
 
 ## Handle failures and release checkouts
 
@@ -107,7 +112,11 @@ A `local` failure holds that PR and descendants. Use `shared` or `unknown` to st
 
 Send [`account`](../scripts/worker_recovery.py) with `pr`, `task` and `stopped` for outstanding workers. Require swarm confirmation, including subprocesses, for `true`. Preserve uncertain work.
 
-After accounting and reconciliation, send `retry` with `pr` and the failed `task` for a local failure. After a global stop, reverify all PRs and workers before authorized `resume`. Run a fresh readiness check before relaunching.
+After accounting and reconciliation, send `retry` with `pr` and the failed `task` for a local failure.
+
+After a global stop, reverify all PRs and workers. Send an authorized `resume` naming one `pr`. If that PR has a confirmed draft, include its confirmation fields in the event.
+
+For **each** confirmed draft, supply `status: open`, its number in `draft`, `draft_base`, `tip`, `verified: true`, owner and branch in `prs`. Check the retained branch and remote even after removing its checkout. Run a fresh readiness check before relaunching.
 
 Use [git-worktrees](../../git-worktrees/SKILL.md) to reconcile helper slots and clean up each inactive checkout after acceptance. Verify task containment or exact local and published PR tips first. Retain PR branches. Report retained paths, branches and reasons.
 

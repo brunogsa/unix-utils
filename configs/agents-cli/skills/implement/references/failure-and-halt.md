@@ -38,6 +38,7 @@ Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` an
 
 - **`retry`** → After a timeout, require [swarm](../../swarm/SKILL.md) to confirm the worker, descendants and subprocesses stopped before reassigning their work. Preserve edits and hold overlapping work while any stop remains uncertain.
 
+  - For a prepared task that needs edits, [request a revision](scheduling.md#dispatch-and-integrate) before reassigning it. A missing review alone needs no new worker.
   - Repeat §4’s assignment checks. Retry only the missing review or give the **same task** and the recorded failure to a fresh subagent.
 
 - **`stuck`** → go to §5.3. Only non-pass attempts count toward either retry limit.
@@ -62,6 +63,8 @@ Use `tasklist_update` to mark the task `completed`. The tool has no `blocked` st
 Set `status: "blocked"`, `reason: "blocked-upstream"` and tasklist status `completed` for every dependent.
 Mark the terminal task and all chain-aborted dependents `[Blocked]` in the plan (§6).
 
+For `stack.wanted: true`, go straight to §5.5. The next layer requires the failed layer's accepted tip.
+
 **Select the next task explicitly.** Only a `pass` can produce `next-task` (§5.4).
 Run `implement-loop-state.py --next-eligible <state-file>` to apply §5.4's `next-task` dependency rules without a `pass`.
 
@@ -76,7 +79,9 @@ Hold the affected PR and its descendants when an attempt reaches `stuck`, a unit
 
 Ask [swarm](../../swarm/SKILL.md) to account for every affected worker and nested process. Preserve edits, branches, checkouts and reservations. Keep unfinished reminders pending. Never run batch end on incomplete work.
 
-If access alone prevents publication, record the pending action, base, head, checks and remote observations. Continue authorized local verification. Never infer that a push succeeded or use an unverified parent to release a child. On recovery, [reconcile delivery](scheduling.md) before retrying.
+If access alone prevents publication, record the pending action, base, head, checks and remote observations. Continue authorized local verification. Never infer that a push succeeded or use an unverified parent to release a child.
+
+Before retrying, reconcile [per-task layers](stacked-by-task.md#layer-branches) when `stack.wanted` is true or [scheduled PRs](scheduling.md) for other label runs.
 
 Keep each affected unit’s state and set its phase to `halted` when the unit must stop. Record the cause, pending action and any required human decision in session notes. Leave unaffected units active. Recheck eligibility across the selected PRs after each event.
 

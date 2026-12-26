@@ -73,7 +73,7 @@ On resume, verify the original pre-edit base and ancestry against the current pl
 
 ## Branch recording (the plan's `Branch:` clause)
 
-Record every PR's branch once in its PR Breakdown entry at its batch-end push, whether checkout was necessary or not. Never record it at creation.
+Record the unit branch once at its final batch-end push, even if checkout was unnecessary. Keep dependent units waiting while any layer remains queued.
 
 Read [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md) only at §8.1 for the field format, sole writer and rerun rules.
 
