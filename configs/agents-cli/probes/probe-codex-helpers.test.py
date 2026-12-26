@@ -604,6 +604,39 @@ def test_denied_prompt_creation_releases_a_clean_checkout_and_returns_capacity(
     assert_unused_probe_released(source, probe_capacity)
 
 
+@pytest.mark.parametrize("ignored", [False, True], ids=["visible", "ignored"])
+def test_another_writers_identical_prompt_keeps_its_checkout_and_reservation(
+        source, probe_capacity, monkeypatch, ignored):
+    if ignored:
+        (source / ".gitignore").write_text("/prompt.md\n")
+        git(source, "add", ".gitignore")
+        git(source, "commit", "-qm", "Ignore local prompts")
+    contents = b"Summarize the invoice changes.\n"
+    open_file = Path.open
+    arrivals = []
+
+    def race_prompt(path, mode="r", *args, **kwargs):
+        if path.name == "prompt.md" and "x" in mode and path.parent in listed_worktrees(source)[1:]:
+            with open_file(path, "xb") as writer:
+                writer.write(contents)
+                arrivals.append((path, os.fstat(writer.fileno())))
+        return open_file(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", race_prompt)
+    with pytest.raises((OSError, ToolError)):
+        with codex_probe_helpers.detached_worktree(source, instructions=("prompt.md", contents)):
+            pytest.fail("Probe started with another writer's prompt")
+
+    (prompt, original), = arrivals
+    assert prompt.parent in listed_worktrees(source)
+    assert os.path.samestat(original, prompt.lstat())
+    assert prompt.read_bytes() == contents
+    assert reserve(source, "waiter")["status"] == "queued"
+    if probe_capacity:
+        assert {key: os.environ[key] for key in DELEGATION} == probe_capacity
+        assert reserve(source, "verification")["slots"] == [probe_capacity["HARNESS_WORKTREE_SLOT"]]
+
+
 def create_codex_checkout(parent, env, base):
     if not all(env.get(name) for name in DELEGATION):
         checkout = parent.parent / "unreserved-codex"
