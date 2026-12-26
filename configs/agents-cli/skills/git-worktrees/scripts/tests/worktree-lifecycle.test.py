@@ -737,6 +737,55 @@ def assert_retained(repo, result, *options, branch="orders", **kwargs):
     assert slots(repo, "orders") == [result.slot]
 
 
+def test_inspect_progress_only_at_the_pinned_descendant_and_keep_the_original_base(repo):
+    result = completed_work(repo)
+    assert_refused(lifecycle(repo, "inspect", "orders", result.slot), result.path, "orders")
+    response = lifecycle(repo, "inspect", "orders", result.slot, "--expected-tip", result.tip)
+    ready(response, result.path)
+    assert response[1]["base"] == git(repo, "rev-parse", "main")
+    assert_refused(lifecycle(repo, "inspect", "orders", result.slot), result.path, "orders")
+
+
+@pytest.mark.parametrize("change", ["stale", "unrelated", "branch", "identity", "link", "abbreviated"])
+def test_a_pinned_tip_still_requires_the_owned_checkout_and_original_history(repo, dependencies, change):
+    result = completed_work(repo, *dependencies)
+    path = result.path
+    pin = result.tip
+    if change == "stale":
+        git(path, "commit", "--allow-empty", "-qm", "unobserved change")
+    if change == "unrelated":
+        pin = git(repo, "commit-tree", "HEAD^{tree}", "-m", "unrelated history")
+        git(path, "update-ref", "HEAD", pin)
+    if change == "branch":
+        git(path, "switch", "-qc", "another")
+    if change == "identity":
+        replace_checkout(path)
+    if change == "link":
+        (path / "vendor").unlink()
+    if change == "abbreviated":
+        pin = pin[:12]
+    response = lifecycle(repo, "inspect", "orders", result.slot, "--expected-tip", pin)
+    assert_refused(response, path, "orders")
+
+
+def test_retire_a_task_merged_in_a_separate_checkout_and_keep_both_indexes_and_edits(repo):
+    primary = git(repo, "rev-parse", "main")
+    integration, _ = checkout(repo, "feature", "--kind", "pr", "--destination", "origin/feature")
+    result = completed_work(repo, "--destination", "feature")
+    git(integration, "merge", "--no-ff", "-qm", "integrate orders", result.tip)
+    merged = git(integration, "rev-parse", "HEAD")
+    for root in (repo, integration):
+        (root / "draft").write_text("staged")
+        git(root, "add", "draft")
+        (root / "draft").write_text("working edits")
+    assert_removed(repo, result, cleanup(repo, result))
+    assert git(repo, "branch", "--list", "orders") == ""
+    for root, tip in ((repo, primary), (integration, merged)):
+        assert git(root, "rev-parse", "HEAD") == tip
+        assert git(root, "show", ":draft") == "staged"
+        assert (root / "draft").read_text() == "working edits"
+
+
 def test_remove_an_integrated_task_and_delete_only_its_temporary_branch_from_a_stale_caller(repo):
     caller = caller_checkout(repo)
     result = completed_work(repo, "--destination", "main")
@@ -889,6 +938,99 @@ def local_publication(repo):
     git(repo, "remote", "add", "origin", remote)
     git(repo, "fetch", "-q", "origin")
     return result, remote
+
+
+@pytest.fixture
+def child_origin(repo):
+    git(repo, "switch", "-qc", "orders")
+    git(repo, "commit", "--allow-empty", "-qm", "published child")
+    git(repo, "switch", "-q", "main")
+    remote = repo.parent / "child.git"
+    git(repo, "clone", "-q", "--bare", "--no-local", repo, remote)
+    git(repo, "remote", "add", "origin", remote)
+    git(repo, "fetch", "-q", "origin")
+    return remote
+
+
+def reserve_child(repo, *options, destination="origin/orders", kind="pr", base=None):
+    slot, = slots(repo, "orders")
+    return create(
+        repo, "orders", slot, "--kind", kind, "--destination", destination,
+        *options, base=base or git(repo, "rev-parse", "orders"),
+    )
+
+
+@pytest.mark.parametrize("behind", [False, True])
+def test_reserve_an_idle_pr_at_its_local_tip_then_retire_only_the_checkout_after_publication(repo, child_origin, behind):
+    published = git(child_origin, "rev-parse", "orders")
+    if behind:
+        git(repo, "update-ref", "refs/heads/orders", "main")
+    start = git(repo, "rev-parse", "orders")
+    path = repo / ".worktrees/spring-orders"
+    ready(reserve_child(repo, "--existing-pr"), path)
+    ready(reserve_child(repo, "--existing-pr"), path)
+    assert git(path, "branch", "--show-current") == "orders"
+    assert git(path, "rev-parse", "HEAD") == start
+    git(path, "merge", "--ff-only", published)
+    slot, = slots(repo, "orders")
+    result = Result(path, slot, published)
+    assert_removed(repo, result, cleanup(repo, result))
+    for root in (repo, child_origin):
+        assert git(root, "rev-parse", "refs/heads/orders") == published
+
+
+def child_state(repo, remote):
+    return (
+        git(repo, "show-ref"), git(remote, "show-ref"), git(repo, "worktree", "list", "--porcelain"),
+        checkout_bytes(repo / ".worktrees"), checkout_bytes(repo.parent / "caller"),
+    )
+
+
+@pytest.mark.parametrize("change", [
+    "default", "occupied", "foreign-checkout", "diverged", "wrong-base", "stale-tracking",
+    "stale-remote", "other-destination", "task", "detached", "offline", "missing-local",
+])
+def test_refuse_unsafe_pr_reuse_and_preserve_branches_and_working_files(repo, child_origin, change):
+    path = repo / ".worktrees/spring-orders"
+    options = [] if change == "default" else ["--existing-pr"]
+    base = git(repo, "rev-parse", "orders")
+    if change in ("occupied", "foreign-checkout"):
+        caller = path if change == "foreign-checkout" else repo.parent / "caller"
+        git(repo, "worktree", "add", "-q", caller, "orders")
+        (caller / "notes").write_text("user edits")
+    if change == "diverged":
+        git(repo, "commit", "--allow-empty", "-qm", "independent work")
+        base = git(repo, "rev-parse", "main")
+        git(repo, "update-ref", "refs/heads/orders", base)
+    if change == "wrong-base":
+        base = git(repo, "rev-parse", "main")
+    if change == "stale-tracking":
+        git(repo, "update-ref", "refs/heads/orders", "main")
+        git(repo, "update-ref", "refs/remotes/origin/orders", "main")
+        base = git(repo, "rev-parse", "main")
+    if change == "stale-remote":
+        git(child_origin, "update-ref", "refs/heads/orders", "main")
+    if change == "offline":
+        git(repo, "remote", "set-url", "origin", repo.parent / "missing.git")
+    if change == "missing-local":
+        git(repo, "branch", "-D", "orders")
+    if change == "detached":
+        options.append("--detach")
+    destination = "origin/main" if change == "other-destination" else "origin/orders"
+    kind = "task" if change == "task" else "pr"
+    before = child_state(repo, child_origin)
+    response = reserve_child(repo, *options, destination=destination, kind=kind, base=base)
+    assert_refused(response, path, None if change == "detached" else "orders")
+    assert child_state(repo, child_origin) == before
+
+
+def test_retry_rechecks_the_published_pr_before_dispatch_and_retains_the_checkout_on_drift(repo, child_origin):
+    path = repo / ".worktrees/spring-orders"
+    ready(reserve_child(repo, "--existing-pr"), path)
+    git(child_origin, "update-ref", "refs/heads/orders", "main")
+    before = child_state(repo, child_origin)
+    assert_refused(reserve_child(repo, "--existing-pr"), path, "orders")
+    assert child_state(repo, child_origin) == before
 
 
 def test_remove_a_published_pr_checkout_and_keep_both_branches_at_the_accepted_commit(repo):

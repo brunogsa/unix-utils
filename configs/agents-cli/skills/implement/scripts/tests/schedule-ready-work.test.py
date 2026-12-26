@@ -467,6 +467,35 @@ def launch_probe(delivery, task):
     return result["status"], marker.exists()
 
 
+def test_run_heavy_work_in_the_child_at_the_recorded_merge_of_both_parents(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3]}, parents={3: [2, 1]})
+    delivery.publish(2)
+    delivery.publish(1)
+    child, = delivery.tick()["started"]
+    result = delivery.heavy(3, sys.executable, "-c", "from pathlib import Path; Path('observed').touch()")
+    assert (result["status"], result["exit"]) == ("finished", 0), result
+    assert (Path(child["path"]) / "observed").is_file()
+    assert git(child["path"], "rev-parse", "HEAD") == child["tip"]
+
+
+@pytest.mark.parametrize("observation", ["recorded", "stale", "forged"])
+def test_run_heavy_work_only_at_a_recorded_task_commit_descended_from_the_reserved_base(delivery, observation):
+    delivery.describe({1: [1]})
+    worker, = delivery.tick()["started"]
+    path = worker["path"]
+    git(path, "commit", "--allow-empty", "-qm", "task progress")
+    if observation == "forged":
+        unrelated = git(path, "commit-tree", "HEAD^{tree}", "-m", "another history")
+        git(path, "update-ref", "HEAD", unrelated)
+    if observation != "stale":
+        worker["tip"] = git(path, "rev-parse", "HEAD")
+    if observation == "recorded":
+        assert launch_probe(delivery, 1) == ("finished", True)
+    else:
+        assert launch_probe(delivery, 1) == ("held", False)
+        assert delivery.observations() == ["check"]
+
+
 def lease(directory, slot):
     directory.mkdir(mode=0o700, exist_ok=True)
     handle = (directory / str(slot)).open("a")
