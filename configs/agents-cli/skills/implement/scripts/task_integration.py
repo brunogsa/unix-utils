@@ -1,7 +1,12 @@
+import sys
 from dataclasses import replace
 
-from assignment_checkout import verified_directory
+from assignment_checkout import LIFECYCLE, verified_directory
 from delivery_plan import Hold, git, read_plan, ready_base
+
+sys.path.insert(0, str(LIFECYCLE.parent))
+sys.path.insert(0, str(LIFECYCLE.parents[3] / "scripts"))
+from checkout_inventory import verify_update
 
 
 def with_completed(plan, record):
@@ -90,6 +95,7 @@ def integrate(event, record, path):
     if not candidate:
         raise Hold("Prepare the next pending task before integration")
     verify_approval(event, candidate, record["owner"])
+    verify_update(path, target=candidate["tip"])
     git("merge", "--ff-only", candidate["tip"], cwd=path)
     updated = advance(record, candidate["tip"])
     clean_directory(updated["integration"])

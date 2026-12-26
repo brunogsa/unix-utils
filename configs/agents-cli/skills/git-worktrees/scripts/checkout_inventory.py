@@ -89,6 +89,39 @@ def tracked_blob(file, algorithm):
         return mode, digest.hexdigest()
 
 
+def verify_tracked_file(file, *, expected, algorithm):
+    if tracked_blob(file, algorithm) != expected:
+        raise ValueError(f"{file} must match its indexed contents and mode")
+
+
+def verify_update(path, *, target, rebase=False):
+    tracked = tracked_files(path)
+    algorithm = git(path, "rev-parse", "--show-object-format")
+    for name, expected in tracked.items():
+        file = path / name
+        if any((path / parent).is_symlink() for parent in reversed(Path(name).parents)):
+            raise ValueError(f"{file} must have real parent directories")
+        verify_tracked_file(file, expected=expected, algorithm=algorithm)
+    incoming = git(path, "ls-tree", "-rz", "--name-only", target)
+    names = set(incoming.split("\0"))
+    if rebase:
+        replay = git(path, "log", "--format=", "--name-only", "--no-renames", "-z", f"{target}..HEAD")
+        names.update(replay.split("\0"))
+    for name in names - tracked.keys() - {""}:
+        verify_available_path(path, name=Path(name), tracked=tracked)
+
+
+def verify_available_path(path, *, name, tracked):
+    for parent in reversed(name.parents):
+        directory = path / parent
+        if str(parent) in tracked:
+            return
+        if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+            raise ValueError(f"{directory} blocks checkout of {name}")
+    if os.path.lexists(path / name):
+        raise ValueError(f"{path / name} must stay vacant before checkout")
+
+
 def verify_contents(path, outputs, dependencies):
     tracked = tracked_files(path)
     if tracked.keys() & set(dependencies):
@@ -102,8 +135,7 @@ def verify_contents(path, outputs, dependencies):
         if name == ".git" or (name in dependencies and file.is_symlink()):
             continue
         if name in tracked:
-            if tracked_blob(file, algorithm) != tracked.pop(name):
-                raise ValueError(f"{file} must match its indexed contents and mode")
+            verify_tracked_file(file, expected=tracked.pop(name), algorithm=algorithm)
         else:
             verify_output(file, outputs.get(name))
     if tracked:
