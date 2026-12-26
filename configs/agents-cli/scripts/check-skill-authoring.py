@@ -103,6 +103,8 @@ def prose_lines(body):
     excluded = set()
     for token in MARKDOWN.parse(body):
         if token.type in {"fence", "code_block"}:
+            if token.map is None:
+                raise TypeError(f"Markdown {token.type} token has no source line map")
             excluded.update(range(*token.map))
     for index, line in enumerate(body.splitlines()):
         if index not in excluded and line.strip():
