@@ -119,7 +119,7 @@ def gitignored_files_linked(repo_dir, tree, config_names):
     links = []
     try:
         for name in _gitignored_names(repo):
-            if _is_linkable(tree, name, config_names):
+            if _is_linkable(tree, name, config_names) and _is_safe_source(repo, repo / name):
                 link = tree / name
                 link.parent.mkdir(parents=True, exist_ok=True)
                 link.symlink_to(repo / name)
@@ -150,6 +150,18 @@ def _is_linkable(tree, name, config_names):
     return not any((tree / parent).is_symlink() for parent in path.parents)
 
 
+def _is_safe_source(repo, source):
+    if not source.is_symlink():
+        return True
+    try:
+        target = source.resolve(strict=True)
+    except (OSError, RuntimeError):
+        return False
+    root = repo.resolve()
+    relative = target.relative_to(root) if target.is_relative_to(root) else target
+    return ".worktrees" not in relative.parts
+
+
 def link_dependencies(*, repo, tree):
     links = []
     for current, directories, _ in os.walk(repo):
@@ -158,7 +170,10 @@ def link_dependencies(*, repo, tree):
         ]
         if DEPENDENCY_DIRECTORY in directories:
             directories.remove(DEPENDENCY_DIRECTORY)
-            relative = (Path(current) / DEPENDENCY_DIRECTORY).relative_to(repo)
+            source = Path(current) / DEPENDENCY_DIRECTORY
+            if not _is_safe_source(repo, source):
+                continue
+            relative = source.relative_to(repo)
             if any((tree / parent).is_symlink() for parent in relative.parents):
                 continue
             link = tree / relative
