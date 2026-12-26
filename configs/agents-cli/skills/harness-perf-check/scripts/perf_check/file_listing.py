@@ -65,22 +65,10 @@ def format_files(formats_dir):
 
 
 def agent_files(agents_dir):
-    """The regular *.md files directly inside `agents_dir`,
-    symlinks left out."""
     if agents_dir is None:
         return []
-    entries = os.scandir(agents_dir)
-    return sorted(
-        entry.path
-        for entry in entries
-        if entry.is_file(follow_symlinks=False) and fnmatchcase(entry.name, "*.md")
-    )
-
-
-def agent_entry_count(agents_dir):
-    if agents_dir is None:
-        return 0
-    return sum(1 for entry in os.scandir(agents_dir) if fnmatchcase(entry.name, "*.md"))
+    checker = shared_script("check-agent-contract")
+    return [str(path) for path in checker.get_agent_paths(Path(agents_dir))]
 
 
 def _is_bundled(path):

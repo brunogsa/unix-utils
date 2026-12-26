@@ -20,7 +20,6 @@ from perf_check.bundled_audit import bundled_row, bundled_section, measure_bundl
 from perf_check.claude_md import claude_md_rows, claude_md_sections, measure_claude_md
 from perf_check.external_checks import agent_contract, density_section, skill_boundaries_failed
 from perf_check.file_listing import (
-    agent_entry_count,
     agent_files,
     bundled_files,
     density_skill_files,
@@ -127,8 +126,9 @@ def _status_table(targets, claude, skills, bundled, marker_findings):
     )
     rows_of_skills, is_skills_over = skill_rows(len(skills), skills)
     bundle_row, is_bundled_over = bundled_row(bundled)
+    agent_count = len(agent_files(targets.agents_dir))
     contract_row, contract_section, is_contract_over = agent_contract(
-        targets.contract_script, targets.agents_dir, agent_entry_count(targets.agents_dir)
+        targets.contract_script, targets.agents_dir, agent_count
     )
     standards = [skill for skill in skills if skill.is_standards]
     total_rows, common_findings = standards_rows(standards, targets.full_inventory)
@@ -137,7 +137,7 @@ def _status_table(targets, claude, skills, bundled, marker_findings):
     ]
     combined_rows, findings = _combined_instruction_rows(
         invocation_errors=invocation_errors,
-        claude=claude, standards=standards, skills=skills, agent_count=len(agent_files(targets.agents_dir))
+        claude=claude, standards=standards, skills=skills, agent_count=agent_count
     )
     findings.extend(common_findings)
     findings.extend(standard_violations(standards))

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from perf_check.budgets import STANDARD_CAPS
-from perf_check.file_listing import agent_files, skill_dirs
+from perf_check.file_listing import AGENTS_CLI_SCRIPTS, agent_files, skill_dirs
 
 
 class TargetError(Exception):
@@ -28,7 +28,7 @@ class Targets:
 
     @property
     def contract_script(self):
-        return f"{self.scripts_dir}/check-agent-contract.py"
+        return str(AGENTS_CLI_SCRIPTS / "check-agent-contract.py")
 
 
 def resolve_targets(path_argument, home):
