@@ -31,6 +31,11 @@ def parse_arguments():
     mode = creation.add_mutually_exclusive_group(required=True)
     mode.add_argument("--branch")
     mode.add_argument("--detach", action="store_true")
+    inspection = actions.add_parser("inspect", parents=[owner])
+    inspection.add_argument("--slot", required=True)
+    recovery = actions.add_parser("reconcile", parents=[owner])
+    recovery.add_argument("--slot", required=True)
+    recovery.add_argument("--reuse", action="store_true")
     return parser.parse_args()
 
 
@@ -170,8 +175,21 @@ def create(repo: Path, args: argparse.Namespace) -> dict:
         return {"status": "refused", "path": str(path), "branch": args.branch, "reason": reason.strip()}
 
 
+def inspect(repo: Path, args: argparse.Namespace) -> dict:
+    return {}
+
+
+def reconcile(repo: Path, args: argparse.Namespace) -> dict:
+    return {}
+
+
 def main() -> int:
     args = parse_arguments()
+    if args.action in ("inspect", "reconcile"):
+        operation = inspect if args.action == "inspect" else reconcile
+        result = operation(Path.cwd(), args)
+        print(json.dumps(result))
+        return int(result.get("status") == "refused")
     if args.action == "create":
         result = create(Path.cwd(), args)
         print(json.dumps(result))

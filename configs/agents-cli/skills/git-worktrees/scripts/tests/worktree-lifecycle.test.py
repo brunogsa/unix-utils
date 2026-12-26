@@ -449,3 +449,226 @@ def test_refuse_creation_when_exclusion_fails_or_a_conflicting_rule_exposes_the_
     assert_refused(result, path, "cart")
     assert not path.exists()
     assert git(repo, "show-ref") == before
+
+
+def lifecycle(repo, action, item, slot, *options, run="spring"):
+    result = subprocess.run(
+        [sys.executable, SCRIPT, action, "--run", run, "--item", item, "--slot", slot, *options],
+        cwd=repo, text=True, capture_output=True, timeout=30,
+    )
+    return result.returncode, json.loads(result.stdout)
+
+
+def test_inspect_a_disposable_checkout_from_another_linked_checkout(repo):
+    caller = caller_checkout(repo)
+    path, slot = checkout(repo, "orders")
+    response = lifecycle(caller, "inspect", "orders", slot)
+    ready(response, path)
+    _, reply = response
+    assert reply["disposable"] is True
+    assert reply["branch"] == "orders"
+    assert reply["base"] == git(repo, "rev-parse", "HEAD")
+
+
+def replace_checkout(path):
+    original = path.rename(path.parent / "original")
+    path.mkdir()
+    (path / ".git").write_bytes((original / ".git").read_bytes())
+    (path / "notes").write_bytes(b"valuable")
+
+
+def damage_record(record, change):
+    if change == "missing":
+        record.unlink()
+    elif change == "corrupt":
+        record.write_text("{")
+    elif change == "redirected":
+        target = record.rename(record.with_suffix(".backup"))
+        record.symlink_to(target)
+    else:
+        owners = json.loads(record.read_text())
+        owner = owners[0] if isinstance(owners, list) else owners
+        owner["run"] = "winter"
+        record.write_text(json.dumps(owners))
+
+
+@pytest.mark.parametrize("change", ["owner", "missing", "corrupt", "redirected"])
+@pytest.mark.parametrize("file", ["capacity", "checkout"])
+def test_inspect_refuses_missing_corrupt_redirected_or_reassigned_ownership_records(repo, file, change):
+    path, slot = checkout(repo, "orders")
+    name = "worktree-capacity.json" if file == "capacity" else f"worktree-{slot}.json"
+    record = repo / ".git" / name
+    damage_record(record, change)
+    refs = git(repo, "show-ref")
+    before = record.read_bytes() if record.exists() else None
+    response = lifecycle(repo, "inspect", "orders", slot)
+    assert_refused(response, path, "orders")
+    assert git(repo, "show-ref") == refs
+    assert (record.read_bytes() if record.exists() else None) == before
+
+
+@pytest.mark.parametrize("change", ["path", "registration", "missing-link", "branch", "base", "identity", "disposable"])
+def test_inspect_refuses_a_changed_checkout_or_starting_revision_and_requires_disposable_ownership(repo, change):
+    path, slot = checkout(repo, "orders")
+    state = repo / ".git" / f"worktree-{slot}.json"
+    if change == "path":
+        git(repo, "worktree", "move", path, repo.parent / "moved")
+    elif change == "missing-link":
+        (path / ".git").unlink()
+    elif change == "registration":
+        registration = Path(git(path, "rev-parse", "--absolute-git-dir"))
+        moved = registration.rename(registration.with_name("other"))
+        (path / ".git").write_text(f"gitdir: {moved}\n")
+        assert git(path, "branch", "--show-current") == "orders"
+    elif change == "branch":
+        git(path, "branch", "-m", "renamed")
+    elif change == "identity":
+        replace_checkout(path)
+    else:
+        record = json.loads(state.read_text())
+        if change == "base":
+            git(repo, "commit", "--allow-empty", "-qm", "other base")
+            record["base"] = git(repo, "rev-parse", "HEAD")
+        else:
+            record["disposable"] = False
+        state.write_text(json.dumps(record))
+    refs = git(repo, "show-ref")
+    registrations = git(repo, "worktree", "list", "--porcelain")
+    response = lifecycle(repo, "inspect", "orders", slot)
+    assert_refused(response, path, "orders")
+    assert git(repo, "show-ref") == refs
+    assert git(repo, "worktree", "list", "--porcelain") == registrations
+
+
+def test_refuse_to_reset_capacity_when_a_managed_checkout_survives_the_lost_ledger(repo):
+    path, slot = checkout(repo, "orders")
+    ledger = repo / ".git/worktree-capacity.json"
+    ledger.unlink()
+    state = repo / ".git" / f"worktree-{slot}.json"
+    before = state.read_bytes()
+    response = reserve(repo, "batch", LIMIT)
+    assert outcome(response) == (1, "refused", 0)
+    assert not ledger.exists()
+    assert state.read_bytes() == before
+    assert git(path, "branch", "--show-current") == "orders"
+
+
+@pytest.fixture
+def interrupted(repo):
+    slots(repo, "batch", LIMIT - 1)
+    slot, = slots(repo, "reports")
+    hook = repo / ".git/hooks/post-checkout"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    base = git(repo, "rev-parse", "HEAD")
+    failed = create(repo, "reports", slot)
+    hook.unlink()
+    path = repo / ".worktrees/spring-reports"
+    assert_refused(failed, path, "reports")
+    assert git(path, "rev-parse", "HEAD") == base
+    return path, slot
+
+
+def test_keep_an_interrupted_creation_reserved_until_its_owner_recovers_the_checkout(repo, interrupted):
+    path, slot = interrupted
+    foreign = lifecycle(repo, "reconcile", "reports", slot, run="summer")
+    waiting = reserve(repo, "extra")
+    recovered = lifecycle(repo, "reconcile", "reports", slot)
+    assert outcome(foreign)[:2] == (1, "refused")
+    assert outcome(waiting) == (0, "queued", 0)
+    ready(recovered, path)
+    assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
+
+
+def test_keep_a_substituted_directory_with_copied_git_metadata_reserved_after_interruption(repo, interrupted):
+    path, slot = interrupted
+    replace_checkout(path)
+    refs = git(repo, "show-ref")
+    response = lifecycle(repo, "reconcile", "reports", slot)
+    assert_refused(response, path, "reports")
+    assert (path / "notes").read_bytes() == b"valuable"
+    assert git(repo, "show-ref") == refs
+    assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
+
+
+def test_leave_caller_checkouts_and_other_runs_intact_regardless_of_age(repo):
+    caller = caller_checkout(repo)
+    path, slot = checkout(repo, "orders", run="winter")
+    for root in (caller, path):
+        (root / "notes").write_bytes(b"valuable")
+        os.utime(root, (1, 1))
+    registrations = git(repo, "worktree", "list", "--porcelain")
+    response = lifecycle(repo, "reconcile", "orders", slot)
+    assert outcome(response)[:2] == (1, "refused")
+    assert git(repo, "worktree", "list", "--porcelain") == registrations
+    for root in (caller, path):
+        assert (root / "notes").read_bytes() == b"valuable"
+
+
+@pytest.mark.parametrize("remaining", ["registration", "directory"])
+def test_require_both_the_checkout_and_git_registration_to_be_absent_before_release(repo, remaining):
+    slots(repo, "batch", LIMIT - 1)
+    path, slot = checkout(repo, "audit", "--detach")
+    if remaining == "registration":
+        path.rename(repo.parent / "moved")
+    else:
+        git(repo, "worktree", "remove", path)
+        path.mkdir()
+        (path / "notes").write_bytes(b"valuable")
+    response = lifecycle(repo, "reconcile", "audit", slot)
+    assert_refused(response, path, None)
+    assert outcome(reserve(repo, "next")) == (0, "queued", 0)
+    if remaining == "directory":
+        assert (path / "notes").read_bytes() == b"valuable"
+
+
+def test_grant_exactly_one_waiter_the_last_slot_after_verified_removal_even_on_replay(repo):
+    caller = caller_checkout(repo)
+    slots(repo, "batch", LIMIT - 1)
+    path, slot = checkout(repo, "audit", "--detach")
+    assert outcome(reserve(repo, "next")) == (0, "queued", 0)
+    git(repo, "worktree", "remove", path)
+    released = lifecycle(repo, "reconcile", "audit", slot)
+    start = Barrier(2)
+
+    def contend(root):
+        start.wait(timeout=10)
+        return reserve(root, "next", run=root.name)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(contend, [repo, caller]))
+
+    assert outcome(released)[:2] == (0, "released")
+    assert sorted(map(outcome, responses)) == [(0, "queued", 0), (0, "reserved", 1)]
+    lifecycle(caller, "reconcile", "audit", slot)
+    assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
+
+
+def test_return_an_unused_reservation_after_confirming_absence(repo):
+    slots(repo, "batch", LIMIT - 1)
+    slot, = slots(repo, "audit")
+    response = lifecycle(repo, "reconcile", "audit", slot)
+    assert outcome(response)[:2] == (0, "released")
+    assert outcome(reserve(repo, "next")) == (0, "reserved", 1)
+    assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
+
+
+def test_reuse_a_verified_vacant_helper_slot_for_sequential_checks_without_releasing_it(repo):
+    slots(repo, "batch", LIMIT - 2)
+    task, helper = slots(repo, "audit", 2)
+    primary = ready(create(repo, "audit", task), repo / ".worktrees/spring-audit")
+    first = create(repo, "audit", helper, "--detach")
+    path = Path(first[1]["path"])
+    ready(first, path)
+    git(repo, "worktree", "remove", path)
+    response = lifecycle(repo, "reconcile", "audit", helper, "--reuse")
+    assert outcome(response)[:2] == (0, "vacant")
+    assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
+    git(repo, "commit", "--allow-empty", "-qm", "second check")
+    ready(create(repo, "audit", helper, "--detach"), path)
+    assert git(path, "rev-parse", "HEAD") == git(repo, "rev-parse", "HEAD")
+    assert git(path, "branch", "--show-current") == ""
+    assert git(primary, "branch", "--show-current") == "audit"
+    assert slots(repo, "audit", 2) == [task, helper]
+    assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
