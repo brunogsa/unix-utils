@@ -106,7 +106,7 @@ def verify_stopped(request, label, record):
         raise Hold(f"{label} must account for workers {record['active']}")
     if record.get("publication"):
         raise Hold(f"{label} must reconcile publication before resuming")
-    if record.get("draft") and request["prs"][label]["status"] == "open":
+    if record.get("draft"):
         verify_open_draft(request, label, record)
     else:
         verify_record(request, label, record)
