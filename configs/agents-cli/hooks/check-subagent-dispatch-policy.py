@@ -619,6 +619,7 @@ def validate_assignments(assignments, observed):
             raise ValueError(f"Unknown assignment {assignment}")
         if state not in OBSERVED_STATES:
             raise ValueError(f"Unknown state for {assignment}. Expected one of {OBSERVED_STATES}")
+    return assignments, observed
 
 
 def dispatch_holds(scope, assignments, observed):
@@ -646,9 +647,7 @@ def scope_holds(scope):
         raise ValueError("Supply a scope object with a boolean paused field")
     if scope.keys() - SCOPE_FIELDS:
         raise ValueError(f"Unknown scope fields {scope.keys() - SCOPE_FIELDS}")
-    assignments = scope.get("assignments")
-    observed = scope.get("observed")
-    validate_assignments(assignments, observed)
+    assignments, observed = validate_assignments(scope.get("assignments"), scope.get("observed"))
     holds = dispatch_holds(scope, assignments, observed)
     if holds:
         holds.extend(f"{key}: {observed.get(key, 'missing')}" for key in assignments)
