@@ -695,12 +695,20 @@ def main():
         print(json.dumps(call.answer(adapter.DECISION_DENY, reason)))
 
 
+def print_help():
+    print("Run without arguments as a PreToolUse hook or use --check-scope with JSON on stdin. "
+          "Supply paused, assignments and observed. Add launch and permissions to check a proposed launch. "
+          "Exit 0 when ready, 1 for holds or 2 for invalid input. See stderr for details.")
+
+
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--help"]:
-        print("Run without arguments as a PreToolUse hook or use --check-scope with JSON on stdin. "
-              "Supply paused, assignments and observed. Add launch and permissions to check a proposed launch. "
-              "Exit 0 when ready, 1 for holds or 2 for invalid input. See stderr for details.")
-        sys.exit(0)
-    if sys.argv[1:] == ["--check-scope"]:
+    args = sys.argv[1:]
+    if not args:
+        main()
+    elif args == ["--help"]:
+        print_help()
+    elif args == ["--check-scope"]:
         sys.exit(check_scope())
-    main()
+    else:
+        print("Expected no arguments, --help or --check-scope.", file=sys.stderr)
+        sys.exit(2)
