@@ -85,7 +85,7 @@ def round_cap_reason(reviewer, document, rounds):
         f"{reviewer} already reviewed {document} {rounds} times since the user's last message, "
         f"which reaches the round cap of {ROUND_CAP}. Do not start another round: report the open "
         "findings to the user and let them decide whether another review round is worth it. "
-        "Rule: dispatch-and-verify-agents skill, section Review loops."
+        "Rule: dispatch-and-verify-agent skill, section Review loops."
     )
 
 
