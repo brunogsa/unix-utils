@@ -24,12 +24,12 @@ def measure(runtime, tmp_path, monkeypatch, capsys):
     baselines = tmp_path / "suite-baselines.json"
 
     def run(*, elapsed=150.0, workers=9, counts="17 passed, 0 failed, 0 skipped, 0 errors",
-            returncode=0, sample=121.2, machine=None, missing=False):
+            returncode=0, sample=121.2, machine=None, missing=False, baseline_workers=9):
         if not missing:
             baselines.write_text(json.dumps({
                 "machine": runtime.machine_identity() if machine is None else machine,
                 "samples": {
-                    "9": {"seconds": sample, "commit": "a" * 40},
+                    str(baseline_workers): {"seconds": sample, "commit": "a" * 40},
                     "8": {"seconds": 1000, "commit": "b" * 40},
                 },
             }))
@@ -66,7 +66,35 @@ def test_suite_must_finish_strictly_below_125_percent_of_its_worker_baseline(mea
     assert ("OK" if expected == 0 else "OVER") in output
 
 
-@pytest.mark.parametrize("sample", [None, -1, 0, "invalid"])
+@pytest.mark.parametrize(("elapsed", "expected"), [(124.99, 0), (124.999, 0), (125, 1), (125.01, 1)])
+def test_the_runtime_limit_uses_the_unrounded_duration(measure, elapsed, expected):
+    status, output = measure(sample=100, elapsed=elapsed)
+
+    assert status == expected
+    assert ("OK" if expected == 0 else "OVER") in output
+
+
+@pytest.mark.parametrize(("workers", "expected"), [(1, 0), (11, 0), (12, 1)])
+def test_only_one_through_eleven_workers_qualify_even_with_a_matching_sample(measure, workers, expected):
+    status, output = measure(workers=workers, baseline_workers=workers)
+
+    assert status == expected
+    assert str(workers) in output
+
+
+@pytest.mark.parametrize("field", ["os", "arch", "cpu", "logical_cores"])
+def test_an_unknown_machine_cannot_match_an_equally_incomplete_baseline(runtime, monkeypatch, measure, field):
+    identity = runtime.machine_identity()
+    identity[field] = None
+    monkeypatch.setattr(runtime, "machine_identity", lambda: identity)
+
+    status, output = measure()
+
+    assert status == 1
+    assert "machine" in output.lower()
+
+
+@pytest.mark.parametrize("sample", [None, -1, 0, "invalid", True, float("nan"), float("inf")])
 def test_invalid_baseline_cannot_pass_the_runtime_gate(measure, sample):
     status, _ = measure(sample=sample)
 
@@ -88,6 +116,8 @@ def test_runtime_gate_requires_a_baseline_for_the_current_machine_and_actual_wor
     {"returncode": 1},
     {"workers": 0},
     {"counts": ""},
+    {"counts": "17 passed"},
+    {"counts": "17 passed, 0 failed, 0 skipped, 0 errors\npytest: 17 passed, 0 failed, 0 skipped, 0 errors"},
     {"counts": "0 passed, 0 failed, 0 skipped, 0 errors"},
     {"counts": "16 passed, 0 failed, 1 skipped, 0 errors"},
     {"counts": "16 passed, 1 failed, 0 skipped, 0 errors"},

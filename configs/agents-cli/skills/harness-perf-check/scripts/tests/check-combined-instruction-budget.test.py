@@ -1,6 +1,7 @@
 import pytest
 
 from perf_check_support import (
+    AGENTS_CLI_DIR,
     new_fixture,
     row_cell,
     run_check_in_process as run_check,
@@ -29,7 +30,8 @@ def skill(fixture, name, count=1, metadata="", body=""):
 
 
 def agent(home, name):
-    path = home / ".claude" / "agents" / f"{name}.md"
+    directory = home / "agents" if (home / "agents").is_dir() else home / ".claude" / "agents"
+    path = directory / f"{name}.md"
     path.write_text(
         f'---\nname: {name}\ndescription: "Verify cases."\nmodel: sonnet\neffort: medium\n---\n\n'
         "## Objective\nVerify cases.\n\n## Inputs\nCases.\n\n"
@@ -44,49 +46,89 @@ def measured(report, label):
     return row_cell(table_row(report, label), 2)
 
 
+PRINCIPLES = "Principle count"
+AUTHORED = "Skill count"
+MANUAL = "disable-model-invocation: true\n"
+COMPONENTS = (GLOBAL, STANDARDS, AGENTS, SKILLS)
+
+
+def inventory(tmp_path, home, *, global_rules=1, common=(1,), roles=1, automatic=1, manual=0, principles=0):
+    fixture = new_fixture(tmp_path, instructions(global_rules))
+    names = ("code", "test", "debug", "task", "doc", "commit", "logging", "code-comment", "proof")
+    for name, count in zip(names, common):
+        skill(fixture, f"{name}-standards", count, f"instructions-budget: {count}\n" + MANUAL)
+    for number in range(roles):
+        agent(home, f"reviewer-{number}")
+    for number in range(automatic):
+        skill(fixture, f"review-{number}")
+    for number in range(manual):
+        skill(fixture, f"manual-{number}", metadata=MANUAL)
+    for number in range(principles):
+        skill(fixture, f"principle-{number}", count=5)
+    return fixture
+
+
 @pytest.mark.parametrize(
-    "added_component,expected_counts",
-    [
-        ("global", ("51", "145", "2", "3")),
-        ("standards", ("50", "146", "2", "3")),
-        ("agent", ("50", "145", "3", "3")),
-        ("skill", ("50", "145", "2", "4")),
-    ],
+    "counts,expected_total",
+    [((36, 196, 30, 88), 350), ((37, 196, 31, 89), 353)],
 )
-def test_combined_cap_passes_at_200_and_fails_when_any_component_adds_one(
-    tmp_path, fake_home, added_component, expected_counts,
+def test_historical_inventories_show_all_four_counts_and_fail_the_combined_limit(
+    tmp_path, fake_home, counts, expected_total,
 ):
-    fixture = new_fixture(tmp_path, instructions(50))
-    first = skill(fixture, "code-standards", 70, "instructions-budget: 71\n")
-    skill(fixture, "test-standards", 75, "instructions-budget: 75\ndisable-model-invocation: true\n")
-    agent(fake_home, "reviewer")
-    agent(fake_home, "writer")
-    skill(fixture, "review")
-    skill(fixture, "plan")
+    global_rules, _, roles, automatic = counts
+    fixture = inventory(
+        tmp_path, fake_home, global_rules=global_rules, common=(54, 55, 14, 14, 14, 13, 13, 10, 9),
+        roles=roles, automatic=automatic,
+    )
 
-    at_cap = run_check(fixture, fake_home)
+    result = run_check(fixture, fake_home)
 
-    if added_component == "global":
-        path = fixture / "CLAUDE.md"
-        path.write_text(path.read_text() + instructions(1), encoding="utf-8")
-    elif added_component == "standards":
-        first.write_text(first.read_text() + instructions(1), encoding="utf-8")
-    elif added_component == "agent":
-        agent(fake_home, "editor")
-    else:
-        skill(fixture, "summarize")
+    assert tuple(measured(result.stdout, label) for label in COMPONENTS) == tuple(map(str, counts))
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | {expected_total} | 256 | OVER |"
+    assert result.returncode == 1
 
-    over_cap = run_check(fixture, fake_home)
 
-    assert measured(at_cap.stdout, GLOBAL) == "50"
-    assert measured(at_cap.stdout, STANDARDS) == "145"
-    assert measured(at_cap.stdout, AGENTS) == "2"
-    assert measured(at_cap.stdout, SKILLS) == "3"
-    assert table_row(at_cap.stdout, TOTAL) == f"| {TOTAL} | 200 | 200 | OK |"
-    assert at_cap.returncode == 0
-    assert tuple(measured(over_cap.stdout, label) for label in (GLOBAL, STANDARDS, AGENTS, SKILLS)) == expected_counts
-    assert table_row(over_cap.stdout, TOTAL) == f"| {TOTAL} | 201 | 200 | OVER |"
-    assert over_cap.returncode == 1
+@pytest.mark.parametrize(
+    "automatic,expected_total,status",
+    [(79, 255, "OK"), (80, 256, "OK"), (81, 257, "OVER")],
+)
+def test_combined_load_allows_up_to_256_even_when_a_component_fails(
+    tmp_path, fake_home, automatic, expected_total, status,
+):
+    fixture = inventory(
+        tmp_path, fake_home, global_rules=32, common=(32, 32, 16, 8, 8, 8, 8, 8, 8),
+        roles=16, automatic=automatic,
+    )
+
+    result = run_check(fixture, fake_home)
+
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | {expected_total} | 256 | {status} |"
+    assert result.returncode == 1
+
+
+@pytest.mark.parametrize("offset", [-1, 0, 1])
+@pytest.mark.parametrize(
+    "label,limit,field",
+    [(GLOBAL, 32, "global_rules"), (AGENTS, 16, "roles"), (SKILLS, 64, "automatic"),
+     (AUTHORED, 128, "manual"), (PRINCIPLES, 16, "principles")],
+)
+def test_each_inventory_cap_applies_even_when_combined_load_is_low(
+    tmp_path, fake_home, label, limit, field, offset,
+):
+    count = limit + offset
+    other_authored = 2 if label == AUTHORED else 0
+    fixture = inventory(tmp_path, fake_home, **{field: count - other_authored})
+
+    result = run_check(fixture, fake_home)
+
+    row = table_row(result.stdout, label)
+    assert row_cell(row, 2) == str(count)
+    assert row_cell(row, 3) == str(limit)
+    assert row_cell(row, 4) == ("OVER" if offset > 0 else "OK")
+    assert row_cell(table_row(result.stdout, TOTAL), 4) == "OK"
+    assert result.returncode == int(offset > 0)
+    if offset > 0:
+        assert any(label in line and "+1" in line for line in result.stdout.splitlines())
 
 
 def test_shared_standards_count_instructions_with_existing_specialized_exclusions(tmp_path, fake_home):
@@ -98,9 +140,9 @@ def test_shared_standards_count_instructions_with_existing_specialized_exclusion
         "hook-standards": 6,
         "skill-standards": 11,
         "agent-standards": 13,
-        "agents-md-standards": 17,
+        "agents-md-standards": 16,
         "doc-sections-standards": 19,
-        "slack-standards": 23,
+        "slack-standards": 5,
     }
     for name, count in counts.items():
         skill(fixture, name, count, f"instructions-budget: {count}\ndisable-model-invocation: true\n")
@@ -108,7 +150,7 @@ def test_shared_standards_count_instructions_with_existing_specialized_exclusion
     result = run_check(fixture, fake_home)
 
     assert measured(result.stdout, STANDARDS) == "5"
-    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 6 | 200 | OK |"
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 6 | 256 | OK |"
     assert result.returncode == 0
 
 
@@ -127,7 +169,7 @@ def test_only_explicit_model_invocation_disable_in_frontmatter_excludes_authored
     result = run_check(fixture, fake_home)
 
     assert measured(result.stdout, SKILLS) == "7"
-    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 9 | 200 | OK |"
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 9 | 256 | OK |"
     assert result.returncode == 0
 
 
@@ -140,4 +182,113 @@ def test_agent_aliases_and_other_files_leave_the_canonical_agent_count_unchanged
     result = run_check(fixture, fake_home)
 
     assert measured(result.stdout, AGENTS) == "1"
-    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 2 | 200 | OK |"
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 2 | 256 | OK |"
+
+def test_manual_and_automatic_common_rules_count_once_alongside_one_shared_role(tmp_path, fake_home):
+    fixture = new_fixture(tmp_path, instructions(1))
+    skill(fixture, "code-standards", 2, "instructions-budget: 2\n")
+    skill(fixture, "test-standards", 3, "instructions-budget: 3\n" + MANUAL)
+    skill(fixture, "principle-review", count=15)
+    skill(fixture, "synced/bucket/upstream")
+    skill(fixture, "manual", metadata=MANUAL)
+    skill(fixture, "principle-manual", metadata=MANUAL)
+    canonical = agent(fake_home, "reviewer")
+    generated = fake_home / ".codex" / "agents"
+    generated.mkdir(parents=True)
+    (generated / "reviewer.toml").write_text('name = "reviewer"\n')
+    canonical.with_name("alias.md").symlink_to(canonical)
+
+    result = run_check(fixture, fake_home)
+
+    assert [measured(result.stdout, label) for label in COMPONENTS] == ["1", "5", "1", "2"]
+    assert measured(result.stdout, PRINCIPLES) == "2"
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 9 | 256 | OK |"
+    assert result.returncode == 0
+
+
+@pytest.fixture
+def checkout(tmp_path):
+    root = tmp_path / "checkout" / "configs" / "agents-cli"
+    (root / "agents").mkdir(parents=True)
+    (root / "skills").mkdir()
+    (root / "AGENTS.md").write_text(instructions(2))
+    (root / "CLAUDE.md").symlink_to("AGENTS.md")
+    for name in ("code", "test", "debug", "task", "doc", "commit", "logging", "code-comment", "proof",
+                 "skill", "agent", "agents-md", "doc-sections", "slack", "script", "hook"):
+        skill(root, f"{name}-standards", 1, "instructions-budget: 1\n" + MANUAL)
+    for name in ("Explore", "general-purpose"):
+        source = AGENTS_CLI_DIR / "agents" / f"{name}.md"
+        (root / "agents" / source.name).write_bytes(source.read_bytes())
+    agent(root, "reviewer")
+    return root
+
+
+def test_checkout_counts_its_own_roles_and_global_symlink_once(checkout, fake_home):
+    agent(fake_home, "installed")
+    (checkout / "agents" / "alias.md").symlink_to("reviewer.md")
+    generated = checkout / ".generated" / "codex" / "agents"
+    generated.mkdir(parents=True)
+    (generated / "reviewer.toml").write_text('name = "reviewer"\n')
+    skill(checkout, "synced/bucket/upstream")
+
+    result = run_check(checkout, fake_home)
+
+    assert [measured(result.stdout, label) for label in COMPONENTS] == ["2", "9", "3", "0"]
+    assert measured(result.stdout, TOTAL) == "14"
+    assert result.returncode == 0
+
+
+def test_unrelated_projects_can_lack_personal_guidance_and_roles(tmp_path, fake_home):
+    fixture = new_fixture(tmp_path, "")
+    (fixture / "CLAUDE.md").unlink()
+    skill(fixture, "review")
+    (fake_home / ".claude" / "agents").rmdir()
+
+    result = run_check(fixture, fake_home)
+
+    assert result.returncode == 0
+
+
+@pytest.mark.parametrize("fault,source", [
+    ("missing", "CLAUDE.md"),
+    ("omitted", "proof-standards"),
+    ("empty", "agents"),
+    ("partial", "SKILL.md"),
+    ("malformed", "code-standards"),
+    ("skipped", "agent"),
+    ("weakened", "code-standards"),
+    ("redefined", "unknown-standards"),
+])
+def test_full_audits_identify_each_unverifiable_input_and_fail(checkout, fake_home, fault, source):
+    standard = checkout / "skills" / "code-standards" / "SKILL.md"
+    if fault == "missing":
+        (checkout / "CLAUDE.md").unlink()
+        (checkout / "AGENTS.md").unlink()
+    elif fault == "omitted":
+        proof = checkout / "skills" / "proof-standards"
+        (proof / "SKILL.md").unlink()
+        proof.rmdir()
+    elif fault == "empty":
+        for role in (checkout / "agents").iterdir():
+            role.unlink()
+    elif fault == "partial":
+        (checkout / "skills" / "unfinished").mkdir()
+    elif fault == "malformed":
+        standard.write_text(standard.read_text().replace("instructions-budget: 1", "instructions-budget: no"))
+    elif fault == "skipped":
+        checker = fake_home / ".claude" / "scripts" / "check-agent-contract.py"
+        checker.unlink()
+        checker.symlink_to("/usr/bin/false")
+    elif fault == "weakened":
+        skill(checkout, "code-standards", 2, "instructions-budget: 33\n")
+    else:
+        skill(checkout, "unknown-standards", 2, "instructions-budget: 2\n")
+
+    result = run_check(checkout, fake_home)
+
+    assert result.returncode == 1
+    output = result.stdout + result.stderr
+    assert any(source in line and any(reason in line.lower() for reason in (
+        "missing", "empty", "failed", "invalid", "unclassified", "over", "not found", "required",
+    )) for line in output.splitlines())
+    assert "All budgets met" not in result.stdout
