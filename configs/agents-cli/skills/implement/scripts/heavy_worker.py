@@ -7,8 +7,10 @@ from contextlib import nullcontext
 from pathlib import Path
 
 from assignment_checkout import verified_directory
-from delivery_plan import Hold, read_plan, ready_base
+from delivery_checkpoint import locked_run, pause_checkpoint, read_records
+from delivery_plan import Hold, git, read_plan, ready_base
 from machine_headroom import headroom_hold
+from worker_recovery import held_changes, worker_attempt
 
 
 def worker_budget():
@@ -62,14 +64,17 @@ def worker_lease(kind, command):
     raise Hold("Worker kind must match the CPU or parallel pytest invocation")
 
 
-def active_assignment(request, task):
+def requested_assignment(request, task):
     matches = [worker for worker in request["active"] if worker["task"] == task]
     if len(matches) != 1:
         raise Hold(f"Task {task} requires exactly one active assignment")
-    worker = matches[0]
+    return matches[0]
+
+
+def verify_assignment(request, worker, plan):
+    task = worker["task"]
     number = str(task)
     label = worker["pr"]
-    plan = read_plan(request)
     record = request["prs"][label]
     if number in plan.done or number not in plan.changes[label].tasks:
         raise Hold(f"Task {task} requires an unfinished assignment")
@@ -83,24 +88,54 @@ def active_assignment(request, task):
     tips = ready_base(request, plan, label, number, others)
     if tips != worker["parent_tips"]:
         raise Hold(f"Task {task} parent tips changed")
-    return worker
+
+
+def verify_launch(worker, plan, directory):
+    checkpoint = pause_checkpoint(directory)
+    if checkpoint.exists():
+        raise Hold(checkpoint.read_text())
+    records = read_records(directory)
+    if not records and "attempt" not in worker:
+        return
+    label = worker["pr"]
+    task = worker["task"]
+    record = records[label]
+    if label in held_changes(plan, records) or task not in record["active"]:
+        raise Hold(f"{label} task {task} requires an active worker on a ready PR")
+    saved = record["workers"][str(task)]
+    if worker_attempt(worker) != worker_attempt(saved) or worker != {**saved, "tip": worker["tip"]}:
+        raise Hold(f"{label} task {task} must match its recorded assignment and attempt")
+    if saved["tip"] != worker["tip"]:
+        git("merge-base", "--is-ancestor", saved["tip"], worker["tip"])
 
 
 def run_worker(request, task, kind, command):
-    worker = active_assignment(request, task)
+    worker = requested_assignment(request, task)
     with worker_lease(kind, command):
-        path = verified_directory(worker)
+        verified_directory(worker)
         reason = headroom_hold(request.get("timeout_seconds", 30))
         if reason:
             raise Hold(reason)
-        environment = os.environ.copy()
-        if worker["helpers"]:
-            environment.update(
-                HARNESS_WORKTREE_RUN=worker["run"], HARNESS_WORKTREE_ITEM=worker["item"],
-                HARNESS_WORKTREE_SLOT=worker["helpers"][0],
+        with locked_run(request["run"]) as directory:
+            plan = read_plan(request)
+            verify_assignment(request, worker, plan)
+            verify_launch(worker, plan, directory)
+            path = verified_directory(worker)
+            child = subprocess.Popen(
+                command, cwd=path, env=worker_environment(worker), stdout=sys.stderr, stdin=subprocess.DEVNULL,
             )
-        result = subprocess.run(command, cwd=path, env=environment, stdout=sys.stderr, stdin=subprocess.DEVNULL)
-        return {"status": "finished", "exit": result.returncode}
+        with child:
+            return {"status": "finished", "exit": child.wait()}
+
+
+def worker_environment(worker):
+    environment = os.environ.copy()
+    if worker["helpers"]:
+        environment.update(
+            HARNESS_WORKTREE_RUN=worker["run"], HARNESS_WORKTREE_ITEM=worker["item"],
+            HARNESS_WORKTREE_SLOT=worker["helpers"][0],
+        )
+    return environment
 
 
 def launch(request, task, kind, command, retry_policy):

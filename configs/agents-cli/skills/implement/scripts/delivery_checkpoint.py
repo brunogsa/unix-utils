@@ -1,6 +1,7 @@
 import json
 import re
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 from delivery_plan import Hold
@@ -24,6 +25,13 @@ def run_directory(run):
     return directory
 
 
+@contextmanager
+def locked_run(run):
+    directory = run_directory(run)
+    with locked_capacity(directory / "coordinator.lock"):
+        yield directory
+
+
 def read_records(directory):
     records = {}
     for path in sorted(directory.glob("*.json")):
@@ -37,12 +45,17 @@ def save_record(directory, label, record):
     write_text_atomically(directory / f"{label}.json", json.dumps(record), temp_prefix=label)
 
 
-def check_pause(request, directory, records):
-    event = request["event"]
-    action = event["action"]
+def pause_checkpoint(directory):
     checkpoint = directory / "run.hold"
     if checkpoint.is_symlink():
         raise Hold("Expected a regular pause checkpoint")
+    return checkpoint
+
+
+def check_pause(request, directory, records):
+    event = request["event"]
+    action = event["action"]
+    checkpoint = pause_checkpoint(directory)
     if action == "pause" or (action == "fail" and event.get("scope") != "local"):
         reason = "Run paused" if action == "pause" else f"Failure with {event.get('scope', 'unknown')} scope"
         write_text_atomically(checkpoint, reason, temp_prefix="pause")
@@ -93,8 +106,7 @@ def update_pr(request, directory, result):
 def coordinate(request, dispatch):
     result = {"status": "ok", "started": [], "held": [], "prs": {}}
     try:
-        directory = run_directory(request["run"])
-        with locked_capacity(directory / "coordinator.lock"):
+        with locked_run(request["run"]) as directory:
             result["prs"] = read_records(directory)
             action = request["event"]["action"]
             verify_notice(request["event"], result["prs"])
