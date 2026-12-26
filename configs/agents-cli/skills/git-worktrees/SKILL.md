@@ -1,5 +1,5 @@
 ---
-name: run-tasks-in-worktrees
+name: git-worktrees
 description: "Run independent items concurrently, one git worktree each, then merge back so history reads sequential. Trigger: an orchestrator has 2+ dispatchable items to fan out - implement's parallel wave, or any fan-out that would share one index."
 ---
 
