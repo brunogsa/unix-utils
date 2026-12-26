@@ -5,7 +5,17 @@ import os
 import sys
 from pathlib import Path
 
-from perf_check.budgets import COMBINED_INSTRUCTIONS_BUDGET, WHY_BYTES_BUDGET, status_of
+from perf_check.budgets import (
+    AGENTS_BUDGET,
+    CLAUDE_INSTRUCTIONS_BUDGET,
+    COMBINED_INSTRUCTIONS_BUDGET,
+    MODEL_INVOCABLE_SKILLS_BUDGET,
+    PRINCIPLES_BUDGET,
+    SKILLS_COUNT_BUDGET,
+    WHY_BYTES_BUDGET,
+    count_overages,
+    status_of,
+)
 from perf_check.bundled_audit import bundled_row, bundled_section, measure_bundled
 from perf_check.claude_md import claude_md_rows, claude_md_sections, measure_claude_md
 from perf_check.external_checks import agent_contract, density_section, skill_boundaries_failed
@@ -16,7 +26,6 @@ from perf_check.file_listing import (
     density_skill_files,
     format_files,
     has_top_level_skill,
-    skill_dirs,
     top_level_skill_files,
 )
 from perf_check.skill_audit import (
@@ -28,10 +37,11 @@ from perf_check.skill_audit import (
     tool_scoped_bullet_section,
 )
 from perf_check.standards_audit import (
-    excluded_rows,
+    individual_rows,
     missing_budget_section,
     ratio_section,
     shared_instruction_count,
+    standard_violations,
     standards_failed,
     standards_rows,
     unmigrated_section,
@@ -106,16 +116,20 @@ def _status_table(targets, claude, skills, bundled, marker_findings):
         if claude
         else ([f"| CLAUDE.md | - | - | NOT FOUND at {targets.claude_md} |"], False)
     )
-    rows_of_skills, is_skills_over = skill_rows(len(skill_dirs(targets.skills_dir)), skills)
+    rows_of_skills, is_skills_over = skill_rows(len(skills), skills)
     bundle_row, is_bundled_over = bundled_row(bundled)
     contract_row, contract_section, is_contract_over = agent_contract(
         targets.contract_script, targets.agents_dir, agent_entry_count(targets.agents_dir)
     )
     standards = [skill for skill in skills if skill.is_standards]
-    total_rows, is_standards_over = standards_rows(standards)
-    combined_rows, is_combined_over = _combined_instruction_rows(
+    total_rows, common_findings = standards_rows(standards)
+    combined_rows, findings = _combined_instruction_rows(
         claude=claude, standards=standards, skills=skills, agent_count=len(agent_files(targets.agents_dir))
     )
+    findings.extend(common_findings)
+    findings.extend(standard_violations(standards))
+    if findings:
+        contract_section += ["## Instruction budget failures", "", *findings, ""]
     marker_rows = [
         f"| CRITICAL [Instruction] missing [Why] | {len(missing_why)} | 0"
         f" | {status_of(len(missing_why), 0)} |",
@@ -130,26 +144,35 @@ def _status_table(targets, claude, skills, bundled, marker_findings):
         *total_rows,
         *combined_rows,
         *marker_rows,
-        *excluded_rows(standards),
+        *individual_rows(standards),
     ]
     is_over = any(
         (is_claude_over, is_skills_over, is_bundled_over, is_contract_over,
-         is_standards_over, is_combined_over)
+         bool(findings))
     ) or bool(missing_why or why_over)
     return rows, is_over, contract_section
 
 
 def _combined_instruction_rows(*, claude, standards, skills, agent_count):
-    skill_count = sum(1 for skill in skills if skill.is_model_invocable and skill.name != "synced")
+    skill_count = sum(skill.is_model_invocable for skill in skills)
+    principles = sum(skill.name.startswith("principle-") for skill in skills)
     global_count = claude.instructions if claude else 0
     total = global_count + shared_instruction_count(standards) + agent_count + skill_count
-    budget = COMBINED_INSTRUCTIONS_BUDGET
-    rows = [
-        f"| Canonical agent count | {agent_count} | - | - |",
-        f"| Model-invocable skill count | {skill_count} | - | - |",
-        f"| Combined instruction load | {total} | {budget} | {status_of(total, budget)} |",
+    limits = [
+        ("Canonical agent count", agent_count, AGENTS_BUDGET),
+        ("Model-invocable skill count", skill_count, MODEL_INVOCABLE_SKILLS_BUDGET),
+        ("Principle count", principles, PRINCIPLES_BUDGET),
+        ("Combined instruction load", total, COMBINED_INSTRUCTIONS_BUDGET),
     ]
-    return rows, total > budget
+    rows = [
+        f"| {label} | {count} | {limit} | {status_of(count, limit)} |"
+        for label, count, limit in limits
+    ]
+    limits.extend([
+        ("CLAUDE.md [Instruction] count", global_count, CLAUDE_INSTRUCTIONS_BUDGET),
+        ("Skill count", len(skills), SKILLS_COUNT_BUDGET),
+    ])
+    return rows, count_overages(limits)
 
 
 def _missing_why_section(missing_why):

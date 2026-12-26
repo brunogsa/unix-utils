@@ -16,27 +16,15 @@ The original 200-line limit assumed that "a line roughly equals an instruction".
 
 Each `[Instruction]` now has a `[Why]` line and may have `[Example]` lines.
 
-At 100 instructions, the pairs alone use 200 non-blank lines, before headings or the Counting-conventions section.
+Under the former 100-instruction limit, pairs alone could take 200 non-blank lines. The project allowed 60 more for headings, counting conventions and examples.
 
-A 200-line limit would prevent the file from using all 100 instructions.
+The 260-line limit still applies. The [audit](../SKILL.md#budgets) sets the current instruction limit separately.
 
-The 100-instruction limit controls how many rules load. The **260** lines allow 200 for the pairs and about 60 for headings, counting conventions and examples.
+### What IFScale measured
 
-The line limit bounds the extra text these markers require.
+Jaroslawicz et al., *How Many Instructions Can LLMs Follow at Once?* https://arxiv.org/abs/2507.11538
 
-### Jaroslawicz et al. 2025 - instruction adherence peaks at 150-200
-
-*How Many Instructions Can LLMs Follow at Once?* arXiv:2507.11538
-
-https://arxiv.org/abs/2507.11538
-
-IFScale tested 20 frontier models.
-
-- "Mid-range peaks around 150-200 instructions" before selective attention degrades.
-- Best models drop to 68% accuracy at 500 instructions.
-- Reasoning models hold up better through 100-250.
-
-The 150-200 peak applies to *instruction count*. The markers measure that directly against the 100-instruction limit. The separate 260-line limit allows room for the markers as explained above.
+The [instruction-count research](research-instruction-load-budgets.md#what-ifscale-measured) explains why the keyword benchmark cannot establish a safe coding threshold.
 
 ### Community consensus - 200 ideal, 300 ceiling
 

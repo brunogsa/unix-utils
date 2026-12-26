@@ -1,12 +1,10 @@
-"""The *-standards gates: the shared [Instruction] and declared
-`instructions-budget` totals, the CRITICAL ratio per skill, and
-the rows for the skills the totals exclude."""
-
 from perf_check.budgets import (
     CRITICAL_RATIO_BUDGET,
     EXCLUDED_LABEL,
+    SHARED_CAPS,
+    STANDARD_CAPS,
     STANDARDS_INSTRUCTIONS_BUDGET,
-    STANDARDS_SUBTOTAL_EXCLUDED,
+    count_overages,
     status_of,
 )
 from perf_check.text_measures import ratio_percent
@@ -24,7 +22,7 @@ MISSING_BUDGET_TEXT = (
 
 
 def _is_shared(skill):
-    return skill.name not in STANDARDS_SUBTOTAL_EXCLUDED
+    return skill.name in SHARED_CAPS
 
 
 def _ratio(skill):
@@ -36,7 +34,6 @@ def shared_instruction_count(standards):
 
 
 def standards_rows(standards):
-    """The two shared-total rows and whether either is over."""
     shared = [skill for skill in standards if _is_shared(skill)]
     measured = shared_instruction_count(standards)
     declared = sum(int(skill.instructions_budget or 0) for skill in shared)
@@ -49,36 +46,56 @@ def standards_rows(standards):
         f"| *-standards declared instructions-budget total (excl. {EXCLUDED_LABEL})"
         f" | {declared} | {STANDARDS_INSTRUCTIONS_BUDGET} | {declared_status} |",
     ]
-    is_over = measured > STANDARDS_INSTRUCTIONS_BUDGET or declared_status == "OVER"
-    return rows, is_over
+    findings = count_overages([
+        ("Common instruction total", measured, STANDARDS_INSTRUCTIONS_BUDGET),
+        ("Common declared instructions-budget sum", declared, STANDARDS_INSTRUCTIONS_BUDGET),
+    ])
+    return rows, findings
 
 
-def excluded_rows(standards):
-    """Each excluded skill's [Instruction] count against its own
-    budget, then its CRITICAL ratio."""
+def individual_rows(standards):
     rows = []
     for skill in standards:
-        if not _is_shared(skill):
-            rows += _excluded_skill_rows(skill)
+        if skill.name in STANDARD_CAPS:
+            rows += _standard_rows(skill)
     return rows
 
 
-def _excluded_skill_rows(skill):
-    budget = skill.instructions_budget
-    shown_budget = budget if budget is not None else "none declared"
+def _standard_rows(skill):
+    cap = STANDARD_CAPS[skill.name]
+    budget = min(cap, int(skill.instructions_budget)) if skill.instructions_budget else cap
     if skill.instructions == 0:
         return [
-            f"| {skill.name} [Instruction] count | 0 | {shown_budget} | UNMIGRATED |",
+            f"| {skill.name} [Instruction] count | 0 | {budget} | UNMIGRATED |",
             f"| {skill.name} CRITICAL ratio | N/A | {CRITICAL_RATIO_BUDGET}% | UNMIGRATED |",
         ]
-    count_status = status_of(skill.instructions, int(budget)) if budget is not None else "-"
+    count_status = status_of(skill.instructions, budget) if skill.instructions_budget else "INVALID"
     ratio = _ratio(skill)
     return [
-        f"| {skill.name} [Instruction] count | {skill.instructions} | {shown_budget}"
+        f"| {skill.name} [Instruction] count | {skill.instructions} | {budget}"
         f" | {count_status} |",
         f"| {skill.name} CRITICAL ratio | {ratio}% ({skill.criticals}/{skill.instructions})"
         f" | {CRITICAL_RATIO_BUDGET}% | {status_of(ratio, CRITICAL_RATIO_BUDGET)} |",
     ]
+
+
+def standard_violations(standards):
+    findings = []
+    for skill in standards:
+        cap = STANDARD_CAPS.get(skill.name)
+        if cap is None:
+            findings.append(f"- {skill.name} is unclassified")
+            continue
+        if skill.instructions > cap:
+            excess = skill.instructions - cap
+            findings.append(f"- {skill.name} measured {skill.instructions} over cap {cap} (+{excess})")
+        if skill.instructions_budget is None:
+            findings.append(f"- {skill.name} has a missing or invalid instructions-budget")
+            continue
+        declared = int(skill.instructions_budget)
+        if declared > cap:
+            findings.append(f"- {skill.name} declared {declared} over cap {cap} (+{declared - cap})")
+    return findings
 
 
 def standards_failed(standards):

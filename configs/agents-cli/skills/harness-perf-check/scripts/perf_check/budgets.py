@@ -21,23 +21,45 @@ BUNDLED_LINES_BUDGET = 256
 BUNDLED_HEADINGS_THRESHOLD = 512
 
 # See references/research-instruction-load-budgets.md
-CLAUDE_INSTRUCTIONS_BUDGET = 100
-STANDARDS_INSTRUCTIONS_BUDGET = 200
-COMBINED_INSTRUCTIONS_BUDGET = 200
+CLAUDE_INSTRUCTIONS_BUDGET = 32
+STANDARDS_INSTRUCTIONS_BUDGET = 128
+COMBINED_INSTRUCTIONS_BUDGET = 256
+AGENTS_BUDGET = 16
+MODEL_INVOCABLE_SKILLS_BUDGET = 64
+PRINCIPLES_BUDGET = 16
 CRITICAL_RATIO_BUDGET = 16
 WHY_BYTES_BUDGET = 128
 
-STANDARDS_SUBTOTAL_EXCLUDED = (
-    "skill-standards",
-    "agent-standards",
-    "agents-md-standards",
-    "doc-sections-standards",
-    "slack-standards",
-    "script-standards",
-    "hook-standards",
-)
-EXCLUDED_LABEL = " ".join(STANDARDS_SUBTOTAL_EXCLUDED)
+SHARED_CAPS = {
+    "code-standards": 32,
+    "test-standards": 32,
+    "debug-standards": 16,
+    "task-standards": 8,
+    "doc-standards": 8,
+    "commit-standards": 8,
+    "logging-standards": 8,
+    "code-comment-standards": 8,
+    "proof-standards": 8,
+}
+SPECIALIZED_CAPS = {
+    "skill-standards": 64,
+    "agent-standards": 32,
+    "agents-md-standards": 16,
+    "doc-sections-standards": 20,
+    "slack-standards": 5,
+    "script-standards": 12,
+    "hook-standards": 6,
+}
+STANDARD_CAPS = SHARED_CAPS | SPECIALIZED_CAPS
+EXCLUDED_LABEL = " ".join(SPECIALIZED_CAPS)
 
 
 def status_of(measured, budget):
     return "OK" if measured <= budget else "OVER"
+
+
+def count_overages(limits):
+    return [
+        f"- {label} measured {count} over limit {limit} (+{count - limit})"
+        for label, count, limit in limits if count > limit
+    ]
