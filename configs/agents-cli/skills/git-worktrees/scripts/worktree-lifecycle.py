@@ -520,7 +520,10 @@ def reconcile(path, *, state, saved, registrations, args):
     if f"worktree {path}" in registrations:
         raise ValueError(f"{path} must be absent from Git before returning its slot")
     if saved:
-        verify_removal(path, saved)
+        if saved.get("status") == "creating":
+            verify_creation_abandoned(path, saved, registrations)
+        else:
+            verify_removal(path, saved)
     if args.reuse:
         state.unlink(missing_ok=True)
         return {"status": "vacant", "path": str(path)}
@@ -529,9 +532,17 @@ def reconcile(path, *, state, saved, registrations, args):
     return {"status": "released", "path": str(path)}
 
 
-def verify_removal(path, saved):
-    if saved.get("status") == "creating":
+def verify_creation_abandoned(path, saved, registrations):
+    if "directory" not in saved:
         return
+    for field in registrations:
+        if field.startswith("worktree "):
+            checkout = Path(field.removeprefix("worktree "))
+            if directory_identity(checkout) == saved["directory"]:
+                raise ValueError(f"{path} still occupies its slot at {checkout}")
+
+
+def verify_removal(path, saved):
     identity = saved.get("identity")
     if saved.get("status") != "ready" or not isinstance(identity, dict):
         raise ValueError(f"{path} requires a known checkout state")
