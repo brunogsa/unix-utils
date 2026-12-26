@@ -73,14 +73,16 @@ def verify_output(file, digest):
         raise ValueError(f"{file} must match its recorded output")
 
 
-def verify_contents(path, outputs):
+def verify_contents(path, outputs, dependencies):
     tracked = tracked_files(path)
+    if tracked.keys() & set(dependencies):
+        raise ValueError(f"{path} must leave dependency links untracked")
     changes = git(path, "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=no")
     if changes:
         raise ValueError(f"{path} contains staged or unstaged changes")
     for file in checkout_files(path):
         name = str(file.relative_to(path))
-        if name == ".git":
+        if name == ".git" or (name in dependencies and file.is_symlink()):
             continue
         if file.is_symlink() and tracked.get(name) != "120000":
             raise ValueError(f"{file} must be a regular file")

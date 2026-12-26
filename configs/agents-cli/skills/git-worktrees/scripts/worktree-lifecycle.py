@@ -96,9 +96,9 @@ def save_checkout(state, record):
 
 def required_directory(root, name):
     source = root / name
-    if source.parent != root or name.startswith("."):
+    if source.parent != root or source.name != name or name.startswith("."):
         raise ValueError(f"{name} must be a dependency directory at the primary root")
-    if not source.is_dir() or source.resolve() != source:
+    if source.is_symlink() or not source.is_dir() or source.resolve() != source:
         raise ValueError(f"{source} must be a local directory")
     git(root, "check-ignore", "--quiet", "--", name)
     return source
@@ -123,9 +123,37 @@ def check_new_checkout(path, record):
         raise ValueError(f"Branch {branch} already exists")
 
 
+def dependency_identity(link, source):
+    info = link.lstat()
+    if os.readlink(link) != str(source):
+        raise ValueError(f"{link} must link directly to {source}")
+    return {"source": directory_identity(source), "device": info.st_dev, "inode": info.st_ino,
+            "changed": info.st_ctime_ns}
+
+
+def verify_dependencies(path, record):
+    sources = [required_directory(path.parent.parent, name) for name in record["dependencies"]]
+    if path.is_symlink() or path.parent.is_symlink():
+        raise ValueError(f"{path} must use real directories")
+    for key, value in directory_identity(path).items():
+        if value != record["identity"][key]:
+            raise ValueError(f"{path} must retain the original checkout directory")
+    for source in sources:
+        link = path / source.name
+        expected = record["links"][source.name]
+        if directory_identity(source) != expected["source"]:
+            raise ValueError(f"{source} must retain its original directory")
+        if source.name in record.get("retired", []):
+            if os.path.lexists(link):
+                raise ValueError(f"{link} must stay vacant after retirement")
+        elif dependency_identity(link, source) != expected:
+            raise ValueError(f"{link} must retain its original identity")
+
+
 def provision(path, record, state):
     root = path.parent.parent
     sources = [required_directory(root, name) for name in record["dependencies"]]
+    originals = {source: directory_identity(source) for source in sources}
     check_new_checkout(path, record)
     exclude_checkouts(root, state.parent)
     save_checkout(state, {**record, "status": "creating"})
@@ -136,7 +164,13 @@ def provision(path, record, state):
     git(root, "worktree", "add", *mode, str(path), record["base"])
     complete = completed_checkout(path, creating)
     for source in sources:
-        (path / source.name).symlink_to(source, target_is_directory=True)
+        link = path / source.name
+        link.symlink_to(source, target_is_directory=True)
+        identity = dependency_identity(link, source)
+        if identity["source"] != originals[source]:
+            raise ValueError(f"{source} changed during provisioning")
+        complete["links"][source.name] = identity
+        save_checkout(state, {**creating, "links": complete["links"]})
     verify_ready(path, complete)
     save_checkout(state, complete)
 
@@ -150,10 +184,7 @@ def completed_checkout(path, creating):
 
 def verify_ready(path, record):
     verify_checkout(path, record, record["base"])
-    for name in record["dependencies"]:
-        source = required_directory(path.parent.parent, name)
-        if (path / name).readlink() != source:
-            raise ValueError(f"{path / name} must link to {source}")
+    verify_dependencies(path, record)
 
 
 def checkout_state(path, capacity, slot):
@@ -170,6 +201,7 @@ def create_reserved(path, *, args, state, owner, saved):
         **owner, "disposable": True,
         "branch": args.branch, "base": args.base, "kind": args.kind,
         "dependencies": sorted(set(args.require)),
+        "links": saved.get("links", {}) if saved else {},
         "destination": args.destination,
         "outputs": output_receipts(args.expected_output, args.run),
     }
@@ -312,16 +344,50 @@ def verify_idle_checkout(path, saved, tip):
     if (registration / "index").is_symlink():
         raise ValueError(f"{path} requires its own index")
     verify_destination(path.parent.parent, saved, tip)
-    verify_contents(path, saved["outputs"])
+    verify_dependencies(path, saved)
+    verify_contents(path, saved["outputs"], saved["dependencies"])
     verify_checkout(path, saved, tip)
+    verify_dependencies(path, saved)
+
+
+def resume_retirement(path, pending):
+    name = pending.get("retiring")
+    if name is None:
+        return
+    retired = pending.get("retired", [])
+    if pending["dependencies"][len(retired):len(retired) + 1] != [name]:
+        raise ValueError(f"{path} requires the next recorded link")
+    if not os.path.lexists(path / name):
+        pending["retired"] = [*retired, pending.pop("retiring")]
+
+
+def retire_links(path, state, pending):
+    retired = pending.setdefault("retired", [])
+    for name in pending["dependencies"][len(retired):]:
+        pending["retiring"] = name
+        save_checkout(state, pending)
+        if read_checkout(state) != pending:
+            raise ValueError(f"{path} must retain its link retirement intent")
+        verify_idle_checkout(path, pending, pending["tip"])
+        link = path / name
+        if dependency_identity(link, path.parent.parent / name) != pending["links"][name]:
+            raise ValueError(f"{link} changed before unlinking")
+        link.unlink()
+        if os.path.lexists(link):
+            raise ValueError(f"{link} must be vacant after unlinking")
+        retired.append(pending.pop("retiring"))
+        save_checkout(state, pending)
 
 
 def remove_checkout(path, state, pending):
     tip = pending["tip"]
+    resume_retirement(path, pending)
     verify_idle_checkout(path, pending, tip)
     save_checkout(state, pending)
     if read_checkout(state) != pending:
         raise ValueError(f"{path} must retain its removal intent")
+    if pending["dependencies"]:
+        retire_links(path, state, pending)
     verify_idle_checkout(path, pending, tip)
     git(path.parent.parent, "worktree", "remove", str(path))
 
