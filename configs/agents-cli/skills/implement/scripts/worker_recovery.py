@@ -1,7 +1,9 @@
 from delivery_plan import Hold, git, read_plan, ready_base
 from draft_publication import verify_open_draft
 from machine_headroom import headroom_hold
-from task_integration import clean_directory, require_next, verify_integration, verify_record, with_completed
+from task_integration import (
+    clean_directory, require_next, verify_eligible_tasks, verify_integration, verify_record, with_completed,
+)
 
 
 def eligible_tasks(request, plan):
@@ -9,11 +11,7 @@ def eligible_tasks(request, plan):
     if not isinstance(eligible, dict) or not eligible:
         raise Hold("Dispatch requires eligible tasks by PR")
     for label, tasks in eligible.items():
-        if label not in plan.changes or not isinstance(tasks, list) or not tasks:
-            raise Hold(f"Expected eligible tasks for a planned PR. Received {label}")
-        allowed = plan.changes[label].tasks
-        if any(type(task) is not int or str(task) not in allowed for task in tasks):
-            raise Hold(f"Every eligible task must belong to {label}")
+        verify_eligible_tasks(plan, label, tasks)
     return eligible
 
 

@@ -122,9 +122,21 @@ def resume(event, record):
     return updated
 
 
+def verify_eligible_tasks(plan, label, tasks):
+    if label not in plan.changes or not isinstance(tasks, list) or not tasks:
+        raise Hold(f"Expected eligible tasks for a planned PR. Received {label}")
+    allowed = plan.changes[label].tasks
+    if any(type(task) is not int or str(task) not in allowed for task in tasks):
+        raise Hold(f"Every eligible task must belong to {label}")
+
+
 def verify_scope(request, plan, label, record, number):
     if number not in plan.changes[label].tasks:
         raise Hold(f"Task {number} must belong to {label}")
+    eligible = request["eligible"][label]
+    verify_eligible_tasks(plan, label, eligible)
+    if int(number) not in eligible:
+        raise Hold(f"{label} task {number} requires authorization")
     worker = record["workers"][number]
     if worker["pr"] != label or worker["scope"] != request["tasks"][number]:
         raise Hold(f"{label} task {number} changed since dispatch")
@@ -132,8 +144,6 @@ def verify_scope(request, plan, label, record, number):
 
 def verify_assignment(request, plan, label, record, number):
     verify_scope(request, plan, label, record, number)
-    if int(number) not in request["eligible"][label]:
-        raise Hold(f"{label} task {number} requires authorization")
     return ready_base(request, plan, label, number, [])
 
 
