@@ -148,16 +148,22 @@ def _is_linkable(tree, name, config_names):
 
 
 def link_dependencies(*, repo, tree):
+    links = []
     for current, directories, _ in os.walk(repo):
+        directories[:] = [
+            name for name in directories if name not in (".git", ".worktrees")
+        ]
         if DEPENDENCY_DIRECTORY in directories:
+            directories.remove(DEPENDENCY_DIRECTORY)
             relative = (Path(current) / DEPENDENCY_DIRECTORY).relative_to(repo)
+            if any((tree / parent).is_symlink() for parent in relative.parents):
+                continue
             link = tree / relative
             link.parent.mkdir(parents=True, exist_ok=True)
             if not link.exists() and not link.is_symlink():
                 link.symlink_to(repo / relative)
-        directories[:] = [
-            name for name in directories if name not in (DEPENDENCY_DIRECTORY, ".git")
-        ]
+                links.append(link)
+    return links
 
 
 def _link_installed_node_tools(*, repo, tree):

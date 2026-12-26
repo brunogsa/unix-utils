@@ -1,0 +1,68 @@
+import json
+import os
+import subprocess
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+from uuid import uuid4
+
+from quality_metrics.tools import ToolError
+
+
+LIFECYCLE = Path(__file__).resolve().parents[1] / "skills/git-worktrees/scripts/worktree-lifecycle.py"
+DELEGATION = ("HARNESS_WORKTREE_RUN", "HARNESS_WORKTREE_ITEM", "HARNESS_WORKTREE_SLOT")
+
+
+@contextmanager
+def _without_delegation():
+    held = {name: os.environ.pop(name) for name in DELEGATION if name in os.environ}
+    try:
+        yield
+    finally:
+        os.environ.update(held)
+
+
+def _lifecycle(repo, action, *arguments):
+    result = subprocess.run(
+        [sys.executable, LIFECYCLE, action, *arguments],
+        cwd=repo, capture_output=True, text=True,
+    )
+    try:
+        reply = json.loads(result.stdout)
+    except ValueError as error:
+        raise ToolError(f"Worktree {action} failed in {repo}: {result.stderr.strip()}") from error
+    if result.returncode or reply["status"] == "queued":
+        reason = reply.get("reason", reply["status"])
+        raise ToolError(f"Worktree {action} held at {reply.get('path', repo)}: {reason}")
+    return reply
+
+
+def _reservation(repo, item):
+    run, owner, slot = (os.environ.get(name) for name in DELEGATION)
+    if any(value is not None for value in (run, owner, slot)):
+        if not all((run, owner, slot)):
+            raise ToolError(f"Incomplete worktree delegation for {repo}")
+        arguments = ["--run", run, "--item", owner, "--slot", slot]
+        _lifecycle(repo, "reconcile", *arguments, "--reuse")
+        return arguments, ["--reuse"]
+    owner_args = ["--run", uuid4().hex, "--item", item]
+    slot, = _lifecycle(repo, "reserve", *owner_args, "--helpers", "0")["slots"]
+    return [*owner_args, "--slot", slot], []
+
+
+@contextmanager
+def reserved_checkout(repo, revision, item):
+    repo = Path(repo).resolve()
+    owner, reuse = _reservation(repo, item)
+    try:
+        created = _lifecycle(repo, "create", *owner, "--base", revision, "--detach")
+    except ToolError:
+        if not reuse:
+            _lifecycle(repo, "reconcile", *owner)
+        raise
+    checkout = Path(created["path"])
+    try:
+        with _without_delegation():
+            yield checkout
+    finally:
+        _lifecycle(repo, "cleanup", *owner, "--accepted-tip", revision, "--stopped", *reuse)

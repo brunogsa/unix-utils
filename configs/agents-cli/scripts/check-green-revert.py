@@ -14,15 +14,14 @@ import importlib.util
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
 from quality_metrics.checked_trees import link_dependencies
+from reserved_checkout import reserved_checkout
 
 PASS = "PASS"
 FAIL = "FAIL"
@@ -56,8 +55,8 @@ Usage:
   path inside the real repo, such as `cd /path/to/repo && ...`, would
   run outside the worktree, so it is FAIL before anything runs
 
-The command runs in a temporary git worktree under $TMPDIR, never
-in the repo's own working tree, which is removed on every exit.
+The command runs in a reserved detached worktree under .worktrees.
+Unexpected edits keep the checkout and its slot for inspection.
 Each outermost node_modules of the repo's working tree is linked
 into the checkout, so a runner installed there still runs:
   1. at the GREEN commit, where it must exit 0
@@ -103,6 +102,7 @@ def run_test_command(*, checkout: Path, command: str, timeout_seconds: float) ->
     process = subprocess.Popen(
         ["bash", "-c", command],
         cwd=checkout,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -143,33 +143,70 @@ def get_history_problem(*, repo: Path, red: str, green: str) -> str | None:
     return None
 
 
-def get_checkout_runs(*, repo: Path, green: str, command: str, timeout_seconds: float) -> tuple[int, int, str]:
-    """Return (green_exit, reverted_exit, reverted_output).
+def checked_git(checkout, *arguments):
+    result = run_git(checkout, *arguments)
+    if result.returncode:
+        raise RuntimeError(f"git {arguments[0]} failed in {checkout}: {result.stderr.strip()}")
+    return result.stdout.removesuffix("\n")
 
-    Raises RuntimeError when the checkout or the revert fails,
-    or a test run times out.
-    """
-    scratch = Path(tempfile.mkdtemp(prefix="check-green-revert-"))
-    checkout = scratch / "checkout"
+
+def verify_snapshot(checkout, revision, tree, links):
+    if checked_git(checkout, "rev-parse", "HEAD") != revision or checked_git(checkout, "branch", "--show-current"):
+        raise RuntimeError(f"{checkout} must stay detached at {revision}")
+    tracked = checked_git(checkout, "ls-files", "-v", "--stage", "-z")
+    for entry in filter(None, tracked.split("\0")):
+        flag, mode, _, stage = entry.split("\t", 1)[0].split()
+        if (flag, stage) != ("H", "0") or mode not in ("100644", "100755", "120000"):
+            raise RuntimeError(f"Unexpected index entry in {checkout}: {entry}")
+    if checked_git(checkout, "write-tree") != tree:
+        raise RuntimeError(f"Staged changes in {checkout} require inspection")
+    checked_git(checkout, "-c", "core.filemode=true", "diff", "--no-ext-diff", "--quiet")
+    extra = checked_git(checkout, "ls-files", "--others", "-z")
+    allowed = {str(link.relative_to(checkout)) for link in links}
+    if set(filter(None, extra.split("\0"))) != allowed:
+        raise RuntimeError(f"Unexpected files in {checkout} require inspection")
+
+
+@contextlib.contextmanager
+def linked_dependencies(repo, checkout):
+    links = link_dependencies(repo=repo, tree=checkout)
+    originals = {link: (link.lstat(), link.readlink()) for link in links}
     try:
-        added = run_git(repo, "worktree", "add", "--detach", "--quiet", str(checkout), green)
-        if added.returncode != 0:
-            raise RuntimeError(f"cannot check out GREEN commit {green}: {added.stderr.strip()}")
-        repo_root = Path(run_git(repo, "rev-parse", "--show-toplevel").stdout.strip())
-        link_dependencies(repo=repo_root, tree=checkout)
-        green_exit, _ = run_test_command(checkout=checkout, command=command, timeout_seconds=timeout_seconds)
-        reverted = run_git(checkout, "revert", "--no-commit", green)
-        if reverted.returncode != 0:
-            raise RuntimeError(f"cannot revert GREEN commit {green}: {reverted.stderr.strip()}")
-        reverted_exit, reverted_output = run_test_command(
-            checkout=checkout, command=command, timeout_seconds=timeout_seconds
-        )
-        return green_exit, reverted_exit, reverted_output
+        yield links
     finally:
-        # Deleting the directory first lets prune drop the
-        # worktree's record even when the run above raised.
-        shutil.rmtree(scratch, ignore_errors=True)
-        run_git(repo, "worktree", "prune")
+        for link, (identity, target) in originals.items():
+            if link.parent.resolve() != link.parent:
+                raise RuntimeError(f"Dependency directory changed at {link.parent}")
+            if link.lstat().st_ctime_ns != identity.st_ctime_ns or link.readlink() != target:
+                raise RuntimeError(f"Dependency link changed at {link}")
+        for link in links:
+            link.unlink()
+
+
+@contextlib.contextmanager
+def reverted_checkout(checkout, green, links):
+    verify_snapshot(checkout, green, checked_git(checkout, "rev-parse", f"{green}^{{tree}}"), links)
+    checked_git(checkout, "revert", "--no-commit", green)
+    checked_git(checkout, "revert", "--quit")
+    reverted_tree = checked_git(checkout, "write-tree")
+    try:
+        yield
+    finally:
+        verify_snapshot(checkout, green, reverted_tree, links)
+        checked_git(checkout, "restore", "--staged", "--worktree", f"--source={green}", "--", ".")
+
+
+def get_checkout_runs(*, repo: Path, green: str, command: str, timeout_seconds: float) -> tuple[int, int, str]:
+    repo_root = Path(checked_git(repo, "rev-parse", "--show-toplevel"))
+    revision = checked_git(repo, "rev-parse", "--verify", "--end-of-options", f"{green}^{{commit}}")
+    with reserved_checkout(repo_root, revision, "verification") as checkout:
+        with linked_dependencies(repo_root, checkout) as links:
+            green_exit, _ = run_test_command(checkout=checkout, command=command, timeout_seconds=timeout_seconds)
+            with reverted_checkout(checkout, revision, links):
+                reverted_exit, reverted_output = run_test_command(
+                    checkout=checkout, command=command, timeout_seconds=timeout_seconds
+                )
+            return green_exit, reverted_exit, reverted_output
 
 
 def get_failure_reason(*, green_exit: int, reverted_exit: int, output_problem: str | None) -> str | None:
@@ -200,7 +237,7 @@ def check_green_revert(arguments: argparse.Namespace) -> tuple[dict, str | None]
         green_exit, reverted_exit, reverted_output = get_checkout_runs(
             repo=arguments.repo, green=arguments.green, command=arguments.command, timeout_seconds=arguments.timeout
         )
-    except RuntimeError as error:
+    except (OSError, RuntimeError) as error:
         return report, str(error)
 
     output_problem = load_red_output_classifier()(reverted_output) if reverted_exit != 0 else None
