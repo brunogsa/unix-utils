@@ -73,7 +73,9 @@ Replace `event.action` and put its arguments alongside it. Keep the same `run`. 
 
 2. For each new `started` receipt, verify ownership and checkout. Record branch, path, slots and `in_progress` before launch. Have [swarm](../../swarm/SKILL.md) track each [dispatch](../../dispatch-and-verify-agent/SKILL.md).
 
-3. After swarm confirms writers stopped, send `finish` with `pr`, numeric `task` and verified worker `tip`. It moves the task from `active` to `pending`.
+3. After swarm confirms writers stopped, send `finish` with `pr`, numeric `task`, the worker’s `attempt` and verified `tip`. It moves the task from `active` to `pending`.
+
+   - Every replacement gets a new `attempt`, even in the same checkout. Forward the value issued to that worker. Never attach the current attempt to an older report.
 
 4. In PR task order, send `prepare` with `pr` and `task` to rebase onto the integration tip.
    - Before rebase and fast-forward the [inventory check](../../../scripts/checkout_inventory.py) verifies tracked bytes and detects local files in incoming paths.
@@ -88,7 +90,17 @@ Replace `event.action` and put its arguments alongside it. Keep the same `run`. 
 
 Set `approved: true` only with explicit approval for that action. Set `checks` to the full passing tip. Supply `review` with `verdict: PASS`, the same `tip` and the actual independent `reviewer`. Never combine PRs.
 
-If either tip moves, discard acceptance. For an approved integration advance, send `resume` with `pr`, old `base_tip`, verified new `tip` and `approved: true`. Repeat preparation, checks and review.
+If either tip moves, discard acceptance. Repeat preparation, checks and fresh review after reconciling the change.
+
+- For an approved integration advance, send `resume` with `pr`, old `base_tip`, verified new `tip` and `approved: true`.
+
+- If a rebase finished before the checkpoint was saved or a prepared task branch moved, confirm the worker stopped.
+
+  Compare the old and new commits and their changes against the integration base.
+
+  Hold unexplained differences or unfinished Git operations.
+
+  After verification and approval, send `reconcile_task` with `pr`, `task`, recorded worker `previous_tip`, current integration `base_tip`, observed private `tip`, `approved: true` and `verified: true`. This updates the pending worker’s tip without accepting its work.
 
 ## Publish and reconcile
 
@@ -102,21 +114,21 @@ Read back the live branch and draft. Refresh origin. For `confirm`, copy the han
 
 For verified absence, use `draft: null`. If the branch already exists, verify its exact tip and supply `draft_absent: true` only after independently checking GitHub. Request one new handoff before retrying. Never repeat a verified push.
 
-To recheck one PR with `resume`, supply `pr`. For a confirmed draft, include the same handoff and observation fields as for `confirm`. Verify assignments, bases, workers, refs and reservations before reusing results. Never repeat parent merges or confirmed publication.
+To recheck one PR with `resume`, supply `pr`. Verify assignments, bases, workers, refs and reservations before reusing results. Never repeat parent merges or confirmed publication.
+
+Whenever you resume, report each confirmed draft in `prs`. Supply `status: open`, its number in `draft`, `draft_base`, `tip`, `verified: true`, owner and branch. Check the retained branch and remote even after removing its checkout. If the named PR has a confirmed draft, include its confirmation fields in the event.
 
 ## Handle failures and release checkouts
 
-Send `fail` with `pr`, `task` and `scope`. Confirm the failed worker has stopped before reporting a local failure. Use `pause` immediately when you cannot confirm a stop.
+Send `fail` with `pr`, `task`, `attempt` and `scope`. Confirm the failed worker has stopped before reporting a local failure. Use `pause` immediately when you cannot confirm a stop.
 
 A `local` failure holds that PR and descendants. Use `shared` or `unknown` to stop all launches. Send `pause` for an explicit pause. Follow [failure and halt](failure-and-halt.md).
 
-Send [`account`](../scripts/worker_recovery.py) with `pr`, `task` and `stopped` for outstanding workers. Require swarm confirmation, including subprocesses, for `true`. Preserve uncertain work.
+Send [`account`](../scripts/worker_recovery.py) with `pr`, `task`, `attempt` and `stopped` for outstanding workers. Require swarm confirmation, including subprocesses, for `true`. Preserve uncertain work.
 
 After accounting and reconciliation, send `retry` with `pr` and the failed `task` for a local failure.
 
-After a global stop, reverify all PRs and workers. Send an authorized `resume` naming one `pr`. If that PR has a confirmed draft, include its confirmation fields in the event.
-
-For **each** confirmed draft, supply `status: open`, its number in `draft`, `draft_base`, `tip`, `verified: true`, owner and branch in `prs`. Check the retained branch and remote even after removing its checkout. Run a fresh readiness check before relaunching.
+After a global stop, reverify all PRs and workers. Send an authorized [`resume`](#publish-and-reconcile) naming one `pr`. Run a fresh readiness check before relaunching.
 
 Use [git-worktrees](../../git-worktrees/SKILL.md) to reconcile helper slots and clean up each inactive checkout after acceptance. Verify task containment or exact local and published PR tips first. Retain PR branches. Report retained paths, branches and reasons.
 
@@ -124,7 +136,9 @@ Use [git-worktrees](../../git-worktrees/SKILL.md) to reconcile helper slots and 
 
 For unix-utils, verify eligibility, scope, checkout, tip and environment and pass the launch check. Run [`./run-tests.py <suite-file>`](../../../../../run-tests.py) directly in that checkout. It checks headroom and [pytest reserves its own slots](../../../../../conftest.py). Never wrap it in `cpu`. Set `UNIX_UTILS_AWAY=1` per command only when Bruno explicitly says he is away.
 
-For `heavy`, keep the request’s `prs` with active PRs marked `pending`. Keep all task scopes. For each active ID in the `status` response, copy `prs[label].workers[str(id)]` into `active` once. Verify and refresh its task tip. Include any other active workers.
+For `heavy`, keep the request’s `prs` with active PRs marked `pending`. Keep all task scopes. For each active ID in the `status` response, copy `prs[label].workers[str(id)]` into `active` once. Verify and refresh only its task tip. Include any other active workers.
+
+The scheduler checks the saved attempt and pause state again before each launch, including retries. If a worker has stopped or been replaced, discard its queued commands.
 
 [`heavy` uses the first helper slot](../scripts/heavy_worker.py). Serialize commands sharing that slot and verify vacancy between them. Use one `cpu` invocation per CPU worker through exit. For direct parallel pytest with shared slot accounting, use `xdist` with the scheduler's exact interpreter. This avoids claiming slots twice.
 

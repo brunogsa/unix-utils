@@ -50,7 +50,7 @@ Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` an
 
 Load `debug-standards` before retrying a repeatedly failing task. Refer a `blocked` attempt directly to the human.
 
-## §5.3 - On `stuck`: mark terminal, chain-abort dependents, advance
+## §5.3 - Hold a stuck task and its dependents
 
 Set `status: "blocked"`. Use `reason: "blocked"` for a self-reported block and `reason: "stuck"` for repeated failures.
 
@@ -58,15 +58,15 @@ The script skips blocked tasks based on `status`. The batch-end report uses `rea
 
 Use `tasklist_update` to mark the task `completed`. The tool has no `blocked` state, so the state file's `reason` records the distinction.
 
-**Chain-abort dependents before choosing the next task.** Follow `depends_on` transitively in the state file (§2.3). The script uses that same field.
+**Block dependent tasks.** Follow `depends_on` transitively in the state file (§2.3). The script uses that same field.
 
-Set `status: "blocked"`, `reason: "blocked-upstream"` and tasklist status `completed` for every dependent.
-Mark the terminal task and all chain-aborted dependents `[Blocked]` in the plan (§6).
+For every dependent, set `status: "blocked"` and `reason: "blocked-upstream"` in the state file. Set its tasklist status to `completed`.
 
-For `stack.wanted: true`, go straight to §5.5. The next layer requires the failed layer's accepted tip.
+In the plan (§6), mark the stuck task and its blocked dependents `[Blocked]`.
 
-**Select the next task explicitly.** Only a `pass` can produce `next-task` (§5.4).
-Run `implement-loop-state.py --next-eligible <state-file>` to apply §5.4's `next-task` dependency rules without a `pass`.
+For a PR or a per-task stack, go directly to §5.5. Hold this PR and its descendants. Recheck only unaffected PRs in merge mode.
+
+For batches without PR labels or a stack, run `implement-loop-state.py --next-eligible <state-file>` to find independent work under §5.4.
 
 If the result contains a `task` ID, repeat §3.4 for that task.
 
