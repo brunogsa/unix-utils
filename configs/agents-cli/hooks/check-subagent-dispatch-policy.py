@@ -551,6 +551,73 @@ def deny_without_adapter(reason):
     }))
 
 
+SCOPE_FIELDS = {"paused", "assignments", "observed", "launch", "permissions"}
+OBSERVED_STATES = ("verified", "running", "stopped", "unconfirmed", "failed_launch", "missing_evidence")
+
+
+def unique_scope_fields(pairs):
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError(f"Duplicate field {key!r}")
+        fields[key] = value
+    return fields
+
+
+def validate_assignments(assignments, observed):
+    if not isinstance(assignments, list) or not isinstance(observed, dict):
+        raise ValueError("Supply an assignments list and an observed object")
+    recorded = set()
+    for assignment in assignments:
+        if not isinstance(assignment, str) or not assignment.strip():
+            raise ValueError("Every assignment needs a nonempty string ID")
+        if assignment in recorded:
+            raise ValueError(f"Duplicate assignment {assignment}")
+        recorded.add(assignment)
+    for assignment, state in observed.items():
+        if assignment not in recorded:
+            raise ValueError(f"Unknown assignment {assignment}")
+        if state not in OBSERVED_STATES:
+            raise ValueError(f"Unknown state for {assignment}. Expected one of {OBSERVED_STATES}")
+
+
+def dispatch_holds(scope, assignments, observed):
+    if not assignments or "permissions" in scope:
+        raise ValueError("Supply assignments for verification or a launch for permission checks")
+    if scope["paused"]:
+        return ["Dispatch paused"]
+    if any(observed.get(key) != "verified" for key in assignments):
+        return ["Every assignment needs verified evidence"]
+    return []
+
+
+def scope_holds(scope):
+    if not isinstance(scope, dict) or not isinstance(scope.get("paused"), bool):
+        raise ValueError("Supply a scope object with a boolean paused field")
+    if scope.keys() - SCOPE_FIELDS:
+        raise ValueError(f"Unknown scope fields {scope.keys() - SCOPE_FIELDS}")
+    assignments = scope.get("assignments")
+    observed = scope.get("observed")
+    validate_assignments(assignments, observed)
+    holds = dispatch_holds(scope, assignments, observed)
+    if holds:
+        holds.extend(f"{key}: {observed.get(key, 'missing')}" for key in assignments)
+    return holds
+
+
+def check_scope():
+    try:
+        scope = json.load(sys.stdin, object_pairs_hook=unique_scope_fields)
+        holds = scope_holds(scope)
+    except (ValueError, RecursionError) as error:
+        print(f"Invalid dispatch scope: {error}", file=sys.stderr)
+        return 2
+    if holds:
+        print("\n".join(holds), file=sys.stderr)
+        return 1
+    return 0
+
+
 def main():
     try:
         payload = json.load(sys.stdin)
@@ -581,4 +648,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--check-scope"]:
+        sys.exit(check_scope())
     main()
