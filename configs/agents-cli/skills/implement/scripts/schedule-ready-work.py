@@ -11,14 +11,7 @@ from delivery_checkpoint import coordinate, save_record
 from delivery_plan import Hold, read_plan, ready_base
 from machine_headroom import headroom_hold
 from task_integration import verify_integration, with_completed
-from worker_recovery import held_changes, reuse_worker
-
-
-def check_clients(request, mode, active):
-    if type(request["clients"]) is not int or len(active) >= request["clients"]:
-        raise Hold("No free client slot")
-    if active and (mode == "native" or request.get("stacked_by_task")):
-        raise Hold("Sequential stack already has a worker")
+from worker_recovery import active_workers, check_clients, dispatch_base, eligible_tasks, held_changes, reuse_worker
 
 
 def queue(request, plan, started):
@@ -86,19 +79,6 @@ def heavy(request, task, kind, command):
     return launch(request, task, kind, command, retry_policy(request))
 
 
-def eligible_tasks(request, plan):
-    eligible = request.get("eligible")
-    if not isinstance(eligible, dict) or not eligible:
-        raise Hold("Dispatch requires eligible tasks by PR")
-    for label, tasks in eligible.items():
-        if label not in plan.changes or not isinstance(tasks, list) or not tasks:
-            raise Hold(f"Expected eligible tasks for a planned PR. Received {label}")
-        allowed = plan.changes[label].tasks
-        if any(type(task) is not int or str(task) not in allowed for task in tasks):
-            raise Hold(f"Every eligible task must belong to {label}")
-    return eligible
-
-
 def selected_tasks(request, plan, records):
     eligible = eligible_tasks(request, plan)
     held = held_changes(plan, records)
@@ -131,17 +111,12 @@ def integration_record(request, label, number, parents, records):
 def dispatch_selected(request, directory, result):
     plan = read_plan(request)
     records = result["prs"]
-    workers = [record["workers"][str(task)] for record in records.values() for task in record["active"]]
-    request = {**request, "active": request["active"] + workers}
+    request = {**request, "active": active_workers(request, records)}
     for label, number in selected_tasks(request, plan, records):
         try:
             active = request["active"] + result["started"]
-            check_clients(request, plan.mode, active)
             current = with_completed(plan, records.get(label, {}))
-            parents = ready_base(request, current, label, number, active)
-            reason = headroom_hold(request.get("timeout_seconds", 30))
-            if reason:
-                raise Hold(reason)
+            parents = dispatch_base(request, current, label, number, active)
             record = integration_record(request, label, number, parents, records)
             if label not in records:
                 save_record(directory, label, record)

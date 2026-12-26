@@ -6,7 +6,7 @@ from pathlib import Path
 from delivery_plan import Hold
 from draft_publication import publication
 from task_integration import transition
-from worker_recovery import recover_workers, verify_run
+from worker_recovery import recover_workers, revise, verify_run
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from quality_metrics.atomic_write import write_text_atomically
@@ -69,6 +69,8 @@ def next_record(request, records, directory):
     needs_publication = action in ("publish", "confirm") or record.get("publication") or record.get("draft")
     if needs_publication:
         return publication(request, record)
+    if action == "revise":
+        return revise(request, records)
     return transition(request, record)
 
 
@@ -78,6 +80,8 @@ def update_pr(request, directory, result):
     updated = next_record(request, result["prs"], directory)
     save_record(directory, label, updated)
     result["prs"][label] = updated
+    if event["action"] == "revise":
+        result["started"].append(updated["workers"][str(event["task"])])
     if event["action"] == "fail":
         raise Hold(f"{label} failed at task {event['task']}")
     if event["action"] == "prepare":
