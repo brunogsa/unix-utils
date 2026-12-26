@@ -143,6 +143,13 @@ def write_scope(task):
     return paths
 
 
+def active_write_scope(tasks, worker):
+    current = tasks.get(str(worker["task"]))
+    if current is None or ("scope" in worker and worker["scope"] != current):
+        raise Hold(f"Task {worker['task']} scope is missing or changed")
+    return write_scope(current)
+
+
 def verify_scope(request, label, task, active):
     owner = request["prs"][label].get("owner")
     if not owner:
@@ -151,7 +158,7 @@ def verify_scope(request, label, task, active):
     for worker in active:
         if worker["pr"] == label and worker["owner"] != owner:
             raise Hold(f"{label} owner changed")
-        busy = write_scope(request["tasks"][str(worker["task"])])
+        busy = active_write_scope(request["tasks"], worker)
         for path in proposed:
             if any(path.is_relative_to(other) or other.is_relative_to(path) for other in busy):
                 raise Hold(f"Write conflict with task {worker['task']} on {path}")
