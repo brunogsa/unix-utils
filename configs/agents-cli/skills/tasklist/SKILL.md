@@ -61,7 +61,7 @@ Show verified results with links to the evidence, remaining work, and the curren
 - Link the tasklist and scratchpad by task ID and file path. Never duplicate their contents.
   - An edit to one copy can leave the other out of date.
 
-- When using a tasklist, run each task through a pinned subagent using [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
+- Assign each task to a pinned subagent with [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md). Use [swarm](../swarm/SKILL.md) to coordinate multiple workers.
   - Doing every task in the main chat fills its context window and forces an earlier summary.
 
 - **Choose the model per task.** Use haiku when the prompt supplies the exact content for a trivial edit. Use sonnet to compose or restructure content under conventions.

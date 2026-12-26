@@ -76,7 +76,7 @@ Keep §1.2's worktree for the human. `git-worktrees` manages the worktrees it cr
 
 ### 1.1. Locate the plan (and spec)
 
-For a plan approved in chat, record the approved tasks with [tasklist](../tasklist/SKILL.md). Use [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) to dispatch them in dependency order.
+For a plan approved in chat, record the approved tasks with [tasklist](../tasklist/SKILL.md). Use [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) for one assignment and [swarm](../swarm/SKILL.md) for a group. Keep dependency order.
 
 Keep the approved scope and verification, then report the results.
 
@@ -377,7 +377,7 @@ If the subagent identifies a helper or drift mid-task, it adds RED-GREEN lines a
 
 Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch. Non-empty stdout selects `tdd-green-coder` (§4.1). Empty stdout selects [`direct-coder`](references/direct-coder-dispatch.md).
 
-See [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) for the rationale.
+See [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) for the rationale.
 
 For `tdd-green-coder`, run the [test-driven-development skill](../test-driven-development/SKILL.md) chain innermost layer first. Use three dispatches per layer. Only `tdd-red-verifier` judges RED. Treat ungrouped work as one layer.
 
@@ -563,7 +563,7 @@ git cat-file -e <sha>^{commit}
 Exit 0 confirms existence only. Compare the artifact or diff with the assignment.
 
 - Missing or unresolved commits go to §5.2.
-- For personal harness changes, [dispatch](../dispatch-and-verify-agents/SKILL.md) `harness-reviewer` after the final chunk. Review all chunks before acceptance or worktree merge. A missing or failed verdict goes to §5.2.
+- For personal harness changes, [dispatch](../dispatch-and-verify-agent/SKILL.md) `harness-reviewer` after the final chunk. Review all chunks before acceptance or worktree merge. A missing or failed verdict goes to §5.2.
 - Record accepted attempts in §5.4.
 
 Blocks and timeouts go directly to §5.2.
@@ -596,8 +596,8 @@ Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` an
 - **`next-task`**. Repeat §3.4 for the ID in `task`. Skip §1, §2 and §3.1-§3.3.
   - **When `stack.wanted` is true, use the next ID in `stack.order` instead**. Dispatch it alone. See "Stacked mode is strictly sequential" in `stacked-by-task.md`.
 
-  - When `--eligible-set` returns several IDs, load `git-worktrees` and dispatch them together.
-    - The skill defines its four inputs. Use the unit branch's HEAD when that group of tasks starts as its base. Never use `batch_base_sha`.
+  - When `--eligible-set` returns several IDs, use [swarm](../swarm/SKILL.md) to coordinate the workers. This session alone accepts and integrates their results. Follow [git-worktrees](../git-worktrees/SKILL.md) for isolation.
+    - Supply the four worktree inputs. Use the unit branch's HEAD when that group of tasks starts as its base. Never use `batch_base_sha`.
 
     - Before each spawn it writes `in_progress`, `branch` and `worktree_path` to this state file.
 

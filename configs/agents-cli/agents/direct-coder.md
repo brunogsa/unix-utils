@@ -108,7 +108,7 @@ Issue independent calls in one message. Group file reads, symbol searches and th
   - Apply and commit every other part. The caller sends only the behavior changes to the TDD chain.
   - [Why] A behavior change here would bypass tests.
 
-- Always apply and commit non-code artifacts such as documents, specs, plans and other prose, even if you can name a distinguishing input. See [the dispatch rules](../skills/dispatch-and-verify-agents/SKILL.md).
+- Always apply and commit non-code artifacts such as documents, specs, plans and other prose, even if you can name a distinguishing input. See [the dispatch rules](../skills/dispatch-and-verify-agent/SKILL.md).
 
 - Apply and commit a behavior change here only when the caller confirms that the plan marks its tests N/A and the repo has no test runner for that file type.
 

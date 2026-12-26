@@ -1,14 +1,12 @@
 ---
-name: dispatch-and-verify-agents
-description: "Use before splitting work, choosing or dispatching a specialist, requesting an independent review or verifying agent output. Return the dispatch result or fresh verification evidence."
+name: dispatch-and-verify-agent
+description: "Use when choosing a specialist, assigning one task, requesting independent review or verifying a worker’s result. Check permissions and return the launch status or verified evidence."
 user-invocable: false
 ---
 
-# Dispatch and verify agents
+# Dispatch and verify one agent
 
-To start an agent, use the assigned task and prepared inputs. To verify its work, use the agent’s report and anything it produced.
-
-Apply the rules below. Return the result of starting the agent or fresh evidence from verification.
+Give one agent a bounded task. For multiple assignments, [swarm](../swarm/SKILL.md) coordinates the group and calls this skill for each worker.
 
 - Read [references/claude-code.md](references/claude-code.md) before dispatching when running under Claude Code.
   - It holds the `Agent` description format that only Claude Code uses.
@@ -16,11 +14,37 @@ Apply the rules below. Return the result of starting the agent or fresh evidence
 - Read [references/codex.md](references/codex.md) before dispatching when running under Codex.
   - It holds the commentary line Codex needs before `spawn_agent`, since its UI shows no dispatch label.
 
-## Subagents
+## Check one assignment
 
-- **CRITICAL: Run independent tasks in parallel by default.** When tasks are independent by file, module, target, ERP or service, start one subagent per task in a single message.
-  - Running independent tasks in sequence costs the user time even when token use stays the same.
-  - Example. Running six tasks in sequence just because the plan lists them in order wastes time. Group tasks by file and start groups that share no files together.
+Identify the owner, inputs, allowed paths, evidence required and stopping point. Check the caller’s authority and current capacity before dispatch. For a group, use the coordinator’s current records.
+
+Run [the dispatch check](../../hooks/check-subagent-dispatch-policy.py) with `--check-scope` and one JSON object on stdin. Both clients use this command separately from their automatic model and role checks.
+
+```json
+{
+  "paused": false,
+  "assignments": [],
+  "observed": {},
+  "launch": {
+    "id": "inspect",
+    "action": "work",
+    "authorized": true,
+    "capacity": true,
+    "writes": false,
+    "writes_allowed": false
+  }
+}
+```
+
+List prior IDs in `assignments`. Keep the proposed ID in `launch` until the check passes. Set `authorized` only after verifying prerequisites and authority. Set `capacity` from a fresh check of client slots and [machine headroom](../../scripts/check-machine-headroom.py).
+
+Set `writes` from the proposed work and `writes_allowed` from the granted scope. A read-only assignment can proceed without write access. Unknown authority or capacity blocks launch.
+
+A race, lateral session or publication also needs explicit permission for that specific action. Supply `race`, `lateral` or `publish` as the action and include only confirmed grants in the top-level `permissions` list. Keep privileged actions in the authorized session. A successful check grants no new rights.
+
+Proceed only on exit 0. On exit 1, preserve work and report the hold. On exit 2 or a failed check, correct the inputs or restore the check before retrying.
+
+## Choose and supervise the worker
 
 - Delegate TaskList items outside the main goal, including `[Side]` and `[Scout]`, to a subagent. Use `lateral-session` only on request for a new session, window or tmux.
   - Files for unrelated work take up context the main task needs.
@@ -37,7 +61,7 @@ Apply the rules below. Return the result of starting the agent or fresh evidence
 - Keep each agent assignment well below 64 turns. Group mechanical edits into batches of 4 to 6 files. Specify when each loop that collects or checks results must stop.
   - Five sessions lost all work on a task when an agent reached the cap or went silent for 45 minutes.
 
-- Stop the agent and reassign a smaller task if it hits the turn cap or if neither it nor its children write to the transcript for 16 minutes.
+- Confirm the agent has stopped before reassigning a smaller task if it hits the turn cap or if neither it nor its children write to the transcript for 16 minutes.
   - In 99% of healthy runs, the longest silence lasts under 10.2 minutes. Waiting past 16 wastes time.
 
 - Treat 32 minutes as a soft limit. When an agent exceeds it, decide whether to split its task or treat it as stuck.
@@ -52,6 +76,14 @@ Apply the rules below. Return the result of starting the agent or fresh evidence
 - **Verify every subagent claim.** Check changes against the diff, file or output. Recheck findings at higher tier or effort, or run two subagents and compare results in main.
   - Rereading the same files in the main session uses the context delegation saved.
   - Example. If the user repeats a subagent’s finding, verify it just as you would the original claim. Repetition adds no evidence.
+
+## Verify the result
+
+Inspect the actual output and check the assigned scope. Record every assignment ID, including failed launches. Map IDs to observed states in `observed`. Use `verified` only after checking the evidence.
+
+Use `running`, `failed_launch`, `stopped`, `unconfirmed` or `missing_evidence` for other outcomes. Omit an observation when you have none. A missing result, prohibited write or unsupported claim blocks acceptance.
+
+Run the same command without `launch` for the result or group being accepted. Include all its descendants in `assignments`. Only a successful check and the caller’s required reviews let the owner accept the work. Follow [swarm’s pause procedure](../swarm/SKILL.md#pause-and-resume) even for one worker.
 
 ## Changes to the personal harness
 

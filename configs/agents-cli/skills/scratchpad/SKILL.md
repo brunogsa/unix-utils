@@ -30,7 +30,7 @@ Leave review files and anything the user needs throughout the worktree's lifetim
 - If Codex gives you no scratchpad path, read [references/codex.md](references/codex.md) to find it.
   - Claude Code names the scratchpad in its system prompt. Codex finds it from the session ID.
 
-- In `notes.md`, save only details hard to reconstruct, including counts, verdicts, decisions and rejected approaches. Cite large items and references by path, line range or link without copying them.
+- In `notes.md`, save only details hard to reconstruct, including counts, verdicts, decisions and rejected approaches. For a meaningful attempt, note what changed, the evidence and why you kept or rejected the result. Cite large items by path, line range or link.
   - Extra notes hide key decisions, and copied content goes stale when the source changes.
 
 - Link the active interview brief from `notes.md`. Keep interview decisions, questions and messages in the brief itself.

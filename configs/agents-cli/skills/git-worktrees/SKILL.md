@@ -90,11 +90,9 @@ Only this mark stops a later round from assigning the same item to a second work
 
 If the caller keeps no such record, start the group of tasks once. Do not add more tasks while they run.
 
-## Dispatch - one message for the whole set
+## Dispatch isolated work
 
-Spawn every agent in the set in a single message so they run concurrently.
-
-Separate messages would start the agents one after another and waste the time saved by parallel work.
+Have [swarm](../swarm/SKILL.md) coordinate eligible assignments within current capacity. Leave acceptance and integration to the caller.
 
 Add the required worktree path and branch name to each item's usual prompt.
 
