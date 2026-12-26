@@ -77,7 +77,7 @@ def _frontmatter_error(lines, frontmatter):
     return None
 
 
-def _inventory_budget(lines, frontmatter):
+def _inventory_budget(lines, frontmatter, name):
     error_message = _frontmatter_error(lines, frontmatter)
     if error_message:
         return None, error_message
@@ -90,16 +90,15 @@ def _inventory_budget(lines, frontmatter):
         fields = authoring.header(b"\n".join(lines).decode("utf-8"))
     except (ValueError, yaml.YAMLError, RecursionError):
         return None, "invalid YAML frontmatter"
-    return _validated_budget(fields)
+    return _validated_budget(authoring, fields, name)
 
 
-def _validated_budget(fields):
-    for key in ("name", "description"):
-        if key not in fields:
-            return None, f"missing {key}"
-        field = fields[key]
-        if field.tag != "tag:yaml.org,2002:str" or not field.value.strip():
-            return None, f"invalid {key}, expected nonempty text"
+def _validated_budget(authoring, fields, name):
+    keys = ("name", "description", "disable-model-invocation")
+    discovery = {key: fields[key] for key in keys if key in fields}
+    error = next(authoring.inventory_errors(discovery, name), None)
+    if error:
+        return None, f"invalid frontmatter: {error}"
     budget = fields.get("instructions-budget")
     if budget is None or budget.style or not re.fullmatch("[1-9][0-9]*", budget.value):
         return None, None
@@ -127,7 +126,7 @@ def measure_skill(path, *, full_inventory):
     is_model_invocable, invocation_error = _model_invocation(frontmatter)
     frontmatter_error = None
     if full_inventory:
-        budget, frontmatter_error = _inventory_budget(lines, frontmatter)
+        budget, frontmatter_error = _inventory_budget(lines, frontmatter, name)
     else:
         budget = frontmatter_budget(frontmatter, b"instructions-budget")
         invocation_error = None
