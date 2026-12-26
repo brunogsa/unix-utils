@@ -28,6 +28,8 @@ def parse_arguments():
     creation.add_argument("--base", required=True)
     creation.add_argument("--kind", choices=["task", "pr"], default="task")
     creation.add_argument("--require", action="append", default=[])
+    creation.add_argument("--destination")
+    creation.add_argument("--expected-output", action="append", default=[])
     mode = creation.add_mutually_exclusive_group(required=True)
     mode.add_argument("--branch")
     mode.add_argument("--detach", action="store_true")
@@ -36,6 +38,13 @@ def parse_arguments():
     recovery = actions.add_parser("reconcile", parents=[owner])
     recovery.add_argument("--slot", required=True)
     recovery.add_argument("--reuse", action="store_true")
+    cleanup = actions.add_parser("cleanup", parents=[owner])
+    cleanup.add_argument("--slot", required=True)
+    cleanup.add_argument("--accepted-tip")
+    cleanup.add_argument("--stopped", action="store_true")
+    cleanup.add_argument("--paused", action="store_true")
+    cleanup.add_argument("--reuse", action="store_true")
+    cleanup.add_argument("--output", action="append", default=[])
     return parser.parse_args()
 
 
@@ -226,6 +235,8 @@ def registered_branch(path, registrations):
 
 
 def operate(repo: Path, args: argparse.Namespace) -> dict:
+    if args.action == "cleanup":
+        return {}
     path = repo / WORKTREES / f"{args.run}-{args.item}"
     branch = getattr(args, "branch", None)
     try:

@@ -1,8 +1,11 @@
+import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 from threading import Barrier
 
@@ -672,3 +675,400 @@ def test_reuse_a_verified_vacant_helper_slot_for_sequential_checks_without_relea
     assert git(primary, "branch", "--show-current") == "audit"
     assert slots(repo, "audit", 2) == [task, helper]
     assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
+
+
+@dataclass(frozen=True)
+class Result:
+    path: Path
+    slot: str
+    tip: str
+
+
+def completed_work(repo, *options):
+    path, slot = checkout(repo, "orders", *options)
+    (path / "invoice").write_bytes(b"accepted")
+    git(path, "add", "invoice")
+    git(path, "commit", "-qm", "issue invoice")
+    return Result(path, slot, git(path, "rev-parse", "HEAD"))
+
+
+@pytest.fixture
+def integrated(repo):
+    result = completed_work(repo, "--destination", "main")
+    git(repo, "merge", "--ff-only", result.tip)
+    return result
+
+
+def cleanup(repo, result, *options, stopped=True, run="spring"):
+    confirmation = ["--stopped"] if stopped else []
+    return lifecycle(
+        repo, "cleanup", "orders", result.slot, "--accepted-tip", result.tip,
+        *confirmation, *options, run=run,
+    )
+
+
+def assert_removed(repo, result, response, expected="released"):
+    assert outcome(response)[:2] == (0, expected), response
+    assert not os.path.lexists(result.path)
+    assert f"worktree {result.path}" not in git(repo, "worktree", "list", "--porcelain").splitlines()
+
+
+def checkout_bytes(path):
+    entries = {}
+    for root, directories, files in os.walk(path):
+        for name in directories + files:
+            entry = Path(root) / name
+            if entry.is_symlink():
+                entries[entry] = entry.readlink()
+            elif entry.is_file():
+                entries[entry] = entry.read_bytes()
+    return entries
+
+
+def assert_retained(repo, result, *options, branch="orders", **kwargs):
+    refs = git(repo, "show-ref")
+    registrations = git(repo, "worktree", "list", "--porcelain")
+    before = checkout_bytes(result.path)
+    response = cleanup(repo, result, *options, **kwargs)
+    assert_refused(response, result.path, branch)
+    assert checkout_bytes(result.path) == before
+    assert git(repo, "show-ref") == refs
+    assert git(repo, "worktree", "list", "--porcelain") == registrations
+    assert slots(repo, "orders") == [result.slot]
+
+
+def test_remove_an_integrated_task_and_delete_only_its_temporary_branch_from_a_stale_caller(repo):
+    caller = caller_checkout(repo)
+    result = completed_work(repo, "--destination", "main")
+    git(repo, "merge", "--ff-only", result.tip)
+    git(repo, "commit", "--allow-empty", "-qm", "later integration")
+    before = git(repo, "rev-parse", "main")
+    assert git(caller, "rev-parse", "HEAD") != result.tip
+    response = cleanup(caller, result)
+    assert_removed(repo, result, response)
+    assert git(repo, "branch", "--list", "orders") == ""
+    assert git(repo, "rev-parse", "main") == before
+
+
+def output_receipt(name="build/report", run="spring"):
+    return json.dumps({
+        "run": run, "path": name, "sha256": hashlib.sha256(b"reproducible report").hexdigest(),
+    })
+
+
+@pytest.fixture
+def generated(repo):
+    (repo / ".git/info").mkdir(exist_ok=True)
+    (repo / ".git/info/exclude").write_text("build/\nignored/\n")
+    result = completed_work(repo, "--destination", "main", "--expected-output", output_receipt())
+    git(repo, "merge", "--ff-only", result.tip)
+    output = result.path / "build/report"
+    output.parent.mkdir()
+    output.write_bytes(b"reproducible report")
+    return result, output
+
+
+def test_release_only_the_integrated_task_with_a_verified_output_while_its_sibling_writes(repo, generated):
+    result, output = generated
+    sibling, sibling_slot = checkout(repo, "billing")
+    (sibling / "draft").write_bytes(b"in progress")
+    slots(repo, "batch", LIMIT - 2)
+    response = cleanup(repo, result, "--output", output_receipt())
+    assert_removed(repo, result, response)
+    assert (sibling / "draft").read_bytes() == b"in progress"
+    assert slots(repo, "billing") == [sibling_slot]
+    assert outcome(reserve(repo, "next")) == (0, "reserved", 1)
+    assert outcome(reserve(repo, "overflow")) == (0, "queued", 0)
+
+
+@pytest.mark.parametrize("change", ["unknown", "edited", "other-run", "nested-secret", "symlink"])
+def test_keep_unverified_outputs_and_private_files_inside_ignored_directories(repo, generated, change):
+    result, output = generated
+    receipt = output_receipt(run="winter" if change == "other-run" else "spring")
+    if change == "edited":
+        output.write_bytes(b"user changes")
+        receipt = json.dumps({**json.loads(receipt), "sha256": hashlib.sha256(output.read_bytes()).hexdigest()})
+    if change == "nested-secret":
+        (output.parent / ".env.local").write_bytes(b"private")
+    if change == "symlink":
+        target = output.rename(repo.parent / "outside")
+        output.symlink_to(target)
+    options = [] if change == "unknown" else ["--output", receipt]
+    assert_retained(repo, result, *options)
+    if change == "symlink":
+        assert target.read_bytes() == b"reproducible report"
+
+
+@pytest.mark.parametrize("name", ["build/report", "build/.env", "build/evidence.log", "build/notes"])
+def test_a_matching_digest_supplied_at_cleanup_cannot_claim_a_previously_unknown_file(repo, integrated, name):
+    with (repo / ".git/info/exclude").open("a") as rules:
+        rules.write("build/\n")
+    (integrated.path / "build").mkdir()
+    (integrated.path / name).write_bytes(b"reproducible report")
+    assert_retained(repo, integrated, "--output", output_receipt(name))
+
+
+def local_publication(repo):
+    result = completed_work(repo, "--kind", "pr", "--destination", "origin/orders")
+    remote = repo.parent / "publication.git"
+    git(repo, "clone", "-q", "--bare", "--no-local", repo, remote)
+    git(repo, "remote", "add", "origin", remote)
+    git(repo, "fetch", "-q", "origin")
+    return result, remote
+
+
+def test_remove_a_published_pr_checkout_and_keep_both_branches_at_the_accepted_commit(repo):
+    result, remote = local_publication(repo)
+    response = cleanup(repo, result)
+    assert_removed(repo, result, response)
+    for root in [repo, remote]:
+        assert git(root, "rev-parse", "refs/heads/orders") == result.tip
+
+
+@pytest.mark.parametrize("change", ["unpublished", "missing", "remote-moved", "local-moved", "local-missing", "offline"])
+def test_preserve_the_pr_when_either_branch_cannot_be_verified_at_the_accepted_commit(repo, change):
+    result, remote = local_publication(repo)
+    if change == "unpublished":
+        git(repo, "remote", "remove", "origin")
+    if change == "missing":
+        git(remote, "update-ref", "-d", "refs/heads/orders")
+    if change == "remote-moved":
+        git(remote, "update-ref", "refs/heads/orders", "main")
+    if change == "local-moved":
+        git(result.path, "commit", "--allow-empty", "-qm", "unpublished work")
+    if change == "local-missing":
+        git(repo, "update-ref", "-d", "refs/heads/orders")
+    if change == "offline":
+        git(repo, "remote", "set-url", "origin", repo.parent / "missing.git")
+    remote_refs = git(remote, "show-ref")
+    assert_retained(repo, result)
+    assert git(remote, "show-ref") == remote_refs
+
+
+@pytest.mark.parametrize("change", [
+    "staged", "unstaged", "untracked", "ignored", "evidence", "assume-unchanged", "skip-worktree",
+])
+def test_preserve_local_changes_even_when_git_status_hides_them(repo, integrated, change):
+    path = integrated.path
+    if change in ("assume-unchanged", "skip-worktree"):
+        git(path, "update-index", f"--{change}", "invoice")
+        (path / "invoice").write_bytes(b"hidden edits")
+        assert git(path, "status", "--porcelain", "--ignored", "--untracked-files=all") == ""
+    elif change in ("staged", "unstaged"):
+        (path / "invoice").write_bytes(b"local edits")
+        if change == "staged":
+            git(path, "add", "invoice")
+    elif change == "untracked":
+        (path / "notes").write_bytes(b"personal")
+    else:
+        with (repo / ".git/info/exclude").open("a") as rules:
+            rules.write("ignored/\n")
+        folder = path / "ignored/nested"
+        folder.mkdir(parents=True)
+        name = ".env.local" if change == "ignored" else "proof.log"
+        (folder / name).write_bytes(b"private")
+    assert_retained(repo, integrated)
+
+
+@pytest.mark.parametrize("change", ["wrong-run", "replaced", "locked", "symlink", "index-lock", "foreign-record"])
+def test_keep_an_uncertain_checkout_and_its_reservation(repo, integrated, change):
+    path = integrated.path
+    if change == "replaced":
+        replace_checkout(path)
+    if change == "locked":
+        git(repo, "worktree", "lock", path)
+    if change == "index-lock":
+        registration = Path(git(path, "rev-parse", "--absolute-git-dir"))
+        (registration / "index.lock").touch()
+    if change == "foreign-record":
+        damage_record(repo / ".git" / f"worktree-{integrated.slot}.json", "owner")
+    if change == "symlink":
+        original = path.rename(repo.parent / "original")
+        path.symlink_to(original, target_is_directory=True)
+    assert_retained(repo, integrated, run="summer" if change == "wrong-run" else "spring")
+    if change == "symlink":
+        assert path.readlink() == original
+
+
+@pytest.mark.parametrize("change", ["missing", "unspecified", "merged-elsewhere", "unrelated-base", "conflict"])
+def test_require_the_recorded_destination_and_an_unconflicted_task_based_on_the_reserved_commit(repo, change):
+    destination = [] if change == "unspecified" else ["--destination", "main"]
+    result = completed_work(repo, *destination)
+    if change == "unspecified":
+        git(repo, "merge", "--ff-only", result.tip)
+    if change == "merged-elsewhere":
+        git(repo, "switch", "-qc", "other")
+        git(repo, "merge", "--ff-only", result.tip)
+    if change == "unrelated-base":
+        root = git(repo, "commit-tree", "orders^{tree}", "-m", "unrelated")
+        git(repo, "update-ref", "refs/heads/orders", root)
+        result = Result(result.path, result.slot, git(result.path, "rev-parse", "HEAD"))
+        git(repo, "merge", "--allow-unrelated-histories", "-qm", "integrated", result.tip)
+    if change == "conflict":
+        (repo / "invoice").write_bytes(b"other invoice")
+        git(repo, "add", "invoice")
+        git(repo, "commit", "-qm", "conflicting invoice")
+        git(repo, "merge", "-q", "-s", "ours", "-m", "integrate orders", result.tip)
+        merged = subprocess.run(["git", "merge", "main^1"], cwd=result.path, capture_output=True)
+        assert merged.returncode == 1 and git(result.path, "ls-files", "-u")
+    assert_retained(repo, result)
+
+
+@pytest.mark.parametrize("hold", ["unaccepted", "worker", "pause", "old-acceptance"])
+def test_require_acceptance_of_the_current_tip_and_stopped_writers_before_cleanup(repo, integrated, hold):
+    result = integrated
+    if hold == "unaccepted":
+        result = Result(result.path, result.slot, "")
+    if hold == "old-acceptance":
+        git(result.path, "commit", "--allow-empty", "-qm", "after acceptance")
+        git(repo, "merge", "--ff-only", "orders")
+    options = ["--paused"] if hold == "pause" else []
+    assert_retained(repo, result, *options, stopped=hold != "worker")
+
+
+@pytest.mark.parametrize("reuse", [True, False])
+def test_retire_a_stopped_detached_verifier_only_at_its_recorded_tip_and_honor_slot_reuse(repo, reuse):
+    slots(repo, "batch", LIMIT - 2)
+    task, helper = slots(repo, "orders", 2)
+    primary = ready(create(repo, "orders", task), repo / ".worktrees/spring-orders")
+    verification = create(repo, "orders", helper, "--detach")
+    path = ready(verification, Path(verification[1]["path"]))
+    result = Result(path, helper, git(path, "rev-parse", "HEAD"))
+    options = ["--reuse"] if reuse else []
+    response = cleanup(repo, result, *options)
+    assert_removed(repo, result, response, "vacant" if reuse else "released")
+    assert git(primary, "branch", "--show-current") == "orders"
+    if reuse:
+        assert slots(repo, "orders", 2) == [task, helper]
+        assert outcome(reserve(repo, "next")) == (0, "queued", 0)
+        ready(create(repo, "orders", helper, "--detach"), path)
+    else:
+        assert slots(repo, "orders") == [task]
+        assert outcome(reserve(repo, "next")) == (0, "reserved", 1)
+
+
+@pytest.mark.parametrize("change", ["unverified", "moved", "running"])
+def test_keep_a_detached_checkout_when_the_recorded_result_or_stoppage_is_uncertain(repo, change):
+    path, slot = checkout(repo, "orders", "--detach")
+    if change == "moved":
+        git(path, "commit", "--allow-empty", "-qm", "unexpected commit")
+    tip = "" if change == "unverified" else git(path, "rev-parse", "HEAD")
+    assert_retained(repo, Result(path, slot, tip), branch=None, stopped=change != "running")
+
+
+def intercept_git(monkeypatch, result, script):
+    wrapper = result.path.parent.parent.parent / "git"
+    monkeypatch.setenv("REAL_GIT", shutil.which("git"))
+    monkeypatch.setenv("CHECKOUT", str(result.path))
+    wrapper.write_text(f'#!/bin/sh\nset -e\n{script}\nexec "$REAL_GIT" "$@"\n')
+    wrapper.chmod(0o755)
+    monkeypatch.setenv("PATH", str(wrapper.parent) + os.pathsep + os.environ["PATH"])
+    return wrapper
+
+
+@pytest.mark.parametrize("mutation", ["path", "tip", "file"])
+def test_recheck_identity_tip_and_contents_after_the_first_file_inventory(repo, integrated, monkeypatch, mutation):
+    monkeypatch.setenv("MUTATION", mutation)
+    wrapper = intercept_git(monkeypatch, integrated, """
+case " $* " in
+  *" ls-files "*)
+    "$REAL_GIT" "$@"
+    mv "$0" "$0.triggered"
+    case "$MUTATION" in
+      path)
+        mv "$CHECKOUT" "$CHECKOUT.original"
+        mkdir "$CHECKOUT"
+        cp "$CHECKOUT.original/.git" "$CHECKOUT.original/invoice" "$CHECKOUT/"
+        ;;
+      tip) "$REAL_GIT" -C "$CHECKOUT" commit -q --allow-empty -m later ;;
+      file) printf private > "$CHECKOUT/.env.local" ;;
+    esac
+    exit 0 ;;
+esac
+""")
+    response = cleanup(repo, integrated)
+    assert_refused(response, integrated.path, "orders")
+    assert wrapper.with_suffix(".triggered").exists()
+    assert (integrated.path / "invoice").read_bytes() == b"accepted"
+    assert git(repo, "rev-parse", "orders") == git(integrated.path, "rev-parse", "HEAD")
+    if mutation == "path":
+        assert (integrated.path.with_suffix(".original") / "invoice").read_bytes() == b"accepted"
+    if mutation == "file":
+        assert (integrated.path / ".env.local").read_bytes() == b"private"
+    if mutation == "tip":
+        assert git(repo, "log", "-1", "--format=%s", "orders") == "later"
+
+
+@pytest.mark.parametrize("point", ["before", "after"])
+def test_resume_interrupted_removal_only_for_the_same_run_and_skip_completed_steps(repo, integrated, monkeypatch, point):
+    slots(repo, "batch", LIMIT - 1)
+    monkeypatch.setenv("INTERRUPTION", point)
+    wrapper = intercept_git(monkeypatch, integrated, """
+case " $* " in
+  *" worktree remove "*)
+    if [ "$INTERRUPTION" = after ]; then
+        "$REAL_GIT" "$@"
+    fi
+    kill -KILL "$PPID"
+    exit 1 ;;
+esac
+""")
+    interrupted = subprocess.run(
+        [sys.executable, SCRIPT, "cleanup", "--run", "spring", "--item", "orders",
+         "--slot", integrated.slot, "--accepted-tip", integrated.tip, "--stopped"],
+        cwd=repo, capture_output=True, timeout=30,
+    )
+    assert interrupted.returncode < 0, interrupted
+    wrapper.unlink()
+    assert integrated.path.exists() == (point == "before")
+    assert git(repo, "rev-parse", "orders") == integrated.tip
+    assert outcome(reserve(repo, "waiting")) == (0, "queued", 0)
+    assert outcome(cleanup(repo, integrated, run="winter"))[:2] == (1, "refused")
+    assert git(repo, "rev-parse", "orders") == integrated.tip
+    assert_removed(repo, integrated, cleanup(repo, integrated))
+    assert git(repo, "branch", "--list", "orders") == ""
+    slots(repo, "waiting")
+    before = git(repo, "show-ref")
+    assert_removed(repo, integrated, cleanup(repo, integrated))
+    assert git(repo, "show-ref") == before
+    assert outcome(reserve(repo, "overflow")) == (0, "queued", 0)
+
+
+def test_keep_the_branch_and_slot_when_unforced_removal_fails_then_reconcile_before_retry(repo, integrated, monkeypatch):
+    slots(repo, "batch", LIMIT - 1)
+    wrapper = intercept_git(monkeypatch, integrated, """
+case " $* " in
+  *" worktree remove "*) exit 1 ;;
+esac
+""")
+    assert_retained(repo, integrated)
+    assert outcome(reserve(repo, "waiting")) == (0, "queued", 0)
+    wrapper.unlink()
+    assert_removed(repo, integrated, cleanup(repo, integrated))
+    assert git(repo, "branch", "--list", "orders") == ""
+    assert outcome(reserve(repo, "waiting")) == (0, "reserved", 1)
+
+
+@pytest.mark.parametrize("failure", ["branch-moved", "destination-rewound", "deletion-failed"])
+def test_preserve_the_task_branch_if_refs_change_after_removal_or_safe_deletion_fails(repo, integrated, monkeypatch, failure):
+    git(repo, "commit", "--allow-empty", "-qm", "later main")
+    later = git(repo, "rev-parse", "main")
+    monkeypatch.setenv("FAILURE", failure)
+    intercept_git(monkeypatch, integrated, """
+case " $* " in
+  *" worktree remove "*)
+    "$REAL_GIT" "$@"
+    case "$FAILURE" in
+      branch-moved) "$REAL_GIT" update-ref refs/heads/orders main ;;
+      destination-rewound) "$REAL_GIT" update-ref refs/heads/main main~2 ;;
+    esac
+    exit 0 ;;
+  *" branch -d "*|*" branch --delete "*) exit 1 ;;
+esac
+""")
+    response = cleanup(repo, integrated)
+    assert_refused(response, integrated.path, "orders")
+    assert not integrated.path.exists()
+    expected = later if failure == "branch-moved" else integrated.tip
+    assert git(repo, "rev-parse", "refs/heads/orders") == expected
+    assert slots(repo, "orders") == [integrated.slot]
