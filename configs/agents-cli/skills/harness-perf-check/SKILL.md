@@ -87,6 +87,7 @@ The ceiling rounds up 5,000 tokens at 0.75 words per token to allow room for inl
 name: example-skill
 description: "..."
 words-budget: 4096
+---
 ```
 
 The report shows `words=N(>budget (override; default=2048))` only when the skill exceeds its effective word budget.
