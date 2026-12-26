@@ -13,7 +13,7 @@ This guide is for human readers. The steps in [SKILL.md](../SKILL.md) take prece
 
 - The **roster** tracks every attempt for launch and pause checks. It records the ID, parent, worker handle, subprocesses, outcome and any replacement link.
 
-- The **acceptance roster** counts each required result once. Use only verified replacements for the same work. Include both attempts’ descendants and hold unresolved children.
+- The **acceptance roster** counts each result once. One or more verified replacements must cover the failed assignment without gaps or overlaps. Unresolved descendants from any attempt block acceptance.
 
 - A **race** means workers try competing solutions to the same problem.
 

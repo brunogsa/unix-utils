@@ -61,8 +61,9 @@ Proceed only on exit 0. On exit 1, preserve work and report the hold. On exit 2 
 - Keep each agent assignment well below 64 turns. Group mechanical edits into batches of 4 to 6 files. Specify when each loop that collects or checks results must stop.
   - Five sessions lost all work on a task when an agent reached the cap or went silent for 45 minutes.
 
-- Confirm the agent has stopped before reassigning a smaller task if it hits the turn cap or if neither it nor its children write to the transcript for 16 minutes.
+- At the turn cap or after 16 minutes of transcript silence across the worker and its descendants, request a stop for the worker, all descendants and all subprocesses.
   - In 99% of healthy runs, the longest silence lasts under 10.2 minutes. Waiting past 16 wastes time.
+  - [Confirm inactivity](#replace-a-failed-attempt) before reassigning smaller tasks. A silent worker can still write files.
 
 - Treat 32 minutes as a soft limit. When an agent exceeds it, decide whether to split its task or treat it as stuck.
   - Half of all subagents finish within 3.3 minutes. After 32, the task is too large or the agent is stuck.
@@ -93,11 +94,11 @@ Keep every attempt, including failed launches, in the history for launch checks 
 
 Before retrying, independently confirm that the original worker, all descendants and all subprocesses are inactive. Check launches in flight even if the client returned no handle. Hold the assignment and its dependents while activity remains uncertain.
 
-Give the replacement a fresh ID. Record the original ID and the exact work both attempts cover. Run the launch check against the full history. Verify the replacement’s scope and evidence independently before it can cover that work.
+Use one or more replacements. Give each a fresh, unique ID and record its share of the original assignment alongside the failed ID. Run each launch check against the full history. Independently verify each replacement’s scope and evidence.
 
-For acceptance only, substitute the verified replacement ID once for the failed ID. Keep every descendant of either attempt unless its own verified replacement covers it. Any unresolved child blocks acceptance.
+For acceptance only, substitute the verified IDs for the failed ID if they cover the original scope exactly once, without gaps or overlaps. Keep every attempt’s descendants unless their own verified replacements cover them. Any unresolved descendant blocks acceptance.
 
-For example, if `api/test` fails to launch, keep it in history. Once you confirm inactivity and verify the same tests under `api/test-2`, check `api` and `api/test-2` for acceptance. Include any other children of either attempt.
+For example, if a confirmation pass named `confirm` hits the turn cap, confirm inactivity. Give `confirm-a` findings 1 and 2 and `confirm-b` findings 3 and 4. Keep all three attempts for launches and pauses. Verify both halves before replacing `confirm`.
 
 ## Changes to the personal harness
 
