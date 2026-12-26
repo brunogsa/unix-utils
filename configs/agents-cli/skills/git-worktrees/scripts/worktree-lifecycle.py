@@ -24,6 +24,7 @@ def parse_arguments():
     owner.add_argument("--item", required=True)
     reservation = actions.add_parser("reserve", parents=[owner])
     reservation.add_argument("--helpers", required=True, type=int, help="Peak extra checkouts needed alongside the item")
+    reservation.add_argument("--integration", help="Reserve this PR checkout together with its first task")
     creation = actions.add_parser("create", parents=[owner])
     creation.add_argument("--slot", required=True)
     creation.add_argument("--base", required=True)
@@ -560,7 +561,7 @@ def main() -> int:
         print(json.dumps(result))
         return int(result.get("status") == "refused")
     try:
-        result = reserve(Path.cwd(), run=args.run, item=args.item, helpers=args.helpers)
+        result = reserve(Path.cwd(), run=args.run, item=args.item, helpers=args.helpers, integration=args.integration)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(json.dumps({"status": "refused", "reason": str(error), "slots": []}))
         return 1

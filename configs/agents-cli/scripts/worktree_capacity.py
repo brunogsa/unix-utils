@@ -69,21 +69,23 @@ def _save_reservations(path, *, reservations):
     write_text_atomically(path, json.dumps(records), temp_prefix=STATE_FILE)
 
 
-def _reserve_locked(path, *, owner, count):
+def _reserve_locked(path, run, counts):
     reservations = _read_reservations(path)
-    slots = reservations.get(owner)
-    if slots is not None:
-        if len(slots) != count:
-            run, item = owner
+    missing = {}
+    for item, count in counts.items():
+        slots = reservations.get((run, item))
+        if slots is None:
+            missing[item] = count
+        elif len(slots) != count:
             raise ValueError(f"{run}/{item} already reserved {len(slots)} slots")
-        return {"status": "reserved", "slots": slots}
     occupied = sum(map(len, reservations.values()))
-    if occupied + count > LIMIT:
-        return {"status": "queued", "slots": []}
-    slots = [uuid4().hex for _ in range(count)]
-    reservations[owner] = slots
-    _save_reservations(path, reservations=reservations)
-    return {"status": "reserved", "slots": slots}
+    if occupied + sum(missing.values()) > LIMIT:
+        return {}
+    for item, count in missing.items():
+        reservations[run, item] = [uuid4().hex for _ in range(count)]
+    if missing:
+        _save_reservations(path, reservations=reservations)
+    return {item: reservations[run, item] for item in counts}
 
 
 def capacity_path(repo: Path) -> Path:
@@ -124,11 +126,22 @@ def release_slot(path, *, owner, slot, resume=False):
     _save_reservations(path, reservations=reservations)
 
 
-def reserve(repo: Path, run: str, item: str, helpers: int) -> dict:
+def reserve(repo: Path, run: str, item: str, helpers: int, *, integration=None) -> dict:
     if not _valid_id(run) or not _valid_id(item):
         raise ValueError("Run and item IDs must start with a letter or digit and use only letters, digits, ., _ or -")
     if type(helpers) is not int or helpers < 0:
         raise ValueError("Helpers must be a nonnegative integer")
+    counts = {item: helpers + 1}
+    if integration is not None:
+        if not _valid_id(integration) or integration == item:
+            raise ValueError("Expected a distinct integration item ID")
+        counts[integration] = 1
     path = capacity_path(repo)
     with locked_capacity(path):
-        return _reserve_locked(path, owner=(run, item), count=helpers + 1)
+        groups = _reserve_locked(path, run, counts)
+    if not groups:
+        return {"status": "queued", "slots": []}
+    result = {"status": "reserved", "slots": groups[item]}
+    if integration is not None:
+        result["integration"] = groups[integration]
+    return result

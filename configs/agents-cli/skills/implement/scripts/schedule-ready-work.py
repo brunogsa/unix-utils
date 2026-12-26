@@ -115,14 +115,14 @@ def selected_tasks(request, plan, records):
                 yield label, number
 
 
-def integration_record(request, label, parents, records):
+def integration_record(request, label, number, parents, records):
     pr = request["prs"][label]
     if label in records:
         record = records[label]
         verify_integration(request, label, parents, record)
         return record
     return {
-        "integration": create_integration(request, label, parents),
+        "integration": create_integration(request, label, parents, number),
         "parent_tips": parents, "root_tip": request["tip"], "owner": pr["owner"],
         "active": [], "completed": [], "pending": [], "workers": {},
     }
@@ -142,7 +142,7 @@ def dispatch_selected(request, directory, result):
             reason = headroom_hold(request.get("timeout_seconds", 30))
             if reason:
                 raise Hold(reason)
-            record = integration_record(request, label, parents, records)
+            record = integration_record(request, label, number, parents, records)
             if label not in records:
                 save_record(directory, label, record)
                 records[label] = record

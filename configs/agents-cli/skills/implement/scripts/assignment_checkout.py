@@ -20,14 +20,23 @@ def lifecycle(action, run, item, *args):
     return reply
 
 
-def provision_branch(run, item, destination, *, base, task=None):
-    if task is None:
-        branch, helpers, kind = destination, 0, "pr"
+def provision_branch(request, label, number, *, base, kind):
+    run = request["run"]
+    task_item = f"{label}-task-{number}"
+    helpers = request["tasks"][number]["helpers"]
+    destination = request["prs"][label]["branch"]
+    args = ["--helpers", str(helpers)]
+    if kind == "pr":
+        item = label
+        branch = destination
         destination = f"origin/{branch}"
+        args.extend(["--integration", label])
     else:
-        branch, helpers, kind = f"tasks/{run}/{item}", task["helpers"], "task"
+        item = task_item
+        branch = f"tasks/{run}/{item}"
     git("check-ref-format", f"refs/heads/{branch}")
-    slots = lifecycle("reserve", run, item, "--helpers", str(helpers))["slots"]
+    reservation = lifecycle("reserve", run, task_item, *args)
+    slots = reservation["integration"] if kind == "pr" else reservation["slots"]
     checkout = lifecycle(
         "create", run, item, "--slot", slots[0], "--branch", branch,
         "--base", base, "--destination", destination, "--kind", kind,
@@ -45,24 +54,17 @@ def merge_parents(checkout, parents):
     return {**checkout, "tip": git("rev-parse", "HEAD", cwd=path)}
 
 
-def create_integration(request, label, parents):
-    branch = request["prs"][label]["branch"]
+def create_integration(request, label, parents, number):
     checkout = provision_branch(
-        request["run"], label, branch,
-        base=next(iter(parents.values()), request["tip"]),
+        request, label, number, kind="pr", base=next(iter(parents.values()), request["tip"]),
     )
     return merge_parents(checkout, parents)
 
 
 def create_assignment(request, label, number, parents, *, integration=None):
     record = request["prs"][label]
-    run = request["run"]
-    item = f"{label}-task-{number}"
     base = integration["tip"] if integration else next(iter(parents.values()), request["tip"])
-    checkout = provision_branch(
-        run, item, record["branch"],
-        base=base, task=request["tasks"][number],
-    )
+    checkout = provision_branch(request, label, number, base=base, kind="task")
     if not integration:
         checkout = merge_parents(checkout, parents)
     return {
