@@ -14,9 +14,12 @@ import importlib.util
 import json
 import os
 import re
+import shlex
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
@@ -98,11 +101,49 @@ def kill_process_group_with_children(process: subprocess.Popen) -> None:
         os.killpg(process.pid, signal.SIGKILL)
 
 
+def isolate_pytest_bytecode(*, directory: Path, environment: dict[str, str]) -> None:
+    launcher = shutil.which("pytest")
+    if not launcher or not Path(launcher).is_absolute() or not Path(launcher).is_file():
+        return
+    with open(launcher, "rb") as script:
+        shebang = script.readline(256)
+    interpreter = re.fullmatch(rb"#!(/\S+/python[0-9.]*) -E\n", shebang)
+    if interpreter:
+        if os.pathsep in str(directory):
+            raise RuntimeError(f"Cannot add {directory} to PATH because it contains {os.pathsep!r}")
+        invocation = shlex.join([os.fsdecode(interpreter[1]), "-EB", launcher])
+        wrapper = directory / "pytest"
+        wrapper.write_text(f'#!/bin/sh\nexec {invocation} "$@"\n', encoding="utf-8")
+        wrapper.chmod(0o700)
+        environment["PATH"] = os.pathsep.join([str(directory), os.environ.get("PATH", os.defpath)])
+
+
 def run_test_command(*, checkout: Path, command: str, timeout_seconds: float) -> tuple[int, str]:
+    temp_root = Path(tempfile.gettempdir()).resolve()
+    if temp_root.is_relative_to(checkout):
+        raise RuntimeError(f"Replay caches require a temporary directory outside {checkout}")
+    with tempfile.TemporaryDirectory(prefix="green-revert-", dir=temp_root) as scratch:
+        directory = Path(scratch)
+        options = os.environ.get("PYTEST_ADDOPTS", "")
+        cache_option = shlex.quote(f"cache_dir={directory / 'cache'}")
+        environment = {
+            **os.environ,
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTEST_ADDOPTS": f"{options} -o {cache_option}",
+        }
+        isolate_pytest_bytecode(directory=directory, environment=environment)
+        return run_in_checkout(
+            checkout=checkout, command=command, timeout_seconds=timeout_seconds, environment=environment
+        )
+
+
+def run_in_checkout(
+    *, checkout: Path, command: str, timeout_seconds: float, environment: dict[str, str]
+) -> tuple[int, str]:
     process = subprocess.Popen(
         ["bash", "-c", command],
         cwd=checkout,
-        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        env=environment,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
