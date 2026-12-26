@@ -236,6 +236,8 @@ def _node_tools_path_in_checkout(repo, installed):
     if target.returncode != 0 or Path(target.stdout.rstrip("\n")).resolve() != source_common_dir.resolve():
         return None
     source_path = installed.parent.resolve() / installed.name
+    if not _is_safe_source(source_root, source_path):
+        return None
     try:
         return source_path.relative_to(source_root.resolve())
     except ValueError:
