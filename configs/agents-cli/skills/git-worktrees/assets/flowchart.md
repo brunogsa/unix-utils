@@ -5,7 +5,7 @@ lines-budget: off
 
 # Run tasks in worktrees
 
-The coordinating agent gives each eligible task its own Git worktree, then merges accepted branches in task order. The [run-tasks-in-worktrees skill](../SKILL.md) defines the workflow.
+The coordinating agent gives each eligible task its own Git worktree, then merges accepted branches in task order. The [git-worktrees skill](../SKILL.md) defines the workflow.
 
 Numbered pseudo-code comments match the diagram node IDs.
 
@@ -134,7 +134,7 @@ The pseudo-code shows what the coordinating agent does. It does not run.
 
 ```python
 # 1 · Caller owns candidate selection and supplies the common base commit.
-def run_tasks_in_worktrees(candidates, files_by_item, base_commit, slug):
+def git_worktrees(candidates, files_by_item, base_commit, slug):
     wave = defer_file_overlaps(candidates, files_by_item) # 2 ·
     wave = defer_main_checkout_overlaps(wave)             # 3 ·
     wave = wave[:4]                                      # 4 ·

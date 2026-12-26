@@ -253,7 +253,7 @@ flowchart TB
 
 ### Execution leaves commits and inspectable proof
 
-The worktree runner receives eligible tasks, paths, a base commit, and a run identifier directly. A worker receives the task, branch, and worktree path. The runner retains caller-owned worktrees and those with unresolved work, cleanup failures, or outstanding proof files, including proof outside `proofs/`. [Worktree runner](skills/run-tasks-in-worktrees/SKILL.md)
+The worktree runner receives eligible tasks, paths, a base commit, and a run identifier directly. A worker receives the task, branch, and worktree path. The runner retains caller-owned worktrees and those with unresolved work, cleanup failures, or outstanding proof files, including proof outside `proofs/`. [Worktree runner](skills/git-worktrees/SKILL.md)
 
 A `proof_<slug>.md` in the checkout records commands, expected and observed behavior, and outcomes. Keep raw receipts in `proofs/` when needed. The delivery report `delivery-report_<slug>.md` gives the human a summary and links the proof after implementation. [Evidence contract](skills/proof-standards/SKILL.md) · [Implementation](skills/implement/SKILL.md)
 
@@ -265,7 +265,7 @@ If any source or link cannot be verified, the worker checkout stays available an
 flowchart TB
     implement["implement"]
     planner["read-plan-tasks"]
-    runner["run-tasks-in-worktrees"]
+    runner["git-worktrees"]
     worker[["TDD chain or direct-coder, per task lane"]]
     evidence[("Worker evidence report and linked proof")]
     local[("Delivery checkout copies")]
@@ -295,7 +295,7 @@ flowchart TB
     n5["watch-pr"]
     n6["create-pr"]
     n7["quality-gate"]
-    n8["run-tasks-in-worktrees"]
+    n8["git-worktrees"]
     n9["task-status-markers"]
     n10["commit-standards"]
     n11["measure-code-changes"]

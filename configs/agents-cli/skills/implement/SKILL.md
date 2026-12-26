@@ -68,7 +68,7 @@ Only for PR-label runs, load [`references/pr-awareness.md`](references/pr-awaren
 
 ## 1. Pre-flight (orchestrator)
 
-Keep §1.2's worktree for the human. `run-tasks-in-worktrees` manages the worktrees it creates.
+Keep §1.2's worktree for the human. `git-worktrees` manages the worktrees it creates.
 
 **Run §1 and §2 once** before execution. §3 starts each unit.
 
@@ -383,7 +383,7 @@ For `tdd-green-coder`, run the [test-driven-development skill](../test-driven-de
 
 Exit 1 means the task section is malformed. Stop under §1.3 before choosing a lane.
 
-For §5.4's `run-tasks-in-worktrees` wave, check every eligible ID and dispatch a separate batch per lane.
+For §5.4's `git-worktrees` wave, check every eligible ID and dispatch a separate batch per lane.
 
 Spawn one fresh-context `agent(subAgent=<lane>, title=Implement task <N>: <task subject>)` per task in the background. Only background dispatch supports the Monitor cap.
 
@@ -596,7 +596,7 @@ Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` an
 - **`next-task`**. Repeat §3.4 for the ID in `task`. Skip §1, §2 and §3.1-§3.3.
   - **When `stack.wanted` is true, use the next ID in `stack.order` instead**. Dispatch it alone. See "Stacked mode is strictly sequential" in `stacked-by-task.md`.
 
-  - When `--eligible-set` returns several IDs, load `run-tasks-in-worktrees` and dispatch them together.
+  - When `--eligible-set` returns several IDs, load `git-worktrees` and dispatch them together.
     - The skill defines its four inputs. Use the unit branch's HEAD when that group of tasks starts as its base. Never use `batch_base_sha`.
 
     - Before each spawn it writes `in_progress`, `branch` and `worktree_path` to this state file.
