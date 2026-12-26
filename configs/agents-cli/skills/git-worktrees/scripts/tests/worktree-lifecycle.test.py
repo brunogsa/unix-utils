@@ -750,6 +750,80 @@ def test_remove_an_integrated_task_and_delete_only_its_temporary_branch_from_a_s
     assert git(repo, "rev-parse", "main") == before
 
 
+@pytest.fixture
+def dependencies(repo):
+    (repo / ".git/info").mkdir(exist_ok=True)
+    (repo / ".git/info/exclude").write_text("node_modules/\nvendor/\n.env*\n")
+    for name in ("node_modules", "vendor"):
+        (repo / name).mkdir()
+        (repo / name / "package").write_text(name)
+    return "--require", "node_modules", "--require", "vendor"
+
+
+@pytest.fixture
+def provisioned(repo, dependencies):
+    result = completed_work(repo, "--destination", "main", *dependencies)
+    git(repo, "merge", "--ff-only", result.tip)
+    return result
+
+
+def test_release_an_integrated_checkout_and_preserve_both_dependency_directories(repo, provisioned):
+    for name in ("node_modules", "vendor"):
+        assert (provisioned.path / name).readlink() == repo / name
+    assert_removed(repo, provisioned, cleanup(repo, provisioned))
+    assert git(repo, "branch", "--list", "orders") == ""
+    assert git(repo, "rev-parse", "main") == provisioned.tip
+    for name in ("node_modules", "vendor"):
+        assert (repo / name / "package").read_text() == name
+
+
+@pytest.mark.parametrize("change", ["same-target", "redirected", "missing", "directory", "new-source", "source-link"])
+def test_inspection_and_cleanup_refuse_a_changed_dependency_even_at_the_original_path(repo, dependencies, change):
+    path, slot = checkout(repo, "orders", "--destination", "main", *dependencies)
+    source = repo / "vendor"
+    link = path / "vendor"
+    if change in ("new-source", "source-link"):
+        original = source.rename(repo / "original")
+        if change == "source-link":
+            source.symlink_to(original)
+        else:
+            source.mkdir()
+            (source / "package").write_bytes(b"replacement")
+    else:
+        link.rename(repo / "original-link")
+        if change == "same-target":
+            link.symlink_to(source)
+        elif change == "redirected":
+            link.symlink_to(repo / "node_modules")
+        elif change == "directory":
+            link.mkdir()
+            (link / "private").write_bytes(b"local")
+    before = checkout_bytes(path)
+    sources = checkout_bytes(source)
+    assert_refused(lifecycle(repo, "inspect", "orders", slot), path, "orders")
+    assert checkout_bytes(path) == before
+    assert_retained(repo, Result(path, slot, git(path, "rev-parse", "HEAD")))
+    assert checkout_bytes(source) == sources
+    assert (repo / "node_modules/package").read_text() == "node_modules"
+
+
+@pytest.mark.parametrize("blocker", ["ignored-secret", "foreign-link", "staged", "unstaged"])
+def test_keep_every_required_link_when_other_local_work_blocks_removal(repo, provisioned, blocker):
+    path = provisioned.path
+    if blocker == "ignored-secret":
+        (path / ".env.local").write_bytes(b"private")
+    elif blocker == "foreign-link":
+        (path / "another-package").symlink_to(repo / "vendor")
+    else:
+        (path / "invoice").write_bytes(b"draft")
+        if blocker == "staged":
+            git(path, "add", "invoice")
+    links = [path / "node_modules", path / "vendor"]
+    identities = [link.lstat().st_ino for link in links]
+    assert_retained(repo, provisioned)
+    assert [link.lstat().st_ino for link in links] == identities
+
+
 def output_receipt(name="build/report", run="spring"):
     return json.dumps({
         "run": run, "path": name, "sha256": hashlib.sha256(b"reproducible report").hexdigest(),
@@ -964,6 +1038,55 @@ def intercept_git(monkeypatch, result, script):
     wrapper.chmod(0o755)
     monkeypatch.setenv("PATH", str(wrapper.parent) + os.pathsep + os.environ["PATH"])
     return wrapper
+
+
+def test_refuse_a_dependency_link_replaced_during_inventory_before_unlinking_either_link(repo, provisioned, monkeypatch):
+    wrapper = intercept_git(monkeypatch, provisioned, """
+case " $* " in
+  *" ls-files "*)
+    "$REAL_GIT" "$@"
+    mv "$0" "$0.triggered"
+    mv "$CHECKOUT/vendor" "$CHECKOUT/../../original-link"
+    ln -s "$(readlink "$CHECKOUT/../../original-link")" "$CHECKOUT/vendor"
+    exit 0 ;;
+esac
+""")
+    response = cleanup(repo, provisioned)
+    assert_refused(response, provisioned.path, "orders")
+    assert wrapper.with_suffix(".triggered").exists()
+    assert (provisioned.path / "vendor").readlink() == repo / "vendor"
+    assert (provisioned.path / "vendor").lstat().st_ino != (repo / "original-link").lstat().st_ino
+    assert (provisioned.path / "node_modules").readlink() == repo / "node_modules"
+    assert git(repo, "rev-parse", "orders") == provisioned.tip
+
+
+@pytest.mark.parametrize("replacement", [False, True], ids=["resume", "foreign-link"])
+def test_resume_after_unlinking_dependencies_only_if_the_paths_stay_vacant(repo, provisioned, monkeypatch, replacement):
+    wrapper = intercept_git(monkeypatch, provisioned, """
+case " $* " in
+  *" worktree remove "*)
+    kill -KILL "$PPID"
+    exit 1 ;;
+esac
+""")
+    interrupted = subprocess.run(
+        [sys.executable, SCRIPT, "cleanup", "--run", "spring", "--item", "orders",
+         "--slot", provisioned.slot, "--accepted-tip", provisioned.tip, "--stopped"],
+        cwd=repo, capture_output=True, timeout=30,
+    )
+    assert interrupted.returncode < 0, interrupted
+    wrapper.unlink()
+    for name in ("node_modules", "vendor"):
+        assert not os.path.lexists(provisioned.path / name)
+        assert (repo / name / "package").read_text() == name
+    assert_retained(repo, provisioned, run="winter")
+    if replacement:
+        (provisioned.path / "vendor").symlink_to(repo / "vendor")
+        assert_retained(repo, provisioned)
+    else:
+        assert_removed(repo, provisioned, cleanup(repo, provisioned))
+        assert git(repo, "branch", "--list", "orders") == ""
+    assert (repo / "vendor/package").read_text() == "vendor"
 
 
 @pytest.mark.parametrize("mutation", ["path", "tip", "file"])
