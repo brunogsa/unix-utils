@@ -148,6 +148,22 @@ def verify_record(request, label, record):
     return plan.changes[label]
 
 
+def reconcile_task(event, record, worker):
+    task = worker["task"]
+    if task in record["active"] or event["previous_tip"] != worker["tip"]:
+        raise Hold(f"Task {task} requires the recorded stopped worker tip")
+    if event["approved"] is not True or event["verified"] is not True:
+        raise Hold(f"Task {task} requires approval and independent verification of the changed series")
+    base = record["integration"]["tip"]
+    tip = event["tip"]
+    if event["base_tip"] != base or tip == worker["tip"]:
+        raise Hold(f"Task {task} requires a changed tip on the current integration base")
+    updated = {**worker, "tip": tip}
+    clean_directory(updated)
+    git("merge-base", "--is-ancestor", base, tip)
+    return {**record, "candidate": None, "workers": {**record["workers"], str(task): updated}}
+
+
 def transition(request, record):
     event = request["event"]
     label = event["pr"]
@@ -166,6 +182,8 @@ def transition(request, record):
     if action == "finish":
         return finish(event, record, worker)
     require_next(plan.changes[label], record, event["task"])
+    if action == "reconcile_task":
+        return reconcile_task(event, record, worker)
     path = clean_directory(worker)
     if action == "prepare":
         return prepare(record, worker, path)
