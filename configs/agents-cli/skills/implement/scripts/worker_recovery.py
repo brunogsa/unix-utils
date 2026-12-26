@@ -1,4 +1,4 @@
-from delivery_plan import Hold
+from delivery_plan import Hold, git
 from task_integration import clean_directory, verify_record
 
 
@@ -15,7 +15,10 @@ def verify_stopped(request, label, record):
         raise Hold(f"{label} must reconcile publication before resuming")
     verify_record(request, label, record)
     for worker in record["workers"].values():
-        clean_directory(worker)
+        if worker["task"] in record["completed"]:
+            git("merge-base", "--is-ancestor", worker["tip"], record["integration"]["tip"])
+        else:
+            clean_directory(worker)
 
 
 def verify_run(request, records):
