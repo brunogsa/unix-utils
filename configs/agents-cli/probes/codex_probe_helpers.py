@@ -208,6 +208,8 @@ def checkout_with_instructions(*, repo, head, item, instructions):
                 raise reservations.ToolError(f"Probe directory changed at {file.parent}")
             if output:
                 retire_probe_output(file=file, output=output, contents=contents)
+            elif os.path.lexists(file) and not git(checkout, "ls-files", "--", name):
+                raise reservations.ToolError(f"Unverified probe file at {file}")
             if directory and file.parent != checkout:
                 file.parent.rmdir()
             reservations._lifecycle(repo, "cleanup", *owner, "--accepted-tip", head,
