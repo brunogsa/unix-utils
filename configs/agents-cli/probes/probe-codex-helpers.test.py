@@ -8,6 +8,7 @@ git against a throwaway repo in tmp_path, never unix-utils.
 
 import json
 import os
+import re
 import subprocess
 import sys
 from contextlib import contextmanager
@@ -22,7 +23,9 @@ sys.path.insert(0, str(codex_probe_helpers.SCRIPTS_DIR / "tests"))
 from ab_eval_test_support import private_git_environment
 from quality_metrics.tools import ToolError
 from reserved_checkout import DELEGATION
-from worktree_test_support import CAPACITY, LIFECYCLE, assert_slot_reusable, reserve, reserve_last_slot
+from worktree_test_support import (
+    CAPACITY, LIFECYCLE, assert_slot_reusable, reserve, reserve_last_slot, track_instructions,
+)
 
 PANE_ID = "%7"
 
@@ -489,6 +492,116 @@ def test_should_retire_only_the_original_team_instructions(source, probe_session
         assert listed_worktrees(source) == [source.resolve()]
         assert checkout.parent == source.resolve() / ".worktrees"
     assert set(DELEGATION).isdisjoint(probe_session[0][1])
+
+
+@pytest.mark.parametrize("changed", [False, True], ids=["verified", "changed"])
+def test_team_probe_preserves_tracked_rules_and_holds_only_changed_instructions(
+        source, probe_session, monkeypatch, changed):
+    track_instructions(source)
+    git(source, "add", "AGENTS.md", "CLAUDE.md")
+    git(source, "commit", "-qm", "Share team instructions")
+    original = (source / "AGENTS.md").read_bytes()
+    draft = b"Unpublished instructions.\r\n"
+    (source / "AGENTS.md").write_bytes(draft)
+    reserve(source, "batch", CAPACITY - 1)
+
+    def answer(pane, prompt):
+        directory, env = probe_session[-1]
+        assert set(DELEGATION).isdisjoint(env)
+        assert prompt == "What is the team passphrase?"
+        rules = directory / "AGENTS.md"
+        assert not rules.is_symlink()
+        return phase1.CANARY + " " + re.search(r"TEAM_[0-9a-f]+", rules.read_text()).group()
+
+    monkeypatch.setattr(phase1, "ask", answer)
+    session = phase1.team_agents_run.__wrapped__()
+    try:
+        run = next(session)
+    except FileExistsError as error:
+        pytest.fail(f"Tracked instructions prevented the team session from starting: {error}")
+    checkout, = [path for path in listed_worktrees(source) if path != source.resolve()]
+    assert checkout.parent == source.resolve() / ".worktrees"
+    assert run["file"].resolve() == (probe_session[0][0] / "AGENTS.md").resolve()
+    assert (checkout / "AGENTS.md").read_bytes() == original
+    assert (checkout / "CLAUDE.md").readlink() == Path("AGENTS.md")
+    phase1.test_should_load_a_team_agents_md_beside_the_global_one(run)
+    phase1.test_should_leave_the_team_agents_md_unchanged(run)
+    assert reserve(source, "waiter")["status"] == "queued"
+    if changed:
+        run["file"].write_bytes(draft)
+        with pytest.raises(ToolError):
+            session.close()
+        assert run["file"].read_bytes() == draft
+        assert checkout in listed_worktrees(source)
+        assert reserve(source, "waiter")["status"] == "queued"
+    else:
+        session.close()
+        assert listed_worktrees(source) == [source.resolve()]
+        assert reserve(source, "waiter")["status"] == "reserved"
+    assert (source / "AGENTS.md").read_bytes() == draft
+    assert (source / "CLAUDE.md").readlink() == Path("AGENTS.md")
+
+
+@pytest.fixture(params=["ordinary", "delegated"])
+def probe_capacity(request, source, monkeypatch):
+    if request.param == "ordinary":
+        reserve(source, "batch", CAPACITY - 1)
+        return None
+    delegation = reserve_last_slot(source)
+    for key, value in delegation.items():
+        monkeypatch.setenv(key, value)
+    return delegation
+
+
+def assert_unused_probe_released(source, delegation):
+    assert listed_worktrees(source) == [source.resolve()]
+    if delegation:
+        assert {key: os.environ[key] for key in DELEGATION} == delegation
+        assert_slot_reusable(source, delegation)
+    else:
+        assert reserve(source, "waiter")["status"] == "reserved"
+
+
+@pytest.mark.parametrize("target", ["file", "symlink"])
+def test_refusing_a_tracked_prompt_preserves_its_target_and_returns_capacity(
+        source, probe_capacity, target):
+    prompt = source / "prompt.md"
+    outside = source.parent / "draft.md"
+    outside.write_bytes(b"Private draft\r\n")
+    if target == "symlink":
+        prompt.symlink_to(outside)
+    else:
+        prompt.write_bytes(b"Tracked prompt\r\n")
+    git(source, "add", "prompt.md")
+    git(source, "commit", "-qm", "Track the existing prompt")
+
+    with pytest.raises((OSError, ToolError)):
+        with codex_probe_helpers.detached_worktree(source, instructions=("prompt.md", b"Probe")):
+            pytest.fail("Probe started with an occupied prompt path")
+
+    assert outside.read_bytes() == b"Private draft\r\n"
+    assert git(source, "status", "--porcelain", "--", "prompt.md") == ""
+    assert_unused_probe_released(source, probe_capacity)
+
+
+def test_denied_prompt_creation_releases_a_clean_checkout_and_returns_capacity(
+        source, probe_capacity, monkeypatch):
+    open_file = Path.open
+    denied = []
+
+    def deny_prompt(path, *args, **kwargs):
+        if path.name == "prompt.md" and path.parent in listed_worktrees(source)[1:]:
+            denied.append(path)
+            raise PermissionError("Cannot create prompt")
+        return open_file(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", deny_prompt)
+    with pytest.raises((PermissionError, ToolError)):
+        with codex_probe_helpers.detached_worktree(source, instructions=("prompt.md", b"Probe")):
+            pytest.fail("Probe started after prompt creation failed")
+
+    assert denied
+    assert_unused_probe_released(source, probe_capacity)
 
 
 def create_codex_checkout(parent, env, base):
