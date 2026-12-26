@@ -46,7 +46,10 @@ def create_assignment(request, label, number, parents):
 
 
 def verified_directory(worker):
-    receipt = lifecycle("inspect", worker["run"], worker["item"], "--slot", worker["slot"])
+    receipt = lifecycle(
+        "inspect", worker["run"], worker["item"], "--slot", worker["slot"],
+        "--expected-tip", worker["tip"],
+    )
     for field in ("path", "branch", "slot", "run", "item", "destination"):
         if receipt[field] != worker[field]:
             raise Hold(f"Assignment {field} changed")

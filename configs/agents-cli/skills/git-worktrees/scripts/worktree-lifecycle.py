@@ -273,7 +273,7 @@ def operate_locked(path, *, state, args, registrations, saved):
         return cleanup(path, state=state, saved=saved, args=args)
     if args.action == "reconcile":
         return reconcile(path, state=state, saved=saved, registrations=registrations, args=args)
-    return inspect(path, saved)
+    return inspect(path, saved, args.expected_tip)
 
 
 def registered_branch(path, registrations):
@@ -495,10 +495,15 @@ def cleanup(path, *, state, saved, args):
     return finish_cleanup(path, state, pending)
 
 
-def inspect(path, saved):
+def inspect(path, saved, expected_tip=None):
     if not saved or saved.get("status") != "ready" or "identity" not in saved:
         raise ValueError(f"{path} requires a completed checkout")
-    verify_ready(path, saved)
+    if expected_tip is None:
+        verify_ready(path, saved)
+    else:
+        verify_checkout(path, saved, expected_tip)
+        git(path, "merge-base", "--is-ancestor", saved["base"], expected_tip)
+        verify_dependencies(path, saved)
     return saved
 
 
