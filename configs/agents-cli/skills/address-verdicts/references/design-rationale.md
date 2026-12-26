@@ -14,7 +14,7 @@ A correctness fix needs a test first and a verified RED commit from the TDD chai
 
 ## Why a prose-covering test-sdd finding is never written
 
-The [dispatch rules](../../dispatch-and-verify-agents/SKILL.md) exclude prose from TDD even when the approved plan names a test.
+The [dispatch rules](../../dispatch-and-verify-agent/SKILL.md) exclude prose from TDD even when the approved plan names a test.
 
 ## Why TDD batches keep independent commits
 

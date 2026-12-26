@@ -6,9 +6,7 @@ Load this when acceptance fails (§5.1), on a §4 timeout, a self-reported `bloc
 
 ### The full verdict set - for orientation
 
-`implement-loop-state.py` emits eight verdicts.
-
-Handle `retry`, `stuck` and `halt-budget` here for failed or blocked attempts. The other five verdicts follow only a `pass` (§5.4).
+Handle `retry`, `stuck` and `halt-budget` here. The other five verdicts require a `pass` (§5.4).
 
 | Verdict | When | Routes to |
 |---|---|---|
@@ -38,13 +36,12 @@ Record one attempt for each outcome. Only `result` and `signature` differ.
 
 Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` and follow its verdict. Only this script sets the retry count.
 
-- **`retry`** → retry the missing review directly or re-dispatch the **same task** as a fresh subagent (§4), passing the recorded failure as feedback.
-- **`stuck`** → go to §5.3 below.
-  - A `fail` or `timeout` becomes `stuck` when the script detects too many attempts or a repeated failure signature.
+- **`retry`** → After a timeout, require [swarm](../../swarm/SKILL.md) to confirm the worker, descendants and subprocesses stopped before reassigning their work. Preserve edits and hold overlapping work while any stop remains uncertain.
 
-  - Both checks count only non-pass attempts. Passing chunks never consume the retry budget.
+  - Repeat §4’s assignment checks. Retry only the missing review or give the **same task** and the recorded failure to a fresh subagent.
 
-  - A `blocked` attempt returns `stuck` immediately. Only the human can clear the blocker, so a retry would waste a dispatch.
+- **`stuck`** → go to §5.3. Only non-pass attempts count toward either retry limit.
+  - A `blocked` attempt returns `stuck` immediately. Only the human can clear it.
 
 - **`halt-budget`** → the batch's dispatch budget is exhausted. Go to §5.5 below.
   - The same limit applies after a pass in §5.4.

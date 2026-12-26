@@ -551,6 +551,122 @@ def deny_without_adapter(reason):
     }))
 
 
+PRIVILEGED_ACTIONS = ("race", "lateral", "publish")
+LAUNCH_FIELDS = {"id", "action", "authorized", "capacity", "writes", "writes_allowed"}
+SCOPE_FIELDS = {"paused", "assignments", "observed", "launch", "permissions"}
+
+
+def validate_launch(launch, permissions, assignments):
+    if not isinstance(launch, dict):
+        raise ValueError("Supply a launch object")
+    if launch.keys() - LAUNCH_FIELDS:
+        raise ValueError(f"Unknown launch fields {launch.keys() - LAUNCH_FIELDS}")
+    worker = launch.get("id")
+    if not isinstance(worker, str) or not worker.strip():
+        raise ValueError("Supply a nonempty launch ID")
+    if worker in assignments:
+        raise ValueError(f"{worker} needs a fresh launch ID")
+    if launch.get("action") not in ("work", *PRIVILEGED_ACTIONS):
+        raise ValueError(f"{worker} needs a recognized action")
+    for field in ("authorized", "writes", "writes_allowed"):
+        if not isinstance(launch.get(field), bool):
+            raise ValueError(f"{worker} requires a boolean for {field}")
+    capacity = launch.get("capacity")
+    if capacity is not None and not isinstance(capacity, bool):
+        raise ValueError(f"{worker} requires boolean or null capacity")
+    if not isinstance(permissions, list) or any(action not in PRIVILEGED_ACTIONS for action in permissions):
+        raise ValueError(f"{worker} permissions must list actions from {PRIVILEGED_ACTIONS}")
+
+
+def launch_holds(launch, permissions):
+    reasons = []
+    action = launch["action"]
+    if action in PRIVILEGED_ACTIONS and action not in permissions:
+        reasons.append(f"{action} needs explicit permission")
+    if not launch["authorized"]:
+        reasons.append("authorization required")
+    if not launch.get("capacity"):
+        reasons.append("confirm available capacity")
+    if launch["writes"] and not launch["writes_allowed"]:
+        reasons.append("writes prohibited")
+    return [f"{launch['id']}: {reason}" for reason in reasons]
+
+
+OBSERVED_STATES = ("verified", "running", "stopped", "unconfirmed", "failed_launch", "missing_evidence")
+
+
+def unique_scope_fields(pairs):
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError(f"Duplicate field {key!r}")
+        fields[key] = value
+    return fields
+
+
+def validate_assignments(assignments, observed):
+    if not isinstance(assignments, list) or not isinstance(observed, dict):
+        raise ValueError("Supply an assignments list and an observed object")
+    recorded = set()
+    for assignment in assignments:
+        if not isinstance(assignment, str) or not assignment.strip():
+            raise ValueError("Every assignment needs a nonempty string ID")
+        if assignment in recorded:
+            raise ValueError(f"Duplicate assignment {assignment}")
+        recorded.add(assignment)
+    for assignment, state in observed.items():
+        if assignment not in recorded:
+            raise ValueError(f"Unknown assignment {assignment}")
+        if state not in OBSERVED_STATES:
+            raise ValueError(f"Unknown state for {assignment}. Expected one of {OBSERVED_STATES}")
+    return assignments, observed
+
+
+def dispatch_holds(scope, assignments, observed):
+    if "launch" in scope:
+        launch = scope["launch"]
+        permissions = scope.get("permissions", [])
+        validate_launch(launch, permissions, assignments)
+        holds = launch_holds(launch, permissions)
+        if scope["paused"]:
+            holds.append(f"{launch['id']}: dispatch paused")
+        return holds
+    if "permissions" in scope:
+        raise ValueError("Supply a launch for permission checks")
+    if scope["paused"]:
+        return ["Dispatch paused"]
+    if not assignments:
+        raise ValueError("Supply assignments for verification")
+    if any(observed.get(key) != "verified" for key in assignments):
+        return ["Every assignment needs verified evidence"]
+    return []
+
+
+def scope_holds(scope):
+    if not isinstance(scope, dict) or not isinstance(scope.get("paused"), bool):
+        raise ValueError("Supply a scope object with a boolean paused field")
+    if scope.keys() - SCOPE_FIELDS:
+        raise ValueError(f"Unknown scope fields {scope.keys() - SCOPE_FIELDS}")
+    assignments, observed = validate_assignments(scope.get("assignments"), scope.get("observed"))
+    holds = dispatch_holds(scope, assignments, observed)
+    if holds:
+        holds.extend(f"{key}: {observed.get(key, 'missing')}" for key in assignments)
+    return holds
+
+
+def check_scope():
+    try:
+        scope = json.load(sys.stdin, object_pairs_hook=unique_scope_fields)
+        holds = scope_holds(scope)
+    except (ValueError, RecursionError) as error:
+        print(f"Invalid dispatch scope: {error}", file=sys.stderr)
+        return 2
+    if holds:
+        print("\n".join(holds), file=sys.stderr)
+        return 1
+    return 0
+
+
 def main():
     try:
         payload = json.load(sys.stdin)
@@ -580,5 +696,20 @@ def main():
         print(json.dumps(call.answer(adapter.DECISION_DENY, reason)))
 
 
+def print_help():
+    print("Run without arguments as a PreToolUse hook or use --check-scope with JSON on stdin. "
+          "Supply paused, assignments and observed. Add launch and permissions to check a proposed launch. "
+          "Exit 0 when ready, 1 for holds or 2 for invalid input. See stderr for details.")
+
+
 if __name__ == "__main__":
-    main()
+    args = sys.argv[1:]
+    if not args:
+        main()
+    elif args == ["--help"]:
+        print_help()
+    elif args == ["--check-scope"]:
+        sys.exit(check_scope())
+    else:
+        print("Expected no arguments, --help or --check-scope.", file=sys.stderr)
+        sys.exit(2)

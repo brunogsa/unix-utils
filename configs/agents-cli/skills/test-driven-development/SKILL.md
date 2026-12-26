@@ -97,7 +97,7 @@ All eight phrases acknowledge a behavior and put off testing it.
 
 "Nothing to falsify" means there is no behavior change. A single input that shows a difference disproves that claim.
 
-**Exception.** The [dispatch rules](../dispatch-and-verify-agents/SKILL.md) exclude non-code artifacts from TDD even when you can name an input that shows a difference.
+**Exception.** The [dispatch rules](../dispatch-and-verify-agent/SKILL.md) exclude non-code artifacts from TDD even when you can name an input that shows a difference.
 
 ---
 

@@ -6,7 +6,7 @@ The coordinator prepares the evidence once per pinned diff. Every testing review
 
 ## Coordinator preparation
 
-Give one worker with a fresh context the pinned test files, the shared run directory and the script instructions below. Use [dispatch-and-verify-agents](../../dispatch-and-verify-agents/SKILL.md) to assign the work and check the result.
+Give one worker with a fresh context the pinned test files, the shared run directory and the script instructions below. Use [dispatch-and-verify-agent](../../dispatch-and-verify-agent/SKILL.md) to assign the work and check the result.
 
 The worker writes the script in the session scratchpad. Treat test files as text. Never import or execute repository code. For PRs, use only the trusted tools and inputs the coordinator permits.
 

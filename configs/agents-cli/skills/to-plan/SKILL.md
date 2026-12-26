@@ -158,7 +158,7 @@ One call lets the editor apply the answers and fix the failed checks without rer
 
 ### 5. Self-review the plan once, with fresh eyes
 
-Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below. Follow the Review loops rules in [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) in every round.
+Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below. Follow the Review loops rules in [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) in every round.
 
 Before the first gate run, copy the plan to the session scratchpad. The copy is the only baseline because `git diff` omits the untracked plan.
 

@@ -94,7 +94,7 @@ A separate call for the answers would make the editor read the whole spec twice.
 
 ### 5. Self-review the spec once, with fresh eyes
 
-Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below. Follow the Review loops rules in [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) in every round.
+Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below. Follow the Review loops rules in [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) in every round.
 
 Copy the spec to the session scratchpad before the first gate run. The copy is the only baseline because `git diff` omits the untracked spec.
 
