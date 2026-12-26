@@ -1,4 +1,6 @@
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -7,6 +9,7 @@ import perf_check_support
 
 from perf_check_support import (
     AGENTS_CLI_DIR,
+    CHECK_SCRIPT,
     new_fixture,
     row_cell,
     run_check_in_process as run_check,
@@ -21,6 +24,7 @@ CONTRACT = "Agent-authoring contract failures"
 SKILLS = "Model-invocable skill count"
 GLOBAL = "CLAUDE.md [Instruction] count"
 STANDARDS = "*-standards [Instruction] total"
+DECLARED = "*-standards declared instructions-budget total"
 
 
 def instructions(count):
@@ -229,6 +233,40 @@ def checkout(tmp_path):
     return root
 
 
+def run_without_site_packages(target, home):
+    return subprocess.run(
+        [sys.executable, "-ES", str(CHECK_SCRIPT), str(target)],
+        env={**os.environ, "HOME": str(home)},
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_project_audit_measures_load_without_pyyaml(tmp_path, fake_home):
+    fixture = new_fixture(tmp_path, instructions(2))
+    skill(fixture, "review")
+
+    result = run_without_site_packages(fixture, fake_home)
+
+    assert measured(result.stdout, TOTAL) == "3"
+    assert result.returncode == 0
+
+
+def test_full_audit_names_missing_yaml_dependency_without_a_traceback(checkout, fake_home):
+    result = run_without_site_packages(checkout, fake_home)
+
+    output = result.stdout + result.stderr
+    traceback_lines = sum("Traceback" in line for line in output.splitlines())
+    names_dependency = any(
+        "yaml" in line and any(word in line for word in ("missing", "install", "require", "unavailable", "not found"))
+        for line in output.lower().splitlines()
+    )
+    assert result.returncode == 1
+    assert traceback_lines == 0
+    assert names_dependency
+    assert "All budgets met" not in output
+
+
 def test_checkout_counts_its_own_roles_and_global_symlink_once(checkout, fake_home):
     agent(fake_home, "installed")
     (checkout / "agents" / "alias.md").symlink_to("reviewer.md")
@@ -243,6 +281,89 @@ def test_checkout_counts_its_own_roles_and_global_symlink_once(checkout, fake_ho
     assert measured(result.stdout, TOTAL) == "14"
     assert measured(result.stdout, CONTRACT) == "0 of 3"
     assert result.returncode == 0
+
+
+@pytest.mark.parametrize("missing", ["Explore", "general-purpose"])
+def test_partial_agent_inventory_names_the_missing_required_role(checkout, fake_home, missing):
+    (checkout / "agents" / f"{missing}.md").unlink()
+
+    result = run_check(checkout, fake_home)
+
+    assert result.returncode == 1
+    assert missing in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("redirect", ["directory", "role"])
+def test_checkout_rejects_external_agent_sources_before_contract_reporting(checkout, fake_home, redirect):
+    directory = checkout / "agents"
+    outside = checkout.parent / "outside"
+    if redirect == "directory":
+        directory.rename(outside)
+        directory.symlink_to(outside, target_is_directory=True)
+    else:
+        outside.mkdir()
+        role = directory / "Explore.md"
+        role.rename(outside / role.name)
+        role.symlink_to(outside / role.name)
+    external_role = outside / "Explore.md"
+    external_role.write_text(external_role.read_text().replace("name: Explore", "name: private-role"))
+
+    result = run_check(checkout, fake_home)
+
+    output = result.stdout + result.stderr
+    assert result.returncode == 1
+    assert "agents" in output.lower()
+    assert "private-role" not in output
+    assert not table_row(result.stdout, CONTRACT)
+    assert not table_row(result.stdout, AGENTS)
+
+
+def test_installed_audit_follows_inventory_links_and_requires_every_standard(checkout, fake_home, monkeypatch):
+    installed = fake_home / ".claude"
+    (installed / "CLAUDE.md").symlink_to(checkout / "AGENTS.md")
+    for name in ("agents", "skills"):
+        (installed / name).rmdir()
+        (installed / name).symlink_to(checkout / name, target_is_directory=True)
+    (checkout / "skills" / "proof-standards" / "SKILL.md").unlink()
+    run = subprocess.run
+
+    def run_with_fake_suite(command, **kwargs):
+        if Path(command[0]).name == "run-tests.py":
+            output = "xdist: 1 workers, 1 items\npytest: 1 passed, 0 failed, 0 skipped, 0 errors\n"
+            return subprocess.CompletedProcess(command, 0, output)
+        return run(command, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", run_with_fake_suite)
+    result = run_check("", fake_home)
+
+    assert result.returncode == 1
+    assert "proof-standards" in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("codex_only,expected", [
+    (False, (f"| {AGENTS} | 16 | 16 | OK |", "27", 0)),
+    (True, (f"| {AGENTS} | 17 | 16 | OVER |", "28", 1)),
+])
+def test_shared_roles_count_once_and_codex_only_roles_can_exceed_the_agent_limit(
+    checkout, fake_home, codex_only, expected,
+):
+    expected_row, expected_total, exit_code = expected
+    for number in range(13):
+        agent(checkout, f"reviewer-{number}")
+    directory = checkout / "codex" / "agents"
+    directory.mkdir(parents=True)
+    (directory / "reviewer.toml").write_text('name = "reviewer"\ndescription = "Review cases."\n')
+    if codex_only:
+        (directory / "second-opinion.toml").write_text(
+            'name = "second-opinion"\ndescription = "Review findings."\ndeveloper_instructions = "Review cases."\n'
+        )
+
+    result = run_check(checkout, fake_home)
+
+    assert table_row(result.stdout, AGENTS) == expected_row
+    assert measured(result.stdout, TOTAL) == expected_total
+    assert measured(result.stdout, CONTRACT) == "0 of 16"
+    assert result.returncode == exit_code
 
 
 @pytest.mark.parametrize("invalid_role,failures,exit_code", [
@@ -286,6 +407,12 @@ def test_full_audit_reports_a_failed_agent_contract_checker(checkout, fake_home,
 
 
 @pytest.mark.parametrize("content", [
+    pytest.param("Review cases.\n", id="plain-prose"),
+    pytest.param("---\ndescription: Review cases.\n" + MANUAL + "---\n", id="missing-name"),
+    pytest.param("---\nname: triage-cases\n" + MANUAL + "---\n", id="missing-description"),
+    pytest.param("---\nname: null\ndescription: Review cases.\n" + MANUAL + "---\n", id="null-name"),
+    pytest.param("---\nname: triage-cases\ndescription: null\n" + MANUAL + "---\n", id="null-description"),
+    pytest.param("---\nname: triage-cases\ndescription: false\n" + MANUAL + "---\n", id="boolean-description"),
     pytest.param("  \n\t", id="blank-skill"),
     pytest.param("---\n---\nVerify cases.\n", id="empty-frontmatter"),
     pytest.param(
@@ -318,9 +445,57 @@ def test_full_audits_name_unverifiable_skills_and_withhold_invocation_and_load_t
     assert any("triage-cases" in line and any(reason in line.lower() for reason in (
         "empty", "blank", "invalid", "unclosed", "duplicate", "missing", "malformed",
     )) for line in output.splitlines())
-    assert not measured(result.stdout, SKILLS).isdigit()
-    assert not measured(result.stdout, TOTAL).isdigit()
+    assert measured(result.stdout, SKILLS) == "N/A"
+    assert measured(result.stdout, TOTAL) == "N/A"
     assert "All budgets met" not in result.stdout
+
+
+def test_yaml_errors_identify_the_skill_without_printing_private_metadata(checkout, fake_home):
+    write_skill(checkout, "triage-cases", "---\nname: triage-cases\ndescription: [private-case-marker\n---\n")
+
+    result = run_check(checkout, fake_home)
+
+    output = result.stdout + result.stderr
+    assert result.returncode == 1
+    assert "triage-cases" in output
+    assert "private-case-marker" not in output
+
+
+@pytest.mark.parametrize("declaration,expected_sum,exit_code", [
+    ("", "N/A", 1),
+    ("instructions-budget: 7\n", "15", 0),
+    ("instructions-budget: 33\n", "41", 1),
+])
+def test_only_a_top_level_budget_counts_when_the_description_quotes_a_budget(
+    checkout, fake_home, declaration, expected_sum, exit_code,
+):
+    write_skill(checkout, "code-standards", (
+        "---\nname: code-standards\ndescription: |-\n  instructions-budget: 1\n"
+        + declaration + MANUAL + "---\n" + instructions(1)
+    ))
+
+    result = run_check(checkout, fake_home)
+
+    assert measured(result.stdout, DECLARED) == expected_sum
+    assert result.returncode == exit_code
+    if exit_code:
+        assert any("code-standards" in line and ("instructions-budget" in line or "declared 33" in line)
+                   for line in result.stdout.splitlines())
+
+
+def test_missing_description_withholds_the_sum_without_advising_a_duplicate_budget(checkout, fake_home):
+    header = "---\nname: code-standards\ninstructions-budget: 7\n---\n"
+    write_skill(checkout, "code-standards", header + instructions(1))
+
+    result = run_check(checkout, fake_home)
+
+    output = result.stdout + result.stderr
+    assert result.returncode == 1
+    assert any("code-standards" in line and "description" in line for line in output.splitlines())
+    assert measured(result.stdout, DECLARED) == "N/A"
+    assert "missing or invalid instructions-budget" not in output
+    assert "no `instructions-budget` declared" not in output
+    assert "Add `instructions-budget" not in output
 
 
 @pytest.mark.parametrize("declaration", [
@@ -337,7 +512,7 @@ def test_full_audits_withhold_the_declared_sum_when_a_common_budget_is_unverifia
     assert result.returncode == 1
     output = result.stdout + result.stderr
     assert any("code-standards" in line and "instructions-budget" in line for line in output.splitlines())
-    assert not measured(result.stdout, "*-standards declared instructions-budget total").isdigit()
+    assert not measured(result.stdout, DECLARED).isdigit()
     assert "All budgets met" not in result.stdout
 
 
