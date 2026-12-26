@@ -165,6 +165,7 @@ tick returns mode, started assignments, held tasks and headroom attempts.
 coordinate accepts event.action dispatch with eligible task IDs by PR or status to read saved assignments.
 finish records a task tip. prepare rebases it in plan order. integrate requires checks and independent PASS
 on that candidate. resume accepts an approved descendant of the recorded integration tip.
+publish returns one local handoff after final approval. confirm records the verified draft or its absence.
 heavy runs an active task command and returns its status and exit code.
 Exit 0 for a decision, 1 for invalid input.""")
 

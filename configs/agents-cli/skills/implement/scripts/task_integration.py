@@ -29,7 +29,7 @@ def verify_integration(request, label, parents, record):
     checkout = record["integration"]
     if checkout["branch"] != pr["branch"] or record["owner"] != pr["owner"]:
         raise Hold(f"{label} branch or owner changed")
-    if record["parent_tips"] != parents or record["root_tip"] != request["tip"]:
+    if list(record["parent_tips"].items()) != list(parents.items()) or record["root_tip"] != request["tip"]:
         raise Hold(f"{label} parent or root tip changed")
     return clean_directory(checkout)
 
@@ -102,7 +102,7 @@ def integrate(event, record, path):
     clean_directory(updated["integration"])
     task = candidate["task"]
     return {
-        **updated, "completed": [*record["completed"], task],
+        **updated, "accepted": candidate, "completed": [*record["completed"], task],
         "pending": [number for number in record["pending"] if number != task],
     }
 
@@ -115,29 +115,43 @@ def resume(event, record):
     return advance(record, event["tip"])
 
 
+def verify_assignment(request, plan, label, record, number):
+    if number not in plan.changes[label].tasks:
+        raise Hold(f"Task {number} must belong to {label}")
+    worker = record["workers"][number]
+    if worker["pr"] != label or worker["scope"] != request["tasks"][number]:
+        raise Hold(f"{label} task {number} changed since dispatch")
+    if int(number) not in request["eligible"][label]:
+        raise Hold(f"{label} task {number} requires authorization")
+    return ready_base(request, plan, label, number, [])
+
+
+def verify_record(request, label, record):
+    plan = with_completed(read_plan(request), record)
+    if not record["workers"]:
+        raise Hold(f"{label} needs matching recorded task assignments")
+    parents = record["parent_tips"]
+    for number in record["workers"]:
+        parents = verify_assignment(request, plan, label, record, number)
+    verify_integration(request, label, parents, record)
+    return plan.changes[label]
+
+
 def transition(request, record):
     event = request["event"]
     label = event["pr"]
     action = event["action"]
     if "batch" in event:
         raise Hold("Submit each task in a batch separately in PR order")
-    plan = with_completed(read_plan(request), record)
     if action == "resume":
         record = resume(event, record)
-        if not record["workers"]:
-            raise Hold(f"{label} has no task to resume")
-        task = next(iter(record["workers"]))
-    else:
-        task = str(event["task"])
-    worker = record["workers"][task]
-    if worker["pr"] != label or task not in plan.changes[label].tasks:
-        raise Hold(f"Task {task} must belong to {label}")
-    if request["tasks"][task] != worker["scope"]:
-        raise Hold(f"Task {task} scope changed since dispatch")
-    parents = ready_base(request, plan, label, task, [])
-    integration = verify_integration(request, label, parents, record)
-    if action == "resume":
+        verify_record(request, label, record)
         return record
+    plan = with_completed(read_plan(request), record)
+    task = str(event["task"])
+    worker = record["workers"][task]
+    parents = verify_assignment(request, plan, label, record, task)
+    integration = verify_integration(request, label, parents, record)
     if action == "finish":
         return finish(event, record, worker)
     require_next(plan.changes[label], record, event["task"])
