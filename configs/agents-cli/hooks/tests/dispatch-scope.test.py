@@ -1,0 +1,228 @@
+import importlib
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).parents[1] / "check-subagent-dispatch-policy.py"
+sys.path.insert(0, str(SCRIPT.parent.parent / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
+
+
+def check_scope(scope):
+    return run_python_cli(SCRIPT, "--check-scope", stdin=json.dumps(scope))
+
+
+def test_account_for_every_assignment_after_a_nested_pause():
+    result = check_scope({
+        "paused": True,
+        "assignments": ["editor", "editor/tests", "editor/tests/linux", "docs", "audit", "review"],
+        "observed": {
+            "editor": "stopped",
+            "editor/tests": "unconfirmed",
+            "docs": "verified",
+            "audit": "failed_launch",
+            "review": "running",
+        },
+    })
+
+    assert result.returncode == 1
+    for assignment, state in [
+        ("editor", "stopped"), ("editor/tests", "unconfirmed"), ("editor/tests/linux", "missing"),
+        ("docs", "verified"), ("audit", "failed_launch"), ("review", "running"),
+    ]:
+        assert any(assignment in line and state in line for line in result.stderr.splitlines())
+
+
+@pytest.mark.parametrize("state", ["stopped", "verified"])
+def test_pause_holds_integration_even_after_every_assignment_finishes(state):
+    result = check_scope({"paused": True, "assignments": ["docs"], "observed": {"docs": state}})
+
+    assert result.returncode == 1
+    assert "paus" in result.stderr.lower()
+
+
+@pytest.mark.parametrize("state", ["failed_launch", "unconfirmed", "missing_evidence", "running", "stopped"])
+def test_a_verified_parent_cannot_complete_an_unverified_child(state):
+    result = check_scope({
+        "paused": False,
+        "assignments": ["editor", "editor/tests"],
+        "observed": {"editor": "verified", "editor/tests": state},
+    })
+
+    assert result.returncode == 1
+    assert "editor/tests" in result.stderr
+    assert state in result.stderr
+
+
+def test_a_missing_assignment_blocks_integration_even_when_its_parent_is_verified():
+    result = check_scope({
+        "paused": False,
+        "assignments": ["editor", "editor/tests"],
+        "observed": {"editor": "verified"},
+    })
+
+    assert result.returncode == 1
+    assert "editor/tests" in result.stderr
+    assert "missing" in result.stderr.lower()
+
+
+@pytest.mark.parametrize("assignments", [["editor"], ["editor", "editor/tests"]])
+def test_accepts_verified_work_when_active(assignments):
+    result = check_scope({
+        "paused": False,
+        "assignments": assignments,
+        "observed": dict.fromkeys(reversed(assignments), "verified"),
+    })
+
+    assert result.returncode == 0
+
+
+@pytest.mark.parametrize("source", ["", "{", "null", "[]", "{}"])
+def test_rejects_empty_or_malformed_input(source):
+    result = run_python_cli(SCRIPT, "--check-scope", stdin=source)
+
+    assert result.returncode == 2
+    assert result.stderr.strip()
+    assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("changes", [
+    {"assignments": [], "observed": {}},
+    {"assignments": ["editor", "editor"]},
+    {"assignments": [" "], "observed": {" ": "verified"}},
+    {"observed": {"editor": "verified", "unknown": "verified"}},
+    {"observed": {"editor": "done"}},
+    {"paused": "false"},
+    {"launch": None},
+])
+def test_rejects_ambiguous_assignment_records(changes):
+    scope = {"paused": False, "assignments": ["editor"], "observed": {"editor": "verified"}}
+
+    result = check_scope({**scope, **changes})
+
+    assert result.returncode == 2
+    assert result.stderr.strip()
+
+
+@pytest.fixture
+def first_launch():
+    return {
+        "paused": False,
+        "assignments": [],
+        "observed": {},
+        "launch": {
+            "id": "docs", "action": "work", "authorized": True,
+            "capacity": True, "writes": False, "writes_allowed": False,
+        },
+    }
+
+
+def test_reject_an_implicit_race_and_preserve_unconfirmed_stops(first_launch):
+    first_launch["assignments"] = ["editor", "editor/tests"]
+    first_launch["observed"] = {"editor": "stopped", "editor/tests": "unconfirmed"}
+    first_launch["launch"]["action"] = "race"
+
+    result = check_scope(first_launch)
+
+    assert result.returncode == 1
+    assert "docs" in result.stderr
+    assert "race" in result.stderr
+    assert "editor/tests" in result.stderr
+    assert "unconfirmed" in result.stderr
+
+
+@pytest.mark.parametrize("action,other_permission", [
+    ("race", "publish"), ("publish", "lateral"), ("lateral", "race"),
+])
+def test_requires_permission_specific_to_the_requested_action(first_launch, action, other_permission):
+    first_launch["launch"]["action"] = action
+    first_launch["permissions"] = [other_permission]
+
+    result = check_scope(first_launch)
+
+    assert result.returncode == 1
+    assert "docs" in result.stderr
+    assert action in result.stderr
+
+
+@pytest.mark.parametrize("action", ["race", "lateral", "publish"])
+def test_allows_an_explicitly_permitted_action_with_capacity(first_launch, action):
+    first_launch["launch"]["action"] = action
+    first_launch["permissions"] = [action]
+
+    result = check_scope(first_launch)
+
+    assert result.returncode == 0
+
+
+@pytest.mark.parametrize("changes,reason", [
+    ({"capacity": False}, "capacity"),
+    ({"capacity": None}, "capacity"),
+    ({"authorized": False}, "authoriz"),
+    ({"writes": True}, "writ"),
+])
+def test_reports_why_the_proposed_launch_must_wait(first_launch, changes, reason):
+    first_launch["launch"].update(changes)
+
+    result = check_scope(first_launch)
+
+    assert result.returncode == 1
+    assert "docs" in result.stderr
+    assert reason in result.stderr.lower()
+
+
+def test_withholds_launch_when_capacity_is_missing(first_launch):
+    del first_launch["launch"]["capacity"]
+
+    result = check_scope(first_launch)
+
+    assert result.returncode != 0
+    assert "docs" in result.stderr
+    assert "capacity" in result.stderr.lower()
+
+
+@pytest.mark.parametrize("changes", [
+    {"capacity": "yes"}, {"authorized": "yes"}, {"writes": "false"},
+    {"writes": True, "writes_allowed": "false"}, {"action": "unknown"},
+])
+def test_rejects_a_malformed_launch(first_launch, changes):
+    first_launch["launch"].update(changes)
+
+    result = check_scope(first_launch)
+
+    assert result.returncode == 2
+    assert result.stderr.strip()
+
+
+def test_a_launch_cannot_reuse_an_existing_assignment_id(first_launch):
+    first_launch["assignments"] = ["docs"]
+    first_launch["observed"] = {"docs": "verified"}
+
+    result = check_scope(first_launch)
+
+    assert result.returncode != 0
+    assert "docs" in result.stderr
+
+
+def test_pause_blocks_even_an_authorized_write(first_launch):
+    first_launch["paused"] = True
+    first_launch["launch"].update(writes=True, writes_allowed=True)
+
+    result = check_scope(first_launch)
+
+    assert result.returncode == 1
+    assert "docs" in result.stderr
+    assert "paus" in result.stderr.lower()
+
+
+@pytest.mark.parametrize("observed", [{}, {"spec": "verified", "tests": "running", "audit": "failed_launch"}])
+def test_safe_independent_work_can_start_before_other_results_are_ready(first_launch, observed):
+    first_launch["assignments"] = list(observed)
+    first_launch["observed"] = observed
+    first_launch["launch"].update(writes=True, writes_allowed=True)
+
+    result = check_scope(first_launch)
+
+    assert result.returncode == 0
