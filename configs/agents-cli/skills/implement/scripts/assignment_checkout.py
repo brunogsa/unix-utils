@@ -5,8 +5,8 @@ from pathlib import Path
 
 from delivery_plan import Hold, git
 
-
-LIFECYCLE = Path(__file__).resolve().parents[2] / "git-worktrees/scripts/worktree-lifecycle.py"
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+from reserved_checkout import LIFECYCLE
 
 
 def lifecycle(action, run, item, *args):

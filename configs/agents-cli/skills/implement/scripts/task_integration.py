@@ -1,11 +1,11 @@
 import sys
 from dataclasses import replace
+from pathlib import Path
 
-from assignment_checkout import LIFECYCLE, verified_directory
+from assignment_checkout import verified_directory
 from delivery_plan import Hold, git, read_plan, ready_base
 
-sys.path.insert(0, str(LIFECYCLE.parent))
-sys.path.insert(0, str(LIFECYCLE.parents[3] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from checkout_inventory import verify_update
 
 

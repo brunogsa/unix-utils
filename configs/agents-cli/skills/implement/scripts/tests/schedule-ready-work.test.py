@@ -15,9 +15,11 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import implement_cli_support as support
 
+sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "scripts"))
+from reserved_checkout import LIFECYCLE
+
 
 SCHEDULER = support.SCRIPTS_DIR / "schedule-ready-work.py"
-LIFECYCLE = support.SCRIPTS_DIR.parents[1] / "git-worktrees/scripts/worktree-lifecycle.py"
 ROOT = SCHEDULER.parents[5]
 GO = "HEADROOM=GO"
 NO_GO = "HEADROOM=NO-GO"
