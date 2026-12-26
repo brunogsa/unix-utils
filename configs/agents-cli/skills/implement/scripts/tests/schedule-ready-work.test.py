@@ -1109,3 +1109,118 @@ def test_keep_prior_work_and_both_reservations_when_siblings_conflict_during_reb
     assert delivery.coordinate("status")["prs"]["PR-1"]["pending"] == [2]
     assert delivery.coordinate("dispatch").get("started") == []
     assert reservations(delivery) == before
+
+
+@pytest.fixture(params=["ignored", "filtered"])
+def finished_siblings(delivery, request):
+    feature = "feature-1.py"
+    repo = delivery.repo
+    if request.param == "filtered":
+        git(repo, "config", "filter.local.clean", "sed 's/^amount = 9$/amount = 0/'")
+        (repo / ".gitattributes").write_text(f"{feature} filter=local\n")
+        (repo / feature).write_text("amount = 0\n")
+        git(repo, "add", ".gitattributes", feature)
+        git(repo, "commit", "-qm", "track initial amount")
+        git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        delivery.request["tip"] = git(repo, "rev-parse", "HEAD")
+    delivery.describe({1: [1, 2]})
+    integration = delivery.start()["prs"]["PR-1"]["integration"]
+    assert delivery.finish(2)["status"] == "ok"
+    assert delivery.finish(1)["status"] == "ok"
+    candidate = delivery.prepare(1)
+    if request.param == "ignored":
+        with (repo / ".git/info/exclude").open("a") as exclude:
+            exclude.write(f"\n{feature}\n")
+    return Path(integration["path"]), candidate
+
+
+def write_hidden_draft(path):
+    draft = path / "feature-1.py"
+    if draft.exists():
+        draft.write_text("amount = 9\n")
+        committed = git(path, "rev-parse", f"HEAD:{draft.name}")
+        assert git(path, "hash-object", "--no-filters", draft.name) != committed
+        assert git(path, "hash-object", draft.name) == committed
+    else:
+        assert git(path, "check-ignore", draft.name) == draft.name
+        draft.write_text("# private draft\n")
+    assert git(path, "status", "--porcelain", "--untracked-files=all") == ""
+    return draft
+
+
+def test_hold_fast_forward_before_it_overwrites_a_local_draft_hidden_from_git_status(delivery, finished_siblings):
+    integration, candidate = finished_siblings
+    draft = write_hidden_draft(integration)
+    original = draft.read_bytes()
+    refs = git(integration, "show-ref", "--head")
+
+    reply = delivery.coordinate("integrate", **approval(candidate))
+
+    assert_hold(reply, "")
+    assert draft.read_bytes() == original
+    assert git(integration, "show-ref", "--head") == refs
+    state = delivery.coordinate("status")["prs"]["PR-1"]
+    assert state["completed"] == []
+    assert state["pending"] == [2, 1]
+
+
+def test_hold_sibling_rebase_before_it_overwrites_a_local_draft_hidden_from_git_status(delivery, finished_siblings):
+    integration, candidate = finished_siblings
+    delivery.integrate(candidate)
+    sibling = Path(delivery.workers[2]["path"])
+    assert git(sibling, "rev-parse", "HEAD^") != candidate["tip"]
+    draft = write_hidden_draft(sibling)
+    original = draft.read_bytes()
+    refs = git(sibling, "show-ref", "--head")
+
+    reply = delivery.coordinate("prepare", pr="PR-1", task=2)
+
+    assert_hold(reply, "")
+    assert draft.read_bytes() == original
+    assert git(sibling, "show-ref", "--head") == refs
+    assert git(integration, "rev-parse", "HEAD") == candidate["tip"]
+    state = delivery.coordinate("status")["prs"]["PR-1"]
+    assert state["completed"] == [1]
+    assert state["pending"] == [2]
+
+
+@pytest.mark.parametrize("reviewer", ["owner-1", "  ", None], ids=["owner", "blank", "missing"])
+def test_hold_fast_forward_without_a_named_independent_reviewer(delivery, reviewer):
+    delivery.describe({1: [1]})
+    path = delivery.start()["prs"]["PR-1"]["integration"]["path"]
+    delivery.finish(1)
+    candidate = delivery.prepare(1)
+    event = approval(candidate)
+    if reviewer is None:
+        del event["review"]["reviewer"]
+    else:
+        event["review"]["reviewer"] = reviewer
+
+    assert_hold(delivery.coordinate("integrate", **event), "")
+    assert git(path, "rev-parse", "HEAD") == candidate["base_tip"]
+    assert delivery.coordinate("status")["prs"]["PR-1"]["completed"] == []
+
+
+def test_allow_named_independent_review_and_keep_unrelated_ignored_outputs_through_fast_forward_and_sibling_rebase(delivery):
+    delivery.describe({1: [1, 2]})
+    integration = Path(delivery.start()["prs"]["PR-1"]["integration"]["path"])
+    sibling = Path(delivery.workers[2]["path"])
+    delivery.finish(2)
+    delivery.finish(1)
+    candidate = delivery.prepare(1)
+    with (delivery.repo / ".git/info/exclude").open("a") as exclude:
+        exclude.write("\nbuild.log\n")
+    for path in (integration, sibling):
+        (path / "build.log").write_bytes(b"local output")
+        assert git(path, "check-ignore", "build.log") == "build.log"
+    event = approval(candidate)
+    event["review"]["reviewer"] = "Ana"
+
+    reply = delivery.coordinate("integrate", **event)
+    assert reply["status"] == "ok", reply
+    assert git(integration, "rev-parse", "HEAD") == candidate["tip"]
+    assert (integration / "build.log").read_bytes() == b"local output"
+    prepared = delivery.prepare(2)
+    assert git(sibling, "rev-parse", "HEAD^") == candidate["tip"]
+    assert git(sibling, "rev-parse", "HEAD") == prepared["tip"]
+    assert (sibling / "build.log").read_bytes() == b"local output"
