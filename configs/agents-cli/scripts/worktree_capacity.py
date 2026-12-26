@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
@@ -83,16 +84,33 @@ def _reserve_locked(path, *, owner, count):
     return {"status": "reserved", "slots": slots}
 
 
+def capacity_path(repo: Path) -> Path:
+    common_dir = subprocess.check_output(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=repo, text=True,
+    ).removesuffix("\n")
+    return Path(common_dir).resolve() / STATE_FILE
+
+
+@contextmanager
+def locked_capacity(path):
+    lock_flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW
+    with os.fdopen(os.open(path.with_suffix(".lock"), lock_flags, 0o600), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def owned_slots(path, run, item):
+    slots = _read_reservations(path).get((run, item))
+    if slots is None:
+        raise ValueError(f"No reservation for {run}/{item}")
+    return slots
+
+
 def reserve(repo: Path, run: str, item: str, helpers: int) -> dict:
     if not _valid_id(run) or not _valid_id(item):
         raise ValueError("Run and item IDs must start with a letter or digit and use only letters, digits, ., _ or -")
     if type(helpers) is not int or helpers < 0:
         raise ValueError("Helpers must be a nonnegative integer")
-    common_dir = subprocess.check_output(
-        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=repo, text=True,
-    ).removesuffix("\n")
-    path = Path(common_dir) / STATE_FILE
-    lock_flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW
-    with os.fdopen(os.open(path.with_suffix(".lock"), lock_flags, 0o600), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    path = capacity_path(repo)
+    with locked_capacity(path):
         return _reserve_locked(path, owner=(run, item), count=helpers + 1)
