@@ -6,6 +6,7 @@ from pathlib import Path
 from delivery_plan import Hold
 from draft_publication import publication
 from task_integration import transition
+from worker_recovery import recover_workers, verify_run
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from quality_metrics.atomic_write import write_text_atomically
@@ -36,10 +37,35 @@ def save_record(directory, label, record):
     write_text_atomically(directory / f"{label}.json", json.dumps(record), temp_prefix=label)
 
 
+def check_pause(request, directory, records):
+    event = request["event"]
+    action = event["action"]
+    checkpoint = directory / "run.hold"
+    if checkpoint.is_symlink():
+        raise Hold("Expected a regular pause checkpoint")
+    if action == "pause" or (action == "fail" and event.get("scope") != "local"):
+        reason = "Run paused" if action == "pause" else f"Failure with {event.get('scope', 'unknown')} scope"
+        write_text_atomically(checkpoint, reason, temp_prefix="pause")
+        raise Hold(reason)
+    if not checkpoint.exists():
+        return False
+    if action == "resume":
+        verify_run(request, records)
+        checkpoint.unlink()
+        return True
+    if action not in ("account", "finish", "confirm"):
+        raise Hold(checkpoint.read_text())
+    return False
+
+
 def next_record(request, records, directory):
     event = request["event"]
     record = records[event["pr"]]
     action = event["action"]
+    if action in ("fail", "account", "retry"):
+        return recover_workers(request, records, (directory / "run.hold").exists())
+    if record.get("failed") and action != "finish":
+        raise Hold(f"{event['pr']} requires a retry after worker failure")
     needs_publication = action in ("publish", "confirm") or record.get("publication") or record.get("draft")
     if needs_publication:
         return publication(request, record)
@@ -52,6 +78,8 @@ def update_pr(request, directory, result):
     updated = next_record(request, result["prs"], directory)
     save_record(directory, label, updated)
     result["prs"][label] = updated
+    if event["action"] == "fail":
+        raise Hold(f"{label} failed at task {event['task']}")
     if event["action"] == "prepare":
         result["candidate"] = updated["candidate"]
     if event["action"] == "publish" and updated.get("publication"):
@@ -65,9 +93,11 @@ def coordinate(request, dispatch):
         with locked_capacity(directory / "coordinator.lock"):
             result["prs"] = read_records(directory)
             action = request["event"]["action"]
+            if action == "status" or check_pause(request, directory, result["prs"]):
+                return result
             if action == "dispatch":
                 dispatch(request, directory, result)
-            elif action != "status":
+            else:
                 update_pr(request, directory, result)
     except (ValueError, OSError, KeyError, TypeError) as error:
         result.update(status="held", reason=str(error))

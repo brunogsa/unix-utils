@@ -11,6 +11,7 @@ from delivery_checkpoint import coordinate, save_record
 from delivery_plan import Hold, read_plan, ready_base
 from machine_headroom import headroom_hold
 from task_integration import verify_integration, with_completed
+from worker_recovery import held_changes, reuse_worker
 
 
 def check_clients(request, mode, active):
@@ -100,8 +101,11 @@ def eligible_tasks(request, plan):
 
 def selected_tasks(request, plan, records):
     eligible = eligible_tasks(request, plan)
+    held = held_changes(plan, records)
     occupied = {worker["task"] for worker in request["active"]}
     for label, change in plan.changes.items():
+        if label in held:
+            continue
         record = records.get(label, {})
         occupied.update(record.get("completed", []))
         occupied.update(record.get("pending", []))
@@ -142,7 +146,10 @@ def dispatch_selected(request, directory, result):
             if label not in records:
                 save_record(directory, label, record)
                 records[label] = record
-            worker = create_assignment(request, label, number, parents, integration=record["integration"])
+            if number in record["workers"]:
+                worker = reuse_worker(record["workers"][number], request, number)
+            else:
+                worker = create_assignment(request, label, number, parents, integration=record["integration"])
         except (Hold, KeyError) as error:
             result["held"].append({"task": int(number), "reason": f"{label} task {number} held. {error}"})
             continue
@@ -166,6 +173,8 @@ coordinate accepts event.action dispatch with eligible task IDs by PR or status 
 finish records a task tip. prepare rebases it in plan order. integrate requires checks and independent PASS
 on that candidate. resume accepts an approved descendant of the recorded integration tip.
 publish returns one local handoff after final approval. confirm records the verified draft or its absence.
+pause stops dispatch across the run. fail holds a local PR and descendants or stops the run for shared risks.
+account confirms a worker stopped. retry clears a local failure and resume rechecks a paused run.
 heavy runs an active task command and returns its status and exit code.
 Exit 0 for a decision, 1 for invalid input.""")
 
