@@ -1,0 +1,642 @@
+import fcntl
+import json
+import shutil
+import subprocess
+import sys
+import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import ExitStack
+from pathlib import Path
+from threading import Barrier
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import implement_cli_support as support
+
+
+SCHEDULER = support.SCRIPTS_DIR / "schedule-ready-work.py"
+LIFECYCLE = support.SCRIPTS_DIR.parents[1] / "git-worktrees/scripts/worktree-lifecycle.py"
+ROOT = SCHEDULER.parents[5]
+GO = "HEADROOM=GO"
+NO_GO = "HEADROOM=NO-GO"
+UNKNOWN = "HEADROOM=UNKNOWN"
+FAKE_MACHINE = """#!/bin/sh
+case "$*" in
+    *check-machine-headroom.py*) ;;
+    *) exit 127 ;;
+esac
+echo check >> "$HOME/probes"
+read -r result < "$HOME/readings"
+if [ "$(wc -l < "$HOME/readings")" -gt 1 ]; then
+    sed '1d' "$HOME/readings" > "$HOME/next"
+    mv "$HOME/next" "$HOME/readings"
+fi
+case "$result" in
+    stalled) exec sleep 2 ;;
+    failed) echo HEADROOM=GO; exit 3 ;;
+    HEADROOM=NO-GO*) echo "$result"; exit 1 ;;
+    HEADROOM=UNKNOWN*) echo "$result"; exit 2 ;;
+    *) echo "$result" ;;
+esac
+"""
+CPU_COUNTS = """
+import os
+cores = int(os.environ["FIXTURE_CPUS"])
+os.cpu_count = lambda: cores
+if hasattr(os, "process_cpu_count"):
+    os.process_cpu_count = lambda: cores
+if hasattr(os, "sched_getaffinity"):
+    os.sched_getaffinity = lambda pid: set(range(cores))
+"""
+
+
+def executable(path, body):
+    path.write_text(body, encoding="utf-8")
+    path.chmod(0o755)
+
+
+def git(repo, *args):
+    return subprocess.check_output(
+        ["git", "-C", repo, *args], text=True, env=support.isolated_env(repo.parent), timeout=10,
+    ).strip()
+
+
+def repository(path):
+    path.mkdir()
+    git(path, "init", "-q", "--template=", "-b", "main")
+    git(path, "config", "user.name", "Alice")
+    git(path, "config", "user.email", "alice@example.org")
+    git(path, "commit", "--allow-empty", "-qm", "initial")
+    git(path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    return path.resolve()
+
+
+def task_ids(reply):
+    return [entry["task"] for entry in reply["started"]]
+
+
+def assert_held(reply, task, reason):
+    reasons = {entry["task"]: entry["reason"] for entry in reply["held"]}
+    assert task in reasons, reply
+    assert reason in reasons[task].lower(), reasons
+
+
+def assert_isolated(repo, workers):
+    paths = [Path(worker["path"]) for worker in workers]
+    assert all(path.parent == repo / ".worktrees" for path in paths)
+    assert len(set(paths)) == len(workers)
+    indexes = [git(path, "rev-parse", "--path-format=absolute", "--git-path", "index") for path in [repo, *paths]]
+    assert len(set(indexes)) == len(indexes)
+    records = json.loads((repo / ".git/worktree-capacity.json").read_text())
+    for worker in workers:
+        reservation, = [record for record in records if record["item"] == worker["item"]]
+        assert reservation["run"] == worker["run"]
+        assert reservation["slots"] == [worker["slot"], *worker["helpers"]]
+        assert len(worker["helpers"]) == 1
+        assert git(worker["path"], "branch", "--show-current") == worker["branch"]
+
+
+class Delivery:
+    def __init__(self, root, env):
+        self.repo = repository(root / "project")
+        self.env = env
+        self.plan = root / "plan_payments.md"
+        self.groups = {1: [1], 2: [2]}
+        self.parents = {}
+        self.needs = {}
+        self.done = []
+        self.request = {
+            "plan": str(self.plan), "run": "payments", "mode": "merge", "clients": 6,
+            "authorized": True, "base": "main", "tip": git(self.repo, "rev-parse", "HEAD"),
+            "prs": {}, "tasks": {}, "active": [], "gates": {}, "attempts": 1,
+            "retry_seconds": 0.01, "timeout_seconds": 0.3,
+        }
+        self.headroom(GO)
+
+    @property
+    def home(self):
+        return Path(self.env["HOME"])
+
+    def headroom(self, *results):
+        (self.home / "readings").write_text("\n".join(results) + "\n")
+
+    def observations(self):
+        return (self.home / "probes").read_text().splitlines()
+
+    def describe(self, groups, *, parents=None, needs=None):
+        self.groups = groups
+        self.parents = parents or {}
+        self.needs = needs or {}
+        self.request["prs"] = {
+            f"PR-{pr}": {"owner": f"owner-{pr}", "branch": f"feature-{pr}", "status": "pending"}
+            for pr in groups
+        }
+        self.request["tasks"] = {
+            str(task): {"writes": [f"feature-{task}.py"], "callers": [], "outputs": [], "helpers": 1}
+            for tasks in groups.values() for task in tasks
+        }
+
+    def write_plan(self):
+        lines = ["## Task Breakdown", ""]
+        for tasks in self.groups.values():
+            for task in tasks:
+                status = "[Done] " if task in self.done else ""
+                lines.extend([f"### {task}. {status}Update feature {task}", ""])
+                if task in self.needs:
+                    lines.append("**Depends on**:")
+                    lines.extend(f"- Task {parent}" for parent in self.needs[task])
+                else:
+                    lines.append("**Depends on**: none")
+                lines.append("")
+        lines.extend(["## PR Breakdown", ""])
+        if self.request["mode"] != "auto":
+            lines.extend(["Mode: " + self.request["mode"], ""])
+        for pr, tasks in self.groups.items():
+            record = self.request["prs"][f"PR-{pr}"]
+            labels = [f"PR-{parent}" for parent in self.parents.get(pr, [])]
+            dependencies = ", ".join(labels) or "none"
+            numbers = ", ".join(map(str, tasks))
+            branch = f" Branch: `{record['branch']}`." if record["status"] == "open" else ""
+            lines.append(f"{pr}. **PR-{pr}** - Payments. Tasks: {numbers}. Depends on: {dependencies}.{branch}")
+        self.plan.write_text("\n".join(lines) + "\n")
+
+    def publish(self, pr):
+        record = self.request["prs"][f"PR-{pr}"]
+        parents = self.parents.get(pr, [])
+        base = self.request["prs"][f"PR-{parents[0]}"]["branch"] if parents else "main"
+        branch = record["branch"]
+        git(self.repo, "switch", "-qc", branch, base)
+        for task in self.groups[pr]:
+            path = f"feature-{task}.py"
+            (self.repo / path).write_text(f"amount = {task}\n")
+            git(self.repo, "add", path)
+        git(self.repo, "commit", "-qm", branch)
+        tip = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "update-ref", f"refs/remotes/origin/{branch}", tip)
+        git(self.repo, "switch", "-q", "main")
+        record.update(status="open", tip=tip, draft_base=base, verified=True)
+        self.done.extend(self.groups[pr])
+        self.request["active"] = [worker for worker in self.request["active"] if worker["pr"] != f"PR-{pr}"]
+        return tip
+
+    def invoke(self, *args):
+        response = subprocess.run(
+            [sys.executable, SCHEDULER, *args], cwd=self.repo, env=self.env,
+            input=json.dumps(self.request), text=True, capture_output=True, timeout=30,
+        )
+        assert response.returncode == 0, response.stderr
+        return json.loads(response.stdout)
+
+    def tick(self):
+        self.write_plan()
+        reply = self.invoke("tick")
+        self.request["active"].extend(reply["started"])
+        return reply
+
+    def heavy(self, task, *command, kind="cpu"):
+        return self.invoke("heavy", str(task), kind, "--", *command)
+
+
+@pytest.fixture
+def delivery(tmp_path):
+    env = support.isolated_env(tmp_path)
+    env.update(PATH=f"{tmp_path}:{env['PATH']}", PYTHONPATH=str(tmp_path), FIXTURE_CPUS="5")
+    (tmp_path / "sitecustomize.py").write_text(CPU_COUNTS)
+    executable(tmp_path / "uv", FAKE_MACHINE)
+    executable(tmp_path / "gh", '#!/bin/sh\nexit 1\n')
+    run = Delivery(tmp_path, env)
+    run.describe({1: [1], 2: [2]})
+    return run
+
+
+def test_start_independent_pull_requests_together_in_separate_worktrees_with_separate_indexes(delivery):
+    reply = delivery.tick()
+    assert task_ids(reply) == [1, 2]
+    assert_isolated(delivery.repo, reply["started"])
+    first, second = reply["started"]
+    (Path(first["path"]) / "index-test").touch()
+    git(first["path"], "add", "index-test")
+    assert git(first["path"], "diff", "--cached", "--name-only") == "index-test"
+    assert git(second["path"], "diff", "--cached", "--name-only") == ""
+    assert git(delivery.repo, "status", "--porcelain") == ""
+
+
+def test_start_concurrent_pull_requests_from_their_different_verified_bases(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3]}, parents={3: [1]})
+    tip = delivery.publish(1)
+    reply = delivery.tick()
+    assert task_ids(reply) == [2, 3]
+    root, child = reply["started"]
+    assert git(root["path"], "rev-parse", "HEAD") == delivery.request["tip"]
+    assert git(child["path"], "rev-parse", "HEAD") == tip
+
+
+def test_give_one_newly_ready_branch_its_own_worktree_while_another_branch_is_still_running(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3]}, parents={3: [2]})
+    first = delivery.tick()
+    assert task_ids(first) == [1, 2]
+    delivery.publish(2)
+    next_tick = delivery.tick()
+    assert task_ids(next_tick) == [3]
+    assert_isolated(delivery.repo, [first["started"][0], *next_tick["started"]])
+
+
+def test_run_disjoint_tasks_within_one_pull_request_under_one_owner(delivery):
+    delivery.describe({1: [4, 2]})
+    reply = delivery.tick()
+    assert task_ids(reply) == [4, 2]
+    assert {worker["owner"] for worker in reply["started"]} == {"owner-1"}
+    assert_isolated(delivery.repo, reply["started"])
+
+
+def test_release_newly_ready_work_when_one_worker_finishes_while_another_still_runs(delivery):
+    delivery.describe({1: [1, 2, 3]}, needs={3: [2]})
+    first = delivery.tick()
+    assert task_ids(first) == [1, 2]
+    delivery.request["active"].pop()
+    delivery.done.append(2)
+    assert task_ids(delivery.tick()) == [3]
+    assert task_ids(delivery.tick()) == []
+
+
+@pytest.mark.parametrize("notices", [[1, 2], [2, 1]])
+def test_choose_the_same_ready_tasks_in_plan_order_when_completion_notices_arrive_out_of_order(delivery, notices):
+    delivery.describe({1: [1, 2, 9, 6]}, needs={9: [1], 6: [2]})
+    delivery.request["clients"] = 2
+    assert task_ids(delivery.tick()) == [1, 2]
+    delivery.request["active"].clear()
+    delivery.done.extend(notices)
+    delivery.request["completed"] = notices
+    assert task_ids(delivery.tick()) == [9, 6]
+
+
+def test_start_a_ready_child_while_an_unrelated_pull_request_in_an_earlier_diagram_round_is_still_running(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3]}, parents={3: [1]})
+    assert task_ids(delivery.tick()) == [1, 2]
+    delivery.publish(1)
+    delivery.request["clients"] = 2
+    assert task_ids(delivery.tick()) == [3]
+
+
+def test_start_a_fifth_independent_worktree_when_client_and_machine_capacity_permit(delivery):
+    delivery.describe({number: [number] for number in range(1, 6)})
+    delivery.request["clients"] = 5
+    reply = delivery.tick()
+    assert task_ids(reply) == [1, 2, 3, 4, 5]
+    assert_isolated(delivery.repo, reply["started"])
+
+
+def test_allow_four_open_layers_and_hold_the_fifth_without_blocking_a_separate_chain(delivery):
+    delivery.describe({n: [n] for n in range(1, 7)}, parents={2: [1], 3: [2], 4: [3], 5: [4]})
+    for parent in (1, 2, 3, 4):
+        delivery.publish(parent)
+    reply = delivery.tick()
+    assert task_ids(reply) == [6]
+    assert_held(reply, 5, "layer")
+
+
+def test_keep_sibling_branches_separate_when_they_share_a_verified_parent(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3]}, parents={2: [1], 3: [1]})
+    parent = delivery.publish(1)
+    reply = delivery.tick()
+    assert task_ids(reply) == [2, 3]
+    left, right = reply["started"]
+    assert left["branch"] != right["branch"]
+    git(left["path"], "commit", "--allow-empty", "-qm", "left only")
+    assert git(right["path"], "rev-parse", "HEAD") == parent
+    assert git(delivery.repo, "rev-parse", "feature-1") == parent
+
+
+def test_base_a_child_draft_on_its_first_open_parent_and_include_both_verified_tips_only_in_the_child(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3]}, parents={3: [2, 1]})
+    first = delivery.publish(2)
+    second = delivery.publish(1)
+    reply = delivery.tick()
+    assert task_ids(reply) == [3]
+    child, = reply["started"]
+    assert child["base"] == "feature-2"
+    for tip in (first, second):
+        git(child["path"], "merge-base", "--is-ancestor", tip, "HEAD")
+    assert git(delivery.repo, "rev-parse", "feature-2") == first
+    assert git(delivery.repo, "rev-parse", "feature-1") == second
+    assert git(delivery.repo, "rev-parse", "main") == delivery.request["tip"]
+
+
+@pytest.mark.parametrize("mode", ["native", "stacked-by-task"])
+def test_keep_native_stacks_and_stacks_by_task_sequential(delivery, mode):
+    delivery.describe({1: [1, 2], 2: [3]}, parents={2: [1]})
+    delivery.request["mode"] = "native" if mode == "native" else "merge"
+    delivery.request["stacked_by_task"] = mode == "stacked-by-task"
+    assert task_ids(delivery.tick()) == [1]
+    assert task_ids(delivery.tick()) == []
+
+
+def linear_plan(delivery):
+    delivery.describe({1: [1], 2: [2]}, parents={2: [1]})
+    delivery.request["mode"] = "auto"
+    executable(delivery.repo.parent / "gh", '#!/bin/sh\n[ "$*" = "stack --help" ]\n')
+
+
+def test_keep_merge_mode_for_this_plans_linear_projection_with_the_stack_extension_installed(delivery):
+    linear_plan(delivery)
+    delivery.request["force_merge"] = True
+    reply = delivery.tick()
+    assert reply["mode"] == "merge"
+    assert task_ids(reply) == [1]
+
+
+def test_keep_this_plans_merge_mode_on_resume_after_rebuilding_a_linear_projection(delivery):
+    linear_plan(delivery)
+    delivery.request["force_merge"] = True
+    assert delivery.tick()["mode"] == "merge"
+    delivery.plan.unlink()
+    delivery.request["event"] = "resume"
+    reply = delivery.tick()
+    assert reply["mode"] == "merge"
+    assert task_ids(reply) == []
+
+
+def test_preserve_automatic_stack_selection_for_unrelated_plans(delivery):
+    linear_plan(delivery)
+    assert delivery.tick()["mode"] == "native"
+
+
+@pytest.mark.parametrize("missing", ["authorization", "absent", "refused", "unverified"])
+def test_withhold_dispatch_without_authorization_or_an_approved_gate_result(delivery, missing):
+    delivery.request["authorized"] = missing != "authorization"
+    delivery.request["tasks"]["1"]["requires"] = ["inventory"]
+    if missing != "absent":
+        delivery.request["gates"]["inventory"] = {
+            "approved": missing != "refused", "verified": missing != "unverified", "revision": delivery.request["tip"],
+        }
+    reply = delivery.tick()
+    assert task_ids(reply) == ([] if missing == "authorization" else [2])
+    assert_held(reply, 1, "authoriz" if missing == "authorization" else "gate")
+
+
+@pytest.mark.parametrize("scope", ["writes", "callers", "outputs"])
+def test_hold_conflicting_edits_to_shared_paths_or_callers_even_across_different_branches(delivery, scope):
+    delivery.describe({1: [1], 2: [2], 3: [3]})
+    for task in ("1", "2"):
+        delivery.request["tasks"][task][scope] = ["billing.py"]
+    delivery.request["clients"] = 1
+    assert task_ids(delivery.tick()) == [1]
+    delivery.request["clients"] = 3
+    reply = delivery.tick()
+    assert task_ids(reply) == [3]
+    assert_held(reply, 2, "conflict")
+
+
+@pytest.mark.parametrize("unknown", [None, []])
+def test_hold_assignments_when_write_ownership_cannot_be_verified(delivery, unknown):
+    delivery.request["tasks"]["1"]["writes"] = unknown
+    reply = delivery.tick()
+    assert task_ids(reply) == [2]
+    assert_held(reply, 1, "ownership")
+
+
+def test_refuse_a_second_owner_for_the_same_pull_request(delivery):
+    delivery.describe({1: [1, 2]})
+    delivery.request["clients"] = 1
+    assert task_ids(delivery.tick()) == [1]
+    delivery.request["prs"]["PR-1"]["owner"] = "replacement"
+    delivery.request["clients"] = 2
+    reply = delivery.tick()
+    assert task_ids(reply) == []
+    assert_held(reply, 2, "owner")
+
+
+def test_wait_for_every_required_parent_before_starting_the_child(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3]}, parents={3: [1, 2]})
+    delivery.publish(1)
+    reply = delivery.tick()
+    assert task_ids(reply) == [2]
+    assert_held(reply, 3, "pr-2")
+
+
+@pytest.mark.parametrize("change", ["local", "pushed", "draft"])
+def test_hold_a_child_when_a_parent_tip_moves_or_its_draft_targets_the_wrong_branch(delivery, change):
+    delivery.describe({1: [1], 2: [2]}, parents={2: [1]})
+    delivery.publish(1)
+    if change == "draft":
+        delivery.request["prs"]["PR-1"]["draft_base"] = "unrelated"
+    else:
+        ref = "refs/heads/feature-1" if change == "local" else "refs/remotes/origin/feature-1"
+        git(delivery.repo, "update-ref", ref, delivery.request["tip"])
+    reply = delivery.tick()
+    assert task_ids(reply) == []
+    assert_held(reply, 2, "draft" if change == "draft" else "tip")
+
+
+def test_hold_a_failed_pull_request_and_its_descendants_while_unrelated_verified_work_continues(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3], 4: [4]}, parents={2: [1], 3: [2]})
+    delivery.request["prs"]["PR-1"]["status"] = "failed"
+    reply = delivery.tick()
+    assert task_ids(reply) == [4]
+    assert_held(reply, 1, "fail")
+    assert_held(reply, 2, "pr-1")
+    assert_held(reply, 3, "pr-2")
+
+
+def test_never_fall_back_to_the_main_checkout_when_one_ready_branch_lacks_an_isolated_worktree(delivery):
+    result = subprocess.run(
+        [sys.executable, LIFECYCLE, "reserve", "--run", "orders", "--item", "reports", "--helpers", "125"],
+        cwd=delivery.repo, env=delivery.env, text=True, capture_output=True, check=True,
+    )
+    assert json.loads(result.stdout)["status"] == "reserved"
+    (delivery.repo / "invoices").write_text("local edits")
+    git(delivery.repo, "add", "invoices")
+    before = (delivery.repo / ".git/index").read_bytes()
+    reply = delivery.tick()
+    assert task_ids(reply) == [1]
+    assert_held(reply, 2, "worktree")
+    assert (delivery.repo / ".git/index").read_bytes() == before
+    assert (delivery.repo / "invoices").read_text() == "local edits"
+    assert_isolated(delivery.repo, reply["started"])
+
+
+def launch_probe(delivery, task):
+    marker = delivery.home / f"worker-{task}"
+    result = delivery.heavy(task, sys.executable, "-c", "import sys, pathlib; pathlib.Path(sys.argv[1]).touch()", str(marker))
+    return result["status"], marker.exists()
+
+
+def lease(directory, slot):
+    directory.mkdir(mode=0o700, exist_ok=True)
+    handle = (directory / str(slot)).open("a")
+    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    return handle
+
+
+def occupy_other_sessions(delivery, count):
+    directory = delivery.home / ".unix-utils-pytest-slots"
+    with ExitStack() as locks:
+        for index in range(count):
+            locks.enter_context(lease(directory, index))
+        return launch_probe(delivery, 1)
+
+
+def test_share_three_cpu_workers_across_sessions_on_five_logical_cpus_by_default(delivery):
+    delivery.tick()
+    assert occupy_other_sessions(delivery, 2) == ("finished", True)
+    (delivery.home / "worker-1").unlink()
+    assert occupy_other_sessions(delivery, 3) == ("held", False)
+
+
+def test_allow_four_cpu_workers_on_five_logical_cpus_only_when_bruno_explicitly_says_he_is_away(delivery):
+    delivery.tick()
+    assert occupy_other_sessions(delivery, 3) == ("held", False)
+    delivery.env["UNIX_UTILS_AWAY"] = "1"
+    assert occupy_other_sessions(delivery, 3) == ("finished", True)
+    (delivery.home / "worker-1").unlink()
+    assert occupy_other_sessions(delivery, 4) == ("held", False)
+
+
+@pytest.mark.parametrize("away", ["0", "1"])
+def test_allow_one_cpu_worker_on_a_single_logical_cpu_in_either_mode(delivery, away):
+    delivery.env.update(FIXTURE_CPUS="1", UNIX_UTILS_AWAY=away)
+    delivery.tick()
+    assert occupy_other_sessions(delivery, 1) == ("held", False)
+    assert launch_probe(delivery, 1) == ("finished", True)
+
+
+@pytest.mark.parametrize("result", [NO_GO, UNKNOWN, "unreadable", "failed"])
+def test_start_no_worker_when_machine_capacity_is_insufficient_or_unknown(delivery, result):
+    delivery.headroom(result)
+    reply = delivery.tick()
+    assert task_ids(reply) == []
+    assert_held(reply, 1, "headroom")
+    assert delivery.observations() == ["check"]
+    assert git(delivery.repo, "worktree", "list", "--porcelain").count("worktree ") == 1
+
+
+@pytest.mark.parametrize("resource", ["CPU", "memory", "disk"])
+def test_hold_the_next_dispatch_when_cpu_memory_or_disk_headroom_drops_during_ramp_up(delivery, resource):
+    delivery.headroom(GO, f'{NO_GO} reason="{resource} below threshold"')
+    reply = delivery.tick()
+    assert task_ids(reply) == [1]
+    assert_held(reply, 2, resource.lower())
+    assert delivery.observations() == ["check", "check"]
+
+
+@pytest.mark.parametrize("result", [NO_GO, "stalled", "failed", "unreadable"])
+def test_hold_heavy_work_when_the_headroom_check_refuses_times_out_fails_or_returns_an_unreadable_result_after_dispatch(delivery, result):
+    delivery.describe({1: [1]})
+    delivery.tick()
+    delivery.headroom(result)
+    assert launch_probe(delivery, 1) == ("held", False)
+    assert delivery.observations() == ["check", "check"]
+
+
+def test_stop_retrying_at_the_configured_limit_and_report_the_hold_without_interrupting_workers_or_repeating_completed_work(delivery):
+    delivery.describe({1: [1, 2, 3]})
+    delivery.request["clients"] = 2
+    assert task_ids(delivery.tick()) == [1, 2]
+    delivery.done.append(1)
+    delivery.request["active"].pop(0)
+    running, = delivery.request["active"]
+    path = Path(running["path"]) / "feature-2.py"
+    path.write_text("in progress")
+    delivery.request["attempts"] = 3
+    delivery.headroom(NO_GO, NO_GO, NO_GO, GO)
+    started = time.monotonic()
+    reply = delivery.tick()
+    elapsed = time.monotonic() - started
+    assert task_ids(reply) == []
+    assert_held(reply, 3, "headroom")
+    assert reply["attempts"] == 3
+    assert 0.02 <= elapsed < 10
+    assert delivery.observations() == ["check"] * 5
+    assert path.read_text() == "in progress"
+    assert task_ids(delivery.tick()) == [3]
+
+
+def test_recheck_headroom_and_start_queued_work_once_when_capacity_recovers_without_a_worker_completion(delivery):
+    delivery.request["attempts"] = 3
+    delivery.headroom(GO, NO_GO, GO)
+    reply = delivery.tick()
+    assert task_ids(reply) == [1, 2]
+    assert delivery.observations() == ["check"] * 3
+    assert task_ids(delivery.tick()) == []
+
+
+def test_wait_for_a_free_client_slot_even_when_the_shared_cpu_budget_allows_another_worker(delivery):
+    delivery.request["clients"] = 1
+    first = delivery.tick()
+    assert task_ids(first) == [1]
+    assert_held(first, 2, "client")
+    assert launch_probe(delivery, 1) == ("finished", True)
+    assert task_ids(delivery.tick()) == []
+    delivery.request["clients"] = 2
+    assert task_ids(delivery.tick()) == [2]
+
+
+def test_hold_a_cpu_worker_when_another_session_consumes_the_last_available_cpu_slot(delivery):
+    delivery.tick()
+    directory = delivery.home / ".unix-utils-pytest-slots"
+    with lease(directory, 0), lease(directory, 1), lease(directory, 2):
+        assert launch_probe(delivery, 1) == ("held", False)
+    assert launch_probe(delivery, 1) == ("finished", True)
+
+
+WAIT_FOR_RELEASE = """
+import fcntl
+import sys
+from pathlib import Path
+
+with Path(sys.argv[1]).open("a") as gate:
+    Path(sys.argv[2]).touch()
+    fcntl.flock(gate, fcntl.LOCK_EX)
+"""
+
+
+def test_grant_the_last_cpu_slot_to_exactly_one_of_two_racing_sessions_and_reuse_it_only_after_worker_exit(delivery):
+    delivery.env["FIXTURE_CPUS"] = "1"
+    delivery.tick()
+    start = Barrier(2)
+    release = delivery.home / "release"
+
+    def contend(task):
+        start.wait(timeout=10)
+        marker = delivery.home / f"running-{task}"
+        return delivery.heavy(task, sys.executable, "-c", WAIT_FOR_RELEASE, str(release), str(marker))
+
+    with ThreadPoolExecutor(max_workers=2) as pool, release.open("a") as gate:
+        fcntl.flock(gate, fcntl.LOCK_EX)
+        sessions = [pool.submit(contend, task) for task in (1, 2)]
+        finished, active = wait(sessions, timeout=10, return_when=FIRST_COMPLETED)
+        assert len(finished) == 1
+        loser, = finished
+        winner, = active
+        assert loser.result()["status"] == "held"
+        deadline = time.monotonic() + 5
+        while not list(delivery.home.glob("running-*")) and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert len(list(delivery.home.glob("running-*"))) == 1
+        assert launch_probe(delivery, 1) == ("held", False)
+    assert winner.result()["status"] == "finished"
+    assert launch_probe(delivery, 1) == ("finished", True)
+
+
+def test_share_cpu_slots_with_xdist_across_repositories_without_reserving_twice_for_a_test_worker(delivery):
+    delivery.env["FIXTURE_CPUS"] = "1"
+    delivery.tick()
+    other = repository(delivery.repo.parent / "invoices")
+    shutil.copyfile(ROOT / "conftest.py", other / "conftest.py")
+    probe = other / "test_worker.py"
+    probe.write_text(
+        "import fcntl, pathlib, pytest\n"
+        "def test_worker(worker_id):\n"
+        "    assert worker_id == 'gw0'\n"
+        "    home = pathlib.Path.home()\n"
+        "    with (home / '.unix-utils-pytest-slots/0').open('a') as slot:\n"
+        "        with pytest.raises(BlockingIOError):\n"
+        "            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+        "    (home / 'xdist-held').touch()\n"
+    )
+    reply = delivery.heavy(1, sys.executable, "-m", "pytest", "-q", "-n", "1", probe, kind="xdist")
+    assert reply["status"] == "finished"
+    assert reply["exit"] == 0
+    assert (delivery.home / "xdist-held").is_file()
+    assert launch_probe(delivery, 2) == ("finished", True)
