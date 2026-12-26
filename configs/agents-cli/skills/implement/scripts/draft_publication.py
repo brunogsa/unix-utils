@@ -21,10 +21,11 @@ def verify_observation(event, expected):
     draft = event["draft"]
     if draft is None:
         ref = f"refs/remotes/origin/{expected['branch']}"
-        if git("for-each-ref", "--format=%(refname)", ref):
+        if not git("for-each-ref", "--format=%(refname)", ref):
+            return
+        if event.get("draft_absent") is not True:
             raise Hold(f"{ref} exists. Reconcile its tip before retrying")
-        return
-    if type(draft) is not int or draft <= 0:
+    elif type(draft) is not int or draft <= 0:
         raise Hold("Verify a positive draft number")
     try:
         verify_tip(expected["branch"], expected["tip"])
