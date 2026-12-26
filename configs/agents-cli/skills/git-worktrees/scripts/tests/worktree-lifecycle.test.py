@@ -245,6 +245,36 @@ def test_create_siblings_on_different_verified_bases_under_main_even_from_a_link
     assert (repo / "notes").read_bytes() == b"primary work"
 
 
+def test_simultaneous_replays_from_primary_and_linked_callers_share_one_checkout_and_preserve_indexes(repo):
+    primary = repo.rename(repo.parent / "primary with spaces")
+    caller = caller_checkout(primary)
+    (primary / "notes").write_bytes(b"untracked")
+    (caller / "draft").write_bytes(b"staged")
+    git(caller, "add", "draft")
+    (caller / "draft").write_bytes(b"edited after staging")
+    base = git(primary, "rev-parse", "HEAD")
+    slot, = slots(primary, "orders")
+    start = Barrier(2)
+
+    def replay(root):
+        start.wait(timeout=10)
+        return create(root, "orders", slot, base=base, branch="topic/orders")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(replay, [primary, caller]))
+
+    path = primary / ".worktrees/spring-orders"
+    for response in responses:
+        ready(response, path)
+    assert git(path, "rev-parse", "HEAD") == base
+    assert git(path, "branch", "--show-current") == "topic/orders"
+    assert git(primary, "worktree", "list", "--porcelain").count("worktree ") == 3
+    assert git(primary, "status", "--porcelain") == "?? notes"
+    assert (primary / "notes").read_bytes() == b"untracked"
+    assert git(caller, "show", ":draft") == "staged"
+    assert (caller / "draft").read_bytes() == b"edited after staging"
+
+
 def test_exclude_the_directory_locally_once_and_preserve_unrelated_exclusions(repo):
     exclusion = repo / ".git/info/exclude"
     exclusion.parent.mkdir(exist_ok=True)
@@ -305,6 +335,42 @@ def test_refuse_a_required_dependency_redirected_into_another_checkout(repo, sib
     assert not (path / "node_modules").is_symlink()
     assert (source / "package").read_bytes() == b"sibling"
     assert git(repo, "show-ref") == before
+
+
+@pytest.mark.parametrize("run,item,branch", [
+    ("spring-sale", "orders", "topic/orders"),
+    ("spring", "sale-orders", "topic/refunds"),
+])
+def test_refuse_another_owner_at_the_same_path_or_a_retry_on_another_branch(repo, run, item, branch):
+    caller = caller_checkout(repo)
+    original, = slots(repo, "sale-orders")
+    first = create(repo, "sale-orders", original, branch="topic/orders")
+    path = repo / ".worktrees/spring-sale-orders"
+    slot, = slots(caller, item, run=run)
+    refs = git(repo, "show-ref")
+    registrations = git(repo, "worktree", "list", "--porcelain")
+    response = create(caller, item, slot, run=run, branch=branch)
+    assert_refused(response, path, branch)
+    ready(first, path)
+    assert git(repo, "show-ref") == refs
+    assert git(repo, "worktree", "list", "--porcelain") == registrations
+    assert git(path, "branch", "--show-current") == "topic/orders"
+    assert slots(repo, "sale-orders") == [original]
+
+
+def test_refuse_a_required_dependency_that_escapes_the_primary_checkout(repo):
+    caller = caller_checkout(repo)
+    (caller / "package").write_bytes(b"caller dependency")
+    slot, = slots(repo, "orders")
+    refs = git(repo, "show-ref")
+    registrations = git(repo, "worktree", "list", "--porcelain")
+    response = create(repo, "orders", slot, "--require", "../caller/package")
+    path = repo / ".worktrees/spring-orders"
+    assert_refused(response, path, "orders")
+    assert git(repo, "show-ref") == refs
+    assert git(repo, "worktree", "list", "--porcelain") == registrations
+    assert not path.exists()
+    assert (caller / "package").read_bytes() == b"caller dependency"
 
 
 @pytest.mark.parametrize("invalid", ["unknown-slot", "wrong-run", "wrong-item", "missing-base"])
