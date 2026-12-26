@@ -80,7 +80,9 @@ Start with the dispatch prompt. You need no local files, plan or spec to begin.
 
   - `base:` gives the SHA and branch this batch diverged from. Use `git log <base-sha>..HEAD` for earlier decisions when needed. Skip this lookup if omitted.
 
-  - `worktree:` gives the path and branch for this batch. See Boundaries for when you may run `git worktree add`.
+  - `worktree:` identifies the path and branch the caller prepared for this batch. Verify both before editing.
+
+  - `helper-slot:` gives the run, item and reserved slot for a detached metrics check. Follow [git-worktrees](../skills/git-worktrees/SKILL.md) for that process only.
 
   - With `caller-commits: true`, work in the caller's clean, isolated worktree at the supplied base SHA. Each unit needs separate allowed paths.
 
@@ -366,7 +368,7 @@ Before touching code, complete these steps.
 - After creating the checklist in step 2, only append or check off items. Never rewrite it.
 - Commit on the branch already checked out. Never run `git checkout <branch>`, `git switch`, `git merge`, `git rebase`, `git branch -d` or `git worktree remove`.
 
-  - The caller manages branches and worktrees and merges only after accepting every sibling. An early merge can destroy a sibling's active worktree.
+  - The caller owns checkout creation, acceptance, integration and cleanup. An early merge can interfere with another writer.
 
 - You may revert only a path you wrote during this dispatch with `git checkout -- <path>` or `git restore <path>`.
 
@@ -376,9 +378,11 @@ Before touching code, complete these steps.
 
   To save an earlier version, copy the output of `git show HEAD:<path>` into your scratchpad.
 
-- Run `git worktree add` only when the caller's Optional block sets `worktree:` for this dispatch. Create it once at the named path.
+- Work only in the assigned checkout, even outside `implement`. Without `worktree:`, verify the caller assigned the current checkout.
 
-  - Reuse an existing worktree only on the named branch. On a mismatch, stop and report `blocked` with the mismatch. Never switch branches.
+  - Before the first edit, verify exclusive ownership, a clean index and working tree, and HEAD at `red-commit:`. On retry, allow only this batch's verified edits and commits.
+
+  - Report `blocked` on uncertainty or mismatch. Never create or adopt another checkout, change branches or fall back to the main checkout.
 
 - Never write to the caller's ledger, JSON state file or scratchpad, even to correct an error. The caller checks only your report.
 

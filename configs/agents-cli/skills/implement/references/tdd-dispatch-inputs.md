@@ -12,7 +12,7 @@ Read Units, Verification, and Files from the task's `### N.` entry under the app
 - **Units**: the task's acceptance criteria and planned-test titles, one unit for each case that requires an implementation change, in the order given for that part of the plan.
   - Limit each dispatch to **3 units**. Split larger tasks into chunks of at most 3 units with distinct `<run-label>` values. `tdd-green-coder.md` forbids the coder from splitting its own task.
   - Keep prompts short. Even a single-unit dispatch has triggered automatic compaction.
-  - Run chunks of one task **sequentially** because they share a branch and Git index. Use `git-worktrees` (§5.4) for parallel tasks.
+  - Run chunks of one task sequentially because they share a branch and Git index. Keep that task's assignment across all three dispatches.
   - In each later chunk's **Context**, summarize previous commits in one line and include `base:` so the coder can read the rationale with `git log`.
   - Count a test and its change as **one unit**. Commit the test in RED and the change in GREEN.
 
@@ -25,7 +25,9 @@ Read Units, Verification, and Files from the task's `### N.` entry under the app
   - `files:` - the task's **Files (logical order)** list as the **starting set** - touch more when needed, per §4.3.
   - `references:` - `plan_<slug>.md`, plus `spec_<slug>.md` when one exists.
   - `base:` - `BATCH_BASE_SHA` and the base branch.
-  - Leave `worktree:` unset. A single-worktree run uses CWD (§1.4). Per-task worktrees use the four inputs of `git-worktrees` (§5.4).
+  - `worktree:` gives the verified task path and branch, even for one task. Start each agent there. Never ask a worker to create a checkout.
+  - For detached metrics, pass `helper-slot:` with the reserved run, item and slot. Give the independent GREEN verifier a reserved slot through [git-worktrees](../../git-worktrees/SKILL.md) too. Reuse only verified vacant slots.
+
   - `<run-label>` - this task's number.
 
 Leave all other instructions in `tdd-green-coder.md`. Never repeat them in the prompt.

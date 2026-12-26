@@ -1,4 +1,4 @@
-# PR-label input, label resolution, per-PR loop, and branch recording
+# Resolve PR labels and verify branches
 
 Use these `/implement` pre-flight steps only for a `PR-N` label or list. Plain `<task-ids>` runs follow the standard procedure.
 
@@ -8,7 +8,7 @@ Plans using the literal "Single PR." compatibility marker never receive PR-label
 
 Unless the argument is `PR-N` or a comma-separated list of such labels, use `<task-ids>` mode (§1.1-§8). This includes bare numbers and numeric lists.
 
-SKILL.md §1.3 already ran both DAG checkers before §2. Never repeat those checks when resolving labels.
+Use the [validated plan](../SKILL.md) for all labels. Validate a changed graph again before scheduling.
 
 ## Resolving each PR-N label
 
@@ -23,7 +23,7 @@ On exit 1 (unknown label) or exit 2 (usage or parse error), report the diagnosti
 
 ## Stack mode: merge or native (decided once, at §1.5)
 
-Choose how to sync the stack once, immediately after resolving the labels.
+After resolving labels, honor an approved merge-mode override on every projection and resume. Verify it before dispatch. Otherwise preserve the recorded mode on resume and use automatic selection for a new stack.
 
 - **`merge`** is the default. Merge parent branches into children to preserve append-only history per [`stacked-prs.md`](stacked-prs.md).
 - **`native`** uses GitHub's public preview of stacked PRs. GitHub restacks and retargets branches by rebasing on the server.
@@ -43,8 +43,7 @@ Keep the same mode throughout the stack's lifetime. Later review fixes and post-
 - Never link `merge` branches into a native stack. Their merge commits make the history nonlinear.
 - Never merge manually into `native` branches. A single merge commit breaks the required linear history.
 
-Both modes use the same branch creation, `Branch:` recording, per-PR loop and fail-fast checks.
-Only `native` adds a link step at the last PR's batch end per [`batch-end-pr-native-link.md`](batch-end-pr-native-link.md).
+Only merge mode allows concurrent PR branches. Keep native stacks and explicit `--stacked-by-task` runs sequential. Only native mode adds a [link step](batch-end-pr-native-link.md) at the last PR's batch end.
 
 ## State-file keying (§2.3 widened)
 
@@ -52,19 +51,25 @@ Use a separate state file per PR, keyed by `slug` and that PR's `pr_label`. Neve
 
 The pair distinguishes PRs of the same plan within a run and across worktrees.
 
-Create every file upfront in SKILL.md §2.3. If PR-2 halts, PR-3's file still shows every task as `pending`, recording that work never started.
+Create every file upfront. One coordinator serializes all updates, so two completions cannot replace each other's state.
 
 ## Branch selection
 
-Run [§3.1's task check](../SKILL.md#31-check-out-this-units-branch---once-here-by-the-orchestrator) even for roots and resumes. Only a new branch with parents needs the Git base check.
+Run [the unit task check](../SKILL.md#31-check-out-this-units-branch---once-here-by-the-orchestrator) before checkout or dispatch, including roots and resumes. Consult `need-git-checkout.py` for the branch choice. A `no` identifies a root that can use the current feature branch for naming. Coordinated runs always need an unoccupied destination. Never take over a checked-out branch.
 
-`need-git-checkout.py` (SKILL.md §3.1) checks parent PRs and any `Branch:` recorded by an earlier batch.
+Give each new root its own branch on the verified base. Resolve a new name with `get-pr-branch-name.py`. Never take an unrelated branch's HEAD. Have [git-worktrees](../../git-worktrees/SKILL.md) isolate each assignment. Keep the coordinator's branch record separate from the plan until the push.
 
-On `no`, commit on the current branch, `<feat_branch>`. Defer writing `Branch:` until "Branch recording" below.
+Check all parent results and exact local and pushed tips against their recorded branches and draft targets. Require every landed change on the refreshed base. A deleted branch alone proves nothing. Verify external and ordering prerequisites separately.
 
-A later PR then branches as `<feat_branch>-pr<N>`, never `<feat_branch>/pr<N>`, which git refuses while `<feat_branch>` exists.
+Use the first remaining open parent's recorded branch as the checkout and draft base. Without an open parent, target the verified base branch. Merge additional required open parents in order only into a new child. Disclose their changes in its diff.
 
-On `yes`, follow [`pr-branch-creation.md`](pr-branch-creation.md) to create or resume the branch. Skip that file on `no`.
+Before editing a new branch, run the guard in the prepared checkout. Preserve the checkout and hold on conflict or failure.
+
+```bash
+~/.claude/skills/implement/scripts/check-pr-dependencies-ready.py <plan-file> <PR-N> <worktree-path>
+```
+
+On resume, verify the original pre-edit base and ancestry against the current plan. Check the child's own commits and diff separately. Reuse only the matching branch and draft. Never replay parent merges or run the fresh-branch guard against a child's own commits.
 
 ## Branch recording (the plan's `Branch:` clause)
 
@@ -72,21 +77,8 @@ Record every PR's branch once in its PR Breakdown entry at its batch-end push, w
 
 Read [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md) only at §8.1 for the field format, sole writer and rerun rules.
 
-## The per-PR loop and fail-fast
+## Check each parent before releasing a child
 
-Each PR's own §3-§8 run scopes that PR's repo-green gate, quality-gate tail, and diff to only its own commits.
+Scope each unit's gates, diff and delivery report to its own base and commits. Wait for each required parent to complete its tasks and batch end, including every enabled gate. A pushed branch or early PR marker alone cannot release a child.
 
-Resolve labels and decide checkout separately for each PR. Never repeat `implement/SKILL.md` §1.3's DAG check.
-
-§2 creates entries for every PR upfront. Each PR's tasks precede its `N` batch-end reminders as calculated in §2.2.
-
-When a PR fails and the run stops, later PR entries remain `pending`.
-
-**Check after each PR's §8.** Proceed only if every task in the current PR reached `[Done]` and the entire batch end finished.
-
-Require completion only for gates enabled in §1.2. Requiring a disabled gate to pass would block all later PRs.
-
-Otherwise stop and report the batch's current state. Leave later PRs untouched. Create no branches and dispatch no tasks for them.
-
-§5.3 prevents failed tasks from starting dependent tasks. This check also prevents a failed PR from starting the next PR.
-A dependent with `reason: "blocked-upstream"` is terminal without `[Done]`, so it also halts the run here.
+Hold failed PRs and their descendants. Recheck other authorized work on each completion and capacity change. Never wait for an unrelated PR or merge its branch into the child.

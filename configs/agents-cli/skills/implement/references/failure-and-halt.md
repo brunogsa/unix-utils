@@ -70,30 +70,14 @@ If the result contains a `task` ID, repeat §3.4 for that task.
 For `task: "none"`, read `reason`. Either the terminal task lacks `[Done]` and blocks all remaining work, or the dispatch budget ran out.
 **Skip the gates** and go to §5.5.
 
-## §5.5 - Halt: stop where you stand and wait for the human
+## §5.5 - Hold affected work
 
-Use this halt procedure for all of the following cases.
+Hold the affected PR and its descendants when an attempt reaches `stuck`, a unit reaches `halted` or `halt-budget`, or a required gate fails. Apply the same scope to a rejected push or failed draft. Stop all dispatch on explicit pause, shared risk or uncertain scope.
 
-- A `halted` or `halt-budget` verdict (§5.2 above, or §5.4).
-- §5.3 finds no runnable task and at least one terminal task lacks `[Done]`.
-- [the implementation workflow](../SKILL.md), §8.3 repo-green gate exhausting its fix attempts with a batch-caused failure still red.
-- [the implementation workflow](../SKILL.md), §8.1 push failing - no remote, a rejected non-fast-forward, missing credentials.
-- [the implementation workflow](../SKILL.md), §8.4 PR dispatch failing when a PR was requested.
+Ask [swarm](../../swarm/SKILL.md) to account for every affected worker and nested process. Preserve edits, branches, checkouts and reservations. Keep unfinished reminders pending. Never run batch end on incomplete work.
 
-Follow the same steps in every case.
+If access alone prevents publication, record the pending action, base, head, checks and remote observations. Continue authorized local verification. Never infer that a push succeeded or use an unverified parent to release a child. On recovery, [reconcile delivery](scheduling.md) before retrying.
 
-- Set `phase: "halted"` in this unit's state file and every remaining unit's file. The Stop hook checks the whole session and blocks if any unit remains at `tasks`.
+Keep each affected unit’s state and set its phase to `halted` when the unit must stop. Record the cause, pending action and any required human decision in session notes. Leave unaffected units active. Recheck eligibility across the selected PRs after each event.
 
-- Write into `<scratchpad>/notes.md`, per blocked task, **exactly what a human must do to clear it**.
-
-- Leave this unit's remaining batch-end `[Reminder]` entries `pending` because those steps never ran.
-- **Run nothing further** except the watch below. The quality-gate tail, repo-green gate, push, package and PR all require a finished batch.
-  - After the halt message, start `watch-pr` for PRs already opened per `watch-after-push.md`.
-  - A mid-batch quality gate would flag tests still due. A package would invite review of unfinished work.
-
-- On a PR-label run, leave remaining PRs untouched. Create no branches and dispatch no tasks for them.
-- Report only the blocked tasks and what each needs in one short message.
-
-Then stop. The Stop hook releases on `phase: "halted"`.
-
-After clearing the blocker, delete this unit's state file (§2.3) and start a fresh `/implement`. Never resume the halted run.
+When no authorized work can continue, report outstanding holds and verified drafts. Follow the [watch settings](watch-after-push.md) for PRs already opened. Preserve checkpoints for a fresh invocation. Recheck ownership, approvals, bases and outcomes before using any earlier result.

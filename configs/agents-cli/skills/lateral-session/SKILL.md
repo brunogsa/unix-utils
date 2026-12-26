@@ -45,9 +45,14 @@ The exception is `reboot-session`, which opens a new session for the main goal.
 
   - The summary may have omitted details the user gave earlier.
 
-- Include git-worktree instructions only when the user requested isolation. Tell the new session to create its own worktree, merge back when done and remove the worktree.
+- Include worktree instructions only when the user requested isolation. Pass the verified base, intended destination and scope of any integration permission.
 
-  - Otherwise, the new session uses the current checkout. Leave worktree instructions out of the prompt.
+  - Have the new session use [git-worktrees](../git-worktrees/SKILL.md) to reserve, create and inspect its own task checkout with peak helpers. On queue or refusal, keep isolation and report the hold.
+
+  - Integrate only the accepted tip into the authorized destination after rechecking both tips and exclusive ownership of its clean checkout.
+    - After integration and confirmed writer exit, use `git-worktrees` for cleanup. Preserve the checkout and branch on uncertainty.
+
+- Otherwise, leave worktree instructions out of the prompt. For edits in the current checkout, verify exclusive ownership and a clean index before starting.
 
 ## Choosing the target tool
 

@@ -22,7 +22,12 @@ Give every worker that inventory, including on retries and repeated reviews.
 
 ## Local checkout
 
-Use a clean checkout of the pinned SHA. If the review includes uncommitted edits, state that receipts cover only committed files.
+Use the assigned clean checkout at the pinned SHA. If the review includes uncommitted edits, state that receipts cover only committed files. Never change a caller's checkout to obtain a clean tree.
+
+For a fresh reviewed checkout or a merge-base comparison, use [git-worktrees](../../git-worktrees/SKILL.md) with delegated slots. Standalone runs reserve the peak simultaneous checkouts together. On queue or refusal, report the missing proof. Never substitute the main checkout.
+
+Create and inspect clean detached worktrees at the pinned commits in the same repository. Keep logs and receipts outside disposable worktrees.
+
 Run the checks under the gate's [headroom and heavy-command rules](../../quality-gate/SKILL.md).
 
 Skip mutation testing during proof preparation for quality-gate. The coordinator handles mutation testing separately under its metrics policy.
@@ -33,16 +38,18 @@ Use the [check-once procedure](../SKILL.md#run-one-check-with-check-once) for ea
 
 For receipt maintenance, see the [atomic writer](../scripts/atomic_write.py) and [runner tests](../scripts/tests/).
 
-If a check fails, reproduce the failure at the pinned merge base in one clean worktree of the same repository.
+Compare failures against the pinned merge base in one reserved detached worktree.
 
 Use the same scope, command and fixture. If the fixture cannot match or the revisions are identical, explain why baseline proof is unavailable.
 
-For this comparison, add `--base-cwd <base-cwd> --base-commit <BASE_SHA>` before the runner's `--` separator. It runs the baseline only when the reviewed check fails.
+For this comparison, prepare the baseline before invoking the runner. Add `--base-cwd <base-cwd> --base-commit <BASE_SHA>` before its `--` separator. It runs the baseline only when the reviewed check fails.
 The runner lists the baseline separately. Its exit status still represents the reviewed check.
 
 When a check fails in pinned CI but passes locally, use the CI log to identify the failure.
 
 Run the equivalent command at the merge base once if feasible. Record any mismatch or missing baseline proof. Never guess whether the failure predates the change.
+
+After recording results and confirming all writers stopped, return detached checkouts through `git-worktrees`. Preserve caller checkouts and report any retained path and reason.
 
 ## GitHub PR
 
