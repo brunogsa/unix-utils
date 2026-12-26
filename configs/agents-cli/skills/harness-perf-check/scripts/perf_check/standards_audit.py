@@ -5,9 +5,10 @@ from perf_check.budgets import (
     STANDARD_CAPS,
     STANDARDS_INSTRUCTIONS_BUDGET,
     count_overages,
+    critical_ratio_status,
     status_of,
 )
-from perf_check.text_measures import ratio_percent
+from perf_check.text_measures import critical_ratio_display
 
 UNMIGRATED_TEXT = (
     "These skills have 0 [Instruction] markers. Either migrate them to the marker"
@@ -23,10 +24,6 @@ MISSING_BUDGET_TEXT = (
 
 def _is_shared(skill):
     return skill.name in SHARED_CAPS
-
-
-def _ratio(skill):
-    return ratio_percent(skill.criticals, skill.instructions)
 
 
 def shared_instruction_count(standards):
@@ -71,12 +68,12 @@ def _standard_rows(skill):
             f"| {skill.name} CRITICAL ratio | N/A | {CRITICAL_RATIO_BUDGET}% | UNMIGRATED |",
         ]
     count_status = status_of(skill.instructions, budget) if skill.instructions_budget else "INVALID"
-    ratio = _ratio(skill)
+    ratio = critical_ratio_display(skill)
     return [
         f"| {skill.name} [Instruction] count | {skill.instructions} | {budget}"
         f" | {count_status} |",
         f"| {skill.name} CRITICAL ratio | {ratio}% ({skill.criticals}/{skill.instructions})"
-        f" | {CRITICAL_RATIO_BUDGET}% | {status_of(ratio, CRITICAL_RATIO_BUDGET)} |",
+        f" | {CRITICAL_RATIO_BUDGET}% | {critical_ratio_status(skill)} |",
     ]
 
 
@@ -105,15 +102,15 @@ def standards_failed(standards):
     return any(
         skill.instructions == 0
         or skill.instructions_budget is None
-        or _ratio(skill) > CRITICAL_RATIO_BUDGET
+        or critical_ratio_status(skill) == "OVER"
         for skill in standards
     )
 
 
 def ratio_section(standards):
     rows = [
-        f"| {skill.name} | {skill.instructions} | {skill.criticals} | {_ratio(skill)}%"
-        f" | {status_of(_ratio(skill), CRITICAL_RATIO_BUDGET)} |"
+        f"| {skill.name} | {skill.instructions} | {skill.criticals} | {critical_ratio_display(skill)}%"
+        f" | {critical_ratio_status(skill)} |"
         for skill in standards
         if skill.instructions
     ]

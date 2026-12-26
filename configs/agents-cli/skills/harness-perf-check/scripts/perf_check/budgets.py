@@ -58,6 +58,10 @@ def status_of(measured, budget):
     return "OK" if measured <= budget else "OVER"
 
 
+def critical_ratio_status(source):
+    return status_of(source.criticals * 100, source.instructions * CRITICAL_RATIO_BUDGET)
+
+
 def count_overages(limits):
     return [
         f"- {label} measured {count} over limit {limit} (+{count - limit})"
