@@ -47,10 +47,11 @@ def density_section(script, targets):
     exiting past 1 stopped early, so its partial count never
     reads OK."""
     code, output, errors = _captured([script, "density", *targets], subprocess.PIPE)
-    if code not in DENSITY_COMPLETED_CODES:
-        return [DENSITY_HEADING, "", f"FAIL density scan could not complete: {errors}", ""], True
     lines = output.split("\n")
     total = sum(1 for line in lines if line[:1].isdigit() and line[:1].isascii())
+    if code not in DENSITY_COMPLETED_CODES or (code == 1 and not total):
+        reason = errors or f"exit {code} without a complete result"
+        return [DENSITY_HEADING, "", f"FAIL density scan could not complete: {reason}", ""], True
     status = "OVER" if total else "OK"
     section = [DENSITY_HEADING, "", f"Total violations: {total} ({status})"]
     if total:
