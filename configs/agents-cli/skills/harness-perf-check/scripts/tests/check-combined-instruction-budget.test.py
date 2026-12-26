@@ -537,13 +537,15 @@ def test_full_audits_withhold_the_declared_sum_when_a_common_budget_is_unverifia
 
 
 @pytest.mark.parametrize("source", ["CLAUDE.md", "test-standards"])
-@pytest.mark.parametrize("critical,marked,status,exit_code", [
-    (4, 25, "OK", 0),
-    (5, 31, "OVER", 1),
+@pytest.mark.parametrize("counts,expected", [
+    pytest.param((4, 25), ("OK", 0), id="at-limit"),
+    pytest.param((5, 31), ("OVER", 1), id="over-limit"),
 ])
 def test_each_file_allows_at_most_sixteen_percent_critical_rules_before_rounding(
-    tmp_path, fake_home, source, critical, marked, status, exit_code,
+    tmp_path, fake_home, source, counts, expected,
 ):
+    critical, marked = counts
+    status, exit_code = expected
     critical_rule = (
         "- [Instruction] CRITICAL: Verify the result.\n"
         "  - [Why] Errors can propagate.\n"
