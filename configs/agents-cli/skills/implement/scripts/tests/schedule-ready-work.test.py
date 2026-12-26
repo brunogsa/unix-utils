@@ -1224,3 +1224,324 @@ def test_allow_named_independent_review_and_keep_unrelated_ignored_outputs_throu
     assert git(sibling, "rev-parse", "HEAD^") == candidate["tip"]
     assert git(sibling, "rev-parse", "HEAD") == prepared["tip"]
     assert (sibling / "build.log").read_bytes() == b"local output"
+
+
+def publication(candidate, *, base="main", branch="feature-1"):
+    return {**approval(candidate), "base": base, "branch": branch}
+
+
+def request_handoff(delivery, proposal):
+    reply = delivery.coordinate("publish", **proposal)
+    assert reply.get("handoff"), reply
+    return reply["handoff"]
+
+
+def confirm_draft(delivery, handoff):
+    git(delivery.repo, "update-ref", f"refs/remotes/origin/{handoff['branch']}", handoff["tip"])
+    observed = {**handoff, "draft": 57, "verified": True}
+    reply = delivery.coordinate("confirm", **observed)
+    assert reply["status"] == "ok", reply
+    assert reply["prs"][handoff["pr"]]["draft"] == 57
+    return observed
+
+
+def test_serialize_branch_and_draft_updates_when_workers_finish_together(delivery):
+    delivery.describe({1: [1, 2]}, needs={2: [1]})
+    delivery.start()
+    delivery.complete(1)
+    child, = delivery.coordinate("dispatch")["started"]
+    assert git(child["path"], "show", "HEAD:feature-1.py") == "amount = 1"
+    delivery.workers[2] = child
+    delivery.finish(2)
+    candidate = delivery.prepare(2)
+
+    def integrate():
+        return delivery.coordinate("integrate", **approval(candidate))
+
+    results = race(integrate, integrate)
+    assert any(reply["status"] == "ok" for reply in results)
+    assert git(delivery.repo, "rev-parse", "feature-1") == candidate["tip"]
+    assert git(delivery.repo, "rev-list", "--count", "main..feature-1") == "2"
+
+    def publish():
+        return delivery.coordinate("publish", **publication(candidate))
+
+    replies = race(publish, publish)
+    handoffs = [reply["handoff"] for reply in replies if reply.get("handoff")]
+    assert len(handoffs) == 1, replies
+    handoff = handoffs[0]
+    assert (handoff["branch"], handoff["base"], handoff["tip"]) == ("feature-1", "main", candidate["tip"])
+    observed = confirm_draft(delivery, handoff)
+    assert delivery.coordinate("confirm", **observed)["prs"]["PR-1"]["draft"] == 57
+    assert not publish().get("handoff")
+
+
+def test_wait_for_every_pull_request_task_before_handing_off_the_reviewed_tip(delivery):
+    delivery.describe({1: [1, 2]})
+    delivery.start()
+    first = delivery.complete(1)
+    assert_hold(delivery.coordinate("publish", **publication(first)), "task")
+    final = delivery.complete(2)
+    assert request_handoff(delivery, publication(final))["tip"] == final["tip"]
+
+
+@pytest.mark.parametrize("change", [
+    "missing", "stale", "failed", "author", "checks", "approval",
+    "destination", "base", "tip", "unauthorized", "excluded",
+])
+def test_withhold_publication_when_the_required_independent_review_is_missing_or_stale(delivery, change):
+    delivery.describe({1: [1]})
+    delivery.start()
+    candidate = delivery.complete(1)
+    inputs = publication(candidate)
+    if change == "missing":
+        inputs.pop("review")
+    elif change == "stale":
+        inputs["review"]["tip"] = delivery.request["tip"]
+    elif change == "failed":
+        inputs["review"]["verdict"] = "FAIL"
+    elif change == "author":
+        inputs["review"]["reviewer"] = "owner-1"
+    elif change == "checks":
+        inputs["checks"] = delivery.request["tip"]
+    elif change == "approval":
+        inputs["approved"] = False
+    elif change == "destination":
+        inputs["branch"] = "foreign"
+    elif change == "base":
+        inputs["base"] = "foreign"
+    elif change == "tip":
+        inputs["tip"] = delivery.request["tip"]
+    elif change == "unauthorized":
+        delivery.request["authorized"] = False
+    else:
+        delivery.request["eligible"] = {"PR-1": []}
+    refused = delivery.coordinate("publish", **inputs)
+    assert_hold(refused, "")
+    assert refused["reason"]
+    assert delivery.coordinate("status")["prs"]["PR-1"].get("publication") is None
+    assert git(delivery.repo, "rev-parse", "feature-1") == candidate["tip"]
+    assert git(delivery.repo, "branch", "-r", "--list", "origin/feature-1") == ""
+    delivery.request["authorized"] = True
+    delivery.request["eligible"] = {"PR-1": [1]}
+    assert request_handoff(delivery, publication(candidate))["tip"] == candidate["tip"]
+
+
+def test_resume_a_matching_branch_without_repeating_a_merge_or_opening_a_second_draft(delivery):
+    branch = child_delivery(delivery)
+    delivery.complete(3, pr="PR-3")
+    candidate = delivery.complete(4, pr="PR-3")
+    proposal = publication(candidate, base="feature-2", branch="feature-3")
+    handoff = request_handoff(delivery, proposal)
+    assert handoff["base"] == "feature-2"
+    observed = confirm_draft(delivery, handoff)
+    before = git(delivery.repo, "reflog", "show", "feature-3")
+    slots = reservations(delivery)
+    for _ in range(2):
+        resumed = delivery.coordinate("resume", **observed)
+        assert resumed["status"] == "ok", resumed
+        assert resumed["prs"]["PR-3"]["draft"] == 57
+        assert not resumed.get("handoff")
+        assert not resumed.get("started")
+        assert not delivery.coordinate("publish", **proposal).get("handoff")
+    assert git(delivery.repo, "reflog", "show", "feature-3") == before
+    assert git(branch["path"], "rev-parse", "HEAD") == candidate["tip"]
+    assert reservations(delivery) == slots
+
+
+@pytest.mark.parametrize("change", ["base", "parent", "destination", "authorization"])
+def test_refuse_to_resume_when_the_recorded_base_differs_from_the_verified_base(delivery, change):
+    integration = child_delivery(delivery)
+    before = reservations(delivery)
+    if change == "base":
+        delivery.parents[3] = [1, 2]
+        delivery.write_plan()
+    elif change == "parent":
+        git(delivery.repo, "update-ref", "refs/remotes/origin/feature-1", "main")
+    elif change == "destination":
+        delivery.request["prs"]["PR-3"]["branch"] = "foreign"
+    else:
+        delivery.request["eligible"]["PR-3"] = [4]
+    refused = delivery.coordinate(
+        "resume", pr="PR-3", approved=True, base_tip=integration["tip"], tip=integration["tip"],
+    )
+    assert_hold(refused, "")
+    assert refused["reason"]
+    assert git(integration["path"], "rev-parse", "HEAD") == integration["tip"]
+    assert reservations(delivery) == before
+
+
+@pytest.mark.parametrize("outcome", ["created", "absent"])
+def test_reconcile_an_interrupted_publication_before_retrying_it(delivery, outcome):
+    delivery.describe({1: [1]})
+    delivery.start()
+    candidate = delivery.complete(1)
+    proposal = publication(candidate)
+    handoff = request_handoff(delivery, proposal)
+    assert handoff["tip"] == candidate["tip"]
+    assert git(delivery.repo, "branch", "-r", "--list", "origin/feature-1") == ""
+    assert_hold(delivery.coordinate("publish", **proposal), "reconcil")
+    assert_hold(delivery.coordinate("resume", pr="PR-1"), "reconcil")
+    assert_hold(delivery.coordinate("confirm", **handoff, draft=57, verified=True), "tip")
+    if outcome == "created":
+        confirm_draft(delivery, handoff)
+        assert not delivery.coordinate("publish", **proposal).get("handoff")
+    else:
+        observed = delivery.coordinate("confirm", **handoff, draft=None, verified=True)
+        assert observed["status"] == "ok", observed
+        assert not observed.get("handoff")
+        retry = delivery.coordinate("publish", **proposal)
+        assert retry["handoff"]["tip"] == candidate["tip"]
+
+
+@pytest.mark.parametrize("change", ["base", "branch", "tip", "draft", "verified", "remote", "authorization"])
+def test_confirm_only_the_observed_draft_at_the_authorized_destination_and_tip(delivery, change):
+    delivery.describe({1: [1]})
+    delivery.start()
+    candidate = delivery.complete(1)
+    handoff = request_handoff(delivery, publication(candidate))
+    observed = {**handoff, "draft": 57, "verified": True}
+    remote = "refs/remotes/origin/feature-1"
+    git(delivery.repo, "update-ref", remote, candidate["tip"])
+    if change == "remote":
+        git(delivery.repo, "update-ref", remote, "main")
+    elif change == "authorization":
+        delivery.request["authorized"] = False
+    else:
+        observed[change] = {
+            "base": "foreign", "branch": "foreign", "tip": delivery.request["tip"],
+            "draft": None, "verified": False,
+        }[change]
+    refused = delivery.coordinate("confirm", **observed)
+    assert_hold(refused, "")
+    assert refused["reason"]
+    assert delivery.coordinate("status")["prs"]["PR-1"].get("draft") is None
+    delivery.request["authorized"] = True
+    confirm_draft(delivery, handoff)
+
+
+@pytest.mark.parametrize("change", ["branch", "tip", "remote", "authorization", "parent", "base", "draft"])
+def test_recheck_a_confirmed_draft_before_reusing_its_branch_on_resume(delivery, change):
+    delivery.describe({1: [1], 2: [2]}, parents={2: [1]})
+    delivery.publish(1)
+    integration = delivery.start()["prs"]["PR-2"]["integration"]
+    candidate = delivery.complete(2, pr="PR-2")
+    proposal = publication(candidate, base="feature-1", branch="feature-2")
+    observed = confirm_draft(delivery, request_handoff(delivery, proposal))
+    if change == "tip":
+        git(integration["path"], "commit", "--allow-empty", "-qm", "unreviewed")
+    elif change == "remote":
+        git(delivery.repo, "update-ref", "refs/remotes/origin/feature-2", "main")
+    elif change == "authorization":
+        delivery.request["authorized"] = False
+    elif change == "parent":
+        git(delivery.repo, "update-ref", "refs/remotes/origin/feature-1", "main")
+    else:
+        observed[change] = {"branch": "foreign", "base": "main", "draft": 58}[change]
+    before = git(delivery.repo, "show-ref")
+    refused = delivery.coordinate("resume", **observed)
+    assert_hold(refused, "")
+    assert refused["reason"]
+    assert git(delivery.repo, "show-ref") == before
+    assert delivery.coordinate("status")["prs"]["PR-2"]["draft"] == 57
+
+
+def test_account_for_every_worker_on_a_failed_pull_request_before_retrying(delivery):
+    delivery.describe({1: [1, 2, 3], 2: [4], 3: [5]}, parents={2: [1]})
+    delivery.request["clients"] = 3
+    assert task_ids(delivery.start()) == [1, 2, 3]
+    assert delivery.finish(1)["status"] == "ok"
+    before = reservations(delivery)
+    failure = delivery.coordinate("fail", scope="local", pr="PR-1", task=2)
+    assert_hold(failure, "")
+    assert failure["reason"]
+    assert reservations(delivery) == before
+    assert_hold(delivery.coordinate("retry", pr="PR-1", task=2), "worker")
+    assert task_ids(delivery.coordinate("dispatch")) == [5]
+    assert_hold(delivery.coordinate("retry", pr="PR-1", task=2), "worker")
+    accounted = delivery.coordinate("account", pr="PR-1", task=3, stopped=True)
+    assert accounted["status"] == "ok", accounted
+    state = delivery.coordinate("retry", pr="PR-1", task=2)
+    assert state["status"] == "ok", state
+    assert state["prs"]["PR-1"]["pending"] == [1]
+    restarted = delivery.coordinate("dispatch")
+    assert task_ids(restarted) == [2, 3]
+    assert restarted["prs"]["PR-1"]["pending"] == [1]
+    for worker in restarted["started"]:
+        assert worker["path"] == delivery.workers[worker["task"]]["path"]
+    assert delivery.coordinate("status")["prs"]["PR-3"]["active"] == [5]
+
+
+@pytest.mark.parametrize("scope", ["shared", "unknown"])
+def test_stop_all_assignments_when_a_failure_threatens_shared_state_or_has_unknown_scope(delivery, scope):
+    delivery.request["clients"] = 1
+    delivery.start()
+    reply = delivery.coordinate("fail", pr="PR-1", task=1, scope=scope)
+    assert reply["status"] == "held"
+    delivery.request["clients"] = 2
+    assert_hold(delivery.coordinate("dispatch"), scope)
+    assert git(delivery.repo, "branch", "--list", "feature-2") == ""
+
+
+def test_stop_all_assignments_on_explicit_pause(delivery):
+    delivery.request["clients"] = 1
+    delivery.start()
+    assert_hold(delivery.coordinate("pause", pr="PR-1", task=1, scope="global"), "paus")
+    delivery.request["clients"] = 2
+    assert_hold(delivery.coordinate("dispatch"), "paus")
+    assert git(delivery.repo, "branch", "--list", "feature-2") == ""
+    assert delivery.coordinate("status")["prs"]["PR-1"]["active"] == [1]
+
+
+def test_preserve_edits_on_pause_and_keep_unconfirmed_workers_in_the_worktree_count(delivery):
+    delivery.start({"PR-1": [1]})
+    path = Path(delivery.workers[1]["path"])
+    (path / "partial").write_bytes(b"unconfirmed")
+    git(path, "add", "partial")
+    before = reservations(delivery)
+    assert sorted(map(len, before.values())) == [1, 2]
+    assert_hold(delivery.coordinate("pause", pr="PR-1", task=1, scope="global"), "paus")
+    reply = delivery.coordinate("account", pr="PR-1", task=1, stopped=False)
+    assert_hold(reply, "worker")
+    assert reservations(delivery) == before
+    assert (path / "partial").read_bytes() == b"unconfirmed"
+    assert git(path, "show", ":partial") == "unconfirmed"
+    assert delivery.coordinate("status")["prs"]["PR-1"]["active"] == [1]
+
+
+def test_resume_a_paused_run_only_after_every_worker_stops_and_authority_is_restored(delivery):
+    delivery.describe({1: [1, 2], 2: [3]})
+    delivery.request["clients"] = 2
+    assert task_ids(delivery.start()) == [1, 2]
+    before = reservations(delivery)
+    assert_hold(delivery.coordinate("pause", pr="PR-1", task=1, scope="global"), "paus")
+    assert delivery.coordinate("account", pr="PR-1", task=1, stopped=True)["status"] == "ok"
+    assert_hold(delivery.coordinate("resume", pr="PR-1"), "worker")
+    assert delivery.coordinate("account", pr="PR-1", task=2, stopped=True)["status"] == "ok"
+    delivery.request["authorized"] = False
+    assert_hold(delivery.coordinate("resume", pr="PR-1"), "author")
+    delivery.request["authorized"] = True
+    assert_hold(delivery.coordinate("dispatch"), "paus")
+    resumed = delivery.coordinate("resume", pr="PR-1")
+    assert resumed["status"] == "ok", resumed
+    assert not resumed.get("started")
+    assert task_ids(delivery.coordinate("dispatch")) == [1, 2]
+    assert reservations(delivery) == before
+    assert task_ids(delivery.coordinate("dispatch")) == []
+
+
+def test_preserve_staged_edits_when_a_stopped_worker_checkout_cannot_be_reused(delivery):
+    delivery.describe({1: [1]})
+    delivery.start()
+    path = Path(delivery.workers[1]["path"])
+    (path / "partial").write_bytes(b"unreviewed")
+    git(path, "add", "partial")
+    before = reservations(delivery)
+    assert_hold(delivery.coordinate("pause", pr="PR-1", task=1, scope="global"), "paus")
+    accounted = delivery.coordinate("account", pr="PR-1", task=1, stopped=True)
+    assert accounted["status"] == "ok", accounted
+    assert_hold(delivery.coordinate("resume", pr="PR-1"), "clean")
+    assert_hold(delivery.coordinate("dispatch"), "paus")
+    assert reservations(delivery) == before
+    assert git(path, "show", ":partial") == "unreviewed"
+    assert (path / "partial").read_bytes() == b"unreviewed"
