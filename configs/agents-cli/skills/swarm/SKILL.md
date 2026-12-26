@@ -30,9 +30,13 @@ Give the owner the verified changes, remaining holds and evidence. Check each ac
 
 ## Pause and resume
 
-On an explicit pause, shared safety risk or uncertain impact, stop new launches. Ask each worker to stop its descendants and subprocesses. Check the client’s worker list and process state against the roster, including launches still in flight. Repeat until every ID has a status. Report anything you cannot confirm.
+On an explicit pause, shared safety risk or uncertain impact, stop new launches. Tell each worker to stop its own work, all nested workers and all subprocesses.
 
-Run the [dispatch check](../dispatch-and-verify-agent/SKILL.md) with `paused` set to true and no launch. Include every ID, even when a parent has stopped. A pause always blocks acceptance.
+Check the client’s worker list and process state against the roster, including launches in flight. Send the same stop request to each newly discovered handle and check again. Keep watching pending launches so late workers also receive the request.
+
+Hold and report each unconfirmed stop or pending launch until you verify that all activity has ceased. A status, stop request or timeout alone cannot confirm a stop.
+
+Run the [dispatch check](../dispatch-and-verify-agent/SKILL.md) with `paused` set to true, `assignments` and `observed`. Omit `launch` and `permissions`. Include every ID, even after a parent stops. Expect exit 1 even before the first launch with `assignments` set to `[]` and `observed` to `{}`. Acceptance stays blocked.
 
 ```json
 {
@@ -42,6 +46,6 @@ Run the [dispatch check](../dispatch-and-verify-agent/SKILL.md) with `paused` se
 }
 ```
 
-A stop request or timeout leaves the worker unconfirmed until you verify it stopped. Preserve all edits, checkouts and refs. Do not commit, integrate, publish or clean up on pause. Record the reason, statuses and next step in authorized notes or, when writes are forbidden, in chat.
+Preserve all edits, checkouts and refs. Do not commit, integrate, publish or clean up on pause. Record the reason, statuses and next step in authorized notes or, when writes are forbidden, in chat.
 
 Resume only when authorized. Reconcile live workers, outputs and remote state before retrying. Hold uncertain work and reuse verified results once.

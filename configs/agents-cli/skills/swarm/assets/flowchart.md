@@ -83,14 +83,15 @@ flowchart TD
 ```mermaid
 flowchart TD
   n1["1. Stop new launches and block acceptance, commits, integration, publication and cleanup"]:::start
-  n1 --> n2["2. Ask every worker to stop its descendants and subprocesses"]
-  n2 --> n3["3. Check workers and processes against the roster, including pending launches. Mark unverifiable stops unconfirmed"]
-  n3 --> n4{"4. Does every ID have a status?"}:::gate
-  n4 -->|"No"| n3
-  n4 -->|"Yes"| n5["5. Run /dispatch-and-verify-agent with paused=true, no launch and every ID, including stopped parents' children"]:::skill
-  n5 --> n6["6. Preserve edits, checkouts and refs. Report unconfirmed stops"]
+  n1 --> n2["2. Tell each worker to stop its own work, all nested workers and all subprocesses"]
+  n2 --> n3["3. Check client and process state for every ID, including pending launches and nested workers"]
+  n3 --> n4{"4. Any new handles?"}:::gate
+  n4 -->|"Yes"| n4a["4a. Send the same stop request to each new handle"] --> n3
+  n4 -->|"No"| n5["5. Run /dispatch-and-verify-agent with only paused=true, assignments and observed. Exit 1 holds even an empty roster"]:::skill
+  n5 --> n6["6. Preserve edits, checkouts and refs. Hold and report pending launches and unconfirmed stops"]
   n6 --> n7["7. Record reason, statuses and next step in authorized notes or chat when writes are forbidden"]:::state
-  n7 --> n8{"8. Authorized to resume?"}:::gate
+  n7 -->|"Pending launch or unconfirmed stop"| n7a["7a. Monitor launches and workers for changes"] --> n3
+  n7 -->|"All inactive"| n8{"8. Authorized to resume?"}:::gate
   n8 -->|"No"| n8a["8a. Stay paused"]
   n8 -->|"Yes"| n9["9. Reconcile live workers, outputs and remote state. Hold uncertain work and reuse verified results once"]
 
@@ -166,14 +167,18 @@ def dispatch_and_verify_assignments(assignments):
 ```python
 def pause_and_resume():
     freeze_launches_acceptance_commits_integration_publication_and_cleanup()  # 1 ·
-    ask_workers_to_stop_descendants_and_processes()  # 2 ·
+    tell_each_worker_to_stop_own_work_descendants_and_processes()  # 2 ·
     while True:
-        check_roster_including_pending_launches_and_mark_unconfirmed_stops()  # 3 ·
-        if every_id_has_status():  # 4 ·
+        check_worker_and_process_state_for_all_ids_including_pending_launches()  # 3 ·
+        if new_handles():  # 4 ·
+            send_same_stop_request_to_each_new_handle()  # 4a ·
+            continue
+        dispatch_and_verify_agent.check_scope(paused=True, assignments=roster.ids, observed=roster.outcomes)  # 5 ·
+        preserve_all_work_and_hold_and_report_pending_launches_and_unconfirmed_stops()  # 6 ·
+        record_reason_statuses_and_next_step_in_authorized_notes_or_chat()  # 7 ·
+        if all_launches_resolved_and_inactivity_confirmed():
             break
-    dispatch_and_verify_agent.check_scope(paused=True, assignments=roster.ids, observed=roster.outcomes)  # 5 ·
-    preserve_edits_checkouts_and_refs_and_report_unconfirmed_stops()  # 6 ·
-    record_reason_statuses_and_next_step_in_authorized_notes_or_chat()  # 7 ·
+        monitor_launches_and_workers_for_changes()  # 7a ·
     if not authorized_to_resume():  # 8 ·
         return False  # 8a ·
     reconcile_workers_outputs_and_remote_state_and_reuse_only_verified_work_once()  # 9 ·
