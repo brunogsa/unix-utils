@@ -27,6 +27,7 @@ from quality_metrics_support import (
     make_changed_repo,
     make_repo,
 )
+from worktree_test_support import CAPACITY, assert_slot_reusable, reserve, reserve_last_slot, track_instructions
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -160,7 +161,7 @@ def dirty_checkout_of_a_range(tmp_path, monkeypatch, node_tools_installed=True):
     return repo, base
 
 
-def install_inspecting_collector(monkeypatch, seen, error=None):
+def install_inspecting_collector(monkeypatch, seen, error=None, edit=None):
     """Stand in for the global coverage collector of every
     language, recording what the directory it was handed holds
     at the moment it runs; raises `error` when given."""
@@ -177,6 +178,8 @@ def install_inspecting_collector(monkeypatch, seen, error=None):
             "holds_node_tool": (run_dir / INSTALLED_NODE_TOOL).exists(),
             "status": (status.returncode, status.stdout),
         })
+        if edit is not None:
+            edit(run_dir)
         if error is not None:
             raise error
         return collection.CoverageResult({}, has_failed_tests=False)
@@ -323,6 +326,93 @@ class TestDirtyCheckoutMeasuredInCleanWorktree:
         assert collector_run["status"] == CLEAN_CHECKOUT_STATUS
         assert status_before == "?? test_untracked_draft.py\n"
         assert status_after == status_before
+
+
+class TestReservedMeasurement:
+    def test_should_queue_without_running_collectors_or_changing_the_dirty_checkout_at_capacity(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
+        reserve(repo, "batch", CAPACITY)
+        seen = []
+        install_inspecting_collector(monkeypatch, seen)
+        before = checkout_status(repo)
+
+        code = measure_range(repo, base, tmp_path, monkeypatch)
+
+        assert seen == []
+        assert code == 2
+        assert "queued" in capsys.readouterr().err
+        assert checkout_status(repo) == before
+        assert (repo / "test_untracked_draft.py").read_text() == "def broken(:\n"
+        assert worktrees_of(repo) == [repo.resolve()]
+
+    def test_should_measure_twice_in_the_last_delegated_slot_and_leave_the_installed_tools_in_place(
+        self, tmp_path, monkeypatch
+    ):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
+        track_instructions(repo)
+        subprocess.run(["git", "add", "CLAUDE.md", "AGENTS.md"], cwd=repo, env=GIT_ENV, check=True)
+        subprocess.run(["git", "commit", "-qm", "share instructions"], cwd=repo, env=GIT_ENV, check=True)
+        delegation = reserve_last_slot(repo)
+        for name, value in delegation.items():
+            monkeypatch.setenv(name, value)
+        seen = []
+        install_inspecting_collector(monkeypatch, seen)
+
+        for _ in range(2):
+            assert measure_range(repo, base, tmp_path, monkeypatch) != 2
+            assert_slot_reusable(repo, delegation)
+            assert worktrees_of(repo) == [repo.resolve()]
+
+        expected = repo.resolve() / ".worktrees/autumn-verification"
+        assert [run["dir"] for run in seen] == [expected, expected]
+        assert all(run["holds_node_tool"] for run in seen)
+        assert (repo / INSTALLED_NODE_TOOL).read_text() == "module.exports = {};\n"
+        assert (repo / "CLAUDE.md").readlink() == Path("AGENTS.md")
+        assert (repo / "AGENTS.md").read_text() == "Keep the invoice totals precise.\n"
+
+    def test_should_count_the_standalone_checkout_during_collection_and_release_it_afterwards(
+        self, tmp_path, monkeypatch
+    ):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
+        reserve(repo, "batch", CAPACITY - 1)
+        seen = []
+        requests = []
+
+        def request_another_checkout(run_dir):
+            requests.append(reserve(run_dir, "waiting")["status"])
+
+        install_inspecting_collector(monkeypatch, seen, edit=request_another_checkout)
+        code = measure_range(repo, base, tmp_path, monkeypatch)
+
+        assert requests == ["queued"]
+        assert code != 2
+        assert seen[0]["dir"].parent == repo.resolve() / ".worktrees"
+        assert reserve(repo, "waiting")["status"] == "reserved"
+        assert reserve(repo, "overflow")["status"] == "queued"
+
+    @pytest.mark.parametrize("output", ["draft.txt", "tools/node_modules/local.json", str(INSTALLED_NODE_TOOL)])
+    def test_should_report_the_retained_checkout_and_keep_its_slot_when_the_collector_leaves_unknown_data(
+        self, tmp_path, monkeypatch, capsys, output
+    ):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
+        reserve(repo, "batch", CAPACITY - 1)
+        seen = []
+
+        def save_draft(run_dir):
+            (run_dir / output).write_text("review this\n")
+
+        install_inspecting_collector(monkeypatch, seen, edit=save_draft)
+        code = measure_range(repo, base, tmp_path, monkeypatch)
+
+        assert code == 2
+        checkout = seen[0]["dir"]
+        assert str(checkout) in capsys.readouterr().err
+        assert checkout in worktrees_of(repo)
+        assert (checkout / output).read_text() == "review this\n"
+        assert (repo / INSTALLED_NODE_TOOL).read_text() == "module.exports = {};\n"
+        assert reserve(repo, "waiting")["status"] == "queued"
 
 
 class TestCheckoutLeftAsFound:
