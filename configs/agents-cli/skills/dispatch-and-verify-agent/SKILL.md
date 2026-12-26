@@ -83,7 +83,9 @@ Inspect the actual output and check the assigned scope. Map IDs to states in `ob
 
 Use `running`, `failed_launch`, `stopped`, `unconfirmed` or `missing_evidence` for other outcomes. Omit an observation when you have none. A missing result, prohibited write or unsupported claim blocks acceptance.
 
-Run the same command without `launch` for the result or group being accepted. List every required assignment and descendant in `assignments`. Limit `observed` to those IDs. Only a successful check and the caller’s required reviews let the owner accept the work.
+To verify a result or group, send only `paused`, `assignments` and `observed` to the same command. Set `paused` to false for acceptance. Omit both `launch` and `permissions`, even after an authorized race. The check rejects grants during verification.
+
+List every required assignment and descendant in `assignments`. Limit `observed` to those IDs. Only a successful check and the caller’s required reviews let the owner accept the work.
 
 Keep every attempt, including failed launches, in the history for launch checks and [swarm’s pause procedure](../swarm/SKILL.md), even for one worker. Keep retry links in that history outside the check’s JSON.
 
