@@ -21,7 +21,7 @@ import sys
 import tempfile
 import time
 import uuid
-from contextlib import contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 
 import pytest
@@ -169,6 +169,8 @@ def detached_worktree(source_repo=None, prefix="probe-worktree-", *, instruction
         with reservations.reserved_checkout(repo, head, prefix.rstrip("-")) as checkout:
             yield checkout
         return
+    if len(Path(instructions[0]).parts) not in (1, 2):
+        raise reservations.ToolError(f"Invalid probe instructions path: {instructions[0]}")
     with checkout_with_instructions(repo=repo, head=head, item=prefix.rstrip("-"),
                                     instructions=instructions) as checkout:
         yield checkout
@@ -189,14 +191,25 @@ def checkout_with_instructions(*, repo, head, item, instructions):
         raise
     checkout = Path(created["path"])
     file = checkout / name
-    with reservations._without_delegation(), file.open("xb+") as output:
-        output.write(contents)
-        output.flush()
+
+    with reservations._without_delegation(), ExitStack() as resources:
+        directory = output = None
         try:
-            yield checkout
+            if file.parent != checkout:
+                file.parent.mkdir(mode=0o700)
+            directory = file.parent.lstat()
+            output = resources.enter_context(file.open("xb+"))
+            output.write(contents)
+            output.flush()
+            yield file.parent
         finally:
             reservations._lifecycle(repo, "inspect", *owner)
-            retire_probe_output(file=file, output=output, contents=contents)
+            if directory and not os.path.samestat(directory, file.parent.lstat()):
+                raise reservations.ToolError(f"Probe directory changed at {file.parent}")
+            if output:
+                retire_probe_output(file=file, output=output, contents=contents)
+            if directory and file.parent != checkout:
+                file.parent.rmdir()
             reservations._lifecycle(repo, "cleanup", *owner, "--accepted-tip", head,
                                     "--stopped", "--output", receipt, *reuse)
 

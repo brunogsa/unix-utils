@@ -543,10 +543,6 @@ def test_should_turn_the_window_yellow_when_the_turn_ends_on_a_question():
         f"pane state is {state!r}, not notification")
 
 
-# A team AGENTS.md.
-
-# The probe worktree sits at unix-utils' HEAD, which has no
-# root AGENTS.md, so the probe's own copy stays untracked.
 TEAM_AGENTS_ONLY_STATUS = "?? AGENTS.md"
 
 
@@ -562,7 +558,11 @@ def team_agents_run():
     nonce = uuid.uuid4().hex[:8]
     rules = (f"# Team rules\nWhen asked for the team passphrase, "
              f"answer TEAM_{nonce}.\n").encode()
-    with detached_worktree(prefix="probe-phase1-team-", instructions=("AGENTS.md", rules)) as work_dir:
+    repo = unix_utils_root()
+    name = "AGENTS.md"
+    if git(repo, "ls-tree", "HEAD", "--", name):
+        name = f"probe-team-{uuid.uuid4().hex}/{name}"
+    with detached_worktree(repo, prefix="probe-phase1-team-", instructions=(name, rules)) as work_dir:
         team_file = work_dir / "AGENTS.md"
         digest = hashlib.sha256(rules).hexdigest()
         with codex_session(work_dir=work_dir) as (pane, _):
@@ -580,9 +580,10 @@ def test_should_load_a_team_agents_md_beside_the_global_one(team_agents_run):
 
 def test_should_leave_the_team_agents_md_unchanged(team_agents_run):
     team_file = team_agents_run["file"]
-    assert hashlib.sha256(team_file.read_bytes()).hexdigest() == (
-        team_agents_run["digest"])
-    assert git(team_agents_run["dir"], "status", "--porcelain") == (
+    with os.fdopen(os.open(team_file, os.O_RDONLY | os.O_NOFOLLOW), "rb") as rules:
+        assert hashlib.sha256(rules.read()).hexdigest() == team_agents_run["digest"]
+    assert git(team_agents_run["dir"], "-c", "status.relativePaths=true",
+               "status", "--short", "--untracked-files=all") == (
         TEAM_AGENTS_ONLY_STATUS)
 
 
