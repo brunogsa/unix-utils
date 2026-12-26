@@ -46,31 +46,45 @@ def header(body):
     return fields
 
 
-def field_errors(fields, name):
+def text_errors(key, node, name):
+    value = node.value
+    if node.tag != "tag:yaml.org,2002:str" or not value.strip():
+        yield f"{key} must be nonempty text"
+    elif key == "name" and (value != name or len(value) > 64
+                            or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", value)):
+        yield "name must match the lowercase directory slug and fit 64 characters"
+    elif key == "description" and len(value) > 250:
+        yield "description exceeds 250 characters"
+
+
+def inventory_errors(fields, name):
     for key in ("name", "description"):
         if key not in fields:
             yield f"missing {key}"
+    for key, node in fields.items():
+        if key in TEXT_FIELDS:
+            yield from text_errors(key, node, name)
+        elif key in FLAGS:
+            if node.style or node.value not in {"true", "false"}:
+                yield f"{key} must be true or false"
+
+
+def budget_errors(key, node):
+    value = node.value
+    if node.style or not re.fullmatch("[1-9][0-9]*", value):
+        yield f"{key} must be a positive integer"
+    elif key == "words-budget" and (len(value) > 4 or int(value) > 4096):
+        yield "words-budget exceeds 4096"
+
+
+def field_errors(fields, name):
+    yield from inventory_errors(fields, name)
     if name.endswith("-standards") and "instructions-budget" not in fields:
         yield "missing instructions-budget"
     for key, node in fields.items():
-        value = node.value
-        if key in TEXT_FIELDS:
-            if node.tag != "tag:yaml.org,2002:str" or not value.strip():
-                yield f"{key} must be nonempty text"
-            elif key == "name" and (value != name or len(value) > 64
-                                    or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", value)):
-                yield "name must match the lowercase directory slug and fit 64 characters"
-            elif key == "description" and len(value) > 250:
-                yield "description exceeds 250 characters"
-        elif key in FLAGS:
-            if node.style or value not in {"true", "false"}:
-                yield f"{key} must be true or false"
-        elif key in BUDGETS:
-            if node.style or not re.fullmatch("[1-9][0-9]*", value):
-                yield f"{key} must be a positive integer"
-            elif key == "words-budget" and (len(value) > 4 or int(value) > 4096):
-                yield "words-budget exceeds 4096"
-        elif key not in skill_caps.KEY_FORMAT:
+        if key in BUDGETS:
+            yield from budget_errors(key, node)
+        elif key not in TEXT_FIELDS | FLAGS and key not in skill_caps.KEY_FORMAT:
             yield f"unknown field {key}"
 
 
@@ -89,6 +103,8 @@ def prose_lines(body):
     excluded = set()
     for token in MARKDOWN.parse(body):
         if token.type in {"fence", "code_block"}:
+            if token.map is None:
+                raise TypeError(f"Markdown {token.type} token has no source line map")
             excluded.update(range(*token.map))
     for index, line in enumerate(body.splitlines()):
         if index not in excluded and line.strip():

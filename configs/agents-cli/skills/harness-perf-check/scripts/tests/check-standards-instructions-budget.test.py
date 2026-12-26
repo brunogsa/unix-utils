@@ -1,7 +1,3 @@
-"""check.py's `instructions-budget` gate on `*-standards`
-skills: every such skill declares its own cap, and the declared
-and measured totals stay within the 200-instruction budget."""
-
 import pytest
 
 from perf_check_support import (
@@ -38,15 +34,11 @@ def lines_containing(report, needle):
 
 
 def declared_total_cells(report):
-    """The declared-budget total row's measured and status
-    cells, e.g. "200 OK"."""
     row = lines_containing(report, "declared instructions-budget total")
     return f"{row_cell(row, 2)} {row_cell(row, 4)}"
 
 
 def measured_total_cells(report):
-    """The measured-total row from its measured cell onward,
-    e.g. "| 200 | 200 | OK |"."""
     row = lines_containing(report, "| *-standards [Instruction] total")
     return "|" + "|".join(row.split("|")[2:])
 
@@ -57,16 +49,16 @@ def fixture(tmp_path):
 
 
 def test_a_standards_skill_with_no_declared_budget_is_flagged_and_fails(fixture, fake_home):
-    write_standards(fixture, "foo-standards", "")
+    write_standards(fixture, "code-standards", "")
 
     result = run_check(fixture, fake_home)
 
-    assert section_lines(result.stdout, MISSING_BUDGET_SECTION) == ["- foo-standards"]
+    assert section_lines(result.stdout, MISSING_BUDGET_SECTION) == ["- code-standards"]
     assert result.returncode == 1
 
 
 def test_a_standards_skill_declaring_its_budget_passes_silently(fixture, fake_home):
-    write_standards(fixture, "foo-standards", "instructions-budget: 5")
+    write_standards(fixture, "code-standards", "instructions-budget: 5")
 
     result = run_check(fixture, fake_home)
 
@@ -87,70 +79,90 @@ def test_an_ordinary_skill_needs_no_declared_budget(fixture, fake_home):
     assert result.returncode == 0
 
 
-def test_declared_budgets_summing_to_exactly_200_pass(fixture, fake_home):
-    write_standards(fixture, "foo-standards", "instructions-budget: 120")
-    write_standards(fixture, "bar-standards", "instructions-budget: 80")
+COMMON_CAPS = {
+    "code-standards": 32,
+    "test-standards": 32,
+    "debug-standards": 16,
+    "task-standards": 8,
+    "doc-standards": 8,
+    "commit-standards": 8,
+    "logging-standards": 8,
+    "code-comment-standards": 8,
+    "proof-standards": 8,
+}
+SPECIALIZED_CAPS = {
+    "skill-standards": 64,
+    "agent-standards": 32,
+    "agents-md-standards": 16,
+    "doc-sections-standards": 20,
+    "slack-standards": 5,
+    "script-standards": 12,
+    "hook-standards": 6,
+}
+
+
+def counted_standard(fixture, name, count, declared):
+    path = write_standards(fixture, name, f"instructions-budget: {declared}")
+    rules = "".join(f"- [Instruction] Verify case {index}.\n" for index in range(1, count))
+    path.write_text(path.read_text() + rules)
+    return path
+
+
+@pytest.mark.parametrize("offset", [-1, 0, 1])
+@pytest.mark.parametrize("name,limit", {**COMMON_CAPS, **SPECIALIZED_CAPS}.items())
+def test_each_standard_enforces_its_own_cap_with_other_counts_low(fixture, fake_home, name, limit, offset):
+    count = limit + offset
+    counted_standard(fixture, name, count, limit)
 
     result = run_check(fixture, fake_home)
 
-    assert declared_total_cells(result.stdout) == "200 OK"
-    assert result.returncode == 0
+    status = "OVER" if offset > 0 else "OK"
+    label = f"| {name} [Instruction] count |"
+    assert lines_containing(result.stdout, label) == f"{label} {count} | {limit} | {status} |"
+    assert result.returncode == int(offset > 0)
+    if offset > 0:
+        assert section_lines(result.stdout, OVER_BUDGET_SECTION) == [
+            f"- {name}: {count} [Instruction] (>{limit} budget)"
+        ]
 
 
-@pytest.mark.parametrize(
-    ("global_instructions", "invocation_metadata", "expected_exit"),
-    [
-        (None, "\ndisable-model-invocation: true", 0),
-        (MARKED_CLAUDE_MD, "", 1),
-    ],
-    ids=["200-combined-passes", "205-combined-fails"],
-)
-def test_200_standards_pass_if_combined_budget_allows_and_201_fail(
-    tmp_path, fake_home, global_instructions, invocation_metadata, expected_exit
-):
-    fixture = new_fixture(tmp_path, global_instructions or "")
-    if global_instructions is None:
-        (fixture / "CLAUDE.md").unlink()
-    extra_pairs = "".join(
-        f"- [Instruction] Verify case {case}.\n  - [Why] Each case exercises a distinct input.\n"
-        for case in range(1, 50)
-    )
-    for name in ("one", "two", "three", "four"):
-        skill_md = write_standards(
-            fixture, f"{name}-standards", "instructions-budget: 50" + invocation_metadata
-        )
-        skill_md.write_text(skill_md.read_text(encoding="utf-8") + extra_pairs, encoding="utf-8")
+@pytest.mark.parametrize("offset", [-1, 0, 1])
+@pytest.mark.parametrize("field", ["measured", "declared"])
+def test_shared_measurements_and_declarations_each_enforce_128(fixture, fake_home, offset, field):
+    for name, cap in COMMON_CAPS.items():
+        change = offset if name == "proof-standards" else 0
+        count = cap + change if field == "measured" else 1
+        declared = cap + change if field == "declared" else cap
+        counted_standard(fixture, name, count, declared)
 
-    at_budget = run_check(fixture, fake_home)
-    one_standards = fixture / "skills" / "one-standards" / "SKILL.md"
-    one_standards.write_text(
-        one_standards.read_text(encoding="utf-8") + "- [Instruction] Verify the additional case.\n",
-        encoding="utf-8",
-    )
-    over_budget = run_check(fixture, fake_home)
+    result = run_check(fixture, fake_home)
 
-    assert at_budget.returncode == expected_exit
-    assert measured_total_cells(at_budget.stdout) == "| 200 | 200 | OK |"
-    assert over_budget.returncode == 1
-    assert measured_total_cells(over_budget.stdout) == "| 201 | 200 | OVER |"
+    measured = 128 + offset if field == "measured" else 9
+    declared = 128 + offset if field == "declared" else 128
+    expected_status = "OVER" if offset > 0 else "OK"
+    measured_status = expected_status if field == "measured" else "OK"
+    declared_status = expected_status if field == "declared" else "OK"
+    assert measured_total_cells(result.stdout) == f"| {measured} | 128 | {measured_status} |"
+    assert declared_total_cells(result.stdout) == f"{declared} {declared_status}"
+    assert result.returncode == int(offset > 0)
 
 
 @pytest.mark.parametrize("name", ["plan-standards", "spec-standards"])
-def test_retired_standards_names_count_toward_both_totals(fixture, fake_home, name):
+def test_unclassified_standards_cannot_join_the_common_inventory(fixture, fake_home, name):
     write_standards(fixture, name, "instructions-budget: 5")
 
     result = run_check(fixture, fake_home)
 
-    assert declared_total_cells(result.stdout) == "5 OK"
-    assert measured_total_cells(result.stdout) == "| 1 | 200 | OK |"
-    assert result.returncode == 0
+    assert result.returncode == 1
+    assert name in result.stdout
+    assert "unclassified" in result.stdout.lower()
 
 
 def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixture, fake_home):
     budgets = {
-        "foo-standards": 200,
-        "skill-standards": 90,
-        "agent-standards": 90,
+        "code-standards": 32,
+        "skill-standards": 64,
+        "agent-standards": 32,
         "agents-md-standards": 1,
         "doc-sections-standards": 4,
         "slack-standards": 1,
@@ -170,10 +182,10 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
     report = run_check(fixture, fake_home).stdout
 
     assert lines_containing(report, "| *-standards declared instructions-budget total (") == (
-        f"| *-standards declared instructions-budget total (excl. {EXCLUDED}) | 200 | 200 | OK |"
+        f"| *-standards declared instructions-budget total (excl. {EXCLUDED}) | 32 | 128 | OK |"
     )
     assert lines_containing(report, "| *-standards [Instruction] total (") == (
-        f"| *-standards [Instruction] total (excl. {EXCLUDED}) | 1 | 200 | OK |"
+        f"| *-standards [Instruction] total (excl. {EXCLUDED}) | 1 | 128 | OK |"
     )
     for name in EXCLUDED.split():
         count, status = (2, "OVER") if name == "agents-md-standards" else (1, "OK")
@@ -191,7 +203,7 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
 def test_hook_standards_enforce_their_six_instruction_budget_locally(
     fixture, fake_home, instruction_count, expected_status, expected_exit
 ):
-    write_standards(fixture, "foo-standards", "instructions-budget: 200")
+    write_standards(fixture, "code-standards", "instructions-budget: 32")
     hook_standards = write_standards(fixture, "hook-standards", "instructions-budget: 6")
     extra_pairs = "".join(
         f"- [Instruction] Verify hook case {case}.\n  - [Why] Each case exercises a distinct input.\n"
@@ -201,8 +213,8 @@ def test_hook_standards_enforce_their_six_instruction_budget_locally(
 
     result = run_check(fixture, fake_home)
 
-    assert declared_total_cells(result.stdout) == "200 OK"
-    assert measured_total_cells(result.stdout) == "| 1 | 200 | OK |"
+    assert declared_total_cells(result.stdout) == "32 OK"
+    assert measured_total_cells(result.stdout) == "| 1 | 128 | OK |"
     assert lines_containing(result.stdout, "| hook-standards [Instruction] count |") == (
         f"| hook-standards [Instruction] count | {instruction_count} | 6 | {expected_status} |"
     )
@@ -213,23 +225,13 @@ def test_hook_standards_enforce_their_six_instruction_budget_locally(
 def test_a_missing_specialized_budget_fails_only_the_individual_check(
     fixture, fake_home, name
 ):
-    write_standards(fixture, "foo-standards", "instructions-budget: 200")
+    write_standards(fixture, "code-standards", "instructions-budget: 32")
     write_standards(fixture, name, "")
 
     result = run_check(fixture, fake_home)
 
-    assert declared_total_cells(result.stdout) == "200 OK"
+    assert declared_total_cells(result.stdout) == "32 OK"
     assert section_lines(result.stdout, MISSING_BUDGET_SECTION) == [f"- {name}"]
-    assert result.returncode == 1
-
-
-def test_declared_budgets_summing_to_201_fail(fixture, fake_home):
-    write_standards(fixture, "foo-standards", "instructions-budget: 121")
-    write_standards(fixture, "bar-standards", "instructions-budget: 80")
-
-    result = run_check(fixture, fake_home)
-
-    assert declared_total_cells(result.stdout) == "201 OVER"
     assert result.returncode == 1
 
 
@@ -243,29 +245,29 @@ def test_declared_budgets_summing_to_201_fail(fixture, fake_home):
 def test_an_undeclared_or_invalid_budget_forces_the_declared_total_over(
     fixture, fake_home, bar_budget_line
 ):
-    write_standards(fixture, "foo-standards", "instructions-budget: 50")
-    write_standards(fixture, "bar-standards", bar_budget_line)
+    write_standards(fixture, "code-standards", "instructions-budget: 5")
+    write_standards(fixture, "test-standards", bar_budget_line)
 
-    assert declared_total_cells(run_check(fixture, fake_home).stdout) == "50 OVER"
+    assert declared_total_cells(run_check(fixture, fake_home).stdout) == "5 OVER"
 
 
 def test_a_zero_padded_budget_is_read_as_decimal(fixture, fake_home):
-    write_standards(fixture, "foo-standards", "instructions-budget: 120")
-    write_standards(fixture, "bar-standards", "instructions-budget: 090")
+    write_standards(fixture, "code-standards", "instructions-budget: 32")
+    write_standards(fixture, "test-standards", "instructions-budget: 009")
 
     result = run_check(fixture, fake_home)
 
-    assert declared_total_cells(result.stdout) == "210 OVER"
-    assert result.returncode == 1
+    assert declared_total_cells(result.stdout) == "41 OK"
+    assert result.returncode == 0
 
 
 def test_a_standards_skill_at_its_own_budget_is_not_listed_over_it(fixture, fake_home):
-    write_standards(fixture, "foo-standards", "instructions-budget: 1")
+    write_standards(fixture, "code-standards", "instructions-budget: 1")
 
     assert section_lines(run_check(fixture, fake_home).stdout, OVER_BUDGET_SECTION) == []
 
 
-@pytest.mark.parametrize("name", ["foo-standards", *EXCLUDED.split()])
+@pytest.mark.parametrize("name", ["code-standards", *EXCLUDED.split()])
 def test_a_standards_skill_past_its_own_budget_is_listed_and_fails(
     fixture, fake_home, name
 ):
@@ -277,3 +279,38 @@ def test_a_standards_skill_past_its_own_budget_is_listed_and_fails(
         f"- {name}: 1 [Instruction] (>0 budget)"
     ]
     assert result.returncode == 1
+
+
+@pytest.mark.parametrize("name,cap", {**COMMON_CAPS, **SPECIALIZED_CAPS}.items())
+def test_a_larger_declaration_cannot_raise_a_standards_limit(fixture, fake_home, name, cap):
+    counted_standard(fixture, name, 1, cap + 1)
+
+    result = run_check(fixture, fake_home)
+
+    assert result.returncode == 1
+    assert any(name in line and str(cap + 1) in line and str(cap) in line for line in result.stdout.splitlines())
+
+
+def test_a_standard_with_no_marked_rules_fails_even_with_a_positive_declaration(fixture, fake_home):
+    write_skill(fixture, "code-standards", "---\nname: code-standards\ninstructions-budget: 1\n---\nVerify cases.\n")
+
+    result = run_check(fixture, fake_home)
+
+    assert result.returncode == 1
+    assert "- code-standards (0 [Instruction] markers)" in result.stdout
+
+
+def test_existing_declarations_remain_visible_when_both_measurement_and_declaration_exceed_the_cap(
+    fixture, fake_home,
+):
+    test_skill = counted_standard(fixture, "test-standards", 55, 52)
+    proof_skill = counted_standard(fixture, "proof-standards", 9, 7)
+    original = {path: path.read_bytes() for path in (test_skill, proof_skill)}
+
+    result = run_check(fixture, fake_home)
+
+    assert result.returncode == 1
+    assert "- test-standards: 55 [Instruction] (>52 budget)" in result.stdout
+    assert "- proof-standards: 9 [Instruction] (>7 budget)" in result.stdout
+    assert any("test-standards" in line and "32" in line and "+23" in line for line in result.stdout.splitlines())
+    assert {path: path.read_bytes() for path in original} == original

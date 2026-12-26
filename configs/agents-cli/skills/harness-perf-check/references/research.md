@@ -21,8 +21,8 @@ Open the file for the budget you need. Each covers a separate group of limits.
   - [Skill description length](research-skill-budgets.md#skill-description-length) - 250 chars.
   - [Skill name length](research-skill-budgets.md#skill-name-length) - 64 chars.
 
-- [`research-instruction-load-budgets.md`](research-instruction-load-budgets.md) - how many rules a file may carry.
-  - [Instruction-count budgets](research-instruction-load-budgets.md#instruction-count-budgets) - 100 in CLAUDE.md, 200 across `*-standards`.
+- [`research-instruction-load-budgets.md`](research-instruction-load-budgets.md) explains the local count limits and the evidence behind them.
+  - [Instruction-count budgets](research-instruction-load-budgets.md#instruction-count-budgets) cover the four components of Instruction Load and the independent checks.
   - [CRITICAL emphasis ratio](research-instruction-load-budgets.md#critical-emphasis-ratio) - 16% per file.
 
 ## Summary
@@ -38,8 +38,11 @@ Open the file for the budget you need. Each covers a separate group of limits.
 | Skill words per SKILL.md | 2048 | The user chose this to match 500 lines at about 4 words per line. |
 | Skill description chars | 250 | Claude Code 2.1.86 `/skills` listing cap |
 | Skill name chars | 64 | Anthropic frontmatter validation hard cap |
-| CLAUDE.md [Instruction] count | 100 | The project reserves a small share of IFScale’s 500 instructions for rules that always load. |
-| *-standards [Instruction] total | 200 | The project reserves another share well below IFScale’s 500 instructions for rules loaded on demand. |
+| Global instructions | 32 | Count marked rules once. |
+| Common standards | 128 | Apply this limit independently to marked rules and declared budgets. |
+| Canonical roles | 16 | Count originals across both clients. |
+| Discoverable skills | 64 | Include up to 16 authored principles. |
+| Instruction Load | 256 | Sum the four counts using measured rules. Each component must also pass. |
 | CRITICAL ratio per file | 16% | Estimate based on Pareto, Miller and ConInstruct. Recalculate when measurements become available. |
 
 When changing a budget, update this file and the table in `SKILL.md`.

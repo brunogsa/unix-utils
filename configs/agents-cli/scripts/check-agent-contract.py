@@ -249,7 +249,9 @@ def get_agent_reasons(text, base):
 
 def get_agent_paths(directory):
     candidates = sorted(directory.iterdir(), key=lambda path: path.name)
-    return [path for path in candidates if path.suffix == ".md" and not path.name.startswith(".") and path.is_file()]
+    entries = [path for path in candidates if path.suffix == ".md" and not path.name.startswith(".") and path.is_file()]
+    originals = {path.resolve() for path in entries if not path.is_symlink()}
+    return [path for path in entries if not path.is_symlink() or path.resolve() not in originals]
 
 
 def report_directory(directory):

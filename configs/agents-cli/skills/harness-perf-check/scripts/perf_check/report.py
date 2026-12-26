@@ -5,18 +5,26 @@ import os
 import sys
 from pathlib import Path
 
-from perf_check.budgets import COMBINED_INSTRUCTIONS_BUDGET, WHY_BYTES_BUDGET, status_of
+from perf_check.budgets import (
+    AGENTS_BUDGET,
+    CLAUDE_INSTRUCTIONS_BUDGET,
+    COMBINED_INSTRUCTIONS_BUDGET,
+    MODEL_INVOCABLE_SKILLS_BUDGET,
+    PRINCIPLES_BUDGET,
+    SKILLS_COUNT_BUDGET,
+    WHY_BYTES_BUDGET,
+    count_overages,
+    status_of,
+)
 from perf_check.bundled_audit import bundled_row, bundled_section, measure_bundled
 from perf_check.claude_md import claude_md_rows, claude_md_sections, measure_claude_md
 from perf_check.external_checks import agent_contract, density_section, skill_boundaries_failed
 from perf_check.file_listing import (
-    agent_entry_count,
     agent_files,
     bundled_files,
     density_skill_files,
     format_files,
     has_top_level_skill,
-    skill_dirs,
     top_level_skill_files,
 )
 from perf_check.skill_audit import (
@@ -28,14 +36,16 @@ from perf_check.skill_audit import (
     tool_scoped_bullet_section,
 )
 from perf_check.standards_audit import (
-    excluded_rows,
+    individual_rows,
     missing_budget_section,
     ratio_section,
     shared_instruction_count,
+    standard_violations,
     standards_failed,
     standards_rows,
     unmigrated_section,
 )
+from perf_check.targets import TargetError, require_inventory
 
 TABLE_HEADER = ["| Target | Measured | Budget | Status |", "|---|---|---|---|"]
 MISSING_WHY_TEXT = (
@@ -49,14 +59,20 @@ WHY_OVER_TEXT = (
 )
 
 
-def run_report(targets):
+def _measure_inventory(targets):
     claude = measure_claude_md(targets.claude_md) if os.path.isfile(targets.claude_md) else None
-    skills = [measure_skill(path) for path in top_level_skill_files(targets.skills_dir)]
+    skills = [
+        measure_skill(path, full_inventory=targets.full_inventory)
+        for path in top_level_skill_files(targets.skills_dir)
+    ]
     bundled = [measure_bundled(path, targets.skills_dir) for path in bundled_files(targets.skills_dir)]
     root = Path(targets.skills_dir).resolve().parent
     formats = format_files(root / "formats")
     bundled.extend(measure_bundled(path, root) for path in formats)
-    standards = [skill for skill in skills if skill.is_standards]
+    return claude, skills, bundled, formats
+
+
+def _marker_findings(claude, skills, bundled, standards):
     missing_why = (claude.missing_why if claude else []) + [
         site for skill in standards for site in skill.missing_why
     ]
@@ -65,9 +81,20 @@ def run_report(targets):
         + [line for skill in skills for line in skill.why_over]
         + [line for file in bundled for line in file.why_over]
     )
-    table, is_table_over, contract_section = _status_table(
-        targets, claude, skills, bundled, (missing_why, why_over)
-    )
+    return missing_why, why_over
+
+
+def run_report(targets):
+    try:
+        require_inventory(targets)
+    except TargetError as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+    claude, skills, bundled, formats = _measure_inventory(targets)
+    standards = [skill for skill in skills if skill.is_standards]
+    findings = _marker_findings(claude, skills, bundled, standards)
+    missing_why, why_over = findings
+    table, is_table_over, contract_section = _status_table(targets, claude, skills, bundled, findings)
     sections = (
         (claude_md_sections(claude) if claude else [])
         + skill_sections(skills)
@@ -106,16 +133,27 @@ def _status_table(targets, claude, skills, bundled, marker_findings):
         if claude
         else ([f"| CLAUDE.md | - | - | NOT FOUND at {targets.claude_md} |"], False)
     )
-    rows_of_skills, is_skills_over = skill_rows(len(skill_dirs(targets.skills_dir)), skills)
+    rows_of_skills, is_skills_over = skill_rows(len(skills), skills)
     bundle_row, is_bundled_over = bundled_row(bundled)
+    markdown_roles = {Path(path).stem for path in agent_files(targets.agents_dir)}
+    agent_count = len(markdown_roles | targets.codex_roles)
     contract_row, contract_section, is_contract_over = agent_contract(
-        targets.contract_script, targets.agents_dir, agent_entry_count(targets.agents_dir)
+        targets.contract_script, targets.agents_dir, len(markdown_roles)
     )
     standards = [skill for skill in skills if skill.is_standards]
-    total_rows, is_standards_over = standards_rows(standards)
-    combined_rows, is_combined_over = _combined_instruction_rows(
-        claude=claude, standards=standards, skills=skills, agent_count=len(agent_files(targets.agents_dir))
+    total_rows, common_findings = standards_rows(standards, targets.full_inventory)
+    invocation_errors = [
+        f"- {skill.name}: {skill.frontmatter_error or skill.invocation_error}"
+        for skill in skills if skill.frontmatter_error or skill.invocation_error
+    ]
+    combined_rows, findings = _combined_instruction_rows(
+        invocation_errors=invocation_errors,
+        claude=claude, standards=standards, skills=skills, agent_count=agent_count
     )
+    findings.extend(common_findings)
+    findings.extend(standard_violations(standards))
+    if findings:
+        contract_section += ["## Instruction budget failures", "", *findings, ""]
     marker_rows = [
         f"| CRITICAL [Instruction] missing [Why] | {len(missing_why)} | 0"
         f" | {status_of(len(missing_why), 0)} |",
@@ -130,26 +168,39 @@ def _status_table(targets, claude, skills, bundled, marker_findings):
         *total_rows,
         *combined_rows,
         *marker_rows,
-        *excluded_rows(standards),
+        *individual_rows(standards),
     ]
     is_over = any(
         (is_claude_over, is_skills_over, is_bundled_over, is_contract_over,
-         is_standards_over, is_combined_over)
+         bool(findings))
     ) or bool(missing_why or why_over)
     return rows, is_over, contract_section
 
 
-def _combined_instruction_rows(*, claude, standards, skills, agent_count):
-    skill_count = sum(1 for skill in skills if skill.is_model_invocable and skill.name != "synced")
+def _combined_instruction_rows(*, claude, standards, skills, agent_count, invocation_errors):
+    skill_count = None if invocation_errors else sum(skill.is_model_invocable for skill in skills)
+    principles = sum(skill.name.startswith("principle-") for skill in skills)
     global_count = claude.instructions if claude else 0
-    total = global_count + shared_instruction_count(standards) + agent_count + skill_count
-    budget = COMBINED_INSTRUCTIONS_BUDGET
-    rows = [
-        f"| Canonical agent count | {agent_count} | - | - |",
-        f"| Model-invocable skill count | {skill_count} | - | - |",
-        f"| Combined instruction load | {total} | {budget} | {status_of(total, budget)} |",
+    total = None
+    if skill_count is not None:
+        total = global_count + shared_instruction_count(standards) + agent_count + skill_count
+    limits = [
+        ("Canonical agent count", agent_count, AGENTS_BUDGET),
+        ("Model-invocable skill count", skill_count, MODEL_INVOCABLE_SKILLS_BUDGET),
+        ("Principle count", principles, PRINCIPLES_BUDGET),
+        ("Combined instruction load", total, COMBINED_INSTRUCTIONS_BUDGET),
     ]
-    return rows, total > budget
+    rows = [
+        f"| {label} | {count} | {limit} | {status_of(count, limit)} |"
+        if count is not None else f"| {label} | N/A | {limit} | INVALID |"
+        for label, count, limit in limits
+    ]
+    limits.extend([
+        ("CLAUDE.md [Instruction] count", global_count, CLAUDE_INSTRUCTIONS_BUDGET),
+        ("Skill count", len(skills), SKILLS_COUNT_BUDGET),
+    ])
+    measured = [entry for entry in limits if entry[1] is not None]
+    return rows, invocation_errors + count_overages(measured)
 
 
 def _missing_why_section(missing_why):

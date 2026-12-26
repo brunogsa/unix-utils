@@ -4,13 +4,10 @@ from pathlib import Path
 
 import pytest
 
+from python_cli import run_python_cli
+
 CHECK = Path(__file__).resolve().parents[1] / "check-skill-authoring.py"
 PAIR = "- [Instruction] Do it.\n  - [Why] It matters.\n"
-
-
-def run(root):
-    return subprocess.run([sys.executable, str(CHECK), str(root)],
-                          capture_output=True, text=True, check=False)
 
 
 def skill(root, name="demo", body="Read this.", fields=""):
@@ -23,7 +20,8 @@ def skill(root, name="demo", body="Read this.", fields=""):
 
 
 def test_personal_skills():
-    result = run(CHECK.parents[1] / "skills")
+    result = subprocess.run([sys.executable, str(CHECK), str(CHECK.parents[1] / "skills")],
+                            capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
 
 
@@ -31,7 +29,7 @@ def test_rules_and_literal_examples(tmp_path):
     skill(tmp_path, "demo-standards", PAIR)
     skill(tmp_path, body=f"~~~md\n{PAIR}~~~\nUse `[Instruction]`.")
     (tmp_path / "synced").mkdir()
-    assert run(tmp_path).returncode == 0
+    assert run_python_cli(CHECK, tmp_path).returncode == 0
 
 
 @pytest.mark.parametrize("body", [
@@ -39,7 +37,7 @@ def test_rules_and_literal_examples(tmp_path):
 ])
 def test_requires_complete_pairs(tmp_path, body):
     skill(tmp_path, "demo-standards", body)
-    assert run(tmp_path).returncode == 1
+    assert run_python_cli(CHECK, tmp_path).returncode == 1
 
 
 def test_reports_all_misplaced_markers(tmp_path):
@@ -49,7 +47,7 @@ def test_reports_all_misplaced_markers(tmp_path):
         path = entry.parent / folder / "extra.md"
         path.parent.mkdir()
         path.write_text(PAIR)
-    result = run(tmp_path)
+    result = run_python_cli(CHECK, tmp_path)
     assert result.returncode == 1
     for path in ("demo/SKILL.md", "assets/extra.md", "references/extra.md"):
         assert path in result.stderr
@@ -57,7 +55,7 @@ def test_reports_all_misplaced_markers(tmp_path):
 
 def test_rejects_budget_on_ordinary_skills(tmp_path):
     skill(tmp_path, fields="instructions-budget : 2\n")
-    assert "instructions-budget" in run(tmp_path).stderr
+    assert "instructions-budget" in run_python_cli(CHECK, tmp_path).stderr
 
 
 @pytest.mark.parametrize("fields", [
@@ -70,7 +68,7 @@ def test_rejects_budget_on_ordinary_skills(tmp_path):
 ])
 def test_invalid_fields(tmp_path, fields):
     skill(tmp_path, fields=fields + "\n")
-    result = run(tmp_path)
+    result = run_python_cli(CHECK, tmp_path)
     assert result.returncode == 1
     assert fields.split(":")[0].strip() in result.stderr
 
@@ -82,7 +80,7 @@ def test_invalid_fields(tmp_path, fields):
 ])
 def test_bad_headers(tmp_path, header):
     skill(tmp_path).write_text(f"---\n{header}\n---\n")
-    assert run(tmp_path).returncode == 1
+    assert run_python_cli(CHECK, tmp_path).returncode == 1
 
 
 def test_limits_and_paired_caps(tmp_path):
@@ -92,13 +90,13 @@ def test_limits_and_paired_caps(tmp_path):
     ))
     entry = skill(tmp_path)
     entry.write_text(entry.read_text().replace("Check this.", "a" * 250))
-    assert run(tmp_path).returncode == 0
+    assert run_python_cli(CHECK, tmp_path).returncode == 0
 
 
 def test_missing_budget_and_long_name(tmp_path):
     entry = skill(tmp_path, "demo-standards", PAIR)
     entry.write_text(entry.read_text().replace("instructions-budget: 1\n", ""))
     skill(tmp_path, "x" * 65)
-    result = run(tmp_path)
+    result = run_python_cli(CHECK, tmp_path)
     assert "missing instructions-budget" in result.stderr
     assert "64 characters" in result.stderr

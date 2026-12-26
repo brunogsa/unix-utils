@@ -11,6 +11,7 @@ from perf_check.budgets import (
     CLAUDE_LINES_BUDGET,
     CLAUDE_WORDS_PER_LINE_BUDGET,
     CRITICAL_RATIO_BUDGET,
+    critical_ratio_status,
     status_of,
 )
 from perf_check.text_measures import (
@@ -22,7 +23,7 @@ from perf_check.text_measures import (
     missing_why_sites,
     non_blank_count,
     over_cap_why_lines,
-    ratio_percent,
+    critical_ratio_display,
     read_bytes,
     split_lines,
 )
@@ -48,7 +49,7 @@ class ClaudeMd:
 
     @property
     def ratio(self):
-        return ratio_percent(self.criticals, self.instructions)
+        return critical_ratio_display(self)
 
 
 def measure_claude_md(path):
@@ -129,10 +130,10 @@ def _instruction_rows(claude):
     rows = [
         _row("CLAUDE.md [Instruction] count", claude.instructions, CLAUDE_INSTRUCTIONS_BUDGET),
         f"| CLAUDE.md CRITICAL ratio | {claude.ratio}% ({claude.criticals}/{claude.instructions})"
-        f" | {CRITICAL_RATIO_BUDGET}% | {status_of(claude.ratio, CRITICAL_RATIO_BUDGET)} |",
+        f" | {CRITICAL_RATIO_BUDGET}% | {critical_ratio_status(claude)} |",
     ]
     is_over = (
-        claude.instructions > CLAUDE_INSTRUCTIONS_BUDGET or claude.ratio > CRITICAL_RATIO_BUDGET
+        claude.instructions > CLAUDE_INSTRUCTIONS_BUDGET or critical_ratio_status(claude) == "OVER"
     )
     return rows, is_over
 

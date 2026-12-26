@@ -14,7 +14,9 @@ from perf_check.budgets import (
     SKILLS_COUNT_BUDGET,
     status_of,
 )
+from perf_check.file_listing import shared_script
 from perf_check.text_measures import (
+    FRONTMATTER_FENCE,
     char_count,
     critical_count,
     frontmatter_budget,
@@ -31,7 +33,7 @@ from perf_check.text_measures import (
 )
 
 TOOL_SCOPED_LABEL = "SKILL.md bullets naming one tool"
-MODEL_INVOCATION_DISABLED = re.compile(rb"^disable-model-invocation:\s+true(?:\s+#.*)?\s*$")
+MODEL_INVOCATION = re.compile(rb"^disable-model-invocation:\s+(true|false)(?:\s+#.*)?\s*$")
 TOOL_SCOPED_TEXT = (
     "Each bullet opens a clause with In/Under/On/For Codex or Claude Code. Move its"
     " steps to references/codex.md or references/claude-code.md, keeping a pointer"
@@ -47,11 +49,14 @@ class Skill:
     desc_chars: int
     instructions: int
     criticals: int
-    instructions_budget: str | None
+    instructions_budget: int | None
+    instructions_budget_text: str | None
     missing_why: list
     why_over: list
     tool_scoped_bullets: list
     is_model_invocable: bool
+    invocation_error: str | None
+    frontmatter_error: str | None
 
     @property
     def issues(self):
@@ -62,12 +67,69 @@ class Skill:
         return self.name.endswith("-standards")
 
 
-def measure_skill(path):
+def _frontmatter_error(lines, frontmatter):
+    if not lines or not lines[0].strip():
+        return "missing frontmatter" if non_blank_count(lines) else "empty SKILL.md"
+    if not FRONTMATTER_FENCE.match(lines[0]):
+        return "missing frontmatter"
+    if len(frontmatter) + 2 > len(lines):
+        return "unclosed frontmatter"
+    return None
+
+
+def _inventory_budget(lines, frontmatter, name):
+    error_message = _frontmatter_error(lines, frontmatter)
+    if error_message:
+        return None, error_message
+    try:
+        import yaml
+        authoring = shared_script("check-skill-authoring")
+    except ModuleNotFoundError as error:
+        return None, f"missing required module {error.name} for full inventory"
+    try:
+        fields = authoring.header(b"\n".join(lines).decode("utf-8"))
+    except (ValueError, yaml.YAMLError, RecursionError):
+        return None, "invalid YAML frontmatter"
+    return _validated_budget(authoring, fields, name)
+
+
+def _validated_budget(authoring, fields, name):
+    keys = ("name", "description", "disable-model-invocation")
+    discovery = {key: fields[key] for key in keys if key in fields}
+    error = next(authoring.inventory_errors(discovery, name), None)
+    if error:
+        return None, f"invalid frontmatter: {error}"
+    budget = fields.get("instructions-budget")
+    if budget is None or budget.style or not re.fullmatch("[1-9][0-9]*", budget.value):
+        return None, None
+    return budget.value, None
+
+
+def _model_invocation(frontmatter):
+    declarations = [line for line in frontmatter if line.startswith(b"disable-model-invocation:")]
+    if not declarations:
+        return True, None
+    if len(declarations) > 1:
+        return True, "duplicate disable-model-invocation"
+    match = MODEL_INVOCATION.fullmatch(declarations[0])
+    if not match:
+        return True, "invalid disable-model-invocation"
+    return match[1] == b"false", None
+
+
+def measure_skill(path, *, full_inventory):
     data = read_bytes(path)
     lines = split_lines(data)
     frontmatter = frontmatter_lines(lines)
     name = os.path.basename(os.path.dirname(path))
     desc_chars = char_count(frontmatter_description(frontmatter))
+    is_model_invocable, invocation_error = _model_invocation(frontmatter)
+    frontmatter_error = None
+    if full_inventory:
+        budget, frontmatter_error = _inventory_budget(lines, frontmatter, name)
+    else:
+        budget = frontmatter_budget(frontmatter, b"instructions-budget")
+        invocation_error = None
     return Skill(
         name=name,
         size_issues=size_issues(
@@ -79,11 +141,14 @@ def measure_skill(path):
         desc_chars=desc_chars,
         instructions=instruction_count(lines),
         criticals=critical_count(lines),
-        instructions_budget=frontmatter_budget(frontmatter, b"instructions-budget"),
+        instructions_budget=int(budget) if budget is not None else None,
+        instructions_budget_text=budget,
         missing_why=missing_why_sites(path, lines),
         why_over=over_cap_why_lines(path, lines),
         tool_scoped_bullets=unreferenced_tool_scoped_bullet_sites(path, lines),
-        is_model_invocable=not any(MODEL_INVOCATION_DISABLED.match(line) for line in frontmatter),
+        is_model_invocable=is_model_invocable,
+        invocation_error=invocation_error,
+        frontmatter_error=frontmatter_error,
     )
 
 
@@ -119,10 +184,10 @@ def instruction_overages(skills):
     skill past its own declared `instructions-budget`."""
     return [
         f"- {skill.name}: {skill.instructions} [Instruction]"
-        f" (>{skill.instructions_budget} budget)"
+        f" (>{skill.instructions_budget_text} budget)"
         for skill in skills
         if skill.instructions_budget is not None
-        and skill.instructions > int(skill.instructions_budget)
+        and skill.instructions > skill.instructions_budget
     ]
 
 
