@@ -126,9 +126,24 @@ A `local` failure holds that PR and descendants. Use `shared` or `unknown` to st
 
 Send [`account`](../scripts/worker_recovery.py) with `pr`, `task`, `attempt` and `stopped` for outstanding workers. Require swarm confirmation, including subprocesses, for `true`. Preserve uncertain work.
 
+### Recover committed work during a hold
+
+If a stopped worker committed before reporting its result, compare its changes with the last recorded tip. Verify the recorded attempt, checkout, assignment and integration base. Preserve uncommitted work. Hold unexplained differences.
+
+Send `reconcile_stopped` with `pr`, `task`, `attempt`, saved `previous_tip`, observed `tip`, integration `base_tip`, `stopped: true`, `approved: true` and `verified: true` only after independent verification.
+
+- Unfinished work must advance the stopped worker’s branch. After the hold clears, dispatch a fresh attempt in that checkout.
+- For a pending task, verify that a rebase onto a newer integration tip finished before its checkpoint was saved. Apply the [same comparison](#approval-fields) as for `reconcile_task`.
+
+  Hold other changes. Repeat preparation, checks and fresh review after resuming.
+
+Neither case releases the hold or accepts the task.
+
+### Resume and clean up
+
 After accounting and reconciliation, send `retry` with `pr` and the failed `task` for a local failure.
 
-After a global stop, reverify all PRs and workers. Send an authorized [`resume`](#publish-and-reconcile) naming one `pr`. Run a fresh readiness check before relaunching.
+After a global stop, reverify all PRs and workers. Refresh every confirmed draft as `open`, even if its checkout still exists. Send an authorized [`resume`](#publish-and-reconcile) naming one `pr`. Run a fresh readiness check before relaunching.
 
 Use [git-worktrees](../../git-worktrees/SKILL.md) to reconcile helper slots and clean up each inactive checkout after acceptance. Verify task containment or exact local and published PR tips first. Retain PR branches. Report retained paths, branches and reasons.
 
