@@ -133,7 +133,8 @@ def _status_table(targets, claude, skills, bundled, marker_findings):
     standards = [skill for skill in skills if skill.is_standards]
     total_rows, common_findings = standards_rows(standards, targets.full_inventory)
     invocation_errors = [
-        f"- {skill.name}: {skill.invocation_error}" for skill in skills if skill.invocation_error
+        f"- {skill.name}: {skill.frontmatter_error or skill.invocation_error}"
+        for skill in skills if skill.frontmatter_error or skill.invocation_error
     ]
     combined_rows, findings = _combined_instruction_rows(
         invocation_errors=invocation_errors,

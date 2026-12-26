@@ -87,6 +87,8 @@ def standard_violations(standards):
         if skill.instructions > cap:
             excess = skill.instructions - cap
             findings.append(f"- {skill.name} measured {skill.instructions} over cap {cap} (+{excess})")
+        if skill.frontmatter_error:
+            continue
         if skill.instructions_budget is None:
             findings.append(f"- {skill.name} has a missing or invalid instructions-budget")
             continue
@@ -127,7 +129,10 @@ def ratio_section(standards):
 
 
 def missing_budget_section(standards):
-    names = [f"- {skill.name}" for skill in standards if skill.instructions_budget is None]
+    names = [
+        f"- {skill.name}" for skill in standards
+        if skill.instructions_budget is None and not skill.frontmatter_error
+    ]
     if not names:
         return []
     heading = "## *-standards skills with no `instructions-budget` declared (FAIL)"

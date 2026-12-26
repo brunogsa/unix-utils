@@ -5,8 +5,6 @@ import os
 import re
 from dataclasses import dataclass
 
-import yaml
-
 from perf_check.budgets import (
     SKILL_DESC_BUDGET,
     SKILL_LINES_BUDGET,
@@ -57,6 +55,7 @@ class Skill:
     tool_scoped_bullets: list
     is_model_invocable: bool
     invocation_error: str | None
+    frontmatter_error: str | None
 
     @property
     def issues(self):
@@ -67,21 +66,36 @@ class Skill:
         return self.name.endswith("-standards")
 
 
-def _frontmatter_error(lines, frontmatter):
+def _inventory_budget(lines, frontmatter):
     if not lines or not lines[0].strip():
-        return "missing frontmatter" if non_blank_count(lines) else "empty SKILL.md"
+        return None, "missing frontmatter" if non_blank_count(lines) else "empty SKILL.md"
     if not FRONTMATTER_FENCE.match(lines[0]):
-        return "missing frontmatter"
+        return None, "missing frontmatter"
     if len(frontmatter) + 2 > len(lines):
-        return "unclosed frontmatter"
+        return None, "unclosed frontmatter"
     try:
-        fields = shared_script("check-skill-authoring").header(b"\n".join(lines).decode("utf-8"))
-    except (ValueError, yaml.YAMLError) as error:
-        return f"invalid frontmatter: {error}"
+        import yaml
+        authoring = shared_script("check-skill-authoring")
+    except ModuleNotFoundError as error:
+        return None, f"missing required module {error.name} for full inventory"
+    try:
+        fields = authoring.header(b"\n".join(lines).decode("utf-8"))
+    except (ValueError, yaml.YAMLError, RecursionError):
+        return None, "invalid YAML frontmatter"
+    return _validated_budget(fields)
+
+
+def _validated_budget(fields):
     for key in ("name", "description"):
-        if key not in fields or not fields[key].value.strip():
-            return f"missing {key}"
-    return None
+        if key not in fields:
+            return None, f"missing {key}"
+        field = fields[key]
+        if field.tag != "tag:yaml.org,2002:str" or not field.value.strip():
+            return None, f"invalid {key}, expected nonempty text"
+    budget = fields.get("instructions-budget")
+    if budget is None or budget.style or not re.fullmatch("[1-9][0-9]*", budget.value):
+        return None, None
+    return budget.value, None
 
 
 def _model_invocation(frontmatter):
@@ -103,13 +117,11 @@ def measure_skill(path, *, full_inventory):
     name = os.path.basename(os.path.dirname(path))
     desc_chars = char_count(frontmatter_description(frontmatter))
     is_model_invocable, invocation_error = _model_invocation(frontmatter)
-    budget = frontmatter_budget(frontmatter, b"instructions-budget")
+    frontmatter_error = None
     if full_inventory:
-        error = _frontmatter_error(lines, frontmatter)
-        invocation_error = error or invocation_error
-        if error or sum(line.startswith(b"instructions-budget:") for line in frontmatter) > 1:
-            budget = None
+        budget, frontmatter_error = _inventory_budget(lines, frontmatter)
     else:
+        budget = frontmatter_budget(frontmatter, b"instructions-budget")
         invocation_error = None
     return Skill(
         name=name,
@@ -128,6 +140,7 @@ def measure_skill(path, *, full_inventory):
         tool_scoped_bullets=unreferenced_tool_scoped_bullet_sites(path, lines),
         is_model_invocable=is_model_invocable,
         invocation_error=invocation_error,
+        frontmatter_error=frontmatter_error,
     )
 
 
