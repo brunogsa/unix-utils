@@ -56,6 +56,21 @@ def measure(runtime, tmp_path, monkeypatch, capsys):
     return run
 
 
+@pytest.mark.parametrize("elapsed", [0, -0.000000001])
+def test_a_passing_suite_requires_a_positive_duration(measure, elapsed):
+    status, output = measure(elapsed=elapsed)
+
+    assert status == 1
+    assert "positive finite duration" in output
+
+
+def test_a_passing_suite_can_finish_in_one_nanosecond(measure):
+    status, output = measure(elapsed=0.000000001)
+
+    assert status == 0
+    assert "OK" in output
+
+
 @pytest.mark.parametrize(("elapsed", "expected"), [(150.0, 0), (151.5, 1), (152.0, 1)])
 def test_suite_must_finish_strictly_below_125_percent_of_its_worker_baseline(measure, elapsed, expected):
     status, output = measure(elapsed=elapsed)
