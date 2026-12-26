@@ -131,13 +131,19 @@ def test_combined_load_allows_up_to_256_even_when_a_component_fails(
 
 @pytest.mark.parametrize("offset", [-1, 0, 1])
 @pytest.mark.parametrize(
-    "label,limit,field",
-    [(GLOBAL, 32, "global_rules"), (AGENTS, 16, "roles"), (SKILLS, 64, "automatic"),
-     (AUTHORED, 128, "manual"), (PRINCIPLES, 16, "principles")],
+    "cap",
+    [
+        pytest.param((GLOBAL, 32, "global_rules"), id="global"),
+        pytest.param((AGENTS, 16, "roles"), id="agents"),
+        pytest.param((SKILLS, 64, "automatic"), id="automatic"),
+        pytest.param((AUTHORED, 128, "manual"), id="authored"),
+        pytest.param((PRINCIPLES, 16, "principles"), id="principles"),
+    ],
 )
 def test_each_inventory_cap_applies_even_when_combined_load_is_low(
-    tmp_path, fake_home, label, limit, field, offset,
+    tmp_path, fake_home, cap, offset,
 ):
+    label, limit, field = cap
     count = limit + offset
     other_authored = 2 if label == AUTHORED else 0
     counts = InventoryCounts(**{field: count - other_authored})
