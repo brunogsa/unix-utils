@@ -44,14 +44,32 @@ def test_a_scan_that_dies_before_finding_anything_still_fails(tmp_path, fake_hom
     assert "Total violations: 0 (OK)" not in report
 
 
+@pytest.mark.parametrize("body", [
+    pytest.param("exit 1", id="empty-output"),
+    pytest.param('printf "== a.md\\ninvalid row\\n"; exit 1', id="unparseable-output"),
+])
+def test_a_failed_scan_without_parseable_violations_cannot_report_success(tmp_path, fake_home, body):
+    fixture = new_fixture(tmp_path, "# Principles\n")
+    install_density_stub(fake_home, body)
+
+    result = run_check(fixture, fake_home)
+
+    assert result.returncode == 1
+    assert "FAIL density scan could not complete" in result.stdout
+    assert "Total violations: 0 (OK)" not in result.stdout
+    assert "All budgets met" not in result.stdout
+
+
 def test_a_completed_scan_with_violations_reports_the_count_as_over_per_file(
     tmp_path, fake_home
 ):
     fixture = new_fixture(tmp_path, "# Principles\n")
     install_density_stub(fake_home, 'printf "== a.md\\n3:300:40\\n9:280:35\\n"; exit 1')
 
-    report = run_check(fixture, fake_home).stdout
+    result = run_check(fixture, fake_home)
 
+    assert result.returncode == 1
+    report = result.stdout
     assert "Total violations: 2 (OVER)" in report
     assert "- a.md: 2" in report
     assert "density scan could not complete" not in report

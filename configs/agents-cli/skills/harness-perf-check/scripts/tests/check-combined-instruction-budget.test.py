@@ -238,6 +238,82 @@ def test_checkout_counts_its_own_roles_and_global_symlink_once(checkout, fake_ho
     assert result.returncode == 0
 
 
+@pytest.mark.parametrize("content", [
+    pytest.param("  \n\t", id="blank-skill"),
+    pytest.param(
+        "---\nname: triage-cases\ndescription: Review cases.\n\n# Review cases\n" + MANUAL,
+        id="unclosed-frontmatter",
+    ),
+    pytest.param(
+        "---\nname: triage-cases\ndescription: Review cases.\ndisable-model-invocation: sometimes\n---\nVerify cases.\n",
+        id="invalid-invocation",
+    ),
+    pytest.param(
+        "---\nname: triage-cases\ndescription: Review cases.\n" + MANUAL
+        + "disable-model-invocation: false\n---\nVerify cases.\n",
+        id="duplicate-invocation",
+    ),
+])
+def test_full_audits_name_unverifiable_skills_and_withhold_invocation_and_load_totals(
+    checkout, fake_home, content,
+):
+    write_skill(checkout, "triage-cases", content)
+
+    result = run_check(checkout, fake_home)
+
+    assert result.returncode == 1
+    output = result.stdout + result.stderr
+    assert any("triage-cases" in line and any(reason in line.lower() for reason in (
+        "empty", "blank", "invalid", "unclosed", "duplicate", "missing", "malformed",
+    )) for line in output.splitlines())
+    assert not measured(result.stdout, SKILLS).isdigit()
+    assert not measured(result.stdout, TOTAL).isdigit()
+    assert "All budgets met" not in result.stdout
+
+
+@pytest.mark.parametrize("declaration", [
+    pytest.param("", id="missing-budget"),
+    pytest.param("instructions-budget: 1 extra\n", id="malformed-budget"),
+])
+def test_full_audits_withhold_the_declared_sum_when_a_common_budget_is_unverifiable(
+    checkout, fake_home, declaration,
+):
+    skill(checkout, "code-standards", metadata=declaration + MANUAL)
+
+    result = run_check(checkout, fake_home)
+
+    assert result.returncode == 1
+    output = result.stdout + result.stderr
+    assert any("code-standards" in line and "instructions-budget" in line for line in output.splitlines())
+    assert not measured(result.stdout, "*-standards declared instructions-budget total").isdigit()
+    assert "All budgets met" not in result.stdout
+
+
+@pytest.mark.parametrize("source", ["CLAUDE.md", "test-standards"])
+@pytest.mark.parametrize("critical,marked,status,exit_code", [
+    (4, 25, "OK", 0),
+    (5, 31, "OVER", 1),
+])
+def test_each_file_allows_at_most_sixteen_percent_critical_rules_before_rounding(
+    tmp_path, fake_home, source, critical, marked, status, exit_code,
+):
+    critical_rule = (
+        "- [Instruction] CRITICAL: Verify the result.\n"
+        "  - [Why] Errors can propagate.\n"
+    )
+    rules = critical_rule * critical + instructions(marked - critical)
+    if source == "CLAUDE.md":
+        fixture = new_fixture(tmp_path, rules)
+    else:
+        fixture = new_fixture(tmp_path, instructions(1))
+        skill(fixture, source, count=0, metadata="instructions-budget: 32\n", body=rules)
+
+    result = run_check(fixture, fake_home)
+
+    assert row_cell(table_row(result.stdout, f"{source} CRITICAL ratio"), 4) == status
+    assert result.returncode == exit_code
+
+
 def test_unrelated_projects_can_lack_personal_guidance_and_roles(tmp_path, fake_home):
     fixture = new_fixture(tmp_path, "")
     (fixture / "CLAUDE.md").unlink()
