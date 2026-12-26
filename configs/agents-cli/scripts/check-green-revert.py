@@ -23,6 +23,7 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+from checkout_inventory import verify_update
 from quality_metrics.checked_trees import link_dependencies
 from reserved_checkout import reserved_checkout
 
@@ -194,11 +195,10 @@ def checked_git(checkout, *arguments):
 def verify_snapshot(checkout, revision, tree, links):
     if checked_git(checkout, "rev-parse", "HEAD") != revision or checked_git(checkout, "branch", "--show-current"):
         raise RuntimeError(f"{checkout} must stay detached at {revision}")
-    tracked = checked_git(checkout, "ls-files", "-v", "--stage", "-z")
-    for entry in filter(None, tracked.split("\0")):
-        flag, mode, _, stage = entry.split("\t", 1)[0].split()
-        if (flag, stage) != ("H", "0") or mode not in ("100644", "100755", "120000"):
-            raise RuntimeError(f"Unexpected index entry in {checkout}: {entry}")
+    try:
+        verify_update(checkout, target=tree)
+    except (ValueError, subprocess.CalledProcessError) as error:
+        raise RuntimeError(f"Cannot verify tracked files in {checkout}: {error}") from error
     if checked_git(checkout, "write-tree") != tree:
         raise RuntimeError(f"Staged changes in {checkout} require inspection")
     checked_git(checkout, "-c", "core.filemode=true", "diff", "--no-ext-diff", "--quiet")
