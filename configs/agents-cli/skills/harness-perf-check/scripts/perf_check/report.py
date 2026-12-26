@@ -46,6 +46,7 @@ from perf_check.standards_audit import (
     standards_rows,
     unmigrated_section,
 )
+from perf_check.targets import TargetError, require_inventory
 
 TABLE_HEADER = ["| Target | Measured | Budget | Status |", "|---|---|---|---|"]
 MISSING_WHY_TEXT = (
@@ -60,6 +61,11 @@ WHY_OVER_TEXT = (
 
 
 def run_report(targets):
+    try:
+        require_inventory(targets)
+    except TargetError as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 1
     claude = measure_claude_md(targets.claude_md) if os.path.isfile(targets.claude_md) else None
     skills = [measure_skill(path) for path in top_level_skill_files(targets.skills_dir)]
     bundled = [measure_bundled(path, targets.skills_dir) for path in bundled_files(targets.skills_dir)]

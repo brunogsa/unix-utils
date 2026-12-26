@@ -142,7 +142,9 @@ scripts/check.py           # user mode
 scripts/check.py <path>    # repo mode
 ```
 
-- Both modes audit `agents/*.md` against the canonical `~/.claude/agents` directory. The audit fails if `readlink -f` cannot resolve it.
+- In a unix-utils checkout, audit its own `configs/agents-cli/agents/*.md`. Otherwise use the canonical `~/.claude/agents` directory.
+
+- Personal and unix-utils audits require complete inventories. Unrelated projects can lack global guidance and roles.
 - The script exits 0 if all budgets pass and 1 otherwise.
 
 ## Full suite

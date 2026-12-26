@@ -2,6 +2,10 @@
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
+
+from perf_check.budgets import STANDARD_CAPS
+from perf_check.file_listing import agent_files, skill_dirs
 
 
 class TargetError(Exception):
@@ -15,7 +19,8 @@ class Targets:
     home: str
     claude_md: str
     skills_dir: str
-    agents_dir: str
+    agents_dir: str | None
+    full_inventory: bool
 
     @property
     def scripts_dir(self):
@@ -34,13 +39,32 @@ def resolve_targets(path_argument, home):
         raise TargetError(f"neither {claude_md} nor {skills_dir} found")
     if not os.path.isdir(skills_dir):
         raise TargetError(f"no skills directory found (tried {tried})")
-    agents_dir = os.path.realpath(f"{home}/.claude/agents")
-    if not os.path.isdir(agents_dir):
-        raise TargetError("cannot resolve ~/.claude/agents (readlink -f)")
-    targets = Targets(label, home, claude_md, skills_dir, agents_dir)
-    if not os.access(targets.contract_script, os.X_OK):
+    root = Path(path_argument).resolve() if path_argument else Path(home) / ".claude"
+    checkout = root.parts[-2:] == ("configs", "agents-cli")
+    agents_dir = root / "agents" if checkout else Path(home) / ".claude" / "agents"
+    agents_dir = os.path.realpath(agents_dir) if agents_dir.is_dir() else None
+    targets = Targets(label, home, claude_md, skills_dir, agents_dir, checkout or not path_argument)
+    if agents_dir and not os.access(targets.contract_script, os.X_OK):
         raise TargetError(f"agent-contract checker missing: {targets.contract_script}")
     return targets
+
+
+def require_inventory(targets):
+    if not targets.full_inventory:
+        return
+    if not os.path.isfile(targets.claude_md):
+        raise TargetError(f"missing required {targets.claude_md}")
+    roles = {Path(file).stem for file in agent_files(targets.agents_dir)}
+    if not roles:
+        raise TargetError(f"missing or empty agents inventory for {targets.label}")
+    missing_roles = {"Explore", "general-purpose"} - roles
+    if missing_roles:
+        raise TargetError("missing required agents: " + ", ".join(sorted(missing_roles)))
+    entries = set(map(Path, skill_dirs(targets.skills_dir)))
+    entries.update(Path(targets.skills_dir) / name for name in STANDARD_CAPS)
+    missing = sorted(str(entry / "SKILL.md") for entry in entries if not (entry / "SKILL.md").is_file())
+    if missing:
+        raise TargetError("missing required skill files: " + ", ".join(missing))
 
 
 def _repo_or_user(path_argument, home):

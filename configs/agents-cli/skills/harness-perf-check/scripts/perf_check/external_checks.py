@@ -27,8 +27,13 @@ def _captured(command, stderr):
 def agent_contract(script, agents_dir, agent_count):
     """The contract status row, the failure section and whether
     any agent fails."""
-    _code, output, _errors = _captured([script, agents_dir], subprocess.STDOUT)
+    if agents_dir is None:
+        return "| Agent-authoring contract | - | - | No agents directory |", [], False
+    code, output, _errors = _captured([script, agents_dir], subprocess.STDOUT)
     offending = sum(1 for line in output.split("\n") if line.startswith("== "))
+    if code and not offending:
+        failure = f"Agent contract check failed for {agents_dir} (exit {code})"
+        return f"| {failure} | - | 0 | OVER |", [failure, output, ""], True
     row = (
         f"| Agent-authoring contract failures ({agents_dir}) | {offending} of {agent_count}"
         f" | 0 | {status_of(offending, 0)} |"

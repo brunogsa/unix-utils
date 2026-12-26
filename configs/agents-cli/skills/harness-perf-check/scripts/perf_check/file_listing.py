@@ -33,6 +33,7 @@ def top_level_skill_files(skills_dir):
     """Each skills/<name>/SKILL.md, hidden dirs left out like a
     shell glob does."""
     paths = sorted(glob.glob(f"{glob.escape(skills_dir)}/*/SKILL.md"))
+    paths = [path for path in paths if Path(path).parent.name != "synced"]
     return without_ignored([path for path in paths if os.path.isfile(path)])
 
 
@@ -62,6 +63,8 @@ def format_files(formats_dir):
 def agent_files(agents_dir):
     """The regular *.md files directly inside `agents_dir`,
     symlinks left out."""
+    if agents_dir is None:
+        return []
     entries = os.scandir(agents_dir)
     return sorted(
         entry.path
@@ -71,6 +74,8 @@ def agent_files(agents_dir):
 
 
 def agent_entry_count(agents_dir):
+    if agents_dir is None:
+        return 0
     return sum(1 for entry in os.scandir(agents_dir) if fnmatchcase(entry.name, "*.md"))
 
 
