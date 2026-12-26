@@ -49,7 +49,8 @@ class Skill:
     desc_chars: int
     instructions: int
     criticals: int
-    instructions_budget: str | None
+    instructions_budget: int | None
+    instructions_budget_text: str | None
     missing_why: list
     why_over: list
     tool_scoped_bullets: list
@@ -66,13 +67,20 @@ class Skill:
         return self.name.endswith("-standards")
 
 
-def _inventory_budget(lines, frontmatter):
+def _frontmatter_error(lines, frontmatter):
     if not lines or not lines[0].strip():
-        return None, "missing frontmatter" if non_blank_count(lines) else "empty SKILL.md"
+        return "missing frontmatter" if non_blank_count(lines) else "empty SKILL.md"
     if not FRONTMATTER_FENCE.match(lines[0]):
-        return None, "missing frontmatter"
+        return "missing frontmatter"
     if len(frontmatter) + 2 > len(lines):
-        return None, "unclosed frontmatter"
+        return "unclosed frontmatter"
+    return None
+
+
+def _inventory_budget(lines, frontmatter):
+    error_message = _frontmatter_error(lines, frontmatter)
+    if error_message:
+        return None, error_message
     try:
         import yaml
         authoring = shared_script("check-skill-authoring")
@@ -134,7 +142,8 @@ def measure_skill(path, *, full_inventory):
         desc_chars=desc_chars,
         instructions=instruction_count(lines),
         criticals=critical_count(lines),
-        instructions_budget=budget,
+        instructions_budget=int(budget) if budget is not None else None,
+        instructions_budget_text=budget,
         missing_why=missing_why_sites(path, lines),
         why_over=over_cap_why_lines(path, lines),
         tool_scoped_bullets=unreferenced_tool_scoped_bullet_sites(path, lines),
@@ -176,10 +185,10 @@ def instruction_overages(skills):
     skill past its own declared `instructions-budget`."""
     return [
         f"- {skill.name}: {skill.instructions} [Instruction]"
-        f" (>{skill.instructions_budget} budget)"
+        f" (>{skill.instructions_budget_text} budget)"
         for skill in skills
         if skill.instructions_budget is not None
-        and skill.instructions > int(skill.instructions_budget)
+        and skill.instructions > skill.instructions_budget
     ]
 
 

@@ -33,7 +33,7 @@ def shared_instruction_count(standards):
 def standards_rows(standards, full_inventory):
     shared = [skill for skill in standards if _is_shared(skill)]
     measured = shared_instruction_count(standards)
-    declared = sum(int(skill.instructions_budget or 0) for skill in shared)
+    declared = sum(skill.instructions_budget or 0 for skill in shared)
     is_undeclared = any(skill.instructions_budget is None for skill in shared)
     declared_status = "OVER" if is_undeclared else status_of(declared, STANDARDS_INSTRUCTIONS_BUDGET)
     declared_value = "N/A" if full_inventory and is_undeclared else declared
@@ -61,13 +61,13 @@ def individual_rows(standards):
 
 def _standard_rows(skill):
     cap = STANDARD_CAPS[skill.name]
-    budget = min(cap, int(skill.instructions_budget)) if skill.instructions_budget else cap
+    budget = min(cap, skill.instructions_budget) if skill.instructions_budget is not None else cap
     if skill.instructions == 0:
         return [
             f"| {skill.name} [Instruction] count | 0 | {budget} | UNMIGRATED |",
             f"| {skill.name} CRITICAL ratio | N/A | {CRITICAL_RATIO_BUDGET}% | UNMIGRATED |",
         ]
-    count_status = status_of(skill.instructions, budget) if skill.instructions_budget else "INVALID"
+    count_status = status_of(skill.instructions, budget) if skill.instructions_budget is not None else "INVALID"
     ratio = critical_ratio_display(skill)
     return [
         f"| {skill.name} [Instruction] count | {skill.instructions} | {budget}"
@@ -92,7 +92,7 @@ def standard_violations(standards):
         if skill.instructions_budget is None:
             findings.append(f"- {skill.name} has a missing or invalid instructions-budget")
             continue
-        declared = int(skill.instructions_budget)
+        declared = skill.instructions_budget
         if declared > cap:
             findings.append(f"- {skill.name} declared {declared} over cap {cap} (+{declared - cap})")
     return findings
