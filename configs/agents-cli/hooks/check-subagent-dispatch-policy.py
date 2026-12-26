@@ -630,10 +630,12 @@ def dispatch_holds(scope, assignments, observed):
         if scope["paused"]:
             holds.append(f"{launch['id']}: dispatch paused")
         return holds
-    if not assignments or "permissions" in scope:
-        raise ValueError("Supply assignments for verification or a launch for permission checks")
+    if "permissions" in scope:
+        raise ValueError("Supply a launch for permission checks")
     if scope["paused"]:
         return ["Dispatch paused"]
+    if not assignments:
+        raise ValueError("Supply assignments for verification")
     if any(observed.get(key) != "verified" for key in assignments):
         return ["Every assignment needs verified evidence"]
     return []
