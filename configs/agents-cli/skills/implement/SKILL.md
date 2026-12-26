@@ -28,10 +28,9 @@ Write `delivery-report_<slug>.md` in the working directory only after `/implemen
 
 `/implement` runs asynchronously and hands the finished commits to the human for batch-end review.
 
-- **Orchestrator**. This session checks setup, manages the tasklist, assigns tasks, verifies commits and reports at batch end. Only it starts subagents. It keeps only what it needs to coordinate them.
+- **Orchestrator**. Only this session starts subagents. Check setup, manage the tasklist, assign tasks, verify commits and report at batch end. Keep only coordination context.
 
-- **Task subagent**. Each task starts with fresh context. The subagent follows the procedure chosen in §4.0, verifies its work, commits and reports.
-  - It reads the plan, the spec if available and `git log`. It ignores session history.
+- **Task subagent**. Start fresh per task. Read the plan, any spec and `git log`. Ignore session history. Follow §4.0's procedure, verify, commit and report.
 
 Use Sonnet for coders, a stronger orchestrator and each reviewer's configured model.
 
@@ -188,25 +187,23 @@ Load [`references/full-suite-baseline.md`](references/full-suite-baseline.md) fo
 
 ## 2. Seed the whole tasklist upfront, in execution order
 
-Before dispatching anything, use [tasklist](../tasklist/SKILL.md) to create all the tasklist entries in execution order, even for a one-task plan.
+Before dispatch, use [tasklist](../tasklist/SKILL.md) to create all entries, even for one task.
 
-List **tasks first, then batch-end reminders** for each batch. Reminders apply after the last task finishes.
+List **tasks in execution order, then reminders** for each batch. Reminders apply after its last task finishes.
 
-Include **every** PR in a PR-label list. List PR-1's tasks and reminders, then PR-2's tasks and reminders, and so on.
-
-The per-PR loop never repeats this step.
+Include **every** requested PR upfront in label order. Never repeat this step per PR.
 
 ### 2.1. One entry per task
 
 Create one entry per resolved task ID. Mark the first `in_progress` and all others `pending`.
 
-On a PR-label run, start each subject with its label, as in `PR-2 · 5. <task title>`.
+On PR-label runs, prefix each subject with its label, as in `PR-2 · 5. <task title>`.
 
 Track **only status** in the tasklist. Store attempt counts, gate outcomes and fix SHAs in the JSON state file (§2.3) for the verdict script and Stop hook.
 
 ### 2.2. One reminder per batch-end step this run will perform (they survive compaction)
 
-After listing each batch's tasks, add a **separate** `[Reminder]` for each enabled batch-end step per [tasklist](../tasklist/SKILL.md).
+After each batch's tasks, use [tasklist](../tasklist/SKILL.md) to add a **separate** `[Reminder]` per enabled batch-end step.
 
 A shared `completed` flag would hide skipped or failed steps.
 
@@ -343,15 +340,15 @@ Don't dump the log into chat.
 
 ### 3.3. Match this unit's task-ids
 
-Match each task ID exactly against the numeric prefixes of the plan's task headings.
+Match each task ID exactly to its plan heading's numeric prefix.
 
-If a prefix matches multiple headings, stop and report the plan change. §1.3's `/read-plan-tasks validate-tasks` already ruled out duplicate IDs. Never guess the heading.
+§1.3's `/read-plan-tasks validate-tasks` ruled out duplicate IDs. If several headings match, stop and report the plan change.
 
 ### 3.4. Activate a task
 
 For a plan without a spec, each worker tracks its own substeps. If you implement a task yourself, track its substeps in the live tasklist too.
 
-As each task becomes active, the orchestrator performs only these actions between dispatches.
+Between dispatches, limit task activation to these steps.
 
 - Use `tasklist_update` to mark the task `in_progress`. Keep sub-steps out of the tasklist.
 - Add a **breadcrumb** that lists the task's sub-steps, such as the plan's acceptance-criteria titles.
@@ -381,11 +378,11 @@ Use [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) before ev
 
 For `tdd-green-coder`, run the [test-driven-development skill](../test-driven-development/SKILL.md) chain innermost layer first. Use three dispatches per layer. Only `tdd-red-verifier` judges RED. Treat ungrouped work as one layer.
 
-Exit 1 means the task section is malformed. Stop under §1.3 before choosing a lane.
+Exit 1 indicates a malformed task section. Stop before lane selection (§1.3).
 
 For §5.4's `git-worktrees` wave, check every eligible ID and dispatch a separate batch per lane.
 
-Spawn one fresh-context `agent(subAgent=<lane>, title=Implement task <N>: <task subject>)` per task in the background. Only background dispatch supports the Monitor cap.
+Spawn one fresh-context `agent(subAgent=<lane>, title=Implement task <N>: <task subject>)` per task. The Monitor cap requires background dispatch.
 
 Omit the model. The check-subagent-dispatch-policy hook enforces each agent file's model pin.
 
@@ -393,11 +390,11 @@ Set `Monitor` to its maximum timeout of 30 minutes (`timeout_ms: 1800000`).
 
 On expiry, request a stop through the client. Have [swarm](../swarm/SKILL.md) check the worker and all descendants. Record the `timeout` under §5.2. Keep overlapping work on hold until every stop is confirmed.
 
-Both coders run `measure-quality-metrics.py --per-unit`. Before the first dispatch, prepare the tools and relay any `ask` records.
+Both coders run `measure-quality-metrics.py --per-unit`. Prepare tools and relay any `ask` records before the first dispatch.
 
 #### 1. Coder metrics tool map
 
-Coders cannot spawn the inspector, so the orchestrator builds the per-session tool map before the first dispatch that needs it.
+The orchestrator builds the session tool map because coders cannot spawn the inspector.
 
 Follow [measure-code-changes](../measure-code-changes/SKILL.md) to dispatch the inspector only if `/tmp/quality-metrics_<session id>.json` lacks an entry for this repo and base ref.
 
@@ -411,13 +408,13 @@ Read the map once per run, never per task. Follow that skill's instructions for 
 
 #### 2. Asks
 
-The coder reports each tooling problem as an `ask` record in its Ask field. It never asks the human.
+Coders report each tooling problem as an `ask` record in the Ask field. They never ask the human.
 
 Follow [measure-code-changes](../measure-code-changes/SKILL.md) for repair and deferral. The main session fixes tools in every mode unless the user explicitly requests `defer`.
 
-Never re-dispatch the same task. The coder committed its change to HEAD before sending the `ask`.
+Never re-dispatch the task. The coder already committed to HEAD before the `ask`.
 
-Fix the tool without asking. Create a follow-up task to rerun `--per-unit --files <those files>` on the committed task's files. Include the fix in its Context.
+Fix the tool without asking. Assign a follow-up to rerun `--per-unit --files <those files>` on the committed files. Include the fix in its Context.
 
 For explicit `defer`, run `detect-repo-metric-tools.py --repo <repo> --base <base> --session-id <id> --defer <tool>`. Use the `ask` record's exact `tool` value because the map matches strings literally.
 
@@ -550,8 +547,6 @@ Then try the next-best proof. Record the shortfall as a nonblocking Important `N
 
 ## 5. Accept, retry & advance (orchestrator)
 
-Use the subagent's report to advance the loop.
-
 ### 5.1. Verify commits and harness changes
 
 Have [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) verify each result and its evidence, even for a single task. Hold acceptance on a missing or failed check. Check each **Commits** SHA (§4.4).
@@ -574,9 +569,7 @@ Follow [failure and halt](references/failure-and-halt.md) to record the attempt,
 
 ### 5.3. On `stuck` - mark terminal, chain-abort dependents, advance
 
-When `implement-loop-state.py` returns `stuck` (§5.2), follow [`references/failure-and-halt.md`](references/failure-and-halt.md).
-
-Mark the task terminal, chain-abort all transitive dependents, mark the plan `[Blocked]` and choose the next task if available.
+When `implement-loop-state.py` returns `stuck`, follow [`references/failure-and-halt.md`](references/failure-and-halt.md). Mark the task terminal, chain-abort all transitive dependents, mark the plan `[Blocked]` and select the next eligible task if available.
 
 ### 5.4. On an accepted `done` - advance
 
@@ -584,7 +577,7 @@ Record the attempt with `result: "pass"`, `signature: "n/a"`.
 
 Before calling the verdict script, set `status: "done"` and `reason: "done"` in the state file. Keep the task `in_progress` if more chunks remain (§4.1).
 
-The script selects by `status` and would dispatch a passed task again if left `pending`.
+Leaving a passed task `pending` causes redispatch.
 
 Only after accepting the final chunk, mark the plan `[Done]` (§6), file the subagent's `[Scout]` items (§4.3) and use `tasklist_update` to mark the task `completed`.
 
@@ -601,7 +594,7 @@ Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` an
 
     - Before each spawn it writes `in_progress`, `branch` and `worktree_path` to this state file.
 
-- **`wait`**. A sibling hasn't reported yet. Neither dispatch nor halt. Rerun the verdict when its report arrives.
+- **`wait`**. Neither dispatch nor halt. Rerun the verdict when the sibling reports.
 - **`gates`**. Every task in the unit is `done`. Set `phase: "gates"` and go to §8.
 - **`halted`**. Every task is terminal (blocked or stuck), or a dependency deadlock within the unit leaves pending tasks with unsatisfied `depends_on`. Go to §5.5.
 
