@@ -121,8 +121,20 @@ def check_new_checkout(path, record):
         return
     if git(root, "check-ref-format", "--branch", branch) != branch:
         raise ValueError(f"{branch} must be a literal branch name")
-    if git(root, "branch", "--list", branch):
+    if not record.get("existing_pr") and git(root, "branch", "--list", branch):
         raise ValueError(f"Branch {branch} already exists")
+
+
+def verify_existing_pr(root, record):
+    branch = record["branch"]
+    if not branch or record["kind"] != "pr" or record["destination"] != f"origin/{branch}":
+        raise ValueError(f"{branch} requires an attached PR branch published on origin")
+    base = record["base"]
+    if git(root, "rev-parse", "--verify", f"refs/heads/{branch}") != base:
+        raise ValueError(f"{branch} must match the reserved starting revision")
+    tracking = git(root, "rev-parse", "--verify", f"refs/remotes/origin/{branch}")
+    git(root, "merge-base", "--is-ancestor", base, tracking)
+    verify_publication(root, branch, record["destination"], tracking)
 
 
 def dependency_identity(link, source):
@@ -162,8 +174,11 @@ def provision(path, record, state):
     path.mkdir(parents=True)
     creating = {**record, "directory": directory_identity(path), "status": "creating"}
     save_checkout(state, creating)
-    mode = ["-b", record["branch"]] if record["branch"] else ["--detach"]
-    git(root, "worktree", "add", *mode, str(path), record["base"])
+    if record.get("existing_pr"):
+        git(root, "worktree", "add", str(path), record["branch"])
+    else:
+        mode = ["-b", record["branch"]] if record["branch"] else ["--detach"]
+        git(root, "worktree", "add", *mode, str(path), record["base"])
     complete = completed_checkout(path, creating)
     for source in sources:
         link = path / source.name
@@ -207,6 +222,9 @@ def create_reserved(path, *, args, state, owner, saved):
         "destination": args.destination,
         "outputs": output_receipts(args.expected_output, args.run),
     }
+    if args.existing_pr:
+        record["existing_pr"] = True
+        verify_existing_pr(path.parent.parent, record)
     if saved is not None:
         if saved != {**record, "identity": saved.get("identity"), "status": "ready"}:
             raise ValueError(f"{path} must match the completed reservation")
@@ -326,6 +344,10 @@ def verify_destination(root, saved, tip):
     if saved["kind"] == "task":
         git(root, "merge-base", "--is-ancestor", tip, f"refs/heads/{destination}")
         return
+    verify_publication(root, branch, destination, tip)
+
+
+def verify_publication(root, branch, destination, tip):
     remote, _, published = destination.partition("/")
     if published != branch or remote not in git(root, "remote").splitlines():
         raise ValueError(f"{destination} must identify the published PR branch")
