@@ -6,7 +6,7 @@ from pathlib import Path
 from delivery_plan import Hold
 from draft_publication import publication
 from task_integration import transition
-from worker_recovery import recover_workers, revise, verify_run
+from worker_recovery import recover_workers, revise, verify_notice, verify_run
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from quality_metrics.atomic_write import write_text_atomically
@@ -97,6 +97,7 @@ def coordinate(request, dispatch):
         with locked_capacity(directory / "coordinator.lock"):
             result["prs"] = read_records(directory)
             action = request["event"]["action"]
+            verify_notice(request["event"], result["prs"])
             if action == "status" or check_pause(request, directory, result["prs"]):
                 return result
             if action == "dispatch":

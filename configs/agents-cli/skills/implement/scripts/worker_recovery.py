@@ -38,6 +38,39 @@ def dispatch_base(request, plan, label, number, active):
     return parents
 
 
+def worker_attempt(worker):
+    attempt = worker.get("attempt", 1)
+    if type(attempt) is not int or attempt < 1:
+        raise Hold(f"Task {worker['task']} requires a positive integer attempt")
+    return attempt
+
+
+def activate_worker(record, worker):
+    task = worker["task"]
+    number = str(task)
+    previous = record["workers"].get(number)
+    attempt = worker_attempt(previous) + 1 if previous else 1
+    return {
+        **record, "workers": {**record["workers"], number: {**worker, "attempt": attempt}},
+        "active": [*record["active"], task],
+    }
+
+
+def verify_notice(event, records):
+    action = event["action"]
+    if action == "fail" and "task" not in event:
+        return
+    if action not in ("finish", "fail", "account"):
+        return
+    task = event["task"]
+    record = records[event["pr"]]
+    worker = record["workers"][str(task)]
+    if worker_attempt(event) != worker_attempt(worker):
+        raise Hold(f"Task {task} notice must match the recorded attempt")
+    if action == "fail" and task not in record["active"]:
+        raise Hold(f"Expected an active worker for task {task}")
+
+
 def revise(request, records):
     event = request["event"]
     label = event["pr"]
@@ -59,7 +92,7 @@ def revise(request, records):
     if candidate["base_tip"] != record["integration"]["tip"] or candidate["tip"] != worker["tip"]:
         raise Hold(f"Task {task} changed since preparation")
     return {
-        **record, "candidate": None, "active": [*record["active"], task],
+        **activate_worker(record, worker), "candidate": None,
         "pending": [pending for pending in record["pending"] if pending != task],
     }
 

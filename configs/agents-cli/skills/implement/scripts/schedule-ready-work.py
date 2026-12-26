@@ -11,7 +11,7 @@ from delivery_checkpoint import coordinate, save_record
 from delivery_plan import Hold, read_plan, ready_base
 from machine_headroom import headroom_hold
 from task_integration import verify_integration, with_completed
-from worker_recovery import active_workers, check_clients, dispatch_base, eligible_tasks, held_changes, reuse_worker
+from worker_recovery import activate_worker, active_workers, check_clients, dispatch_base, eligible_tasks, held_changes, reuse_worker
 
 
 def queue(request, plan, started):
@@ -128,13 +128,10 @@ def dispatch_selected(request, directory, result):
         except (Hold, KeyError) as error:
             result["held"].append({"task": int(number), "reason": f"{label} task {number} held. {error}"})
             continue
-        updated = {
-            **record, "workers": {**record["workers"], number: worker},
-            "active": [*record["active"], worker["task"]],
-        }
+        updated = activate_worker(record, worker)
         save_record(directory, label, updated)
         records[label] = updated
-        result["started"].append(worker)
+        result["started"].append(updated["workers"][number])
     if result["held"] and not records:
         raise Hold(result["held"][0]["reason"])
 
