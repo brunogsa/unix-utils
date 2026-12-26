@@ -423,6 +423,21 @@ def confirm_absence(path, saved):
     verify_removal(path, {**saved, "status": "ready"})
 
 
+def integration_checkout(root, destination):
+    ref = f"refs/heads/{destination}"
+    checkout = git(root, "for-each-ref", "--format=%(worktreepath)", ref)
+    if not checkout:
+        return root
+    path = Path(checkout)
+    if path.resolve() != path or git(path, "symbolic-ref", "HEAD") != ref:
+        raise ValueError(f"{path} must contain the integration branch {destination}")
+    if git(path, "rev-parse", "--path-format=absolute", "--git-common-dir") != git(
+        root, "rev-parse", "--path-format=absolute", "--git-common-dir"
+    ):
+        raise ValueError(f"{path} must belong to the same repository as {root}")
+    return path
+
+
 def delete_integrated_branch(root, state, saved):
     branch = saved["branch"]
     if not branch or saved["kind"] != "task":
@@ -431,9 +446,10 @@ def delete_integrated_branch(root, state, saved):
     branches = git(root, "for-each-ref", "--format=%(refname)", ref).splitlines()
     if saved["status"] == "deleting" and not branches:
         return
+    checkout = integration_checkout(root, saved["destination"])
     verify_destination(root, saved, saved["tip"])
     save_checkout(state, {**saved, "status": "deleting"})
-    git(root, "branch", "-d", "--", branch)
+    git(checkout, "branch", "-d", "--", branch)
     if git(root, "for-each-ref", "--format=%(refname)", ref):
         raise ValueError(f"{branch} must be absent after safe deletion")
 
