@@ -18,7 +18,7 @@ def _valid_id(value):
     return isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", value)
 
 
-def _unique_fields(pairs):
+def unique_fields(pairs):
     fields = dict(pairs)
     if len(fields) != len(pairs):
         raise ValueError("Reservation fields must be unique")
@@ -42,9 +42,11 @@ def _read_reservations(path):
     try:
         descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     except FileNotFoundError:
+        if any(re.fullmatch(r"worktree-[a-f0-9]{32}\.json", entry.name) for entry in path.parent.iterdir()):
+            raise ValueError(f"{path} must account for existing worktree records")
         return {}
     with os.fdopen(descriptor, encoding="utf-8") as source:
-        records = json.load(source, object_pairs_hook=_unique_fields)
+        records = json.load(source, object_pairs_hook=unique_fields)
     if not isinstance(records, list):
         raise ValueError(f"{path} must contain a list of reservations")
     reservations = {}
@@ -104,6 +106,20 @@ def owned_slots(path, run, item):
     if slots is None:
         raise ValueError(f"No reservation for {run}/{item}")
     return slots
+
+
+def release_slot(path, *, owner, slot):
+    reservations = _read_reservations(path)
+    run, item = owner
+    slots = reservations.get(owner, [])
+    if slot not in slots:
+        raise ValueError(f"{run}/{item} must own slot {slot}")
+    if slot == slots[0] and len(slots) > 1:
+        raise ValueError(f"{run}/{item} must return helper slots before releasing its primary slot")
+    slots.remove(slot)
+    if not slots:
+        del reservations[owner]
+    _save_reservations(path, reservations=reservations)
 
 
 def reserve(repo: Path, run: str, item: str, helpers: int) -> dict:

@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from quality_metrics.atomic_write import write_text_atomically
-from worktree_capacity import capacity_path, locked_capacity, owned_slots, reserve
+from worktree_capacity import STATE_FILE, capacity_path, locked_capacity, owned_slots, release_slot, reserve, unique_fields
 
 
 WORKTREES = ".worktrees"
@@ -59,14 +59,20 @@ def exclude_checkouts(root, common):
     git(root, "check-ignore", "--no-index", "--quiet", ".worktrees/probe")
 
 
-def checkout_identity(path):
-    if (path / ".git").is_symlink():
-        raise ValueError(f"{path} must have a direct Git registration")
+def directory_identity(path):
     info = path.lstat()
+    return {"device": info.st_dev, "inode": info.st_ino}
+
+
+def checkout_identity(path):
+    if (path / ".git").is_symlink() or not (path / ".git").is_file():
+        raise ValueError(f"{path} must have a direct Git registration")
     registration = Path(git(path, "rev-parse", "--absolute-git-dir"))
+    if registration.resolve() != registration or (registration / "gitdir").is_symlink():
+        raise ValueError(f"{path} requires a direct Git registration")
     if (registration / "gitdir").read_text().removesuffix("\n") != str(path / ".git"):
         raise ValueError(f"Git must register {path} at its original location")
-    return {"device": info.st_dev, "inode": info.st_ino, "registration": str(registration)}
+    return {**directory_identity(path), "registration": str(registration)}
 
 
 def verify_checkout(path, record):
@@ -75,9 +81,8 @@ def verify_checkout(path, record):
     if git(path, "branch", "--show-current") != (record["branch"] or ""):
         raise ValueError(f"{path} must use the reserved branch")
     identity = checkout_identity(path)
-    if record.get("identity", identity) != identity:
+    if record["identity"] != identity:
         raise ValueError(f"{path} must match the recorded checkout")
-    return identity
 
 
 def save_checkout(state, record):
@@ -119,85 +124,179 @@ def provision(path, record, state):
     check_new_checkout(path, record)
     exclude_checkouts(root, state.parent)
     save_checkout(state, {**record, "status": "creating"})
+    path.mkdir(parents=True)
+    creating = {**record, "directory": directory_identity(path), "status": "creating"}
+    save_checkout(state, creating)
     mode = ["-b", record["branch"]] if record["branch"] else ["--detach"]
     git(root, "worktree", "add", *mode, str(path), record["base"])
-    identity = verify_checkout(path, record)
+    complete = completed_checkout(path, creating)
     for source in sources:
         (path / source.name).symlink_to(source, target_is_directory=True)
-    save_checkout(state, {**record, "identity": identity, "status": "ready"})
+    verify_ready(path, complete)
+    save_checkout(state, complete)
 
 
-def resume_checkout(path, record, state):
-    saved = json.loads(state.read_text())
-    if not isinstance(saved, dict) or saved != {**record, "identity": saved.get("identity"), "status": "ready"}:
-        raise ValueError(f"{path} must match the completed reservation")
-    verify_checkout(path, saved)
+def completed_checkout(path, creating):
+    if directory_identity(path) != creating.get("directory"):
+        raise ValueError(f"{path} must retain the original directory")
+    record = {key: value for key, value in creating.items() if key != "directory"}
+    return {**record, "identity": checkout_identity(path), "status": "ready"}
+
+
+def verify_ready(path, record):
+    verify_checkout(path, record)
     for name in record["dependencies"]:
         source = required_directory(path.parent.parent, name)
         if (path / name).readlink() != source:
             raise ValueError(f"{path / name} must link to {source}")
 
 
-def create_reserved(path, args, capacity):
-    slots = owned_slots(capacity, args.run, args.item)
-    if args.slot not in slots:
-        raise ValueError(f"{args.run}/{args.item} must own the requested slot")
-    if args.slot != slots[0]:
-        path = path.with_name(f"{path.name}-{args.slot}")
+def checkout_state(path, capacity, slot):
     if path.parent.is_symlink() or path.is_symlink():
         raise ValueError(f"{path} must use real directories")
-    state = capacity.with_name(f"worktree-{args.slot}.json")
+    state = capacity.with_name(f"worktree-{slot}.json")
     if state.is_symlink():
         raise ValueError(f"{state} must be a regular ownership file")
+    return state
+
+
+def create_reserved(path, *, args, state, owner, saved):
     record = {
-        "run": args.run, "item": args.item, "slot": args.slot, "path": str(path),
+        **owner, "disposable": True,
         "branch": args.branch, "base": args.base, "kind": args.kind,
         "dependencies": sorted(set(args.require)),
     }
-    if state.exists():
-        resume_checkout(path, record, state)
+    if saved is not None:
+        if saved != {**record, "identity": saved.get("identity"), "status": "ready"}:
+            raise ValueError(f"{path} must match the completed reservation")
+        verify_ready(path, saved)
     else:
         provision(path, record, state)
     return {"status": "ready", "path": str(path), "branch": args.branch}
 
 
-def create(repo: Path, args: argparse.Namespace) -> dict:
+def read_checkout(state):
+    with state.open() as source:
+        saved = json.load(source, object_pairs_hook=unique_fields)
+    if not isinstance(saved, dict):
+        raise ValueError(f"{state} must contain a checkout record")
+    return saved
+
+
+def validate_checkout(saved, owner):
+    if any(saved.get(key) != value for key, value in owner.items()) or saved.get("disposable") is not True:
+        raise ValueError(f"{owner['path']} requires matching disposable ownership")
+    if saved.get("kind") not in ("task", "pr") or not isinstance(saved.get("base"), str):
+        raise ValueError(f"{owner['path']} requires a checkout kind and starting revision")
+    if "branch" not in saved or (saved["branch"] is not None and not isinstance(saved["branch"], str)):
+        raise ValueError(f"{owner['path']} requires a branch or detached HEAD")
+    dependencies = saved.get("dependencies")
+    if not isinstance(dependencies, list) or not all(isinstance(name, str) for name in dependencies):
+        raise ValueError(f"{owner['path']} requires a list of dependencies")
+
+
+def reserved_path(path, capacity, args):
+    slots = owned_slots(capacity, args.run, args.item)
+    if args.slot not in slots:
+        raise ValueError(f"{args.run}/{args.item} must own the requested slot")
+    if args.slot == slots[0]:
+        return path
+    return path.with_name(f"{path.name}-{args.slot}")
+
+
+def operate_locked(path, *, state, args, registrations, saved):
+    owner = {"run": args.run, "item": args.item, "slot": args.slot, "path": str(path)}
+    if args.action == "create":
+        return create_reserved(path, args=args, state=state, owner=owner, saved=saved)
+    if saved is not None:
+        validate_checkout(saved, owner)
+    if args.action == "reconcile":
+        return reconcile(path, state=state, saved=saved, registrations=registrations, args=args)
+    return inspect(path, saved)
+
+
+def registered_branch(path, registrations):
+    match = False
+    for field in registrations:
+        if field.startswith("worktree "):
+            match = field == f"worktree {path}"
+        if match and field.startswith("branch refs/heads/"):
+            return field.removeprefix("branch refs/heads/")
+    return None
+
+
+def operate(repo: Path, args: argparse.Namespace) -> dict:
     path = repo / WORKTREES / f"{args.run}-{args.item}"
+    branch = getattr(args, "branch", None)
     try:
         capacity = capacity_path(repo)
-        primary = git(repo, "worktree", "list", "--porcelain", "-z").split("\0", 1)[0]
-        root = Path(primary.removeprefix("worktree "))
-        path = root / WORKTREES / f"{args.run}-{args.item}"
         with locked_capacity(capacity):
-            return create_reserved(path, args, capacity)
+            registrations = git(repo, "worktree", "list", "--porcelain", "-z").split("\0")
+            root = Path(registrations[0].removeprefix("worktree "))
+            path = root / WORKTREES / f"{args.run}-{args.item}"
+            if args.action != "create":
+                branch = registered_branch(path, registrations)
+            path = reserved_path(path, capacity, args)
+            state = checkout_state(path, capacity, args.slot)
+            saved = read_checkout(state) if state.exists() else None
+            if saved and args.action != "create":
+                branch = saved.get("branch")
+            return operate_locked(path, state=state, args=args, registrations=registrations, saved=saved)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         reason = getattr(error, "stderr", None) or str(error)
-        return {"status": "refused", "path": str(path), "branch": args.branch, "reason": reason.strip()}
+        return {"status": "refused", "path": str(path), "branch": branch, "reason": reason.strip()}
 
 
-def inspect(repo: Path, args: argparse.Namespace) -> dict:
-    return {}
+def inspect(path, saved):
+    if not saved or saved.get("status") != "ready" or "identity" not in saved:
+        raise ValueError(f"{path} requires a completed checkout")
+    verify_ready(path, saved)
+    return saved
 
 
-def reconcile(repo: Path, args: argparse.Namespace) -> dict:
-    return {}
+def reconcile(path, *, state, saved, registrations, args):
+    if os.path.lexists(path):
+        if not saved or args.reuse:
+            raise ValueError(f"{path} must be vacant before returning its slot")
+        if saved.get("status") == "creating":
+            complete = completed_checkout(path, saved)
+            verify_ready(path, complete)
+            save_checkout(state, complete)
+            return complete
+        return inspect(path, saved)
+    if f"worktree {path}" in registrations:
+        raise ValueError(f"{path} must be absent from Git before returning its slot")
+    if saved:
+        verify_removal(path, saved)
+    if args.reuse:
+        state.unlink(missing_ok=True)
+        return {"status": "vacant", "path": str(path)}
+    release_slot(state.with_name(STATE_FILE), owner=(args.run, args.item), slot=args.slot)
+    state.unlink(missing_ok=True)
+    return {"status": "released", "path": str(path)}
+
+
+def verify_removal(path, saved):
+    if saved.get("status") == "creating":
+        return
+    identity = saved.get("identity")
+    if saved.get("status") != "ready" or not isinstance(identity, dict):
+        raise ValueError(f"{path} requires a known checkout state")
+    registration = identity.get("registration")
+    if not isinstance(registration, str) or os.path.lexists(registration):
+        raise ValueError(f"{path} requires confirmed removal of its Git registration")
 
 
 def main() -> int:
     args = parse_arguments()
-    if args.action in ("inspect", "reconcile"):
-        operation = inspect if args.action == "inspect" else reconcile
-        result = operation(Path.cwd(), args)
-        print(json.dumps(result))
-        return int(result.get("status") == "refused")
-    if args.action == "create":
-        result = create(Path.cwd(), args)
+    if args.action != "reserve":
+        result = operate(Path.cwd(), args)
         print(json.dumps(result))
         return int(result.get("status") == "refused")
     try:
         result = reserve(Path.cwd(), run=args.run, item=args.item, helpers=args.helpers)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        print(error, file=sys.stderr)
+        print(json.dumps({"status": "refused", "reason": str(error), "slots": []}))
         return 1
     print(json.dumps(result))
     return 0
