@@ -41,7 +41,7 @@ On authorized resume after a verified landing, archive the completed batch's sta
   ```
 
 - **Per unit** - the unit's **last** layer's branch, in its PR Breakdown entry, exactly as [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md) already specifies.
-  - `git branch --show-current` at batch end returns it, since HEAD sits on the topmost layer.
+  - Read the branch from the final layer’s assigned checkout after verifying its push.
 
   A plain `<task-ids>` run has no PR Breakdown entry to write, so record only the branch for each task.
 

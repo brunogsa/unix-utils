@@ -685,7 +685,8 @@ Reread §8 on entry after compaction.
 **Start every batch end here, before either gate.**
 
 1. **Check the push route.** A push needs its own permission even when `pr.wanted` is true.
-   - Use the [commit-standards](../commit-standards/SKILL.md) with `-u` and the literal name printed by `git branch --show-current`.
+   - For PR labels, work in the [assigned PR checkout](references/pr-awareness.md#branch-selection). Verify its branch and tip against the assignment before pushing. Hold on any mismatch.
+   - Use [commit-standards](../commit-standards/SKILL.md) with `-u` and the literal name printed there by `git branch --show-current`.
    - **If `~/.claude/skills/implement/scripts/get-push-route.py` prints `by-hand`, skip every §8 push and continue.** `hooks/check-git-commands.py` blocks pushes to main/master.
      - The package prints `git rev-list --count @{u}..HEAD` (`<BATCH_BASE_SHA>..HEAD` when `@{u}` does not resolve) and `git push -u origin HEAD`.
 

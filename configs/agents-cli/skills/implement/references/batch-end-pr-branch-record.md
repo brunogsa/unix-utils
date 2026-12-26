@@ -10,7 +10,11 @@ For a stack, [record each pushed layer](stacked-by-task-batch-end.md#where-the-b
 
 Make both edits in one pass in this PR's entry in the plan's PR Breakdown.
 
-- **`Branch:` field**. Run `git branch --show-current` now. Record the result once inside the PR's collapsed body as `` **Branch**: `<branch-name>` ``, regardless of whether step 2 succeeds.
+- **`Branch:` field**. Run `git branch --show-current` in the assigned PR checkout or its final layer. Verify the branch matches the assignment and the remote tip matches the pushed commit.
+
+  On mismatch, hold the unit at §5.5.
+
+  Record the verified name once inside the PR's collapsed body as `` **Branch**: `<branch-name>` ``.
 
 - **PR-level status marker**. Mark this PR's heading **`[Done]`** as in §6. All tasks must already be `[Done]`. Unfinished units halt at §5.5.
 
@@ -23,8 +27,7 @@ Keep the backticks. `/read-plan-tasks pr-breakdown` reads the branch name betwee
 
 ## Why every PR records here, and only here
 
-Record each PR's branch only at its batch-end push, even if checkout was unnecessary. Never record it at creation.
-For `no`, use the preflight result of `git branch --show-current`. Otherwise use the branch selected by `checkout -b` or plain `checkout` for an existing branch.
+Even if `need-git-checkout.py` returns `no` for two roots, each has its own [assigned destination](pr-awareness.md#branch-selection). Never copy the coordinator’s preflight branch into the plan.
 
 Only this step writes the clause. The guard in [`pr-branch-creation.md`](pr-branch-creation.md) never writes it.
 This prevents conflicting writes when another PR records this PR as its parent.
