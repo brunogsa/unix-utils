@@ -1,4 +1,4 @@
-import importlib
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -108,6 +108,37 @@ def test_a_missing_assignment_blocks_integration_even_when_its_parent_is_verifie
     assert "missing" in result.stderr.lower()
 
 
+def test_a_missing_child_holds_integration_even_when_the_last_assignment_is_verified(monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    spec = importlib.util.spec_from_file_location("hooks.check-subagent-dispatch-policy", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    policy = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(policy)
+
+    holds = policy.scope_holds({
+        "paused": False,
+        "assignments": ["editor/tests", "editor"],
+        "observed": {"editor": "verified"},
+    })
+
+    assert "editor/tests: missing" in holds
+
+
+@pytest.mark.parametrize("observed,state", [
+    ({"editor": "verified"}, "missing"),
+    ({"editor/tests": "unconfirmed", "editor": "verified"}, "unconfirmed"),
+])
+def test_the_cli_reports_an_unresolved_child_before_a_verified_parent(observed, state):
+    result = check_scope({
+        "paused": False,
+        "assignments": ["editor/tests", "editor"],
+        "observed": observed,
+    })
+
+    assert result.returncode == 1
+    assert f"editor/tests: {state}" in result.stderr.splitlines()
+
+
 @pytest.mark.parametrize("assignments", [["editor"], ["editor", "editor/tests"]])
 def test_accepts_verified_work_when_active(assignments):
     result = check_scope({
@@ -128,7 +159,20 @@ def test_rejects_empty_or_malformed_input(source):
     assert "Traceback" not in result.stderr
 
 
+def test_rejects_conflicting_pause_fields_even_when_the_last_value_allows_integration():
+    source = '{"paused":true,"paused":false,"assignments":["editor"],"observed":{"editor":"verified"}}'
+
+    result = run_python_cli(SCRIPT, "--check-scope", stdin=source)
+
+    assert result.returncode == 2
+    assert "duplicate" in result.stderr.lower()
+    assert "paused" in result.stderr
+
+
 @pytest.mark.parametrize("changes", [
+    {"extra": True},
+    {"assignments": "editor", "observed": {}},
+    {"observed": []},
     {"assignments": [], "observed": {}},
     {"assignments": ["editor", "editor"]},
     {"assignments": [" "], "observed": {" ": "verified"}},
@@ -187,6 +231,17 @@ def test_requires_permission_specific_to_the_requested_action(first_launch, acti
     assert action in result.stderr
 
 
+@pytest.mark.parametrize("permissions", ["race", ["race", "unknown"]])
+def test_rejects_malformed_grants_even_when_they_contain_the_requested_action(first_launch, permissions):
+    first_launch["launch"]["action"] = "race"
+    first_launch["permissions"] = permissions
+
+    result = check_scope(first_launch)
+
+    assert result.returncode == 2
+    assert "permission" in result.stderr.lower()
+
+
 @pytest.mark.parametrize("action", ["race", "lateral", "publish"])
 def test_allows_an_explicitly_permitted_action_with_capacity(first_launch, action):
     first_launch["launch"]["action"] = action
@@ -197,14 +252,16 @@ def test_allows_an_explicitly_permitted_action_with_capacity(first_launch, actio
     assert result.returncode == 0
 
 
+@pytest.mark.parametrize("action,permissions", [("work", []), ("publish", ["publish"])])
 @pytest.mark.parametrize("changes,reason", [
     ({"capacity": False}, "capacity"),
     ({"capacity": None}, "capacity"),
     ({"authorized": False}, "authoriz"),
     ({"writes": True}, "writ"),
 ])
-def test_reports_why_the_proposed_launch_must_wait(first_launch, changes, reason):
-    first_launch["launch"].update(changes)
+def test_reports_why_the_proposed_launch_must_wait(first_launch, action, permissions, changes, reason):
+    first_launch["launch"].update(changes, action=action)
+    first_launch["permissions"] = permissions
 
     result = check_scope(first_launch)
 
@@ -218,12 +275,13 @@ def test_withholds_launch_when_capacity_is_missing(first_launch):
 
     result = check_scope(first_launch)
 
-    assert result.returncode != 0
+    assert result.returncode == 1
     assert "docs" in result.stderr
     assert "capacity" in result.stderr.lower()
 
 
 @pytest.mark.parametrize("changes", [
+    {"extra": True}, {"id": " "},
     {"capacity": "yes"}, {"authorized": "yes"}, {"writes": "false"},
     {"writes": True, "writes_allowed": "false"}, {"action": "unknown"},
 ])
@@ -242,7 +300,7 @@ def test_a_launch_cannot_reuse_an_existing_assignment_id(first_launch):
 
     result = check_scope(first_launch)
 
-    assert result.returncode != 0
+    assert result.returncode == 2
     assert "docs" in result.stderr
 
 
