@@ -42,11 +42,21 @@ def resolve_targets(path_argument, home):
     root = Path(path_argument).resolve() if path_argument else Path(home) / ".claude"
     checkout = root.parts[-2:] == ("configs", "agents-cli")
     agents_dir = root / "agents" if checkout else Path(home) / ".claude" / "agents"
+    if checkout:
+        _check_agent_sources(agents_dir, "*.md")
     agents_dir = os.path.realpath(agents_dir) if agents_dir.is_dir() else None
     targets = Targets(label, home, claude_md, skills_dir, agents_dir, checkout or not path_argument)
     if agents_dir and not os.access(targets.contract_script, os.X_OK):
         raise TargetError(f"agent-contract checker missing: {targets.contract_script}")
     return targets
+
+
+def _check_agent_sources(directory, pattern):
+    if directory.is_symlink():
+        raise TargetError(f"redirected agents directory: {directory}")
+    for path in directory.glob(pattern):
+        if path.is_symlink() and path.resolve().parent != directory:
+            raise TargetError(f"external agents source: {path}")
 
 
 def require_inventory(targets):
