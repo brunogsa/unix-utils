@@ -14,6 +14,32 @@ def check_scope(scope):
     return run_python_cli(SCRIPT, "--check-scope", stdin=json.dumps(scope))
 
 
+@pytest.mark.parametrize("arguments", [
+    pytest.param(["--unknown"], id="unknown-option"),
+    pytest.param(["--check-scop"], id="abbreviated-scope-option"),
+    pytest.param(["--check-scope", "extra"], id="extra-scope-argument"),
+    pytest.param(["--help", "extra"], id="extra-help-argument"),
+])
+def test_invalid_arguments_are_rejected_even_with_a_verified_scope(arguments):
+    scope = {"paused": False, "assignments": ["editor"], "observed": {"editor": "verified"}}
+
+    result = run_python_cli(SCRIPT, *arguments, stdin=json.dumps(scope))
+
+    assert result.returncode == 2
+    assert result.stderr.strip()
+    assert "Traceback" not in result.stderr
+
+
+def test_help_explains_the_automatic_hook_and_how_to_supply_a_scope():
+    result = run_python_cli(SCRIPT, "--help")
+
+    assert result.returncode == 0
+    assert "PreToolUse" in result.stdout
+    assert "--check-scope" in result.stdout
+    assert "JSON" in result.stdout
+    assert "stdin" in result.stdout
+
+
 def test_account_for_every_assignment_after_a_nested_pause():
     result = check_scope({
         "paused": True,
