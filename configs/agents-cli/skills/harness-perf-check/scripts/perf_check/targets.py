@@ -21,6 +21,7 @@ class Targets:
     skills_dir: str
     agents_dir: str | None
     full_inventory: bool
+    codex_roles: frozenset[str]
 
     @property
     def scripts_dir(self):
@@ -45,7 +46,9 @@ def resolve_targets(path_argument, home):
     if checkout:
         _check_agent_sources(agents_dir, "*.md")
     agents_dir = os.path.realpath(agents_dir) if agents_dir.is_dir() else None
-    targets = Targets(label, home, claude_md, skills_dir, agents_dir, checkout or not path_argument)
+    full_inventory = checkout or not path_argument
+    codex_roles = _codex_roles(agents_dir) if full_inventory and agents_dir else frozenset()
+    targets = Targets(label, home, claude_md, skills_dir, agents_dir, full_inventory, codex_roles)
     if agents_dir and not os.access(targets.contract_script, os.X_OK):
         raise TargetError(f"agent-contract checker missing: {targets.contract_script}")
     return targets
@@ -57,6 +60,15 @@ def _check_agent_sources(directory, pattern):
     for path in directory.glob(pattern):
         if path.is_symlink() and path.resolve().parent != directory:
             raise TargetError(f"external agents source: {path}")
+
+
+def _codex_roles(agents_dir):
+    codex = Path(agents_dir).parent / "codex"
+    if codex.is_symlink():
+        raise TargetError(f"redirected agents source: {codex}")
+    directory = codex / "agents"
+    _check_agent_sources(directory, "*.toml")
+    return frozenset(path.stem for path in directory.glob("*.toml") if path.is_file())
 
 
 def require_inventory(targets):

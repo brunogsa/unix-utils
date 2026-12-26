@@ -126,9 +126,10 @@ def _status_table(targets, claude, skills, bundled, marker_findings):
     )
     rows_of_skills, is_skills_over = skill_rows(len(skills), skills)
     bundle_row, is_bundled_over = bundled_row(bundled)
-    agent_count = len(agent_files(targets.agents_dir))
+    markdown_roles = {Path(path).stem for path in agent_files(targets.agents_dir)}
+    agent_count = len(markdown_roles | targets.codex_roles)
     contract_row, contract_section, is_contract_over = agent_contract(
-        targets.contract_script, targets.agents_dir, agent_count
+        targets.contract_script, targets.agents_dir, len(markdown_roles)
     )
     standards = [skill for skill in skills if skill.is_standards]
     total_rows, common_findings = standards_rows(standards, targets.full_inventory)
