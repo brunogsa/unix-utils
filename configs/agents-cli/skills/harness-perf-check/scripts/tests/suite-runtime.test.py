@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,14 @@ def runtime(monkeypatch):
     return runtime
 
 
+@dataclass(frozen=True, kw_only=True)
+class Baseline:
+    sample: float | str | None = 121.2
+    workers: int = 9
+    machine: dict | None = None
+    missing: bool = False
+
+
 @pytest.fixture
 def measure(runtime, tmp_path, monkeypatch, capsys):
     repo = tmp_path / "unix-utils"
@@ -24,12 +33,12 @@ def measure(runtime, tmp_path, monkeypatch, capsys):
     baselines = tmp_path / "suite-baselines.json"
 
     def run(*, elapsed=150.0, workers=9, counts="17 passed, 0 failed, 0 skipped, 0 errors",
-            returncode=0, sample=121.2, machine=None, missing=False, baseline_workers=9):
-        if not missing:
+            returncode=0, baseline=Baseline()):
+        if not baseline.missing:
             baselines.write_text(json.dumps({
-                "machine": runtime.machine_identity() if machine is None else machine,
+                "machine": runtime.machine_identity() if baseline.machine is None else baseline.machine,
                 "samples": {
-                    str(baseline_workers): {"seconds": sample, "commit": "a" * 40},
+                    str(baseline.workers): {"seconds": baseline.sample, "commit": "a" * 40},
                     "8": {"seconds": 1000, "commit": "b" * 40},
                 },
             }))
@@ -83,7 +92,7 @@ def test_suite_must_finish_strictly_below_125_percent_of_its_worker_baseline(mea
 
 @pytest.mark.parametrize(("elapsed", "expected"), [(124.99, 0), (124.999, 0), (125, 1), (125.01, 1)])
 def test_the_runtime_limit_uses_the_unrounded_duration(measure, elapsed, expected):
-    status, output = measure(sample=100, elapsed=elapsed)
+    status, output = measure(baseline=Baseline(sample=100), elapsed=elapsed)
 
     assert status == expected
     assert ("OK" if expected == 0 else "OVER") in output
@@ -95,7 +104,8 @@ def test_the_runtime_limit_uses_the_unrounded_duration(measure, elapsed, expecte
     (787.094430261, 1, "OVER"),
 ])
 def test_one_worker_must_finish_at_least_one_nanosecond_below_the_exact_limit(measure, elapsed, expected, status):
-    code, output = measure(workers=1, baseline_workers=1, sample=629.675544208, elapsed=elapsed)
+    baseline = Baseline(workers=1, sample=629.675544208)
+    code, output = measure(workers=1, baseline=baseline, elapsed=elapsed)
 
     assert code == expected
     assert status in output
@@ -103,7 +113,7 @@ def test_one_worker_must_finish_at_least_one_nanosecond_below_the_exact_limit(me
 
 @pytest.mark.parametrize(("workers", "expected"), [(1, 0), (11, 0), (12, 1)])
 def test_only_one_through_eleven_workers_qualify_even_with_a_matching_sample(measure, workers, expected):
-    status, output = measure(workers=workers, baseline_workers=workers)
+    status, output = measure(workers=workers, baseline=Baseline(workers=workers))
 
     assert status == expected
     assert str(workers) in output
@@ -123,14 +133,14 @@ def test_an_unknown_machine_cannot_match_an_equally_incomplete_baseline(runtime,
 
 @pytest.mark.parametrize("sample", [None, -1, 0, "invalid", True, float("nan"), float("inf")])
 def test_invalid_baseline_cannot_pass_the_runtime_gate(measure, sample):
-    status, _ = measure(sample=sample)
+    status, _ = measure(baseline=Baseline(sample=sample))
 
     assert status != 0
 
 
 @pytest.mark.parametrize("options", [
-    {"missing": True},
-    {"machine": {"cpu": "incompatible"}},
+    {"baseline": Baseline(missing=True)},
+    {"baseline": Baseline(machine={"cpu": "incompatible"})},
     {"workers": 7},
 ])
 def test_runtime_gate_requires_a_baseline_for_the_current_machine_and_actual_worker_count(measure, options):
