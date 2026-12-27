@@ -8,7 +8,7 @@ import sys
 from lib.hook_vendor_adapter import DECISION_DENY, hook_call_of, read_payload_or_empty
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from review.decisions import decide
+from review.decisions import decide, round_limit
 from review.history import parse_json, validate_record
 
 CLAUDE_AGENT_TOOL = "Agent"
@@ -63,14 +63,26 @@ def document_history(context, document):
     return validate_record(parse_json(record), expected_assignment=parse_json(expected), actual_revision=revision)
 
 
-def is_pending_reviewer(history, reviewer, requested_round):
+def round_denial(*, history, reviewer, requested_round):
+    denial = "Dispatch only an outstanding reviewer in the authorized pending round."
     decision = decide(history)
-    if decision.result != "pending" or decision.round != requested_round:
-        return False
-    if not history.rounds:
-        return False
-    _, reviewers = history.rounds[-1].outstanding_results(history.assignment)
-    return reviewer in reviewers
+    if decision.round != requested_round or not history.rounds:
+        return denial
+    current = history.rounds[-1]
+    _, reviewers = current.outstanding_results(history.assignment)
+    if reviewer not in reviewers:
+        return denial
+    if decision.result == "pending":
+        return None
+    limit = round_limit(history)
+    is_over_limit = decision.result == "blocked" and decision.round > limit
+    if current.verdict == "pending" and is_over_limit:
+        document = Path(history.assignment.scope).name
+        return (
+            f"{reviewer} cannot review {document} because round {decision.round} exceeds the limit of {limit}. "
+            "Report unresolved findings and preserve pending work for handoff."
+        )
+    return denial
 
 
 def dispatch_denial(reviewer, prompt, pattern):
@@ -84,9 +96,7 @@ def dispatch_denial(reviewer, prompt, pattern):
         return "Supply a valid Review context with the current document, review record and expected assignment."
     if history.assignment.scope != str(document) or history.assignment.review_id != context.get("review_id"):
         return "Use the document and review ID from the original assignment."
-    if not is_pending_reviewer(history, reviewer, context["round"]):
-        return "Dispatch only an outstanding reviewer in the authorized pending round."
-    return None
+    return round_denial(history=history, reviewer=reviewer, requested_round=context["round"])
 
 
 def main():
