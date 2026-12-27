@@ -61,12 +61,15 @@ def _ids(data, field, canonical):
     return _unique([canonical.get(key, key) for key in keys], field)
 
 
-def _prior_ids(data, *, field, canonical):
-    identities = _ids(data, field, canonical)
-    for identity in identities:
-        if identity not in canonical:
-            raise InvalidHistory(f"{field} requires an earlier defect for {identity}")
-    return identities
+def _known_id(key, field, canonical):
+    if key not in canonical:
+        raise InvalidHistory(f"{field} requires a registered defect for {key}")
+    return canonical[key]
+
+
+def _known_ids(data, *, field, canonical):
+    values = _items(data.get(field), field)
+    return _unique([_known_id(_key(value), field, canonical) for value in values], field)
 
 
 def _register_aliases(canonical, key, aliases):
@@ -284,7 +287,7 @@ def _round_records(data, field, record_type, canonical):
         item = _object(value, field)
         _require(item, "round", data["index"])
         key = _key(item.get("id"))
-        fields = dict(item, id=canonical.get(key, key))
+        fields = dict(item, id=_known_id(key, field, canonical))
         if fields.keys() != set(record_type._fields):
             raise InvalidHistory(f"{field} for {key} requires {record_type._fields}")
         _validate_record_fields(fields)
@@ -295,10 +298,10 @@ def _round_records(data, field, record_type, canonical):
 
 def _review_round(data, assignment, canonical):
     _require(data, "review_id", assignment.review_id)
-    attempted = _prior_ids(data, field="attempted", canonical=canonical)
-    closed = _prior_ids(data, field="closed", canonical=canonical)
+    attempted = _known_ids(data, field="attempted", canonical=canonical)
+    closed = _known_ids(data, field="closed", canonical=canonical)
     candidates = _candidates(data, canonical)
-    remaining = _ids(data, "remaining", canonical)
+    remaining = _known_ids(data, field="remaining", canonical=canonical)
     overlap = set(closed).intersection(remaining)
     if overlap:
         raise InvalidHistory(f"Defects both closed and remaining: {sorted(overlap)}")
