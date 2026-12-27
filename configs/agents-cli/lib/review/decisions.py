@@ -84,15 +84,15 @@ def _review_repairs(*, defects: dict[str, _Defect], current: ReviewRound) -> lis
     return reasons
 
 
-def _is_blocker(candidate: Candidate, *, index: int) -> bool:
+def _is_blocker(candidate: Candidate, *, round_number: int) -> bool:
     if candidate.ruling != "confirmed" or candidate.category == "suggestion":
         return False
-    return index == 1 or candidate.category in ("regression", "requirement", "safety")
+    return round_number == 1 or candidate.category in ("regression", "requirement", "safety")
 
 
-def _review_findings(defects: dict[str, _Defect], current: ReviewRound) -> None:
+def _review_findings(defects: dict[str, _Defect], current: ReviewRound, *, round_number: int) -> None:
     for candidate in current.candidates:
-        if _is_blocker(candidate, index=current.index):
+        if _is_blocker(candidate, round_number=round_number):
             defects[candidate.id] = defects.get(candidate.id, _Defect()).reopen()
     for challenge in current.challenges:
         if challenge.id in defects:
@@ -130,11 +130,12 @@ def _check_outcomes(*, defects: dict[str, _Defect], current: ReviewRound) -> lis
 def _replay(history: History) -> tuple[dict[str, _Defect], tuple[str, ...]]:
     reasons = []
     defects = _legacy_defects(history)
-    for current in history.rounds[:max(0, _limit(history) - len(history.legacy_attempts))]:
+    legacy_count = len(history.legacy_attempts)
+    for current in history.rounds[:max(0, _limit(history) - legacy_count)]:
         if current.verdict == "pending":
             break
         reasons.extend(_review_repairs(defects=defects, current=current))
-        _review_findings(defects, current)
+        _review_findings(defects, current, round_number=legacy_count + current.index)
         reasons.extend(_check_outcomes(defects=defects, current=current))
     return defects, tuple(reasons)
 
