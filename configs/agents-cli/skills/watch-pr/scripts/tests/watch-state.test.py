@@ -823,6 +823,36 @@ def test_a_pending_round_cannot_lose_its_saved_ruling(tmp_path):
     assert watch_state.read_state(tmp_path, WATCH_KEY) == ruled
 
 
+@pytest.mark.parametrize("replacement", [
+    pytest.param([], id="deleted check"),
+    pytest.param([dict(review(2)["checks"][0], outcome="fail")], id="reversed outcome"),
+])
+def test_recording_a_ruling_cannot_erase_or_replace_a_passed_check(tmp_path, *, replacement):
+    saved = pending_discovery()
+    saved["review_progress"]["record"]["rounds"][-1]["checks"] = review(2)["checks"]
+    watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    proposed = deepcopy(saved)
+    current = proposed["review_progress"]["record"]["rounds"][-1]
+    current["candidates"][0].update(ruling_for_compiler("confirmed"))
+    current["checks"] = replacement
+    assert_update_refused(folder=tmp_path, saved=saved, proposed=proposed)
+
+
+def test_recording_a_ruling_can_complete_a_pending_check(tmp_path):
+    saved = pending_discovery()
+    check = review(2)["checks"][0]
+    saved["review_progress"]["record"]["rounds"][-1]["checks"] = [
+        dict(check, outcome="pending", evidence="pytest running"),
+    ]
+    watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    proposed = watch_state.read_state(tmp_path, WATCH_KEY)
+    current = proposed["review_progress"]["record"]["rounds"][-1]
+    current["candidates"][0].update(ruling_for_compiler("confirmed"))
+    current["checks"] = [check]
+    save_and_assert_accepted(tmp_path, state=proposed)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == proposed
+
+
 def pending_receipt(field):
     if field == "challenges":
         state = watch_after_stalls(2)
