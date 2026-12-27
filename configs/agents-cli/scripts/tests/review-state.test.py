@@ -1,3 +1,4 @@
+from copy import deepcopy
 import json
 from pathlib import Path
 import subprocess
@@ -8,7 +9,7 @@ import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "review-state.py"
 sys.path.insert(0, str(SCRIPT.parents[1] / "lib"))
-from review.tests.test_decisions import ENVIRONMENT, MERGE, PACKAGES, TEST_FILE, review, stalled_reviews
+from review.tests.test_decisions import ACCEPTED, ENVIRONMENT, MERGE, PACKAGES, REPAIR, TEST_FILE, review, stalled_reviews
 from review.tests.test_history import (
     CHECK, FIRST_HEAD, RENAMED, REVIEWER, SECOND_HEAD, assignment, candidate, challenge, recovery,
 )
@@ -444,6 +445,64 @@ def test_recovery_prevents_a_normal_repair_and_approval_after_restart(tmp_path, 
     else:
         assert response["actions"] == {}
         assert PACKAGES in response["pending_work"]
+
+
+INVESTIGATOR = "installer-trace-reader"
+CAUSE = "The batch environment drops the index override when creating the virtual environment"
+CAUSAL_EVIDENCE = "Tracing the child process shows the package index disappears after exec"
+FINAL_APPROACH = "Forward the selected package index to the installation subprocess"
+
+
+def third_stall(index: int = 4) -> list[dict]:
+    rounds = stalled_reviews()
+    rounds[0]["candidates"][0]["aliases"] = [RENAMED]
+    reassessment = dict(challenge(ACCEPTED), round=3, id=PACKAGES)
+    rounds[-1]["challenges"] = [reassessment]
+    rounds.extend(review(number, remaining=(PACKAGES,)) for number in range(4, index))
+    stalled = review(index, attempted=(PACKAGES,), remaining=(PACKAGES,))
+    stalled["repairs"][PACKAGES] = reassessment["revised_approach"]
+    stalled["recoveries"] = [dict(
+        recovery("open"), id=PACKAGES, attempts=3, round=index, revision=stalled["revision"],
+    )]
+    return [*rounds, stalled]
+
+
+def confirmed_recovery(index: int = 4) -> list[dict]:
+    rounds = third_stall(index)
+    current = rounds[-1]
+    current["recoveries"][0].update(
+        investigator=INVESTIGATOR, cause=CAUSE, causal_evidence=CAUSAL_EVIDENCE, approach=FINAL_APPROACH,
+        confirmation=dict(name=REVIEWER, revision=current["revision"], cause=CAUSE, evidence=CAUSAL_EVIDENCE),
+        authorized=True, repair_reserved=False,
+    )
+    return rounds
+
+
+def test_admits_the_revision_bound_stages_of_one_recovery_while_preserving_its_original_evidence(tmp_path):
+    from review.history import InvalidHistory, validate_record
+
+    rounds = third_stall()
+    original = rounds[-1]["recoveries"][0]
+    claimed = dict(original, investigator=INVESTIGATOR)
+    confirmed = confirmed_recovery()[-1]["recoveries"][0]
+    reserved = dict(confirmed, repair_reserved=True)
+    record = record_for(*rounds)
+    expected = record["assignment"]
+    for stage in (original, claimed, confirmed, reserved):
+        rounds[-1]["recoveries"] = [stage]
+        result = run_cli(tmp_path, record)
+        assert result.returncode == 0, (stage, result.stderr)
+        saved = validate_record(deepcopy(record), expected_assignment=expected, actual_revision=expected["revision"])
+        parsed, = saved.rounds[-1].recoveries
+        for field, value in stage.items():
+            assert getattr(parsed, field) == value, field
+    held = json.loads(result.stdout)
+    assert held["open_ids"] == [PACKAGES]
+    assert held["actions"].get(PACKAGES) != REPAIR
+    for changes in ({"authorized": 1}, {"repair_reserved": 1}, {"investigator": " "}, {"extra": True}):
+        rounds[-1]["recoveries"] = [dict(reserved, **changes)]
+        with pytest.raises(InvalidHistory):
+            validate_record(record, expected_assignment=expected, actual_revision=expected["revision"])
 
 
 def test_a_second_return_requires_a_different_approach_from_the_last_verified_repair(tmp_path):
