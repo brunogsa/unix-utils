@@ -69,6 +69,46 @@ def _register_aliases(canonical, key, aliases):
     return identity
 
 
+def _legacy(data, canonical):
+    attempts = _items(data.get("legacy_attempts", []), "legacy_attempts")
+    unresolved = {}
+    for value in attempts:
+        attempt = _object(value, "legacy attempt")
+        _require(attempt, "result", "fail")
+        if "review" not in attempt:
+            _text(attempt.get("signature"), "legacy failure signature")
+            continue
+        review = _object(attempt["review"], "legacy review")
+        head = _text(review.get("head"), "legacy head")
+        opened = _ids(review, "open", canonical)
+        resolved = _ids(review, "resolved", canonical)
+        if not opened:
+            raise InvalidHistory(f"Legacy failure at {head} requires open defects")
+        for key in resolved:
+            if key in opened or key not in unresolved or unresolved[key] == head:
+                raise InvalidHistory(f"{key} requires a verified closure on a different revision")
+            del unresolved[key]
+        for key in opened:
+            canonical[key] = key
+            unresolved[key] = head
+    return tuple(_frozen(attempt) for attempt in attempts), tuple(unresolved)
+
+
+class _FrozenList(tuple):
+    def __eq__(self, other):
+        if isinstance(other, list):
+            return tuple(self) == tuple(other)
+        return super().__eq__(other)
+
+
+def _frozen(value):
+    if isinstance(value, dict):
+        return MappingProxyType({key: _frozen(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return _FrozenList(_frozen(item) for item in value)
+    return value
+
+
 class Assignment(NamedTuple):
     review_id: str
     scope: str
@@ -259,11 +299,51 @@ def _review_round(data, assignment, canonical):
 class History(NamedTuple):
     assignment: Assignment
     rounds: tuple[ReviewRound, ...]
-    legacy_attempts: tuple[dict, ...]
+    legacy_attempts: tuple[Mapping, ...]
     unresolved_legacy_ids: tuple[str, ...]
     rounds_spent: int
-    canonical_ids: dict[str, str]
+    canonical_ids: Mapping[str, str]
 
 
-def validate_history(record: object, *, expected_assignment: dict, actual_revision: str) -> History | None:
-    return None
+def _deliveries(data):
+    previous = None
+    for value in _items(data.get("rounds"), "rounds"):
+        item = _object(value, "round")
+        index = item.get("index")
+        if type(index) is not int:
+            raise InvalidHistory(f"Round index must be an integer, received {index!r}")
+        if previous is not None and index == previous["index"]:
+            if item != previous:
+                raise InvalidHistory(f"Conflicting duplicate round index {index}")
+            continue
+        yield item
+        previous = item
+
+
+def _ordered_rounds(data, assignment, canonical):
+    rounds = []
+    previous = None
+    for index, item in enumerate(_deliveries(data), start=1):
+        _require(item, "index", index)
+        _require(item, "prior_revision", previous.revision if previous else None)
+        _require(item, "previous_verdict", previous.verdict if previous else None)
+        if previous and previous.verdict == "pending":
+            raise InvalidHistory(f"Round {previous.index} still has a pending verdict")
+        previous = _review_round(item, assignment, canonical)
+        rounds.append(previous)
+    if previous and previous.revision != assignment.revision:
+        raise InvalidHistory(f"Round {previous.index} revision must match {assignment.revision}")
+    return tuple(rounds)
+
+
+def validate_history(record: object, *, expected_assignment: dict, actual_revision: str) -> History:
+    data = _object(record, "history")
+    assignment = _assignment(data.get("assignment"))
+    expected = _assignment(expected_assignment)
+    for field, value in expected._asdict().items():
+        _require(assignment._asdict(), field, value)
+    _require(data["assignment"], "revision", actual_revision)
+    canonical = {}
+    legacy, unresolved = _legacy(data, canonical)
+    rounds = _ordered_rounds(data, assignment, canonical)
+    return History(assignment, rounds, legacy, unresolved, len(legacy) + len(rounds), MappingProxyType(canonical))
