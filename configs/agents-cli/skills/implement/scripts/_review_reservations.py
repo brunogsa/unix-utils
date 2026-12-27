@@ -1,8 +1,17 @@
 from copy import deepcopy
+from enum import Enum
 from typing import NamedTuple
 
-from review.decisions import _Action, decide, round_limit
-from review.history import History, InvalidHistory, Recovery
+from review.decisions import _Action, decide, independent_investigator, round_limit
+from review.history import History, InvalidHistory, Recovery, require_continuity, same_json
+
+
+class _TaskStatus(str, Enum):
+    PENDING = "pending"
+    IN_PROGRESS = "in_progress"
+
+
+WORKER_RETURNED = "worker_returned"
 
 
 class DispatchReceipt(NamedTuple):
@@ -89,6 +98,20 @@ def validate_recovery_change(*, task: dict, saved: History | None, proposed: His
     elif decide(proposed).actions.get(entry.id) != _Action.RESERVE_REPAIR:
         raise InvalidHistory(f"{entry.id} requires a saved investigation and independent confirmation")
     return receipt
+
+
+def validate_update(*, task: dict, saved: History | None, history: History, update: dict) -> ReviewSave | None:
+    previous = task.get("review_history")
+    proposed = update["review_history"]
+    if same_json(saved=previous, proposed=proposed):
+        return None
+    if not same_json(saved=previous, proposed=update["previous"]):
+        raise InvalidHistory(f"Review for task {task['id']} changed since the last read")
+    if saved is not None:
+        require_continuity(previous=previous, history=proposed, saved=saved, proposed=history)
+    require_saved_reservations(saved=saved, proposed=history)
+    receipt = validate_recovery_change(task=task, saved=saved, proposed=history, record=proposed)
+    return ReviewSave(receipt)
 
 
 def require_saved_reservations(*, saved: History | None, proposed: History) -> None:

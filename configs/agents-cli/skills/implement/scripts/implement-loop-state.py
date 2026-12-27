@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _review_reservations as reservations
 from quality_metrics.atomic_write import write_text_atomically
 from review.decisions import Decision, decide
-from review.history import History, InvalidHistory, parse_json, require_continuity, validate_record
+from review.history import History, InvalidHistory, parse_json, validate_record
 
 # Tunable constants.
 MAX_ATTEMPTS = 3
@@ -632,7 +632,6 @@ def saved_deliveries(*, task: dict, legacy: list[dict], deliveries: list[dict]) 
 def apply_review(*, state: dict, update: dict) -> reservations.ReviewSave | None:
     task_id = update["task"]
     task, = [item for item in state["tasks"] if item["id"] == task_id]
-    previous = task.get("review_history")
     proposed = update["review_history"]
     reviews = [a for a in state["attempts"] if a["task"] == task_id and "review" in a]
     legacy = [a for a in reviews if isinstance(a["review"], dict) and "head" in a["review"]]
@@ -640,20 +639,15 @@ def apply_review(*, state: dict, update: dict) -> reservations.ReviewSave | None
     reservations.require_valid_delivery(task_id=task_id, history=history)
     deliveries = reviews[len(legacy):]
     saved = saved_deliveries(task=task, legacy=legacy, deliveries=deliveries)
-    if previous == proposed:
+    result = reservations.validate_update(task=task, saved=saved, history=history, update=update)
+    if result is None:
         return None
-    if update["previous"] != previous:
-        raise InvalidHistory(f"Review for task {task_id} changed since the last read")
-    if saved is not None:
-        require_continuity(previous=previous, history=proposed, saved=saved, proposed=history)
-    reservations.require_saved_reservations(saved=saved, proposed=history)
-    receipt = reservations.validate_recovery_change(task=task, saved=saved, proposed=history, record=proposed)
-    if receipt:
+    if result.receipt:
         dispatch = dispatch_state(state)
         reservations.require_dispatch_authority(task=task, dispatch=dispatch, exhausted=compute_budget_status(dispatch).exhausted)
     record_rounds(attempts=state["attempts"], task_id=task_id, history=history, deliveries=deliveries, saved=saved)
     task["review_history"] = proposed
-    return reservations.ReviewSave(receipt)
+    return result
 
 
 def save_review(*, path: Path, update_path: Path) -> None:

@@ -40,9 +40,9 @@ class _Defect(NamedTuple):
     accepted_approach: str | None = None
     recovery: Recovery | None = None
 
-    def action(self, current: ReviewRound | None = None) -> _Action:
+    def action(self, history: History | None = None) -> _Action:
         if self.recovery:
-            return self.recovery_action(current)
+            return self.recovery_action(history)
         if self.stalls >= _RECOVER_AT:
             return _Action.RECOVERY
         if self.stalls == _CHALLENGE_AT and not self.accepted_approach:
@@ -59,7 +59,8 @@ class _Defect(NamedTuple):
         )
         return entry if is_original else None
 
-    def recovery_action(self, current: ReviewRound | None) -> _Action:
+    def recovery_action(self, history: History | None) -> _Action:
+        current = history.rounds[-1] if history and history.rounds else None
         entry = self.original_recovery(current)
         if entry is None:
             return _Action.RECOVERY
@@ -68,7 +69,7 @@ class _Defect(NamedTuple):
             entry.confirmation, entry.authorized, entry.repair_reserved,
         )):
             return _Action.INVESTIGATE
-        if entry.repair_reserved is False and _confirmed_repair(entry, stalled=current):
+        if entry.repair_reserved is False and _confirmed_repair(entry, history=history):
             return _Action.RESERVE_REPAIR
         return _Action.RECOVERY
 
@@ -101,7 +102,7 @@ def _reserved_repair_matches(*, defect: _Defect, current: ReviewRound, history: 
     stalled = history.rounds[entry.round - 1]
     return (
         defect.original_recovery(stalled) is not None and entry.repair_reserved is True
-        and _confirmed_repair(entry, stalled=stalled)
+        and _confirmed_repair(entry, history=history)
         and current.revision != stalled.revision and current.repairs[entry.id] == entry.approach
     )
 
@@ -158,13 +159,19 @@ def _review_findings(defects: dict[str, _Defect], current: ReviewRound, *, round
             defects[challenge.id] = defects[challenge.id].reassess(challenge)
 
 
-def _confirmed_repair(entry: Recovery, *, stalled: ReviewRound) -> bool:
+def independent_investigator(*, name: str, stalled: ReviewRound) -> bool:
+    identity = name.strip().casefold()
+    return all(specialist.name.strip().casefold() != identity for specialist in stalled.specialists)
+
+
+def _confirmed_repair(entry: Recovery, *, history: History) -> bool:
     confirmation = entry.confirmation
     if not entry.authorized or not entry.investigator or not confirmation:
         return False
     if not entry.cause or not entry.causal_evidence or not entry.approach:
         return False
     investigator = entry.investigator.strip().casefold()
+    stalled = history.rounds[entry.round - 1]
     return (
         confirmation["name"].strip().casefold() != investigator
         and confirmation["revision"] == entry.revision
@@ -269,8 +276,7 @@ def decide(history: History) -> Decision:
         reasons += (f"Outstanding evidence for {outstanding}",)
     has_allowance = history.rounds_spent < round_limit(history)
     can_review = has_allowance and (not history.rounds or result == "fail")
-    current = history.rounds[-1] if history.rounds else None
-    actions = {key: defects[key].action(current).value for key in summary.open_ids} if can_review else {}
+    actions = {key: defects[key].action(history).value for key in summary.open_ids} if can_review else {}
     reasons += tuple(
         f"{key} requires {action} after {defects[key].stalls} stalls"
         for key, action in actions.items() if action != _Action.REPAIR

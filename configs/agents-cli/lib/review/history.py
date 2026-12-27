@@ -419,6 +419,10 @@ class History(NamedTuple):
     legacy_closures: Mapping[str, int]
 
 
+def same_json(*, saved: dict | None, proposed: dict | None) -> bool:
+    return json.dumps(saved, sort_keys=True) == json.dumps(proposed, sort_keys=True)
+
+
 def distinct_rounds(data: dict) -> Iterator[dict]:
     previous = None
     for value in _items(data.get("rounds"), "rounds"):
@@ -427,7 +431,7 @@ def distinct_rounds(data: dict) -> Iterator[dict]:
         if type(index) is not int:
             raise InvalidHistory(f"Round index must be an integer, received {index!r}")
         if previous is not None and index == previous["index"]:
-            if json.dumps(item, sort_keys=True) != json.dumps(previous, sort_keys=True):
+            if not same_json(saved=previous, proposed=item):
                 raise InvalidHistory(f"Conflicting duplicate round index {index}")
             continue
         yield item
