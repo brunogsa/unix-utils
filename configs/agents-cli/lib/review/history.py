@@ -61,6 +61,14 @@ def _ids(data, field, canonical):
     return _unique([canonical.get(key, key) for key in keys], field)
 
 
+def _prior_ids(data, *, field, canonical):
+    identities = _ids(data, field, canonical)
+    for identity in identities:
+        if identity not in canonical:
+            raise InvalidHistory(f"{field} requires an earlier defect for {identity}")
+    return identities
+
+
 def _register_aliases(canonical, key, aliases):
     names = _unique([key, *aliases], "alias")
     identity = canonical.get(key, key)
@@ -283,9 +291,9 @@ def _round_records(data, field, record_type, canonical):
 
 def _review_round(data, assignment, canonical):
     _require(data, "review_id", assignment.review_id)
+    attempted = _prior_ids(data, field="attempted", canonical=canonical)
+    closed = _prior_ids(data, field="closed", canonical=canonical)
     candidates = _candidates(data, canonical)
-    attempted = _ids(data, "attempted", canonical)
-    closed = _ids(data, "closed", canonical)
     remaining = _ids(data, "remaining", canonical)
     overlap = set(closed).intersection(remaining)
     if overlap:
