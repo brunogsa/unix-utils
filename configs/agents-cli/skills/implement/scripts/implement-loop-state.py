@@ -17,11 +17,13 @@
 # file, or (no-flag mode) a phase this script has no verdict
 # for.
 
+from __future__ import annotations
+
 import json
 import re
 import sys
 from pathlib import Path
-from typing import NoReturn
+from typing import NamedTuple, NoReturn
 
 # Pure: no writes, no clock reads, deterministic -- the same
 # state file always yields the same verdict.
@@ -110,18 +112,6 @@ class BudgetStatus:
         self.non_pass_dispatches = non_pass_dispatches
         self.budget_threshold = budget_threshold
 
-        # The batch-wide dispatch budget (BATCH_CAP_MULT * task
-        # count + GATE_FIX_ALLOWANCE) is the backstop for a
-        # runaway gate-fixing loop (gate_dispatches piling up).
-        #
-        # It counts non-pass attempts plus gate_dispatches only:
-        # /implement records one attempt per chunk dispatch,
-        # and a passing chunk is forward progress, not a
-        # runaway loop.
-        #
-        # Because a single task alone can never exceed
-        # MAX_ATTEMPTS + 1 non-pass attempts before the
-        # per-task "stuck" verdict already caught it.
         self.exhausted = non_pass_dispatches >= budget_threshold
 
 
@@ -263,6 +253,59 @@ def verdict_pass(state: dict, current_task: str) -> None:
             f"proceed to the test-presence gate")
 
 
+class FailedReview(NamedTuple):
+    head: str
+    open_findings: set[str]
+    resolved: set[str]
+
+
+def finding_keys(values: object) -> set[str] | None:
+    if not isinstance(values, list):
+        return None
+    keys = {value.strip().casefold() for value in values if isinstance(value, str)}
+    if "" in keys or len(keys) != len(values):
+        return None
+    return keys
+
+
+def failed_review(attempt: dict) -> FailedReview | None:
+    review = attempt.get("review")
+    if attempt["result"] != "fail" or not isinstance(review, dict):
+        return None
+    head = review.get("head")
+    if not isinstance(head, str) or not re.fullmatch(r"[0-9a-f]{40}", head):
+        return None
+    open_findings = finding_keys(review.get("open"))
+    resolved = finding_keys(review.get("resolved"))
+    if not open_findings or resolved is None:
+        return None
+    return FailedReview(head, open_findings, resolved)
+
+
+def has_verified_progress(failed_attempts: list[dict]) -> bool:
+    previous = None
+    seen = set()
+    for attempt in failed_attempts[:-1]:
+        if "review" not in attempt:
+            previous = None
+            continue
+        review = failed_review(attempt)
+        prior_findings = previous.open_findings if previous else set()
+        if review is None or not review.resolved.issubset(prior_findings):
+            return False
+        seen.update(review.open_findings)
+        previous = review
+
+    current = failed_review(failed_attempts[-1])
+    if previous is None or current is None:
+        return False
+    return (
+        current.head != previous.head
+        and current.resolved == previous.open_findings
+        and current.open_findings.isdisjoint(seen)
+    )
+
+
 def verdict_fail_or_timeout(state: dict, current_task: str) -> None:
     # Both the attempt cap and the signature window read only
     # non-pass attempts: /implement records one attempt per
@@ -291,6 +334,10 @@ def verdict_fail_or_timeout(state: dict, current_task: str) -> None:
         emit_verdict("stuck", current_task,
             f"task {current_task} repeated the same failure signature "
             f"{STUCK_CONSECUTIVE} times in a row")
+    elif n_attempts > MAX_ATTEMPTS and has_verified_progress(failed_attempts):
+        emit_verdict("retry", current_task,
+            f"task {current_task} resolved all previous review findings on a new revision; "
+            f"retry for new findings")
     elif n_attempts > MAX_ATTEMPTS:
         emit_verdict("stuck", current_task,
             f"task {current_task} exceeded the {MAX_ATTEMPTS}-attempt cap "
