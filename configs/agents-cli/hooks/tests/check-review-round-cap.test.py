@@ -239,6 +239,57 @@ def test_holds_a_copy_whose_path_ends_with_the_entire_assigned_path(tmp_path, re
     assert_held(dispatch(tmp_path, reviewer, prompt))
 
 
+@pytest.mark.parametrize("reviewer", [SPEC, PLAN])
+def test_holds_a_bare_filename_that_identifies_another_document_in_the_working_directory(tmp_path, reviewer):
+    public = tmp_path / "public"
+    public.mkdir()
+    context = save_review(public, reviewer, 3)
+    local = tmp_path / Path(context["document"]).name
+    local.write_text("Retry without a limit.\n")
+    prompt = f"Review `{local.name}`.\n{CONTEXT}{json.dumps(context)}"
+
+    assert_held(dispatch(tmp_path, reviewer, prompt))
+
+
+@pytest.mark.parametrize("reviewer", [SPEC, PLAN])
+@pytest.mark.parametrize("suffix", [".old", "/draft.md"])
+def test_holds_a_different_target_that_extends_the_assigned_filename(tmp_path, reviewer, suffix):
+    context = save_review(tmp_path, reviewer, 3)
+    prompt = f"Review `{context['document']}{suffix}`.\n{CONTEXT}{json.dumps(context)}"
+
+    assert_held(dispatch(tmp_path, reviewer, prompt))
+
+
+@pytest.mark.parametrize("reviewer", [SPEC, PLAN])
+@pytest.mark.parametrize("instructions", [
+    'Review "{document}".',
+    "Review [the current document]({document}).",
+    "Review {document}.",
+    "Review {document}\nCheck the retry policy.",
+])
+def test_allows_the_exact_target_with_normal_punctuation_or_whitespace(tmp_path, reviewer, instructions):
+    context = save_review(tmp_path, reviewer, 3)
+    prompt = f"{instructions.format(**context)}\n{CONTEXT}{json.dumps(context)}"
+
+    assert_allowed(dispatch(tmp_path, reviewer, prompt))
+
+
+@pytest.mark.parametrize("reviewer", [SPEC, PLAN])
+def test_allows_one_follow_up_with_private_evidence_a_diff_and_optional_criteria(tmp_path, reviewer):
+    context = save_review(tmp_path, reviewer, 3)
+    record = Path(context["record"])
+    reserved = record.read_bytes()
+    prompt = (
+        f"Review `{context['document']}` for the retry limit and clarity in the same pass.\n"
+        f"Read the private interview record in {tmp_path / 'interview.md'}.\n"
+        f"Check the repair to {FINDING} with diff -u {tmp_path / 'previous.md'} {context['document']}\n"
+        f"{CONTEXT}{json.dumps(context)}"
+    )
+
+    assert_allowed(dispatch(tmp_path, reviewer, prompt))
+    assert record.read_bytes() == reserved
+
+
 @pytest.mark.parametrize("instructions", [
     'Review "{document}" against spec_invoice-retry.md.',
     "Check the plan ({document}), then read README.md.",
