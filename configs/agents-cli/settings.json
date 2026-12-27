@@ -343,24 +343,6 @@
             "command": "python3 ~/.claude/hooks/run-session-stop-checks.py"
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 ~/.claude/hooks/post-resume-prompt-after-api-error.py --reset"
-          }
-        ]
-      }
-    ],
-    "StopFailure": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 ~/.claude/hooks/post-resume-prompt-after-api-error.py"
-          }
-        ]
       }
     ],
     "SessionStart": [
