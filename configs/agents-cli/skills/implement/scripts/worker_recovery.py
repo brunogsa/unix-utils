@@ -119,7 +119,13 @@ def verify_prepared_checkout(request, label, record):
     verify_integration(request, label, parents, record)
 
 
-def verify_stopped(request, label, record):
+def verify_stopped_progress(worker):
+    tip = git("rev-parse", "--verify", f"refs/heads/{worker['branch']}")
+    git("merge-base", "--is-ancestor", worker["tip"], tip)
+    clean_directory({**worker, "tip": tip})
+
+
+def verify_stopped(request, label, record, *, verify_unreported=clean_directory):
     if record["active"]:
         raise Hold(f"{label} must account for workers {record['active']}")
     if record.get("publication"):
@@ -133,15 +139,17 @@ def verify_stopped(request, label, record):
     for worker in record["workers"].values():
         if worker["task"] in record["completed"]:
             git("merge-base", "--is-ancestor", worker["tip"], record["integration"]["tip"])
-        else:
+        elif worker["task"] in record["pending"]:
             clean_directory(worker)
+        else:
+            verify_unreported(worker)
 
 
-def verify_run(request, records):
+def verify_run(request, records, *, verify_unreported=clean_directory):
     if request.get("authorized") is not True or request.get("paused"):
         raise Hold("Resume requires active authorization")
     for label, record in records.items():
-        verify_stopped(request, label, record)
+        verify_stopped(request, label, record, verify_unreported=verify_unreported)
 
 
 def interrupted_candidate(event, record):
@@ -169,7 +177,7 @@ def reconcile_integration(request, records):
     plan = with_completed(read_plan(request), record)
     require_next(plan.changes[label], record, event["task"])
     updated = interrupted_candidate(event, record)
-    verify_run(request, {**records, label: updated})
+    verify_run(request, {**records, label: updated}, verify_unreported=verify_stopped_progress)
     return updated
 
 
