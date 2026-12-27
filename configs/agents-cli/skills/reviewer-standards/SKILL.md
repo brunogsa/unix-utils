@@ -30,7 +30,7 @@ instructions-budget: 8
   - [Why] A reviewer can repeat an earlier assumption. Acting on a false alarm can break correct behavior.
 
 - [Instruction] **CRITICAL: As the caller, follow the decision from `configs/agents-cli/scripts/review-state.py` for the whole review and each defect.**
-  - [Why] The command counts rounds across the review and stalls per defect. Closing a defect again preserves its recurrence stalls.
+  - [Why] The command counts rounds per review and keeps each defect's stall count when a recurrence closes.
 
 - [Instruction] As the caller, require every mandatory check and specialist approval for the current revision even with zero findings.
   - [Why] An empty list can mean a reviewer never finished. Earlier approvals cover an older revision.
