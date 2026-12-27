@@ -203,7 +203,7 @@ After a push, discard all earlier thread and check results for that PR. Confirm 
 
   - A standalone `/watch-pr` has auto-solve on by default.
 
-- With auto-solve off, skip it, per "Stop rules".
+- Without auto-solve, skip threads. Save commit reviews.
 
 ## Fix rounds
 
