@@ -7,7 +7,7 @@ description: "Run skill evals to diagnose missed triggers, grade outputs, compar
 
 The [flowchart](assets/flowchart.md) is for human readers. Never load it into model context.
 
-Apply [reviewer standards](../reviewer-standards/SKILL.md) to grading. Keep policy separate from each run’s evidence.
+Apply [reviewer standards](../reviewer-standards/SKILL.md) to grading. Follow [shared dispatch](../dispatch-and-verify-agents/SKILL.md) to send applicable reviewer and masking instructions in each grader's first message, separate from the prompt and evidence.
 
 ## 1. Choose the test
 

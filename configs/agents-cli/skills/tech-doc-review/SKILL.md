@@ -127,13 +127,13 @@ An engineer reviews the report before sharing. Never load the human [diagram](as
 
    - Exit 3 means the path was wrong, missing or unreadable. Rerun with the report's path.
 
-9. Once per run, send one general-purpose subagent with `model=opus` only the filled [checker prompt](#checker-prompt).
+9. Once per run, send one general-purpose `model=opus` subagent the filled [checker prompt](#checker-prompt) and separate [reviewer and masking instructions](../dispatch-and-verify-agents/SKILL.md) together.
 
-   - Copy the entire review checklist section unchanged to the scratchpad, stopping before the checker prompt.
+   - Copy the full checklist unchanged to the scratchpad. Exclude the checker prompt.
 
-   - Fill the placeholders with the document and thread paths, context, report path, previous report path (on reruns) and absolute path to the checklist copy.
+   - Fill in document and thread paths, context, report path, previous report path on reruns and the absolute checklist copy path.
 
-   - Also pass the findings cut for length and the items judged not applicable, as already decided.
+   - Mark findings cut for length and inapplicable items as decided. Limit evidence to these inputs.
 
 10. Apply the verdicts once, with no second check.
 
