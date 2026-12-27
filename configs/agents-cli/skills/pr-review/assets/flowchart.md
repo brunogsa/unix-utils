@@ -36,11 +36,12 @@ flowchart TD
   pinned{"3. PR open and snapshot pinned?"}:::gate
   restore["4. Verify local scratchpad history and collect intent and CI"]:::changed
   valid{"4a. Prior identity and revision verified or first run?"}:::gate
-  resume["4b. Resume pending work before reuse and retain the run path outside the clone"]:::state
+  resume["4b. Resume pending work in place or keep the prior result and holds"]:::state
+  fresh["4c. Save a fresh ID and session path for one assessment with prior evidence"]:::state
   risk[["5. Call /rate-change-risk with the full patch"]]:::skill
   guide[["6. Call /code-review-guide with the prepared inputs"]]:::skill
   verified{"7. Guide verified for this snapshot?"}:::gate
-  qg[["8. /quality-gate · resume one pinned report with CI first and zero repairs"]]:::changed
+  qg[["8. /quality-gate · check open IDs even without a diff · CI first and zero repairs"]]:::changed
   ready{"8a. Complete evidence and rulings?"}:::added
   old["8b. Route results directly after the gate"]:::removed
   route["9. Route verdict findings and save local items"]
@@ -50,7 +51,12 @@ flowchart TD
   pinned -->|"No"| stopped
   pinned -->|"Yes"| restore --> valid
   valid -->|"No"| stopped
-  valid -->|"Yes"| resume --> risk --> guide --> verified
+  valid -->|"First request or explicit new user request after completed single review"| fresh --> risk
+  valid -->|"Pending, blocked or no new request"| resume
+  resume -->|"Pending round"| risk
+  resume -->|"Blocked, stalled or changed inputs"| stopped
+  resume -->|"Verified identical inputs and no open work"| done(["14. Print results and available review ID"])
+  risk --> guide --> verified
   verified -->|"No"| stopped
   verified -->|"Yes"| qg --> ready
   ready -->|"No"| stopped
@@ -88,7 +94,7 @@ flowchart TD
 Function names describe the coordinator's actions.
 
 ~~~python
-def pr_review(url):                                                     # 1
+def pr_review(url, request):                                            # 1
     snapshot = prepare_pinned_pr(url)                                    # 2
     if not snapshot.is_open_and_pinned:                                  # 3
         return report_blocker(snapshot)                                  # 15
@@ -96,7 +102,16 @@ def pr_review(url):                                                     # 1
     history = load_trusted_run_metadata_outside_clone(snapshot)          # 4
     if not verified_prior_identity_and_revision_or_first_run(history):  # 4a
         return report_blocker(history)                                  # 15
-    run_dir = retain_scratchpad_path_and_resume_pending(history, snapshot) # 4b
+    if history.pending:
+        run_dir = resume_same_round(history)                            # 4b
+    elif history.blocked_or_stalled:
+        return report_blocker(history)                                  # 15
+    elif first_request_or_explicit_followup_after_completed_single(history, request):
+        run_dir = save_new_single_run_with_prior_evidence(request, snapshot, history) # 4c
+    elif history.verified_identical_inputs_and_no_open_work(snapshot):
+        return print_results(history.verdict, history.review_id)        # 14
+    else:
+        return report_blocker(history)                                  # 15
     intent, ci = collect_once(snapshot)
     risk = call_review_risk(snapshot.diff, snapshot.head_sha)            # 5
     guide = call_code_review_guide(snapshot, history, intent, ci, risk)  # 6
@@ -112,7 +127,7 @@ def pr_review(url):                                                     # 1
         return report_blocker(verdict)                                  # 15
     findings = route_findings_and_save_local_items(verdict)              # 9
     if not findings.need_github_write:                                   # 10
-        return print_results(findings, history.review_id)                # 14
+        return print_results(findings, verdict.review_id)                # 14
 
     with lock(snapshot.repository, snapshot.number):
         if not live_snapshot_matches(snapshot):                         # 11

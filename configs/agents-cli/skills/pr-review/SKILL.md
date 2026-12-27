@@ -19,7 +19,7 @@ This lookup is read-only. Return before preparing the review, running the gate o
 
 - Create the [pinned snapshot](references/prepare-snapshot.md). Stop if the PR is closed or merged or you cannot establish the exact head, base or diff.
 
-- [Restore the review record and receipts](references/github-guards.md#restore-review-history) before considering reuse. Keep the PR description untouched.
+- [Select the run and restore receipts](references/github-guards.md#restore-review-history) before considering reuse. Keep the PR description untouched.
 
 - Prepare [intent, CI evidence and the risk rating](references/prepare-snapshot.md#prepare-shared-inputs) once.
 
@@ -37,7 +37,7 @@ This lookup is read-only. Return before preparing the review, running the gate o
 
 - Call [quality-gate](../quality-gate/SKILL.md) in the clone with `--auto --report-only --base-ref <base SHA> --intent-dir <intent dir> --risk-tier-file <risk file> --review-guide <work dir>/guide.md`.
 
-- Pass `quality-gate-run-dir: <RUN_DIR>` as trusted context. Use the same session scratchpad `<RUN_DIR>/review.json` as the sole [review record](../dispatch-and-verify-agents/SKILL.md) through receipt updates.
+- Pass `quality-gate-run-dir: <RUN_DIR>` as trusted context. Use the selected run’s `<RUN_DIR>/review.json` as its sole [review record](../dispatch-and-verify-agents/SKILL.md) through receipt updates.
 
 - Give the gate `Prepared PR snapshot: <snapshot.json>` and `Prepared CI evidence: <ci-evidence.json>`. Include the reviewed head SHA and any previously verified commit stamp from a code review on GitHub.
 
