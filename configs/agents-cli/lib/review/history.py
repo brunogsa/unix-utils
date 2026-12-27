@@ -301,6 +301,14 @@ class Recovery(NamedTuple):
     attempts: int
     evidence: str
     reason: str
+    revision: str | None = None
+    investigator: str | None = None
+    cause: str | None = None
+    causal_evidence: str | None = None
+    approach: str | None = None
+    confirmation: Mapping[str, str] | None = None
+    authorized: bool | None = None
+    repair_reserved: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -331,17 +339,32 @@ class ReviewRound:
         return checks, reviewers
 
 
-def _validate_record_fields(fields):
-    for name, value in fields.items():
-        if name == "attempts":
-            if type(value) is not int or value < 0:
-                raise InvalidHistory(f"{fields['id']} attempts must be a nonnegative integer")
-        elif name == "decision":
-            _choice(value, f"{fields['id']} decision", ("accepted", "rejected", "pending"))
-        elif name == "status":
-            _choice(value, f"{fields['id']} status", ("open", "pending"))
-        elif name != "round":
-            _text(value, f"{fields['id']} {name}")
+def _confirmation(value: object, *, defect_id: str) -> Mapping[str, str]:
+    field = f"{defect_id} confirmation"
+    data = _object(value, field)
+    required = ("name", "revision", "cause", "evidence")
+    if data.keys() != set(required):
+        raise InvalidHistory(f"{field} requires {required}")
+    return MappingProxyType({name: _text(data[name], f"{field} {name}") for name in required})
+
+
+def _record_field(value: object, *, name: str, defect_id: str):
+    field = f"{defect_id} {name}"
+    if name == "attempts":
+        if type(value) is not int or value < 0:
+            raise InvalidHistory(f"{field} must be a nonnegative integer")
+    elif name == "decision":
+        return _choice(value, field, ("accepted", "rejected", "pending"))
+    elif name == "status":
+        return _choice(value, field, ("open", "pending"))
+    elif name in ("authorized", "repair_reserved"):
+        if type(value) is not bool:
+            raise InvalidHistory(f"{field} must be a boolean")
+    elif name == "confirmation":
+        return _confirmation(value, defect_id=defect_id)
+    elif name != "round":
+        return _text(value, field)
+    return value
 
 
 def _round_records(data, field, record_type, canonical):
@@ -351,10 +374,13 @@ def _round_records(data, field, record_type, canonical):
         _require(item, "round", data["index"])
         key = _key(item.get("id"))
         fields = dict(item, id=_known_id(key, field, canonical))
-        if fields.keys() != set(record_type._fields):
-            raise InvalidHistory(f"{field} for {key} requires {record_type._fields}")
-        _validate_record_fields(fields)
-        records.append(record_type(**fields))
+        required = set(record_type._fields) - record_type._field_defaults.keys()
+        if not required <= fields.keys() <= set(record_type._fields):
+            raise InvalidHistory(f"{field} for {key} requires {sorted(required)} and allows {record_type._fields}")
+        validated = {
+            name: _record_field(value, name=name, defect_id=fields["id"]) for name, value in fields.items()
+        }
+        records.append(record_type(**validated))
     _unique([entry.id for entry in records], field)
     return tuple(records)
 
