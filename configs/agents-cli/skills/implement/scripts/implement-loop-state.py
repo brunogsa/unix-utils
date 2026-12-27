@@ -42,7 +42,17 @@ GATE_FIX_ALLOWANCE = 2
 USAGE = 'usage: implement-loop-state.py <state-file>\n       implement-loop-state.py --budget <state-file>\n       implement-loop-state.py --next-eligible <state-file>\n       implement-loop-state.py --eligible-set <state-file>\n\nWith no flag, reads a /implement run\'s JSON state file at phase "tasks" and\nprints one JSON verdict:\n  {"action": "retry|stuck|next-task|next-chunk|wait|gates|halted|halt-budget", "task": "...", "reason": "..."}\n\n--budget: is the batch\'s dispatch budget exhausted? Works at any phase.\n  {"exhausted": true|false, "non_pass_dispatches": N, "budget_threshold": N, "reason": "..."}\n\n--next-eligible: which pending task is DAG-eligible to dispatch next? Works\nat any phase, and does not depend on attempts[-1].result. Checks the same\nbatch dispatch budget --budget and --eligible-set check; once it\'s\nexhausted this answers "none" regardless of eligibility (reason names the\nbudget). Otherwise "none" with a non-zero in_progress means wait for a live\nsibling, not halt.\n  {"task": "<id or the literal string \\"none\\">", "in_progress": N, "reason": "..."}\n\n--eligible-set: every task dispatchable right now, for a parallel wave. Works\nat any phase. Empty tasks[] with in_progress > 0 means wait; empty with\nin_progress 0 means the wave drained. exhausted true forces tasks[] empty.\n  {"tasks": ["<id>", ...], "in_progress": N, "exhausted": true|false, "reason": "..."}\n\nExamples:\n  implement-loop-state.py /tmp/implement_abc123.json\n  implement-loop-state.py --budget /tmp/implement_abc123.json\n  implement-loop-state.py --next-eligible /tmp/implement_abc123.json\n  implement-loop-state.py --eligible-set /tmp/implement_abc123.json\n'
 
 
-USAGE += "\n--save-review <state-file> <update-file> stores task, previous and review_history from JSON.\n"
+SAVE_REVIEW = "--save-review"
+HELP_FLAGS = ("--help", "-h")
+
+
+def print_save_review_help() -> None:
+    print(f"""usage: implement-loop-state.py {SAVE_REVIEW} <state-file> <update-file>
+
+Save a task's review in the run's JSON state file. Supply a JSON update file with
+  task            Task ID
+  previous        Review history last read from the state file, or null if absent
+  review_history  Updated review history for the task""")
 
 
 def normalize_signature(signature: str) -> str:
@@ -655,10 +665,13 @@ def save_review(*, path: Path, update_path: Path) -> None:
 
 
 def main(argv: list) -> int:
-    if len(argv) == 3 and argv[0] == "--save-review":
+    if len(argv) == 2 and argv[0] == SAVE_REVIEW and argv[1] in HELP_FLAGS:
+        print_save_review_help()
+        return 0
+    if len(argv) == 3 and argv[0] == SAVE_REVIEW:
         save_review(path=Path(argv[1]), update_path=Path(argv[2]))
         return 0
-    if argv and argv[0] in ("--help", "-h"):
+    if argv and argv[0] in HELP_FLAGS:
         sys.stdout.write(USAGE)
         return 0
 
