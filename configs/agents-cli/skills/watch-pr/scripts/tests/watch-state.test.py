@@ -9,6 +9,7 @@ Usage:
 """
 
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 import importlib.util
 import json
 from pathlib import Path
@@ -415,6 +416,205 @@ def save_and_assert_accepted(folder, *, state):
     except watch_state.WatchStateError as error:
         rejection = str(error)
     assert rejection is None, f"Watch rejected a valid update for {WATCH_KEY}: {rejection}"
+
+
+NEXT_COMMENT = "PRRC_319"
+NEXT_ASSIGNMENT = dict(assignment(FIX_HEAD), review_id="install-5", scope=f"install.sh comment {NEXT_COMMENT}")
+
+
+def assign_comment(*, state, expected=NEXT_ASSIGNMENT):
+    updated = deepcopy(state)
+    progress = updated["review_progress"]
+    progress.setdefault("completed_records", []).append(progress["record"])
+    current = review(1)
+    current.update(review_id=expected["review_id"], revision=expected["revision"], scope=expected["scope"],
+                   criteria=expected["criteria"], verdict="pending", specialists=[], checks=[])
+    progress["record"] = {"assignment": deepcopy(expected), "rounds": [current]}
+    progress["replies"][NEXT_COMMENT] = {"draft": "Conferi a instalação local.", "delivery": "draft", "reply_id": None}
+    return updated
+
+
+@pytest.mark.parametrize("expected", [
+    pytest.param(NEXT_ASSIGNMENT, id="new comment on the same commit"),
+    pytest.param(dict(assignment(f"{3:040x}"), review_id="install-5"), id="same scope on a new commit"),
+])
+def test_a_new_assignment_after_approval_keeps_the_previous_review_and_receipt_across_restart(tmp_path, expected):
+    approved = watch_with_thread_fix(verified=True)
+    watch_state.write_state(tmp_path, WATCH_KEY, approved)
+    updated = assign_comment(state=watch_state.read_state(tmp_path, WATCH_KEY), expected=expected)
+    save_and_assert_accepted(tmp_path, state=updated)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == updated
+
+    restarted = watch_state.start_new_watch(watch_state.read_state(tmp_path, WATCH_KEY), NEW_WINDOW_START)
+    save_and_assert_accepted(tmp_path, state=restarted)
+    resumed = watch_state.read_state(tmp_path, WATCH_KEY)
+    progress = resumed["review_progress"]
+    assert progress["completed_records"] == [approved["review_progress"]["record"]]
+    assert progress["replies"] == updated["review_progress"]["replies"]
+    outcome = watch_state.review_decision(resumed, expected_assignment=expected, actual_revision=expected["revision"])
+    assert outcome.result == "pending"
+    assert outcome.round == 1
+    assert outcome.closed_ids == ()
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.review_decision(resumed, expected_assignment=assignment(FIX_HEAD), actual_revision=FIX_HEAD)
+
+
+def test_only_one_competing_comment_can_succeed_the_same_approval_and_retrying_it_is_harmless(tmp_path):
+    watch_state.write_state(tmp_path, WATCH_KEY, watch_with_thread_fix(verified=True))
+    ready = Barrier(2, timeout=5)
+
+    def submit(expected):
+        updated = assign_comment(state=watch_state.read_state(tmp_path, WATCH_KEY), expected=expected)
+        ready.wait()
+        try:
+            watch_state.write_state(tmp_path, WATCH_KEY, updated)
+        except watch_state.WatchStateError as error:
+            return str(error)
+        return updated
+
+    competitor = dict(NEXT_ASSIGNMENT, review_id="install-6", scope="install.sh comment PRRC_320")
+    with ThreadPoolExecutor(max_workers=2) as writers:
+        results = list(writers.map(submit, [NEXT_ASSIGNMENT, competitor]))
+    winners = [state for state in results if isinstance(state, dict)]
+    assert len(winners) == 1, results
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == winners[0]
+    save_and_assert_accepted(tmp_path, state=winners[0])
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == winners[0]
+
+
+def assert_update_refused(*, folder, saved, proposed):
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(folder, WATCH_KEY, proposed)
+    assert watch_state.read_state(folder, WATCH_KEY) == saved
+
+
+@pytest.mark.parametrize("expected", [
+    pytest.param(dict(NEXT_ASSIGNMENT, review_id=assignment()["review_id"]), id="same identity for a new comment"),
+    pytest.param(dict(assignment(FIX_HEAD), review_id="install-5"), id="new identity for the same assignment"),
+])
+def test_a_replayed_assignment_cannot_obtain_another_review_allowance(tmp_path, expected):
+    approved = watch_with_thread_fix(verified=True)
+    watch_state.write_state(tmp_path, WATCH_KEY, approved)
+    assert_update_refused(folder=tmp_path, saved=approved, proposed=assign_comment(state=approved, expected=expected))
+
+
+@pytest.mark.parametrize("change", [
+    pytest.param({"completed_records": []}, id="approval omitted"),
+    pytest.param({"completed_records": [thread_review(verified=False)]}, id="approval replaced"),
+    pytest.param({"replies": {}}, id="missing receipt"),
+])
+def test_changing_assignments_requires_the_saved_approval_and_reply_receipt(tmp_path, change):
+    approved = watch_with_thread_fix(verified=True)
+    watch_state.write_state(tmp_path, WATCH_KEY, approved)
+    updated = assign_comment(state=approved)
+    updated["review_progress"].update(change)
+    assert_update_refused(folder=tmp_path, saved=approved, proposed=updated)
+
+
+def test_an_earlier_notification_cannot_displace_a_pending_comment_after_restart(tmp_path):
+    approved = watch_with_thread_fix(verified=True)
+    pending = assign_comment(state=approved)
+    save_and_assert_accepted(tmp_path, state=pending)
+    resumed = watch_state.start_new_watch(watch_state.read_state(tmp_path, WATCH_KEY), NEW_WINDOW_START)
+    save_and_assert_accepted(tmp_path, state=resumed)
+    stale = watch_state.start_new_watch(approved, NEW_WINDOW_START)
+    assert_update_refused(folder=tmp_path, saved=resumed, proposed=stale)
+    replay = assign_comment(state=resumed, expected=assignment(FIX_HEAD))
+    assert_update_refused(folder=tmp_path, saved=resumed, proposed=replay)
+
+
+def test_later_polls_cannot_erase_or_rewrite_an_earlier_approval(tmp_path):
+    pending = assign_comment(state=watch_with_thread_fix(verified=True))
+    save_and_assert_accepted(tmp_path, state=pending)
+    erased = deepcopy(pending)
+    del erased["review_progress"]["completed_records"]
+    assert_update_refused(folder=tmp_path, saved=pending, proposed=erased)
+    rewritten = deepcopy(pending)
+    earlier = rewritten["review_progress"]["completed_records"][0]
+    earlier["rounds"][0]["candidates"][0]["reason"] = "Different evidence for the same ruling"
+    assert_update_refused(folder=tmp_path, saved=pending, proposed=rewritten)
+
+
+def failed_review(round_count):
+    expected = assignment(f"{round_count:040x}")
+    rounds = thread_review(verified=True)["rounds"][:1]
+    for index in range(2, round_count + 1):
+        current = review(index, remaining=(PACKAGES,))
+        current.update(scope=expected["scope"], criteria=expected["criteria"])
+        rounds.append(current)
+    return {"assignment": expected, "rounds": rounds}
+
+
+def approval_without_check():
+    record = thread_review(verified=True)
+    record["rounds"][-1]["checks"] = []
+    return record
+
+
+@pytest.mark.parametrize("record, result", [
+    pytest.param(thread_review(verified=False), "pending", id="pending correction"),
+    pytest.param(failed_review(2), "fail", id="failed correction"),
+    pytest.param(failed_review(8), "blocked", id="round limit reached"),
+    pytest.param(approval_without_check(), "blocked", id="passing verdict missing a check"),
+])
+def test_only_a_verified_approval_can_give_way_to_another_assignment(tmp_path, record, result):
+    state = watch_with_thread_fix(verified=False)
+    state["review_progress"]["record"] = record
+    watch_state.write_state(tmp_path, WATCH_KEY, state)
+    assert saved_decision(tmp_path, index=len(record["rounds"])).result == result
+    assert_update_refused(folder=tmp_path, saved=state, proposed=assign_comment(state=state))
+
+
+def approval_with_stale_ruling():
+    record = thread_review(verified=True)
+    record["rounds"][0]["candidates"][0]["ruling_revision"] = FIX_HEAD
+    return record
+
+
+def watch_after_second_approval():
+    state = assign_comment(state=watch_with_thread_fix(verified=True))
+    current = state["review_progress"]["record"]["rounds"][0]
+    passed = review(1)
+    for result in passed["specialists"] + passed["checks"]:
+        result["revision"] = FIX_HEAD
+    current.update(verdict="pass", specialists=passed["specialists"], checks=passed["checks"])
+    return state
+
+
+def test_another_approval_extends_the_ordered_history_without_reviving_an_older_identity(tmp_path):
+    approved = watch_after_second_approval()
+    save_and_assert_accepted(tmp_path, state=approved)
+    replay = assign_comment(state=approved, expected=assignment(FIX_HEAD))
+    assert_update_refused(folder=tmp_path, saved=approved, proposed=replay)
+    third = dict(NEXT_ASSIGNMENT, review_id="install-6", scope="install.sh comment PRRC_320")
+    updated = assign_comment(state=approved, expected=third)
+    save_and_assert_accepted(tmp_path, state=updated)
+    resumed = watch_state.read_state(tmp_path, WATCH_KEY)
+    assert resumed["review_progress"]["completed_records"] == [
+        thread_review(verified=True), approved["review_progress"]["record"],
+    ]
+    reordered = deepcopy(resumed)
+    reordered["review_progress"]["completed_records"].reverse()
+    assert_update_refused(folder=tmp_path, saved=resumed, proposed=reordered)
+
+
+@pytest.mark.parametrize("history", [
+    pytest.param([thread_review(verified=False)], id="pending correction"),
+    pytest.param([failed_review(2)], id="failed correction"),
+    pytest.param([failed_review(8)], id="exhausted review"),
+    pytest.param([approval_without_check()], id="missing check"),
+    pytest.param([approval_with_stale_ruling()], id="stale ruling"),
+    pytest.param([thread_review(verified=True)] * 2, id="duplicate approval"),
+    pytest.param(None, id="invalid list"),
+])
+def test_corrupt_review_history_blocks_both_reload_and_a_direct_approval(tmp_path, history):
+    state = watch_after_second_approval()
+    state["review_progress"]["completed_records"] = history
+    watch_state.get_state_path(tmp_path, WATCH_KEY).write_text(json.dumps(state), encoding="utf-8")
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.read_state(tmp_path, WATCH_KEY)
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.review_decision(state, expected_assignment=NEXT_ASSIGNMENT, actual_revision=FIX_HEAD)
 
 
 @pytest.mark.parametrize("include_verdict", [False, True], ids=["ruling alone", "ruling with verdict"])
