@@ -344,6 +344,25 @@ DEFECT = "lost-update"
 REVISED_APPROACH = "Lock the state file before reading it"
 
 
+def stalled_review_round(assignment, *, index, previous):
+    revision = f"{index:040x}"
+    stamp = {"round": index, "revision": revision}
+    repairs = {}
+    if index > 1:
+        repairs[DEFECT] = REVISED_APPROACH if index == 4 else f"Retry the write {index} times"
+    return {
+        "review_id": assignment["review_id"], "index": index, "revision": revision,
+        "scope": assignment["scope"], "criteria": assignment["criteria"],
+        "prior_revision": previous["revision"] if previous else None,
+        "previous_verdict": "fail" if previous else None, "comparison": "full", "verdict": "fail",
+        "attempted": list(repairs), "repairs": repairs,
+        "remaining": [DEFECT], "closed": [],
+        "candidates": [], "challenges": [], "recoveries": [],
+        "specialists": [{**stamp, "name": "harness-reviewer", "outcome": "fail", "evidence": "Lost update"}],
+        "checks": [{**stamp, "name": "pytest", "outcome": "pass", "evidence": "12 passed"}],
+    }
+
+
 def review_history(count, *, reassessment=None, mixed=False):
     assignment = {
         "review_id": "task-4", "scope": "orders.py", "criteria": ["Preserve concurrent updates"],
@@ -352,25 +371,15 @@ def review_history(count, *, reassessment=None, mixed=False):
     }
     rounds = []
     for index in range(1, count + 1):
-        revision = f"{index:040x}"
-        stamp = {"round": index, "revision": revision}
-        repairs = {}
-        if index > 1:
-            repairs[DEFECT] = REVISED_APPROACH if index == 4 else f"Retry the write {index} times"
-        if mixed and index == 2:
-            repairs["stale-state"] = "Reload state after writing"
-        rounds.append({
-            "review_id": assignment["review_id"], "index": index, "revision": revision,
-            "scope": assignment["scope"], "criteria": assignment["criteria"],
-            "prior_revision": rounds[-1]["revision"] if rounds else None,
-            "previous_verdict": "fail" if rounds else None, "comparison": "full", "verdict": "fail",
-            "attempted": list(repairs), "repairs": repairs,
-            "remaining": [DEFECT, "stale-state"] if mixed and index == 1 else [DEFECT],
-            "closed": ["stale-state"] if mixed and index == 2 else [],
-            "candidates": [], "challenges": [], "recoveries": [],
-            "specialists": [{**stamp, "name": "harness-reviewer", "outcome": "fail", "evidence": "Lost update"}],
-            "checks": [{**stamp, "name": "pytest", "outcome": "pass", "evidence": "12 passed"}],
-        })
+        previous = rounds[-1] if rounds else None
+        rounds.append(stalled_review_round(assignment, index=index, previous=previous))
+    if mixed:
+        rounds[0]["remaining"].append("stale-state")
+        if len(rounds) > 1:
+            second = rounds[1]
+            second["attempted"].append("stale-state")
+            second["repairs"]["stale-state"] = "Reload state after writing"
+            second["closed"].append("stale-state")
     for key in rounds[0]["remaining"]:
         rounds[0]["candidates"].append({
             "id": key, "aliases": [], "category": "requirement", "evidence": f"orders.py reproduces {key}",
