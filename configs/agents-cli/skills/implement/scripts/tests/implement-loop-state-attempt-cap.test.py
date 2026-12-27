@@ -893,6 +893,41 @@ def test_only_an_open_handoff_releases_the_independent_repair_after_restart(tmp_
     assert path.read_bytes() == before
 
 
+def assert_review_dispatch(path, action, eligible):
+    before = path.read_bytes()
+    verdict = report(path)
+    next_task = report(path, "--next-eligible")["task"]
+    tasks = report(path, "--eligible-set")["tasks"]
+    assert path.read_bytes() == before
+    assert (verdict["task"], verdict["action"], next_task, tasks) == (
+        "4", action, eligible[0] if eligible else "none", eligible,
+    )
+
+
+def test_a_new_pending_handoff_supersedes_the_open_one_until_reopened_after_restart(tmp_path):
+    previous = mixed_recovery()
+    proposed = mixed_recovery(5)
+    path = saved_run(tmp_path, proposed, previous=previous)
+    finish_round(path, previous, proposed)
+    assert_review_dispatch(path, "retry", ["4"])
+
+    pending = deepcopy(proposed)
+    handoff = pending["rounds"][3]["recoveries"][0]
+    pending["rounds"][-1]["recoveries"] = [
+        dict(handoff, round=5, status="pending", reason="Investigate a stale lock after restart"),
+    ]
+    finish_round(path, proposed, pending)
+    before = path.read_bytes()
+    assert save_review(path, proposed, pending).returncode == 0
+    assert path.read_bytes() == before
+    assert_review_dispatch(path, "recovery", [])
+
+    reopened = deepcopy(pending)
+    reopened["rounds"][-1]["recoveries"][0]["status"] = "open"
+    finish_round(path, pending, reopened)
+    assert_review_dispatch(path, "retry", ["4"])
+
+
 def test_opening_recovery_after_a_sibling_finishes_resumes_repair_once_and_replay_preserves_newer_work(tmp_path):
     opened = mixed_recovery()
     pending = deepcopy(opened)
@@ -976,6 +1011,111 @@ def test_an_open_handoff_cannot_release_a_second_defect_awaiting_a_challenge(tmp
     assert report(path)["action"] == "challenge"
     assert report(path, "--next-eligible")["task"] == "none"
     assert report(path, "--eligible-set")["tasks"] == []
+
+
+@pytest.mark.parametrize("decision,action,eligible", [
+    (None, "challenge", []),
+    ("pending", "challenge", []),
+    ("rejected", "retry", ["4"]),
+])
+def test_only_a_completed_reassessment_allows_an_independent_repair_while_the_challenge_stays_held(
+    tmp_path, decision, action, eligible,
+):
+    history = review_history(3, reassessment=decision)
+    discover_order_defect(history["rounds"][-1], INDEPENDENT, "Retry creates a duplicate order")
+    path = saved_run(tmp_path, history, previous=history)
+
+    assert_review_dispatch(path, action, eligible)
+    assert DEFECT in report(path)["reason"]
+
+
+def test_a_rejected_reassessment_alone_keeps_the_challenged_repair_on_hold(tmp_path):
+    history = review_history(3, reassessment="rejected")
+    path = saved_run(tmp_path, history, previous=history)
+    assert_review_dispatch(path, "challenge", [])
+
+
+def test_rejecting_a_challenge_resumes_independent_work_once_after_a_sibling_finishes(tmp_path):
+    pending = review_history(3, reassessment="pending")
+    discover_order_defect(pending["rounds"][-1], INDEPENDENT, "Retry creates a duplicate order")
+    path = saved_run(tmp_path, pending, previous=pending, status="in_progress")
+    state = json.loads(path.read_text())
+    state["tasks"].append({"id": "5", "status": "done", "depends_on": []})
+    sibling = {"task": "5", "result": "pass", "signature": "Orders exported"}
+    state["attempts"].append(sibling)
+    path.write_text(json.dumps(state))
+    assert report(path)["action"] == "wait"
+
+    rejected = deepcopy(pending)
+    rejected["rounds"][-1]["challenges"][0]["decision"] = "rejected"
+    result = save_review(path, pending, rejected)
+    assert result.returncode == 0, result.stderr
+    saved = json.loads(path.read_text())
+    assert saved["attempts"] == [*state["attempts"][:-2], sibling, state["attempts"][-2]]
+    verdict = report(path)
+    assert (verdict["task"], verdict["action"]) == ("4", "retry")
+
+    saved["tasks"].append({"id": "6", "status": "in_progress", "depends_on": []})
+    saved["attempts"].append({"task": "6", "result": "pass", "signature": "Stock counted"})
+    path.write_text(json.dumps(saved))
+    before = path.read_bytes()
+    assert save_review(path, pending, rejected).returncode == 0
+    assert path.read_bytes() == before
+    assert report(path)["task"] == "6"
+    assert report(path, "--budget")["non_pass_dispatches"] == 0
+
+
+@pytest.mark.parametrize("repair", [DEFECT, INDEPENDENT])
+def test_a_rejected_reassessment_only_allows_the_independent_repair_to_be_saved(tmp_path, repair):
+    previous = review_history(3, reassessment="rejected")
+    proposed = review_history(4, reassessment="rejected")
+    for history in (previous, proposed):
+        discover_order_defect(history["rounds"][2], INDEPENDENT, "Retry creates a duplicate order")
+    proposed["rounds"][-1].update(
+        attempted=[repair], repairs={repair: "Enforce unique order IDs"}, remaining=[DEFECT, INDEPENDENT],
+    )
+    path = saved_run(tmp_path, proposed, previous=previous)
+    before = path.read_bytes()
+    if repair == DEFECT:
+        assert save_review(path, previous, proposed).returncode == 1
+        assert path.read_bytes() == before
+    else:
+        finish_round(path, previous, proposed)
+        assert_review_dispatch(path, "retry", ["4"])
+
+
+def test_rejecting_a_challenge_allows_only_the_new_repair_alongside_an_open_recovery(tmp_path):
+    history = stalled_order_repairs(6)
+    final = history["rounds"][-1]
+    discover_order_defect(final, "wrong-total", "Shipping charged twice")
+    final["challenges"] = [{
+        "id": INDEPENDENT, "round": 6, "decision": "rejected", "decision_reason": "Order IDs already unique",
+        "prior_diagnosis": "Lost response", "revised_diagnosis": "Repeated order ID",
+        "revised_approach": "Enforce unique order IDs", "reason": "Two repairs stalled",
+    }]
+    path = saved_run(tmp_path, history, previous=history)
+    assert_review_dispatch(path, "retry", ["4"])
+    assert INDEPENDENT in report(path)["reason"]
+    assert DEFECT in report(path)["reason"]
+
+
+@pytest.mark.parametrize("hold", ["unchanged diagnosis", "missing evidence", "human stop"])
+def test_an_independent_repair_respects_unfinished_reassessment_evidence_and_saved_stops(tmp_path, hold):
+    history = review_history(3, reassessment="rejected")
+    final = history["rounds"][-1]
+    discover_order_defect(final, INDEPENDENT, "Retry creates a duplicate order")
+    if hold == "unchanged diagnosis":
+        challenge = final["challenges"][0]
+        challenge.update(decision="accepted", revised_diagnosis=challenge["prior_diagnosis"])
+    if hold == "missing evidence":
+        final["checks"].clear()
+    path = saved_run(tmp_path, history, previous=history)
+    if hold == "human stop":
+        state = json.loads(path.read_text())
+        state["attempts"].append(attempt("blocked", "Awaiting permission to write orders"))
+        path.write_text(json.dumps(state))
+
+    assert_review_dispatch(path, "challenge" if hold == "unchanged diagnosis" else "stuck", [])
 
 
 def test_every_held_defect_needs_its_own_open_handoff_before_a_new_repair_can_start(tmp_path):
