@@ -223,6 +223,42 @@ def test_rejects_conflicting_targets_even_when_the_record_matches_the_context(tm
     assert_held(dispatch(tmp_path, PLAN, prompt))
 
 
+@pytest.mark.parametrize("reviewer", [SPEC, PLAN])
+@pytest.mark.parametrize("instructions", [
+    "Review the copy at {copy} against the assignment.",
+    'Review "{copy}" and compare it with "{original}".',
+])
+def test_holds_a_copy_whose_path_ends_with_the_entire_assigned_path(tmp_path, reviewer, instructions):
+    context = save_review(tmp_path, reviewer, 3)
+    original = Path(context["document"])
+    copy = tmp_path / "archive" / original.relative_to(original.anchor)
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(original.read_bytes())
+    prompt = f"{instructions.format(copy=copy, original=original)}\n{CONTEXT}{json.dumps(context)}"
+
+    assert_held(dispatch(tmp_path, reviewer, prompt))
+
+
+@pytest.mark.parametrize("instructions", [
+    'Review "{document}" against spec_invoice-retry.md.',
+    "Check the plan ({document}), then read README.md.",
+    "Check `{document}`. Save findings in findings.md.",
+])
+def test_allows_the_assigned_plan_in_a_directory_with_spaces(tmp_path, instructions):
+    directory = tmp_path / "public copies"
+    directory.mkdir()
+    context = save_review(directory, PLAN, 3)
+    prompt = f"{instructions.format(**context)}\n{CONTEXT}{json.dumps(context)}"
+
+    assert_allowed(dispatch(tmp_path, PLAN, prompt))
+
+
+def test_holds_a_document_target_containing_a_null_character(tmp_path):
+    context = save_review(tmp_path, SPEC, 1)
+    prompt = f"Review `/archive\x00{context['document']}`.\n{CONTEXT}{json.dumps(context)}"
+    assert_held(dispatch(tmp_path, SPEC, prompt))
+
+
 @pytest.mark.parametrize("duplicate", ["line", "key"])
 def test_rejects_ambiguous_round_references(tmp_path, duplicate):
     context = save_review(tmp_path, PLAN, 1)
