@@ -78,5 +78,5 @@ Only a PASS covering the final change permits completion or merge. Keep missing 
 - In each round, send all the findings you accept to the fixer in one call.
   - Each extra dispatch makes the fixer reread the whole artifact, as the 282 editor runs above show.
 
-- For `implement` tasks, follow [§5.2](../implement/references/failure-and-halt.md) for retry limits. For other loops, set a round limit and stop there to report outstanding findings.
+- Follow [implement](../implement/SKILL.md) §5.2 for task retry limits. For other loops, set a round limit and stop there to report outstanding findings.
   - Loops exceeded to-spec's "2 reviews, no loop" limit. Only the user can decide whether more rounds are worth it.
