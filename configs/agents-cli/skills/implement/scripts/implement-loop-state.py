@@ -255,6 +255,8 @@ def verdict_pass(state: dict, current_task: str) -> None:
         emit_verdict("halted", "",
             f"task {current_task} passed but {blocked_count} task(s) ended blocked; "
             f"halting here for the human instead of reaching the gates")
+    elif state["holds"]:
+        emit_verdict("halted", "", state["holds"][0])
     else:
         emit_verdict("gates", "",
             f"task {current_task} passed and every task in the batch is done; "
@@ -410,11 +412,13 @@ def task_dispatch(task: dict, attempts: list[dict]) -> tuple[int, TaskVerdict]:
     reviews = [a for a in attempts if "review" in a]
     failures = [a for a in attempts if "review" not in a and a["result"] != "pass"]
     task_id = task["id"]
+    has_review = bool(reviews) or "review_history" in task or "review_assignment" in task
     verdict = TaskVerdict("retry", f"task {task_id} failed attempt {len(failures)} of {MAX_ATTEMPTS + 1}; retry")
-    if reviews or "review_history" in task or "review_assignment" in task:
-        unmatched, verdict = review_spending(task, reviews)
+    if has_review:
+        unmatched, review = review_spending(task, reviews)
         failures.extend(unmatched)
-        verdict = TaskVerdict(verdict.action, f"task {task_id} review: {verdict.reason}")
+        if review.action != "pass" or attempts[-1]["result"] == "pass":
+            verdict = TaskVerdict(review.action, f"task {task_id} review: {review.reason}")
     latest = next((a for a in reversed(attempts) if "review" not in a or a["result"] == "blocked"), None)
     if latest and latest["result"] == "blocked":
         return len(failures), TaskVerdict("stuck", f"task {task_id} reported blocked; only the human can clear it, so no retry is issued")
@@ -423,7 +427,7 @@ def task_dispatch(task: dict, attempts: list[dict]) -> tuple[int, TaskVerdict]:
     stop = ordinary_stop(task_id, failures)
     if stop:
         verdict = TaskVerdict("stuck", stop)
-    elif task["status"] == "done" and "review_history" in task and verdict.action == "retry":
+    elif task["status"] == "done" and has_review and verdict.action == "retry":
         verdict = TaskVerdict("stuck", f"task {task_id} requires approval of the complete change")
     return len(failures), verdict
 
@@ -531,13 +535,24 @@ def verdict_latest_attempt(state: dict, status: BudgetStatus) -> None:
              f"(expected pass, blocked, fail, or timeout)")
 
 
-def retains_item(*, field: str, item, entries: list) -> bool:
+def retains_item(*, field: str, item, after: dict) -> bool:
+    entries = after[field]
     if item in entries:
         return True
+    if field == "remaining":
+        return item in after["closed"] and item in after["attempted"]
     if field == "candidates" and not item.get("ruling"):
-        discovery = {key: value for key, value in item.items() if key not in ("ruling", "reason")}
-        return any(discovery.items() <= candidate.items() for candidate in entries)
-    return False
+        mutable = ("ruling", "reason")
+    elif field in ("checks", "specialists") and item["outcome"] == "pending":
+        mutable = ("outcome", "evidence")
+    elif field == "challenges" and item["decision"] == "pending":
+        mutable = ("decision", "decision_reason", "revised_diagnosis", "revised_approach")
+    elif field == "recoveries" and item["status"] == "pending":
+        mutable = ("status",)
+    else:
+        return False
+    evidence = {key: value for key, value in item.items() if key not in mutable}
+    return any(evidence.items() <= entry.items() for entry in entries)
 
 
 def require_saved_evidence(*, before: dict, after: dict) -> None:
@@ -550,7 +565,7 @@ def require_saved_evidence(*, before: dict, after: dict) -> None:
             raise InvalidHistory(f"Round {before['index']} changed {field}")
     for field in additions - {"verdict"}:
         for item in before[field]:
-            if not retains_item(field=field, item=item, entries=after[field]):
+            if not retains_item(field=field, item=item, after=after):
                 raise InvalidHistory(f"Round {before['index']} lost evidence in {field}")
 
 
@@ -593,6 +608,18 @@ def saved_deliveries(*, task: dict, legacy: list[dict], deliveries: list[dict]) 
         raise InvalidHistory(f"Task {task['id']} requires matching review deliveries")
 
 
+def require_valid_delivery(*, task_id: str, history: History) -> None:
+    if not history.rounds:
+        return
+    decision = decide(history)
+    verdict = history.rounds[-1].verdict
+    if verdict == decision.result:
+        return
+    if verdict == "fail" and decision.reasons == ("The review allowance is exhausted",):
+        return
+    raise InvalidHistory(f"Task {task_id} cannot record {verdict}: {', '.join(decision.reasons)}")
+
+
 def apply_review(*, state: dict, update: dict) -> bool:
     task_id = update["task"]
     task, = [item for item in state["tasks"] if item["id"] == task_id]
@@ -601,9 +628,7 @@ def apply_review(*, state: dict, update: dict) -> bool:
     reviews = [a for a in state["attempts"] if a["task"] == task_id and "review" in a]
     legacy = [a for a in reviews if isinstance(a["review"], dict) and "head" in a["review"]]
     history = task_history({**task, "review_history": proposed}, legacy)
-    decision = decide(history)
-    if history.rounds and history.rounds[-1].verdict == "pass" and decision.result != "pass":
-        raise InvalidHistory(f"Task {task_id} requires approval: {', '.join(decision.reasons)}")
+    require_valid_delivery(task_id=task_id, history=history)
     deliveries = reviews[len(legacy):]
     saved_deliveries(task=task, legacy=legacy, deliveries=deliveries)
     if previous == proposed:
