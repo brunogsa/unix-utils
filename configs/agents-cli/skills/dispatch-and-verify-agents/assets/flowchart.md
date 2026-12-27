@@ -51,7 +51,7 @@ flowchart TD
   n4b -->|"Complete"| n5{"5. Missing specialist sign-off?"}:::gate
   n4 -->|"No"| n5
   n5 -->|"Yes"| n5a["5a. Fresh specialist · agent-pinned · serial · foreground<br/>Give harness-reviewer full diff and checks"]:::dispatch
-  n5a --> n6["6. Verify current checks and save validated outcomes with review-state.py"]:::state
+  n5a --> n6["6. Link failed checks to confirmed findings<br/>Save current results with review-state.py"]:::state
   n5 -->|"No"| n6
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -114,7 +114,7 @@ def collect_evidence():
             return hold_pending_evidence()  # 4b1
     if missing_sign_off():  # 5
         request_current_sign_off_with_complete_harness_evidence()  # 5a
-    return check_and_save_with_review_state()  # 6
+    return save_checks_with_confirmed_findings()  # 6
 
 def act_on_saved_decision(decision):
     read_saved_decision(decision)  # 1

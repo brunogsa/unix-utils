@@ -28,7 +28,11 @@ Each round contains the following fields.
 
 - The `specialists` and `checks` lists contain entries with `round`, matching `revision`, required `name`, `evidence` and `outcome` (`pass`, `fail`, `blocked`, `baseline` or `pending`). Specialist names come from `reviewers`.
 
-  Both `pass` and `fail` verdicts require every check to pass and every candidate to have a ruling. For `fail`, specialists may pass or fail. Approval requires all specialists to pass and no open defects.
+  Both `pass` and `fail` verdicts require a ruling for every candidate. Approval requires current passes from every check and specialist, with no open defects.
+
+- For a `fail` verdict, specialists may pass or fail. A failed check can support repair only when its `finding_ids` list identifies the confirmed blockers that explain the whole failure.
+
+  Save the IDs, failed result and evidence together when the round closes. Each ID must identify a distinct open blocker confirmed this round or a previously confirmed blocker whose attempted repair failed again. Hold unexplained failures and incomplete checks.
 
 ## Challenges and recoveries
 

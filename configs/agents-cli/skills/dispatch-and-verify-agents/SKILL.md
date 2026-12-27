@@ -126,7 +126,9 @@ Recover missing or corrupt history from trustworthy records. Retain originals an
 
 6. Collect missing specialist approvals for cumulative rulings and current evidence this round. Reuse valid approvals. Keep disputes pending. Verify checks even for an empty batch.
 
-Use the [review history format](../../formats/review-history.md) for each update. Retain earlier scope, criteria and disposition evidence. Include legacy attempts when deciding coverage.
+Use the [review history format](../../formats/review-history.md#findings-and-repairs) for each update. Retain earlier scope, criteria and disposition evidence. Include legacy attempts when deciding coverage.
+
+When a check fails, record its output and link the confirmed findings that explain it. Hold unexplained failures. After repair, rerun the failed check and verify the affected behavior before requesting approval.
 
 Map specialist BLOCK with confirmed defects to `fail` and missing evidence to `pending`. Report authorized baseline exceptions separately.
 
