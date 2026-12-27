@@ -21,9 +21,13 @@ class Decision(NamedTuple):
 
 class _Action(str, Enum):
     REPAIR = "repair"
+    CHALLENGE = "challenge"
+    RECOVERY = "recovery"
 
 
 _MAX_ROUNDS = 8
+_CHALLENGE_AT = 2
+_RECOVER_AT = 3
 
 
 class _Defect(NamedTuple):
@@ -33,7 +37,22 @@ class _Defect(NamedTuple):
     last_repair: str = ""
     accepted_approach: str | None = None
 
+    def action(self) -> _Action:
+        if self.stalls >= _RECOVER_AT:
+            return _Action.RECOVERY
+        if self.stalls == _CHALLENGE_AT and not self.accepted_approach:
+            return _Action.CHALLENGE
         return _Action.REPAIR
+
+    def reassess(self, challenge: Challenge) -> "_Defect":
+        if self.closed or self.stalls != _CHALLENGE_AT:
+            return self
+        has_revision = (
+            challenge.decision == "accepted"
+            and challenge.revised_diagnosis.strip() != challenge.prior_diagnosis.strip()
+            and challenge.revised_approach.strip() != self.last_repair.strip()
+        )
+        return self._replace(accepted_approach=challenge.revised_approach if has_revision else None)
 
     def reopen(self) -> "_Defect":
         if not self.closed:
@@ -54,6 +73,12 @@ def _review_repairs(*, defects: dict[str, _Defect], current: ReviewRound) -> lis
             reasons.append(f"{key} requires an open defect before repair")
             continue
         repair = current.repairs[key]
+        if defect.action() != _Action.REPAIR:
+            reasons.append(f"{key} requires {defect.action().value} before further repairs")
+            continue
+        if defect.accepted_approach and repair != defect.accepted_approach:
+            reasons.append(f"{key} requires the accepted repair approach")
+            continue
         defects[key] = defect.after_repair(key in current.closed)._replace(last_repair=repair)
     return reasons
 
@@ -68,6 +93,9 @@ def _replay(history: History) -> tuple[dict[str, _Defect], tuple[str, ...]]:
         for candidate in current.candidates:
             if candidate.ruling == "confirmed":
                 defects[candidate.id] = defects.get(candidate.id, _Defect()).reopen()
+        for challenge in current.challenges:
+            if challenge.id in defects:
+                defects[challenge.id] = defects[challenge.id].reassess(challenge)
     return defects, tuple(reasons)
 
 
@@ -99,6 +127,7 @@ def decide(history: History) -> Decision:
     result = _outcome(history=history, open_ids=open_ids, reasons=reasons)
     has_allowance = history.rounds_spent < _limit(history)
     can_review = has_allowance and (not history.rounds or result == "fail")
+    actions = {key: defects[key].action().value for key in open_ids} if can_review else {}
     pending_checks = _missing_checks(history)
     return Decision(
         round=history.rounds_spent,
@@ -107,6 +136,7 @@ def decide(history: History) -> Decision:
         closed_ids=closed_ids,
         stalls={key: defect.stalls for key, defect in defects.items()},
         recurrences={key: defect.recurrences for key, defect in defects.items()},
+        actions=actions,
         reasons=reasons,
         pending_checks=pending_checks,
         pending_work=open_ids + pending_checks,
