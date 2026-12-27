@@ -9,9 +9,12 @@
 # wholesale by capture-script-behavior.py, which would drop any
 # test added to it by hand.
 
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 import json
 import subprocess
 import sys
+from threading import Barrier
 from pathlib import Path
 
 import pytest
@@ -493,3 +496,194 @@ def test_only_matching_recorded_review_attempts_are_free_of_ordinary_dispatch_ch
     attempts.append({**attempt("fail", SIG_DB), "review": {"review_id": "task-5", "index": 2}})
     budget = verdict_for(tmp_path, attempts, history=history, single_task=True, flag="--budget")
     assert budget["non_pass_dispatches"] == 1
+
+
+def saved_run(tmp_path, history, *, previous=None, status="pending"):
+    task = {
+        "id": "4", "status": status, "depends_on": [],
+        "head": history["assignment"]["revision"], "review_assignment": history["assignment"],
+    }
+    attempts = [attempt("pass", "")]
+    if previous:
+        task["review_history"] = previous
+        for reference, entry in zip(review_attempts(previous), previous["rounds"]):
+            attempts.append({**reference, "result": entry["verdict"]})
+    path = tmp_path / "run.json"
+    path.write_text(json.dumps({"phase": "tasks", "tasks": [task], "attempts": attempts, "gate_dispatches": 0}))
+    return path
+
+
+def save_review(path, previous, history, *, delivery="update", barrier=None):
+    update = path.with_name(f"{delivery}.json")
+    update.write_text(json.dumps({"task": "4", "previous": previous, "review_history": history}))
+    if barrier:
+        barrier.wait(timeout=10)
+    return subprocess.run(
+        [sys.executable, SCRIPT, "--save-review", path, update], capture_output=True, text=True,
+    )
+
+
+def report(path, *flags):
+    result = subprocess.run([sys.executable, SCRIPT, *flags, path], text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def pending_discovery():
+    history = review_history(1)
+    current = history["rounds"][0]
+    current.update(verdict="pending", specialists=[], remaining=[])
+    current["candidates"] = [{
+        "id": DEFECT, "aliases": [], "category": "requirement", "evidence": f"orders.py reproduces {DEFECT}",
+    }]
+    return history
+
+
+def test_resumes_the_unfinished_ruling_and_specialist_on_one_round_without_retrying_the_task(tmp_path):
+    pending = pending_discovery()
+    path = saved_run(tmp_path, pending)
+    result = save_review(path, None, pending)
+    assert result.returncode == 0, result.stderr
+    state = json.loads(path.read_text())
+    assert state["tasks"][0].get("review_history") == pending
+    assert [entry["result"] for entry in state["attempts"]] == ["pass", "pending"]
+    assert report(path)["action"] == "pending"
+    assert DEFECT in report(path)["reason"]
+    assert report(path, "--eligible-set")["tasks"] == []
+    assert report(path, "--budget")["non_pass_dispatches"] == 0
+    assert save_review(path, None, review_history(1)).returncode == 1
+    assert json.loads(path.read_text()) == state
+    ruled = review_history(1)
+    ruled["rounds"][0].update(verdict="pending", specialists=[])
+    result = save_review(path, pending, ruled)
+    assert result.returncode == 0, result.stderr
+    assert "harness-reviewer" in report(path)["reason"]
+    completed = review_history(1)
+    result = save_review(path, ruled, completed)
+    assert result.returncode == 0, result.stderr
+    assert report(path)["action"] == "retry"
+    assert report(path, "--eligible-set")["tasks"] == ["4"]
+    assert [entry["result"] for entry in json.loads(path.read_text())["attempts"]] == ["pass", "fail"]
+
+
+def test_saves_only_one_of_two_competing_results_for_the_same_prior_implementation_record(tmp_path):
+    pending = pending_discovery()
+    path = saved_run(tmp_path, pending, previous=pending)
+    records = [review_history(1), review_history(1)]
+    records[1]["rounds"][0]["specialists"][0]["evidence"] = "Reproduced simultaneous order writes"
+    barrier = Barrier(2)
+    with path.open() as prior, ThreadPoolExecutor(max_workers=2) as pool:
+        writes = [
+            pool.submit(save_review, path, pending, record, delivery=f"result-{index}", barrier=barrier)
+            for index, record in enumerate(records)
+        ]
+        results = [write.result() for write in writes]
+        original = json.load(prior)
+    codes = [result.returncode for result in results]
+    assert sorted(codes) == [0, 1], [result.stderr for result in results]
+    assert original["tasks"][0]["review_history"] == pending
+    winner = records[codes.index(0)]
+    saved = json.loads(path.read_text())
+    assert saved["tasks"][0]["review_history"] == winner
+    assert [entry["result"] for entry in saved["attempts"]] == ["pass", "fail"]
+    assert report(path)["action"] == "retry"
+    assert save_review(path, pending, winner).returncode == 0
+    assert json.loads(path.read_text()) == saved
+    assert save_review(path, pending, records[codes.index(1)]).returncode == 1
+    assert json.loads(path.read_text()) == saved
+
+
+def test_keeps_a_defect_in_recovery_after_restart_and_blocks_another_repair_or_approval(tmp_path):
+    history = review_history(4, reassessment="accepted")
+    history["rounds"][-1]["recoveries"] = [{
+        "id": DEFECT, "round": 4, "status": "open", "attempts": 3,
+        "evidence": "Two orders still overwrite each other", "reason": "Investigate file locking",
+    }]
+    path = saved_run(tmp_path, history, previous=review_history(3, reassessment="accepted"))
+    before = json.loads(path.read_text())
+    result = save_review(path, before["tasks"][0]["review_history"], history)
+    assert result.returncode == 0, result.stderr
+    saved = json.loads(path.read_text())
+    assert saved["tasks"][0]["review_history"] == history
+    assert report(path)["action"] == "recovery"
+    assert DEFECT in report(path)["reason"]
+    assert report(path, "--next-eligible")["task"] == "none"
+    assert report(path, "--eligible-set")["tasks"] == []
+    assert report(path, "--budget")["non_pass_dispatches"] == 0
+    replacement = deepcopy(history)
+    replacement["rounds"][-1]["recoveries"].clear()
+    assert save_review(path, history, replacement).returncode == 1
+    approval = review_history(5, reassessment="accepted")
+    approval["rounds"][:4] = history["rounds"]
+    final = approval["rounds"][-1]
+    final.update(verdict="pass", remaining=[], closed=[DEFECT])
+    final["specialists"][0].update(outcome="pass", evidence="Both orders saved")
+    saved["tasks"][0].update(head=final["revision"], review_assignment=approval["assignment"])
+    path.write_text(json.dumps(saved))
+    assert save_review(path, history, approval).returncode == 1
+    assert json.loads(path.read_text()) == saved
+
+
+def approved_history():
+    history = review_history(2)
+    final = history["rounds"][-1]
+    final.update(verdict="pass", remaining=[], closed=[DEFECT])
+    final["specialists"][0].update(outcome="pass", evidence="Both concurrent writes survived")
+    return history
+
+
+def test_holds_a_resumed_task_when_specialist_approval_covers_only_the_previous_revision(tmp_path):
+    history = approved_history()
+    current = history["rounds"][-1]
+    current["specialists"][0]["revision"] = current["prior_revision"]
+    previous = review_history(1)
+    path = saved_run(tmp_path, history, previous=previous, status="done")
+    before = path.read_bytes()
+    result = save_review(path, previous, history)
+    assert result.returncode == 1
+    assert "revision" in result.stderr.lower()
+    assert path.read_bytes() == before
+    assert report(path)["action"] == "stuck"
+    current["specialists"][0]["revision"] = current["revision"]
+    result = save_review(path, previous, history)
+    assert result.returncode == 0, result.stderr
+    assert report(path)["action"] == "gates"
+    assert json.loads(path.read_text())["tasks"][0]["review_history"] == history
+
+
+@pytest.mark.parametrize("change", ["identity", "evidence", "head"])
+def test_refuses_to_replace_prior_evidence_or_accept_the_wrong_assignment_or_revision(tmp_path, change):
+    previous = review_history(1)
+    history = approved_history()
+    path = saved_run(tmp_path, history, previous=previous)
+    if change == "identity":
+        history["assignment"]["review_id"] = "task-9"
+        for entry in history["rounds"]:
+            entry["review_id"] = "task-9"
+    elif change == "evidence":
+        history["rounds"][0]["checks"][0]["evidence"] = "Edited the original run"
+    else:
+        state = json.loads(path.read_text())
+        state["tasks"][0]["head"] = "f" * 40
+        path.write_text(json.dumps(state))
+    before = path.read_bytes()
+    assert save_review(path, previous, history).returncode == 1
+    assert path.read_bytes() == before
+
+
+def test_preserves_a_human_stop_when_a_delayed_approval_arrives(tmp_path):
+    history = approved_history()
+    previous = review_history(1)
+    path = saved_run(tmp_path, history, previous=previous)
+    state = json.loads(path.read_text())
+    stop = attempt("blocked", "Awaiting permission to update orders")
+    state["attempts"].append(stop)
+    path.write_text(json.dumps(state))
+    result = save_review(path, previous, history)
+    assert result.returncode == 0, result.stderr
+    saved = json.loads(path.read_text())
+    assert saved["tasks"][0]["review_history"] == history
+    assert stop in saved["attempts"]
+    assert report(path)["action"] == "stuck"
+    assert report(path, "--eligible-set")["tasks"] == []
+    assert report(path, "--next-eligible")["task"] == "none"
