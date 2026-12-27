@@ -5,7 +5,7 @@ Supply a `Context`/`Units`/`Verification`/`Optional` block verbatim using the In
 
 Build one block per layer using only that layer's units. Follow the plan's task grouping, innermost layer first. Treat an ungrouped task as one layer.
 
-Pass the same block and required [task label](../../test-driven-development/SKILL.md) to all three roles. Send the chunk, layer and attempt separately.
+Share the layer's inputs and required [task label](../../test-driven-development/SKILL.md) across all three roles. Send the chunk, layer and attempt separately.
 
 Read Units, Verification, and Files from the task's `### N.` entry under the appendix `## Task Breakdown`, and its planned-test titles from the criterion entries' Automated tests leaves tagged `// T<N>`.
 
@@ -20,7 +20,7 @@ Read Units, Verification, and Files from the task's `### N.` entry under the app
 - **Verification**: the task's **task-scoped verification commands only**, when the plan names any.
   - Remove repo-wide and full-suite commands such as `test:agentic` and `yarn lint` before dispatch. A subagent verifies only its own change.
   - The §8.3 gate checks removed requirements when enabled. Otherwise, list them in §8.4's package.
-  - If the plan names no task-scoped commands, **omit the field**. `tdd-green-coder.md` derives a command. Check it per [`derived-verification.md`](derived-verification.md).
+  - If none remain, omit Verification only for the writer. [Check the derived command and source](derived-verification.md) and pass both to RED and GREEN.
 
 - **Optional**:
   - `files:` - the task's **Files (logical order)** list as the **starting set** - touch more when needed, per §4.3.

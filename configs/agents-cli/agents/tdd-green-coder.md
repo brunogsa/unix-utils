@@ -93,7 +93,7 @@ Start with the dispatch prompt. You need no local files, plan or spec to begin.
 
     When deferring lint or typecheck, pass along the final commands and scope the caller accepted.
 
-Report `blocked` for missing Units, Verification, `red-commit:`, `red-log:` or `run-label`. Proceed without unusable optional fields. Report each omission once.
+Report `blocked` for missing Units, `red-commit:`, `red-log:` or `run-label`. Proceed without unusable optional fields. Report each omission once.
 
 ## Sources and tools
 
