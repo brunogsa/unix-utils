@@ -7,7 +7,7 @@ from pathlib import Path
 from delivery_plan import Hold
 from draft_publication import publication
 from task_integration import transition
-from worker_recovery import recover_workers, revise, verify_notice, verify_run
+from worker_recovery import reconcile_integration, recover_workers, revise, verify_notice, verify_run
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from quality_metrics.atomic_write import write_text_atomically
@@ -66,7 +66,7 @@ def check_pause(request, directory, records):
         verify_run(request, records)
         checkpoint.unlink()
         return True
-    if action not in ("account", "finish", "confirm", "reconcile_stopped"):
+    if action not in ("account", "finish", "confirm", "reconcile_stopped", "reconcile_integration"):
         raise Hold(checkpoint.read_text())
     return False
 
@@ -79,6 +79,10 @@ def next_record(request, records, directory):
         return recover_workers(request, records, (directory / "run.hold").exists())
     if record.get("failed") and action != "finish":
         raise Hold(f"{event['pr']} requires a retry after worker failure")
+    if action == "reconcile_integration":
+        if not pause_checkpoint(directory).exists():
+            raise Hold("Pause the run before reconciling integration")
+        return reconcile_integration(request, records)
     label = event["pr"]
     if action == "resume" and record.get("draft") and request["prs"][label]["status"] == "open":
         verify_run(request, {label: record})

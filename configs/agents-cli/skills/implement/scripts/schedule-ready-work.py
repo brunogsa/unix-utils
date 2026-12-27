@@ -101,8 +101,10 @@ def integration_record(request, label, number, parents, records):
         record = records[label]
         verify_integration(request, label, parents, record)
         return record
+    integration = create_integration(request, label, parents, number)
     return {
-        "integration": create_integration(request, label, parents, number),
+        "integration": integration,
+        "prepared_task": {"task": int(number), "scope": request["tasks"][number], "tip": integration["tip"]},
         "parent_tips": parents, "root_tip": request["tip"], "owner": pr["owner"],
         "active": [], "completed": [], "pending": [], "workers": {},
     }
@@ -147,6 +149,7 @@ on that candidate. resume accepts an approved descendant of the recorded integra
 publish returns one local handoff after final approval. confirm records the verified draft or its absence.
 pause stops dispatch across the run. fail holds a local PR and descendants or stops the run for shared risks.
 account confirms a worker stopped. retry clears a local failure and resume rechecks a paused run.
+reconcile_integration records a verified interrupted fast-forward during a pause. Prepare and review again after resume.
 heavy runs an active task command and returns its status and exit code.
 Exit 0 for a decision, 1 for invalid input.""")
 

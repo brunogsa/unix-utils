@@ -2,7 +2,8 @@ from delivery_plan import Hold, git, read_plan, ready_base
 from draft_publication import verify_open_draft
 from machine_headroom import headroom_hold
 from task_integration import (
-    clean_directory, require_next, transition, verify_eligible_tasks, verify_integration, verify_record, with_completed,
+    advance, clean_directory, require_next, transition, verify_approval, verify_eligible_tasks, verify_integration,
+    verify_record, with_completed,
 )
 
 
@@ -44,6 +45,8 @@ def worker_attempt(worker):
 
 
 def activate_worker(record, worker):
+    record = record.copy()
+    record.pop("prepared_task", None)
     task = worker["task"]
     number = str(task)
     previous = record["workers"].get(number)
@@ -58,7 +61,7 @@ def verify_notice(event, records):
     action = event["action"]
     if action == "fail" and "task" not in event:
         return
-    if action not in ("finish", "fail", "account", "reconcile_stopped"):
+    if action not in ("finish", "fail", "account", "reconcile_stopped", "reconcile_integration"):
         return
     task = event["task"]
     record = records[event["pr"]]
@@ -101,6 +104,21 @@ def stop_worker(record, task):
     return {**record, "active": [number for number in record["active"] if number != task]}
 
 
+def verify_prepared_checkout(request, label, record):
+    progress = ("failed", "candidate", "accepted", "gate_fix")
+    if record["pending"] or record["completed"] or any(field in record for field in progress):
+        raise Hold(f"{label} has progress without a worker")
+    plan = read_plan(request)
+    prepared = record["prepared_task"]
+    task = prepared["task"]
+    if task not in eligible_tasks(request, plan)[label] or str(task) in plan.done:
+        raise Hold(f"{label} requires the original eligible task")
+    if prepared["scope"] != request["tasks"][str(task)] or prepared["tip"] != record["integration"]["tip"]:
+        raise Hold(f"{label} prepared assignment changed")
+    parents = ready_base(request, plan, label, str(task), [])
+    verify_integration(request, label, parents, record)
+
+
 def verify_stopped(request, label, record):
     if record["active"]:
         raise Hold(f"{label} must account for workers {record['active']}")
@@ -108,6 +126,8 @@ def verify_stopped(request, label, record):
         raise Hold(f"{label} must reconcile publication before resuming")
     if record.get("draft"):
         verify_open_draft(request, label, record)
+    elif not record["workers"]:
+        verify_prepared_checkout(request, label, record)
     else:
         verify_record(request, label, record)
     for worker in record["workers"].values():
@@ -122,6 +142,35 @@ def verify_run(request, records):
         raise Hold("Resume requires active authorization")
     for label, record in records.items():
         verify_stopped(request, label, record)
+
+
+def interrupted_candidate(event, record):
+    candidate = record["candidate"]
+    worker = record["workers"][str(event["task"])]
+    if not candidate or event["verified"] is not True or "attempt" not in event:
+        raise Hold("Verify the prepared integration and its dispatch attempt")
+    verify_approval(event, candidate, record["owner"])
+    if worker["pr"] != event["pr"] or worker["task"] != event["task"]:
+        raise Hold("Integration must match the recorded worker")
+    base = record["integration"]["tip"]
+    tip = worker["tip"]
+    if candidate != {"pr": event["pr"], "task": event["task"], "base_tip": base, "tip": tip} or tip == base:
+        raise Hold("Expected an interrupted fast-forward to the prepared tip")
+    git("merge-base", "--is-ancestor", base, tip)
+    return advance(record, tip)
+
+
+def reconcile_integration(request, records):
+    event = request["event"]
+    label = event["pr"]
+    record = records[label]
+    if request["active"] or record.get("draft"):
+        raise Hold(f"{label} requires a stopped run and a pending integration")
+    plan = with_completed(read_plan(request), record)
+    require_next(plan.changes[label], record, event["task"])
+    updated = interrupted_candidate(event, record)
+    verify_run(request, {**records, label: updated})
+    return updated
 
 
 def recover_workers(request, records, pause):
