@@ -160,6 +160,29 @@ def independent_investigator(*, name: str, stalled: ReviewRound) -> bool:
     return all(specialist.name.strip().casefold() != identity for specialist in stalled.specialists)
 
 
+def _reuses_challenge(*, entry: Recovery, current: ReviewRound) -> bool:
+    for challenge in current.challenges:
+        if challenge.id != entry.id:
+            continue
+        if entry.cause.strip() in (challenge.prior_diagnosis.strip(), challenge.revised_diagnosis.strip()):
+            return True
+        if entry.approach.strip() == challenge.revised_approach.strip():
+            return True
+    return False
+
+
+def _new_evidence(*, entry: Recovery, history: History) -> bool:
+    for current in history.rounds[:entry.round]:
+        for candidate in current.candidates:
+            if candidate.id == entry.id and candidate.evidence.strip() == entry.causal_evidence.strip():
+                return False
+        if _reuses_challenge(entry=entry, current=current):
+            return False
+        if entry.approach.strip() == current.repairs.get(entry.id, "").strip():
+            return False
+    return True
+
+
 def _confirmed_repair(entry: Recovery, *, history: History) -> bool:
     confirmation = entry.confirmation
     if not entry.authorized or not entry.investigator or not confirmation:
@@ -175,7 +198,7 @@ def _confirmed_repair(entry: Recovery, *, history: History) -> bool:
         and confirmation["cause"] == entry.cause
         and confirmation["evidence"] == entry.causal_evidence
         and entry.causal_evidence.strip() != entry.evidence.strip()
-        and entry.approach.strip() != stalled.repairs[entry.id].strip()
+        and _new_evidence(entry=entry, history=history)
     )
 
 
