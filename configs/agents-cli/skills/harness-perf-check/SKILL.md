@@ -20,7 +20,7 @@ Claude treats `/harness-perf-check this repo`, `... here` and `... current` as `
 
 ## Budgets
 
-[Research index](references/research.md) lists the sources for these budgets.
+See the [research index](references/research.md) for evidence and local policy. Count limits are inclusive.
 
 | Target | Budget | Rationale |
 |---|---|---|
@@ -38,10 +38,13 @@ Claude treats `/harness-perf-check this repo`, `... here` and `... current` as `
 | Bundled file non-blank lines | 256 | The user chose this to match 1024 words at about 4 words per line. |
 | Bundled file `## ` headings | At least 1 above 512 words | Headings help readers find a section without reading the whole file. `assets/flowchart.md` is exempt. |
 | Density violations across all .md | 0 | Density rule (256 chars / 32 words per line) - see [check-doc-format](../check-doc-format/SKILL.md) |
-| CLAUDE.md [Instruction] count | 100 | [Reserved share for always-loaded principles - deliberately tight vs. IFScale 500 ceiling](references/research-instruction-load-budgets.md#instruction-count-budgets) |
-| Combined instruction load | 200 | Sum the four measured components below. Fail above 200. |
-| *-standards [Instruction] total (sum across `*-standards/SKILL.md`) | 200 | [Reserved share for lazy-loaded standards skills - deliberately tight vs. IFScale 500 ceiling](references/research-instruction-load-budgets.md#instruction-count-budgets) |
-| *-standards declared `instructions-budget` total | 200 | Report OVER if the total exceeds 200 or a counted skill omits its budget. |
+| Global instructions | 32 | Count marked rules in CLAUDE.md once, including through symlinks. |
+| Common instructions | 128 | Include marked rules in manual standards. |
+| Common declared budgets | 128 | Check the sum of `instructions-budget` values separately. |
+| Canonical roles | 16 | Count each role once across clients, including both built-in overrides. Skip aliases and generated copies. |
+| Discoverable skills | 64 | Count personal skills the model can select. |
+| Authored principles | 16 | Count each authored `principle-*` skill once. Skip its prose. |
+| [Instruction Load](references/research-instruction-load-budgets.md#instruction-count-budgets) | 256 | Add global instructions, measured common instructions, canonical roles and discoverable skills. |
 | CRITICAL ratio per file ([Instruction] lines marked CRITICAL ÷ [Instruction] count) | 16% | [Emphasis-salience reasoning - not measured](references/research-instruction-load-budgets.md#critical-emphasis-ratio) |
 | CRITICAL [Instruction] lines with no [Why] in the next 3 non-blank lines | 0 | Readers need to know why the rule takes priority. |
 | [Why] lines over 128 bytes | 0 | The user chose a limit below the median [Why] length to shorten typical explanations. |
@@ -53,36 +56,31 @@ The checks exclude `synced/` because upstream updates replace local edits. Only 
 
 Bundled file budgets cover skill references and assets (`references/*.md`, `assets/*.md`) and all Markdown under `formats/` beside the resolved skills directory.
 
-The density check covers those files, CLAUDE.md, every `SKILL.md` and `~/.claude/agents/*.md`.
+The density check covers those files, CLAUDE.md, every `SKILL.md` and canonical agent Markdown files.
 
-### Instruction-density measurement (markers)
+### Counting rules and entries
 
-Use the [counting conventions](../instruct-why-pairs/SKILL.md) for the instruction count and CRITICAL ratio.
+Follow the [counting conventions](../instruct-why-pairs/SKILL.md) for markers and CRITICAL ratios. Global guidance and every standard need at least one marked instruction.
 
-Add these four costs once each.
+Use Claude metadata. Count eligible skills even with `user-invocable: false`. Exclude skills with `disable-model-invocation: true` from discovery.
 
-- Global instructions in CLAUDE.md, linked to AGENTS.md here.
-- Actual shared standards instructions, including logging and code comments.
-- Canonical agent Markdown files, excluding aliases and generated copies.
-- Authored skills unless `disable-model-invocation: true`. Count false and omitted regardless of `user-invocable`.
+Include manual skills in authored skill counts, size checks and resource checks. Count each independent entry once.
 
-These exclusions affect only measured and declared standards totals. Skill entries and individual limits still apply.
+Classify each `*-standards` skill by the name before its suffix. An unclassified standard fails the audit.
 
-- `skill-standards`
-- `agent-standards`
-- `agents-md-standards`
-- `doc-sections-standards`
-- `slack-standards`
-- `script-standards`
-- `hook-standards`
+| Group | Standards and individual instruction caps |
+|---|---|
+| Common | code and test 32 each, debug 16 |
+| Common | task, doc, commit, logging, code-comment and proof 8 each |
+| Separate | agent 32, agents-md 16, doc-sections 20, script 12, skill 64, hook 6, slack 5 |
 
-A CLAUDE.md or *-standards skill with zero [Instruction] markers fails the check.
-
-Mark missing rules or reclassify skills without rules.
+Exclude separate standards from both common totals. Discovery still counts eligible entries in both groups.
 
 ### Word- and line-budget overrides
 
-The user can raise a skill’s word limit by adding `words-budget: N` to its YAML frontmatter.
+Only the user can add or raise `words-budget` and `lines-budget` in YAML frontmatter. A skill can allow up to 4096 words. Higher values fail the check.
+
+The ceiling rounds up 5,000 tokens at 0.75 words per token to allow room for inline examples.
 
 ```yaml
 ---
@@ -92,47 +90,29 @@ words-budget: 4096
 ---
 ```
 
-Inline examples can double a skill’s length. Frontmatter keeps exceptions with the skill.
-
-The `SKILL.md` ceiling is 4096 words, rounded up from 5,000 tokens at 0.75 words per token.
-
-Higher values fail the check, which names the file and budget. Bundled file overrides have no cap.
-
 The report shows `words=N(>budget (override; default=2048))` only when the skill exceeds its effective word budget.
 
-Bundled files accept `words-budget:` and `lines-budget:` in their own frontmatter. The defaults are 1024 words and 256 lines. Description, name and count budgets stay global.
+Bundled files allow any word or line limit. Heading, description, name and count limits stay fixed.
 
-Double the default until the file fits, for example 1024, 2048, then 4096. Override only an exceeded limit. An unnecessary `lines-budget` suggests an exemption the file never needed.
+If you propose an override, include trimming options. Double the default until the file fits. Override only exceeded limits.
 
-In a `#` comment in frontmatter, explain why you could not shorten the file further. `check.py` skips comments and reads only lines with exactly two fields.
+Explain in a `#` frontmatter comment why further cuts would lose information. `check.py` skips comments and reads only lines with exactly two fields.
 
-The heading check allows no override. Add `## ` headings to identify sections.
+### Per-skill instruction budgets
 
-**CRITICAL: Only the user adds `words-budget` or `lines-budget`, in a SKILL.md or a bundled file. AI must never autonomously set or raise one.**
+Only `*-standards/SKILL.md` files declare `instructions-budget`. Each needs a positive value. Only the user can set or raise it.
 
-- When a file exceeds its word budget, follow the trim hierarchy below.
-
-- AI may **propose** an override alongside the trimming alternatives. Only the user can apply one.
-
-- The user decides whether the added complexity warrants a higher limit.
-
-### Per-skill instructions-budget override
-
-Only `*-standards/SKILL.md` files declare `instructions-budget: N`. Every such file needs one.
+Check each rule count against its declaration. Both the declaration and the count must fit the individual cap.
 
 ```yaml
 ---
-name: example-standards
+name: proof-standards
 description: "..."
-instructions-budget: 90
+instructions-budget: 7
 ---
 ```
 
-Per-skill budgets allocate the shared 200 across standards.
-
-The audit names each standards skill missing its budget and fails the run.
-
-**Only the user may set or raise `instructions-budget`.**
+With this declaration, 8 rules exceed the budget even though the individual cap allows 8.
 
 When a skill exceeds its instruction limit, look for ways to reduce the count in this order.
 
@@ -163,16 +143,18 @@ scripts/check.py           # user mode
 scripts/check.py <path>    # repo mode
 ```
 
-- Both modes audit `agents/*.md` against the canonical `~/.claude/agents` directory. The audit fails if `readlink -f` cannot resolve it.
+- In a unix-utils checkout, audit its own `configs/agents-cli/agents/*.md`. Otherwise use the canonical `~/.claude/agents` directory.
+
+- Personal and unix-utils audits require complete inventories. Unrelated projects can lack global guidance and roles.
 - The script exits 0 if all budgets pass and 1 otherwise.
 
 ## Full suite
 
 User and unix-utils audits run the entire suite once through `run-tests.py`. Measure elapsed time including the runner’s headroom check. Ordinary test runs have no time limit.
 
-Use the actual worker count to look up [the baseline](suite-baselines.json). Report workers, seconds, baseline, limit, percentage change and verdict.
+Compare unrounded elapsed time against [the baseline](suite-baselines.json) for the same machine and actual worker count, 1 through 11. Equality at 125% fails.
 
-A missing or incompatible measurement, incomplete run or test failure fails the audit.
+Report workers, seconds, baseline, limit, percentage change and verdict. Invalid or missing baselines, unverified runs and failed or incomplete tests fail the audit.
 
 When explicitly calibrating, time one successful full run per worker count with `./run-tests.py -- -n N`. Verify how many workers actually ran. Record the machine, commit and seconds.
 
@@ -180,7 +162,11 @@ Keep the shared worker limits. Never update a baseline automatically.
 
 ## Report and triage
 
-Report each measurement, limit and verdict. List the files over budget, the CRITICAL ratio for each skill and the density totals.
+Report names, counts, limits, differences and each failure. Include CRITICAL ratios and density totals. Never substitute zero for missing data.
+
+Fail missing, empty, partial, malformed, skipped, weakened or redefined measurements by name. Require independent verification of any measurement change.
+
+Adoption can continue with reported overages. Final sign-off requires every check to pass. Never reset budgets or demote entries automatically to clear an overage.
 
 When prose exceeds a limit, offer to have an agent look for cuts. With approval, start `agent(subAgent=performance-check-auditor, title=Audit performance-check overages)`.
 

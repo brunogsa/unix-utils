@@ -5,7 +5,7 @@ import importlib
 
 import pytest
 
-from perf_check_support import new_fixture, run_check
+from perf_check_support import new_fixture, run_check, run_check_in_process
 
 write_shell_stub = importlib.import_module("shell_stub").write_shell_stub
 
@@ -44,14 +44,45 @@ def test_a_scan_that_dies_before_finding_anything_still_fails(tmp_path, fake_hom
     assert "Total violations: 0 (OK)" not in report
 
 
+@pytest.mark.parametrize("check", [run_check, run_check_in_process])
+def test_a_clean_density_scan_passes_the_audit(tmp_path, fake_home, check):
+    fixture = new_fixture(tmp_path)
+    install_density_stub(fake_home, "exit 0")
+
+    result = check(fixture, fake_home)
+
+    assert result.returncode == 0, result.stdout
+    assert "Total violations: 0 (OK)" in result.stdout
+
+
+@pytest.mark.parametrize("check", [run_check, run_check_in_process])
+@pytest.mark.parametrize("body", [
+    pytest.param("exit 1", id="empty-output"),
+    pytest.param('printf "== a.md\\ninvalid row\\n"; exit 1', id="unparseable-output"),
+])
+def test_a_failed_scan_without_parseable_violations_cannot_report_success(tmp_path, fake_home, body, check):
+    fixture = new_fixture(tmp_path)
+    install_density_stub(fake_home, body)
+
+    result = check(fixture, fake_home)
+
+    assert result.returncode == 1
+    assert "FAIL density scan could not complete: exit 1 without a complete result" in result.stdout
+    assert "Total violations: 0 (OK)" not in result.stdout
+    assert "All budgets met" not in result.stdout
+
+
+@pytest.mark.parametrize("check", [run_check, run_check_in_process])
 def test_a_completed_scan_with_violations_reports_the_count_as_over_per_file(
-    tmp_path, fake_home
+    tmp_path, fake_home, check
 ):
-    fixture = new_fixture(tmp_path, "# Principles\n")
+    fixture = new_fixture(tmp_path)
     install_density_stub(fake_home, 'printf "== a.md\\n3:300:40\\n9:280:35\\n"; exit 1')
 
-    report = run_check(fixture, fake_home).stdout
+    result = check(fixture, fake_home)
 
+    assert result.returncode == 1
+    report = result.stdout
     assert "Total violations: 2 (OVER)" in report
     assert "- a.md: 2" in report
     assert "density scan could not complete" not in report

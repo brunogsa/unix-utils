@@ -27,8 +27,13 @@ def _captured(command, stderr):
 def agent_contract(script, agents_dir, agent_count):
     """The contract status row, the failure section and whether
     any agent fails."""
-    _code, output, _errors = _captured([script, agents_dir], subprocess.STDOUT)
+    if agents_dir is None:
+        return "| Agent-authoring contract | - | - | No agents directory |", [], False
+    code, output, _errors = _captured([script, agents_dir], subprocess.STDOUT)
     offending = sum(1 for line in output.split("\n") if line.startswith("== "))
+    if code and not offending:
+        failure = f"Agent contract check failed for {agents_dir} (exit {code})"
+        return f"| {failure} | - | 0 | OVER |", [failure, output, ""], True
     row = (
         f"| Agent-authoring contract failures ({agents_dir}) | {offending} of {agent_count}"
         f" | 0 | {status_of(offending, 0)} |"
@@ -42,10 +47,11 @@ def density_section(script, targets):
     exiting past 1 stopped early, so its partial count never
     reads OK."""
     code, output, errors = _captured([script, "density", *targets], subprocess.PIPE)
-    if code not in DENSITY_COMPLETED_CODES:
-        return [DENSITY_HEADING, "", f"FAIL density scan could not complete: {errors}", ""], True
     lines = output.split("\n")
     total = sum(1 for line in lines if line[:1].isdigit() and line[:1].isascii())
+    if code not in DENSITY_COMPLETED_CODES or (code == 1 and not total):
+        reason = errors or f"exit {code} without a complete result"
+        return [DENSITY_HEADING, "", f"FAIL density scan could not complete: {reason}", ""], True
     status = "OVER" if total else "OK"
     section = [DENSITY_HEADING, "", f"Total violations: {total} ({status})"]
     if total:

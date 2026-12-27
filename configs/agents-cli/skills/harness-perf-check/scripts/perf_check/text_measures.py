@@ -5,7 +5,7 @@ and tabs, so counts match what grep, wc and awk report."""
 import re
 from pathlib import Path
 
-from perf_check.budgets import WHY_BYTES_BUDGET
+from perf_check.budgets import CRITICAL_RATIO_BUDGET, WHY_BYTES_BUDGET, critical_ratio_status
 
 LEADING_TAG = rb"^\s*(?:[-*]|[0-9]+\.)?\s*"
 INSTRUCTION = re.compile(LEADING_TAG + rb"\[Instruction\]")
@@ -163,3 +163,10 @@ def ratio_percent(part, total):
     """`part` as a percentage of `total`, rounded half up; 0
     when `total` is 0."""
     return int(part * 100 / total + 0.5) if total else 0
+
+
+def critical_ratio_display(source):
+    rounded = ratio_percent(source.criticals, source.instructions)
+    if rounded == CRITICAL_RATIO_BUDGET and critical_ratio_status(source) == "OVER":
+        return f"{source.criticals * 100 / source.instructions:.2f}"
+    return str(rounded)

@@ -1,51 +1,46 @@
 # Research - instruction-count and CRITICAL-emphasis budgets
 
-CLAUDE.md allows up to 100 `[Instruction]` markers. The `*-standards` total allows up to 200. Each file may mark up to 16% of its instructions CRITICAL.
+[The audit](../SKILL.md#budgets) applies local limits to Instruction Load, each component and each standard. A file can mark up to 16% of its rules CRITICAL.
 
-These limits govern how many rules a file may contain. See [`research-claudemd-budgets.md`](research-claudemd-budgets.md) for the separate CLAUDE.md line and word limits.
+See [`research-claudemd-budgets.md`](research-claudemd-budgets.md) for the separate CLAUDE.md line and word limits.
 
 [`research.md`](research.md) links to all three files and summarizes the limits in a table.
 
 ## Instruction-count budgets
 
-**Budgets: CLAUDE.md ≤ 100 [Instruction], `*-standards` total ≤ 200 [Instruction]**
+Instruction Load counts rules and entries in source files. A client can omit a listing, load a skill later or run an agent in a separate context.
 
-The limits divide space between rules that always load and rules loaded on demand. Both stay below the published ceiling of 500 instructions.
+The total cannot predict token use, skill activation or compliance.
 
-The checker limits both the actual instruction count and the sum of declared budgets to 200 each.
+| Component | Inclusive limit |
+|---|---:|
+| Global marked instructions | 32 |
+| Common marked instructions | 128 |
+| Canonical roles | 16 |
+| Discoverable skills | 64 |
+| Instruction Load | 256 |
 
-The combined 300 leaves room for 200 more instructions from repo-level CLAUDE.md, ad hoc rules and changes in marker counts.
+The four component caps add up to 240. The audit requires every component to pass independently. For example, 17 roles fail even with a total below 240.
 
-### Jaroslawicz et al. 2026 - 500-instruction ceiling
+The audit checks declared common budgets separately against 128. Only measured rules enter the common component.
 
-*How Many Instructions Can LLMs Follow at Once?* - arXiv:2507.11538 - https://arxiv.org/abs/2507.11538
+The [classification table](../SKILL.md#counting-rules-and-entries) lists the individual limits.
 
-IFScale tested 20 frontier models with 500 instructions requiring specific keywords.
-- Best frontier models drop to **68% accuracy at 500 instructions**.
-- Claude-Sonnet-class models show a **linear decline** in accuracy starting around 150-200 instructions.
-- Models follow earlier instructions more reliably than later ones, with a recency bias at the end.
+### What IFScale measured
 
-Above 500 instructions, every model in the benchmark struggles to follow the rules. The split keeps the combined count across files at or below that ceiling.
+Jaroslawicz et al., *How Many Instructions Can LLMs Follow at Once?* https://arxiv.org/abs/2507.11538
 
-### Why the 100 / 200 split (and not the full 500)
+IFScale tested keyword inclusion in 20 frontier models. The best models achieved 68% accuracy at 500 instructions.
 
-- **CLAUDE.md ≤ 100**. These principles load every time and compete for space in the system prompt.
-  - Limiting them to 100, half the original 200-line ceiling, reserves space for rules that apply across domains. Put domain-specific rules in a skill.
+Gemini 2.5 Pro and o3 held near-perfect accuracy through at least 150 instructions. Claude 3.7 Sonnet and GPT-4.1 declined roughly linearly across the range.
 
-- ***-standards ≤ 200**. This covers skills loaded only when needed, such as `code-`, `test-`, `doc-`, `debug-`, and `commit-standards`.
-  - Loading skills only when needed allows more instructions per load than CLAUDE.md. A shared limit keeps the combined count below the point where adherence declines.
+The [peak around 150 to 200 instructions](https://arxiv.org/html/2507.11538v1#S4) reflected a preference for earlier instructions.
 
-- **Why not budget the full 500?** IFScale shows that adherence has already declined by 500 instructions.
-  - Reserving 200 instructions leaves room for repo-level CLAUDE.md, extra rules for specific tasks and changes in marker counts.
+This benchmark establishes no safe threshold for coding tasks. The project chose the limits above.
 
-The checker enforces the two limits independently.
-- The report identifies which limit the file or skills exceeded.
-- Nobody needs to maintain a separate combined total.
-- Spare capacity in one group cannot increase the limit for the other.
+### Why use markers
 
-### Why deterministic markers, not LLM judgment
-
-Counting [Instruction] markers with `grep`/`awk` takes milliseconds and gives consistent results. LLM counts vary, take longer and consume part of the instruction budget under review.
+Counting `[Instruction]` markers gives the same result for the same file. Asking a model to identify rules can yield different counts on repeated runs.
 
 ---
 
@@ -69,9 +64,7 @@ Miller, *The Magical Number Seven, Plus or Minus Two: Some Limits on Our Capacit
 
 Human working memory holds about 7 ± 2 items. LLMs can attend to more items, but competing *priorities* pose a similar problem.
 
-Competing CRITICAL rules make conflicts harder to resolve. At 16%, about 200 CLAUDE.md instructions would allow 32 CRITICAL items. The combined 300 would allow about 48.
-
-Both counts exceed the cognitive limit. The comparison supports limiting emphasis without establishing an exact number.
+Competing CRITICAL rules make conflicts harder to resolve. The human memory comparison cannot establish a percentage for models.
 
 ### Anchor 3 - ConInstruct (2026) on conflict degradation
 
