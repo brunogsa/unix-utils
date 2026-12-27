@@ -636,6 +636,10 @@ def apply_review(*, state: dict, update: dict) -> reservations.ReviewSave | None
     reservations.require_valid_delivery(task_id=task_id, history=history)
     deliveries = reviews[len(legacy):]
     saved = saved_deliveries(task=task, legacy=legacy, deliveries=deliveries)
+    if reservations.WORKER_RETURNED in update:
+        dispatch = dispatch_state(state)
+        return reservations.return_worker(task=task, update=update, saved=saved, dispatch=dispatch,
+                                          exhausted=compute_budget_status(dispatch).exhausted)
     result = reservations.validate_update(task=task, saved=saved, history=history, update=update)
     if result is None:
         return None

@@ -54,6 +54,22 @@ def require_dispatch_authority(*, task: dict, dispatch: dict, exhausted: bool, s
         raise InvalidHistory(f"Task {task['id']} has unfinished dependencies")
 
 
+def return_worker(*, task: dict, update: dict, saved: History | None, dispatch: dict, exhausted: bool) -> ReviewSave:
+    require_dispatch_authority(task=task, dispatch=dispatch, exhausted=exhausted, status=_TaskStatus.IN_PROGRESS)
+    if update[WORKER_RETURNED] is not True or saved is None:
+        raise InvalidHistory("Worker return requires explicit completion and a saved review")
+    previous = task["review_history"]
+    if not same_json(saved=previous, proposed=update["review_history"]):
+        raise InvalidHistory("Worker return must preserve the saved review")
+    if not same_json(saved=previous, proposed=update["previous"]):
+        raise InvalidHistory("Worker return requires the current review")
+    available = set(decide(saved).actions.values())
+    if available.isdisjoint((_Action.INVESTIGATE, _Action.RESERVE_REPAIR)):
+        raise InvalidHistory("Worker return requires an eligible recovery")
+    task["status"] = _TaskStatus.PENDING
+    return ReviewSave(None)
+
+
 def _recovery_receipt(*, task_id: str, saved: History, entry: Recovery) -> DispatchReceipt | None:
     action = decide(saved).actions.get(entry.id)
     if action == _Action.INVESTIGATE and entry.investigator:
