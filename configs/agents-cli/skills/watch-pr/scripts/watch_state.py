@@ -156,14 +156,21 @@ def _archived_reviews(progress):
             decision = decide(history)
             if field == COMPLETED_RECORDS and decision.result != "pass":
                 raise WatchStateError(f"Review {history.assignment.review_id} requires verified approval")
-            if field == HELD_RECORDS and not _is_exhausted(decision):
-                raise WatchStateError(f"Review {history.assignment.review_id} must exhaust its rounds with open defects")
+            if field == HELD_RECORDS and not _is_exhausted(history=history, decision=decision):
+                raise WatchStateError(f"Review {history.assignment.review_id} must finish its last round with open defects")
             yield history
 
 
-def _is_exhausted(decision):
+def _is_exhausted(*, history, decision):
+    if not history.rounds:
+        return False
+    current = history.rounds[-1]
+    checks, reviewers = current.outstanding_results(history.assignment)
     return (
-        decision.result == "blocked"
+        current.verdict == "fail"
+        and not checks
+        and not reviewers
+        and decision.result == "blocked"
         and decision.open_ids
         and decision.reasons == ("The review allowance is exhausted",)
     )
