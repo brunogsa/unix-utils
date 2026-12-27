@@ -27,7 +27,7 @@ The diagrams and pseudocode below assume GitHub access. When access alone fails,
 
 - **Full-suite verdicts** - `GREEN` passes. `GREEN-WITH-EXCEPTIONS` keeps baseline or unclassifiable findings for the package. `HALT` stops on surviving failures or missing input.
 
-- **Loop verdicts**. `pending` holds incomplete reviews. `challenge` requests reassessment. `recovery` stops repairs and approval. `stuck` blocks dependents. `halt-budget` stops dispatch.
+- **Loop verdicts**. `pending` holds incomplete reviews. `challenge` requests reassessment. `recovery` freezes the affected defect and blocks task approval and dependents. `stuck` blocks dependents. `halt-budget` stops dispatch.
 
 - **`NOT PROVEN`** - A required check has insufficient current evidence. After-deploy verification stays pending until the expected merge and deploy are verified.
 
@@ -440,8 +440,10 @@ flowchart TD
 
   n28a --> n28b --> n28c
   n28c -->|"Pending or challenge"| n28f(["28f. Resume or reassess this round and replay"])
-  n28c -->|"Retry ordinary work or authorized repair"| n28g(["28g. Return to lane selection with feedback"])
-  n28c -->|"Recovery"| n28h(["28h. Save handoff, hold task and continue independent work"]):::state
+  n28c -->|"Retry ordinary work or only confirmed, authorized repair IDs on fail with can_review"| n28g(["28g. Return to lane selection with feedback"])
+  n28c -->|"Recovery"| n28h{"28h. Any missing or pending recovery handoffs?"}:::state
+  n28h -->|"Yes, require evidence and authority, save all as open and replay this round"| n28c
+  n28h -->|"No, keep recovery open"| n28e
   n28c -->|"Stuck"| n28d --> n28e
   n28c -->|"Halt-budget"| n28i(["28i. Halt at the ordinary batch limit"]):::gate
   n29 --> n30
@@ -910,10 +912,19 @@ def run_task(task, activate=True):
                     resume_or_reassess_and_replay_in_place_or_hold(task)     # 28f
                     continue
                 case "recovery":
-                    return save_handoff_and_select_independent_work(task)    # 28h
+                    if all_recovery_handoffs_open(task):                     # 28h
+                        return select_independent_work()
+                    require_handoff_evidence_and_authority_or_hold(task)
+                    save_and_verify_missing_or_pending_handoffs_as_open(task)
+                    report = reload_same_review_report(task)
+                    continue
                 case "retry":
                     load("debug-standards")
-                    task.feedback = require_permitted_feedback(result)       # 28g
+                    if result.saved_review:
+                        require_fail_and_can_review(result)
+                        task.feedback = confirmed_authorized_repair_ids_or_hold(result)
+                    else:
+                        task.feedback = require_permitted_feedback(result)   # 28g
                     break
                 case "stuck":
                     mark_blocked_and_chain_abort_dependents(task)            # 28d

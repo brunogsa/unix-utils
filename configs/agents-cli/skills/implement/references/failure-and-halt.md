@@ -48,9 +48,17 @@ Check the saved decision and loop verdict together. Hold claims on the affected 
 
 - Resume only unfinished `pending` work at the same index. Missing verdicts, disputed claims, incomplete confirmation, checks or specialist approval keep the task open.
 
-- For `challenge` record reassessment and replay before retry. Require the accepted approach. On `recovery`, save the handoff and freeze that ID's repair and task approval across restarts.
+- On `challenge`, hold that ID until reassessment accepts a revised diagnosis and approach. Replay before retry and require the accepted approach.
 
-- A review `retry` permits one batch of authorized, independently confirmed blockers only on `fail` with `can_review` and matching `repair` actions. Follow §4's edit permissions.
+- On `recovery`, hold repairs until you verify every required handoff is saved as `open`. Complete missing or pending handoffs only with the required evidence and authority.
+
+  Replay the saved decision for the same task and round without spending another round. Respect human stops and pending approvals.
+
+  Keep each recovery ID on hold across restarts. Block task approval and dependents while recovery stays open. If only held IDs remain, continue independent work.
+
+- On review `retry`, require `fail` with `can_review`. Dispatch one batch of independently confirmed blockers that §4 authorizes and the decision marks `repair`.
+
+  Include eligible repairs even when another ID in that task remains on hold.
 
   Hold retries without a permitted repair, including stale or absent evidence.
 
