@@ -1,56 +1,43 @@
 # Verify findings and fixes
 
-Run this check once per checkout after the initial batches, before finalizing outcomes. Every mode still requires the proof in §4. For a [PR handoff](pr-comments-handoff.md), the caller runs this check with the replies.
+## Fix authorization
 
-For each new commit, save its SHA and proof or gap in a `Fix verification pending` evidence line. The next run can resume without reapplying the fix.
+For `quality-gate-run-dir: <RUN_DIR>`, resume `<RUN_DIR>/review.json`. Preserve the original reviewed SHA, independent expected assignment path, ID map, ruling evidence paths, edit policy, decision and repair proof.
+
+Before §4 on a gate handoff, match each selected heading to its authorized original ID. Require `fail`, `can_review`, independent confirmation and action `repair` for that ID. Hold contradictions. Return the updated history, evidence paths, actions, open IDs, checks and commits to the gate.
+
+For standalone runs, preserve the caller's exact selection and marks. Keep review state beside the verdict per checkout. Pin the original selection, criteria, required reviewer and checks before editing. Use `automatic` only for authorized corrections. In `single`, report and stop after assessment. Preserve report-only and colleague restrictions.
+
+The [PR handoff](pr-comments-handoff.md) leaves verification with the caller. Require its authorized repair decision on correction and current pass on finalization.
+
+Use the same [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) before edits and on every return. Validate against the independently pinned assignment and measured revision. Include working changes and proposed remote text when applicable.
 
 ## Review each selected finding
 
-Record the branch and HEAD. Dispatch one fresh, read-only `reviewer`. For each finding, send the exact verdict path and heading ID, original finding, marker instruction and evidence. For fixes, include the initial SHA, commit diff and proof.
+Follow [reviewer standards](../../reviewer-standards/SKILL.md) throughout. Save the pending round before dispatch. Preserve the original scope and caller permissions on resume.
 
-- Include proposed answers, skips and invalid rulings, even when the batch produced no diff. Check that each resolves the finding and respects the developer's instructions.
+After the initial batches, include answers, skips and invalid decisions even without edits. For each ID supply the verdict path and heading, original request, mark, evidence, branch, HEAD, committed diff and proof.
 
-  If nothing changed, reuse the fresh selection judge's answer or ruling when evidence supports it. A decision to apply never verifies the resulting fix.
+Have a fresh read-only `reviewer` check each result against the request. Require one evidenced `sufficient` or `insufficient` assessment per ID. Ask for the smallest correction for each gap.
 
-- If an answer or decision is insufficient, keep the mark and report the gap without recording an outcome. Otherwise, follow §5 and the [reopening rules](outcome-reopening-and-failures.md).
+Release discovery before independent confirmation of new or disputed defects. Reuse matching rulings once. Selection alone cannot prove a fix. Hold missing, malformed, conflicting or stale results.
 
-- Require one `sufficient` or `insufficient` ruling per finding. Ask for evidence and the smallest correction for each gap.
-  - Workers provide evidence for the cases they checked. The judge checks whether those cases and the committed fix satisfy the original finding.
+## Verify corrections before closure
 
-- Before accepting rulings, verify identity, coverage, evidence and the recorded HEAD. If a ruling is missing, unreadable, stale or incomplete, leave the affected fixes unresolved.
+Save each SHA, approach and proof or gap under `Fix verification pending` before handing off. Retain the original ID through renames, challenges and recovery.
 
-  Report the affected findings as failures without starting another judge.
+Follow the shared decision. When `fail` and `can_review` permit, batch only authorized confirmed blockers marked `repair` through §4 with the prior evidence. Recheck focused proof and send a fresh reviewer the actual changes, affected callers and previous verdict for the next round. Record attempted IDs and append the new pending round with the measured revision.
 
-## Correct once and record the outcome
+Require explicit resolution of each earlier blocker and current approvals and checks. Hold unsupported gaps, blocked repairs and outstanding recovery. Report each pending ID, marks, SHAs and next action. Leave learning and outcomes open.
 
-- Save the accepted ruling with the pending evidence. Before sending an insufficient fix back through §4, record that its correction has started.
-
-  Give workers the finding, initial SHA, HEAD, judge's evidence and requested correction.
-
-- When a correction returns, add its SHA and proof to the pending evidence. Verify the corrective commit and proof per finding, then finish the pass.
-
-- Record `APPLIED` once per sufficient fix or verified correction. For a correction, cite its SHA in the outcome. Keep the initial SHA and proof from both rounds below it.
-  - Pin the **Fix anchor** to the SHA the outcome cites, so it shows the lines of the final fix.
-
-- If a relevant commit lacks verified proof, leave the finding unresolved. Treat it like an unresolved judge ruling or correction.
-
-- For an unresolved finding, retain its mark. Update `Fix verification pending` and report its SHAs and remaining gap. Leave the final verdict outcome and learning record open.
-
-- Send each new scout returned by a judge or worker directly to the session TaskList. Keep its TaskList ID in the report.
+Finalize once under §5 only after `pass` for the relevant assignment. Cite the final fix SHA in `APPLIED` and its **Fix anchor**. Preserve earlier commits and proof. Send every scout to TaskList immediately and include its ID in the report.
 
 ## Resume pending fixes
 
-On retry, inspect the listed commits and current diff. Request a new initial fix only if those changes are absent. Recheck the ordinary proof for changes still present.
-
-If a correction started, recheck its commit and ordinary proof. Keep the finding unresolved if evidence is missing. Never send a resumed correction for another judgment or correction.
-
-For initial fixes still present, reuse a valid recorded ruling. Judge initial fixes that have proof but lack a usable ruling.
-Start a corrective pass for an unresolved gap only if none has started. Replace pending evidence when the finding closes.
+Inspect commits and current changes before editing. Reconcile interrupted writes against the saved evidence. Resume missing evidence in the same round. Reuse valid results and verify any existing correction before deciding whether another repair is permitted.
 
 ## Report the result
 
-Report `Fix verification: passed` when all judged results are sufficient, `corrected` when corrections resolve every gap, or `failed` when a ruling or fix remains unresolved.
+Report `Fix verification: passed` for sufficient results, `corrected` for verified corrections or `failed` for unresolved work. For the gate, return `fix verification: not applicable` without commits and list unresolved decisions separately. Elsewhere use `not applicable` only when nothing required judgment.
 
-Report `not applicable` only when nothing required judgment.
-
-Return the result, SHAs and proof to the caller. Stack mode and quality-gate block publication on `failed`.
+Return proof and SHAs. Stack mode and quality-gate hold publication on failure.

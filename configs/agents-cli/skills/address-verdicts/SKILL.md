@@ -36,7 +36,7 @@ Use the public [finding format](../../formats/finding/FORMAT.md) to read numbere
 
 Skills such as `/refactor-check`, `/compare-plan-and-tests`, and `/quality-gate` use this skill's routing, commit and annotation rules.
 
-`/quality-gate` marks its verified verdict and calls this skill with `--marked-in` and `--auto`. It can also pin an explicit list for required planned tests.
+`/quality-gate` supplies `quality-gate-run-dir: <RUN_DIR>` and `--marked-in --auto` or explicit planned-test IDs. Check [fix authorization](references/fix-verification.md) before edits.
 
 ## 1. Locate the verdict files
 
@@ -57,9 +57,9 @@ Other selections work on the current branch. Use [`references/locate-lens-files.
 
 Show the [shared judge notice](../review-fix-diff/SKILL.md).
 
-For local fixes, include the review choices with the setup questions. Ask each review question separately as written, including the skill name.
+For local fixes, ask each review question separately as written during setup.
 
-Default each read-only review to No. With `--auto`, ask nothing and select none. Save the chosen subset of `correctness`, `testing` and `refactor` as `selected_reviews` in the run's scratchpad.
+Default to No. With `--auto`, select none silently. Save chosen `correctness`, `testing` and `refactor` keys as `selected_reviews` in the scratchpad.
 
 If the user selects any review, save `BATCH_BASE_SHA=$(git rev-parse HEAD)` in each checkout before editing. Note existing changes to exclude them. Reuse the saved choices and base on resume.
 
@@ -181,9 +181,9 @@ Check every finding against its commit diff and proof. If a result is missing, i
 
 **Evaluate partial batches per finding.** Send verified commits and decisions without edits to §4.1. Include questions and skips from §2, even if no worker ran.
 
-### 4.1. Judge findings and fixes once
+### 4.1. Verify findings and repairs
 
-Follow [fix verification](references/fix-verification.md) after the initial batches in each checkout, even for questions alone. Then finish §5.
+Follow [fix verification](references/fix-verification.md) per checkout, including questions. Finalize verified outcomes in §5.
 
 Send new scouts from the judge or workers to TaskList.
 

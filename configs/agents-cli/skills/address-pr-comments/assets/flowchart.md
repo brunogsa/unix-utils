@@ -13,7 +13,7 @@ Follow the numbered steps in `SKILL.md` during execution. Match the node IDs bel
 
 - **Answered exchange** is an open thread with a final signed reply from your account as its latest comment. [Eligibility rules](../../select-review-threads/SKILL.md)
 
-- A fresh LLM judge performs one mandatory **batch review** of the addressed findings, committed fixes and exact replies.
+- A fresh LLM judge performs mandatory **batch review** and focused follow-ups of the addressed findings, committed fixes and exact replies.
 
 - **Checkout** is the local copy of the pull request branch used for verification.
 
@@ -50,7 +50,7 @@ flowchart TD
   n1["1. Validate and fetch open threads"]:::start
   n2["2. Filter threads and save a fresh verdict"]
   n3["3. Turn verdict marks into decisions"]
-  n4["4. Apply fixes and judge the batch once"]
+  n4["4. Apply fixes and recheck repairs"]
   n5["5. Push the verified head and post replies"]
   n6["6. Run selected reviews after publication"]
 
@@ -153,7 +153,7 @@ flowchart TD
   classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
 
-### 4. Apply fixes and judge the batch once
+### 4. Apply fixes and recheck repairs
 
 [Address-verdicts flowchart](../../address-verdicts/SKILL.md)
 
@@ -162,16 +162,17 @@ flowchart TD
   n1(["1. Selected fixes and reply decisions"]):::start
   n2["2. Run /address-verdicts only if there are selected fixes"]:::skill
   n3["3. Run full-repo checks if selected. Draft signed replies in Markdown"]:::state
-  n4["4. Dispatch fresh reviewer once for findings, fixes and replies · agent-pinned · serial · background"]:::dispatch
-  n5{"5. Valid judgment for every selected finding?"}
+  n4["4. Dispatch fresh reviewer for fixes and drafts · agent-pinned · serial · background"]:::dispatch
+  n5{"5. After independent confirmation, what does the saved decision permit?"}
   n5a(["5a. Hold publication and report the gap"])
-  n6["6. Make one round of required corrections and run focused checks"]
-  n7{"7. Final checks pass?"}
+  n6["6. Batch authorized repairs, revise drafts and rerun required checks"]
+  n7{"7. Current approvals, proof and final checks pass?"}
   n8(["8. Finalize verdict and continue to publication"])
 
   n1 --> n2 --> n3 --> n4 --> n5
-  n5 -->|"Yes"| n6 --> n7
-  n5 -->|"No"| n5a
+  n5 -->|"Authorized repair"| n6 --> n4
+  n5 -->|"Pass"| n7
+  n5 -->|"Otherwise"| n5a
   n7 -->|"Yes"| n8
   n7 -->|"No"| n5a
 
@@ -308,18 +309,20 @@ def address_selected_batch(pr, selection, options, auto):
         applied = apply_exact_verdict_fixes(verdict, clustered_fixes, options)
     applied = run_enabled_repo_gate(options, applied)
     draft = write_signed_reply_draft(verdict, selected, applied)
-    review = fresh_reviewer_check_batch_once(verdict, selected, applied, draft)  # 4 · Mandatory judgment
-    if not review.valid:  # 5 · Check coverage
-        return hold_publication(verdict, draft, review.errors)  # 5a · Hold
-    if review.corrections:  # 6 · Correct once
-        applied = correct_exact_verdict_fixes_once(verdict, applied, review)
+    while True:
+        rows = fresh_reviewer_check_actual_fixes_and_exact_drafts(verdict, selected, applied, draft)  # 4 ·
+        review = validate_confirm_once_and_replay(rows)  # 5 ·
+        if review.passed:
+            break
+        if not review.permits_selected_repairs:
+            return hold_publication(verdict, draft, review.errors)  # 5a ·
+        applied = correct_exact_authorized_fixes(verdict, applied, review)  # 6 ·
         revise_exact_reply_draft(draft, applied, review)
-        prove_corrections_with_focused_checks(applied, draft, review)
-
+        run_required_checks_and_queue_focused_review(applied, draft, review)
     final = check_final_batch(applied, draft, options)  # 7 · Final checks
-    finalize_settled_verdict_fixes(verdict, final)  # 8 · Finalize
     if not final.can_publish:
         return hold_publication(verdict, draft, final.errors)
+    finalize_settled_verdict_fixes(verdict, final)  # 8 · Finalize
 
     if not check_live_pr_and_fix_sources(final):
         return report_pending_replies(verdict, draft)  # 2a · Hold stale work

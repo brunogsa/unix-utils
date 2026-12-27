@@ -10,7 +10,7 @@ Include tracked uncommitted edits only if the caller selected the working-tree o
 
 If `testing` is selected, request assertion evidence only from [testing-review](../../testing-review/SKILL.md) once for the pinned diff. Pass the result or failure to the testing reviewer.
 
-Dispatch one fresh `reviewer` in the background for each key in `selected_reviews`. Run the selected reviews in parallel and skip the rest.
+Use [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) with a separate `single` assignment. Pin the saved keys and measured diff. Save one pending round before parallel discovery, one fresh background `reviewer` per selected key. Skip every declined key.
 
 | Key | Review skill |
 |---|---|
@@ -26,7 +26,9 @@ Follow the [review rules](../../prepare-review-context/SKILL.md) for shared evid
 
 Reuse validation results for correctness and testing. The coordinator runs [validate-review-report](../../validate-review-report/SKILL.md) on the refactor report.
 
-Identify failed or missing reports. Summarize usable results and merge duplicates.
+Release discovery workers. Independently confirm each new or disputed candidate once across reports. Retain IDs, reasons, duplicates and advisory results. Keep failed or missing reports and confirmations incomplete.
+
+Resume missing results in place. Return usable evidence and gaps without reopening the mandatory assignment, authorizing repairs or dispatching another report round.
 
 Return the reports to the caller. A Yes authorizes only the review.
 

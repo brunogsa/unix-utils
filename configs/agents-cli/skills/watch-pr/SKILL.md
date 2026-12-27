@@ -86,9 +86,7 @@ After a wakeup or compaction, `--resume` restores state with `read_state` in `sc
 - Validate requested PRs with `start_watch` in `scripts/watch_state.py` before creating their state. The `pr_exists` lookup returns `False` only when GitHub confirms the PR is missing.
 
 - Build the new watch's state with `start_new_watch` in `scripts/watch_state.py`, passing the earlier watch's state when one exists.
-  - It resets round counters, reviewed SHAs and the start time. It keeps open fix PRs, records of which layers received each fix, and assigned reasons.
-
-  - This gives the new watch fresh limits without creating duplicate fix PRs.
+  - It resets watch limits, reviewed SHAs and start time. Preserve review progress, open fix PRs, propagation and assigned reasons.
 
 - When `/watch-pr` runs standalone on one layer of a stack, watch every layer of that stack.
 
@@ -231,24 +229,13 @@ A round is one fix attempt on one PR.
 
   - If a rate-limit pause spans the deadline, make no GitHub call. Report each unsettled PR as "window ended". Never use stale evidence to report green.
 
-- If the watch made fix commits, have a reviewer with fresh context review only the diff before you stop and print the outcome block.
-  - This applies to every stop, including all green, no PR left to fix and the window end.
+- If the watch made commits, review its fixes and conflict merges before every stop with a fresh read-only reviewer under [shared dispatch](../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md).
+  - Pin watch commits and stamp findings by SHA. Check new diffs, earlier IDs, repairs and affected callers. Report outside findings only when Important.
 
-  - Review exactly the commits the watch made, conflict merges included, and stamp each finding with the SHA it reviewed.
+  - Persist [review history](references/review-threads.md#saving-review-progress) even without auto-solve. Polls and restarts preserve pending work. Retry missing responses next poll. After two errors or one at the last poll, report "not run (<error>)" and unreviewed SHAs.
 
-  - Review only the commits made since the previous review, and repeat no earlier finding.
-    - Report a finding outside those commits' diff only when it is Important.
-
-  - If the review errors or returns nothing, keep watching and retry at the next poll. An empty response cannot confirm that the review found no issues.
-    - After a second failure or any failure at the last poll, report "not run (<error>)" and the unreviewed SHAs in the block. The watch may then stop.
-
-- Fix each Important review finding in one of that PR's rounds when it has rounds left and the window allows a push.
-  - Push the fix and resume polling. Do not stop at that poll.
-
-  - Report the PR green only after checks pass on the newly pushed head.
-
-- Leave an Important review finding open if the PR has no rounds left or the window allows no push.
-  - List it open in the outcome block, with its SHA.
+- On `fail` with `can_review`, batch only authorized, confirmed Important blockers marked `repair` when another assessment and permitted push fit. Observe the PR's fix rounds. Push and resume polling.
+  - Require focused follow-up approval and fresh green checks on the pushed head before success. Report every unresolved ID and SHA at cutoff. Hold green on incomplete review. At the review limit, stop repairs for that assignment and continue independent PRs.
 
 ## Stop rules
 

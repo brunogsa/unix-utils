@@ -16,6 +16,8 @@ Every fetch, fix, cherry-pick and push runs in the watch's own clone, as [the po
 
 ## Finding the owner of a red
 
+Charge unrelated build repairs to [fix rounds](../SKILL.md#fix-rounds). Preserve review attempts and outstanding IDs across CI work. A poll, rerun or carry spends no review round. Recheck changed revisions before closure.
+
 - Identify whether the PR's own diff, a lower layer in its stack or the default branch introduced the failure.
   - Fixing the wrong branch leaves the check red.
 

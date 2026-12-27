@@ -72,7 +72,7 @@ Follow the runner's verdict.
 
 If the baseline run halted or timed out, treat the missing comparison as `HALT` and stop before pushing.
 
-If the batch judge requires a code correction, rerun the same checks at the final HEAD. Do not repeat the review or general repair pass.
+After each code correction, rerun the same checks on the revised HEAD before [focused verification](verify-thread-fixes.md). Keep the general repair pass closed.
 
 ## Selected reviews in step 9b
 
@@ -80,4 +80,4 @@ Skip to step 9c if `selected_reviews` is empty. If the batch pushed no fixes, re
 
 Call [review-fix-diff](../../review-fix-diff/SKILL.md) once with the saved `selected_reviews` and the range from `<BATCH_BASE_SHA>` to the verified pushed HEAD. Omit `<SPEC_PLAN_PATHS>` because this workflow has no spec or plan.
 
-Collect results only for the selected reviews. The `check-reviewer-writes.py` hook limits reviewers to reporting findings, so no new lint or test gate is needed.
+Keep these reports outside mandatory judgment. Collect results only for the selected reviews. The `check-reviewer-writes.py` hook limits reviewers to reporting findings, so no new lint or test gate is needed.

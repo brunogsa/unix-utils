@@ -29,7 +29,7 @@ flowchart TD
   n4b{"4b. Check for missing tests or weak assertions?"}:::gate
   n4c{"4c. Look for simpler code that preserves behavior?"}:::gate
   n5["5. Save only Yes answers in selected_reviews"]:::state
-  n6["6. Return to the caller for fixes and the required judge check"]
+  n6["6. Return to caller for mandatory verification through corrections"]
   n1 --> n2
   n2 -->|"Yes"| n2a --> n6
   n2 -->|"No"| n3 --> n4
@@ -50,7 +50,7 @@ Each skill links to its own diagram. See [review preparation](../../prepare-revi
 ```mermaid
 flowchart TD
   n7{"7. Did the caller save any optional reviews?"}:::start
-  n7a["7a. Return without preparing a diff"]
+  n7a["7a. Skip optional reports and preserve mandatory verification"]
   n8["8. Run /prepare-review-context once with the caller's range and rules for local edits"]:::skill
   n9["9. Report missing or mismatched inputs and assign distinct verdict paths"]
   n10["10. Dispatch one fresh reviewer per selection · agent-pinned · background · ∥"]:::dispatch
@@ -59,7 +59,7 @@ flowchart TD
   n10c["10c. Run /refactor-check"]:::skill
   n11{"11. Did any reviewer violate the report-only rules?"}:::gate
   n11a["11a. Abort the run"]
-  n12["12. Check findings once, merge duplicates and report paths, findings, failures and skipped checks"]
+  n12["12. Confirm new candidates independently once and report duplicates, paths and gaps"]
   n13["13. For new findings in interactive runs, offer a separate /address-verdicts run"]
   n7 -->|"No"| n7a
   n7 -->|"Yes"| n8 --> n9 --> n10
@@ -105,6 +105,6 @@ def review_fixes(caller):
     results = parallel_report_only_reviews(context, [skills[key] for key in caller.selected_reviews])  # 10
     if results.violated_write_or_dispatch_rules:  # 11
         return abort_run()  # 11a
-    report_checked_findings_once_with_paths_and_gaps(results)  # 12
+    confirm_once_and_report_single_round_with_paths_and_gaps(results)  # 12
     offer_separate_fix_run_if_interactive_and_findings_exist(results)  # 13
 ```

@@ -39,7 +39,7 @@ flowchart TD
   scouts["6. Process scouts and restore the checkout"]
   applyFindings["7. Apply findings in serial batches"]
   outcomes["8. Record finding outcomes"]
-  verifyFixes["9. Judge findings and fixes once"]
+  verifyFixes["9. Judge findings and fixes"]
   finish["10. Close with validation and a report"]
   stopped(["Report why the run stopped"])
 
@@ -287,7 +287,7 @@ flowchart TD
 
 ### 8. Record finding outcomes
 
-Repeat the [batch loop](#7-apply-findings-in-serial-batches) while work remains. Then [judge findings and fixes](#9-judge-findings-and-fixes-once).
+Repeat the [batch loop](#7-apply-findings-in-serial-batches) while work remains. Then [judge findings and fixes](#9-judge-findings-and-fixes).
 
 ```mermaid
 flowchart TD
@@ -311,22 +311,22 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ```
 
-### 9. Judge findings and fixes once
+### 9. Judge findings and fixes
 
-After the initial batches in each checkout, have a fresh judge check the committed diff, proof and any decisions without edits. Allow one corrective pass. Stack mode and quality-gate block publication if any fix remains unresolved.
+After the initial batches in each checkout, have a fresh judge check the committed diff, proof and any decisions without edits. Follow the recorded decision, independently confirm gaps and recheck every authorized correction. Stack mode and quality-gate block publication if any fix remains unresolved.
 
-[Fix verification](../references/fix-verification.md#resume-pending-fixes) records the ruling and correction attempt in the verdict so a retry can recheck proof for a correction already started.
+[Fix verification](../references/fix-verification.md#resume-pending-fixes) preserves rulings, attempts and evidence on resume.
 
 ```mermaid
 flowchart TD
   n52(["52. Step 4.1 · Read apply proof and saved rulings"]):::start --> n53{"53. Does any finding, answer or fix need a ruling?"}
-  n53 -->|"Yes"| n53a["53a. Dispatch reviewer once (agent-pinned · serial · foreground)"]:::dispatch
-  n53a --> n53b["53b. Verify rulings at the recorded HEAD and save them"]:::state
-  n53b --> n54{"54. Any fix with a verified gap to correct?"}
+  n53 -->|"Yes"| n53a["53a. Dispatch fresh reviewer (agent-pinned · serial · foreground)"]:::dispatch
+  n53a --> n53b["53b. Release discovery, confirm disputed or new gaps independently and save the decision"]:::state
+  n53b --> n54{"54. Does the saved decision permit an authorized repair?"}
   n53 -->|"No"| n54
-  n54 -->|"Yes, pass still unused"| n54a["54a. Record the attempt and apply one correction pass"]
-  n54a --> n55["55. Add new scouts to TaskList"]:::state
-  n54 -->|"No gap or pass already started"| n55
+  n54 -->|"Yes"| n54a["54a. Record IDs, repair together and refresh focused proof"]
+  n54a --> n53
+  n54 -->|"No"| n55["55. Add new scouts to TaskList"]:::state
   n55 --> n56{"56. Any unresolved finding or fix?"}
   n56 -->|"Yes"| n56a["56a. Keep its mark and record pending evidence"]:::state
   n56a --> n57["57. Step 5 · Finalize verified outcomes and append eligible records"]:::state
@@ -615,12 +615,14 @@ def record_batch_outcomes_and_hold_fixes(results):
 
 def judge_findings_and_fixes(outcomes, state):
     work = collect_answers_proof_and_saved_rulings(outcomes)            # 52 · Step 4.1
-    pending = work.findings_answers_and_fixes_needing_a_ruling()
-    if pending:                                                        # 53 ·
-        rulings = dispatch_one_read_only_reviewer(pending, head())      # 53a ·
-        verify_and_save_rulings(work, rulings, head())                  # 53b ·
-    if work.has_proved_gaps_with_unused_correction():                   # 54 ·
-        work = record_attempt_and_apply_corrections(work)              # 54a ·
+    while True:
+        pending = work.findings_answers_and_fixes_needing_a_ruling()
+        if pending:                                                     # 53 ·
+            findings = dispatch_fresh_read_only_reviewer(pending, head())  # 53a ·
+            confirm_new_or_disputed_ids_once_and_save_decision(work, findings, head())  # 53b ·
+        if not work.permits_selected_repairs():                          # 54 ·
+            break
+        work = save_attempt_repair_and_queue_fresh_assessment(work)       # 54a ·
     tasklist.add_scouts_from_workers_and_judges()                       # 55 ·
     if work.has_unresolved_judgments_or_fixes():                              # 56 ·
         keep_marks_and_record_pending_evidence(work)                   # 56a ·

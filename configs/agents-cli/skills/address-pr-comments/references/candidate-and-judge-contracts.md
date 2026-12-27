@@ -4,7 +4,7 @@ In `--auto` mode, start a fresh read-only `reviewer` with Opus high (Claude Code
 
 Pass the exact verdict path first, then the candidate JSON, PR diff, recorded head and checkout location.
 
-Ask the reviewer to rule once per eligible thread, considering the developer's comments, later replies by others and the code at that head.
+Ask the reviewer to rule once per eligible thread using developer comments, later replies and pinned code. Save thread and source comment IDs across verdicts. Reuse matching triage on resume. Reconcile changed evidence before acting.
 
 | Ruling | Meaning | Required text |
 |---|---|---|
@@ -28,4 +28,4 @@ The main session runs the existing coverage checker before applying the marks.
 }
 ~~~
 
-The reviewer reads files and returns a judgment. The main session writes marks, assigns work and publishes results.
+Triage selects work. A fresh specialist verifies the resulting fixes and replies under [batch verification](verify-thread-fixes.md). Keep triage independent of confirmation. The main session writes marks, assigns work and publishes results.

@@ -12,7 +12,13 @@ Send all questions and proposed answers to the judge together. For actions and n
 
 Give the fresh read-only `reviewer` each finding ID, original mark, evidence and proposed answer or disposition. Include any developer ruling and the exact diff for any edits. Ask whether each result satisfies the request. Preserve developer attribution and follow the linked hold rules.
 
-Verify each ruling against the current evidence. If the judge reports a gap or a ruling is missing, stale or unreadable, leave that finding open.
+Coordinate [shared review](../../dispatch-and-verify-agents/SKILL.md) under [reviewer standards](../../reviewer-standards/SKILL.md) beside the verdict. Pin each marker's path, occurrence, provenance and original decision. Measure the exact answer and working diff, including local edits.
+
+Save the pending round before discovery. Release the specialist before independent confirmation. Reuse a valid ruling once per candidate. An automatic selection cannot approve its implementation.
+
+Follow the saved decision within the original mark's authority. Batch permitted repairs before commit. Send a fresh reviewer the prior ruling, affected callers, actual correction and proof. Require current approval and explicit closure for every gap.
+
+Resume by ID with the saved marker, attempts, evidence and learning receipt. Hold any finding without a current pass, including a missing, stale or unreadable ruling.
 
 Keep its marker, report the gap and omit its commit and record. Keep any unverified edits out of later commits and reviews.
 
@@ -86,7 +92,7 @@ For a disputed finding or unattended run, see [held findings and automatic decis
 
 Before reading new markers, complete any work an interrupted run left behind in the following order.
 
-1. If the apply commit exists but its record is missing, reuse that commit. Send the committed outcome to record-learning. Wait for the receipt before removing the marker.
+1. If the apply commit exists but its record is missing, check the saved pass against that commit and proof. Reconcile gaps before recording. Reuse the verified commit, send its outcome to record-learning and await the receipt before removing the marker.
    - The record is missing when no line in the learning queue contains the marker's `finding_id` defined above.
 
 2. If the queue record exists but the removal remains uncommitted, remove the marker if needed. Commit the removals as the run's first commit.
