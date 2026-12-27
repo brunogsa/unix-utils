@@ -182,6 +182,51 @@ def test_shows_linked_progress_recoveries_and_needed_input_on_open_and_resume(se
     assert session.store.read() == before
 
 
+@pytest.mark.parametrize("identity", [{}, {"agent_id": "helper"}, {"agent_type": "reviewer"}],
+                         ids=["chat", "agent-id", "agent-type"])
+def test_fresh_chats_and_agents_start_silently_beside_an_interrupted_run(session, approval, identity):
+    before = session.store.read()
+    other = session.folder.parent / OTHER_SESSION
+    reply = invoke(session, OPEN, session_id=OTHER_SESSION, **identity)
+    resumed = warning(session, RESUME)
+    assert (reply, STEP in resumed) == ({}, True)
+    assert len(registered_commands(before.owner.client, OPEN)) == 1
+    assert not other.exists()
+    assert session.store.read() == before
+
+
+@pytest.mark.parametrize("fault", ["missing", "unreadable"])
+def test_open_requests_verification_when_an_associated_sessions_record_is_unavailable(session, approval, fault):
+    fresh = invoke(session, OPEN, session_id=OTHER_SESSION)
+    owner = replace(session.store.owner, session=OTHER_SESSION, instance="desktop-3", run="stock-run")
+    other = interrupted_run(session.home, owner)
+    record = other.folder / CURRENT
+    if fault == "missing":
+        record.unlink()
+    else:
+        record.chmod(0o000)
+    associated = invoke(other, OPEN)
+    resumed = warning(session, RESUME)
+    assert (fresh, "verify" in associated.get(VISIBLE, "").lower(), STEP in resumed) == ({}, True, True)
+    assert STEP not in json.dumps(associated)
+    assert str(session.evidence) not in json.dumps(associated)
+    assert str(other.evidence) not in json.dumps(associated)
+    assert len(registered_commands(session.store.owner.client, OPEN)) == 1
+
+
+@pytest.mark.parametrize("source", [OPEN, RESUME])
+def test_only_the_unresolved_operation_is_held_while_independent_work_can_continue(session, approval, source):
+    before = session.store.read()
+    reply = invoke(session, source)
+    context = reply.get("hookSpecificOutput", {}).get("additionalContext", "").lower()
+    assert re.search(r"\bonly (?:the |this )?(?:pending |affected |unresolved )?(?:write|operation)\b", context)
+    assert "keep work on hold" not in context
+    assert "pending" in reply.get(VISIBLE, "").lower()
+    assert PENDING in before.pending
+    assert session.store.read() == before
+    assert len(registered_commands(before.owner.client, source)) == 1
+
+
 @pytest.mark.parametrize("change", [{}, {"version": 1}, {"instance": "laptop-1"}, {"run": "old-orders"}])
 def test_distinguishes_confirmed_crashes_from_unknown_interruptions_without_restarting(session, approval, change):
     before = session.store.read()
