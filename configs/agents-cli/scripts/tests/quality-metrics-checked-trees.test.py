@@ -16,6 +16,7 @@ from checkout_roots import selected_checkouts
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import SCRIPTS_DIR, commit_all, git, head_of, make_repo
+from worktree_test_support import lifecycle, reserve
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -33,6 +34,72 @@ CHECKOUT_SCRIPTS = checkout_scripts_dir()
 
 def linked_paths(tree):
     return {path.relative_to(tree).as_posix(): path.resolve() for path in tree.rglob("*") if path.is_symlink()}
+
+
+@pytest.mark.parametrize("revision", ["HEAD", None], ids=["committed", "working"])
+def test_metrics_read_the_tasks_provisioned_dependency_and_preserve_the_primary_installation(tmp_path, revision):
+    primary, checkout = provisioned_task(tmp_path)
+    installed = primary / "node_modules"
+    link = checkout / "node_modules"
+    assert link.readlink() == installed.resolve()
+
+    with checked_tree(checkout, revision, "HEAD", []) as tree:
+        marker = tree / "node_modules/invoices/version"
+        assert marker.is_file()
+        assert marker.read_text() == "primary"
+        assert (tree / "node_modules").samefile(installed)
+
+    assert link.readlink() == installed.resolve()
+    assert (installed / "invoices/version").read_text() == "primary"
+
+
+@pytest.mark.parametrize("revision", ["HEAD", None], ids=["committed", "working"])
+@pytest.mark.parametrize("change", ["unregistered", "replaced-link", "replaced-source", "retargeted", "nested-sibling"])
+def test_metrics_omit_an_unverified_provisioned_dependency(tmp_path, revision, change):
+    primary, checkout = provisioned_task(tmp_path)
+    installed = primary / "node_modules"
+    link = checkout / "node_modules"
+    if change == "unregistered":
+        checkout = primary / ".worktrees/manual"
+        git(primary, "worktree", "add", "--quiet", "--detach", str(checkout))
+        (checkout / "node_modules").symlink_to(installed)
+    elif change == "replaced-link":
+        link.rename(checkout / "original")
+        link.symlink_to(installed)
+    elif change == "replaced-source":
+        installed.rename(primary / "original")
+        installed.mkdir()
+        (installed / "version").write_text("replacement")
+    elif change == "retargeted":
+        other = primary / "other"
+        other.mkdir()
+        link.unlink()
+        link.symlink_to(other)
+    else:
+        sibling = primary / ".worktrees/shipping"
+        git(primary, "worktree", "add", "--quiet", "--detach", str(sibling))
+        (sibling / "version").write_text("shipping")
+        (installed / "invoices/redirect").symlink_to(sibling / "version")
+
+    with checked_tree(checkout, revision, "HEAD", []) as tree:
+        dependency = tree / "node_modules"
+        assert not dependency.is_symlink()
+        assert not dependency.exists()
+        with pytest.raises(FileNotFoundError):
+            dependency.lstat()
+
+
+def provisioned_task(tmp_path):
+    primary = make_repo(tmp_path, {".gitignore": "node_modules/\n"})
+    package = primary / "node_modules/invoices"
+    package.mkdir(parents=True)
+    (package / "version").write_text("primary")
+    slot, = reserve(primary, "invoice")["slots"]
+    task = lifecycle(
+        primary, "create", "invoice", "--slot", slot, "--base", head_of(primary), "--branch", "invoice",
+        "--require", "node_modules",
+    )
+    return primary, Path(task["path"])
 
 
 @pytest.mark.parametrize("exclusion", ["/.worktrees/", "/.worktrees/*\n!/.worktrees/keep"])

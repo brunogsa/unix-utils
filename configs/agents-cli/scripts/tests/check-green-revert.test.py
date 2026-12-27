@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ab_eval_test_support import git_environment as git_environment
 from ab_eval_test_support import private_git_environment
 from python_cli import run_python_cli
-from worktree_test_support import CAPACITY, assert_slot_reusable, reserve, reserve_last_slot, track_instructions
+from worktree_test_support import CAPACITY, assert_slot_reusable, lifecycle, reserve, reserve_last_slot, track_instructions
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
@@ -530,6 +530,29 @@ class TestThrowawayCheckout:
 
 
 class TestInstalledDependencies:
+    def test_green_runs_the_tasks_provisioned_dependency_and_preserves_the_primary_installation(
+        self, repo, environment
+    ):
+        install_ignored_test_runner(repo, environment)
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        installed = repo / "node_modules"
+        before = snapshot_files(installed)
+        slot, = reserve(repo, "invoice")["slots"]
+        task = lifecycle(
+            repo, "create", "invoice", "--slot", slot, "--base", green, "--branch", "invoice",
+            "--require", "node_modules",
+        )
+        checkout = Path(task["path"])
+        link = checkout / "node_modules"
+        assert link.readlink() == installed.resolve()
+
+        result, report = check_cli(checkout, environment, red, green, IGNORED_RUNNER_COMMAND)
+
+        assert result.returncode == 0, result.stderr
+        assert (report["green_exit"], report["reverted_exit"], report["verdict"]) == (0, 1, "PASS")
+        assert snapshot_files(installed) == before
+        assert link.readlink() == installed.resolve()
+
     def test_should_pass_with_a_tool_from_gitignored_node_modules_without_modifying_the_original_checkout(
         self, repo, environment
     ):
