@@ -19,7 +19,7 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **Machine-facing sections** contain instructions or data for agents. Their headings remain visible while their bodies are collapsed by default.
 
-- **Plan writer, editor, and reviewer** are separate agents. The writer produces the plan, the editor applies accepted changes, and the reviewer checks the plan or its changed lines.
+- **Plan writer, editor, and reviewer** are separate agents. The writer produces the plan, the editor applies accepted changes, and the reviewer checks the plan and its repairs.
 
 - **Proof list** records how the end user checks that the change works and whether to verify it in production after deployment.
 
@@ -47,7 +47,8 @@ flowchart TD
   checks -->|"Second gate-fix call and rerun"| checks
   checks -->|"Gates pass, start or resume review"| review
   checks -->|"Gate unavailable, or misses left after 2 gate-fix calls"| stopped
-  review -->|"After each accepted edit batch"| checks
+  review -->|"Authorized edit batch"| checks
+  review -->|"Review held or blocked"| stopped
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ```
@@ -105,7 +106,7 @@ Continue to [Review and close](#review-and-close) when the gates pass.
 
 ```mermaid
 flowchart TD
-  n11["11. Step 5 · Read self-review rules and the review-loop rules"]:::state
+  n11["11. Step 5 · Read self-review rules and shared dispatch"]:::state
   n11 --> n12["12. Use check-spec-and-plan to validate the plan and optional spec"]:::hook
   n12 --> n13{"13. What failed?"}
   n13 -->|"Ordinary document defect"| n13c{"13c. Two gate-fix calls already made?"}
@@ -130,11 +131,18 @@ Return to [Run deterministic checks](#run-deterministic-checks) after each edit 
 
 ```mermaid
 flowchart TD
-  n14["14. Dispatch plan-reviewer with plan, optional spec and interview briefs (agent-pinned · background · serial)"]:::dispatch
-  n14 --> n15["15. One plan-editor call with accepted findings and gate misses (agent-pinned · foreground · serial)"]:::dispatch
-  n15 --> n16["16. Diff against scratchpad and dispatch plan-reviewer on the diff only (agent-pinned · background · serial)"]:::dispatch
-  n16 --> n17["17. Last plan-editor call with accepted diff findings and gate misses (agent-pinned · foreground · serial)"]:::dispatch
-  n17 --> n18["18. Report all rulings, disabled checks, remaining gate misses, and the final edit call's review status"]
+  n14["14. Use /check-spec-and-plan to reserve or resume review of the public copy"]:::skill
+  n14 --> n15{"15. Does the saved decision authorize this reviewer?"}:::gate
+  n15 -->|"Missing evidence or blocked"| n15a(["15a. Report outstanding work and stop"])
+  n15 -->|"Pending specialist"| n15b["15b. Dispatch plan-reviewer with context, sources and any repair diff (agent-pinned · background · serial)"]:::dispatch
+  n15b --> n16["16. Use /dispatch-and-verify-agents for independent rulings and current sign-off"]:::skill
+  n15 -->|"Already delivered"| n16
+  n16 --> n17{"17. Saved result?"}:::gate
+  n17 -->|"Pending"| n15
+  n17 -->|"Authorized repairs"| n17a["17a. Batch confirmed edits through plan-editor and repeat gates (agent-pinned · foreground · serial)"]:::dispatch
+  n17a --> n14
+  n17 -->|"Blocked or no further review"| n15a
+  n17 -->|"Pass"| n18["18. Report dispositions, reasons and skipped checks"]
   n18 --> n19(["19. Step 6 · Attach private briefs, verify public copy and offer plan-to-issue-tracker"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -196,24 +204,28 @@ def to_plan():
     else:
         gate_fix_calls = 0
 
-    # 11 · Step 5 · Read self-review rules and the review-loop rules.
-    read_self_review_and_review_loop_rules()
-    check_gates(plan, gate_fix_calls)
+    # 11 · Step 5 · Read self-review rules and shared dispatch.
+    read_self_review_and_shared_dispatch_rules()
+    gate_fix_calls = check_gates(plan, gate_fix_calls)
 
-    # 14 · Run judged checks regardless of the qualitative toggle.
-    findings = dispatch_plan_reviewer(plan, spec, briefs, qualitative)
-    # 15 · One editor call carries every accepted finding and gate miss.
-    apply_accepted_and_misses_in_one_call(findings)
-
-    # 16 · Review the changed lines once, with enough context to read them.
-    edits = unified_diff(baseline, plan)
-    post_apply_findings = dispatch_plan_reviewer_on_diff(plan, spec, briefs, edits)
-
-    # 17 · This final editor call gets gates without another review.
-    apply_accepted_and_misses_in_one_call(post_apply_findings)
-    # 18 · Give every applied or skipped ruling, its reason, disabled checks,
-    # remaining gate misses, and the final call's missing follow-up review.
-    report_findings(findings, post_apply_findings)
+    while True:
+        review = reserve_or_resume_public_review(plan)  # 14 ·
+        if review.held:                                # 15 ·
+            return report_outstanding_work(review)     # 15a ·
+        if review.authorizes_specialist:
+            # 15b · Include mandatory checks, enabled options and prior evidence.
+            dispatch_plan_reviewer_with_context(review)
+        decision = confirm_and_collect_sign_off(review)  # 16 ·
+        if decision.pending:                             # 17 ·
+            return report_and_resume_pending_work(decision)
+        if decision.authorizes_repairs:
+            apply_batch_through_plan_editor(decision)   # 17a ·
+            gate_fix_calls = check_gates(plan, gate_fix_calls)
+            continue
+        if not decision.passed:
+            return report_outstanding_work(decision)
+        break
+    report_rulings_and_skipped_checks(review)          # 18 ·
     attach_private_briefs_and_verify_public_copy(plan)
     return offer_plan_to_issue_tracker_or_something_else(plan)  # 19 · Step 6
 
@@ -222,11 +234,11 @@ def check_gates(document, gate_fix_calls):
     while True:
         # 12 · Reuse these gates after every editor batch.
         result = run_deterministic_gates(document, spec_if_available)
-        match classify_diagnostics(result):
+        match classify_diagnostics(result):  # 13 ·
             case 0:
-                return
+                return gate_fix_calls
             case 1 if result.misses_limit_or_cap:
-                stop_current_review_and_split_pairs(document)  # 13e and 13f
+                stop_current_review_and_split_pairs(document)  # 13e · # 13f ·
             case 1 if gate_fix_calls >= 2:                # 13c ·
                 return report_remaining_misses_and_stop(result)  # 13d ·
             case 1:

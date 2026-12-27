@@ -92,19 +92,19 @@ Before the interview, save the baseline copy and run the first checks in step 5.
 
 A separate call for the answers would make the editor read the whole spec twice.
 
-### 5. Self-review the spec once, with fresh eyes
+### 5. Verify the spec before handoff
 
-Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below. Follow the Review loops rules in [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) in every round.
+Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below. Use its document admission procedure in both clients before every reviewer call.
 
-Copy the spec to the session scratchpad before the first gate run. The copy is the only baseline because `git diff` omits the untracked spec.
+Follow [shared dispatch](../dispatch-and-verify-agents/SKILL.md) for the saved assignment and independent judgment. Apply [reviewer standards](../reviewer-standards/SKILL.md) to every assessment.
+
+Copy the spec to the session scratchpad before the first gate run. Keep the baseline because `git diff` omits the untracked spec.
 
 Run `/check-spec-and-plan validate --spec-only <spec>` before the step-4 interview. Include any failures in the interview's `spec-editor` call. Repeat the checks after every `spec-editor` call in this step.
 
 Route any cap failure through the [milestone split format](../../formats/milestone-split.md) before ordinary fixes. Agree on deliverable boundaries with the user, retain the original locally and run the gates and fresh review for each resulting spec before handoff.
 
-Send accepted findings and ordinary gate failures to `spec-editor` in one call per round.
-
-Allow at most 2 calls to fix gate failures. Count the interview call as the first. If any gates still fail after the second, report the failures and stop the step.
+Allow at most 2 editor calls for gate failures across all rounds. Count the interview call as the first. If any gates still fail after the second, report the failures and stop the step.
 
 Treat exit 1 as a finding to fix. For exit 2 or a `FAIL exit=2` line, inspect the diagnostic.
 
@@ -112,7 +112,7 @@ If the spec has a formatting error such as an unclosed code fence, send it to th
 
 If the command is invalid, a dependency is missing or a template is unavailable, report the check as failed. Do not mark the spec as validated.
 
-Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` in the background. Supply the spec path, the local index path for a milestone spec and the checks below.
+After gates pass, reserve or resume the review. If the round still needs this specialist, dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` in the background. Supply the public spec path, the local index path for a milestone spec and the checks below.
 
 - Always verify [source access and self-containment](../../formats/document-sources.md) from the spec alone. Flag missing context, broken anchors and unsupported claims.
 
@@ -126,27 +126,15 @@ Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes revie
 
 - Read `qualitative_pass` from `<scratchpad>/sdd_<session_id>.json`. Only when true, check for placeholders, contradictions, ambiguity, completeness and ease of human review. Exclude PR-size, plan-contradiction and Scope.
 
-Decide each finding yourself. Send every accepted finding and current gate failure to `spec-editor` in one call.
-
-After that batch, rerun the gates and run `diff -u <copy> <spec>`.
-
-Dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec edits)` in the background with the diff and spec path.
-
-The reviewer judges only the changed lines, with enough context to understand them.
-
-Decide each finding yourself. Send every accepted finding and current gate failure to `spec-editor` in one final call. Report any remaining gate failures to the user.
-
-Apply confirmed fixes now so the user need not judge those findings again or review a spec with known defects.
-
-Report all findings from both reviews in one block. For each, say whether you applied or skipped it and why.
-
-Name any checks the toggle disabled and disclose that no reviewer read the final batch of edits.
-
-Review the full spec once. Then review only the editor's changes, once. After the final batch, run the automated checks without another review.
-
 Check missing details against the recorded replies. A fresh reviewer sees only what the spec explains.
 
-Reviewing the changes can catch defects or failed checks introduced by the editor before the user reads the spec.
+Freeze the gate-tested public copy each round. For follow-ups, supply `diff -u <previous-reviewed-copy> <current-public-copy>`, the full current spec and the same sources. Check earlier IDs, repairs and affected requirements first.
+
+When reassessment is available, batch authorized, independently confirmed repairs for `spec-editor`. Include eligible gate fixes.
+
+Rerun gates and reassess through the same record after every batch.
+
+Report all findings together. Say which you applied or skipped and why. Include disabled checks, remaining failures and the saved decision. Stop before step 6 unless the current public spec passes.
 
 ### 6. Offer `brainstorm-how`
 

@@ -5,7 +5,7 @@ description: "Check a spec, a plan, or a paired spec and plan before human revie
 
 # Check a spec and plan
 
-Use the document paths and review settings the caller provides. Report what went wrong and which checks failed. The caller decides whether to have the editors revise the documents.
+Use the document paths and review settings the caller provides. Report what went wrong and which checks failed. Respect the caller's edit authority.
 
 Before any standalone or paired check, run the [public document extractor](../../scripts/extract-public-document.py) on each local document. Save stdout to fresh scratchpad copies with the original filenames. Stop on failure.
 
@@ -29,9 +29,9 @@ Before asking a human to review a spec or plan, make sure it passes every applic
 
 Scripts or renderers decide **deterministic** checks. For **judged** checks, use a reviewer who has not seen the conversation.
 
-Dispatch `spec-reviewer` for a spec and `plan-reviewer` for a plan.
+Before any `spec-reviewer` or `plan-reviewer` call, [authorize the assigned reviewer](#authorize-a-document-review).
 
-Run the [gate runner](scripts/check-deterministic-gates.py) with `scripts/check-deterministic-gates.py <plan> [<spec>]` first. Repeat deterministic checks as needed. Run judged checks as few times as the caller accepts.
+Run the [gate runner](scripts/check-deterministic-gates.py) with `scripts/check-deterministic-gates.py <plan> [<spec>]` first. Repeat after edits.
 
 **Read [`references/self-review-checks.md`](references/self-review-checks.md) when you run these.**
 
@@ -83,12 +83,70 @@ Always require the Automated tests tree and every mandatory check. These include
 
 Omit disabled checks and passes. Report which ones you skipped and whether the request or mode disabled them.
 
-### Iteration rounds and drift (conditional - load only when they fire)
+## Authorize a document review
 
-- **Formal-check recovery loop**. Fix each blocking failure and rerun only the failed check.
-  - Route missing or misplaced diagrams to their document editor (spec or plan). Route render failures to the mermaid fixer.
-  - Avoid restarting the whole sequence. The other checks already passed on unchanged text.
-  - Send all failures from one run to the editor together. Stop at the caller's round limit and report remaining failures. Follow the Review loops rules in [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
+Use [shared dispatch](../dispatch-and-verify-agents/SKILL.md) for evidence masking, record updates, independent rulings and decisions. Apply [reviewer standards](../reviewer-standards/SKILL.md) to coverage and blockers.
+
+Pin the ID, scope, specialist, criteria, checks, sources and base independently per document. Honor explicit one-off reviews with `mode=single`. Use `automatic` for authoring.
+
+Set `scope` to the public copy's absolute path. Retain that path and record through renames, user messages, compaction and restarts. Stop on uncertain identity, history or authority.
+
+Refresh the copy before each assessment. Freeze it through judgment. Set `revision` to the lowercase SHA-256 hex digest of the actual file bytes.
+
+Require `can_review=true` to reserve a new round through shared dispatch. Save the pending record before discovery. Resume that reservation in place even with `can_review=false`.
+
+In both clients, put exactly one standalone line like this in the specialist prompt. Substitute existing absolute files, the original ID and the decision's cumulative integer round.
+
+```text
+Review context: {"document":"/work/spec_tax.md","record":"/run/record.json","expected_assignment":"/run/assignment.json","review_id":"tax","round":3}
+```
+
+Require unique JSON keys and one absolute target. Match `spec_<slug>.md` to `spec-reviewer` or `plan_<slug>.md` to `plan-reviewer`. Use the exact path throughout. Omit other same-kind filenames and aliases.
+
+The [Claude Code hook](../../hooks/check-review-round-cap.py) checks admission. In Codex, apply the same checks manually before dispatch. Hold dispatch on missing, malformed, ambiguous or mismatched context in either client.
+
+From the repository root, run the [decision command](../../scripts/review-state.py) on the referenced files. Set shell variables from the validated context. Check the expected assignment independently against the original request.
+
+```sh
+revision=$(python3 -c 'import hashlib, pathlib, sys; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())' "$document") || exit 1
+python3 configs/agents-cli/scripts/review-state.py "$record" --expected-assignment "$expected_assignment" --actual-revision "$revision"
+```
+
+Require exit zero and `result=pending`. Match `round` to the decision, `document` to the saved scope and `review_id` to the original ID. Reject an empty round list.
+
+Call [the validator](../../lib/review/history.py) with the same locked inputs. Here `context` holds the parsed JSON and `revision` holds the measured digest.
+
+```python
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "configs/agents-cli/lib")
+from review.history import parse_json, validate_record
+
+record_text = Path(context["record"]).read_text(encoding="utf-8")
+assignment_text = Path(context["expected_assignment"]).read_text(encoding="utf-8")
+history = validate_record(parse_json(record_text), expected_assignment=parse_json(assignment_text), actual_revision=revision)
+_, reviewers = history.rounds[-1].outstanding_results(history.assignment)
+```
+
+Require the assigned role in `reviewers` before dispatch. A check or defect may share its name in `pending_work`.
+
+Dispatch only a missing or nonpassing specialist in that pending round. Reuse a delivered pass. Resume a lost response in place. Route new assessments after confirmed failure through the next authorized round.
+
+### Apply the decision
+
+Finish the assigned checks, independent confirmation and outstanding sign-off on cumulative evidence in the reserved round. Record each result against its measured revision. Remeasure before accepting results. Stop on changed bytes. Hold approval on missing, stale or disputed evidence.
+
+On failure, batch independently confirmed repairs only when the saved action authorizes them and another assessment is available. Recheck even an unchanged revision in the next round.
+
+Follow shared dispatch for challenges, recovery and stops. Honor permission, safety, policy and deadline stops.
+
+Report outstanding work on a stop. Require `pass` for the current public bytes with all required approvals and checks before handoff.
+
+### Gate failures and drift
+
+- **Gate failures**. Batch ordinary failures for the document editor within the caller's gate allowance. Send render errors to the Mermaid fixer and placement errors to the document editor.
+  - Rerun failed checks on unchanged text. Repeat all gates after edits. Stop on unresolved blockers.
 
 - **Resolving spec/plan drift**. Show the user each conflict between the plan and spec before editing either document.
   - Load [`references/resolving-drift.md`](references/resolving-drift.md) as soon as any qualitative or formal check reveals a conflict.

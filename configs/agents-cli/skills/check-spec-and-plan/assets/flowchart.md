@@ -5,7 +5,7 @@ lines-budget: off
 
 # Check a spec and plan
 
-The [skill](../SKILL.md) defines the checks and explains which failures block approval.
+The [skill](../SKILL.md) takes precedence. The pseudo-code comments match diagram IDs.
 
 ## Glossary
 
@@ -17,31 +17,66 @@ The [skill](../SKILL.md) defines the checks and explains which failures block ap
 
 ```mermaid
 flowchart TD
-  start(["1. Caller supplies the documents and operation"]) --> op{"2. Which check?"}
-  op -->|Coverage| coverage["2a. Check test assignments and any supplied spec"]
-  op -->|Acceptance criteria only| criteria["2b. Compare the plan's tests with the spec"]
-  op -->|Full review| validate["3. Validate links, headings, diagrams, length, coverage and task dependencies"]
-  validate --> result{"4. Checks passed?"}
-  result -->|No| fix["4a. Report the failure and rerun the affected check after correction"]
-  fix --> result
-  result -->|Yes| judge["5. Verify self-containment and interview decision coverage, then apply remaining review criteria"]
-  judge --> drift{"6. Do the documents disagree?"}
-  drift -->|Yes| human["6a. Ask the human to settle the conflict before editing"]
-  drift -->|No| report(["7. Return findings and skipped optional checks"])
-  human --> report
-  coverage --> report
-  criteria --> report
+  n1(["1. Extract public copies"]):::start --> n2{"2. Which operation?"}:::gate
+  n2 -->|Coverage| n2a["2a. Check test distribution and supplied criteria"]
+  n2 -->|Criteria| n2b["2b. Compare planned tests against the spec"]
+  n2 -->|Review| n3["3. Run mandatory gates and read saved settings"]:::hook
+  n3 --> n4{"4. Gates pass?"}:::gate
+  n4 -->|No| n4a["4a. Route authorized fixes and rerun gates or report the blocker"]
+  n4a -->|Edited| n3
+  n4 -->|Yes| n5["5. Use /dispatch-and-verify-agents to reserve or resume the saved round"]:::skill
+  n5 --> n6{"6. Context, digest, decision and missing role match?"}:::gate
+  n6 -->|Yes| n6a["6a. Dispatch spec-reviewer or plan-reviewer with mandatory and enabled checks (agent-pinned · background · serial)"]:::dispatch
+  n6 -->|"Delivered"| n7["7. Collect independent rulings, checks and remaining approvals"]:::state
+  n6a --> n7
+  n7 -->|"Authorized repairs"| n7a["7a. Batch confirmed repairs for the document editor (agent-pinned · foreground · serial)"]:::dispatch
+  n7a --> n3
+  n7 -->|"Missing sign-off"| n6
+  n7 -->|"Document conflict"| n7b["7b. Ask the user before editing"]:::gate
+  n7b --> n8
+  n7 -->|"Pass or stop"| n8(["8. Report decision, outstanding work and skipped checks"])
+  n6 -->|"Invalid or blocked"| n8
+  n2a --> n8
+  n2b --> n8
+  n4a -->|Stopped| n8
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ```
 
 ## Pseudo-code
 
-```text
-1, 2   Read the document paths and requested operation.
-2a     For coverage, check test distribution and any supplied acceptance criteria.
-2b     For acceptance criteria alone, check the paired plan and spec.
-3, 4   In a full review, run the applicable deterministic checks.
-4a     Report failed checks. After the caller corrects a failure, rerun that check.
-5      Return applicable review criteria and interview sources for plan review.
-6, 6a  Surface a spec/plan conflict for a human decision before edits.
-7      Return diagnostics and identify any optional checks skipped.
+The function names describe the caller's actions.
+
+```python
+def check_documents(paths, operation):
+    copies = extract_public_copies(paths)                  # 1 ·
+    if operation == "coverage":                           # 2 ·
+        return report(check_distribution(copies))         # 2a ·
+    if operation == "check-ac-coverage":
+        return report(check_criteria(copies))             # 2b ·
+    while True:
+        gates = validate_public_copies_and_load_settings(paths)  # 3 ·
+        if not gates.passed:                              # 4 ·
+            if route_gate_repairs_if_allowed(gates):      # 4a ·
+                continue
+            return report(gates)
+        review = reserve_or_resume_review(gates)           # 5 ·
+        while review.valid:                               # 6 ·
+            if review.authorizes_specialist:
+                dispatch_document_reviewer(review)        # 6a ·
+            review = collect_rulings_and_approvals(review) # 7 ·
+            if review.conflict:
+                return ask_before_editing(review)         # 7b ·
+            if review.authorizes_repairs:
+                batch_through_editor(review)              # 7a ·
+                break
+            if not review.pending:
+                return report(review)                     # 8 ·
+        else:
+            return report(review)
 ```

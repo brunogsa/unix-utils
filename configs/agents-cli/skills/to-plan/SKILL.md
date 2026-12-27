@@ -156,19 +156,19 @@ Include the returned decisions, rationale, cited sources and all failed checks i
 
 One call lets the editor apply the answers and fix the failed checks without rereading the whole plan.
 
-### 5. Self-review the plan once, with fresh eyes
+### 5. Verify the plan before handoff
 
-Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below. Follow the Review loops rules in [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) in every round.
+Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below. Use its document admission procedure in both clients before every reviewer call.
 
-Before the first gate run, copy the plan to the session scratchpad. The copy is the only baseline because `git diff` omits the untracked plan.
+Follow [shared dispatch](../dispatch-and-verify-agents/SKILL.md) for the saved assignment and independent judgment. Apply [reviewer standards](../reviewer-standards/SKILL.md) to every assessment.
+
+Before the first gate run, copy the plan to the session scratchpad. Keep the baseline because `git diff` omits the untracked plan.
 
 Run the automated checks with `/check-spec-and-plan validate <plan> [<spec>]`. Pass the spec path when one exists.
 
 Run them before the step-4 interview and after each `plan-editor` call. Route any cap failure through the [milestone split format](../../formats/milestone-split.md) before ordinary fixes. Retain the originals locally. Before handoff, verify each pair has passed its checks and separate fresh spec and plan reviews.
 
-Dispatch `plan-editor` once per round with every accepted finding and every current gate failure.
-
-Allow at most 2 calls to fix gate failures. Count the interview call as the first. If any gates still fail after the second, report the failures and stop the step.
+Allow at most 2 editor calls for gate failures across all rounds. Count the interview call as the first. If any gates still fail after the second, report the failures and stop the step.
 
 Treat exit 1 as a finding to fix. For exit 2 or `FAIL exit=2`, inspect the diagnostic.
 
@@ -176,35 +176,21 @@ Send ordinary plan defects such as unclosed fences or missing required sections 
 
 If the command, template or a dependency prevents the check from running, report it as unavailable. Neither a plan defect nor an unavailable check counts as a pass.
 
-Then dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan)` in the background. Supply the plan path, optional public spec path and available interview brief paths.
+After gates pass, reserve or resume the review. If the round still needs this specialist, dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan)` in the background. Supply the public plan path, optional public spec path and available interview brief paths.
 
 Always ask the reviewer to verify [source access and self-containment](../../formats/document-sources.md) from the plan alone before comparing it with the spec. Check copied anchors and task prerequisites.
 
-Read `qualitative_pass` from `<scratchpad>/sdd_<session_id>.json`. The reviewer runs the qualitative checklist only when it is true. Always run the mandatory reviewer checks and withhold approval unless they pass.
-
-Decide each finding yourself and dispatch `plan-editor` once with every finding you accept and all current gate failures.
-
-After the last `plan-editor` batch, rerun the gates and run `diff -u <copy> <plan>`.
-
-Dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan edits)` in the background with that diff and the same source paths.
-
-The reviewer judges only the changed lines and reads enough surrounding context to understand them.
-
-Decide each new finding yourself. Send all accepted findings and current gate failures to `plan-editor` in one final call.
-
-Report any remaining gate failures to the user. Do not run another review.
-
-Fix confirmed defects so the user does not have to find them again. Decide each finding yourself to avoid asking the user to repeat that work.
-
-Report every finding from both reviews in one block. Say which you applied or skipped and why.
-
-List the checks each toggle disabled. Tell the user that no reviewer read the final batch of edits.
-
-Review the full plan once. Then review only the editor's changes, once. After applying the findings from that review, run only the automated checks.
+Read `qualitative_pass` from `<scratchpad>/sdd_<session_id>.json`. The reviewer runs the qualitative checklist only when it is true. Always require the mandatory reviewer checks to pass.
 
 Require the fresh reviewer to check [decision-to-criterion coverage](../../formats/plan/references/plan-writing.md#testable-acceptance-criteria) against the recorded replies and spec.
 
-Reviewing the diff can catch defects or gate failures that `plan-editor` introduced before the user reads the plan.
+Freeze the gate-tested public copy each round. For follow-ups, supply `diff -u <previous-reviewed-copy> <current-public-copy>`, the full current plan and the same sources. Check earlier IDs, repairs and affected requirements first.
+
+When reassessment is available, batch authorized, independently confirmed repairs for `plan-editor`. Include eligible gate fixes.
+
+Rerun gates and reassess through the same record after every batch.
+
+Report all findings together. Say which you applied or skipped and why. Include disabled checks, remaining failures and the saved decision. Stop before step 6 unless the current public plan passes.
 
 ### 6. Offer `plan-to-issue-tracker`
 
