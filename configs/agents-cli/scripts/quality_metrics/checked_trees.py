@@ -39,7 +39,7 @@ def checked_tree(repo_dir, head_ref, base_ref, config_names):
             _extract_head(repo, head_ref, tree)
         else:
             _copy_working_files(repo, tree)
-        _pin_configs_to_base(repo, tree, base_ref, config_names)
+        _pin_configs_to_base(repo, tree, base_ref, config_names, working=not head_ref)
         link_dependencies(repo=repo, tree=tree)
         _link_installed_node_tools(repo=repo, tree=tree)
         yield tree
@@ -58,19 +58,37 @@ def _copy_working_files(repo, tree):
         cwd=repo,
     ).split("\0")
     for name in filter(None, listed):
-        source = repo / name
-        if Path(name).parts[0] == DEPENDENCY_DIRECTORY and (repo / DEPENDENCY_DIRECTORY).is_symlink():
+        relative = Path(name)
+        if DEPENDENCY_DIRECTORY in relative.parts or _has_linked_parent(root=repo, relative=relative):
             continue
-        if source.is_file() or source.is_symlink():
-            (tree / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, tree / name, follow_symlinks=False)
+        source = repo / relative
+        destination = tree / relative
+        if source.is_symlink():
+            _copy_local_link(repo=repo, tree=tree, relative=relative)
+        elif source.is_file():
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination, follow_symlinks=False)
+
+
+def _copy_local_link(*, repo, tree, relative):
+    source = repo / relative
+    if not is_safe_source(repo, source):
+        return
+    target = source.resolve(strict=True).relative_to(repo.resolve())
+    destination = tree / relative
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.symlink_to(os.path.relpath(tree / target, destination.parent))
+
+
+def _has_linked_parent(*, root, relative):
+    return any((root / parent).is_symlink() for parent in relative.parents if parent.parts)
 
 
 def _is_config(path, config_names):
     return any(fnmatch.fnmatch(Path(path).name, pattern) for pattern in config_names)
 
 
-def _pin_configs_to_base(repo, tree, base_ref, config_names):
+def _pin_configs_to_base(repo, tree, base_ref, config_names, *, working):
     base_files = run_tool(
         ["git", "ls-tree", "-r", "-z", "--name-only", base_ref], cwd=repo
     ).split("\0")
@@ -82,6 +100,8 @@ def _pin_configs_to_base(repo, tree, base_ref, config_names):
             if relative not in base_configs and _is_config(relative, config_names):
                 path.unlink()
     for name in sorted(base_configs):
+        if working and _has_linked_parent(root=repo, relative=Path(name)):
+            raise ToolError(f"{name} sits under a symlink in the working tree")
         text = run_tool(["git", "show", f"{base_ref}:{name}"], cwd=repo)
         _write_fresh_file(tree, name, text)
 
