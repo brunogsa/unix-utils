@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from enum import Enum
 from typing import NamedTuple
 
-from .history import Challenge, History, ReviewRound
+from .history import Candidate, Challenge, History, ReviewRound
 
 
 class Decision(NamedTuple):
@@ -83,6 +83,21 @@ def _review_repairs(*, defects: dict[str, _Defect], current: ReviewRound) -> lis
     return reasons
 
 
+def _is_blocker(candidate: Candidate, *, index: int) -> bool:
+    if candidate.ruling != "confirmed" or candidate.category == "suggestion":
+        return False
+    return index == 1 or candidate.category in ("regression", "requirement", "safety")
+
+
+def _review_findings(defects: dict[str, _Defect], current: ReviewRound) -> None:
+    for candidate in current.candidates:
+        if _is_blocker(candidate, index=current.index):
+            defects[candidate.id] = defects.get(candidate.id, _Defect()).reopen()
+    for challenge in current.challenges:
+        if challenge.id in defects:
+            defects[challenge.id] = defects[challenge.id].reassess(challenge)
+
+
 def _replay(history: History) -> tuple[dict[str, _Defect], tuple[str, ...]]:
     reasons = []
     defects = {key: _Defect() for key in history.unresolved_legacy_ids}
@@ -90,12 +105,7 @@ def _replay(history: History) -> tuple[dict[str, _Defect], tuple[str, ...]]:
         if current.verdict == "pending":
             break
         reasons.extend(_review_repairs(defects=defects, current=current))
-        for candidate in current.candidates:
-            if candidate.ruling == "confirmed":
-                defects[candidate.id] = defects.get(candidate.id, _Defect()).reopen()
-        for challenge in current.challenges:
-            if challenge.id in defects:
-                defects[challenge.id] = defects[challenge.id].reassess(challenge)
+        _review_findings(defects, current)
     return defects, tuple(reasons)
 
 
@@ -116,10 +126,13 @@ def _outcome(*, history: History, open_ids: tuple[str, ...], reasons: tuple[str,
     return verdict
 
 
-def _missing_checks(history: History) -> tuple[str, ...]:
-    checks = history.rounds[-1].checks if history.rounds else ()
-    finished = {check.name for check in checks if check.outcome != "pending"}
-    return tuple(name for name in history.assignment.checks if name not in finished)
+def _pending_results(history: History) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    if not history.rounds:
+        return history.assignment.checks, history.assignment.reviewers
+    current = history.rounds[-1]
+    checks, reviewers = current.outstanding_results(history.assignment)
+    unfinished = tuple(item.id for item in current.candidates if not item.ruling)
+    return checks, reviewers + unfinished
 
 
 def decide(history: History) -> Decision:
@@ -127,10 +140,18 @@ def decide(history: History) -> Decision:
     open_ids = tuple(key for key, defect in defects.items() if not defect.closed)
     closed_ids = tuple(key for key, defect in defects.items() if defect.closed)
     result = _outcome(history=history, open_ids=open_ids, reasons=reasons)
+    pending_checks, confirmations = _pending_results(history)
+    outstanding = pending_checks + confirmations
+    if outstanding and result in ("pass", "fail"):
+        result = "blocked"
+        reasons += (f"Outstanding evidence for {outstanding}",)
     has_allowance = history.rounds_spent < _limit(history)
     can_review = has_allowance and (not history.rounds or result == "fail")
     actions = {key: defects[key].action().value for key in open_ids} if can_review else {}
-    pending_checks = _missing_checks(history)
+    reasons += tuple(
+        f"{key} requires {action} after {defects[key].stalls} stalls"
+        for key, action in actions.items() if action != _Action.REPAIR
+    )
     if history.rounds_spent > _limit(history):
         reasons += (f"Review exceeds the {_limit(history)} round allowance",)
     elif result == "blocked" and not has_allowance:
@@ -145,6 +166,6 @@ def decide(history: History) -> Decision:
         actions=actions,
         reasons=reasons,
         pending_checks=pending_checks,
-        pending_work=open_ids + pending_checks,
+        pending_work=tuple(dict.fromkeys(open_ids + outstanding)),
         can_review=can_review,
     )

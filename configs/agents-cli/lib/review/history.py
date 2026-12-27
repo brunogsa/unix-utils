@@ -11,6 +11,19 @@ class InvalidHistory(ValueError):
     pass
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict:
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise InvalidHistory(f"Duplicate JSON key {key}")
+        fields[key] = value
+    return fields
+
+
+def parse_json(text: str) -> dict:
+    return _object(json.loads(text, object_pairs_hook=_unique_object), "review input")
+
+
 def _object(value, field):
     if not isinstance(value, dict):
         raise InvalidHistory(f"{field} requires an object")
@@ -269,6 +282,14 @@ class ReviewRound(NamedTuple):
     challenges: tuple[Challenge, ...]
     recoveries: tuple[Recovery, ...]
 
+    def outstanding_results(self, assignment: Assignment) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        passed = {check.name for check in self.checks if check.outcome == "pass"}
+        allowed = ("pass", "fail") if self.verdict == "fail" else ("pass",)
+        finished = {entry.name for entry in self.specialists if entry.outcome in allowed}
+        checks = tuple(name for name in assignment.checks if name not in passed)
+        reviewers = tuple(name for name in assignment.reviewers if name not in finished)
+        return checks, reviewers
+
 
 def _validate_record_fields(fields):
     for name, value in fields.items():
@@ -373,3 +394,52 @@ def validate_history(record: object, *, expected_assignment: dict, actual_revisi
     legacy, unresolved = _legacy(data, canonical)
     rounds = _ordered_rounds(data, assignment, canonical)
     return History(assignment, rounds, legacy, unresolved, len(legacy) + len(rounds), MappingProxyType(canonical))
+
+
+def _validate_rulings(data: dict, current: ReviewRound) -> None:
+    for item, candidate in zip(data["candidates"], current.candidates):
+        if candidate.ruling is None:
+            if current.verdict != "pending":
+                raise InvalidHistory(f"Missing ruling for {candidate.submitted_id}")
+            continue
+        _require(item, "ruling_id", candidate.submitted_id)
+        _require(item, "ruling_revision", current.revision)
+        _require(item, "ruling_round", current.index)
+
+
+def _validate_prior_results(current: ReviewRound, assignment: Assignment) -> None:
+    checks, reviewers = current.outstanding_results(assignment)
+    if checks:
+        raise InvalidHistory(f"Round {current.index} requires passing checks for {checks}")
+    if reviewers:
+        raise InvalidHistory(f"Round {current.index} requires completed specialists for {reviewers}")
+    if current.verdict != "fail":
+        raise InvalidHistory(f"Round {current.index} requires a failed verdict before another review")
+
+
+def _validate_coverage(record: dict, history: History) -> None:
+    assignment = history.assignment
+    previous = None
+    outstanding = history.unresolved_legacy_ids
+    for data, current in zip(_deliveries(record), history.rounds):
+        scope = _text(data.get("scope"), "scope")
+        criteria = _names(data, "criteria")
+        if current.index == len(history.rounds):
+            _require(data, "scope", assignment.scope)
+            _require(data, "criteria", list(assignment.criteria))
+        if previous != (scope, criteria) and current.comparison != "full":
+            raise InvalidHistory(f"Round {current.index} requires a full assessment of scope and criteria")
+        _validate_rulings(data, current)
+        omitted = set(outstanding).difference(current.remaining, current.closed)
+        if omitted and current.verdict != "pending":
+            raise InvalidHistory(f"Round {current.index} lacks outcomes for {sorted(omitted)}")
+        if current.index < len(history.rounds):
+            _validate_prior_results(current, assignment)
+        previous = scope, criteria
+        outstanding = current.remaining
+
+
+def validate_record(record: dict, *, expected_assignment: dict, actual_revision: str) -> History:
+    history = validate_history(record, expected_assignment=expected_assignment, actual_revision=actual_revision)
+    _validate_coverage(record, history)
+    return history
