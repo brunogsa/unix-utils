@@ -513,6 +513,37 @@ def saved_run(tmp_path, history, *, previous=None, status="pending"):
     return path
 
 
+def test_save_review_help_shows_paths_and_update_fields_without_requiring_or_creating_files(tmp_path):
+    result = subprocess.run(
+        [sys.executable, SCRIPT, "--save-review", "--help"],
+        cwd=tmp_path, capture_output=True, text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stderr == ""
+    assert "--save-review <state-file> <update-file>" in result.stdout
+    for field in ("task", "previous", "review_history"):
+        assert field in result.stdout
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_save_review_reports_malformed_update_json_and_preserves_saved_state(tmp_path):
+    path = saved_run(tmp_path, review_history(1))
+    before = path.read_bytes()
+    update = tmp_path / "update.json"
+    update.write_text('{"task": "4",')
+
+    result = subprocess.run(
+        [sys.executable, SCRIPT, "--save-review", path, update], capture_output=True, text=True,
+    )
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert str(update) in result.stderr
+    assert "JSON" in result.stderr
+    assert path.read_bytes() == before
+
+
 def save_review(path, previous, history, *, delivery="update", barrier=None):
     update = path.with_name(f"{delivery}.json")
     update.write_text(json.dumps({"task": "4", "previous": previous, "review_history": history}))
