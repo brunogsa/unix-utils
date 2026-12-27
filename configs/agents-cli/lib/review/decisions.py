@@ -131,7 +131,7 @@ def _replay(history: History) -> tuple[dict[str, _Defect], tuple[str, ...]]:
     reasons = []
     defects = _legacy_defects(history)
     legacy_count = len(history.legacy_attempts)
-    for current in history.rounds[:max(0, _limit(history) - legacy_count)]:
+    for current in history.rounds[:max(0, round_limit(history) - legacy_count)]:
         if current.verdict == "pending":
             break
         reasons.extend(_review_repairs(defects=defects, current=current))
@@ -140,15 +140,15 @@ def _replay(history: History) -> tuple[dict[str, _Defect], tuple[str, ...]]:
     return defects, tuple(reasons)
 
 
-def _limit(history: History) -> int:
+def round_limit(history: History) -> int:
     return 1 if history.assignment.mode == "single" else _MAX_ROUNDS
 
 
 def _outcome(*, history: History, reasons: tuple[str, ...]) -> str:
-    if history.rounds_spent > _limit(history) or reasons:
+    if history.rounds_spent > round_limit(history) or reasons:
         return "blocked"
     if not history.rounds:
-        return "blocked" if history.rounds_spent == _limit(history) else "pending"
+        return "blocked" if history.rounds_spent == round_limit(history) else "pending"
     verdict = history.rounds[-1].verdict
     if history.rounds_spent == _MAX_ROUNDS and verdict == "fail":
         return "blocked"
@@ -174,15 +174,15 @@ def decide(history: History) -> Decision:
     if outstanding and result in ("pass", "fail"):
         result = "blocked"
         reasons += (f"Outstanding evidence for {outstanding}",)
-    has_allowance = history.rounds_spent < _limit(history)
+    has_allowance = history.rounds_spent < round_limit(history)
     can_review = has_allowance and (not history.rounds or result == "fail")
     actions = {key: defects[key].action().value for key in open_ids} if can_review else {}
     reasons += tuple(
         f"{key} requires {action} after {defects[key].stalls} stalls"
         for key, action in actions.items() if action != _Action.REPAIR
     )
-    if history.rounds_spent > _limit(history):
-        reasons += (f"Review exceeds the {_limit(history)} round allowance",)
+    if history.rounds_spent > round_limit(history):
+        reasons += (f"Review exceeds the {round_limit(history)} round allowance",)
     elif result == "blocked" and not has_allowance:
         reasons += ("The review allowance is exhausted",)
     return Decision(

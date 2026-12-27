@@ -30,7 +30,7 @@ AGENTS_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(AGENTS_DIR / "lib"))
 sys.path.insert(0, str(AGENTS_DIR / "scripts"))
 from quality_metrics.atomic_write import write_text_atomically
-from review.decisions import Decision, _limit, decide
+from review.decisions import Decision, decide, round_limit
 from review.history import History, InvalidHistory, parse_json, require_continuity, validate_record
 
 # Tunable constants.
@@ -611,7 +611,7 @@ def saved_deliveries(*, task: dict, legacy: list[dict], deliveries: list[dict]) 
 def require_valid_delivery(*, task_id: str, history: History) -> None:
     if not history.rounds:
         return
-    if history.rounds_spent > _limit(history):
+    if history.rounds_spent > round_limit(history):
         raise InvalidHistory(f"Task {task_id} exceeds the review allowance")
     decision = decide(history)
     verdict = history.rounds[-1].verdict
