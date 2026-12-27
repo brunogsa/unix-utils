@@ -5,7 +5,7 @@ model: opus
 effort: medium
 maxTurns: 64
 tools: Bash, Read, Grep, Glob
-disallowedTools: Workflow
+disallowedTools: Workflow, Agent
 hooks:
   PreToolUse:
     - matcher: Bash
