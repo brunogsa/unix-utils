@@ -178,9 +178,10 @@ def test_preserves_owner_vetoes_despite_spoofed_absence_and_progress(client, cha
     owners = snapshot(client)
     raw = dict(stop(client), goal="absent", step="forged", is_current=True,
                has_policy_stop=False, is_interrupted=False)
-    result = parse_event(raw, replace(owners, state=replace(owners.state, **changes)))
+    supplied_state = replace(owners.state, **changes)
+    result = parse_event(raw, replace(owners, state=supplied_state))
     assert result.decision == expected
-    assert result.event.step == owners.state.step
+    assert result.event.step == supplied_state.step
 
 
 @pytest.mark.parametrize(("field", "value"), [
