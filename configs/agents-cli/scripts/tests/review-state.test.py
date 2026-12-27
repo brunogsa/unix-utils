@@ -343,6 +343,15 @@ def test_an_incomplete_earlier_result_cannot_be_bypassed_by_a_later_clean_round(
     assert_invalid(run_cli(tmp_path, record), source)
 
 
+@pytest.mark.parametrize("verdict", ["pass", "blocked"])
+def test_a_completed_verdict_of_pass_or_blocked_prevents_another_review_round(tmp_path, *, verdict):
+    initial = review(1)
+    initial["verdict"] = verdict
+    extra = review(2)
+    extra.update(previous_verdict=verdict, prior_revision=initial["revision"])
+    assert_invalid(run_cli(tmp_path, record_for(initial, extra)), "verdict")
+
+
 def test_an_earlier_defect_requires_an_explicit_outcome_even_when_another_repair_passes(tmp_path):
     record = mixed_review()
     current = record["rounds"][-1]
