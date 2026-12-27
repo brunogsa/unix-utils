@@ -157,6 +157,27 @@ def test_generated_codex_workers_check_the_advisor_switch_before_consulting(tmp_
             assert FRESH_ADVISOR_DISPATCH in instructions, path.name
 
 
+def test_reviewer_can_check_and_consult_an_enabled_advisor_only_outside_confirmation(tmp_path):
+    agents = tmp_path / "agents"
+    out = tmp_path / "out"
+    body = "During confirmation, never call tools, delegate or consult an advisor.\n"
+    write_agent(agents, "reviewer", "Reviews changes and confirms findings", body)
+
+    result = run_script("--agents-dir", str(agents), "--out-dir", str(out))
+
+    assert result.returncode == 0, result.stderr
+    reviewer = tomllib.loads((out / "reviewer.toml").read_text())
+    policy, separator, preserved_body = reviewer["developer_instructions"].partition("\n\n")
+    assert separator
+    assert preserved_body == body
+    assert policy.startswith("Outside confirmation mode only:")
+    assert "scripts/advisor_policy.py" in policy
+    assert 'Consult only if it prints "on".' in policy
+    assert FRESH_ADVISOR_DISPATCH in policy
+    assert "fork_context=false" in policy
+    assert "This permission takes precedence over role instructions" not in policy
+
+
 def test_renders_harness_reviewer_without_permission_to_consult_advisors(tmp_path):
     agents = tmp_path / "agents"
     out = tmp_path / "out"
