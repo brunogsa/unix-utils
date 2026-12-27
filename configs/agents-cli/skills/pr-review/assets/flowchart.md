@@ -34,7 +34,9 @@ flowchart TD
   start(["1. Review a GitHub pull request"]):::start
   pin["2. Read metadata and pin the clone and full patch"]
   pinned{"3. PR open and snapshot pinned?"}:::gate
-  restore["4. Restore review history and collect shared intent and remote CI"]
+  restore["4. Verify local scratchpad history and collect intent and CI"]:::changed
+  valid{"4a. Prior identity and revision verified or first run?"}:::gate
+  resume["4b. Resume pending work before reuse and retain the run path outside the clone"]:::state
   risk[["5. Call /rate-change-risk with the full patch"]]:::skill
   guide[["6. Call /code-review-guide with the prepared inputs"]]:::skill
   verified{"7. Guide verified for this snapshot?"}:::gate
@@ -46,7 +48,9 @@ flowchart TD
 
   start --> pin --> pinned
   pinned -->|"No"| stopped
-  pinned -->|"Yes"| restore --> risk --> guide --> verified
+  pinned -->|"Yes"| restore --> valid
+  valid -->|"No"| stopped
+  valid -->|"Yes"| resume --> risk --> guide --> verified
   verified -->|"No"| stopped
   verified -->|"Yes"| qg --> ready
   ready -->|"No"| stopped
@@ -58,6 +62,7 @@ flowchart TD
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
 ~~~
 
 ### Stage findings
@@ -88,7 +93,11 @@ def pr_review(url):                                                     # 1
     if not snapshot.is_open_and_pinned:                                  # 3
         return report_blocker(snapshot)                                  # 15
 
-    history, intent, ci = restore_and_collect_once(snapshot)             # 4
+    history = load_trusted_run_metadata_outside_clone(snapshot)          # 4
+    if not verified_prior_identity_and_revision_or_first_run(history):  # 4a
+        return report_blocker(history)                                  # 15
+    run_dir = retain_scratchpad_path_and_resume_pending(history, snapshot) # 4b
+    intent, ci = collect_once(snapshot)
     risk = call_review_risk(snapshot.diff, snapshot.head_sha)            # 5
     guide = call_code_review_guide(snapshot, history, intent, ci, risk)  # 6
     if not guide.verified:                                               # 7
@@ -96,7 +105,7 @@ def pr_review(url):                                                     # 1
 
     verdict = call_quality_gate(                                         # 8
         snapshot, history, intent, ci, risk, guide, report_only=True,
-        review=resume_or_create_single_review(snapshot), allow_repairs=False,
+        quality_gate_run_dir=run_dir, mode="single", allow_repairs=False,
     )
     # 8b · Removed direct routing of incomplete reports.
     if verdict.incomplete:                                              # 8a

@@ -1,12 +1,12 @@
-# Automatic audit
+# Confirm findings and select automatic repairs
 
-With `--auto`, main keeps [one review record](../../dispatch-and-verify-agents/SKILL.md) across both waves and all repairs. Save the manifest, digests, citations, resource results and merged report each round. Keep incomplete audits pending without edits.
+Main keeps [one review record](../../dispatch-and-verify-agents/SKILL.md) across both waves and all repairs. Save the manifest, digests, citations, resource results and merged report each round. Keep incomplete audits pending without edits.
 
 ## Confirm the merged findings
 
-Release discovery workers before shared confirmation in both clients. Give a fresh sibling judge outstanding IDs, citations, pinned excerpts and verification results. Reuse equivalent independent rulings. Hold incomplete or malformed batches.
+Release discovery workers before shared confirmation in both clients. Give a fresh sibling judge outstanding IDs, citations, pinned excerpts and verification results in the same round. Reuse equivalent independent rulings. Keep incomplete or malformed batches pending without edits.
 
-Record rejections and aliases. Keep suggestions visible. Require current approvals and checks even for zero findings. Save the decision before selecting edits.
+Record rejections and aliases. Keep suggestions visible. Require current approvals and checks even for zero findings. Save the decision. For `single`, return the report with rulings and open IDs. Only authorized `--auto` runs may proceed to edit selection.
 
 ## Choose edits
 

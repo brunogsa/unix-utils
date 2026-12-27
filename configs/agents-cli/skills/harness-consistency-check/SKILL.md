@@ -70,8 +70,9 @@ Split files into shards that fit context. Merge three independent parallel sampl
 6. Merge resource findings with OK digests. Count broken links once per source and target. Include all unreachable paths. Print `[BLOCKING] count=N` after verifying completeness.
 7. Rank ADVISORY findings by confidence and heuristic priority. Keep five across both waves.
 8. Flag refused or missing workers, malformed digests, incomplete receipts and shards or pairs with blocking claims but no verified citations.
-   - Mark STATUS `INCOMPLETE`, name each affected shard or pair and show its MISSING lines. Withhold edits. Never report "0 BLOCKING" for a failed check.
-   - Require current checks and approvals even for empty digests. By default, return one report without judgment or edits. With `--auto`, follow [automatic review](references/auto-review.md).
+   - Mark STATUS `INCOMPLETE` and keep failures pending. Name each affected shard or pair and show its MISSING lines. Withhold edits and "0 BLOCKING".
+
+9. [Confirm findings](references/auto-review.md) this round for complete audits in both modes. Return one report by default. Only `--auto` permits edit selection and repairs.
 
 ### `[KEY]` line and BLOCKING citations
 

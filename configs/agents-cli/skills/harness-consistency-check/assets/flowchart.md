@@ -48,7 +48,7 @@ Green marks additions. Yellow marks changes. Gray dashes remove a route.
 ```mermaid
 flowchart TD
   sample["Sample selected shards and overlapping pairs"]:::start
-  merge["Merge verified findings and report"]:::changed
+  merge["Merge findings and confirm complete reports in both modes"]:::changed
   done(["Return one report or saved decisions"])
   sample -->|"Two waves with three samples per group"| merge
   merge -->|"Authorized automatic batch"| focus["Check open IDs and affected scopes"]:::added
@@ -107,7 +107,7 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ```
 
-### Merge verified findings and report
+### Merge findings and confirm complete reports in both modes
 
 When reviewing a pair, remove findings that either shard already reported.
 
@@ -119,9 +119,9 @@ flowchart TD
   n14a["14a. Step 8 · Report INCOMPLETE with each failed shard's MISSING lines"]
   n15["15. Step 7 · Keep five ADVISORY findings by confidence and heuristic priority"]
   n16["16. Prepare the merged report without KEY lines"]
-  n16a{"16a. Complete automatic audit?"}
-  n16b["16b. /dispatch-and-verify-agents · confirm IDs after releasing workers"]:::skill
-  n16c{"16c. Saved decision allows repair?"}
+  n16a{"16a. Complete audit?"}:::gate
+  n16b["16b. Step 9 · /dispatch-and-verify-agents · confirm IDs this round after releasing workers"]:::skill
+  n16c{"16c. Authorized --auto and saved decision allows repair?"}:::gate
   n16d["16d. Report open IDs and hold unresolved work"]
   n16e["16e. Fresh reviewer selects authorized edits · agent-pinned · serial foreground"]:::dispatch
   n16f["16f. Main verifies compatibility and records outcomes"]
@@ -133,7 +133,7 @@ flowchart TD
   n14 -->|"Yes"| n14a --> n15
   n14 -->|"No"| n15
   n15 --> n16 --> n16a
-  n16a -->|"Single or incomplete"| n18
+  n16a -->|"No · keep pending"| n18
   n16a -->|"Yes"| n16b --> n16c
   n16c -->|"No"| n16d --> n18
   n16c -->|"Yes"| n16e --> n16f
@@ -187,11 +187,11 @@ def audit_consistency(arguments):                                  # 1 ·
             report.mark_incomplete_with_missing_lines(failures)     # 14a · Step 8
         else:
             report.emit_trailer(blocking)
-        if not auto or failures:                                   # 16a ·
-            save_single_or_incomplete_round(review, report)
+        if failures:                                               # 16a ·
+            save_pending_round(review, report)
             return report.with_history(review)                      # 18 ·
-        decision = confirm_and_save_shared_results(review, report)  # 16b ·
-        if not decision.permits_repairs:                            # 16c ·
+        decision = confirm_and_save_shared_results(review, report)  # 16b · Step 9
+        if not auto or not decision.permits_repairs:               # 16c ·
             return report.with_holds_and_history(review)            # 16d · 18 ·
         edits = fresh_reviewer_selects_authorized_repairs(decision) # 16e ·
         batch = verify_edits_and_save_outcomes(edits, review)       # 16f ·
