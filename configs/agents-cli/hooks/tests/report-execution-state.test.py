@@ -241,6 +241,147 @@ def test_distinguishes_confirmed_crashes_from_unknown_interruptions_without_rest
     assert session.store.read() == before
 
 
+def test_new_agents_sharing_the_parent_session_leave_its_undelivered_warning_private(session, approval):
+    before = session.store.read()
+    original = warning(session)
+    receipt = session.folder / DISPLAY
+    save(receipt, session.record(warning=delivery_text(session, original), visible=False))
+    records = {path: path.read_bytes() for path in session.folder.iterdir()}
+    identities = [{"agent_id": "helper"}, {"agent_type": "reviewer"}]
+    opened = [invoke(session, OPEN, **identity) for identity in identities]
+    ambiguous = [invoke(session, RESUME, **identity) for identity in identities]
+    resumed = warning(session)
+    after = {path: path.read_bytes() for path in session.folder.iterdir()}
+    assert opened == [{}, {}]
+    assert (STEP in original, resumed) == (True, original)
+    for reply in ambiguous:
+        assert "verify" in reply.get(VISIBLE, "").lower()
+        assert STEP not in json.dumps(reply)
+        assert str(session.evidence) not in json.dumps(reply)
+    assert records == after
+    assert session.store.read() == before
+    assert len(registered_commands(before.owner.client, OPEN)) == 1
+
+
+def confirm_pending_write(session):
+    receipt = session.store.root / "orders-confirmed.receipt"
+    receipt.write_text(SECRET)
+    receipt.chmod(0o600)
+    current = session.store.read()
+    return session.store.confirm(intent=PENDING, expected_version=current.version, step="orders-sent", evidence=receipt)
+
+
+@pytest.mark.parametrize("unit", [None, "5"], ids=["goal-only", "goal-with-unit"])
+def test_active_goals_show_the_verified_cause_even_when_no_write_is_pending(session, approval, unit):
+    before = confirm_pending_write(session)
+    session.publish(goal=GoalStatus.ACTIVE, unit=unit)
+    missing = warning(session, OPEN, event="abnormal_exit", crashed=True)
+    crash = session.record(event="abnormal_exit")
+    save(session.folder / CRASH, crash | {"version": before.version - 1})
+    stale = warning(session)
+    foreign = replace(before.owner, instance="laptop-1")
+    save(session.folder / CRASH, crash | {"owner": asdict(foreign)})
+    mismatched = warning(session)
+    save(session.folder / CRASH, crash)
+    confirmed = warning(session)
+    for report in (missing, stale, mismatched, confirmed):
+        text = report.lower()
+        assert "goal" in text and "active" in text
+        assert "failure" in text and ("unsupported" in text or "unavailable" in text)
+        assert before.step in report
+    for report in (missing, stale, mismatched):
+        assert "interrupt" in report.lower() and "unknown" in report.lower()
+        assert "crash" not in report.lower()
+    assert "crash" in confirmed.lower()
+    assert session.store.read() == before
+
+
+def acknowledge_warning(session, receipt, message):
+    confirmation = session.record(warning=message, visible=True)
+    if receipt == REPLY:
+        confirmation = session.record(role="assistant", text=f"Update\n{message}", visible=True, committed=True)
+    save(session.folder / receipt, confirmation)
+
+
+@pytest.mark.parametrize("receipt", [DISPLAY, REPLY])
+def test_a_visible_interruption_notice_cannot_acknowledge_a_new_crash_at_the_same_version(session, approval, receipt):
+    before = session.store.read()
+    session.publish(goal=GoalStatus.ACTIVE, unit=None)
+    original = warning(session, OPEN)
+    acknowledge_warning(session, receipt, delivery_text(session, original))
+    acknowledged = invoke(session)
+    save(session.folder / CRASH, session.record(event="abnormal_exit"))
+    updated = warning(session)
+    repeated = warning(session, last_assistant_message=updated, visible=True, committed=True)
+    acknowledge_warning(session, receipt, delivery_text(session, updated))
+    cleared = invoke(session)
+    assert ("interrupt" in original.lower(), acknowledged, "crash" in updated.lower(), cleared) == (True, {}, True, {})
+    assert "active" in updated.lower()
+    assert "pending" in updated.lower()
+    assert updated == repeated
+    assert session.store.read() == before
+
+
+@pytest.mark.parametrize("facts", [
+    {}, {"is_cancelled": False}, {"is_cancelled": None}, {"is_cancelled": 1}, {"is_cancelled": "true"},
+], ids=["missing", "false", "unknown", "integer", "text"])
+def test_only_an_explicit_private_cancellation_overrides_an_interruption_or_matching_exit(session, approval, facts):
+    before = session.store.read()
+    session.publish(**facts)
+    claimed = warning(session, OPEN, is_cancelled=True, cancelled=True).lower()
+    session.publish(is_cancelled=True)
+    cancelled = warning(session, is_cancelled=False).lower()
+    save(session.folder / CRASH, session.record(event="abnormal_exit"))
+    after_exit = warning(session).lower()
+    session.publish(is_cancelled=True, version=before.version - 1)
+    stale = warning(session, is_cancelled=True).lower()
+    session.publish(is_cancelled=True)
+    (session.folder / CURRENT).chmod(0o644)
+    unsafe = warning(session, is_cancelled=True).lower()
+    assert ("cancel" in cancelled, "cancel" in after_exit) == (True, True)
+    assert "crash" not in after_exit
+    assert "interrupt" in claimed or "verify" in claimed
+    for report in (claimed, stale, unsafe):
+        assert "cancel" not in report
+    for report in (stale, unsafe):
+        assert "verify" in report
+        assert STEP not in report
+    assert session.store.read() == before
+
+
+@pytest.mark.parametrize("confirmed", [False, True], ids=["empty", "all-writes-verified"])
+def test_standalone_runs_need_unfinished_work_before_an_exit_can_confirm_a_crash(session, approval, confirmed):
+    original = session.store.read()
+    save(session.folder / CRASH, session.record(event="abnormal_exit"))
+    interrupted = warning(session)
+    if confirmed:
+        settled = confirm_pending_write(session)
+    else:
+        owner = replace(original.owner, run="new-orders")
+        store = Checkpoint(session.store.root, owner)
+        settled = store.start(is_new_run=True)
+        session = replace(session, store=store)
+    session.publish(goal=GoalStatus.ABSENT, unit="5")
+    save(session.folder / CRASH, session.record(event="abnormal_exit"))
+    report = warning(session)
+    session.publish(goal=GoalStatus.PAUSED, unit=None)
+    paused = warning(session).lower()
+    session.publish(goal=GoalStatus.COMPLETED, unit=None)
+    completed = warning(session).lower()
+    assert ("crash" in interrupted.lower(), "crash" in report.lower()) == (True, False)
+    assert "pending" in interrupted.lower()
+    assert not settled.pending
+    assert "complete" not in report.lower()
+    assert "paused" in paused and "crash" not in paused
+    assert "completed" in completed and "crash" not in completed
+    if confirmed:
+        assert settled.step in report
+        assert str(settled.outcomes[-1].evidence) in report
+    else:
+        assert "no verified step" in report.lower()
+    assert session.store.read() == settled
+
+
 @pytest.mark.parametrize("field", ["session", "run", "instance", "repository", "client", "version"])
 def test_withholds_stale_and_foreign_records_despite_the_event_claiming_ownership(session, approval, field):
     owner = session.store.owner
