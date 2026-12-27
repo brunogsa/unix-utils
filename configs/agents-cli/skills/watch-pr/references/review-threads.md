@@ -93,7 +93,7 @@ Claim one comment and exact approved draft per [versioned write](#saving-review-
 
 ## What the watch state records
 
-On push, increment `rounds_spent` and add pushed commits to `reviewed_shas` in `scripts/watch_state.py`’s per-PR state.
+In `scripts/watch_state.py`, record [fix rounds](../SKILL.md#fix-rounds) in `rounds_spent` and all pushed commits in `reviewed_shas` per PR.
 
 `address_retries` counts consecutive address errors and defaults to zero. Retry at the next scheduled poll. Reset it to zero only after a successful read in a later poll. Save the later `previous_poll_ended_at` in the same write. Never roll back `rounds_spent` or `last_push` within the window.
 
