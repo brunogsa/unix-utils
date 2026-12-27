@@ -10,7 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "lib"))
 from supervision.decision import (
-    Action, Cause, Channel, Client, Decision, EventKind, GoalStatus, Owner, State,
+    Action, Cause, Channel, Client, Decision, EventKind, GoalStatus, Owner, State, decide,
 )
 from supervision.events import Owners, Source, parse_event
 
@@ -76,26 +76,37 @@ def terminal(code):
     return {"method": "turn/completed", "params": {"threadId": SESSION, "turn": turn}}
 
 
+def loop_reply(path, *flags):
+    result = subprocess.run([sys.executable, str(LOOP), *flags, str(path)], check=True,
+                            capture_output=True, text=True)
+    return json.loads(result.stdout)
+
+
 @pytest.fixture
-def retry(tmp_path):
+def task_file(tmp_path):
     attempts = [{"task": TASK, "result": "fail", "signature": failure}
                 for failure in ("invalid invoice", "missing order")]
     state = {"phase": "tasks", "tasks": [{"id": TASK, "status": "pending", "depends_on": []}],
              "attempts": attempts}
     path = tmp_path / "implement.json"
     path.write_text(json.dumps(state))
-    result = subprocess.run([sys.executable, str(LOOP), str(path)], check=True,
-                            capture_output=True, text=True)
-    verdict = json.loads(result.stdout)
+    return path
+
+
+@pytest.fixture
+def retry(task_file):
+    verdict = loop_reply(task_file)
     assert verdict["action"] == "retry"
     assert verdict["task"] == TASK
     assert "attempt 2 of 4" in verdict["reason"]
     return verdict
 
 
-def test_reports_retry_eligibility_without_starting_task_five(client, retry):
+def test_reports_retry_eligibility_without_starting_task_five(client, retry, task_file):
+    eligible = loop_reply(task_file, "--eligible-set")
+    assert eligible["tasks"] == [TASK]
     owners = replace(snapshot(client), verdict=retry, state=replace(snapshot(client).state,
-                     is_authorized=None, is_eligible=None))
+                     is_authorized=None, is_eligible=TASK in eligible["tasks"]))
     result = parse_event(stop(client), owners)
     assert result.decision == Decision(Action.HOLD, "is_authorized_unknown")
     assert result.unit == TASK
@@ -109,8 +120,57 @@ def test_keeps_task_five_paused_despite_a_retry_after_attempt_two_of_four(client
     paused = replace(owners.state, goal=GoalStatus.PAUSED, is_eligible=None)
     result = parse_event(stop(client), replace(owners, state=paused, verdict=retry))
     assert result.decision == GOAL_PAUSED
-    assert result.state.is_eligible is True
+    assert result.state.is_eligible is None
     assert result.state.goal is GoalStatus.PAUSED
+    assert result.unit == TASK
+
+
+@pytest.mark.parametrize(("dependency", "eligible_tasks", "expected"), [
+    ("pending", ["4"], Decision(Action.HOLD, "ineligible")),
+    ("done", [TASK], Decision(Action.HOLD, "probe_only")),
+])
+def test_retry_preserves_the_dependency_readback_for_task_five(
+    client, task_file, retry, dependency, eligible_tasks, expected,
+):
+    batch = json.loads(task_file.read_text())
+    batch["tasks"][0]["depends_on"] = ["4"]
+    batch["tasks"].insert(0, {"id": "4", "status": dependency, "depends_on": []})
+    task_file.write_text(json.dumps(batch))
+    verdict = loop_reply(task_file)
+    assert verdict == retry
+    readback = loop_reply(task_file, "--eligible-set")
+    assert readback["tasks"] == eligible_tasks
+    owners = snapshot(client)
+    state = replace(owners.state, is_eligible=TASK in readback["tasks"])
+    result = parse_event(stop(client), replace(owners, state=state, verdict=verdict))
+    assert result.decision == expected
+    assert result.state.is_eligible is state.is_eligible
+
+
+def test_retry_without_dependency_readback_keeps_eligibility_unknown_for_downstream_checks(client, retry):
+    owners = snapshot(client)
+    state = replace(owners.state, is_eligible=None)
+    result = parse_event(stop(client), replace(owners, state=state, verdict=retry))
+    expected = Decision(Action.HOLD, "is_eligible_unknown")
+    assert result.decision == expected
+    assert result.state.is_eligible is None
+    assert decide(result.event, result.state) == expected
+
+
+def test_batch_budget_exhaustion_applies_to_task_five_with_an_empty_verdict_task(client, task_file):
+    batch = json.loads(task_file.read_text())
+    batch["attempts"].extend({"task": TASK, "result": "fail", "signature": failure}
+                             for failure in ("invalid currency", "missing email"))
+    batch["gate_dispatches"] = 2
+    task_file.write_text(json.dumps(batch))
+    verdict = loop_reply(task_file)
+    assert verdict["action"] == "halt-budget"
+    assert verdict["task"] == ""
+    assert loop_reply(task_file, "--budget")["exhausted"] is True
+    owners = snapshot(client)
+    result = parse_event(stop(client), replace(owners, verdict=verdict))
+    assert result.decision == Decision(Action.HOLD, "budget_exhausted")
+    assert result.state.has_budget is False
     assert result.unit == TASK
 
 
@@ -129,6 +189,7 @@ def test_reports_a_policy_failure_separately_even_with_work_eligible(code, retry
     (Client.CLAUDE, Source.HOOK, dict(hook_input(Client.CLAUDE, "StopFailure"),
                                      error="server_error", error_details="Service unavailable")),
     (Client.CODEX, Source.TERMINAL, terminal("internalServerError")),
+    (Client.CODEX, Source.TERMINAL, terminal({"httpConnectionFailed": {"httpStatusCode": 503}})),
 ])
 def test_leaves_terminal_codex_errors_and_failed_claude_turns_without_an_extra_prompt(
     client, source, raw,
@@ -138,6 +199,19 @@ def test_leaves_terminal_codex_errors_and_failed_claude_turns_without_an_extra_p
     assert result.event.kind is EventKind.TURN_FAILURE
     assert result.event.channel is None
     assert result.event.operation is None
+    assert result.event.can_repeat is None
+    assert result.event.cause is Cause.UNKNOWN
+    assert result.state.has_policy_stop is False
+
+
+def test_structured_codex_failure_preserves_a_policy_veto():
+    owners = snapshot(Client.CODEX)
+    blocked = replace(owners.state, has_policy_stop=True)
+    raw = terminal({"httpConnectionFailed": {"httpStatusCode": 503}})
+    result = parse_event(raw, replace(owners, source=Source.TERMINAL, state=blocked))
+    assert result.decision == POLICY
+    assert result.event.channel is None
+    assert result.state.has_policy_stop is True
 
 
 @pytest.mark.parametrize("field", [
@@ -230,12 +304,75 @@ def test_matching_blank_identifiers_cannot_prove_ownership(client, field):
     ({"channel": Channel.LIVE_OWNER}, Decision(Action.HOLD, "stop_reply_required")),
     ({"verdict": {"task": "6", "action": "retry", "reason": "failed"}}, Decision(Action.HOLD, "unit_mismatch")),
     ({"verdict": {"task": TASK, "action": "stuck", "reason": "blocked"}}, Decision(Action.HOLD, "ineligible")),
-    ({"verdict": {"task": TASK, "action": "halt-budget", "reason": "exhausted"}},
+    ({"verdict": {"task": "", "action": "halt-budget", "reason": "exhausted"}},
      Decision(Action.HOLD, "budget_exhausted")),
 ])
 def test_rejects_missing_ownership_reply_and_conflicting_task_verdicts(client, changes, expected):
     result = parse_event(stop(client), replace(snapshot(client), **changes))
     assert result.decision == expected
+
+
+@pytest.mark.parametrize(("goal", "expected"), [
+    (GoalStatus.ACTIVE, Decision(Action.DEFER, "native_goal")),
+    (GoalStatus.STATUS_UNKNOWN, Decision(Action.DEFER, "native_goal")),
+    (GoalStatus.PAUSED, GOAL_PAUSED),
+    (GoalStatus.COMPLETED, Decision(Action.REPORT, "goal_completed")),
+])
+def test_native_goal_retains_its_status_without_an_implementation_task(client, goal, expected):
+    owners = snapshot(client)
+    state = replace(owners.state, goal=goal, is_eligible=None, has_budget=None)
+    result = parse_event(stop(client), replace(owners, unit=None, state=state))
+    assert result.decision == expected
+    assert result.unit is None
+    assert result.state.goal is goal
+    assert result.state.is_eligible is None
+    assert result.state.has_budget is None
+
+
+@pytest.mark.parametrize("goal", [GoalStatus.ACTIVE, GoalStatus.ABSENT])
+@pytest.mark.parametrize("action", ["retry", "stuck"])
+@pytest.mark.parametrize("task", ["", "6"])
+def test_task_scoped_verdicts_require_the_exact_unit_even_under_a_native_goal(client, goal, action, task):
+    owners = snapshot(client)
+    verdict = {"task": task, "action": action, "reason": "failed"}
+    result = parse_event(stop(client), replace(owners, state=replace(owners.state, goal=goal), verdict=verdict))
+    assert result.decision == Decision(Action.HOLD, "unit_mismatch")
+
+
+def test_active_goal_with_a_task_verdict_still_requires_an_implementation_unit(client, retry):
+    owners = snapshot(client)
+    state = replace(owners.state, goal=GoalStatus.ACTIVE)
+    result = parse_event(stop(client), replace(owners, unit=None, state=state, verdict=retry))
+    assert result.decision == Decision(Action.HOLD, "unit_unknown")
+
+
+@pytest.mark.parametrize(("current", "expected"), [
+    (False, Decision(Action.HOLD, "stale_event")),
+    (None, Decision(Action.HOLD, "is_current_unknown")),
+])
+@pytest.mark.parametrize("goal", [GoalStatus.ACTIVE, GoalStatus.COMPLETED])
+def test_goal_deferral_and_completion_require_a_current_event(client, current, expected, goal):
+    owners = snapshot(client)
+    state = replace(owners.state, goal=goal, is_current=current)
+    result = parse_event(stop(client), replace(owners, state=state))
+    assert result.decision == expected
+
+
+@pytest.mark.parametrize(("current", "expected"), [
+    (True, POLICY),
+    (False, Decision(Action.HOLD, "stale_event")),
+    (None, Decision(Action.HOLD, "is_current_unknown")),
+])
+@pytest.mark.parametrize(("client", "source", "raw"), [
+    (Client.CODEX, Source.TERMINAL, terminal("cyberPolicy")),
+    (Client.CLAUDE, Source.HOOK, dict(hook_input(Client.CLAUDE, "StopFailure"), error="cyber_policy")),
+])
+def test_only_current_failures_can_add_a_policy_stop(client, source, raw, current, expected):
+    owners = snapshot(client)
+    state = replace(owners.state, is_current=current)
+    result = parse_event(raw, replace(owners, state=state, source=source))
+    assert result.decision == expected
+    assert result.state.has_policy_stop is (current is True)
 
 
 @pytest.mark.parametrize(("changes", "reason"), [
@@ -304,6 +441,40 @@ def test_interrupt_records_a_veto_even_when_the_workflow_has_not_seen_it(client)
     result = parse_event(raw, snapshot(client))
     assert result.decision == Decision(Action.HOLD, "interrupted")
     assert result.state.is_interrupted is True
+
+
+@pytest.mark.parametrize("details", [
+    {"source": "user", "reason": "stop", "via": "terminal"},
+    {"source": "session", "reason": "rewind", "via": "client"},
+    {"source": "system", "reason": "other"},
+    {"source": "system", "reason": "permission_denied"},
+])
+def test_claude_interrupt_preserves_the_observed_denial_and_stop(details):
+    raw = {**hook_input(Client.CLAUDE, "Interrupt"), **details}
+    result = parse_event(raw, snapshot(Client.CLAUDE))
+    denied = details["reason"] == "permission_denied"
+    assert result.decision == Decision(Action.HOLD, "denied" if denied else "interrupted")
+    assert result.state.is_interrupted is True
+    assert result.state.has_denial is denied
+
+
+@pytest.mark.parametrize(("details", "field"), [
+    ({"reason": "stop"}, "source"),
+    ({"source": "user"}, "reason"),
+    ({"source": "unknown", "reason": "stop"}, "source"),
+    ({"source": [], "reason": "stop"}, "source"),
+    ({"source": "user", "reason": "cancel"}, "reason"),
+    ({"source": "user", "reason": False}, "reason"),
+    ({"source": "session", "reason": "other", "via": None}, "via"),
+    ({"source": "session", "reason": "other", "via": "shell"}, "via"),
+])
+def test_invalid_claude_interrupt_fields_cannot_establish_an_interruption(details, field):
+    raw = {**hook_input(Client.CLAUDE, "Interrupt"), **details}
+    result = parse_event(raw, snapshot(Client.CLAUDE))
+    assert result.decision.action is Action.HOLD
+    assert field in result.decision.reason
+    assert result.event is None
+    assert result.state is None
 
 
 def test_resume_keeps_a_paused_goal_and_original_owner(client):
