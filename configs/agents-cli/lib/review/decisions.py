@@ -111,6 +111,8 @@ def _outcome(*, history: History, open_ids: tuple[str, ...], reasons: tuple[str,
     verdict = history.rounds[-1].verdict
     if open_ids and verdict == "pass":
         return "blocked"
+    if history.rounds_spent == _MAX_ROUNDS and verdict == "fail":
+        return "blocked"
     return verdict
 
 
@@ -129,6 +131,10 @@ def decide(history: History) -> Decision:
     can_review = has_allowance and (not history.rounds or result == "fail")
     actions = {key: defects[key].action().value for key in open_ids} if can_review else {}
     pending_checks = _missing_checks(history)
+    if history.rounds_spent > _limit(history):
+        reasons += (f"Review exceeds the {_limit(history)} round allowance",)
+    elif result == "blocked" and not has_allowance:
+        reasons += ("The review allowance is exhausted",)
     return Decision(
         round=history.rounds_spent,
         result=result,
