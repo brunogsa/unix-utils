@@ -362,10 +362,12 @@ def next_review_action(history: History, decision: Decision) -> str:
     recovery_map = {item.id: item.status for current in history.rounds for item in current.recoveries}
     if any(recovery_map.get(key) != "open" for key in held):
         return "recovery"
-    if "challenge" in actions.values():
+    challenged = {key for key, action in actions.items() if action == "challenge"}
+    decision_map = {item.id: item.decision for current in history.rounds for item in current.challenges}
+    if any(decision_map.get(key) != "rejected" for key in challenged):
         return "challenge"
-    if held and "repair" not in actions.values():
-        return "recovery"
+    if actions and "repair" not in actions.values():
+        return "challenge" if challenged else "recovery"
     return "retry"
 
 
