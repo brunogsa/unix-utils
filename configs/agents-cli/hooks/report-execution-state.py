@@ -24,8 +24,9 @@ class Record(str, Enum):
 
 
 START = "SessionStart"
+STARTUP = "startup"
 MAX_BYTES = 1024 * 1024
-HOLD = "Verify the session, checkpoint and local evidence before resuming work."
+HOLD = "Verify the session, checkpoint and local evidence before resuming the affected operation."
 INVALID = (OSError, ValueError, TypeError, KeyError, RecursionError, CheckpointError)
 
 
@@ -105,10 +106,16 @@ def delivered(folder: Path, snapshot: Snapshot, message: str) -> bool:
 
 
 def warning(event: dict, client: Client) -> str:
-    if event.get("agent_id") is not None or event.get("agent_type") is not None:
-        return HOLD
     session = _identifier(event.get("session_id"))
     folder = STATE_ROOT / "sessions" / client.value / session
+    if event["source"] == STARTUP:
+        try:
+            with _private_root(folder):
+                pass
+        except FileNotFoundError:
+            return ""
+    if event.get("agent_id") is not None or event.get("agent_type") is not None:
+        return HOLD
     snapshot, goal = current_snapshot(folder, event, client)
     crash = observation(folder, Record.CRASH, snapshot)
     message = summary(snapshot, goal, crash.get("event") == "abnormal_exit")
@@ -124,13 +131,16 @@ def response(message: str) -> dict:
         "systemMessage": message,
         "hookSpecificOutput": {
             "hookEventName": START,
-            "additionalContext": f"Include this warning verbatim in your first visible reply. Keep work on hold.\n{message}",
+            "additionalContext": (
+                "Include this warning verbatim in your first visible reply. "
+                f"Pause only the affected operation. Continue independent authorized work.\n{message}"
+            ),
         },
     }
 
 
 def on_start(event: dict, client: Client) -> dict:
-    if event.get("hook_event_name") != START or event.get("source") not in ("startup", "resume"):
+    if event.get("hook_event_name") != START or event.get("source") not in (STARTUP, "resume"):
         return {}
     try:
         message = warning(event, client)

@@ -270,13 +270,13 @@ def _require_complete_publication(*, directory: int, run: str) -> None:
 
 
 @contextmanager
-def _locked(*, root: Path, owner: Owner, create: bool = False) -> Iterator[int]:
+def _locked(*, root: Path, owner: Owner, create: bool = False, mode: int = fcntl.LOCK_EX) -> Iterator[int]:
     try:
         _validate_owner(owner)
         with _private_root(root) as directory:
             flags = _READ_FLAGS | _CREATE_FLAGS if create else _READ_FLAGS
             with _private_file(directory=directory, name=f"{owner.run}.lock", flags=flags) as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(lock, mode | fcntl.LOCK_NB)
                 _require_complete_publication(directory=directory, run=owner.run)
                 yield directory
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
@@ -347,7 +347,7 @@ class Checkpoint:
             return initial
 
     def read(self) -> Snapshot:
-        with _locked(root=self.root, owner=self.owner) as directory:
+        with _locked(root=self.root, owner=self.owner, mode=fcntl.LOCK_SH) as directory:
             return self._load(directory=directory, owner=self.owner)
 
     def _load(self, *, directory: int, owner: Owner) -> Snapshot:
