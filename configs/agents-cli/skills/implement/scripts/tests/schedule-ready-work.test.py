@@ -2060,11 +2060,10 @@ def test_keep_the_run_paused_after_a_first_checkout_collision_when_ownership_bas
     assert checkout_state(delivery) == before
 
 
-@pytest.fixture
-def interrupted_fast_forward(delivery):
-    delivery.describe({1: [1], 2: [2, 3]}, parents={2: [1]})
+def pause_after_fast_forward(*, delivery, groups):
+    delivery.describe({1: [1], **groups}, parents={2: [1]})
     delivery.publish(1)
-    assert task_ids(delivery.start()) == [2, 3]
+    assert task_ids(delivery.start()) == [task for tasks in groups.values() for task in tasks]
     assert delivery.finish(3, pr="PR-2")["status"] == "ok"
     assert delivery.finish(2, pr="PR-2")["status"] == "ok"
     candidate = delivery.prepare(2, pr="PR-2")
@@ -2076,6 +2075,72 @@ def interrupted_fast_forward(delivery):
     assert delivery.coordinate("status")["prs"]["PR-2"] == saved
     assert_hold(delivery.coordinate("pause", pr="PR-2"), "paus")
     return {**approval(candidate), "attempt": saved["workers"]["2"]["attempt"], "verified": True}
+
+
+@pytest.fixture
+def interrupted_fast_forward(delivery):
+    return pause_after_fast_forward(delivery=delivery, groups={2: [2, 3]})
+
+
+def reconcile_after_every_writer_stops(*, delivery, event, sibling):
+    account = dict(pr=sibling["pr"], task=sibling["task"], attempt=sibling["attempt"])
+    assert_hold(delivery.coordinate("account", **account, stopped=False), "")
+    assert_hold(delivery.coordinate("reconcile_integration", **event), "")
+    accounted = delivery.coordinate("account", **account, stopped=True)
+    assert accounted["status"] == "ok", accounted
+    saved = accounted["prs"]
+    before = checkout_state(delivery)
+    delivery.request["active"] = [delivery.workers[4]]
+    assert_hold(delivery.coordinate("reconcile_integration", **event), "")
+    delivery.request["active"] = []
+    assert_hold(delivery.coordinate("reconcile_integration", **{**event, "approved": False}), "")
+    scope = delivery.request["tasks"]["4"]
+    delivery.request["tasks"]["4"] = {**scope, "writes": ["different.py"]}
+    assert_hold(delivery.coordinate("reconcile_integration", **event), "")
+    delivery.request["tasks"]["4"] = scope
+    assert delivery.coordinate("status")["prs"] == saved
+    result = delivery.coordinate("reconcile_integration", **event)
+    assert result["status"] == "ok", result.get("reason")
+    record = saved["PR-2"]
+    integration = {**record["integration"], "tip": event["tip"]}
+    updated = {**record, "integration": integration, "candidate": None}
+    assert result["prs"] == {**saved, "PR-2": updated}
+    assert checkout_state(delivery) == before
+    assert_hold(delivery.coordinate("reconcile_integration", **event), "")
+    assert_hold(delivery.coordinate("resume", pr="PR-2"), "")
+    assert_hold(delivery.coordinate("dispatch"), "paus")
+    return result["prs"]
+
+
+@pytest.mark.parametrize("sibling_pr", ["PR-2", "PR-3"], ids=["same PR", "another PR"])
+def test_reconcile_an_interrupted_fast_forward_separately_from_committed_work_on_a_stopped_task(*, delivery, sibling_pr):
+    groups = {2: [2, 3, 4]} if sibling_pr == "PR-2" else {2: [2, 3], 3: [4]}
+    event = pause_after_fast_forward(delivery=delivery, groups=groups)
+    worker = delivery.workers[4]
+    sibling = stopped_commit(delivery, worker)
+    records = reconcile_after_every_writer_stops(delivery=delivery, event=event, sibling=sibling)
+    record = records[sibling_pr]
+    stopped = {**sibling, "base_tip": record["integration"]["tip"]}
+    assert_rejected_stop(delivery, {**stopped, "verified": False})
+    recovered = delivery.coordinate("reconcile_stopped", **stopped)
+    assert recovered["status"] == "ok", recovered
+    workers = {**record["workers"], "4": {**worker, "tip": sibling["tip"]}}
+    assert recovered["prs"] == {**records, sibling_pr: {**record, "workers": workers}}
+    assert_rejected_stop(delivery, stopped)
+    assert_hold(delivery.coordinate("dispatch"), "paus")
+    assert delivery.coordinate("resume", pr="PR-2")["status"] == "ok"
+    revised = dict(pr="PR-2", task=2, base_tip=event["tip"], tip=event["tip"])
+    assert_hold(delivery.coordinate("integrate", **approval(revised)), "")
+    assert delivery.prepare(2, pr="PR-2") == revised
+    assert_hold(delivery.coordinate("integrate", **{**approval(revised), "checks": event["base_tip"]}), "")
+    failed_review = {**event["review"], "verdict": "BLOCK"}
+    assert_hold(delivery.coordinate("integrate", **{**approval(revised), "review": failed_review}), "")
+    accepted = delivery.integrate(revised)["prs"]["PR-2"]
+    assert accepted["completed"] == [2] and accepted["pending"] == [3]
+    assert_hold(delivery.coordinate("integrate", **approval(revised)), "")
+    assert git(accepted["integration"]["path"], "rev-list", "--count", event["base_tip"] + "..HEAD") == "1"
+    assert_fresh_restart(delivery, stopped)
+    assert task_ids(delivery.coordinate("dispatch")) == []
 
 
 def test_recover_an_interrupted_fast_forward_once_while_paused_then_require_preparation_checks_and_independent_review(
