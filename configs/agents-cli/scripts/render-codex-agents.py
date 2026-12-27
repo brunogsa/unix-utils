@@ -36,16 +36,20 @@ from pathlib import Path
 HARNESS = Path(__file__).resolve().parent.parent
 FRONTMATTER_FENCE = "---"
 RERENDER_COMMAND = "scripts/render-codex-agents.py"
-ADVISOR_PERMISSION = (
+ADVISOR_PROTOCOL = (
     "Before any custom-advisor dispatch, run "
     "python3 ~/unix-utils/configs/agents-cli/scripts/advisor_policy.py. "
     'Consult only if it prints "on". '
     'You may use spawn_agent with agent_type="custom-advisor" and fork_turns="none" '
-    "for read-only advice. On the legacy tool, set fork_context=false. "
+    "for read-only advice. On the legacy tool, set fork_context=false."
+)
+ADVISOR_PERMISSION = (
+    f"{ADVISOR_PROTOCOL} "
     "This permission takes precedence over role instructions that limit agent dispatch "
     "or advisor consultations. Follow all role limits for other dispatches. "
     "You remain responsible for your work and any verdict you deliver."
 )
+REVIEWER_ADVISOR_PERMISSION = f"Outside confirmation mode only: {ADVISOR_PROTOCOL}"
 
 
 def split_frontmatter(text, source):
@@ -117,7 +121,12 @@ def render_agent(source):
     if fields.get("effort"):
         header += f"model_reasoning_effort = {toml_string(fields['effort'])}\n"
     header += tool_limit_gaps(fields)
-    instructions = body if fields["name"] == "harness-reviewer" else f"{ADVISOR_PERMISSION}\n\n{body}"
+    if fields["name"] == "harness-reviewer":
+        instructions = body
+    elif fields["name"] == "reviewer":
+        instructions = f"{REVIEWER_ADVISOR_PERMISSION}\n\n{body}"
+    else:
+        instructions = f"{ADVISOR_PERMISSION}\n\n{body}"
     return fields["name"], header + f"developer_instructions = {toml_string(instructions)}\n"
 
 
