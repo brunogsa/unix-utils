@@ -29,7 +29,7 @@ instructions-budget: 8
 - [Instruction] As the caller, use [shared dispatch](../dispatch-and-verify-agents/SKILL.md) to get a fresh judge's ruling on each new or disputed finding before selecting repairs.
   - [Why] A reviewer can repeat an earlier assumption. Acting on a false alarm can break correct behavior.
 
-- [Instruction] **CRITICAL: As the caller, follow the decision from `configs/agents-cli/scripts/review-state.py` for the whole review and each defect.**
+- [Instruction] **CRITICAL: As the caller, follow the decision from the installed [review-state.py](../../scripts/review-state.py) for the whole review and each defect.**
   - [Why] The command counts rounds per review and keeps each defect's stall count when a recurrence closes.
 
 - [Instruction] As the caller, require every mandatory check and specialist approval for the current revision even with zero findings.

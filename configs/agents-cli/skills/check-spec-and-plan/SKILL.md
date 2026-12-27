@@ -107,22 +107,22 @@ Require unique JSON keys and one absolute target. Match `spec_<slug>.md` to `spe
 
 The [Claude Code hook](../../hooks/check-review-round-cap.py) checks admission. In Codex, apply the same checks manually before dispatch. Hold dispatch on missing, malformed, ambiguous or mismatched context in either client.
 
-From the repository root, run the [decision command](../../scripts/review-state.py) on the referenced files. Set shell variables from the validated context. Check the expected assignment independently against the original request.
+Run the [decision command](../../scripts/review-state.py) on the referenced files. Set shell variables from the validated context. Check the expected assignment independently against the original request.
 
 ```sh
-revision=$(python3 -c 'import hashlib, pathlib, sys; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())' "$document") || exit 1
-python3 configs/agents-cli/scripts/review-state.py "$record" --expected-assignment "$expected_assignment" --actual-revision "$revision"
+revision=$(python3 -I -c 'import hashlib, pathlib, sys; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())' "$document") || exit 1
+python3 -I ~/unix-utils/configs/agents-cli/scripts/review-state.py "$record" --expected-assignment "$expected_assignment" --actual-revision "$revision"
 ```
 
 Require exit zero and `result=pending`. Match `round` to the decision, `document` to the saved scope and `review_id` to the original ID. Reject an empty round list.
 
-Call [the validator](../../lib/review/history.py) with the same locked inputs. Here `context` holds the parsed JSON and `revision` holds the measured digest.
+Call the installed [validator](../../lib/review/history.py) under `python3 -I` with the same locked inputs. Here `context` holds the parsed JSON and `revision` holds the measured digest.
 
 ```python
 import sys
 from pathlib import Path
 
-sys.path.insert(0, "configs/agents-cli/lib")
+sys.path.insert(0, str(Path.home() / "unix-utils/configs/agents-cli/lib"))
 from review.history import parse_json, validate_record
 
 record_text = Path(context["record"]).read_text(encoding="utf-8")

@@ -81,10 +81,12 @@ For each consistency shard in either wave, give the orchestrator the rules for m
 
 ### Save and validate the assignment
 
-Keep one JSON record in run state or beside the verdict across handoffs. Start with `{"assignment": {...}, "rounds": []}`. Pin the original request, comparison base and required evidence independently. Before dispatch and after each result, run [review-state.py](../../scripts/review-state.py) from the repository root.
+Keep one JSON record in run state or beside the verdict across handoffs. Start with `{"assignment": {...}, "rounds": []}`. Pin the original request, comparison base and required evidence independently.
+
+Before dispatch and after each result, run the installed [decision command](../../scripts/review-state.py) with absolute input paths. Isolate Python so the reviewed clone cannot supply code.
 
 ```sh
-python3 configs/agents-cli/scripts/review-state.py record.json --expected-assignment assignment.json --actual-revision "$revision"
+python3 -I ~/unix-utils/configs/agents-cli/scripts/review-state.py "$record" --expected-assignment "$expected_assignment" --actual-revision "$revision"
 ```
 
 Supply the expected assignment object from the intended work and measure the actual artifact revision, including uncommitted changes. The command reads the record and prints a JSON decision on exit zero. A nonzero exit stops work for reconciliation.
