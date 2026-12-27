@@ -1121,3 +1121,168 @@ def test_an_alias_cannot_justify_missing_closure_evidence_or_a_changed_ruling(tm
 
     assert save_review(path, previous, approved).returncode == 1
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("change", ["head", "assignment", "both"])
+def test_stale_reviews_hold_only_the_reviewed_task_and_charge_only_ordinary_work(tmp_path, change):
+    history = reviews_without_repair(7)
+    path = saved_run(tmp_path, history, previous=history)
+    state = json.loads(path.read_text())
+    task = state["tasks"][0]
+    if change in ("head", "both"):
+        task["head"] = "f" * 40
+    if change in ("assignment", "both"):
+        task["review_assignment"]["revision"] = "f" * 40
+    state["tasks"].append({"id": "5", "status": "pending", "depends_on": []})
+    state["attempts"].extend([attempt("fail", SIG_DB), attempt("timeout", SIG_TIMEOUT)])
+    state["gate_dispatches"] = 1
+    path.write_text(json.dumps(state))
+
+    assert report(path)["action"] == "stuck"
+    assert report(path, "--next-eligible")["task"] == "5"
+    assert report(path, "--eligible-set")["tasks"] == ["5"]
+    assert report(path, "--budget")["non_pass_dispatches"] == 3
+
+
+@pytest.mark.parametrize("damage", ["invalid evidence", "wrong receipt"])
+def test_changing_revision_preserves_charges_for_unverified_review_work(tmp_path, damage):
+    history = review_history(2)
+    path = saved_run(tmp_path, history, previous=history)
+    state = json.loads(path.read_text())
+    task = state["tasks"][0]
+    task["head"] = "f" * 40
+    if damage == "invalid evidence":
+        task["review_history"]["rounds"][0]["checks"][0]["revision"] = task["head"]
+        charges = 2
+    else:
+        state["attempts"][-1]["review"]["index"] = 3
+        charges = 1
+    path.write_text(json.dumps(state))
+
+    assert report(path, "--budget")["non_pass_dispatches"] == charges
+    assert report(path)["action"] == "stuck"
+
+
+@pytest.mark.parametrize("outcome,action", [("fail", "retry"), ("pass", "next-chunk"), ("blocked", "stuck")])
+def test_completing_a_pending_review_after_a_sibling_finishes_returns_the_reviewed_tasks_action(
+    tmp_path, outcome, action,
+):
+    completed = approved_history() if outcome == "pass" else review_history(2)
+    pending = deepcopy(completed)
+    pending["rounds"][-1].update(verdict="pending", closed=[], remaining=[DEFECT], specialists=[])
+    path = saved_run(tmp_path, completed, previous=pending, status="in_progress")
+    state = json.loads(path.read_text())
+    state["tasks"].append({"id": "5", "status": "done", "depends_on": []})
+    if outcome == "blocked":
+        state["attempts"].append(attempt("blocked", "Awaiting permission to write orders"))
+    sibling = {"task": "5", "result": "pass", "signature": ""}
+    state["attempts"].append(sibling)
+    path.write_text(json.dumps(state))
+    assert report(path)["action"] == "wait"
+
+    result = save_review(path, pending, completed)
+    assert result.returncode == 0, result.stderr
+    verdict = report(path)
+    assert (verdict["task"], verdict["action"]) == ("4", action)
+    saved = json.loads(path.read_text())
+    own = [entry for entry in saved["attempts"] if entry["task"] == "4"]
+    expected = [entry for entry in state["attempts"] if entry["task"] == "4"]
+    expected[2]["result"] = completed["rounds"][-1]["verdict"]
+    assert own == expected
+    assert saved["attempts"].count(sibling) == 1
+    assert report(path, "--budget")["non_pass_dispatches"] == int(outcome == "blocked")
+
+
+def test_replaying_a_completed_review_keeps_the_newer_sibling_result_current(tmp_path):
+    pending = pending_discovery()
+    completed = review_history(1)
+    path = saved_run(tmp_path, completed, previous=completed)
+    state = json.loads(path.read_text())
+    state["tasks"].append({"id": "5", "status": "in_progress", "depends_on": []})
+    state["attempts"].append({"task": "5", "result": "pass", "signature": ""})
+    path.write_text(json.dumps(state))
+    before = path.read_bytes()
+
+    assert save_review(path, pending, completed).returncode == 0
+    assert path.read_bytes() == before
+    assert report(path)["task"] == "5"
+    assert report(path, "--budget")["non_pass_dispatches"] == 0
+
+
+def test_identical_first_round_deliveries_allow_a_second_round_and_its_completion_at_no_extra_cost(tmp_path):
+    previous = review_history(1)
+    completed = approved_history()
+    for record in (previous, completed):
+        record["rounds"].insert(1, deepcopy(record["rounds"][0]))
+    pending = deepcopy(completed)
+    pending["rounds"][-1].update(verdict="pending", closed=[], specialists=[])
+    path = save_first_round_and_advance(tmp_path, previous=previous, proposed=pending)
+
+    result = save_review(path, previous, pending)
+    assert result.returncode == 0, result.stderr
+    assert report(path)["action"] == "pending"
+    result = save_review(path, pending, completed)
+    assert result.returncode == 0, result.stderr
+    attempts = json.loads(path.read_text())["attempts"]
+    assert attempts == [
+        attempt("pass", ""), *review_attempts(review_history(1)),
+        {"task": "4", "result": "pass", "review": {"review_id": "task-4", "index": 2}},
+    ]
+    assert report(path)["action"] == "gates"
+    assert report(path, "--budget")["non_pass_dispatches"] == 0
+
+
+def save_first_round_and_advance(tmp_path, *, previous, proposed):
+    path = saved_run(tmp_path, previous, status="done")
+    result = save_review(path, None, previous)
+    assert result.returncode == 0, result.stderr
+    state = json.loads(path.read_text())
+    state["tasks"][0].update(head=proposed["assignment"]["revision"], review_assignment=proposed["assignment"])
+    path.write_text(json.dumps(state))
+    return path
+
+
+@pytest.mark.parametrize("change", ["conflicting duplicate", "rewritten evidence"])
+def test_rejects_changed_evidence_when_extending_a_repeated_round(tmp_path, change):
+    previous = review_history(1)
+    proposed = review_history(2)
+    for record in (previous, proposed):
+        record["rounds"].insert(1, deepcopy(record["rounds"][0]))
+    path = save_first_round_and_advance(tmp_path, previous=previous, proposed=proposed)
+    before = path.read_bytes()
+    proposed["rounds"][1]["checks"][0]["evidence"] = "Different test run"
+    if change == "rewritten evidence":
+        proposed["rounds"][0]["checks"][0]["evidence"] = "Different test run"
+
+    result = save_review(path, previous, proposed)
+    assert result.returncode == 1, result.stdout
+    assert "Traceback" not in result.stderr
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("mode,limit", [("single", 1), ("automatic", 8)])
+def test_rejects_a_blocked_verdict_beyond_the_review_allowance_without_changing_saved_state(tmp_path, mode, limit):
+    previous = reviews_without_repair(limit)
+    proposed = reviews_without_repair(limit + 1)
+    previous["assignment"]["mode"] = proposed["assignment"]["mode"] = mode
+    proposed["rounds"][-1]["verdict"] = "blocked"
+    path = saved_run(tmp_path, proposed, previous=previous)
+    before = path.read_bytes()
+
+    result = save_review(path, previous, proposed)
+    assert result.returncode == 1, result.stdout
+    assert "Traceback" not in result.stderr
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("mode,limit", [("single", 1), ("automatic", 8)])
+def test_completing_the_last_permitted_review_records_exhaustion_without_another_dispatch(tmp_path, mode, limit):
+    completed = reviews_without_repair(limit)
+    completed["assignment"]["mode"] = mode
+    previous = deepcopy(completed)
+    previous["rounds"][-1].update(verdict="pending", specialists=[])
+    path = saved_run(tmp_path, completed, previous=previous)
+
+    finish_round(path, previous, completed)
+    assert report(path)["action"] == "stuck"
+    assert report(path, "--budget")["non_pass_dispatches"] == 0
