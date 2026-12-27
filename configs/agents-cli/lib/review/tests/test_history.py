@@ -6,7 +6,8 @@ import sys
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from review.history import History, InvalidHistory, validate_history
+from review.decisions import decide
+from review.history import History, InvalidHistory, require_continuity, validate_history, validate_record
 
 
 REVIEW_ID = "install-4"
@@ -418,3 +419,229 @@ def test_rejects_an_alias_claimed_by_two_defects():
     current["remaining"].append(INTEGRATION)
     with pytest.raises(InvalidHistory, match=RENAMED):
         validate_history(record, expected_assignment=assignment(SECOND_HEAD), actual_revision=SECOND_HEAD)
+
+
+FAILED = "fail"
+PASSED = "pass"
+BLOCKED = "blocked"
+PENDING = "pending"
+INSTALL_FAILURE = "pytest test_batch_install failed because curl was missing"
+
+
+def confirmed_candidate(key: str) -> dict:
+    return dict(candidate(key), ruling_id=key, ruling_revision=FIRST_HEAD, ruling_round=1)
+
+
+def failed_install_review() -> dict:
+    current = first_round()
+    current.update(scope=assignment()["scope"], criteria=assignment()["criteria"], candidates=[confirmed_candidate(DEPENDENCIES)])
+    current["checks"][0].update(outcome=FAILED, evidence=INSTALL_FAILURE, finding_ids=[DEPENDENCIES])
+    return {"assignment": assignment(), "rounds": [current]}
+
+
+def saved_review(record: dict) -> History:
+    expected = assignment(record["assignment"]["revision"])
+    return validate_record(record, expected_assignment=expected, actual_revision=expected["revision"])
+
+
+def after_install_repair() -> dict:
+    record = follow_up()
+    record["rounds"][0] = failed_install_review()["rounds"][0]
+    current = record["rounds"][1]
+    current.update(scope=assignment()["scope"], criteria=assignment()["criteria"])
+    current.update(verdict=PASSED, candidates=[], remaining=[], closed=[DEPENDENCIES])
+    for source in ("checks", "specialists"):
+        result = first_round()[source][0]
+        result.update(round=2, revision=SECOND_HEAD, outcome=PASSED, evidence="Batch install includes curl")
+        current[source].append(result)
+    return record
+
+
+def assert_repair_held(record: dict) -> None:
+    try:
+        decision = decide(saved_review(record))
+    except InvalidHistory:
+        return
+    assert decision.result == BLOCKED
+    assert not decision.can_review
+    assert decision.actions == {}
+
+
+def test_a_measured_failure_linked_to_confirmed_blockers_permits_bounded_repair_and_preserves_failed_evidence():
+    record = failed_install_review()
+    current = record["rounds"][0]
+    current["candidates"][0]["aliases"] = [RENAMED]
+    current["checks"][0]["finding_ids"] = [RENAMED]
+    history = saved_review(record)
+    decision = decide(history)
+    assert decision.result == FAILED
+    assert decision.can_review
+    assert decision.actions == {DEPENDENCIES: "repair"}
+    check = history.rounds[0].checks[0]
+    assert check.outcome == FAILED
+    assert check.evidence == INSTALL_FAILURE
+    assert check.finding_ids == (DEPENDENCIES,)
+
+
+@pytest.mark.parametrize("ids", [
+    pytest.param([], id="empty"),
+    pytest.param(None, id="null"),
+    pytest.param(DEPENDENCIES, id="scalar"),
+    pytest.param([" "], id="blank"),
+    pytest.param([DEPENDENCIES, INTEGRATION], id="fabricated"),
+    pytest.param([DEPENDENCIES, DEPENDENCIES], id="duplicate"),
+    pytest.param([DEPENDENCIES, f" {RENAMED.upper()} "], id="same-blocker-under-alias"),
+])
+def test_rejects_malformed_or_unknown_failure_links(ids):
+    record = failed_install_review()
+    current = record["rounds"][0]
+    current["candidates"][0]["aliases"] = [RENAMED]
+    current["checks"][0]["finding_ids"] = ids
+    with pytest.raises(InvalidHistory):
+        saved_review(record)
+
+
+def test_rejects_conflicting_explanations_for_the_same_measurement():
+    record = failed_install_review()
+    current = record["rounds"][0]
+    current["candidates"].append(confirmed_candidate(INTEGRATION))
+    current["remaining"].append(INTEGRATION)
+    current["checks"].append(dict(current["checks"][0], finding_ids=[INTEGRATION]))
+    with pytest.raises(InvalidHistory):
+        saved_review(record)
+
+
+@pytest.mark.parametrize("change", [
+    pytest.param({"ruling": "rejected"}, id="rejected"),
+    pytest.param({"ruling": "duplicate"}, id="duplicate"),
+    pytest.param({"ruling_round": 2}, id="wrong-round"),
+    pytest.param({"ruling_revision": SECOND_HEAD}, id="stale"),
+    pytest.param({"ruling_id": DEPENDENCIES}, id="unrelated-ruling"),
+    pytest.param({"category": "suggestion"}, id="advisory"),
+])
+def test_each_failure_link_requires_its_own_confirmed_blocker(change):
+    record = failed_install_review()
+    current = record["rounds"][0]
+    current["candidates"].append({**confirmed_candidate(INTEGRATION), **change})
+    current["checks"][0]["finding_ids"].append(INTEGRATION)
+    assert_repair_held(record)
+
+
+@pytest.mark.parametrize("outcome", [None, PENDING, BLOCKED, "baseline", FAILED], ids=[
+    "missing", "pending", "blocked", "baseline", "unexplained-failure",
+])
+def test_one_explained_failure_cannot_cover_another_required_check(outcome):
+    record = failed_install_review()
+    record["assignment"]["checks"].append("install-smoke")
+    if outcome:
+        measured = record["rounds"][0]["checks"][0]
+        record["rounds"][0]["checks"].append({
+            "name": "install-smoke", "outcome": outcome, "evidence": DEPENDENCIES,
+            "round": measured["round"], "revision": measured["revision"],
+        })
+    assert_repair_held(record)
+
+
+def test_only_fresh_checks_closures_and_review_after_repair_allow_approval():
+    record = after_install_repair()
+    try:
+        history = saved_review(record)
+    except InvalidHistory as error:
+        pytest.fail(f"A fully attributed failure must allow a fresh review after repair: {error}")
+    decision = decide(history)
+    assert decision.result == PASSED
+    assert decision.closed_ids == (DEPENDENCIES,)
+    assert history.rounds[0].checks[0].outcome == FAILED
+    assert history.rounds[0].checks[0].evidence == INSTALL_FAILURE
+    assert history.rounds[1].checks[0].outcome == PASSED
+
+
+@pytest.mark.parametrize("change", [
+    pytest.param({"checks": []}, id="missing-check"),
+    pytest.param({"specialists": []}, id="missing-review"),
+    pytest.param({"closed": [], "remaining": [DEPENDENCIES]}, id="unclosed"),
+    pytest.param({"checks": first_round()["checks"]}, id="stale-check"),
+    pytest.param({"checks": failed_install_review()["rounds"][0]["checks"]}, id="stale-failure"),
+])
+def test_incomplete_reverification_after_repair_cannot_earn_approval(change):
+    record = after_install_repair()
+    record["rounds"][1].update(change)
+    assert_repair_held(record)
+
+
+def test_a_measured_failure_cannot_approve_the_repair_that_claims_to_close_its_blocker():
+    record = after_install_repair()
+    record["rounds"][1]["checks"][0].update(outcome=FAILED, finding_ids=[DEPENDENCIES])
+    assert_repair_held(record)
+
+
+def repeated_install_failure() -> dict:
+    record = after_install_repair()
+    current = record["rounds"][1]
+    current.update(verdict=FAILED, remaining=[DEPENDENCIES], closed=[])
+    current["checks"][0].update(outcome=FAILED, finding_ids=[DEPENDENCIES], evidence=INSTALL_FAILURE)
+    current["specialists"][0].update(outcome=FAILED, evidence="Batch install still omits curl")
+    return record
+
+
+def test_an_attempted_repair_that_fails_again_counts_one_stall_without_a_new_confirmation():
+    record = repeated_install_failure()
+    try:
+        history = saved_review(record)
+    except InvalidHistory as error:
+        pytest.fail(f"The measured repeat failure must count as a repair attempt: {error}")
+    decision = decide(history)
+    assert decision.result == FAILED
+    assert decision.stalls == {DEPENDENCIES: 1}
+    assert decision.actions == {DEPENDENCIES: "repair"}
+
+
+@pytest.mark.parametrize("change", [
+    pytest.param({"attempted": [], "repairs": {}}, id="no-repair"),
+    pytest.param({"closed": [DEPENDENCIES], "remaining": []}, id="closed"),
+    pytest.param({"candidates": [dict(candidate(DEPENDENCIES), ruling="rejected", ruling_id=DEPENDENCIES,
+                                      ruling_round=2, ruling_revision=SECOND_HEAD)]}, id="disputed"),
+])
+def test_a_prior_confirmation_cannot_explain_an_untouched_closed_or_disputed_failure(change):
+    record = repeated_install_failure()
+    record["rounds"][1].update(change)
+    assert_repair_held(record)
+
+
+def test_a_linked_failure_spends_the_last_available_round():
+    record = failed_install_review()
+    record["legacy_attempts"] = [{"result": FAILED, "signature": f"batch failure {i}"} for i in range(7)]
+    decision = decide(saved_review(record))
+    assert decision.round == 8
+    assert decision.result == BLOCKED
+    assert not decision.can_review
+    assert not decision.actions
+
+
+def test_a_pending_check_can_finish_with_a_measured_failure_and_its_confirmed_blocker():
+    completed = failed_install_review()
+    previous = deepcopy(completed)
+    current = previous["rounds"][0]
+    current["verdict"] = PENDING
+    current["checks"][0].pop("finding_ids")
+    current["checks"][0].update(outcome=PENDING, evidence="Waiting for batch install")
+    history = saved_review(completed)
+    require_continuity(previous=previous, history=completed, saved=saved_review(previous), proposed=history)
+    assert decide(history).result == FAILED
+
+
+@pytest.mark.parametrize("change", [
+    pytest.param({"evidence": "Replaced log"}, id="evidence"),
+    pytest.param({"outcome": PASSED}, id="outcome"),
+    pytest.param({"finding_ids": [INTEGRATION]}, id="attribution"),
+])
+def test_a_saved_failure_keeps_its_measurement_and_attribution_on_the_same_revision(change):
+    previous = failed_install_review()
+    current = previous["rounds"][0]
+    current["candidates"].append(confirmed_candidate(INTEGRATION))
+    current["remaining"].append(INTEGRATION)
+    saved = saved_review(previous)
+    proposed = deepcopy(previous)
+    proposed["rounds"][0]["checks"][0].update(change)
+    with pytest.raises(InvalidHistory):
+        require_continuity(previous=previous, history=proposed, saved=saved, proposed=saved_review(proposed))
