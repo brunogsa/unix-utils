@@ -38,11 +38,20 @@ def require_valid_delivery(*, task_id: str, history: History) -> None:
     raise InvalidHistory(f"Task {task_id} cannot record {verdict}: {', '.join(decision.reasons)}")
 
 
-def require_dispatch_authority(*, task: dict, dispatch: dict, exhausted: bool) -> None:
-    if dispatch["phase"] != "tasks" or task["status"] != "pending":
-        raise InvalidHistory(f"Task {task['id']} must be pending in the task phase")
+def unfinished_tasks(state: dict) -> set[str]:
+    return {
+        task["id"] for task in state["tasks"]
+        if task["status"] != "done" or state["verdicts"][task["id"]].action not in ("retry", "pass")
+    }
+
+
+def require_dispatch_authority(*, task: dict, dispatch: dict, exhausted: bool, status: _TaskStatus = _TaskStatus.PENDING) -> None:
+    if dispatch["phase"] != "tasks" or task["status"] != status:
+        raise InvalidHistory(f"Task {task['id']} must be {status.value} in the task phase")
     if dispatch["verdicts"][task["id"]].action == "stuck" or exhausted:
         raise InvalidHistory(f"Task {task['id']} cannot dispatch recovery work")
+    if unfinished_tasks(dispatch).intersection(task.get("depends_on") or []):
+        raise InvalidHistory(f"Task {task['id']} has unfinished dependencies")
 
 
 def _recovery_receipt(*, task_id: str, saved: History, entry: Recovery) -> DispatchReceipt | None:

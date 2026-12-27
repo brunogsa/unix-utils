@@ -168,10 +168,7 @@ def eligible_tasks(state: dict, exclude_id: str) -> list:
     # because it means already dispatched -- the only thing
     # stopping a parallel wave from dispatching one task into
     # two worktrees.
-    unfinished = {
-        task["id"] for task in state["tasks"]
-        if task["status"] != "done" or state["verdicts"][task["id"]].action not in ("retry", "pass")
-    }
+    unfinished = reservations.unfinished_tasks(state)
 
     def is_eligible(task: dict) -> bool:
         if exclude_id and task["id"] == exclude_id:
