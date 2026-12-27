@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, replace
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -351,6 +352,31 @@ def test_concurrent_resumes_keep_the_same_warning_until_delivery(session, approv
     resumed = warning(session)
     assert [original, *replies, resumed] == [expected] * 4
     assert STEP in original
+
+
+def test_resume_retains_pending_progress_beside_a_reader_and_hides_it_until_a_writer_releases(session, approval):
+    before = session.store.read()
+    state = session.store.root.parent
+    records = {path: path.read_bytes() for path in state.rglob("*") if path.is_file()}
+    original = warning(session)
+    lock = session.store.root / f"{before.owner.run}.lock"
+    with lock.open("rb") as held:
+        fcntl.flock(held, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        shared = warning(session)
+    after_reader = warning(session)
+    with lock.open("rb") as held:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        exclusive = invoke(session)
+    after_writer = warning(session)
+    final = {path: path.read_bytes() for path in state.rglob("*") if path.is_file()}
+    assert [shared, after_reader, after_writer] == [original] * 3
+    assert STEP in original and "pending" in original.lower()
+    assert "verify" in exclusive.get(VISIBLE, "").lower()
+    assert STEP not in json.dumps(exclusive)
+    assert str(session.evidence) not in json.dumps(exclusive)
+    assert len(registered_commands(before.owner.client, RESUME)) == 1
+    assert session.store.read() == before
+    assert final == records
 
 
 @pytest.mark.parametrize("receipt", [DISPLAY, REPLY])

@@ -1,6 +1,8 @@
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
 import errno
 import fcntl
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -517,6 +519,55 @@ def spent(store, evidence):
     continued = store.reserve(key=CONTINUE, expected_version=progress.version)
     pending = store.begin(intent=EDIT, expected_version=continued.version)
     return store.reserve(key=RETRY_EDIT, expected_version=pending.version)
+
+
+def snapshot_if_allowed(operation):
+    try:
+        return operation()
+    except CheckpointError:
+        return None
+
+
+def inspect_and_attempt_change(*, store, mode, change):
+    lock = store.root / f"{store.owner.run}.lock"
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        with lock.open("rb") as held:
+            fcntl.flock(held, mode | fcntl.LOCK_NB)
+            observed = worker.submit(snapshot_if_allowed, store.read).result(timeout=5)
+            changed = worker.submit(snapshot_if_allowed, change).result(timeout=5)
+    return observed, changed
+
+
+@pytest.mark.parametrize("mutation", [
+    Checkpoint.begin, Checkpoint.reserve, Checkpoint.hold, Checkpoint.confirm, Checkpoint.handoff,
+])
+def test_readers_share_verified_progress_while_writers_require_exclusive_access(*, store, spent, mutation):
+    current = store.begin(intent=OTHER, expected_version=spent.version)
+    receipt = store.root / "inventory.receipt"
+    receipt.touch(mode=0o600)
+    successor = Checkpoint(store.root, replace(OWNER, session="session-4"))
+    changes = {
+        Checkpoint.begin: partial(store.begin, intent=replace(OTHER, target="shop/returns")),
+        Checkpoint.reserve: partial(store.reserve, key=Key(Action.RETRY, OTHER.operation)),
+        Checkpoint.hold: partial(store.hold, intent=EDIT, outcome=Unresolved.AMBIGUOUS, need=Need.READBACK),
+        Checkpoint.confirm: partial(store.confirm, intent=OTHER, step="inventory", evidence=receipt),
+        Checkpoint.handoff: partial(successor.handoff, previous=OWNER),
+    }
+    change = partial(changes[mutation], expected_version=current.version)
+    shared = inspect_and_attempt_change(store=store, mode=fcntl.LOCK_SH, change=change)
+    after_reader = snapshot_if_allowed(store.read)
+    exclusive = inspect_and_attempt_change(store=store, mode=fcntl.LOCK_EX, change=change)
+    after_writer = snapshot_if_allowed(store.read)
+    released = snapshot_if_allowed(change)
+    assert shared == (current, None)
+    assert exclusive == (None, None)
+    assert after_reader == after_writer == current
+    assert released is not None
+    assert released.version == current.version + 1
+    assert released.spent_steps == spent.spent_steps
+    charges = {(OWNER.run, OTHER.operation)} if mutation is Checkpoint.reserve else set()
+    assert released.spent_operations == spent.spent_operations | charges
+    assert Checkpoint(store.root, released.owner).read() == released
 
 
 @pytest.mark.parametrize(("field", "key"), [("spent_steps", CONTINUE), ("spent_operations", RETRY_EDIT)])
