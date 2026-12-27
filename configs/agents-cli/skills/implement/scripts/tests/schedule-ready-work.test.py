@@ -1988,6 +1988,186 @@ def test_stop_all_assignments_when_a_failure_threatens_shared_state_or_has_unkno
     assert git(delivery.repo, "branch", "--list", "feature-2") == ""
 
 
+@pytest.fixture
+def first_checkout_collision(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3]}, parents={2: [1]})
+    delivery.publish(1)
+    git(delivery.repo, "branch", "tasks/payments/PR-2-task-2")
+    reply = delivery.start({"PR-2": [2]})
+    assert_held(reply, 2, "branch")
+    record = reply["prs"]["PR-2"]
+    assert record["workers"] == {}
+    assert_hold(delivery.coordinate("pause", pr="PR-2"), "paus")
+    return record
+
+
+def test_resume_unrelated_work_after_a_first_checkout_collision_and_retry_on_the_prepared_base(*, delivery, first_checkout_collision):
+    before = first_checkout_collision
+    delivery.request["eligible"]["PR-3"] = [3]
+    assert_hold(delivery.coordinate("dispatch"), "paus")
+    reply = delivery.coordinate("resume", pr="PR-2")
+    assert reply["status"] == "ok", reply
+    assert reply["prs"]["PR-2"] == before
+    retry = delivery.coordinate("dispatch")
+    assert task_ids(retry) == [3]
+    assert_held(retry, 2, "branch")
+    assert retry["prs"]["PR-2"] == before
+    git(delivery.repo, "branch", "-m", "tasks/payments/PR-2-task-2", "saved-work")
+    started = delivery.coordinate("dispatch")
+    assert task_ids(started) == [2]
+    assert started["prs"]["PR-2"]["integration"] == before["integration"]
+    assert started["started"][0]["tip"] == before["integration"]["tip"]
+    assert started["started"][0]["attempt"] == 1
+    assert task_ids(delivery.coordinate("dispatch")) == []
+
+
+@pytest.mark.parametrize("change", [
+    "owner", "branch", "parent", "root", "advanced checkout", "dirty checkout", "missing authorization",
+    "missing assignment", "another PR's task", "completed", "pending", "candidate", "accepted", "gate_fix",
+])
+def test_keep_the_run_paused_after_a_first_checkout_collision_when_ownership_base_or_assignment_is_uncertain(
+    *, delivery, first_checkout_collision, change,
+):
+    request = delivery.request
+    record = first_checkout_collision
+    path = Path(record["integration"]["path"])
+    if change == "owner":
+        request["prs"]["PR-2"]["owner"] = "another-owner"
+    elif change == "branch":
+        request["prs"]["PR-2"]["branch"] = "another-branch"
+    elif change == "parent":
+        git(delivery.repo, "update-ref", "refs/remotes/origin/feature-1", "main")
+    elif change == "root":
+        request["tip"] = record["integration"]["tip"]
+    elif change == "advanced checkout":
+        git(path, "commit", "--allow-empty", "-qm", "outside update")
+    elif change == "dirty checkout":
+        (path / "outside").write_bytes(b"local draft")
+    elif change == "missing authorization":
+        request["authorized"] = False
+    elif change == "missing assignment":
+        request["eligible"] = {"PR-3": [3]}
+    elif change == "another PR's task":
+        request["eligible"]["PR-2"] = [3]
+    else:
+        candidate = dict(pr="PR-2", task=2, tip=record["integration"]["tip"], base_tip=request["tip"])
+        record[change] = [2] if change in ("completed", "pending") else candidate
+        (delivery.repo / ".git/delivery-payments/PR-2.json").write_text(json.dumps(record))
+    before = checkout_state(delivery)
+    assert_hold(delivery.coordinate("resume", pr="PR-2"), "")
+    assert_hold(delivery.coordinate("dispatch"), "paus")
+    assert delivery.coordinate("status")["prs"]["PR-2"] == record
+    assert checkout_state(delivery) == before
+
+
+@pytest.fixture
+def interrupted_fast_forward(delivery):
+    delivery.describe({1: [1], 2: [2, 3]}, parents={2: [1]})
+    delivery.publish(1)
+    assert task_ids(delivery.start()) == [2, 3]
+    assert delivery.finish(3, pr="PR-2")["status"] == "ok"
+    assert delivery.finish(2, pr="PR-2")["status"] == "ok"
+    candidate = delivery.prepare(2, pr="PR-2")
+    saved = delivery.coordinate("status")["prs"]["PR-2"]
+    path = saved["integration"]["path"]
+    assert git(path, "rev-parse", "HEAD") == candidate["base_tip"]
+    interrupt_checkpoint_write(delivery=delivery, action=lambda: delivery.coordinate("integrate", **approval(candidate)))
+    assert git(path, "rev-parse", "HEAD") == candidate["tip"]
+    assert delivery.coordinate("status")["prs"]["PR-2"] == saved
+    assert_hold(delivery.coordinate("pause", pr="PR-2"), "paus")
+    return {**approval(candidate), "attempt": saved["workers"]["2"]["attempt"], "verified": True}
+
+
+def test_recover_an_interrupted_fast_forward_once_while_paused_then_require_preparation_checks_and_independent_review(
+    *, delivery, interrupted_fast_forward,
+):
+    event = interrupted_fast_forward
+    saved = delivery.coordinate("status")["prs"]["PR-2"]
+    before = checkout_state(delivery)
+    assert_hold(delivery.coordinate("resume", pr="PR-2"), "")
+    (delivery.home / "interrupted").unlink()
+    interrupt_checkpoint_write(delivery=delivery, action=lambda: delivery.coordinate("reconcile_integration", **event))
+    assert delivery.coordinate("status")["prs"]["PR-2"] == saved
+    recovered = delivery.coordinate("reconcile_integration", **event)
+    assert recovered["status"] == "ok", recovered
+    integration = {**saved["integration"], "tip": event["tip"]}
+    assert recovered["prs"]["PR-2"] == {**saved, "integration": integration, "candidate": None}
+    assert checkout_state(delivery) == before
+    assert_hold(delivery.coordinate("dispatch"), "paus")
+    assert_hold(delivery.coordinate("prepare", pr="PR-2", task=2), "paus")
+    assert delivery.coordinate("resume", pr="PR-2")["status"] == "ok"
+    assert_hold(delivery.coordinate("integrate", **approval(saved["candidate"])), "")
+    assert_hold(delivery.coordinate("prepare", pr="PR-2", task=3), "order")
+    revised = delivery.prepare(2, pr="PR-2")
+    assert revised == {**saved["candidate"], "base_tip": event["tip"]}
+    assert_hold(delivery.coordinate("integrate", **approval(saved["candidate"])), "")
+    failed_review = {**event["review"], "verdict": "BLOCK"}
+    assert_hold(delivery.coordinate("integrate", **{**approval(revised), "checks": event["base_tip"]}), "")
+    assert_hold(delivery.coordinate("integrate", **{**approval(revised), "review": failed_review}), "")
+    result = delivery.integrate(revised)["prs"]["PR-2"]
+    assert result["completed"] == [2]
+    assert result["pending"] == [3]
+    assert result["accepted"] == revised
+    assert_hold(delivery.coordinate("integrate", **approval(revised)), "")
+    assert checkout_state(delivery) == before
+    assert delivery.prepare(3, pr="PR-2")["base_tip"] == event["tip"]
+
+
+@pytest.mark.parametrize("change", [
+    {"approved": False}, {"verified": False}, {"task": 3}, {"attempt": 2}, {"pr": "PR-1"},
+    {"base_tip": "wrong"}, {"tip": "wrong"}, {"checks": "wrong"},
+    {"review": {"reviewer": "owner-2"}}, {"review": {"verdict": "BLOCK"}}, {"review": {"tip": "wrong"}},
+], ids=["approval", "verification", "sibling", "attempt", "other PR", "base", "tip", "checks", "owner", "verdict", "review tip"])
+def test_keep_an_interrupted_fast_forward_paused_without_exact_authorization_for_the_prepared_task(
+    *, delivery, interrupted_fast_forward, change,
+):
+    event = {**interrupted_fast_forward, **change}
+    if "review" in change:
+        event["review"] = {**interrupted_fast_forward["review"], **change["review"]}
+    before = delivery.coordinate("status")["prs"]
+    assert_hold(delivery.coordinate("reconcile_integration", **event), "")
+    assert_hold(delivery.coordinate("dispatch"), "paus")
+    assert delivery.coordinate("status")["prs"] == before
+
+
+@pytest.mark.parametrize("change", [
+    "unexpected advance", "dirty integration", "dirty worker", "moved worker", "moved parent",
+    "changed scope", "revoked task", "missing authority", "changed owner", "another branch",
+])
+def test_preserve_both_checkouts_after_an_interrupted_fast_forward_when_the_task_or_integration_changed(
+    *, delivery, interrupted_fast_forward, change,
+):
+    before = delivery.coordinate("status")["prs"]
+    record = before["PR-2"]
+    integration = Path(record["integration"]["path"])
+    worker = Path(record["workers"]["2"]["path"])
+    if change == "unexpected advance":
+        git(integration, "commit", "--allow-empty", "-qm", "another advance")
+    elif change == "dirty integration":
+        (integration / "local").write_bytes(b"uncommitted work")
+    elif change == "dirty worker":
+        (worker / "local").write_bytes(b"uncommitted work")
+    elif change == "moved worker":
+        git(worker, "commit", "--allow-empty", "-qm", "another task commit")
+    elif change == "moved parent":
+        git(delivery.repo, "update-ref", "refs/remotes/origin/feature-1", "main")
+    elif change == "changed scope":
+        delivery.request["tasks"]["2"]["writes"] = ["other"]
+    elif change == "revoked task":
+        delivery.request["eligible"]["PR-2"] = [3]
+    elif change == "missing authority":
+        delivery.request["authorized"] = False
+    elif change == "changed owner":
+        delivery.request["prs"]["PR-2"]["owner"] = "another-owner"
+    else:
+        git(integration, "switch", "-qc", "foreign")
+    state = checkout_state(delivery)
+    assert_hold(delivery.coordinate("reconcile_integration", **interrupted_fast_forward), "")
+    assert_hold(delivery.coordinate("dispatch"), "paus")
+    assert delivery.coordinate("status")["prs"] == before
+    assert checkout_state(delivery) == state
+
+
 def test_stop_all_assignments_on_explicit_pause(delivery):
     delivery.request["clients"] = 1
     delivery.start()
