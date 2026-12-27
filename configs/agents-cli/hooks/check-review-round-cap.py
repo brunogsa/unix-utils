@@ -14,9 +14,10 @@ from review.history import parse_json, validate_record
 CLAUDE_AGENT_TOOL = "Agent"
 CONTEXT_PREFIX = "Review context:"
 REVIEWED_DOCUMENT_PATTERNS = {
-    "spec-reviewer": re.compile(r"(?<![\w.-])spec_[\w.-]+\.md\b"),
-    "plan-reviewer": re.compile(r"(?<![\w.-])plan_[\w.-]+\.md\b"),
+    "spec-reviewer": re.compile(r"(?<![\w.-])spec_[\w.-]+\.md"),
+    "plan-reviewer": re.compile(r"(?<![\w.-])plan_[\w.-]+\.md"),
 }
+DOCUMENT_END = re.compile(r"""[`'")\]}>]|[.,;:!?]?(?:\s|$)""")
 
 
 def review_context(prompt):
@@ -44,20 +45,15 @@ def matches_assigned_path(match, assigned_path):
     start = match.end() - len(assigned_path)
     if start < 0 or prompt[start:match.end()] != assigned_path:
         return False
-    return start == 0 or prompt[start - 1].isspace() or prompt[start - 1] in "`'\"([{<:="
+    has_boundary = start == 0 or prompt[start - 1].isspace() or prompt[start - 1] in "`'\"([{<:="
+    return has_boundary and DOCUMENT_END.match(prompt, match.end()) is not None
 
 
 def matches_target(prompt, pattern, document):
     if "\x00" in prompt or not pattern.fullmatch(document.name):
         return False
     assigned_path = str(document)
-    for match in pattern.finditer(prompt):
-        if match.group() != document.name:
-            return False
-        has_directory = match.start() > 0 and prompt[match.start() - 1] == "/"
-        if has_directory and not matches_assigned_path(match, assigned_path):
-            return False
-    return True
+    return all(matches_assigned_path(match, assigned_path) for match in pattern.finditer(prompt))
 
 
 def document_history(context, document):
