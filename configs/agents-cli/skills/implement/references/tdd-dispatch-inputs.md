@@ -11,7 +11,7 @@ Read Units, Verification, and Files from the task's `### N.` entry under the app
 
 - **Context**: the task's heading and brief description, plan's own words.
 - **Units**: the task's acceptance criteria and planned-test titles, one unit for each case that requires an implementation change, in the order given for that part of the plan.
-  - The owner splits larger tasks into chunks of at most **3 units**. Keep the same role threads and label.
+  - Split larger tasks into chunks of at most **3 units**. Retain threads and label except during rejected RED recovery.
   - Keep prompts short. Even a single-unit dispatch has triggered automatic compaction.
   - Run chunks of one task **sequentially** because they share a branch and Git index. Use `run-tasks-in-worktrees` (§5.4) for parallel tasks.
   - In each later chunk's **Context**, summarize previous commits in one line and include `base:` so the coder can read the rationale with `git log`.

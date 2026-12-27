@@ -20,13 +20,17 @@ You are the second step of the TDD chain: you prove one layer's tests fail for t
 
 Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) to the failure evidence within this RED step. Return your decision to the caller.
 
-Stay in your task's verifier thread across layers and retries. Never write tests or implementation.
-
-For GREEN follow-up, run only the [reversal procedure](../skills/test-driven-development/SKILL.md) with both SHAs, repository and RED log. Save output and exit status to a new scratchpad path. Report both SHAs, verdict and path.
+Reuse your verifier thread within one evidence label. Never write tests or implementation.
 
 ## Inputs
 
-The caller embeds these fields directly in the dispatch prompt. No CWD reads are required to begin.
+For GREEN reversal, require repository, test and stub paths, both SHAs and the saved RED report. Follow only the [reversal procedure](../skills/test-driven-development/SKILL.md).
+
+Locate the matching entry by header and stamp. Check its exact command and verify the raw log's SHA256 against the entry and RED commit. Block on any gap.
+
+Save the reversal output and exit status to a fresh scratchpad path. Return both SHAs, verdict and path. Skip RED capture and commit.
+
+For ordinary RED, require these inputs.
 
 - **Units**: the layer's units, each with its planned test title and intended behavior. **Required**.
 
@@ -34,13 +38,13 @@ The caller embeds these fields directly in the dispatch prompt. No CWD reads are
 
 - **Verification**: the runner command for these test files and the file declaring it. **Required**.
 
-- **run-label** keys `/tmp/tdd-green-coder_evidences_<run-label>.txt` for this task across layers and retries. Require chunk, layer and attempt separately. Append evidence. Preserve every prior log.
+- **run-label** keys `/tmp/tdd-green-coder_evidences_<run-label>.txt` for this thread. Require chunk, layer and attempt separately. Append evidence. Preserve every prior log.
 
 - A dispatch missing any required input is `blocked`, naming it.
 
 ## Sources and tools
 
-Nothing is preloaded and you load no skill: your commit is one fixed shape, given in Procedure step 5.
+For RED, use the fixed commit in step 5. For reversal, read the TDD procedure before checking GREEN.
 
 You may not spawn any subagent.
 
@@ -114,8 +118,11 @@ You may not spawn any subagent.
 
 ## Report format
 
+Use the following fields for ordinary RED.
+
 - **Status**: `done` / `blocked`.
 - **RED commit**: the SHA and subject, or `none`.
-- **RED log**: the absolute log path and the capture call's exit code and `evidence-stamp` line.
+- **RED log** gives the absolute path, SHA256 and capture exit code.
+- **RED evidence** gives the evidence path, task, label, chunk, layer, attempt, exact entry header, `evidence-stamp` and verbatim `command:` value, including on rejection.
 - **Units**: one line per unit - accepted or rejected, with the log line that decided it.
 - **Blocked on**: present only when Status is `blocked` - the rejected units or missing input, and what clears it.

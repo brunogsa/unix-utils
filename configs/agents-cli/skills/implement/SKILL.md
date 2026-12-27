@@ -352,7 +352,7 @@ As each task becomes active, the orchestrator performs only these actions betwee
   - Only when the plan's tracker passes that file's access gate.
   - Only when the task's `### PR-N.` entry has a non-empty `**Issue**:` field, or a legacy `**Linear**:` field until 2027-03-19, with no outcome recorded in `notes.md` yet.
 
-The root records one globally unique `<run-label>` per task. Send the chunk, layer and attempt separately. [The GREEN coder](../../agents/tdd-green-coder.md) maintains one checklist across all dispatches.
+The root tracks the task's current `<run-label>` and all prior labels. Follow [TDD dispatch](../test-driven-development/SKILL.md) for rejected RED recovery. Pass chunk, layer and attempt separately. [The GREEN coder](../../agents/tdd-green-coder.md) keeps one checklist per label.
 
 Edit that file and this section together.
 

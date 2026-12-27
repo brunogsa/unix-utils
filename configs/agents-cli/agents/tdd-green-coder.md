@@ -72,7 +72,7 @@ Start with the dispatch prompt. You need no local files, plan or spec to begin.
 - **red-log** must give the absolute path of the RED log that commit names.
   - If either `red-commit:` or `red-log:` is missing, report `blocked`. Name the missing input and explain that `tdd-red-verifier` must run first.
 
-- **run-label** must match the verifier's globally unique task label across chunks, layers and retries. Resolve conflicts before editing.
+- **run-label** must match the verifier's current evidence label. Block on conflicts. Only a fresh coder may take over a new label after rejected RED.
 
 - **Optional** fields guide the rest of the work.
   - `files:` lists the initial paths. Classify other files as Drift, Abstract-in-place or Scout.

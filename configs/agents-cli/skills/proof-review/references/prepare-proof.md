@@ -22,17 +22,21 @@ Give every worker that inventory, including on retries and repeated reviews.
 
 ## Focused checks
 
-Run cheap checks for affected behavior before dispatch. On [repair rounds](../../reviewer-standards/SKILL.md), target the selected repairs and affected callers. Account for every required check on the current revision before approval.
+For [PR reviews](#github-pr), use pinned CI first. Limit local work to [authorized targeted fallback](../../pr-review/SKILL.md) for remaining gaps. Never expand fallback to a full suite.
+
+Run permitted cheap checks for affected behavior before dispatch. On [repair rounds](../../reviewer-standards/SKILL.md), target the selected repairs and affected callers. Account for every required check on the current revision before approval.
 
 Share current results through one inventory. Where policy permits earlier deterministic evidence, record the original revision, exact command, status, log and artifacts.
 
 Borrow the comparison from [Bazel remote caching](https://bazel.build/remote/caching). Verify identical commands and inputs, including transitive dependencies, configuration, tools, fixtures and environment. Record how you verified that the output artifacts still apply and remain intact.
 
-Before launch, one coordinator groups all known gates' requirements. Run the full suite once on the final integrated revision before delivery through [check-once](../SKILL.md#run-one-check-with-check-once). Share its original receipt and complete log directly with each consumer.
+Before launch, one coordinator groups enabled gates' requirements. Skip disabled [repo-green gates](../../implement/SKILL.md), including developer opt-outs. When [local full-suite policy](../../test-standards/SKILL.md) rules out a full run, use focused local tests and PR CI for the suite when available.
+
+When required and locally eligible, run the full suite once on the final integrated revision before delivery through [check-once](../SKILL.md#run-one-check-with-check-once). Share its original receipt and complete log directly with each consumer.
 
 Each gate independently checks the runner's pinned execution identity against its requirements and verifies coverage in the log. Separate tool calls can change the environment hash. Never strip inputs or relabel receipts to force a match.
 
-Rerun on changed inputs, uncertain coverage or missing revision-specific proof. Preserve mandatory earlier checks, baseline comparisons and retries. Revalidate after edits.
+On changed inputs, uncertain coverage or missing revision-specific proof, rerun through the authorized route. If blocked, report the gap. Preserve mandatory earlier checks, baseline comparisons and retries. Revalidate after edits.
 
 ## Local checkout
 

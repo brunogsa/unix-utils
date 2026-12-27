@@ -16,7 +16,7 @@ Stop the previous worker before replacing only a missing role in fresh context. 
 
 - A `Context`/`Units`/`Verification`/`Optional` block covering only the units in the current layer.
 
-- Keep one globally unique `run-label` per task through retries and replacements. Check both task files are unused before starting.
+- Reuse the task's globally unique `run-label` except for [rejected RED recovery](#rejected-red-recovery). Check both files are unused before assigning a fresh label.
 
 - Pass chunk, layer and attempt separately. Use a new absolute log path per capture and reversal. Preserve old logs and append evidence.
 
@@ -37,7 +37,7 @@ Finish RED, GREEN and reversal before advancing. Verify the prior SHAs and saved
    - Pass the same Units, Verification and `run-label`, plus the test and stub paths the writer reported.
    - It runs the tests, judges the failure, saves the raw RED log, and makes the RED commit.
 
-3. **`tdd-green-coder`** - pass the same block for this layer plus the required `red-commit:` and `red-log:`, copied from the verifier's report.
+3. **`tdd-green-coder`** - pass the same block for this layer with the current `run-label` and required `red-commit:` and `red-log:`, copied from the verifier's report.
    - If either is missing, the agent returns `blocked`.
    - It writes the implementation only and makes the GREEN commit.
 
@@ -50,15 +50,17 @@ The verifier makes that judgment. The commit hook enforces it.
 - To accept each report, check only that its commit SHA resolves. Check the verifier’s RED commit after step 2 and the coder’s GREEN commit after step 3.
 
 - If the writer or verifier reports `blocked`, follow the caller’s usual steps for a failed task.
-  - If the verifier is blocked, assign `tdd-test-writer` again and quote the verifier’s reason. The verifier cannot fix a test.
+  - Before an authorized writer retry, quote the verifier's reason and check [rejected RED recovery](#rejected-red-recovery). The verifier cannot fix a test.
 
-- Store each step's commit SHA and the RED log path with the caller's evidence so the caller can preserve them later.
+- Save the [RED report](../../../agents/tdd-red-verifier.md#report-format) and both SHAs with the root. Pin the matching entry by evidence path, header and stamp. Preserve the exact command, raw log path and digest.
 
-- After GREEN, return both commit IDs, repository and RED log path to that layer's `tdd-red-verifier`. If its thread is lost, have its independent replacement validate the pinned RED evidence first.
+- After GREEN or on resume, send the same verifier a reversal request. Include repository, test and stub paths, both SHAs and the saved RED report. A replacement needs the same inputs.
 
-  - Have it run [check-green-revert.py](../../../scripts/check-green-revert.py) with `--repo`, `--red`, `--green` and the RED log's test command after `--`.
+  - Verify the entry, command, stamp, log hash and RED commit agree.
 
-  - Require the verifier's result and saved log before accepting the layer. A missing result leaves the layer unverified.
+  - Run [check-green-revert.py](../../../scripts/check-green-revert.py) with `--repo`, `--red`, `--green` and the recorded command as one argument after `--`.
+
+  - Require the verifier's result and saved log before accepting the layer. Hold missing or mismatched evidence.
 
   - It checks that the tests pass at GREEN and that undoing GREEN makes an assertion fail.
 
@@ -66,3 +68,11 @@ The verifier makes that judgment. The commit hook enforces it.
     It refuses commands with absolute paths inside the real repo because they would run outside the temporary worktree.
 
   - If the command exits with a nonzero code, follow the caller’s usual steps for a failed task.
+
+## Rejected RED recovery
+
+When a rejected RED capture persists in the open attempt, the [hook](../../../hooks/lib/tdd_commit_evidence/evidence_entries.py) checks it alongside the next RED. A passing RED would still block the corrected commit.
+
+Keep the task, owner, writer, attempt history and limits. Before an authorized retry, preserve the rejected entry, raw log, reason, prior checklist and verification history. Record the old and new labels together under the same task.
+
+Stop only the verifier and coder bound to the old label. Confirm release before replacing each in fresh context on first use. Give all three roles the new unique label. Have the writer correct the tests and the verifier recapture RED before GREEN. Keep this label thereafter.

@@ -324,7 +324,7 @@ flowchart TD
   n22a["22a. Step 4.0 · Run the planned-test extractor for every eligible task and group by lane"]:::hook
   n22b["22b. Load run-tasks-in-worktrees for each nonempty lane"]:::skill
   n22c{"22c. Still at least two disjoint tasks after filtering and limiting the wave?"}
-  n22d["22d. Reserve owner and child slots, then start one owner per worktree in parallel"]:::dispatch
+  n22d["22d. Start worktree owners (Sonnet TDD owner or agent-pinned direct-coder · background · ∥)"]:::dispatch
   n22e["22e. Preserve RED evidence and check each report, including the final harness verdict, before merging"]
   n22f["22f. Merge accepted branches in task order and collect cleanup outcomes"]:::state
 
@@ -359,7 +359,7 @@ flowchart TD
   n24d1["24d1. Apply subagent-model-guard and git-guard"]:::hook
   n24d2["24d2. Stop direct-coder on 30-minute Monitor timeout"]:::hook
   n24e["24e. Step 4.1 · Prepare a TDD chunk of up to three units"]
-  n24g["24g. Resume writer, RED verifier, GREEN coder and the same verifier for reversal"]:::dispatch
+  n24g["24g. Run writer, RED verifier, GREEN coder, then verifier for reversal (agent-pinned · background · serial)"]:::dispatch
   n25c["25c. Stop the affected subtree on 30-minute timeout"]:::hook
   n25d["25d. Step 4.4 · Save masked RED evidence or note missing proof"]:::state
   n26{"26. Step 4.4 · Done, blocked, partial, or Needs-TDD?"}
@@ -418,7 +418,9 @@ flowchart TD
 
 Before the first dispatch that needs metrics, load the metrics-check rules and relay the agent's tool requests.
 
-Run chunks serially on one branch and index, innermost layer first. Pass the base and prior commits. Keep one globally unique run label per task. Pass chunk, layer and attempt separately. Append checklist sections and evidence. Use new raw paths for each run.
+Run chunks serially on one branch and index, innermost layer first. Pass the base and prior commits. Pass chunk, layer and attempt separately. Append checklist sections and evidence. Use new raw paths for each run.
+
+Keep one active label per task. For a rejected RED saved in the open attempt, retain its proof and history. On authorized retry, use a clean label and replace only the verifier and coder bound to the old label.
 
 The root checks commits and harness approval. On resume, reconcile IDs, checkout, pinned SHAs, logs and reversal before continuing. Hold uncertain work.
 
@@ -897,6 +899,10 @@ def run_task(task, activate=True):
             chunk = make_tdd_chunk(task, max_units=3)                      # 24e · Step 4.1
             for layer in innermost_first(chunk):                            # 24g · Step 4
                 step = reconcile_or_hold(team, team.run_label, chunk, layer, task.attempt)
+                if step.retry_authorized and step.persisted_rejected_red:
+                    preserve_rejection_and_history(task, step)
+                    team.replace_bound_verifier_and_coder_on_clean_label(task)
+                    step = return_to_same_writer_for_correction(step, team.run_label)
                 report = team.resume_writer_red_green_reversal(step, timeout_minutes=30)
                 if report.status != "done":
                     break
