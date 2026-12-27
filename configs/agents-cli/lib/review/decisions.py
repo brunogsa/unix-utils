@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from enum import Enum
 from typing import NamedTuple
 
-from .history import Candidate, Challenge, History, ReviewRound
+from .history import Candidate, Challenge, History, Recovery, ReviewRound
 
 
 class Decision(NamedTuple):
@@ -23,6 +23,7 @@ class _Action(str, Enum):
     REPAIR = "repair"
     CHALLENGE = "challenge"
     RECOVERY = "recovery"
+    INVESTIGATE = "investigate"
 
 
 _MAX_ROUNDS = 8
@@ -36,14 +37,37 @@ class _Defect(NamedTuple):
     recurrences: int = 0
     last_repair: str = ""
     accepted_approach: str | None = None
-    in_recovery: bool = False
+    recovery: Recovery | None = None
 
-    def action(self) -> _Action:
-        if self.in_recovery or self.stalls >= _RECOVER_AT:
+    def action(self, current: ReviewRound | None = None) -> _Action:
+        if self.recovery:
+            return self.recovery_action(current)
+        if self.stalls >= _RECOVER_AT:
             return _Action.RECOVERY
         if self.stalls == _CHALLENGE_AT and not self.accepted_approach:
             return _Action.CHALLENGE
         return _Action.REPAIR
+
+    def original_recovery(self, current: ReviewRound | None) -> Recovery | None:
+        entry = self.recovery
+        if current is None or entry is None:
+            return None
+        is_original = (
+            entry.status == "open" and entry.revision == current.revision and entry.round == current.index
+            and entry.attempts == self.stalls == _RECOVER_AT and entry.id in current.attempted
+        )
+        return entry if is_original else None
+
+    def recovery_action(self, current: ReviewRound | None) -> _Action:
+        entry = self.original_recovery(current)
+        if entry is None:
+            return _Action.RECOVERY
+        if all(value is None for value in (
+            entry.investigator, entry.cause, entry.causal_evidence, entry.approach,
+            entry.confirmation, entry.authorized, entry.repair_reserved,
+        )):
+            return _Action.INVESTIGATE
+        return _Action.RECOVERY
 
     def reassess(self, challenge: Challenge) -> "_Defect":
         if self.closed or self.stalls != _CHALLENGE_AT:
@@ -116,7 +140,7 @@ def _check_outcomes(*, defects: dict[str, _Defect], current: ReviewRound) -> lis
         if defect is None or defect.closed:
             reasons.append(f"{recovery.id} requires an open defect for recovery")
             continue
-        defects[recovery.id] = defect._replace(in_recovery=True)
+        defects[recovery.id] = defect._replace(recovery=defect.recovery or recovery)
     open_ids = {key for key, defect in defects.items() if not defect.closed}
     if open_ids and current.verdict == "pass":
         reasons.append(f"Approval requires closing open defects {sorted(open_ids)}")
@@ -194,7 +218,8 @@ def decide(history: History) -> Decision:
         reasons += (f"Outstanding evidence for {outstanding}",)
     has_allowance = history.rounds_spent < round_limit(history)
     can_review = has_allowance and (not history.rounds or result == "fail")
-    actions = {key: defects[key].action().value for key in summary.open_ids} if can_review else {}
+    current = history.rounds[-1] if history.rounds else None
+    actions = {key: defects[key].action(current).value for key in summary.open_ids} if can_review else {}
     reasons += tuple(
         f"{key} requires {action} after {defects[key].stalls} stalls"
         for key, action in actions.items() if action != _Action.REPAIR

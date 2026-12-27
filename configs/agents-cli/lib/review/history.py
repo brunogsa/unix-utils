@@ -434,6 +434,15 @@ def distinct_rounds(data: dict) -> Iterator[dict]:
         previous = item
 
 
+def _retains_recovery(*, saved: dict, proposed: dict) -> bool:
+    evidence = dict(saved)
+    if saved["status"] == "pending":
+        evidence.pop("status")
+    if saved.get("repair_reserved") is False and proposed.get("repair_reserved") is True:
+        evidence.pop("repair_reserved")
+    return evidence.items() <= proposed.items()
+
+
 def _retains_item(*, field: str, item, after: dict) -> bool:
     entries = after[field]
     if item in entries:
@@ -444,8 +453,8 @@ def _retains_item(*, field: str, item, after: dict) -> bool:
         mutable = ("outcome", "evidence")
     elif field == "challenges" and item["decision"] == "pending":
         mutable = ("decision", "decision_reason", "revised_diagnosis", "revised_approach")
-    elif field == "recoveries" and item["status"] == "pending":
-        mutable = ("status",)
+    elif field == "recoveries":
+        return any(_retains_recovery(saved=item, proposed=entry) for entry in entries)
     else:
         return False
     evidence = {key: value for key, value in item.items() if key not in mutable}
