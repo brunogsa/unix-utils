@@ -6,14 +6,14 @@ Load before harness review or on failure, timeout, block or halt.
 
 ### Save a task review
 
-In Claude Code and Codex, follow [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md). Keep judgment read-only.
+Both clients follow [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md). Keep judgment read-only.
 
 1. Under lock, pin `review_assignment` from the request and `head` from the artifact independently of workers.
 
 2. Start [`review_history`](../../../formats/review-history.md) with `assignment` and empty `rounds`.
-   - Before dispatch, after results and on restart, run the installed `review-state.py` with `--expected-assignment <assignment-file> --actual-revision <measured-head>`.
+   - Before dispatch, after results and on restart, run installed `review-state.py` with `--expected-assignment <assignment-file> --actual-revision <measured-head>`.
 
-   Require exit zero, inspect the decision and recheck head before acceptance.
+   Accept only after exit zero, decision review and head recheck.
 
 3. Save JSON with `task` (ID), `previous` (exact history, initially `null`) and `review_history` (full proposal) from the harness root.
 
