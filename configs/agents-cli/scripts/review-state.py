@@ -3,18 +3,22 @@ import argparse
 import json
 from pathlib import Path
 import sys
-from typing import NoReturn, TextIO
+from typing import NoReturn, Protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from review.decisions import decide
 from review.history import parse_json, validate_record
 
 
+class _TextWriter(Protocol):
+    def write(self, text: str, /) -> object: ...
+
+
 class ReviewParser(argparse.ArgumentParser):
     def error(self, message: str) -> NoReturn:
         raise ValueError(f"{message}. See --help.")
 
-    def print_help(self, file: TextIO | None = None) -> None:
+    def print_help(self, file: _TextWriter | None = None) -> None:
         print(self.format_help(), end="", file=file)
 
 
