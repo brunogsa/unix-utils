@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from enum import Enum
 import json
 import re
 from types import MappingProxyType
@@ -184,7 +185,9 @@ class Candidate(NamedTuple):
     reason: str | None
 
 
-_CATEGORIES = ("regression", "requirement", "safety", "suggestion", "unrelated")
+_CONFIRMED = "confirmed"
+_BLOCKING_CATEGORIES = ("regression", "requirement", "safety")
+_CATEGORIES = (*_BLOCKING_CATEGORIES, "suggestion", "unrelated")
 
 
 def _candidates(data, canonical):
@@ -198,7 +201,7 @@ def _candidates(data, canonical):
         ruling = item.get("ruling")
         reason = item.get("reason")
         if ruling is not None or reason is not None:
-            _choice(ruling, f"{key} ruling", ("confirmed", "rejected", "duplicate"))
+            _choice(ruling, f"{key} ruling", (_CONFIRMED, "rejected", "duplicate"))
             _text(reason, f"{key} reason")
         candidates.append(Candidate(
             identity, submitted_id, aliases, _choice(item.get("category"), f"{key} category", _CATEGORIES),
@@ -222,12 +225,26 @@ def _repairs(data, attempted, canonical):
     return MappingProxyType(repairs)
 
 
+class _Outcome(str, Enum):
+    PASS = "pass"
+    FAIL = "fail"
+    PENDING = "pending"
+    BLOCKED = "blocked"
+    BASELINE = "baseline"
+
+
+_FINDING_IDS = "finding_ids"
+_OUTCOMES = tuple(entry.value for entry in _Outcome)
+_VERDICTS = (_Outcome.PENDING, _Outcome.PASS, _Outcome.FAIL, _Outcome.BLOCKED)
+
+
 class Result(NamedTuple):
     round: int
     revision: str
     name: str
     outcome: str
     evidence: str
+    finding_ids: tuple[str, ...] = ()
 
 
 def _require(data, field, expected):
@@ -235,18 +252,29 @@ def _require(data, field, expected):
         raise InvalidHistory(f"{field} must equal {expected!r}, received {data.get(field)!r}")
 
 
-def _results(data, field, required):
+def _failure_findings(item, *, canonical, verdict, outcome) -> tuple[str, ...]:
+    if _FINDING_IDS not in item:
+        return ()
+    if canonical is None or verdict != _Outcome.FAIL or outcome != _Outcome.FAIL:
+        raise InvalidHistory("Only failed checks in a failed round can cite findings")
+    ids = _known_ids(item, field=_FINDING_IDS, canonical=canonical)
+    if not ids:
+        raise InvalidHistory("A failed check must cite at least one finding when attributed")
+    return ids
+
+
+def _results(data, field, required, *, canonical=None):
     results = {}
     for value in _items(data.get(field), field):
         item = _object(value, field)
         _require(item, "revision", data["revision"])
         _require(item, "round", data["index"])
         name = _choice(item.get("name"), field, required)
-        outcomes = ("pass", "fail", "pending", "blocked", "baseline")
+        outcome = _choice(item.get("outcome"), f"{name} outcome", _OUTCOMES)
         result = Result(
-            item["round"], item["revision"], name,
-            _choice(item.get("outcome"), f"{name} outcome", outcomes),
+            item["round"], item["revision"], name, outcome,
             _text(item.get("evidence"), f"{name} evidence"),
+            _failure_findings(item, canonical=canonical, verdict=data["verdict"], outcome=outcome),
         )
         if name in results and result != results[name]:
             raise InvalidHistory(f"Conflicting {field} for {name}")
@@ -294,10 +322,10 @@ class ReviewRound:
     recoveries: tuple[Recovery, ...]
 
     def outstanding_results(self, assignment: Assignment) -> tuple[tuple[str, ...], tuple[str, ...]]:
-        passed = {check.name for check in self.checks if check.outcome == "pass"}
-        allowed = ("pass", "fail") if self.verdict == "fail" else ("pass",)
+        completed = {check.name for check in self.checks if check.outcome == _Outcome.PASS or check.finding_ids}
+        allowed = (_Outcome.PASS, _Outcome.FAIL) if self.verdict == _Outcome.FAIL else (_Outcome.PASS,)
         finished = {entry.name for entry in self.specialists if entry.outcome in allowed}
-        checks = tuple(name for name in assignment.checks if name not in passed)
+        checks = tuple(name for name in assignment.checks if name not in completed)
         reviewers = tuple(name for name in assignment.reviewers if name not in finished)
         return checks, reviewers
 
@@ -344,11 +372,11 @@ def _review_round(data, assignment, canonical):
         revision=_text(data.get("revision"), "revision"),
         prior_revision=data["prior_revision"], previous_verdict=data["previous_verdict"],
         comparison=_choice(data.get("comparison"), "comparison", ("full", "delta")),
-        verdict=_choice(data.get("verdict"), "verdict", ("pending", "pass", "fail", "blocked")),
+        verdict=_choice(data.get("verdict"), "verdict", _VERDICTS),
         candidates=candidates, attempted=attempted, repairs=_repairs(data, attempted, canonical),
         closed=closed, remaining=remaining,
         specialists=_results(data, "specialists", assignment.reviewers),
-        checks=_results(data, "checks", assignment.checks),
+        checks=_results(data, "checks", assignment.checks, canonical=canonical),
         challenges=_round_records(data, "challenges", Challenge, canonical),
         recoveries=_round_records(data, "recoveries", Recovery, canonical),
     )
@@ -457,6 +485,8 @@ def validate_history(record: object, *, expected_assignment: dict | None, actual
     canonical = {}
     legacy, unresolved, closures = _legacy(data, canonical)
     rounds = _ordered_rounds(data, assignment, canonical)
+    if any(check.finding_ids for current in rounds for check in current.checks):
+        _validate_failure_links(data, rounds)
     return History(assignment, rounds, legacy, unresolved, len(legacy) + len(rounds), MappingProxyType(canonical), closures)
 
 
@@ -469,6 +499,25 @@ def _validate_rulings(data: dict, current: ReviewRound) -> None:
         _require(item, "ruling_id", candidate.submitted_id)
         _require(item, "ruling_revision", current.revision)
         _require(item, "ruling_round", current.index)
+
+
+def _validate_failure_links(data: dict, rounds: tuple[ReviewRound, ...]) -> None:
+    confirmed = set()
+    for item, current in zip(distinct_rounds(data), rounds):
+        _validate_rulings(item, current)
+        confirmed.intersection_update(current.remaining)
+        confirmed.difference_update(candidate.id for candidate in current.candidates)
+        repeated = confirmed.intersection(current.attempted)
+        fresh = {
+            candidate.id for candidate in current.candidates
+            if candidate.ruling == _CONFIRMED and candidate.category in _BLOCKING_CATEGORIES
+        }
+        fresh.intersection_update(current.remaining)
+        confirmed.update(fresh)
+        for check in current.checks:
+            unexplained = set(check.finding_ids).difference(fresh, repeated)
+            if unexplained:
+                raise InvalidHistory(f"{check.name} requires confirmed open blockers for {sorted(unexplained)}")
 
 
 def _validate_prior_results(current: ReviewRound, assignment: Assignment) -> None:
