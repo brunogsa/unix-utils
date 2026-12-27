@@ -411,6 +411,30 @@ def test_an_escaped_unicode_folder_cannot_hide_a_conflicting_plan(tmp_path, conf
     assert_held(dispatch(directory, PLAN, prompt))
 
 
+def save_plan_in_accented_directory(tmp_path):
+    directory = tmp_path / "revisão"
+    directory.mkdir()
+    return save_review(directory, PLAN, 1)
+
+
+def test_allows_matching_plan_references_in_a_nested_context_list(tmp_path):
+    context = save_plan_in_accented_directory(tmp_path)
+    context["evidence"] = {"plans": [context["document"]]}
+
+    assert_allowed(dispatch(tmp_path, PLAN, prompt_for(context)))
+
+
+def test_rejects_a_conflicting_plan_only_named_in_a_nested_context_list(tmp_path):
+    context = save_plan_in_accented_directory(tmp_path)
+    assigned = Path(context["document"])
+    other = assigned.with_name("plan_refund.md")
+    other.write_bytes(assigned.read_bytes())
+    context["evidence"] = {"plans": [context["document"], str(other)]}
+
+    reason = assert_held(dispatch(tmp_path, PLAN, prompt_for(context)))
+    assert "review target" in reason
+
+
 def test_holds_a_document_target_containing_a_null_character(tmp_path):
     context = save_review(tmp_path, SPEC, 1)
     prompt = f"Review `/archive\x00{context['document']}`.\n{CONTEXT}{json.dumps(context)}"
