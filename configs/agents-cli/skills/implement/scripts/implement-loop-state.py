@@ -356,18 +356,29 @@ def task_history(task: dict, legacy: list[dict]) -> History:
     )
 
 
-def review_verdict(decision: Decision, *, has_rounds: bool) -> TaskVerdict:
+def next_review_action(history: History, decision: Decision) -> str:
+    actions = decision.actions
+    held = {key for key, action in actions.items() if action == "recovery"}
+    opened = {item.id for current in history.rounds for item in current.recoveries if item.status == "open"}
+    if held - opened:
+        return "recovery"
+    if "challenge" in actions.values():
+        return "challenge"
+    if held and "repair" not in actions.values():
+        return "recovery"
+    return "retry"
+
+
+def review_verdict(history: History) -> TaskVerdict:
+    decision = decide(history)
     reason = ", ".join(decision.reasons) or f"review round {decision.round} returned {decision.result}"
-    if decision.result == "pending" and has_rounds:
+    if decision.result == "pending" and history.rounds:
         return TaskVerdict("pending", f"awaiting {', '.join(decision.pending_work)}")
     if decision.result == "pass":
         return TaskVerdict("pass", reason)
     if not decision.can_review:
         return TaskVerdict("stuck", reason)
-    for action in ("recovery", "challenge"):
-        if action in decision.actions.values():
-            return TaskVerdict(action, reason)
-    return TaskVerdict("retry", reason)
+    return TaskVerdict(next_review_action(history, decision), reason)
 
 
 def unmatched_historical_deliveries(*, task: dict, legacy: list[dict], deliveries: list[dict]) -> list[dict]:
@@ -426,7 +437,7 @@ def delivery_verdict(history: History, deliveries: list[dict]) -> tuple[list[dic
         delivered += 1
     if unmatched or delivered != len(history.rounds):
         return unmatched, TaskVerdict("stuck", "reconcile review deliveries with the recorded rounds")
-    return [], review_verdict(decide(history), has_rounds=bool(history.rounds))
+    return [], review_verdict(history)
 
 
 def ordinary_stop(task_id: str, failures: list[dict]) -> str:
@@ -578,13 +589,13 @@ def complete_delivery(*, attempts: list[dict], delivery: dict, verdict: str) -> 
 
 def record_rounds(*, attempts: list[dict], task_id: str, history: History, deliveries: list[dict],
                   saved: History | None) -> None:
+    action_changed = saved is not None and review_verdict(saved).action != review_verdict(history).action
     for position, current in enumerate(history.rounds):
         reference = {"review_id": current.review_id, "index": current.index}
         if position < len(deliveries):
             delivery = deliveries[position]
             is_latest_round = position == len(history.rounds) - 1
-            action_changed = is_latest_round and saved is not None and decide(saved).actions != decide(history).actions
-            if delivery["result"] != current.verdict or action_changed:
+            if delivery["result"] != current.verdict or (is_latest_round and action_changed):
                 complete_delivery(attempts=attempts, delivery=delivery, verdict=current.verdict)
         else:
             attempt = {"task": task_id, "result": current.verdict, "review": reference}
