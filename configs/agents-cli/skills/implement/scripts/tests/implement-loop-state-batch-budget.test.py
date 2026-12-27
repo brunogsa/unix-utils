@@ -40,12 +40,14 @@ def loop_state():
 
 @pytest.fixture
 def run_script(tmp_path, capsys, loop_state):
-    def run(attempts: list, *, gate_dispatches: int = 0, flag: str = "", status: str = "in_progress") -> dict:
+    def run(attempts: list, *, gate_dispatches: int = 0, flag: str = "", status: str = "in_progress",
+            review_gate_dispatches: int = 0) -> dict:
         state = {
             "phase": "tasks",
             "tasks": [{"id": "1", "status": status, "depends_on": []}],
             "attempts": attempts,
             "gate_dispatches": gate_dispatches,
+            "review_gate_dispatches": review_gate_dispatches,
         }
         state_path = tmp_path / "state.json"
         state_path.write_text(json.dumps(state))
@@ -137,3 +139,50 @@ def test_dispatch_reports_share_the_budget_boundary(run_script, gate_dispatches)
                  "; dispatch nothing further and let any live sibling finish"
         assert next_eligible == {"task": "none", "in_progress": 0, "reason": reason}
         assert eligible_set == {"tasks": [], "in_progress": 0, "exhausted": True, "reason": reason}
+
+
+def test_admits_eight_review_rounds_without_spending_the_batch_allowance_for_unrelated_failures_and_gates(run_script):
+    attempts = [failing_chunk(SIG_DB), failing_chunk(SIG_LINT)]
+    for index in range(1, 9):
+        finding = f"missing-package-{index}"
+        attempts.append({
+            **failing_chunk(finding),
+            "review": {
+                "head": f"{index:040x}", "open": [finding],
+                "resolved": [f"missing-package-{index - 1}"] if index > 1 else [],
+            },
+        })
+    dispatches = {"gate_dispatches": 3, "review_gate_dispatches": 8}
+    assert run_script(attempts[:-1], **dispatches)["action"] == "retry"
+    assert run_script(attempts, **dispatches)["action"] == "stuck"
+    budget = run_script(attempts, **dispatches, flag="--budget")
+    assert budget["non_pass_dispatches"] == 5
+    assert budget["exhausted"] is False
+    dispatches["gate_dispatches"] = 4
+    assert run_script(attempts, **dispatches)["action"] == "halt-budget"
+    budget = run_script(attempts, **dispatches, flag="--budget")
+    assert budget["non_pass_dispatches"] == 6
+    assert budget["exhausted"] is True
+
+
+@pytest.mark.parametrize("flag", ["--next-eligible", "--eligible-set"])
+def test_no_ninth_review_is_dispatchable_even_with_batch_capacity(run_script, flag):
+    attempts = [
+        {**failing_chunk("lost-update"), "review": {"head": f"{index:040x}", "open": ["lost-update"], "resolved": []}}
+        for index in range(1, 9)
+    ]
+    report = run_script(attempts, flag=flag, status="pending", review_gate_dispatches=8)
+    if flag == "--next-eligible":
+        assert report["task"] == "none"
+        assert "review" in report["reason"].lower()
+    else:
+        assert report["tasks"] == []
+        assert report["exhausted"] is False
+
+
+@pytest.mark.parametrize("reference", [{"review_id": "task-2", "index": 1}, {"review_id": "task-1", "index": 99}])
+def test_an_unbacked_review_label_cannot_hide_ordinary_spending(run_script, reference):
+    attempts = [{**failing_chunk(SIG_DB), "review": reference}]
+    report = run_script(attempts, gate_dispatches=5, flag="--budget")
+    assert report["non_pass_dispatches"] == 6
+    assert report["exhausted"] is True
