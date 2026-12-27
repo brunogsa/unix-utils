@@ -10,20 +10,25 @@
 # stdout: none; a library module, not a command
 # exit: not applicable; failures raise WatchStateError
 
+import fcntl
 import json
+import os
 import re
 import sys
+from copy import deepcopy
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
 from quality_metrics.atomic_write import write_text_atomically
+from review.decisions import decide
+from review.history import InvalidHistory, parse_json, validate_record
 
 WATCH_KEY_PATTERN = re.compile(r"^[\w.-]+/[\w.-]+#[0-9]+$")
 
 # What a new watch reuses from an earlier watch on the same PR.
-REUSED_KEYS = ("open_fix_prs", "carried_layers", "assigned_reasons")
+REUSED_KEYS = ("open_fix_prs", "carried_layers", "assigned_reasons", "review_progress")
 
 NOT_FOUND = "not found"
 
@@ -46,9 +51,18 @@ def write_state(folder, watch_key, state):
     # one after a crash, never half of one.
     state_path = get_state_path(folder, watch_key)
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    write_text_atomically(
-        state_path, json.dumps(state, sort_keys=True), "watch-state-"
-    )
+    text = json.dumps(state, sort_keys=True)
+    progress = _saved_progress(state)
+    directory = os.open(state_path.parent, os.O_RDONLY)
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX)
+        saved = read_state(folder, watch_key)
+        if saved and "review_progress" in saved:
+            _check_watch_update(saved=saved, state=state)
+            _check_review_update(saved=saved["review_progress"], progress=progress)
+        write_text_atomically(state_path, text, "watch-state-")
+    finally:
+        os.close(directory)
 
 
 def read_state(folder, watch_key):
@@ -59,18 +73,121 @@ def read_state(folder, watch_key):
     """
     state_path = get_state_path(folder, watch_key)
     try:
-        state = json.loads(state_path.read_text(encoding="utf-8"))
+        state = parse_json(state_path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as error:
         raise WatchStateError(f"{state_path} is unreadable: {error}") from error
-    if not isinstance(state, dict):
-        raise WatchStateError(f"{state_path} does not hold a state object")
+    _saved_progress(state)
     return state
 
 
+def _check_reply(*, comment, reply):
+    if not isinstance(reply, dict) or not comment.strip():
+        raise WatchStateError(f"Expected a reply for comment {comment!r}")
+    draft = reply.get("draft")
+    if not isinstance(draft, str) or not draft.strip():
+        raise WatchStateError(f"Missing draft for comment {comment}")
+    delivery = reply.get("delivery")
+    if "reply_id" not in reply:
+        raise WatchStateError(f"Missing delivery history for comment {comment}")
+    receipt = reply["reply_id"]
+    if delivery == "posted":
+        if not isinstance(receipt, str) or not receipt.strip():
+            raise WatchStateError(f"Missing reply receipt for comment {comment}")
+    elif delivery not in ("draft", "uncertain") or receipt is not None:
+        raise WatchStateError(f"Conflicting delivery for comment {comment}")
+
+
+def _review_progress(state):
+    progress = state.get("review_progress")
+    if not isinstance(progress, dict) or not isinstance(progress.get("replies"), dict):
+        raise WatchStateError("Review progress requires a reply history")
+    for comment, reply in progress["replies"].items():
+        _check_reply(comment=comment, reply=reply)
+    if not isinstance(progress.get("record"), dict):
+        raise WatchStateError("Review progress requires a review record")
+    return progress
+
+
+def _saved_progress(state):
+    if "review_progress" not in state:
+        return None
+    progress = _review_progress(state)
+    try:
+        record = progress["record"]
+        assignment = record["assignment"]
+        validate_record(record, expected_assignment=assignment, actual_revision=assignment["revision"])
+    except (KeyError, TypeError, InvalidHistory) as error:
+        raise WatchStateError(f"Invalid saved review record: {error}") from error
+    return progress
+
+
 def review_decision(state, *, expected_assignment, actual_revision):
-    return None
+    progress = _review_progress(state)
+    try:
+        history = validate_record(
+            progress["record"], expected_assignment=expected_assignment, actual_revision=actual_revision
+        )
+    except InvalidHistory as error:
+        raise WatchStateError(f"Cannot resume review at {actual_revision}: {error}") from error
+    return decide(history)
+
+
+def _check_watch_update(*, saved, state):
+    start = saved.get("window_start", "")
+    if state.get("window_start", "") < start:
+        raise WatchStateError(f"A poll cannot restore a window before {start}")
+    if state.get("window_start", "") > start:
+        return
+    for key in ("rounds_spent", "address_retries", "previous_poll_ended_at", "last_push"):
+        if key in saved and (key not in state or state[key] < saved[key]):
+            raise WatchStateError(f"A poll cannot reset {key} in the window starting at {start}")
+
+
+def _check_review_update(*, saved, progress):
+    if progress is None:
+        raise WatchStateError("A poll must preserve the saved review")
+    _check_record_update(saved=saved["record"], record=progress["record"])
+    for comment, previous in saved["replies"].items():
+        current = progress["replies"].get(comment)
+        if current is None:
+            raise WatchStateError(f"Missing reply history for comment {comment}")
+        if previous["delivery"] == "posted" and current != previous:
+            raise WatchStateError(f"Cannot replace a posted reply for comment {comment}")
+        if previous["delivery"] == "uncertain":
+            if current["delivery"] == "draft" or current["draft"] != previous["draft"]:
+                raise WatchStateError(f"Reconcile the uncertain reply for comment {comment}")
+
+
+def _check_record_update(*, saved, record):
+    expected = dict(saved["assignment"], revision=record["assignment"]["revision"])
+    if record["assignment"] != expected:
+        raise WatchStateError(f"Cannot replace review {expected['review_id']}")
+    if saved.get("legacy_attempts", []) != record.get("legacy_attempts", []):
+        raise WatchStateError(f"Cannot replace earlier attempts for review {expected['review_id']}")
+    earlier = saved["rounds"]
+    current = record["rounds"]
+    if len(current) < len(earlier):
+        raise WatchStateError(f"Cannot discard rounds of review {expected['review_id']}")
+    for previous, updated in zip(earlier, current):
+        if previous == updated:
+            continue
+        _check_pending_update(previous=previous, updated=updated)
+
+
+def _check_pending_update(*, previous, updated):
+    if previous["verdict"] != "pending":
+        raise WatchStateError(f"Conflicting results for round {previous['index']}")
+    for field in ("revision", "attempted", "repairs", "challenges", "recoveries"):
+        if previous[field] != updated[field]:
+            raise WatchStateError(f"Cannot replace {field} for round {previous['index']}")
+    for field in ("specialists", "checks", "candidates", "closed"):
+        for entry in previous[field]:
+            if isinstance(entry, dict) and entry.get("outcome") in ("pending", "blocked"):
+                continue
+            if entry not in updated[field]:
+                raise WatchStateError(f"Missing {field} evidence for round {previous['index']}")
 
 
 def start_new_watch(earlier_state, window_start):
@@ -90,7 +207,7 @@ def start_new_watch(earlier_state, window_start):
     }
     for key in REUSED_KEYS:
         if key in earlier_state:
-            fresh[key] = earlier_state[key]
+            fresh[key] = deepcopy(earlier_state[key])
     return fresh
 
 
