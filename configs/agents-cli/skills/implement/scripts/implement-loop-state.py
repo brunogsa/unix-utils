@@ -359,8 +359,8 @@ def task_history(task: dict, legacy: list[dict]) -> History:
 def next_review_action(history: History, decision: Decision) -> str:
     actions = decision.actions
     held = {key for key, action in actions.items() if action == "recovery"}
-    opened = {item.id for current in history.rounds for item in current.recoveries if item.status == "open"}
-    if held - opened:
+    recovery_map = {item.id: item.status for current in history.rounds for item in current.recoveries}
+    if any(recovery_map.get(key) != "open" for key in held):
         return "recovery"
     if "challenge" in actions.values():
         return "challenge"
