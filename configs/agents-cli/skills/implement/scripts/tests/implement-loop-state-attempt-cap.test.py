@@ -173,6 +173,64 @@ def test_verified_reviews_can_follow_ordinary_failures(tmp_path, reviews):
     assert verdict["task"] == "4"
 
 
+def test_stops_when_an_earlier_finding_disappears_without_a_confirmed_fix(tmp_path, reviews):
+    first = failed_review("a", findings=["missing-import", "wrong-path"], resolved=[])
+
+    verdict = verdict_for(tmp_path, [first, *reviews[1:4]], single_task=True)
+
+    assert verdict["action"] == "stuck"
+
+
+def test_stops_when_an_earlier_review_marks_a_finding_both_open_and_fixed(tmp_path, reviews):
+    reviews[1]["review"]["open"].append(" Missing-Import ")
+    reviews[2]["review"]["resolved"].append("missing-import")
+
+    verdict = verdict_for(tmp_path, reviews[:4], single_task=True)
+
+    assert verdict["action"] == "stuck"
+
+
+def test_stops_when_an_earlier_review_claims_a_fix_on_the_same_revision(tmp_path, reviews):
+    second = failed_review("a", findings=["wrong-count"], resolved=["missing-import"])
+
+    verdict = verdict_for(tmp_path, [reviews[0], second, *reviews[2:4]], single_task=True)
+
+    assert verdict["action"] == "stuck"
+
+
+def test_retries_when_a_finding_stays_open_until_a_later_review_confirms_the_fix(tmp_path, reviews):
+    first = failed_review("a", findings=["missing-import", " Wrong-Count "], resolved=[])
+
+    verdict = verdict_for(tmp_path, [first, *reviews[1:4]], single_task=True)
+
+    assert verdict["action"] == "retry"
+
+
+@pytest.mark.parametrize(("resolved", "action"), [
+    pytest.param([], "stuck", id="finding disappeared after timeout"),
+    pytest.param(["missing-import"], "retry", id="fix confirmed after timeout"),
+])
+def test_a_timeout_preserves_open_findings_for_the_next_review(tmp_path, reviews, resolved, action):
+    attempts = [
+        reviews[0],
+        attempt("timeout", SIG_TIMEOUT),
+        failed_review("c", findings=["stale-state"], resolved=resolved),
+        failed_review("d", findings=["empty-input"], resolved=["stale-state"]),
+    ]
+
+    verdict = verdict_for(tmp_path, attempts, single_task=True)
+
+    assert verdict["action"] == action
+
+
+def test_stops_when_the_attempt_immediately_before_the_latest_review_timed_out(tmp_path, reviews):
+    attempts = [*reviews[:3], attempt("timeout", SIG_TIMEOUT), reviews[3]]
+
+    verdict = verdict_for(tmp_path, attempts, single_task=True)
+
+    assert verdict["action"] == "stuck"
+
+
 def test_stops_when_an_ordinary_failure_interrupts_review_progress(tmp_path, reviews):
     attempts = [*reviews[:3], attempt("fail", SIG_DB), reviews[3]]
 
