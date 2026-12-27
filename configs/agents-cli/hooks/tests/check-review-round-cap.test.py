@@ -1,6 +1,7 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -76,6 +77,12 @@ def codex_decision(context):
     return json.loads(result.stdout)
 
 
+def run_hook(directory, *, payload):
+    return subprocess.run(
+        [sys.executable, str(HOOK)], cwd=directory, input=json.dumps(payload), capture_output=True, text=True,
+    )
+
+
 def dispatch(directory, reviewer, prompt, *, tool="Agent", transcript="session.jsonl"):
     payload = {
         "session_id": "97dcab3e-d1e4-48f0-aa8c-d067f343b7b1",
@@ -87,9 +94,7 @@ def dispatch(directory, reviewer, prompt, *, tool="Agent", transcript="session.j
     }
     if transcript:
         payload["transcript_path"] = str(directory / transcript)
-    return subprocess.run(
-        [sys.executable, str(HOOK)], cwd=directory, input=json.dumps(payload), capture_output=True, text=True,
-    )
+    return run_hook(directory, payload=payload)
 
 
 def prompt_for(context):
@@ -102,6 +107,7 @@ def assert_held(result):
     response = json.loads(result.stdout)["hookSpecificOutput"]
     assert response["permissionDecision"] == "deny"
     assert response["permissionDecisionReason"].strip()
+    return response["permissionDecisionReason"]
 
 
 def assert_allowed(result):
@@ -134,6 +140,81 @@ def test_allows_a_third_document_review_and_refuses_a_ninth_despite_intervening_
         assert_allowed(result)
     else:
         assert decision["result"] == "blocked"
+        assert_held(result)
+
+
+@pytest.mark.parametrize("reviewer", [SPEC, PLAN])
+@pytest.mark.parametrize("mode,index,limit", [("single", 2, 1), ("automatic", 9, 8)])
+def test_explains_which_document_review_exceeded_its_limit_and_how_to_preserve_open_work(
+    tmp_path, reviewer, mode, index, limit,
+):
+    context = save_review(tmp_path, reviewer, index, mode=mode)
+    decision = codex_decision(context)
+    assert decision["result"] == "blocked"
+    assert decision["round"] == index
+    assert not decision["can_review"]
+
+    result = dispatch(tmp_path, reviewer, prompt_for(context))
+    reason = assert_held(result)
+    assert reviewer in reason
+    assert Path(context["document"]).name in reason
+    assert re.search(rf"\b{index}\b", reason)
+    assert re.search(rf"\b{limit}\b", reason)
+    assert re.search(r"\b(report|retain|keep|save|preserve|hand off|handoff)\b", reason, re.I)
+    assert re.search(r"\b(open|outstanding|unresolved|remaining|pending|unfinished|handoff)\b", reason, re.I)
+    assert not re.search(r"\b(try again|retry the review|dispatch again|ask the user)\b", reason, re.I)
+    output = result.stdout + result.stderr
+    private_fields = (
+        tmp_path.name, "review record.json", "expected assignment.json", FINDING, ALIAS,
+        "Retry the invoice", "Bound the number", "Missing retry limit",
+    )
+    for private in private_fields:
+        assert private not in output
+
+
+@pytest.mark.parametrize("case", ["wrong-round", "wrong-review", "missing-record", "invalid-record", "other-target"])
+def test_withholds_document_and_limit_details_when_an_excess_round_cannot_be_verified(tmp_path, case):
+    context = save_review(tmp_path, SPEC, 9)
+    if case == "wrong-round":
+        context["round"] = 8
+    elif case == "wrong-review":
+        context["review_id"] = "refund"
+    elif case == "missing-record":
+        Path(context["record"]).unlink()
+    elif case == "invalid-record":
+        Path(context["record"]).write_text('{"private billing evidence":')
+    elif case == "other-target":
+        other = tmp_path / "spec_refund.md"
+        other.write_bytes(Path(context["document"]).read_bytes())
+        context["document"] = str(other)
+
+    result = dispatch(tmp_path, SPEC, prompt_for(context))
+    assert_held(result)
+    output = result.stdout + result.stderr
+    assert tmp_path.name not in output
+    assert Path(context["document"]).name not in output
+    assert "private billing evidence" not in output
+    assert not re.search(r"\b[89]\b", output)
+
+
+@pytest.mark.parametrize("index,expected", [(8, "pending"), (9, "blocked")])
+@pytest.mark.parametrize("transcript", [None, "restart.jsonl", "compact.jsonl", "unreadable"])
+def test_uses_the_saved_review_when_the_session_transcript_is_missing_compacted_or_unreadable(
+    tmp_path, index, expected, transcript,
+):
+    context = save_review(tmp_path, PLAN, index)
+    (tmp_path / "unreadable").mkdir()
+    (tmp_path / "compact.jsonl").write_text('{"type":"user","isCompactSummary":true}\n')
+
+    decision = codex_decision(context)
+    result = dispatch(tmp_path, PLAN, prompt_for(context), transcript=transcript)
+
+    assert decision["round"] == index
+    assert decision["result"] == expected
+    if expected == "pending":
+        assert PLAN in decision["pending_work"]
+        assert_allowed(result)
+    else:
         assert_held(result)
 
 
@@ -353,6 +434,39 @@ def test_allows_unrelated_work_without_a_review_record(tmp_path, reviewer):
 @pytest.mark.parametrize("tool", ["Bash", "spawn_agent", "collabspawn_agent"])
 def test_leaves_other_tools_to_their_own_dispatch_rules(tmp_path, tool):
     assert_allowed(dispatch(tmp_path, SPEC, "Read spec_invoice-retry.md", tool=tool))
+
+
+@pytest.mark.parametrize("tool", ["spawn_agent", "collaborationspawn_agent"])
+def test_allows_codex_spawns_when_claude_would_deny_the_same_document_review(tmp_path, tool):
+    context = save_review(tmp_path, SPEC, 9)
+    prompt = prompt_for(context)
+    payload = {
+        "session_id": "01a22cac-a022-7872-a417-a5f1d687878f",
+        "turn_id": "019a7c3e-5b21-7d40-9f8e-2c6b1a4d8e90",
+        "transcript_path": str(tmp_path / "rollout.jsonl"),
+        "cwd": str(tmp_path),
+        "hook_event_name": "PreToolUse",
+        "tool_name": tool,
+        "tool_input": {"agent_type": SPEC, "message": prompt, "fork_turns": "none"},
+    }
+
+    assert_held(dispatch(tmp_path, SPEC, prompt))
+    assert_allowed(run_hook(tmp_path, payload=payload))
+
+
+def test_allows_a_shell_command_reading_a_document_that_cannot_receive_another_review(tmp_path):
+    context = save_review(tmp_path, SPEC, 9)
+    payload = {
+        "session_id": "97dcab3e-d1e4-48f0-aa8c-d067f343b7b1",
+        "cwd": str(tmp_path),
+        "permission_mode": "default",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Bash",
+        "tool_input": {"command": f"cat {context['document']}"},
+    }
+
+    assert_held(dispatch(tmp_path, SPEC, prompt_for(context)))
+    assert_allowed(run_hook(tmp_path, payload=payload))
 
 
 def test_allows_a_pasted_review_without_a_document_file(tmp_path):
