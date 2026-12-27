@@ -16,6 +16,7 @@ import subprocess
 import sys
 from threading import Barrier
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 
@@ -29,8 +30,17 @@ def attempt(result: str, signature: str) -> dict:
     return {"task": "4", "result": result, "signature": signature}
 
 
-def verdict_for(tmp_path: Path, attempts: list, *, single_task=False, gate_dispatches=0,
-                history=None, flag="", siblings=()) -> dict:
+class DispatchScenario(NamedTuple):
+    single_task: bool = False
+    history: dict | None = None
+    siblings: tuple[dict, ...] = ()
+
+
+SINGLE_TASK = DispatchScenario(single_task=True)
+
+
+def verdict_for(tmp_path: Path, attempts: list, *, scenario: DispatchScenario = DispatchScenario(),
+                gate_dispatches=0, flag="") -> dict:
     # Four tasks, not one: the batch dispatch budget is 4 per
     # task plus 2, so four tasks keep it far above any case's
     # failed attempts and halt-budget never preempts the
@@ -46,8 +56,9 @@ def verdict_for(tmp_path: Path, attempts: list, *, single_task=False, gate_dispa
         "attempts": attempts,
         "gate_dispatches": gate_dispatches,
     }
-    if single_task:
+    if scenario.single_task:
         state["tasks"] = state["tasks"][-1:]
+    history = scenario.history
     if history is not None:
         state["tasks"][-1].update(
             review_history=history, review_assignment=history["assignment"],
@@ -55,7 +66,7 @@ def verdict_for(tmp_path: Path, attempts: list, *, single_task=False, gate_dispa
         )
     if flag:
         state["tasks"][-1]["status"] = "pending"
-    state["tasks"].extend(siblings)
+    state["tasks"].extend(scenario.siblings)
     state_path = tmp_path / "state.json"
     state_path.write_text(json.dumps(state))
     run = subprocess.run(
@@ -158,7 +169,7 @@ def reviews():
 def test_retries_after_review_confirms_every_previous_finding_fixed_on_a_new_revision(
     tmp_path, reviews, count,
 ):
-    verdict = verdict_for(tmp_path, reviews[:count], single_task=True)
+    verdict = verdict_for(tmp_path, reviews[:count], scenario=SINGLE_TASK)
 
     assert verdict["action"] == "retry"
     assert verdict["task"] == "4"
@@ -182,7 +193,7 @@ def test_verified_reviews_can_follow_ordinary_failures(tmp_path, reviews):
         reviews[3],
     ]
 
-    verdict = verdict_for(tmp_path, attempts, single_task=True)
+    verdict = verdict_for(tmp_path, attempts, scenario=SINGLE_TASK)
 
     assert verdict["action"] == "retry"
     assert verdict["task"] == "4"
@@ -191,7 +202,7 @@ def test_verified_reviews_can_follow_ordinary_failures(tmp_path, reviews):
 def test_stops_when_an_earlier_finding_disappears_without_a_confirmed_fix(tmp_path, reviews):
     first = failed_review("a", findings=["missing-import", "wrong-path"], resolved=[])
 
-    verdict = verdict_for(tmp_path, [first, *reviews[1:4]], single_task=True)
+    verdict = verdict_for(tmp_path, [first, *reviews[1:4]], scenario=SINGLE_TASK)
 
     assert verdict["action"] == "stuck"
 
@@ -200,7 +211,7 @@ def test_stops_when_an_earlier_review_marks_a_finding_both_open_and_fixed(tmp_pa
     reviews[1]["review"]["open"].append(" Missing-Import ")
     reviews[2]["review"]["resolved"].append("missing-import")
 
-    verdict = verdict_for(tmp_path, reviews[:4], single_task=True)
+    verdict = verdict_for(tmp_path, reviews[:4], scenario=SINGLE_TASK)
 
     assert verdict["action"] == "stuck"
 
@@ -208,7 +219,7 @@ def test_stops_when_an_earlier_review_marks_a_finding_both_open_and_fixed(tmp_pa
 def test_stops_when_an_earlier_review_claims_a_fix_on_the_same_revision(tmp_path, reviews):
     second = failed_review("a", findings=["wrong-count"], resolved=["missing-import"])
 
-    verdict = verdict_for(tmp_path, [reviews[0], second, *reviews[2:4]], single_task=True)
+    verdict = verdict_for(tmp_path, [reviews[0], second, *reviews[2:4]], scenario=SINGLE_TASK)
 
     assert verdict["action"] == "stuck"
 
@@ -216,7 +227,7 @@ def test_stops_when_an_earlier_review_claims_a_fix_on_the_same_revision(tmp_path
 def test_retries_when_a_finding_stays_open_until_a_later_review_confirms_the_fix(tmp_path, reviews):
     first = failed_review("a", findings=["missing-import", " Wrong-Count "], resolved=[])
 
-    verdict = verdict_for(tmp_path, [first, *reviews[1:4]], single_task=True)
+    verdict = verdict_for(tmp_path, [first, *reviews[1:4]], scenario=SINGLE_TASK)
 
     assert verdict["action"] == "retry"
 
@@ -233,7 +244,7 @@ def test_a_timeout_preserves_open_findings_for_the_next_review(tmp_path, reviews
         failed_review("d", findings=["empty-input"], resolved=["stale-state"]),
     ]
 
-    verdict = verdict_for(tmp_path, attempts, single_task=True)
+    verdict = verdict_for(tmp_path, attempts, scenario=SINGLE_TASK)
 
     assert verdict["action"] == action
 
@@ -241,20 +252,20 @@ def test_a_timeout_preserves_open_findings_for_the_next_review(tmp_path, reviews
 @pytest.mark.parametrize("failure", [attempt("timeout", SIG_TIMEOUT), attempt("fail", SIG_DB)])
 def test_resumes_older_attempts_without_dropping_earlier_failures_or_inferring_success(tmp_path, reviews, failure):
     attempts = [*reviews[:3], failure, reviews[3]]
-    budget = verdict_for(tmp_path, attempts, single_task=True, flag="--budget")
+    budget = verdict_for(tmp_path, attempts, scenario=SINGLE_TASK, flag="--budget")
     assert budget["non_pass_dispatches"] == 1
-    assert verdict_for(tmp_path, attempts, single_task=True)["action"] == "retry"
+    assert verdict_for(tmp_path, attempts, scenario=SINGLE_TASK)["action"] == "retry"
     attempts.extend([attempt("fail", SIG_LINT), attempt("fail", SIG_IMPORT), attempt("timeout", SIG_TIMEOUT)])
-    assert verdict_for(tmp_path, attempts, single_task=True)["action"] == "stuck"
+    assert verdict_for(tmp_path, attempts, scenario=SINGLE_TASK)["action"] == "stuck"
 
 
 @pytest.mark.parametrize(("count", "gates"), [(6, 0), (5, 1), (4, 2)])
 def test_only_unrelated_gates_spend_the_batch_budget_during_review(tmp_path, reviews, count, gates):
-    verdict = verdict_for(tmp_path, reviews[:count], single_task=True, gate_dispatches=gates)
+    verdict = verdict_for(tmp_path, reviews[:count], scenario=SINGLE_TASK, gate_dispatches=gates)
 
     assert verdict["action"] == "retry"
     assert verdict["task"] == "4"
-    assert verdict_for(tmp_path, reviews[:count], single_task=True, gate_dispatches=6)["action"] == "halt-budget"
+    assert verdict_for(tmp_path, reviews[:count], scenario=SINGLE_TASK, gate_dispatches=6)["action"] == "halt-budget"
 
 
 @pytest.mark.parametrize(("index", "field", "value"), [
@@ -281,7 +292,7 @@ def test_only_unrelated_gates_spend_the_batch_budget_during_review(tmp_path, rev
 def test_stops_for_reconciliation_when_older_review_evidence_is_inconsistent(tmp_path, reviews, index, field, value):
     reviews[index]["review"][field] = value
 
-    verdict = verdict_for(tmp_path, reviews[:4], single_task=True)
+    verdict = verdict_for(tmp_path, reviews[:4], scenario=SINGLE_TASK)
 
     assert verdict["action"] == "stuck"
     assert verdict["task"] == "4"
@@ -293,7 +304,7 @@ def test_stops_for_reconciliation_when_older_review_evidence_is_inconsistent(tmp
 def test_stops_when_either_review_is_missing_or_incomplete(tmp_path, reviews, index, review):
     reviews[index]["review"] = review
 
-    verdict = verdict_for(tmp_path, reviews[:4], single_task=True)
+    verdict = verdict_for(tmp_path, reviews[:4], scenario=SINGLE_TASK)
 
     assert verdict["action"] == "stuck"
 
@@ -302,7 +313,7 @@ def test_stops_when_either_review_is_missing_or_incomplete(tmp_path, reviews, in
 def test_timeouts_cannot_establish_review_progress(tmp_path, reviews, index):
     reviews[index]["result"] = "timeout"
 
-    verdict = verdict_for(tmp_path, reviews[:4], single_task=True)
+    verdict = verdict_for(tmp_path, reviews[:4], scenario=SINGLE_TASK)
 
     assert verdict["action"] == "stuck"
 
@@ -310,7 +321,7 @@ def test_timeouts_cannot_establish_review_progress(tmp_path, reviews, index):
 def test_a_human_block_stops_even_with_review_progress(tmp_path, reviews):
     reviews[3]["result"] = "blocked"
 
-    verdict = verdict_for(tmp_path, reviews[:4], single_task=True)
+    verdict = verdict_for(tmp_path, reviews[:4], scenario=SINGLE_TASK)
 
     assert verdict == {
         "action": "stuck",
@@ -323,7 +334,7 @@ def test_repeated_review_signatures_do_not_override_verified_fixes(tmp_path, rev
     for number, review in enumerate(reviews[1:4], start=1):
         review["signature"] = f"Review failure at /tmp/task-{number} line {number}"
 
-    verdict = verdict_for(tmp_path, reviews[:4], single_task=True)
+    verdict = verdict_for(tmp_path, reviews[:4], scenario=SINGLE_TASK)
 
     assert verdict["action"] == "retry"
     assert verdict["task"] == "4"
@@ -386,14 +397,16 @@ def review_attempts(history):
 def test_continues_after_mixed_review_progress_without_relaxing_the_limit_on_unrelated_failures(tmp_path):
     history = review_history(2, mixed=True)
     attempts = [attempt("fail", SIG_DB), attempt("timeout", SIG_TIMEOUT), *review_attempts(history)]
-    assert verdict_for(tmp_path, attempts, history=history)["action"] == "retry"
+    scenario = DispatchScenario(history=history)
+    assert verdict_for(tmp_path, attempts, scenario=scenario)["action"] == "retry"
     attempts.extend([attempt("fail", SIG_LINT), attempt("fail", SIG_IMPORT)])
-    assert verdict_for(tmp_path, attempts, history=history)["action"] == "stuck"
+    assert verdict_for(tmp_path, attempts, scenario=scenario)["action"] == "stuck"
 
 
 def test_challenges_the_diagnosis_when_discovery_and_two_stalled_repairs_share_one_review_signature(tmp_path):
     history = review_history(3)
-    verdict = verdict_for(tmp_path, review_attempts(history), history=history)
+    scenario = DispatchScenario(history=history)
+    verdict = verdict_for(tmp_path, review_attempts(history), scenario=scenario)
     assert verdict["action"] == "challenge"
     assert verdict["task"] == "4"
     assert DEFECT in verdict["reason"]
@@ -402,14 +415,16 @@ def test_challenges_the_diagnosis_when_discovery_and_two_stalled_repairs_share_o
 def test_refuses_a_premature_retry_and_allows_it_once_the_changed_diagnosis_and_approach_are_accepted(tmp_path):
     history = review_history(3, reassessment="pending")
     attempts = review_attempts(history)
-    assert verdict_for(tmp_path, attempts, history=history)["action"] == "challenge"
+    scenario = DispatchScenario(history=history)
+    assert verdict_for(tmp_path, attempts, scenario=scenario)["action"] == "challenge"
     history["rounds"][2]["challenges"][0]["decision"] = "accepted"
-    assert verdict_for(tmp_path, attempts, history=history)["action"] == "retry"
+    assert verdict_for(tmp_path, attempts, scenario=scenario)["action"] == "retry"
 
 
 def test_routes_the_same_signature_to_recovery_after_a_revised_diagnosis_and_a_third_stalled_repair(tmp_path):
     history = review_history(4, reassessment="accepted")
-    verdict = verdict_for(tmp_path, review_attempts(history), history=history)
+    scenario = DispatchScenario(history=history)
+    verdict = verdict_for(tmp_path, review_attempts(history), scenario=scenario)
     assert verdict["action"] == "recovery"
     assert verdict["task"] == "4"
     assert DEFECT in verdict["reason"]
@@ -418,7 +433,8 @@ def test_routes_the_same_signature_to_recovery_after_a_revised_diagnosis_and_a_t
 def test_still_halts_repeated_identical_failures_outside_review(tmp_path):
     history = review_history(2)
     attempts = [attempt("fail", SIG_DB), *review_attempts(history), attempt("fail", SIG_DB), attempt("fail", SIG_DB)]
-    verdict = verdict_for(tmp_path, attempts, history=history)
+    scenario = DispatchScenario(history=history)
+    verdict = verdict_for(tmp_path, attempts, scenario=scenario)
     assert verdict["action"] == "stuck"
     assert "same failure signature" in verdict["reason"]
 
@@ -427,11 +443,12 @@ def test_still_halts_repeated_identical_failures_outside_review(tmp_path):
 @pytest.mark.parametrize("count,decision", [(3, "pending"), (4, "accepted")])
 def test_keeps_independent_tasks_eligible_while_a_disputed_task_awaits_recovery(tmp_path, flag, count, decision):
     history = review_history(count, reassessment=decision)
-    siblings = [
+    siblings = (
         {"id": "5", "status": "pending", "depends_on": ["4"]},
         {"id": "6", "status": "pending", "depends_on": []},
-    ]
-    report = verdict_for(tmp_path, review_attempts(history), history=history, flag=flag, siblings=siblings)
+    )
+    scenario = DispatchScenario(history=history, siblings=siblings)
+    report = verdict_for(tmp_path, review_attempts(history), scenario=scenario, flag=flag)
     if flag == "--next-eligible":
         assert report["task"] == "6"
     else:
@@ -460,7 +477,8 @@ def test_holds_a_task_with_a_human_stop_or_unverified_review_evidence(tmp_path, 
         history["rounds"][1]["specialists"][0]["revision"] = history["rounds"][0]["revision"]
     else:
         attempts.pop(0)
-    report = verdict_for(tmp_path, attempts, history=history, flag=flag, single_task=True)
+    scenario = DispatchScenario(history=history, single_task=True)
+    report = verdict_for(tmp_path, attempts, scenario=scenario, flag=flag)
     if flag == "--next-eligible":
         assert report["task"] == "none"
     elif flag == "--eligible-set":
@@ -473,16 +491,18 @@ def test_counts_legacy_rounds_and_keeps_unverified_findings_open_when_resuming_s
     history = review_history(1)
     older = [failed_review(head, findings=[DEFECT], resolved=[]) for head in "abcdef0"]
     attempts = [*older, *review_attempts(history)]
-    assert verdict_for(tmp_path, attempts, history=history)["action"] == "stuck"
-    assert verdict_for(tmp_path, attempts[1:], history=history)["action"] == "retry"
+    scenario = DispatchScenario(history=history)
+    assert verdict_for(tmp_path, attempts, scenario=scenario)["action"] == "stuck"
+    assert verdict_for(tmp_path, attempts[1:], scenario=scenario)["action"] == "retry"
     older[1]["review"]["open"].append("omitted-finding")
-    assert verdict_for(tmp_path, attempts[1:], history=history)["action"] == "stuck"
+    assert verdict_for(tmp_path, attempts[1:], scenario=scenario)["action"] == "stuck"
 
 
 @pytest.mark.parametrize("flag", ["", "--next-eligible", "--eligible-set"])
 def test_an_accepted_reassessment_releases_only_the_verified_task_for_repair(tmp_path, flag):
     history = review_history(3, reassessment="accepted")
-    report = verdict_for(tmp_path, review_attempts(history), history=history, single_task=True, flag=flag)
+    scenario = DispatchScenario(history=history, single_task=True)
+    report = verdict_for(tmp_path, review_attempts(history), scenario=scenario, flag=flag)
     if flag == "--next-eligible":
         assert report["task"] == "4"
     elif flag == "--eligible-set":
@@ -494,10 +514,11 @@ def test_an_accepted_reassessment_releases_only_the_verified_task_for_repair(tmp
 def test_only_matching_recorded_review_attempts_are_free_of_ordinary_dispatch_charges(tmp_path):
     history = review_history(2)
     attempts = review_attempts(history)
-    budget = verdict_for(tmp_path, attempts, history=history, single_task=True, flag="--budget")
+    scenario = DispatchScenario(history=history, single_task=True)
+    budget = verdict_for(tmp_path, attempts, scenario=scenario, flag="--budget")
     assert budget["non_pass_dispatches"] == 0
     attempts.append({**attempt("fail", SIG_DB), "review": {"review_id": "task-5", "index": 2}})
-    budget = verdict_for(tmp_path, attempts, history=history, single_task=True, flag="--budget")
+    budget = verdict_for(tmp_path, attempts, scenario=scenario, flag="--budget")
     assert budget["non_pass_dispatches"] == 1
 
 
@@ -505,9 +526,10 @@ def test_a_timeout_with_matching_review_references_costs_one_dispatch_and_stops_
     history = review_history(2)
     attempts = review_attempts(history)
     attempts[-1]["result"] = "timeout"
-    budget = verdict_for(tmp_path, attempts, history=history, single_task=True, flag="--budget")
+    scenario = DispatchScenario(history=history, single_task=True)
+    budget = verdict_for(tmp_path, attempts, scenario=scenario, flag="--budget")
     assert budget["non_pass_dispatches"] == 1
-    assert verdict_for(tmp_path, attempts, history=history, single_task=True)["action"] == "stuck"
+    assert verdict_for(tmp_path, attempts, scenario=scenario)["action"] == "stuck"
 
 
 def saved_run(tmp_path, history, *, previous=None, status="pending"):
