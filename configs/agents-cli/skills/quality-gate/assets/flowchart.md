@@ -5,9 +5,7 @@ lines-budget: off
 
 # Quality gate flow overview
 
-Quality gate reviews a branch, combines its findings, and applies selected fixes. The [quality-gate skill](../SKILL.md) defines the workflow.
-
-Numbered comments in the pseudo-code match the diagram node IDs.
+The [quality-gate skill](../SKILL.md) takes precedence. Match each numbered step to its pseudo-code comment. Green adds a step, yellow changes one and gray dashes remove a step or route.
 
 ## Glossary
 
@@ -31,7 +29,7 @@ Numbered comments in the pseudo-code match the diagram node IDs.
 
 - **Merged verdict verification** checks that the file exists and is nonempty, finding bodies pass format checks, counts agree with sources and each finding has one lens tag.
 
-- **`--report-only`** writes missing planned tests and reports other findings for the user to review. Ambiguous document choices can still prompt unless the caller sets `--auto`.
+- **`--report-only`** permits missing planned tests locally. All `/pr-review` and colleague reviews forbid edits.
 
 - **Review leg** means one check such as refactor-check, metrics-review or compare-plan-and-tests.
 
@@ -62,11 +60,24 @@ flowchart TD
   resolve -->|"Invalid or unresolved inputs"| stop
   prepare -->|"Full review or new diff"| dispatch
   prepare -->|"New context finding only"| merge
-  prepare -->|"Head already reviewed or only base merges"| stop
+  prepare -->|"Completed checkpoint without open work"| stop
   dispatch -->|"Parallel leg results and failed runs"| collect
   collect -->|"Usable verdicts and recorded failures"| merge
   merge -->|"Verified verdict, merge fallback, or no source verdict"| select
-  merge -->|"Source confirmation fails after retry"| stop
+  merge -->|"Pending judgment, missing evidence or blocked"| stop
+  apply -->|"Authorized batch under shared history"| focus["Check repairs and callers within /address-verdicts"]:::added
+  apply -->|"No edits"| finish
+  focus -->|"Return evidence and final decision"| finish["Report and hold unresolved publication"]:::changed
+  apply -.-> once["Accept one verification pass"]:::removed
+  subgraph Legend
+    direction LR
+    added["Added"]:::added
+    changed["Changed"]:::changed
+    removed["Removed"]:::removed
+  end
+  classDef added fill:#d5e8d4,stroke:#82b366
+  classDef changed fill:#fff2cc,stroke:#d6b656
+  classDef removed fill:#eeeeee,stroke:#999999,stroke-dasharray:5 5
   select -->|"Eligible fixes or report-only outcome"| apply
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -119,17 +130,17 @@ Record a broken reference if an authenticated request confirms a missing ticket.
 ~~~mermaid
 flowchart TD
   n6(["6. Resolved inputs"]):::start --> n7["7. Step 3 · Create run directory"]:::state
-  n7 --> n8["8. Record reviewed commit"]:::state
+  n7 --> n8["8. Pin commit and validate cumulative history"]:::state
   n8 --> n10["10. Read intent sources, retry failed fetches once"]
   n10 --> n10a{"10a. Expected source unavailable or usable intent missing?"}
   n10a -->|"Yes"| n10b["10b. Add one Important context finding"]
   n10b --> n9{"9. Choose review scope"}
   n10a -->|"No"| n9
-  n9 -->|"Already reviewed"| n9a["9a. Print reviewed commit and exit"]
+  n9 -->|"Current approvals, settled IDs and unchanged inputs"| n9a["9a. Print reviewed commit and exit"]
   n9 -->|"Skip code legs, new context finding"| n9c["9c. Send context finding to verdict"]
   n9 -->|"Compare commits"| n11[["11. /prepare-review-context · prepare pinned context"]]:::skill
   n11 --> n11a{"11a. Any code changes in the comparison?"}
-  n11a -->|"Yes"| n12["12. Prepare shared inputs before dispatch"]
+  n11a -->|"Yes or active repair review"| n12["12. Prepare inputs and prior dispositions"]
   n11a -->|"No · new context finding"| n9c
   n11a -->|"No · no new context finding"| n9b["9b. Record empty diff and close the run"]
 
@@ -171,7 +182,7 @@ flowchart TD
 
 ~~~mermaid
 flowchart TD
-  n13(["13. Shared inputs ready"]):::start --> n13m{"13m. Machine headroom gives GO?"}
+  n13(["13. One round for all parallel legs and retries"]):::start --> n13m{"13m. Machine headroom gives GO?"}
   n13m -->|"Waits exhausted"| n13n["13n. Record held runs as failed"]
   n13m -->|"GO · parallel"| n13b[["13b. /refactor-check"]]:::skill
   n13m -->|"GO · parallel"| n13c[["13c. /correctness-review"]]:::skill
@@ -227,18 +238,19 @@ flowchart TD
 ~~~mermaid
 flowchart TD
   n17(["17. Available leg results"]):::start --> n18{"18. Any verdict file?"}
-  n18 -->|"No"| n22["22. Continue to fix selection"]
-  n18 -->|"Yes"| n18a["18a. Dispatch independent confirmation agents by source and chunk · ∥ background"]:::dispatch
-  n18a --> n18b{"18b. All source confirmations usable?"}
-  n18b -->|"Yes"| n19["19. Count findings in each source"]
-  n18b -->|"No"| n18c{"18c. Confirmation succeeds after retries and diagnosis?"}
-  n18c -->|"Yes"| n19
+  n18 -->|"No"| n18b
+  n18 -->|"Yes"| n18a["18a. Release workers and confirm outstanding IDs via /dispatch-and-verify-agents"]:::skill
+  n18a --> n18b{"18b. Complete checks, rulings and specialist dispositions?"}
+  n18b -->|"Yes, sources"| n19["19. Count findings in each source"]
+  n18b -->|"Yes, empty"| n22
+  n18b -->|"Gap"| n18c{"18c. Outstanding IDs resolved within retry limits?"}
+  n18c -->|"Yes, recheck coverage"| n18b
   n18c -->|"No"| n18d["18d. Stop with confirmation failure and no merged verdict"]
   n19 --> n19a["19a. Merge findings · reviewer · agent-pinned · serial foreground"]:::dispatch
   n19a --> n20["20. Step 4.1 · Assemble and write merged verdict"]:::state
   n20 --> n21{"21. File, finding bodies, counts, and lens tags valid?"}
-  n21 -->|"Yes"| n21a["21a. Settle confirmations and tasklist items"]
-  n21a --> n22
+  n21 -->|"Yes"| n21a["21a. Reconcile original IDs and task outcomes"]
+  n21a --> n22["22. Save review-state.py decision before selection"]:::state
   n21 -->|"No"| n21b["21b. Restore source verdicts and retain scout tasks"]
   n21b --> n22
 
@@ -252,15 +264,16 @@ flowchart TD
 
 ### Select fixes
 
-[Planned-test findings](../SKILL.md) still require fixes on the developer's own branch, even in report-only mode or if the merge fails. A colleague's PR review leaves the branch unchanged.
+[Selection](../SKILL.md) permits only authorized repairs. PR review and colleague runs report every finding. Standalone report-only selects only confirmed missing tests.
 
 After a verified auto-solve merge, the [triage judge](../references/fix-judge.md) reads the verdict and proposes markers. The main agent edits only eligible headings after validation.
 Record new Scouts from triage, application and fix review directly on the TaskList.
 
 ~~~mermaid
 flowchart TD
-  n23(["23. Merged verdict or source verdicts"]):::start --> n24{"24. Auto-solve with verified merge?"}
-  n24 -->|"No"| n28["28. Keep required planned-test findings"]
+  n23(["23. Confirmed findings with repair permission"]):::start --> n24{"24. Authorized auto-solve with verified merge?"}
+  n24 -->|"Local fallback or standalone report-only"| n28["28. Filter required planned tests by ruling and permissions"]
+  n24 -->|"Colleague, /pr-review or edits held"| n29
   n24 -->|"Yes"| n25{"25. Preflight found eligible candidates?"}
   n25 -->|"Empty or failed"| n28
   n25 -->|"Yes"| n26["26. Judge reads verdict · reviewer · agent-pinned · serial background"]:::dispatch
@@ -271,7 +284,7 @@ flowchart TD
   n27c -->|"Yes"| n27a
   n27c -->|"No"| n27d["27d. Report judge failure, keep planned-test selection"] --> n28
   n27a --> n28
-  n28 --> n29["29. Prepare exact verdict path or planned-test IDs"]
+  n28 --> n29["29. Pin authorized IDs or leave selection empty"]
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -292,14 +305,16 @@ Check the local commit, PR state, and the latest review stamp before pushing. Re
 ~~~mermaid
 flowchart TD
   n30(["30. Selection ready"]):::start --> n31{"31. Any findings to apply?"}
-  n31 -->|"Yes"| n31a["31a. /address-verdicts with the selected findings"]:::skill
-  n31 -->|"No"| n32["32. Step 6.2 · Record unreviewed commits in verdict"]:::state
-  n31a -->|"Fix outcomes and verification status"| n31b[["31b. /proof-review · validate the final commit"]]:::skill
-  n31b --> n31c{"31c. Fix verification and required final proof clear?"}
-  n31c -->|"No"| n31d["31d. Hold publication and report the proof failure"]
-  n31c -->|"Yes"| n32
-  n31d --> n33["33. Step 7 · Report timing and outcomes"]
-  n32 --> n32a{"32a. Direct developer run with an open PR?"}
+  n31 -->|"Yes"| n31a["31a. /address-verdicts · check each batch under the saved decision"]:::skill
+  n31 -->|"No"| n31b
+  n31a -->|"Fix outcomes and focused verification"| n31b[["31b. /proof-review · validate the final commit"]]:::skill
+  n31b --> n31c{"31c. Review passes with complete verification and final proof?"}
+  n31c -->|"Yes"| n32["32. Step 6.2 · Record unreviewed commits in verdict"]:::state
+  n31c -->|"No"| n31d["31d. Hold publication and report unresolved work"]
+  n31d --> n32
+  n33["33. Step 7 · Report timing and outcomes"]
+  n32 -->|"Held"| n32c
+  n32 -->|"Clear"| n32a{"32a. Direct developer run with an open PR?"}
   n32a -->|"Ineligible or unattended report-only"| n32c["32c. Report pending publication or a held refresh"]
   n32a -->|"Interactive"| n32b["32b. Ask to confirm push and description refresh together"]:::gate
   n32b -->|"Declined"| n32c
@@ -311,6 +326,7 @@ flowchart TD
   n32e -->|"Yes"| n32f["32f. Refresh description and read it back"]:::state
   n32c --> n33
   n32f --> n33
+  n33 --> n34(["34. Step 8 · Print completion marker"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -333,7 +349,7 @@ def quality_gate(args):
         return stop_with_git_or_base_ref_error()                     # 2a ·
 
     documents = discover_unspecified_documents_in_cwd(args)          # 3 · Step 2
-    policy = fix_policy_from_flags(args)
+    policy = enforce_caller_limits(fix_policy_from_flags(args), args)
     if documents.ambiguous or not policy:                            # 4 ·
         if args.auto:
             return stop_with_candidates_and_selection_flags(documents)  # 4a ·
@@ -352,18 +368,20 @@ def quality_gate(args):
     if intent.expected_source_unavailable or not intent.established:
         context_finding = record_important_context_finding(intent)    # 10b ·
     # 9 ·
-    checkpoint = load_stamp_and_prior_findings(args)
+    checkpoint = resume_history_before_stamp_shortcuts(args, run_dir)
     review = choose_full_review_or_stamped_diff(checkpoint, reviewed_commit, base_ref, intent)
 
     context = None
-    if not review.already_reviewed:
+    if not review.already_reviewed or review.open_ids:
+        review = require_focused_coverage_when_open(review)
         context = call_review_common_prepare(run_dir, base_ref, review, intent)  # 11 ·
-    no_code_review = review.already_reviewed or not context.has_changes # 11a ·
+    no_code_review = shortcut_allowed_for_complete_checkpoint(review, context) # 11a ·
     if no_code_review and context_finding and context_finding.is_new:
         verdicts = context_finding_source(context_finding)            # 9c ·
-    elif review.already_reviewed:
+    elif no_code_review and review.already_reviewed:
         return print_already_reviewed(reviewed_commit)                # 9a ·
-    elif not context.has_changes:
+    elif no_code_review and not context.has_changes:
+        require_current_approvals_checks_and_final_proof(review)
         write_intent_only_empty_diff_verdict(run_dir, reviewed_commit) # 9b ·
         publish_when_authorized(args, reviewed_commit, final_head=reviewed_commit)
         print_timing_and_findings_report(run_dir)
@@ -375,41 +393,50 @@ def quality_gate(args):
         verdicts = collect_verdicts(runs, run_dir, context_finding)    # 13l ·
 
     merged = merge_verdicts_or_keep_sources(verdicts, run_dir, review.scope)
-    if merged == CONFIRMATION_FAILED:
-        return
     # 22 ·
+    if merged == CONFIRMATION_FAILED:
+        return report_and_hold(merged)
+    decision = verify_and_save_current_evidence(merged, verdicts)
+    if decision.result in ("pending", "blocked"):
+        return report_and_hold(decision)
     # 23 ·
     triage_ok = False
     # 24 ·
-    if policy == "auto-solve" and merged:
+    if policy == "auto-solve" and merged and decision.can_review and decision.result == "fail":
         triage_ok = add_verified_triage_markers(merged, run_dir)
-    elif policy == "auto-solve":
+    elif policy == "auto-solve" and not merged:
         record_judge_skipped_after_merge_fallback()
 
     # 28 · Step 5
-    planned = required_planned_test_ids(args, merged or verdicts.planned_tests)
+    planned = confirmed_authorized_missing_tests(policy, merged or planned_test_source(verdicts), decision)
     # 29 ·
-    selection = marked_verdict_with_required_tests(merged, planned) if triage_ok else planned
+    selection = permitted_repairs_only(policy, decision, merged if triage_ok else None, planned)
     # 30 ·
     apply_ledger = None
     final_head = reviewed_commit
-    publication_blocked = False
+    publication_blocked = not decision.passed
     # 31 ·
-    if selection.has_findings:
+    if selection.has_findings and decision.result == "fail" and decision.can_review:
         # 31a · Step 6
         test_command = resolve_test_command()
         apply_ledger = address_verdicts_in_this_session(
             selection, auto=True, test_command=test_command, run_dir=run_dir,
+            history=decision.record, permissions=policy, rulings=decision.evidence,
+            expected_assignment=decision.expected_path, identities=decision.identity_paths,
         )
         # 31b ·
         proof = call_proof_review_for_final_commit(run_dir, apply_ledger, test_command)
         final_head = proof.commit
-        publication_blocked = not proof.passed or apply_ledger.holds_publication
+        publication_blocked = not proof.passed or apply_ledger.holds_publication or not current_decision_passes()
         # 31c ·
         if publication_blocked:
             # 31d ·
             record_publication_held(proof)
 
+    else:
+        publication_blocked |= not required_final_proof_passes(final_head)  # 31b · 31c ·
+
+    record_unreviewed_commits_in_verdict(reviewed_commit, final_head)  # 32 · Step 6.2
     if not publication_blocked:
         publish_when_authorized(args, reviewed_commit, final_head)
 
@@ -420,8 +447,6 @@ def quality_gate(args):
 
 
 def publish_when_authorized(args, reviewed_commit, final_head):
-    # 32 · Step 6.2
-    record_unreviewed_commits_in_verdict(reviewed_commit, final_head)
     # 32a ·
     pr = find_open_pr_for_direct_developer_run(args)
     if not pr or (args.auto and args.report_only):
@@ -499,16 +524,15 @@ def collect_verdicts(runs, run_dir, context_finding):
 # 17 ·
 def merge_verdicts_or_keep_sources(verdicts, run_dir, review_scope):
     # 18 ·
-    if not verdicts:
-        return None
-
-    confirmations = dispatch_independent_source_confirmations(verdicts) # 18a ·
+    confirmations = reuse_or_confirm_outstanding_ids_with_shared_dispatch(verdicts)  # 18a ·
     if not all_confirmations_usable(confirmations):                    # 18b ·
         confirmations = retry_and_diagnose(confirmations)              # 18c ·
         if not all_confirmations_usable(confirmations):
             report_confirmation_failure_without_merge(confirmations) # 18d ·
             return CONFIRMATION_FAILED
 
+    if not verdicts:                                                   # 18 ·
+        return None
     counts = count_findings_per_source(verdicts)                       # 19 ·
     merged_findings = dispatch_merge_reviewer(verdicts, counts)        # 19a ·
     # 20 · Step 4.1

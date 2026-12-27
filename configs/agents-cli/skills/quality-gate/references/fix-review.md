@@ -1,14 +1,13 @@
 # Final validation and fix verification handoff
 
-`/address-verdicts` reviews committed fixes once and returns the verification result in its ledger. Read the ledger before quality-gate runs final validation.
+Pass `quality-gate-run-dir: <RUN_DIR>` to `/address-verdicts` with `review.json`, the independent expected assignment path, identity and ruling evidence paths, edit policy and saved decision. Preserve the reviewed SHA.
 
-- On `failed`, keep the reported local commits and their evidence. Block publication and record the unresolved finding and reason. Successful final checks cannot settle an unresolved fix judgment.
+Validate expected inputs and measured revision independently at each [handoff](../../dispatch-and-verify-agents/SKILL.md).
 
-- On `passed` or `corrected`, use the final commit and checks from [shared validation](shared-validation.md#final-commit) before publication. Report original and corrective SHAs when the ledger lists both.
+Resume focused checks on repairs and affected callers with the same history. Require explicit closure evidence and current approvals. Return corrective commits, actions, open IDs and checks in the ledger. Reconcile missing or contradictory results before proceeding.
 
-- When no fixes were committed, report `fix verification: not applicable`. A missing result for a committed fix counts as a failure and blocks publication.
+Report `failed` for unresolved fixes, `passed` or `corrected` for verified batches and `fix verification: not applicable` without commits. Preserve original and corrective SHAs and reasons. Missing verification of commits fails.
 
-Set the caller-visible `Publication gate` to `held (<reason>)` when fix verification remains unresolved or any required final proof failed or is missing. Otherwise set it to `clear`.
-A clear gate confirms readiness. Check authorization and PR state separately in §6.2.
+Set `Publication gate` to `held (<reason>)` unless the review passes, every committed repair verifies and [final validation](shared-validation.md#final-commit) passes on final HEAD. Otherwise report `clear`. Check authority and PR state separately.
 
-Add any Scouts returned during triage, application, fix review or correction to the session TaskList. Report their IDs without adding them to the verdict or reopening the Scout leg.
+File returned Scouts in the session TaskList and report IDs separately. Keep them outside the verdict and the closed Scout leg.

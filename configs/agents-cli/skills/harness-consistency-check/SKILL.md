@@ -14,11 +14,11 @@ description: "Audit AGENTS.md and skills for contradictions, hidden constraints,
 
 # Harness consistency check
 
-Remove `--auto` before selecting files. By default, only report findings. In automatic mode, follow [auto review](references/auto-review.md) after merging each complete round with findings.
+Strip `--auto` before scoping. Main saves both waves together under [shared dispatch](../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md). Use `single` by default and `automatic` with authorized `--auto`.
 
 ## Modes (main vs shard-orchestrator vs ensemble child)
 
-Split files into groups (shards) that fit the context window. Run three independent reviews per shard in parallel. Keep every distinct finding because one review can miss defects.
+Split files into shards that fit context. Merge three independent parallel samples per shard.
 
 | Role | Trigger | Behavior |
 |---|---|---|
@@ -28,19 +28,11 @@ Split files into groups (shards) that fit the context window. Run three independ
 
 **CRITICAL: Each ensemble child reviews the files itself. It may only request a read-only custom-advisor consultation allowed by the global advisor policy.**
 
-**CRITICAL: With no arguments, dispatch every shard in the manifest. Never reduce coverage, select a sample or stop early because of cost.**
+**CRITICAL: Start unscoped audits with every shard in the manifest. Never reduce coverage, select a sample or stop early because of cost.**
 
-A narrower audit can claim files it skipped had no findings.
+**For explicit scope, dispatch only matching skills or paths. Accept several skills together.** Filter the [manifest](scripts/gen-shard-manifest.py) at dispatch.
 
-**If the user specifies a scope, dispatch only shards whose identifiers (slugs) match the supplied skill names or paths. Accept multiple skills at once.**
-
-The [manifest generator](scripts/gen-shard-manifest.py) cannot filter by name. Select shards when dispatching.
-
-**Run at most 4 shard-orchestrators at once. Dispatch a replacement as soon as each digest arrives.**
-
-Four orchestrators and 12 children fill all 16 slots under `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`. Each completed orchestrator frees 4 slots. Exceeding the limit risks deadlock.
-
-**Start each shard-orchestrator’s 3 ensemble children in one message without a cap.**
+**Check dispatch permissions first.** Run at most four orchestrators together. Refill each freed slot. Only an authorized orchestrator starts its three isolated children in one message.
 
 **Use each agent’s configured model.** Main starts [consistency-shard-orchestrator](../../agents/consistency-shard-orchestrator.md), which starts [consistency-ensemble-child](../../agents/consistency-ensemble-child.md).
 
@@ -75,15 +67,11 @@ Four orchestrators and 12 children fill all 16 slots under `CLAUDE_CODE_MAX_CONC
 
 **Merge and report.**
 
-6. Merge resource findings with OK digests. Count each broken link once per source and target. Include every unreachable path. Print `[BLOCKING] count=N`.
-
-   - In report-only mode, rerun after the user applies blocking fixes. Stop after five rounds.
-
-7. Rank ADVISORY findings from all shards and pairs by confidence, then heuristic priority. Keep the top 5 across the run.
-8. Check for shards or pairs where all children failed, the digest has the wrong format, the read receipt remains INCOMPLETE or every BLOCKING citation failed verification.
-   - Set the run's STATUS to `INCOMPLETE` and name each affected shard or pair. Never report "0 BLOCKING" for a failed check.
-
-   - Show its MISSING lines in the final report. Never count it as clean.
+6. Merge resource findings with OK digests. Count broken links once per source and target. Include all unreachable paths. Print `[BLOCKING] count=N` after verifying completeness.
+7. Rank ADVISORY findings by confidence and heuristic priority. Keep five across both waves.
+8. Flag refused or missing workers, malformed digests, incomplete receipts and shards or pairs with blocking claims but no verified citations.
+   - Mark STATUS `INCOMPLETE`, name each affected shard or pair and show its MISSING lines. Withhold edits. Never report "0 BLOCKING" for a failed check.
+   - Require current checks and approvals even for empty digests. By default, return one report without judgment or edits. With `--auto`, follow [automatic review](references/auto-review.md).
 
 ### `[KEY]` line and BLOCKING citations
 
@@ -131,7 +119,7 @@ See [research citations](references/research.md) for background. The [comparison
 
 ## Heuristics (priority order)
 
-**BLOCKING** checks #1 and #6a require script verification. Their fixes trigger a rerun. Fixes for **ADVISORY** checks #2, #3, #4, #5, #6b, #7 and #8 never trigger one.
+Script verification is mandatory for **BLOCKING** checks #1 and #6a. Only these checks can trigger automatic repairs. Report **ADVISORY** checks #2, #3, #4, #5, #6b, #7 and #8 for human review.
 
 ### 1. Contradictions - BLOCKING
 

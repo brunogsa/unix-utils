@@ -1,17 +1,14 @@
 # Merge the legs' files and verify the verdict
 
-Use the stamp procedure alone for an empty re-review diff without a new finding. Otherwise follow the full procedure for leg files, failures or new intent findings.
+Use only the stamp for empty comparisons without new findings or unfinished reviews. Otherwise merge all results.
 
 ## Merge and assemble
 
-Confirm each leg's file per [`confirmation-pass.md`](confirmation-pass.md) before merging available sources.
-
-Record the source paths in the current directory.
+Require [independent confirmation](confirmation-pass.md) before merging. Map every source ID through merge, exclusions and renumbering. Preserve counts and source paths in CWD.
 
 Use all source paths assigned at dispatch, including specialist, proof, Scout and metrics judge outputs. Include `<RUN_DIR>/detector-edits.md` if the main agent wrote it.
 
-Include `<RUN_DIR>/intent-context.md` if present. Count each finding once and preserve its severity, `[auto-review]` and `[Intent]` tags.
-This file can be the only source on a re-review without code legs. The prepared source record supplies its evidence, so skip code-site confirmation for it.
+Include `<RUN_DIR>/intent-context.md` once when present. Preserve severity, `[auto-review]` and `[Intent]`. Confirm it using preparation evidence even without code legs.
 
 For an intent-only checkpoint, give the merge agent that checkpoint and the earlier complete code verdict selected by [Re-review](re-review.md).
 Use the earlier file to deduplicate code findings and identify pending code posts. Use the latest file for the intent finding and its publication state.
@@ -31,9 +28,7 @@ Run `date "+review_quality-gate_<branch-slug>_%Y-%m-%d_%H:%M.md"` with that slug
 Before dispatch, write the stamp with the [reviewed commit](../SKILL.md#record-the-reviewed-commit) from §3 so the merge agent can pin each Anchor to it.
 
 Write `<RUN_DIR>/stamp.md` first, starting with `Reviewed commit: <REVIEWED>` followed by a blank line.
-- The line sits above every finding, so each finding in the file was reviewed at that commit.
-
-- Readers looking at a later head need to know which commit the finding concerns.
+- All findings concern this SHA even after repairs.
 
 Below that line, add `Tier: <tier>` and `Runs: <N>` per [Risk tier](../SKILL.md#risk-tier). Read the commit only from `Reviewed commit:` and ignore other lines.
 
@@ -59,7 +54,7 @@ The next run uses this verdict's stamp for the range and retains the latest earl
 
 ### Dispatch the merge and assemble the verdict
 
-Dispatch ONE `reviewer` (fresh context, foreground) with exactly those source paths, confirmed exclusion evidence, k, N, `<RUN_DIR>/merged-findings.md`, and [`merge-review-verdicts.md`](merge-review-verdicts.md). It writes only that file, numbered from k+1.
+After confirmation, assign one fresh foreground `reviewer` only assembly. Supply exact source paths, confirmed exclusions, k, N, `<RUN_DIR>/merged-findings.md` and [merge rules](merge-review-verdicts.md). It writes only that file, numbered from k+1.
 
 When N is above 1, or §4 found a leg with no finished run, give the merge agent the extra rules in [`failed-runs-and-multi-run-merge.md`](failed-runs-and-multi-run-merge.md) "Merge rules for several runs".
 
@@ -89,17 +84,17 @@ Run these checks without loading the merged file into the main agent's context.
 
   ``awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^### [0-9]+\. /{if(gsub(/\[(auto-review|refactor|test-sdd|metrics|scout)\]/,"&")!=1)b++} END{print b+0}' <merged path>``.
 
-**On Pass**, keep worker verdicts in their run directories. Give `/address-verdicts` the exact path to the merged file.
+**On Pass**, retain sources. Save [current approvals and checks](../../dispatch-and-verify-agents/SKILL.md) against cumulative rulings. A verified merge alone cannot clear the gate.
 
-Then drop the unconfirmed findings. Write each leg's findings to `<RUN_DIR>/legs.json` as `{"legs": [[finding, ...], ...], "skipped": [...], "off_diff": [...]}`.
+Record exclusions by ID. Write each leg to `<RUN_DIR>/legs.json` as `{"legs": [[finding, ...], ...], "skipped": [...], "off_diff": [...]}`.
 
-- Omit findings excluded in the merge from the aggregation input.
+- Exclude merged omissions from aggregation. Keep raw evidence masked. Check every selected ID against its ruling, including dropped and fallback headings.
 
-Run `python3 ~/unix-utils/configs/agents-cli/scripts/review-verdict/get-confirmed-findings.py <RUN_DIR>/legs.json --verdict <merged-path>` after confirming candidates. This aggregation step returns the kept and dropped data and writes the dropped section.
+Run `python3 ~/unix-utils/configs/agents-cli/scripts/review-verdict/get-confirmed-findings.py <RUN_DIR>/legs.json --verdict <merged-path>` after confirmation. Preserve mandatory findings beyond presentation limits. Enforce rulings on fallback.
 
 - Each finding carries `title`, `severity`, `confidence` and `sites` (`path`, `line`, `content`).
 
-- Add `verdict: drop` when its confirmation dropped it, and `item` such as `#30` when it came from a TaskList item.
+- Use `verdict: drop` for rejections and `item` such as `#30` for TaskList sources. Link duplicates to retained IDs. Keep valid suggestions visible within report limits.
 
 - Set `pre_existing: true` when the finding heading carries `[Pre-Existing]`.
 

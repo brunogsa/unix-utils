@@ -2,7 +2,7 @@
 
 ## Prepare once
 
-The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared CI evidence: <ci-evidence.json>` as caller context. Require the snapshot. If CI is unavailable, take the adapter's reason into the proof inventory.
+Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. Add `Prepared CI evidence: <ci-evidence.json>` or its absence reason to proof.
 
 1. Pin the repository root, merge base, reviewed SHA, and comparison start. Run [prepare-review-context](../../prepare-review-context/SKILL.md) to write the context.
 
@@ -26,8 +26,7 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
 
 3. Complete the inventory, receipts and baseline reproductions through [proof-review](../../proof-review/SKILL.md).
 
-   If a plan is available, pass the part covering the reviewed changes. Include the planned and required scores for each proof item in scope.
-   If the plan is unavailable, record that and use the proof catalog and risk tier to establish requirements.
+   Supply the relevant plan excerpt with planned and required scores per proof item. With no plan, record the gap and use the proof catalog and risk tier.
    For PRs prefer the pinned CI bundle and fill eligible gaps through the [targeted local fallback](../../pr-review/SKILL.md).
 
    Complete coordinator preparation in [metrics-review](../../metrics-review/SKILL.md) once. Pass the private decision path and include the full PR file count and coupling.
@@ -35,7 +34,7 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
 
    For trusted, confirmed Medium or High gates, run the metrics command with `--diff <BASE>...<REVIEWED> --mutation-candidates` before measurement.
 
-   Rank all candidates together across languages, each exactly once. For each file, describe a plausible failure, who or what it affects and the consequences that determine its rank.
+   Rank candidates across languages once. Explain each failure, affected parties and consequences.
 
    Use available coverage, CRAP, relative churn and test scope. Include evidence of consequential interactions that only E2E tests demonstrate. Break ties in consequences by runtime when both costs are known.
 
@@ -96,9 +95,7 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/agents
 
 ## What to tell each leg about writes
 
-The `check-reviewer-writes.py` hook enforces report-only mode. See [follow-up review](../../review-fix-diff/SKILL.md) for the rules.
-
-Tell each leg it can write under `/tmp` as well as to `review_*`. Otherwise it may skip saving the `$work_dir` state it needs after compaction.
+Enforce [report-only restrictions](../../review-fix-diff/SKILL.md) through `check-reviewer-writes.py`. Tell each leg where to save its `/tmp` state and `review_*` verdict. Hold refused writes.
 
 ## Shell portability
 
@@ -107,7 +104,9 @@ Use only commands and flags available on both BSD (macOS) and GNU (Linux).
 
 ## Dispatch the reviews
 
-When there is code to review, start the applicable workers in parallel after the headroom check returns GO. Use a fresh worker for each judgment. No worker starts another reviewer.
+After GO, start fresh parallel workers under [shared dispatch](../../dispatch-and-verify-agents/SKILL.md). Override nested reviewer instructions explicitly in every prompt. Include required outcomes for prior IDs. Use focused [repair scope](re-review.md).
+
+For PR review and colleague runs, disable tooling and repository repairs before preparing inputs. Preserve the caller’s trusted execution limits.
 
 | Skill | Runs | Condition |
 |---|---:|---|

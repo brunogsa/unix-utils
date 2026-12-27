@@ -2,6 +2,8 @@
 
 ## Select candidates
 
+After [confirmation](confirmation-pass.md), preserve heading IDs. Filter marks and fallback tests by caller and [repair permissions](../../dispatch-and-verify-agents/SKILL.md).
+
 Run `~/unix-utils/configs/agents-cli/scripts/get-fix-apply-list.py --candidates <merged>` and save stdout to `<RUN_DIR>/judge-candidates.txt`. This excludes dropped, informational, closed and non-applicable findings. Planned tests are selected separately.
 
 - Exit 0 with an empty result means `judge: not run (no eligible findings)`.
@@ -16,19 +18,17 @@ Run `~/unix-utils/configs/agents-cli/scripts/get-fix-apply-list.py --candidates 
 
 ## Dispatch the triage judge
 
-Dispatch one fresh `agent(subAgent=reviewer, title=Verdict triage)` with the exact merged verdict path, candidate IDs, recorded risk tier, reviewed SHA and `<BASE_REF>`. Give it these read-only instructions.
+Send a fresh read-only `reviewer` the merged path, eligible IDs, risk tier, reviewed SHA and `<BASE_REF>` for triage.
 
-- Judge candidates in the user-facing verdict against the code at the reviewed SHA and the applicable standards.
+- Choose fixes among upheld findings. Preserve rulings. Hold disputes for reconciliation.
 
   Load `code-standards`, `test-standards` or the applicable lens rules. Use the [risk-tier targets](fix-selection.md), including for eligible `[scout]` findings.
 
 - Return one decision per ID, with a proposed heading mark and a short reason.
 
-  Follow the [AI marker format](../../../formats/ai-marker.md). Use instructions for agreed fixes and notes for skips, deferrals or invalid findings. Ask a question only when a concrete answer is needed.
+  Follow the [AI marker format](../../../formats/ai-marker.md). Use instructions for fixes and notes for deferrals. Justify exceptions. Ask only necessary questions.
 
-  Give evidence for an invalid finding and a concrete reason when exceeding a target.
-
-- Return each new Scout separately with its severity, location, impact and recommended handling. The main agent routes it under [task-standards](../../task-standards/SKILL.md).
+- Return new Scouts separately with severity, location, impact and handling. Follow [task standards](../../task-standards/SKILL.md).
 
 ## Validate and mark
 
@@ -43,13 +43,13 @@ Record [provenance](../../../formats/ai-marker.md#triage-marker-provenance) only
 
 Verify that the edited heading lines and provenance rows match the proposal and required-test marks. If verification fails, fail triage and use explicit required-test selection.
 
-The apply step reads the marked verdict to identify the selected findings and the marks the main agent added.
+Hold disputed IDs. Check final selections against authorization.
 
 File each newly discovered Scout on the TaskList even when triage fails. Keep its text out of the verdict.
 
 ## Required planned tests
 
-Use the exact IDs printed by `get-test-sdd-dispatch-list.py`. It omits `Unplanned tests added by the branch`, which stays in the report.
+For authorized local gates, filter `get-test-sdd-dispatch-list.py` IDs by repair permission. Keep `Unplanned tests added by the branch` in the report. For colleagues and `/pr-review`, select nothing.
 
 After successful verification in auto-solve mode, add `[AI!]` to unmarked required headings in the merged file.
 

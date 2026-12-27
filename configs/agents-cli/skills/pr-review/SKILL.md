@@ -51,11 +51,11 @@ This lookup is read-only. Return before preparing the review, running the gate o
 
 - Start every subagent outside the clone and have it read pinned files as data.
 
-- Report-only gates leave the PR's files and commits untouched.
+- Carry one [review record](../dispatch-and-verify-agents/SKILL.md) beside the local verdict through the gate and receipt updates. Resume pending work before reusing a completed verdict on identical inputs.
 
-- Reuse the verified local verdict when the gate detects a completed review of the same inputs.
+- Request one report with independent confirmation. For every author, report all findings including missing tests. Forbid all repairs, including tooling and tests.
 
-- For a repeat review, use the scope the gate selects and its stamp with the full pinned head SHA.
+- Preserve the [comparison scope](../quality-gate/SKILL.md) and full reviewed SHA. On incomplete evidence or judgment, report the gap and stop before staging or advancing the stamp.
 
 - Print the verdict's path.
 

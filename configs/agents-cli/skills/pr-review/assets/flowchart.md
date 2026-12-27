@@ -5,7 +5,7 @@ lines-budget: off
 
 # GitHub pull request review
 
-[PR Review](../SKILL.md) gathers the details from GitHub and stages the findings from quality-gate in a pending review.
+[PR Review](../SKILL.md) takes precedence. Match numbered steps to pseudo-code comments to check coverage. Green adds a step, yellow changes one and gray dashes remove a step or route.
 
 ## Glossary
 
@@ -27,6 +27,8 @@ lines-budget: off
 
 ## Flowchart
 
+### Pin and review
+
 ~~~mermaid
 flowchart TD
   start(["1. Review a GitHub pull request"]):::start
@@ -36,24 +38,38 @@ flowchart TD
   risk[["5. Call /rate-change-risk with the full patch"]]:::skill
   guide[["6. Call /code-review-guide with the prepared inputs"]]:::skill
   verified{"7. Guide verified for this snapshot?"}:::gate
-  qg[["8. Call /quality-gate report-only with CI-first proof"]]:::skill
+  qg[["8. /quality-gate · resume one pinned report with CI first and zero repairs"]]:::changed
+  ready{"8a. Complete evidence and rulings?"}:::added
+  old["8b. Route results directly after the gate"]:::removed
   route["9. Route verdict findings and save local items"]
-  write{"10. GitHub findings to stage?"}:::gate
-  current{"11. Live snapshot still matches under lock?"}:::gate
-  publish[["12. Call /pending-pr-review to stage and verify findings"]]:::skill
-  passed{"13. Pending readback verified?"}:::gate
-  done(["14. Print results and the available review ID"])
   stopped(["15. Report the blocker and retain local artifacts"])
 
   start --> pin --> pinned
   pinned -->|"No"| stopped
   pinned -->|"Yes"| restore --> risk --> guide --> verified
   verified -->|"No"| stopped
-  verified -->|"Yes"| qg --> route --> write
-  write -->|"No"| done
-  write -->|"Yes"| current
-  current -->|"No"| stopped
-  current -->|"Yes"| publish --> passed
+  verified -->|"Yes"| qg --> ready
+  ready -->|"No"| stopped
+  ready -->|"Yes"| route
+  qg -.-> old
+  classDef added fill:#d5e8d4,stroke:#82b366
+  classDef changed fill:#fff2cc,stroke:#d6b656
+  classDef removed fill:#eeeeee,stroke:#999999,stroke-dasharray:5 5
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+~~~
+
+### Stage findings
+
+~~~mermaid
+flowchart TD
+  route(["9. Routed findings"]):::start --> write{"10. GitHub findings to stage?"}:::gate
+  write -->|"No"| done(["14. Print results and available review ID"])
+  write -->|"Yes"| current{"11. Live snapshot still matches under lock?"}:::gate
+  current -->|"No"| stopped(["15. Report blocker and retain local artifacts"])
+  current -->|"Yes"| publish[["12. /pending-pr-review stages and verifies findings"]]:::skill
+  publish --> passed{"13. Pending readback verified?"}:::gate
   passed -->|"No"| stopped
   passed -->|"Yes"| done
 
@@ -63,6 +79,8 @@ flowchart TD
 ~~~
 
 ## Pseudo-code
+
+Function names describe the coordinator's actions.
 
 ~~~python
 def pr_review(url):                                                     # 1
@@ -77,8 +95,12 @@ def pr_review(url):                                                     # 1
         return report_blocker(guide)                                     # 15
 
     verdict = call_quality_gate(                                         # 8
-        snapshot, history, intent, ci, risk, guide, report_only=True
+        snapshot, history, intent, ci, risk, guide, report_only=True,
+        review=resume_or_create_single_review(snapshot), allow_repairs=False,
     )
+    # 8b · Removed direct routing of incomplete reports.
+    if verdict.incomplete:                                              # 8a
+        return report_blocker(verdict)                                  # 15
     findings = route_findings_and_save_local_items(verdict)              # 9
     if not findings.need_github_write:                                   # 10
         return print_results(findings, history.review_id)                # 14
