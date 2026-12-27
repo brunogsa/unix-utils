@@ -13,8 +13,6 @@
 #   one per line in file order; closed and report-only findings
 #   are left out; empty when none qualify.
 #
-# stderr: one line per heading with no farol once its legacy
-#   read has ended; that heading is not listed.
 # exit: 0 success, 1 unreadable verdict file, 2 bad arguments
 import argparse
 import importlib.util
@@ -40,12 +38,6 @@ SEVERITY_TAGS = ("Important", "Recommended", "Nit")
 # Recommended / Nit still sit untracked in users' CWDs, so the
 # old tags still read. Remove this legacy read on 2026-12-31.
 LEGACY_SEVERITY_TAGS = ("HIGH", "MEDIUM", "LOW")
-
-# Headings without a farol before the severity tag are still
-# read through this day, ISO-8601 2026-12-25, and reported as
-# unparsed from the day after. Delete the legacy read once it
-# passes.
-LEGACY_HEADING_LAST_DAY = date(2026, 12, 25)
 
 FAROLS = "🔴🟡🟢"
 
@@ -116,16 +108,7 @@ def iter_lines_outside_fences(verdict_text):
             yield line
 
 
-def is_expired_legacy_heading(heading, today):
-    return heading["farol"] is None and today > LEGACY_HEADING_LAST_DAY
-
-
-def list_dispatchable_headings(verdict_text, today):
-    """Return (dispatchable headings, unparsed headings).
-
-    The second holds headings with no farol, past the
-    legacy read.
-    """
+def list_dispatchable_headings(verdict_text):
     findings = []
     unparsed_headings = []
     current_finding = None
@@ -135,7 +118,7 @@ def list_dispatchable_headings(verdict_text, today):
             heading = FINDING_HEADING.match(line)
             if heading is None:
                 continue
-            if is_expired_legacy_heading(heading, today):
+            if heading["farol"] is None:
                 unparsed_headings.append(line)
             elif is_dispatchable_heading(heading):
                 current_finding = {"heading": line, "is_ruled": False}
@@ -159,20 +142,16 @@ def main():
     parser.add_argument(
         "--today",
         type=date.fromisoformat,
-        default=date.today(),
-        help="the date that decides whether a heading with no farol "
-        "is still read (default: the real date)",
+        help="ISO date accepted for compatibility. Dispatch always requires a farol.",
     )
     arguments = parser.parse_args()
-    headings, unparsed_headings = list_dispatchable_headings(
-        read_verdict(arguments.verdict), arguments.today
-    )
+    headings, unparsed_headings = list_dispatchable_headings(read_verdict(arguments.verdict))
     for heading in headings:
         print(heading)
     for heading in unparsed_headings:
         print(
             "get-test-sdd-dispatch-list.py: unparsed heading, no farol "
-            f"(read ended {LEGACY_HEADING_LAST_DAY.isoformat()}): {heading}",
+            f"(read ended 2026-12-25): {heading}",
             file=sys.stderr,
         )
 
