@@ -75,6 +75,8 @@ class Snapshot:
     pending: frozenset[Intent] = frozenset()
     outcomes: tuple[Outcome, ...] = ()
     needs: tuple[PendingNeed, ...] = ()
+    handoffs: int = 0
+    reports: int = 0
 
 
 def _identifier(value: str) -> str:
@@ -115,7 +117,8 @@ def _reserve(*, snapshot: Snapshot, key: Key) -> Snapshot:
         if charge in snapshot.spent_steps:
             raise CheckpointError("Continuation already spent")
         return replace(snapshot, spent_steps=snapshot.spent_steps | {charge})
-    pending = {intent.operation for intent in snapshot.pending}
+    blocked = {item.intent for item in snapshot.needs}
+    pending = {intent.operation for intent in snapshot.pending - blocked}
     if key.action is Action.RETRY and key.value in pending:
         if charge in snapshot.spent_operations:
             raise CheckpointError("Retry already spent")
@@ -128,9 +131,7 @@ def _validate_history(snapshot: Snapshot) -> None:
     last_step = snapshot.outcomes[-1].step if snapshot.outcomes else None
     if snapshot.step != last_step:
         raise CheckpointError("Current step must match the latest outcome")
-    receipts = {outcome.evidence for outcome in snapshot.outcomes}
-    if len(receipts) != len(snapshot.outcomes):
-        raise CheckpointError("Receipt already recorded")
+    _validate_needs(snapshot)
     for outcome in snapshot.outcomes:
         _identifier(outcome.step)
     intents = [outcome.intent for outcome in snapshot.outcomes]
@@ -143,6 +144,16 @@ def _validate_history(snapshot: Snapshot) -> None:
     _validate_charges(snapshot=snapshot, intents=intents)
 
 
+def _validate_needs(snapshot: Snapshot) -> None:
+    blocked = {item.intent for item in snapshot.needs}
+    if len(blocked) != len(snapshot.needs) or not blocked <= snapshot.pending:
+        raise CheckpointError("Each need must identify a distinct pending intent")
+    if type(snapshot.reports) is not int or snapshot.reports < len(blocked):
+        raise CheckpointError("Missing pending report history")
+    if type(snapshot.handoffs) is not int or snapshot.handoffs < 0:
+        raise CheckpointError("Invalid handoff count")
+
+
 def _validate_charges(*, snapshot: Snapshot, intents: list[Intent]) -> None:
     run = snapshot.owner.run
     steps = {(run, outcome.step) for outcome in snapshot.outcomes}
@@ -150,12 +161,12 @@ def _validate_charges(*, snapshot: Snapshot, intents: list[Intent]) -> None:
     if not snapshot.spent_steps <= steps or not snapshot.spent_operations <= operations:
         raise CheckpointError("Spent allowance has no corresponding step or operation")
     changes = len(intents) + len(snapshot.outcomes) + len(snapshot.spent_operations) + len(snapshot.spent_steps)
-    if snapshot.version < 1 + changes:
-        raise CheckpointError("Version predates recorded changes")
+    if snapshot.version != 1 + changes + snapshot.handoffs + snapshot.reports:
+        raise CheckpointError("Version must account for every recorded change")
 
 
 def _record(snapshot: Snapshot) -> dict:
-    return {
+    record = {
         "schema": _SCHEMA,
         "version": snapshot.version,
         "owner": asdict(snapshot.owner),
@@ -166,6 +177,12 @@ def _record(snapshot: Snapshot) -> dict:
         "outcomes": [dict(intent=asdict(item.intent), step=item.step, evidence=str(item.evidence))
                      for item in snapshot.outcomes],
     }
+    if snapshot.handoffs:
+        record["handoffs"] = snapshot.handoffs
+    if snapshot.reports:
+        record["reports"] = snapshot.reports
+        record["needs"] = [asdict(item) for item in snapshot.needs]
+    return record
 
 
 def _unique_fields(pairs: list) -> dict:
@@ -184,6 +201,10 @@ def _decode(*, raw: bytes, owner: Owner) -> Snapshot:
     snapshot = Snapshot(
         owner=owner,
         version=data["version"],
+        handoffs=data.get("handoffs", 0),
+        reports=data.get("reports", 0),
+        needs=tuple(PendingNeed(Intent(**item["intent"]), Unresolved(item["outcome"]), Need(item["need"]))
+                    for item in data.get("needs", [])),
         step=data["step"],
         pending=frozenset(Intent(**item) for item in data["pending"]),
         spent_steps=frozenset(tuple(item) for item in data["spent_steps"]),
@@ -232,6 +253,14 @@ def _private_file(*, directory: int, name: str, flags: int = _READ_FLAGS) -> Ite
         os.close(descriptor)
 
 
+def _require_complete_publication(*, directory: int, run: str) -> None:
+    try:
+        os.stat(f"{run}.pending", dir_fd=directory, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    raise CheckpointError("Interrupted publication requires reconciliation")
+
+
 @contextmanager
 def _locked(*, root: Path, owner: Owner, create: bool = False) -> Iterator[int]:
     try:
@@ -240,6 +269,7 @@ def _locked(*, root: Path, owner: Owner, create: bool = False) -> Iterator[int]:
             flags = _READ_FLAGS | _CREATE_FLAGS if create else _READ_FLAGS
             with _private_file(directory=directory, name=f"{owner.run}.lock", flags=flags) as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                _require_complete_publication(directory=directory, run=owner.run)
                 yield directory
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
         raise CheckpointError("Cannot verify or save checkpoint") from error
@@ -254,12 +284,32 @@ def _read_record(*, directory: int, owner: Owner) -> Snapshot:
     return _decode(raw=raw, owner=owner)
 
 
+def _install(*, directory: int, run: str, temporary: str, create: bool) -> None:
+    name = f"{run}.json"
+    marker = f"{run}.pending"
+    preserved = temporary if create else name
+    os.link(preserved, marker, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
+    try:
+        os.fsync(directory)
+        if create:
+            os.link(temporary, name, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
+            os.unlink(temporary, dir_fd=directory)
+        else:
+            os.replace(temporary, name, src_dir_fd=directory, dst_dir_fd=directory)
+    except OSError:
+        prior = os.stat(marker, dir_fd=directory, follow_symlinks=False)
+        if not create and os.path.samestat(os.stat(name, dir_fd=directory, follow_symlinks=False), prior):
+            os.unlink(marker, dir_fd=directory)
+        raise
+    os.fsync(directory)
+    os.unlink(marker, dir_fd=directory)
+
+
 def _publish(*, directory: int, snapshot: Snapshot, create: bool = False) -> None:
     _validate_history(snapshot)
     raw = json.dumps(_record(snapshot), sort_keys=True).encode()
     if len(raw) > _MAX_RECORD_BYTES:
         raise CheckpointError("Checkpoint exceeds the read limit")
-    name = f"{snapshot.owner.run}.json"
     temporary = f".{secrets.token_hex(16)}.tmp"
     descriptor = os.open(temporary, os.O_WRONLY | _CREATE_FLAGS, 0o600, dir_fd=directory)
     try:
@@ -267,12 +317,7 @@ def _publish(*, directory: int, snapshot: Snapshot, create: bool = False) -> Non
             stream.write(raw)
             stream.flush()
             os.fsync(stream.fileno())
-        if create:
-            os.link(temporary, name, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
-            os.unlink(temporary, dir_fd=directory)
-        else:
-            os.replace(temporary, name, src_dir_fd=directory, dst_dir_fd=directory)
-        os.fsync(directory)
+        _install(directory=directory, run=snapshot.owner.run, temporary=temporary, create=create)
     finally:
         with suppress(FileNotFoundError):
             os.unlink(temporary, dir_fd=directory)
@@ -299,15 +344,22 @@ class Checkpoint:
 
     def _load(self, *, directory: int, owner: Owner) -> Snapshot:
         current = _read_record(directory=directory, owner=owner)
-        for outcome in current.outcomes:
-            self._verify_reference(directory=directory, evidence=outcome.evidence)
+        self._verify_receipts(directory=directory, outcomes=current.outcomes)
         return current
 
-    def _verify_reference(self, *, directory: int, evidence: Path) -> None:
-        if evidence.parent != self.root or evidence.suffix in {".json", ".lock", ".tmp"}:
-            raise CheckpointError("Expected a receipt inside the checkpoint directory")
-        with _private_file(directory=directory, name=_identifier(evidence.name)):
-            pass
+    def _verify_receipts(self, *, directory: int, outcomes: tuple[Outcome, ...]) -> None:
+        identities = set()
+        for outcome in outcomes:
+            evidence = outcome.evidence
+            is_storage = evidence.suffix.casefold() in {".json", ".lock", ".tmp", ".pending"}
+            if evidence.parent != self.root or is_storage:
+                raise CheckpointError("Expected a local receipt distinct from checkpoint storage")
+            with _private_file(directory=directory, name=_identifier(evidence.name)) as descriptor:
+                status = os.fstat(descriptor)
+                identity = (status.st_dev, status.st_ino)
+                if identity in identities:
+                    raise CheckpointError("Receipt already recorded")
+                identities.add(identity)
 
     @contextmanager
     def _update(self, *, owner: Owner, expected_version: int) -> Iterator[tuple[int, Snapshot]]:
@@ -325,7 +377,7 @@ class Checkpoint:
         if successor != self.owner or previous == self.owner:
             raise CheckpointError("Handoff requires a new session or instance within the same run")
         with self._update(owner=previous, expected_version=expected_version) as (directory, current):
-            transferred = replace(current, owner=self.owner)
+            transferred = replace(current, owner=self.owner, handoffs=current.handoffs + 1)
             _publish(directory=directory, snapshot=transferred)
             return transferred
 
@@ -345,15 +397,25 @@ class Checkpoint:
             return updated
 
     def hold(self, *, intent: Intent, expected_version: int, outcome: Unresolved, need: Need) -> Snapshot:
-        return Snapshot(self.owner)
+        with self._update(owner=self.owner, expected_version=expected_version) as (directory, current):
+            if intent not in current.pending:
+                raise CheckpointError("Unresolved outcome must match a pending intent")
+            if not isinstance(outcome, Unresolved) or not isinstance(need, Need):
+                raise CheckpointError("Expected a known outcome and need")
+            others = tuple(item for item in current.needs if item.intent != intent)
+            updated = replace(current, needs=others + (PendingNeed(intent, outcome, need),),
+                              reports=current.reports + 1)
+            _publish(directory=directory, snapshot=updated)
+            return updated
 
     def confirm(self, *, intent: Intent, expected_version: int, step: str, evidence: Path) -> Snapshot:
         with self._update(owner=self.owner, expected_version=expected_version) as (directory, current):
             if intent not in current.pending:
                 raise CheckpointError("Outcome must match a pending intent")
-            self._verify_reference(directory=directory, evidence=evidence)
             outcome = Outcome(intent=intent, step=_identifier(step), evidence=evidence)
             updated = replace(current, step=step, pending=current.pending - {intent},
+                              needs=tuple(item for item in current.needs if item.intent != intent),
                               outcomes=current.outcomes + (outcome,))
+            self._verify_receipts(directory=directory, outcomes=updated.outcomes)
             _publish(directory=directory, snapshot=updated)
             return updated
