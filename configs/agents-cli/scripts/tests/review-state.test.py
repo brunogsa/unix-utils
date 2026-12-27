@@ -516,6 +516,37 @@ def verified_repair(index: int) -> dict:
     return current
 
 
+@pytest.mark.parametrize("identity", [REVIEWER, f"  {REVIEWER.upper()}  "])
+def test_keeps_the_required_verifier_independent_of_the_investigation(tmp_path, identity):
+    rounds = confirmed_recovery()
+    entry = rounds[-1]["recoveries"][0]
+    entry["confirmation"]["name"] = "index-auditor"
+    entry["investigator"] = identity
+    entry["repair_reserved"] = True
+    assert_refused(run_cli(tmp_path, record_for(*rounds, verified_repair(5))), PACKAGES)
+    entry["repair_reserved"] = False
+    assert decision(tmp_path, record_for(*rounds))["actions"] == {PACKAGES: RECOVERY}
+
+
+@pytest.mark.parametrize("field", ["causal_evidence", "cause", "approach"])
+def test_rejects_recycled_findings_diagnoses_and_repairs_across_defect_aliases(tmp_path, field):
+    rounds = confirmed_recovery()
+    entry = rounds[-1]["recoveries"][0]
+    entry["id"] = RENAMED
+    original = {
+        "causal_evidence": rounds[0]["candidates"][0]["evidence"],
+        "cause": rounds[2]["challenges"][0]["revised_diagnosis"],
+        "approach": rounds[1]["repairs"][PACKAGES],
+    }
+    entry[field] = f"  {original[field]}  "
+    entry["confirmation"].update(cause=entry["cause"], evidence=entry["causal_evidence"])
+    assert decision(tmp_path, record_for(*rounds))["actions"] == {PACKAGES: RECOVERY}
+    entry["repair_reserved"] = True
+    verification = verified_repair(5)
+    verification["repairs"][PACKAGES] = entry["approach"]
+    assert_refused(run_cli(tmp_path, record_for(*rounds, verification)), PACKAGES)
+
+
 def test_preserves_the_claim_and_prior_evidence_as_the_same_recovery_advances_to_reservation():
     from review.history import InvalidHistory, require_continuity, validate_record
 

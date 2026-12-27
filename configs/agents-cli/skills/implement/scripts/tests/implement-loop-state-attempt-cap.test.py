@@ -587,9 +587,9 @@ def test_save_review_reports_malformed_update_json_and_preserves_saved_state(tmp
     assert path.read_bytes() == before
 
 
-def save_review(path, previous, history, *, delivery="update", barrier=None):
+def save_review(path, previous, history, *, delivery="update", barrier=None, **fields):
     update = path.with_name(f"{delivery}.json")
-    update.write_text(json.dumps({"task": "4", "previous": previous, "review_history": history}))
+    update.write_text(json.dumps({"task": "4", "previous": previous, "review_history": history, **fields}))
     if barrier:
         barrier.wait(timeout=10)
     return subprocess.run(
@@ -928,6 +928,161 @@ def assert_no_claim(path, *, previous, proposed):
     before = path.read_bytes()
     result = save_review(path, previous, proposed)
     assert (result.returncode, result.stdout) == (1, "")
+    assert path.read_bytes() == before
+
+
+def recovery_transition(action):
+    stages = recovery_stages()
+    if action == INVESTIGATE:
+        return stages.opened, stages.claimed
+    return stages.confirmed, stages.reserved
+
+
+@pytest.mark.parametrize(("field", "replacement"), [("attempts", 3.0), ("authorized", 1), ("repair_reserved", 0)])
+def test_requires_the_exact_json_types_of_the_previous_recovery_before_emitting_a_receipt(tmp_path, field, replacement):
+    previous, proposed = recovery_transition(INVESTIGATE if field == "attempts" else REPAIR)
+    path = saved_run(tmp_path, previous, previous=previous)
+    handoff(previous)[field] = replacement
+    assert_no_claim(path, previous=previous, proposed=proposed)
+
+
+@pytest.mark.parametrize("action", [INVESTIGATE, REPAIR])
+@pytest.mark.parametrize("upstream", ["pending", "blocked", "unapproved", "done", "external"])
+def test_applies_local_dependencies_to_each_recovery_claim_and_keeps_siblings_eligible(tmp_path, action, upstream):
+    previous, proposed = recovery_transition(action)
+    path = saved_run(tmp_path, previous, previous=previous)
+    state = json.loads(path.read_text())
+    state["tasks"][0]["depends_on"] = ["7"]
+    state["tasks"].append({"id": "6", "status": "pending", "depends_on": []})
+    if upstream != "external":
+        dependency = {"id": "7", "status": upstream, "depends_on": []}
+        if upstream == "unapproved":
+            dependency.update(status="done", review_assignment=previous["assignment"], head=previous["assignment"]["revision"])
+        state["tasks"].append(dependency)
+    path.write_text(json.dumps(state))
+    before = path.read_bytes()
+    result = save_review(path, previous, proposed)
+    assert "6" in report(path, "--eligible-set")["tasks"]
+    if upstream in ("done", "external"):
+        assert result.returncode == 0 and result.stdout, result.stderr
+        assert json.loads(result.stdout) == {"task": TASK_ID, "id": DEFECT, "action": action}
+        assert json.loads(path.read_text())["tasks"][0]["review_history"] == proposed
+    else:
+        assert (result.returncode, result.stdout) == (1, "")
+        assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("action", [INVESTIGATE, REPAIR])
+def test_returns_the_completed_worker_to_pending_before_a_separate_recovery_claim(tmp_path, action):
+    previous, proposed = recovery_transition(action)
+    path = saved_run(tmp_path, previous, previous=previous, status="in_progress")
+    assert_no_claim(path, previous=previous, proposed=proposed)
+    expected = json.loads(path.read_text())
+    expected["tasks"][0]["status"] = "pending"
+    returned = save_review(path, previous, previous, worker_returned=True)
+    assert (returned.returncode, returned.stdout) == (0, ""), returned.stderr
+    assert json.loads(path.read_text()) == expected
+    receipt = save_review(path, previous, proposed)
+    assert receipt.returncode == 0 and receipt.stdout, receipt.stderr
+    assert json.loads(receipt.stdout) == {"task": TASK_ID, "id": DEFECT, "action": action}
+    expected["tasks"][0]["review_history"] = proposed
+    assert json.loads(path.read_text()) == expected
+
+
+@pytest.mark.parametrize("problem", [
+    "mixed", "stale", "pending", "ordinary", "human-stop", "spent", "changed-head", "missing-delivery",
+])
+def test_worker_return_requires_a_separate_unchanged_eligible_stall(tmp_path, problem):
+    opened, claimed, _, reserved = recovery_stages()
+    saved = {"ordinary": review_history(1), "spent": reserved}.get(problem, opened)
+    path = saved_run(tmp_path, saved, previous=saved, status="pending" if problem == "pending" else "in_progress")
+    state = json.loads(path.read_text())
+    if problem == "changed-head":
+        state["tasks"][0]["head"] = "f" * 40
+    elif problem == "missing-delivery":
+        state["attempts"].pop()
+    elif problem == "human-stop":
+        state["attempts"].append(attempt("blocked", "Awaiting approval"))
+    path.write_text(json.dumps(state))
+    before = path.read_bytes()
+    result = save_review(path, claimed if problem == "stale" else saved, claimed if problem == "mixed" else saved,
+                         worker_returned=True)
+    assert (result.returncode, result.stdout) == (1, "")
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("signal", [False, None, 1, "true", "unknown"])
+def test_an_uncertain_worker_return_keeps_the_live_task_and_both_allowances_untouched(tmp_path, signal):
+    opened, claimed, _, _ = recovery_stages()
+    path = saved_run(tmp_path, opened, previous=opened, status="in_progress")
+    before = path.read_bytes()
+    result = save_review(path, opened, opened, worker_returned=signal)
+    assert (result.returncode, result.stdout) == (1, "")
+    assert path.read_bytes() == before
+    assert_no_claim(path, previous=opened, proposed=claimed)
+
+
+@pytest.mark.parametrize("prior", ["absent", "pending", "unbound"])
+def test_confirmation_requires_a_separately_claimed_revision_bound_investigation(tmp_path, prior):
+    opened, _, confirmed, _ = recovery_stages()
+    if prior == "absent":
+        opened["rounds"][-1]["recoveries"] = []
+    elif prior == "pending":
+        handoff(opened)["status"] = "pending"
+    else:
+        del handoff(opened)["revision"]
+    path = saved_run(tmp_path, opened, previous=opened)
+    assert_no_claim(path, previous=opened, proposed=confirmed)
+
+
+@pytest.mark.parametrize("name", ["harness-reviewer", "  HARNESS-REVIEWER  "])
+@pytest.mark.parametrize("action", [INVESTIGATE, REPAIR])
+def test_a_required_specialist_cannot_spend_the_investigation_or_the_repair(tmp_path, name, action):
+    opened, claimed, confirmed, reserved = recovery_stages()
+    for stage in (claimed, confirmed, reserved):
+        handoff(stage)["investigator"] = name
+    previous, proposed = (opened, claimed) if action == INVESTIGATE else (confirmed, reserved)
+    path = saved_run(tmp_path, previous, previous=previous)
+    assert_no_claim(path, previous=previous, proposed=proposed)
+
+
+@pytest.mark.parametrize("field", ["causal_evidence", "cause", "approach"])
+def test_cannot_spend_a_repair_on_evidence_recycled_under_an_alias(tmp_path, field):
+    _, _, confirmed, reserved = recovery_stages()
+    rounds = confirmed["rounds"]
+    original = {
+        "causal_evidence": rounds[0]["candidates"][0]["evidence"],
+        "cause": rounds[2]["challenges"][0]["revised_diagnosis"],
+        "approach": rounds[1]["repairs"][DEFECT],
+    }
+    for history in (confirmed, reserved):
+        entry = handoff(history)
+        entry["id"] = ALIAS
+        entry[field] = original[field]
+        entry["confirmation"].update(cause=entry["cause"], evidence=entry["causal_evidence"])
+    path = saved_run(tmp_path, confirmed, previous=confirmed)
+    assert_no_claim(path, previous=confirmed, proposed=reserved)
+
+
+@pytest.mark.parametrize("action", [INVESTIGATE, REPAIR])
+def test_updates_every_identical_copy_of_one_round_with_one_receipt(tmp_path, action):
+    previous, proposed = recovery_transition(action)
+    path = saved_run(tmp_path, previous, previous=previous)
+    for history in (previous, proposed):
+        history["rounds"].append(deepcopy(history["rounds"][-1]))
+    state = json.loads(path.read_text())
+    state["tasks"][0]["review_history"] = previous
+    path.write_text(json.dumps(state))
+    conflicting = deepcopy(proposed)
+    conflicting["rounds"][-1] = deepcopy(previous["rounds"][-1])
+    assert_no_claim(path, previous=previous, proposed=conflicting)
+    result = save_review(path, previous, proposed)
+    assert result.returncode == 0 and result.stdout, result.stderr
+    assert json.loads(result.stdout) == {"task": TASK_ID, "id": DEFECT, "action": action}
+    state["tasks"][0]["review_history"] = proposed
+    assert json.loads(path.read_text()) == state
+    before = path.read_bytes()
+    assert save_review(path, previous, proposed).stdout == ""
     assert path.read_bytes() == before
 
 

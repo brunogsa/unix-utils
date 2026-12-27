@@ -734,6 +734,37 @@ def watch_after_stalls(count):
     return state
 
 
+@pytest.mark.parametrize("approve", [False, True], ids=["reservation", "reservation-and-approval"])
+def test_watch_rejects_a_fabricated_repair_reservation_and_preserves_the_failed_review(tmp_path, approve):
+    saved = watch_after_stalls(3)
+    watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    proposed = deepcopy(saved)
+    record = proposed["review_progress"]["record"]
+    stalled = record["rounds"][-1]
+    cause = "The subprocess loses the private index setting"
+    trace = "The child process opens only the public index"
+    approach = "Propagate the package index to the install subprocess"
+    stalled["recoveries"] = [dict(
+        recovery("open"), round=4, attempts=3, revision=stalled["revision"], investigator="install-tracer",
+        cause=cause, causal_evidence=trace, approach=approach, authorized=True, repair_reserved=True,
+        confirmation=dict(name="index-auditor", revision=stalled["revision"], cause=cause, evidence=trace),
+    )]
+    if approve:
+        closed = review(5, attempted=(PACKAGES,), closed=(PACKAGES,))
+        closed.update(scope=stalled["scope"], criteria=stalled["criteria"])
+        closed["repairs"][PACKAGES] = approach
+        record["rounds"].append(closed)
+        record["assignment"]["revision"] = closed["revision"]
+    rejection = None
+    try:
+        watch_state.write_state(tmp_path, WATCH_KEY, proposed)
+    except watch_state.WatchStateError as error:
+        rejection = str(error)
+    assert rejection, "Watch accepted a reservation without a saved investigation"
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == saved
+    assert saved_decision(tmp_path, index=4).open_ids == (PACKAGES,)
+
+
 @pytest.mark.parametrize("stalls, field, receipt, expected_actions", [
     pytest.param(2, "challenges", dict(challenge("accepted"), round=3), ("challenge", "repair"), id="reassessment"),
     pytest.param(3, "recoveries", dict(recovery("open"), round=4, attempts=3), ("recovery", "recovery"), id="recovery"),
