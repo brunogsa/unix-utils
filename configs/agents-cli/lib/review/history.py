@@ -447,7 +447,7 @@ def _ordered_rounds(data, assignment, canonical):
     return tuple(rounds)
 
 
-def validate_history(record: object, *, expected_assignment: dict, actual_revision: str) -> History:
+def validate_history(record: object, *, expected_assignment: dict | None, actual_revision: str | None) -> History:
     data = _object(record, "history")
     assignment = _assignment(data.get("assignment"))
     expected = _assignment(expected_assignment)
@@ -503,7 +503,7 @@ def _validate_coverage(record: dict, history: History) -> None:
         outstanding = current.remaining
 
 
-def validate_record(record: dict, *, expected_assignment: dict, actual_revision: str) -> History:
+def validate_record(record: dict, *, expected_assignment: dict | None, actual_revision: str | None) -> History:
     history = validate_history(record, expected_assignment=expected_assignment, actual_revision=actual_revision)
     _validate_coverage(record, history)
     return history
