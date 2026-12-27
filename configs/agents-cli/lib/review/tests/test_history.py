@@ -190,6 +190,28 @@ def test_an_identical_first_round_delivery_counts_once():
     assert history.rounds[0].checks[0].round == 1
 
 
+@pytest.mark.parametrize("source", ["checks", "specialists"])
+def test_repeated_evidence_for_the_same_result_in_one_round_counts_once(source):
+    current = first_round()
+    record = {"assignment": assignment(), "rounds": [current]}
+    original = validate_history(record, expected_assignment=assignment(), actual_revision=FIRST_HEAD)
+    current[source].append(current[source][0].copy())
+    repeated = validate_history(record, expected_assignment=assignment(), actual_revision=FIRST_HEAD)
+    assert repeated == original
+
+
+@pytest.mark.parametrize("source,outcome", [
+    pytest.param("checks", "fail", id="check"),
+    pytest.param("specialists", "pass", id="specialist"),
+])
+def test_conflicting_outcomes_for_the_same_result_in_one_round_are_rejected(*, source, outcome):
+    current = first_round()
+    current[source].append(dict(current[source][0], outcome=outcome))
+    record = {"assignment": assignment(), "rounds": [current]}
+    with pytest.raises(InvalidHistory, match=source):
+        validate_history(record, expected_assignment=assignment(), actual_revision=FIRST_HEAD)
+
+
 @pytest.mark.parametrize("source", ["specialists", "checks"])
 @pytest.mark.parametrize("field,value", [("revision", SECOND_HEAD), ("round", 2), ("outcome", "maybe")])
 def test_rejects_mismatched_or_unknown_results(source, field, value):
