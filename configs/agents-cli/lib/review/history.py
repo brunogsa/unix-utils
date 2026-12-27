@@ -373,6 +373,58 @@ def _deliveries(data):
         previous = item
 
 
+def _retains_item(*, field: str, item, after: dict) -> bool:
+    entries = after[field]
+    if item in entries:
+        return True
+    if field == "candidates" and not item.get("ruling"):
+        mutable = ("ruling", "reason")
+    elif field in ("checks", "specialists") and item["outcome"] == "pending":
+        mutable = ("outcome", "evidence")
+    elif field == "challenges" and item["decision"] == "pending":
+        mutable = ("decision", "decision_reason", "revised_diagnosis", "revised_approach")
+    elif field == "recoveries" and item["status"] == "pending":
+        mutable = ("status",)
+    else:
+        return False
+    evidence = {key: value for key, value in item.items() if key not in mutable}
+    return any(evidence.items() <= entry.items() for entry in entries)
+
+
+def _require_saved_evidence(*, before: dict, after: dict, prior_remaining: tuple[str, ...], current: ReviewRound) -> None:
+    pending = before["verdict"] == "pending"
+    additions = {"challenges", "recoveries"}
+    if pending:
+        additions.update(("candidates", "checks", "specialists", "remaining", "closed", "verdict"))
+    for field, value in before.items():
+        if field not in additions and after.get(field) != value:
+            raise InvalidHistory(f"Round {before['index']} changed {field}")
+    repaired = set(current.closed).intersection(current.attempted)
+    if set(prior_remaining).difference(current.remaining, repaired):
+        raise InvalidHistory(f"Round {before['index']} lost evidence in remaining")
+    for field in additions - {"verdict", "remaining"}:
+        for item in before[field]:
+            if not _retains_item(field=field, item=item, after=after):
+                raise InvalidHistory(f"Round {before['index']} lost evidence in {field}")
+
+
+def require_continuity(*, previous: dict, history: dict, saved: History, proposed: History) -> None:
+    assignment = previous["assignment"]
+    for field in ("review_id", "base", "mode"):
+        if assignment[field] != history["assignment"][field]:
+            raise InvalidHistory(f"Review assignment changed {field}")
+    prior = list(_deliveries(previous))
+    rounds = list(_deliveries(history))
+    if len(rounds) < len(prior):
+        raise InvalidHistory("Earlier rounds must match the saved review")
+    if prior:
+        last = len(prior) - 1
+        if rounds[:last] != prior[:last]:
+            raise InvalidHistory("Earlier rounds must match the saved review")
+        _require_saved_evidence(before=prior[last], after=rounds[last],
+                                prior_remaining=saved.rounds[last].remaining, current=proposed.rounds[last])
+
+
 def _ordered_rounds(data, assignment, canonical):
     rounds = []
     previous = None
