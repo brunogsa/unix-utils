@@ -36,7 +36,7 @@ First verify that the branch can merge. Then address trusted review threads and 
 
     If the head has no checks, still allow 45 minutes for them to appear.
 
-- [The state module](scripts/watch_state.py) stores watch state for each PR.
+- [The state module](scripts/watch_state.py) stores watch state for each PR. Follow [saving review progress](references/review-threads.md#saving-review-progress) for every write.
 
 The [timing helper](scripts/watch_timing.py) sets the polling intervals. See the [watch tests](scripts/tests/) for expected behavior.
 
@@ -199,7 +199,7 @@ After a push, discard all earlier thread and check results for that PR. Confirm 
 ## Review threads
 
 - With auto-solve on, read [review thread handling](references/review-threads.md) at each poll start and after every compaction.
-  - It explains the result from `address-pr-comments --auto --in-watch`, retry limits and the final read-only check before stopping.
+  - Require a fresh [claim for each reply](references/review-threads.md#tracking-replies) before `address-pr-comments --auto --in-watch` sends or retries. Keep the final completion check read-only.
 
   - A standalone `/watch-pr` has auto-solve on by default.
 
@@ -237,7 +237,10 @@ A round is one fix attempt on one PR.
 
 - On `fail` with `can_review`, batch only authorized, confirmed Important blockers marked `repair` when another assessment and permitted push fit. Observe the PR's fix rounds. Push and resume polling.
   - Require focused follow-up approval and fresh green checks on the pushed head before success. Report every unresolved ID and SHA at cutoff.
-  - Hold green on incomplete review. At the review limit, stop repairs for that assignment and continue independent PRs.
+
+- Incomplete or [held reviews](references/review-threads.md#starting-another-assignment) prevent green even after a restart. Report open IDs and SHAs before applying the stop rules.
+
+  At exhaustion, stop repairs for that assignment. Continue independent PRs and eligible reply-only comments within the existing limits.
 
 ## Stop rules
 

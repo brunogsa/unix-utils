@@ -1,55 +1,91 @@
 ## When this applies
 
-Use [saved progress](#saving-review-progress) for every commit review. Read the thread instructions at each poll start and after every compaction when auto-solve is on.
+Always [save commit reviews](#saving-review-progress). With auto-solve on, reread thread instructions each poll and after compaction.
 
-- A standalone `/watch-pr` has auto-solve on unless the user passes `--no-auto-solve`, per "Usage" in `SKILL.md`.
+- Standalone watches enable auto-solve unless given `--no-auto-solve`.
 
-- A watch started by `address-pr-comments` inherits its mode.
-  - Without `--auto`, auto-solve is off. The watch addresses no threads. Follow "Stop rules" in `SKILL.md` for reporting.
+- Watches inherit `address-pr-comments` mode. Without `--auto`, skip threads and report per [stop rules](../SKILL.md#stop-rules).
 
 ## Running address-pr-comments
 
-- After verifying mergeability, check out the pinned PR head in the watch clone.
+- Verify mergeability and check out the pinned head in the watch clone.
 
-  Give [address-pr-comments](../../address-pr-comments/SKILL.md) `--auto --in-watch`, the pinned head and base, and the remaining limits on rounds and pushes. Pass the same review history and delivery receipts. It selects trusted threads, makes authorized changes and verifies them. Persist progress before edits and publication.
+  Pass [address-pr-comments](../../address-pr-comments/SKILL.md) `--auto --in-watch`, pinned head and base, remaining rounds and pushes, review history and receipts. Require trusted threads and verified, authorized changes. Save before edits and publication.
 
-- Use its completion result. An open thread with a signed final answer needs only human resolution. Wait for outstanding trusted threads before checking CI. Report excluded threads and their reasons separately.
+- Use its completion result. Signed final answers await human resolution. Wait for outstanding trusted threads before CI. Report exclusions and reasons separately.
 
-- A run that pushes code uses one round for that PR regardless of commit count. See "Fix rounds" in `SKILL.md`.
-  - Its commits join the diff-only review of the watch's fix commits.
+- Charge one [fix round](../SKILL.md#fix-rounds) per PR per poll with pushes. Include every commit in the diff-only fix review.
   - Recheck branch mergeability on the new head before continuing. Before stopping, call `address-pr-comments --auto --in-watch --check-completion` for the read-only verification in [poll order](../SKILL.md#poll-order-and-final-verification).
 
-- Allow replies after the fix rounds run out. Report the thread as blocked if the remaining work requires a push that the watch limits prohibit.
+- Allow authorized replies after fix rounds run out. Respect [held assignments](#starting-another-assignment). Report prohibited pushes as blocked.
 
 ## Saving review progress
 
-Use the [state module](../scripts/watch_state.py) for thread and commit reviews, including commit review with auto-solve off. Serialize updates per PR. Call `read_state(folder, watch_key)` before each transition. Reconcile evidence from older watches before initializing missing history.
+For each [state update](../scripts/watch_state.py), read `snapshot = read_state(folder, watch_key)` first. Build `state` on a deep copy. Reconcile older evidence before initializing missing history.
+
+Save each transition before acting and each receipt after verification with `write_state(folder, watch_key, state, previous=snapshot)`. The writer compares the untouched snapshot under lock.
+
+- Only `True` confirms a new write. Require the exact transition for the intended action. A poll update cannot [claim a reply](#tracking-replies).
+
+- An identical proposal returns `False` even on replay. An unversioned save returns `None`, including initialization with a missing snapshot. Neither authorizes action.
+
+- Hold dependent actions on replay, conflict, `WatchStateError`, missing proof, uncertainty or failed writes. Reload and reconcile saved evidence with live commits and threads.
+
+  Before acting, recheck the independently pinned assignment and base, approval, freshness and permission.
+
+### Resuming a review
 
 For the first review, initialize `review_progress` with the [shared record](../../dispatch-and-verify-agents/SKILL.md) in `record` and an empty `replies` map. Pin the intended assignment and base independently. Include source comment IDs in the thread scope.
 
-Call `review_decision(state, expected_assignment=assignment, actual_revision=revision)` with the intended assignment and measured revision. Bind exact drafts to revision evidence and recheck every changed draft. Follow [reviewer standards](../../reviewer-standards/SKILL.md). Save each transition with `write_state(folder, watch_key, state)` before acting and after receiving proof.
+Call `review_decision(state, expected_assignment=assignment, actual_revision=revision)` with the intended assignment and measured revision. Bind exact drafts to revision evidence and recheck every changed draft. Follow [reviewer standards](../../reviewer-standards/SKILL.md).
 
-- Resume `pending` in the same round. Add missing rulings and checks without replacing earlier evidence. Append requested challenge or recovery evidence to the latest failed round before deciding again.
+- Resume `pending` in the same round. Add missing rulings and checks without replacing earlier evidence.
+
+- Find the challenge or recovery ID in the latest failed round. Append only missing requests. Finish pending entries in place, preserving requests, evidence, round and verdict.
+
+  Save the challenge decision and reason. Include the revised diagnosis and approach on acceptance. For recovery, change only `status` to `open`. Decide again.
+
+  Never duplicate an ID or reopen a verified repair.
 
 - Keep the review ID, defect IDs, attempts and stall counts through repairs. Save the repaired revision and next pending round together when `can_review` permits. Polls spend no assessment.
 
-- Hold dependent actions on conflict, `WatchStateError`, lost proof or write failure. Reread saved state and reconcile it with live commits and threads before retrying. Recheck changed inputs.
-
 ## Starting another assignment
 
-Require `review_decision` to return `pass` for the saved assignment before switching. Hold unrelated comments while the result is `pending`, `fail` or `blocked`, even at the review limit. Reconcile stale rulings and missing checks before proceeding.
+Match source IDs and evidence against active, completed and held records. Resume replays without renewing allowances, even after renaming. Require a fresh `review_id` and unused scope and revision pair across all histories.
 
-Match notifications against active and completed reviews first. A replay resumes outstanding work and cannot authorize another repair or reply. A new assignment needs a fresh `review_id` and an unused pair of scope and revision. A new source comment can change scope at the same head.
+Switch only in these cases. Hold pending, incomplete or merely failing reviews in place.
 
-In one write, append the exact saved `review_progress.record` to `review_progress.completed_records` in order, then replace `record` with the new assignment and its pending first round. Treat an absent list as empty. Keep all earlier approvals, replies and watch counters.
+- After verified `pass`, archive the approval in `review_progress.completed_records`.
+
+- When `review_decision` returns `blocked` with open IDs and only `The review allowance is exhausted` in `reasons`, use `review_progress.held_records` for the unresolved review.
+
+  Require a new trusted reply-only comment at the same pinned head. Verify a distinct scope from its source ID and evidence. Reject abusive requests, duplicates and anything that depends on the blocked fix. Hold doubts for human review.
+
+Atomically append the exact saved `review_progress.record` to the chosen list and replace `record` with the new assignment and pending first round. Missing lists start empty.
+
+Preserve both histories, replies and watch counters. Verify permission separately for each assignment.
+
+Keep held IDs open and rounds spent across windows. Never repair, close or pass a held assignment or report its PR green. Continue watching independent PRs.
 
 Across polls and `start_new_watch`, preserve all of `review_progress`, including thread IDs, marks, evidence, attempted commits and receipts. Only a [new watch window](../SKILL.md#starting-a-watch) renews watch limits.
 
 ## Tracking replies
 
-Key `replies` by source comment ID. Save the exact signed `draft`, `delivery: draft` and null `reply_id`. Persist `uncertain` before sending. Record `posted` with a nonempty string `reply_id` on verified delivery.
+Key `replies` by source comment ID. Save the exact signed `draft`, `delivery: draft`, null `reply_id` and `retries: 0`. Skip posted replies. Apply [publication and retry checks](../../address-pr-comments/SKILL.md) before every attempt.
 
-Keep [publication checks](../../address-pr-comments/SKILL.md) and persist the retry count. Skip posted replies. Reconcile uncertain delivery against the live thread, author, target and exact body. Preserve the draft. Hold ambiguity. Retry only after proving absence and satisfying the caller's freshness and retry rules.
+Claim one comment and exact approved draft per [versioned write](#saving-review-progress). Only the caller receiving `True` for this claim may send once after rechecking permission and freshness. Claims expire on restart.
+
+- For the initial send, change only `delivery` from `draft` to `uncertain`.
+
+- On interruption or unclear delivery, check the live thread, author, target and exact body. Record a verified match without sending again. Hold ambiguity. Never restore `draft` or change the signed body.
+
+- Retry only a confirmed transient failure after proving absence and ruling out an in-flight send. Require an unchanged head and unchanged open thread.
+
+  Keep `uncertain` and claim the sole retry by increasing `retries` from zero to one before sending.
+
+- On verified delivery, save `posted` and the nonempty string `reply_id` from the receipt. Preserve spent retries even on failure or restart.
+
+  Leave unsafe or failed retries pending. Report terminal failures as undeliverable.
 
 ## What the watch state records
 
@@ -59,6 +95,6 @@ When a run pushes code, count one round in `rounds_spent` and add its commits to
 
 On the second error, mark the PR settled red `review threads outstanding` and report the failed read. If the head or base changed, discard the stale result and repeat branch verification.
 
-A new comment reopens work under the same watch limits. Reuse the defect ID when evidence matches.
+A new comment follows [assignment checks](#starting-another-assignment) under the same watch limits. Reuse the defect ID when evidence matches.
 
 If a thread needs a human decision, keep it pending at each due poll until a new comment arrives, someone resolves it or the watch expires.
