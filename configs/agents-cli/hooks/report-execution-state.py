@@ -75,7 +75,7 @@ def progress(snapshot: Snapshot) -> str:
     if latest != last:
         report += f" Last recovery: {latest.step} ({latest.evidence})."
     else:
-        report += " The last step succeeded on retry."
+        report += " The last verified step was the latest recovery."
     earlier = total - 1
     if earlier:
         omitted = "recovery" if earlier == 1 else "recoveries"
