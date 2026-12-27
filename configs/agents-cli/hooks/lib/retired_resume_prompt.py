@@ -100,7 +100,9 @@ def retire_pending_jobs(directory, *, jobs, script):
 def retire(home, jobs) -> tuple[str, ...]:
     try:
         script = check_installation(home)
-        directory = os.open(home / STATE, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        state = home / STATE
+        state.mkdir(mode=0o700, exist_ok=True)
+        directory = os.open(state, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             retire_pending_jobs(directory, jobs=jobs, script=script)
             check_installation(home)
