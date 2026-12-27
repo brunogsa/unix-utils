@@ -111,8 +111,7 @@ def _verified_closure(current: ReviewRound, *, history: History, entry: Recovery
     checks, reviewers = current.outstanding_results(history.assignment)
     if checks or reviewers or current.verdict not in ("pass", "fail"):
         return False
-    investigator = entry.investigator.strip().casefold()
-    return all(result.name.strip().casefold() != investigator for result in current.specialists)
+    return independent_investigator(name=entry.investigator, stalled=current)
 
 
 def _repair_objection(*, defect: _Defect, key: str, current: ReviewRound, history: History) -> str | None:
@@ -173,7 +172,8 @@ def _confirmed_repair(entry: Recovery, *, history: History) -> bool:
     investigator = entry.investigator.strip().casefold()
     stalled = history.rounds[entry.round - 1]
     return (
-        confirmation["name"].strip().casefold() != investigator
+        independent_investigator(name=entry.investigator, stalled=stalled)
+        and confirmation["name"].strip().casefold() != investigator
         and confirmation["revision"] == entry.revision
         and confirmation["cause"] == entry.cause
         and confirmation["evidence"] == entry.causal_evidence

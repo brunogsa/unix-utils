@@ -48,6 +48,8 @@ def require_dispatch_authority(*, task: dict, dispatch: dict, exhausted: bool) -
 def _recovery_receipt(*, task_id: str, saved: History, entry: Recovery) -> DispatchReceipt | None:
     action = decide(saved).actions.get(entry.id)
     if action == _Action.INVESTIGATE and entry.investigator:
+        if not independent_investigator(name=entry.investigator, stalled=saved.rounds[-1]):
+            raise InvalidHistory(f"{entry.id} requires an investigator independent of verification")
         return DispatchReceipt(task_id, entry.id, _Action.INVESTIGATE)
     if action == _Action.RESERVE_REPAIR and entry.repair_reserved:
         return DispatchReceipt(task_id, entry.id, _Action.REPAIR)
