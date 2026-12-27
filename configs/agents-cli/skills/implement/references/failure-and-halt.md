@@ -8,27 +8,39 @@ Load this before harness review, on failure, timeout, block or halt.
 
 In Claude Code and Codex, the orchestrator follows [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md). Keep judgment read-only.
 
-1. Under lock, pin task `review_assignment` from the request and `head` from the actual artifact before saving. Trust neither field from workers.
+1. Under lock, pin `review_assignment` from the request and `head` from the artifact independently of workers.
 
-2. Start `review_history` with `assignment` and empty `rounds`. Run the shared `review-state.py` verifier before dispatch, after each result and on restart. Save decisions and evidence.
+2. Initialize `review_history` with `assignment` and empty `rounds`. Run shared `review-state.py` before dispatch, after results and on restart.
 
-   Pass the assignment file via `--expected-assignment` and measured head via `--actual-revision`. Require exit zero and inspect the decision. Recheck head before acceptance.
+   Supply `--expected-assignment <assignment-file> --actual-revision <measured-head>`. Require exit zero, inspect the decision and recheck head before acceptance.
 
-3. Write an update JSON with `task` (ID), `previous` (exact saved history or `null` initially) and `review_history` (complete proposed record). Run this for every save.
+3. Save JSON with `task` (ID), `previous` (exact history, initially `null`) and `review_history` (full proposal) from the harness root.
 
    ```sh
    python3 configs/agents-cli/skills/implement/scripts/implement-loop-state.py --save-review <state-file> <update-file>
    ```
 
-   From the harness root save pending before discovery. Save each result and decision before acting. Keep immutable evidence. The writer tracks one attempt per round by `review_id` and `index`.
+   Save pending before discovery and each result, decision and immutable proof before acting. The writer counts each `review_id` and `index` pair once.
 
-   After edits refresh the pinned revision and save the next pending round together before dispatch. Keep the assignment's original identity, base and authority.
+   After repairs pin the revision and save the next pending round together before dispatch. Preserve identity, base and authority.
 
-   Serialize other writes on `<state-file>.lock`. On failed writes or conflicts stop, reload and reconcile. Count identical deliveries once.
+   Serialize other writes on `<state-file>.lock`. Stop, reload and reconcile failed or conflicting writes.
 
-4. Retain legacy `head`, `open` and `resolved` attempts. Preserve spending and outstanding IDs. Reconcile ambiguous history before proceeding. Require fresh approval after migration.
+4. Preserve legacy `head`, `open` and `resolved` attempts, spending and outstanding IDs. Resolve ambiguities before proceeding.
 
-   A bare pass cannot clear legacy findings. Require verified resolutions and a validated history before claiming dependents or entering gates.
+   Require verified closures, validated history and fresh approval after migration before claiming dependents or entering gates.
+
+### After approval
+
+Reuse PASS for unchanged work with current evidence. Never extend or overwrite completed reviews. Only a material edit after PASS permits a successor. Invalidate approval for changed work. Never bypass incomplete, failed, exhausted or held work.
+
+Under `<unit-file>.lock` before dispatch, link the owning task to a distinct persistent file outside `/tmp/implement_*`. Record its path, predecessor and successor review IDs, measured revision and edit reason. Preserve all approvals, findings, evidence and spending.
+
+Scope the file to this unit and assignment. Set `phase: "tasks"`, `attempts: []` and one `tasks` entry with the same `id`, `status: "in_progress"`, `depends_on: []` and actual `head`. Copy `review_assignment` changing only `review_id` and `revision` to match the link.
+
+[Save and verify](#save-a-task-review) there. Resume the same pending successor with its evidence. Require fresh `harness-reviewer` PASS on the full task diff. Hold affected work, dependents and publication until revalidated. Reconcile missing or inconsistent links, identity or evidence before proceeding.
+
+The orchestrator enforces these holds. Record required reruns on the original unit. Use only that unit for task dispatch, budget and gates. Preserve tasks, counts, limits, phase, holds and permissions.
 
 ### Review decisions
 
@@ -76,19 +88,16 @@ Check `--budget` before dispatch. Honor holds in `--next-eligible` for single cl
 
 Set `status: "blocked"`. Use `reason: "blocked"` for a self-reported block and `reason: "stuck"` for repeated failures.
 
-The script skips blocked tasks based on `status`. The batch-end report uses `reason` to distinguish stuck tasks from self-reported blocks.
+The script skips blocked tasks. Mark them `completed` via `tasklist_update`, which lacks `blocked`. The batch report reads `reason`.
 
-Use `tasklist_update` to mark the task `completed`. The tool has no `blocked` state, so the state file's `reason` records the distinction.
-
-**Chain-abort dependents before choosing the next task.** Follow `depends_on` transitively in the state file (§2.3). The script uses that same field.
+Before selection, follow `depends_on` transitively (§2.3).
 
 Set `status: "blocked"`, `reason: "blocked-upstream"` and tasklist status `completed` for every dependent.
 Mark the terminal task and all chain-aborted dependents `[Blocked]` in the plan (§6).
 
-**Select the next task explicitly.** Only a `pass` can produce `next-task` (§5.4).
-Run `implement-loop-state.py --next-eligible <state-file>` to apply §5.4's `next-task` dependency rules without a `pass`.
+Run `implement-loop-state.py --next-eligible <state-file>` for §5.4's dependency rules since only `pass` produces `next-task`.
 
-If the result contains a `task` ID, repeat §3.4 for that task.
+Repeat §3.4 when `task` identifies a task.
 
 For `task: "none"`, check budget, reason and `in_progress`. Wait for live siblings or resume outstanding reviews when allowed. Otherwise halt (§5.5).
 
@@ -104,27 +113,20 @@ When access returns, reconcile remote refs and existing PRs before retrying in d
 
 ## §5.5 - Halt: stop where you stand and wait for the human
 
-Use this halt procedure for all of the following cases.
+Halt when any condition applies.
 
 - A `halted` or `halt-budget` verdict (§5.2 above, or §5.4).
 - §5.3 finds no runnable task and at least one terminal task lacks `[Done]`.
 - [the implementation workflow](../SKILL.md), §8.3 repo-green gate exhausting its fix attempts with a batch-caused failure still red.
 - A push or PR failure outside [pending publication](#pending-publication).
 
-Follow the same steps in every case.
-
 - Set `phase: "halted"` for every unfinished unit, including earlier units awaiting publication. The Stop hook checks the whole session.
 
-- Write into `<scratchpad>/notes.md`, per blocked task, **exactly what a human must do to clear it**.
+- Record each blocked task's required human action in `<scratchpad>/notes.md`.
 
-- Leave this unit's remaining batch-end `[Reminder]` entries `pending` because those steps never ran.
-- **Run nothing further** except the watch below. The quality-gate tail, repo-green gate, push, package and PR all require a finished batch.
-  - After the halt message, start `watch-pr` for PRs already opened per `watch-after-push.md`.
-  - A mid-batch quality gate would flag tests still due. A package would invite review of unfinished work.
+- Keep outstanding batch-end `[Reminder]` entries `pending`. Gates, push, package and PR require a finished batch.
 
-- On a PR-label run, leave remaining PRs untouched. Create no branches and dispatch no tasks for them.
-- Report only the blocked tasks and what each needs in one short message.
-
-Then stop. The Stop hook releases on `phase: "halted"`.
+- Leave remaining PR labels untouched. Forbid branch creation and task dispatch for them.
+- Report only blocked tasks and required actions briefly. Then run only `watch-pr` for existing PRs per `watch-after-push.md`. The Stop hook releases on `phase: "halted"`.
 
 After clearance, archive the state and start a fresh `/implement`. Carry forward spending, assignments, original evidence and unresolved reviews. Never restart the halted loop.

@@ -548,8 +548,6 @@ Then try the next-best proof. Record the shortfall as a nonblocking Important `N
 
 ## 5. Accept, retry & advance (orchestrator)
 
-Use the subagent's report to advance the loop.
-
 ### 5.1. Verify commits and harness changes
 
 Use the agent's verification evidence. Check each **Commits** SHA (§4.4).
@@ -563,7 +561,7 @@ Exit 0 confirms existence only. Compare the artifact or diff with the assignment
 - Missing or unresolved commits go to §5.2.
 - For the last harness chunk, [save the review](references/failure-and-halt.md#save-a-task-review) and [coordinate](../dispatch-and-verify-agents/SKILL.md) a fresh `harness-reviewer` on the full task diff.
 
-  Require current PASS before acceptance or worktree merge. Include all prior findings and evidence. Follow §5.2 for unfinished reviews.
+  Require current PASS before acceptance or worktree merge. Include all prior findings and evidence. Resume unfinished reviews (§5.2). For repeat checks or edits after PASS, [verify the approved artifact](references/failure-and-halt.md#after-approval).
 
 - Advance accepted attempts at §5.4. Route blocks and timeouts to §5.2.
 
@@ -779,7 +777,7 @@ PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owne
 
 ### Finalize - the step order inside §8.4
 
-Before Finalize or resume, repeat §5.1 on each affected harness task's full diff with updated evidence. Halt at §5.5 without current PASS.
+Before Finalize and on resume, [revalidate approval](references/failure-and-halt.md#after-approval) for each affected harness task's full diff (§5.1) with current evidence. Halt at §5.5 without current PASS.
 
 When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` before any Finalize step, including on resume. If held or missing, halt at §5.5 before splitting branches, re-pushing, or opening the PR.
 
