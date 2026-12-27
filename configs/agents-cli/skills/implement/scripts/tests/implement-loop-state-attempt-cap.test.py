@@ -1209,6 +1209,128 @@ def test_replaying_a_completed_review_keeps_the_newer_sibling_result_current(tmp
     assert report(path, "--budget")["non_pass_dispatches"] == 0
 
 
+@pytest.mark.parametrize("ordinary", [0, 3])
+def test_pinning_before_the_first_save_holds_the_task_and_preserves_legacy_review_spending(tmp_path, reviews, ordinary):
+    path = saved_run(tmp_path, review_history(1))
+    state = json.loads(path.read_text())
+    state["attempts"] = [attempt("fail", signature) for signature in (SIG_DB, SIG_LINT, SIG_IMPORT)[:ordinary]]
+    state["attempts"].extend(reviews)
+    state["attempts"].append(attempt("pass", "Chunk completed"))
+    path.write_text(json.dumps(state))
+    before = path.read_bytes()
+
+    budget = report(path, "--budget")
+    assert budget["non_pass_dispatches"] == ordinary
+    assert budget["exhausted"] is False
+    assert report(path)["action"] == "stuck"
+    assert report(path, "--next-eligible")["task"] == "none"
+    assert report(path, "--eligible-set")["tasks"] == []
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("delivery", [None, {"head": "bad"}, {"review_id": "task-4", "index": 1}])
+def test_only_independent_work_can_run_before_the_first_save_and_unverified_deliveries_still_cost_a_dispatch(
+    tmp_path, reviews, delivery,
+):
+    path = saved_run(tmp_path, review_history(1))
+    state = json.loads(path.read_text())
+    state["tasks"].extend([
+        {"id": "5", "status": "pending", "depends_on": ["4"]},
+        {"id": "6", "status": "pending", "depends_on": []},
+    ])
+    state["attempts"].extend([attempt("fail", SIG_DB), *reviews[:2]])
+    if delivery is not None:
+        state["attempts"].append({**attempt("fail", "Unverified delivery"), "review": delivery})
+    state["gate_dispatches"] = 2
+    path.write_text(json.dumps(state))
+    before = path.read_bytes()
+
+    assert report(path)["action"] == "stuck"
+    assert report(path, "--next-eligible")["task"] == "6"
+    assert report(path, "--eligible-set")["tasks"] == ["6"]
+    assert report(path, "--budget")["non_pass_dispatches"] == (3 if delivery is None else 4)
+    assert path.read_bytes() == before
+
+
+def test_the_first_save_keeps_legacy_evidence_and_consumes_the_remaining_review_allowance(tmp_path, reviews):
+    history = review_history(1)
+    path = saved_run(tmp_path, history)
+    state = json.loads(path.read_text())
+    state["attempts"].extend(reviews[:3])
+    state["attempts"].append(failed_review("d", findings=[DEFECT], resolved=["stale-state"]))
+    state["attempts"].extend(failed_review(head, findings=[DEFECT], resolved=[]) for head in "ef9")
+    history["rounds"][0].update(candidates=[], attempted=[DEFECT], repairs={DEFECT: REVISED_APPROACH})
+    path.write_text(json.dumps(state))
+
+    result = save_review(path, None, history)
+    assert result.returncode == 0, result.stderr
+    saved = json.loads(path.read_text())
+    assert saved["attempts"][:-1] == state["attempts"]
+    assert saved["tasks"][0]["review_history"] == history
+    assert report(path)["action"] == "stuck"
+    assert report(path, "--next-eligible")["task"] == "none"
+    assert report(path, "--eligible-set")["tasks"] == []
+    assert report(path, "--budget")["non_pass_dispatches"] == 0
+
+
+@pytest.fixture
+def sibling_after_challenge(tmp_path):
+    stalled = review_history(3)
+    path = saved_run(tmp_path, stalled, previous=stalled, status="in_progress")
+    pending = review_history(3, reassessment="pending")
+    result = save_review(path, stalled, pending)
+    assert result.returncode == 0, result.stderr
+    assert report(path)["action"] == "challenge"
+    state = json.loads(path.read_text())
+    state["tasks"].append({"id": "8", "status": "done", "depends_on": []})
+    state["attempts"].append({"task": "8", "result": "pass", "signature": "Orders exported"})
+    path.write_text(json.dumps(state))
+    assert report(path)["action"] == "wait"
+    return path, pending
+
+
+@pytest.mark.parametrize("human_stop,action", [(False, "retry"), (True, "stuck")])
+def test_accepting_a_challenge_after_a_sibling_finishes_resumes_the_same_round_and_respects_human_stops(
+    sibling_after_challenge, human_stop, action,
+):
+    path, pending = sibling_after_challenge
+    state = json.loads(path.read_text())
+    sibling = state["attempts"][-1]
+    if human_stop:
+        state["attempts"].append(attempt("blocked", "Awaiting permission to write orders"))
+        path.write_text(json.dumps(state))
+    accepted = review_history(3, reassessment="accepted")
+
+    result = save_review(path, pending, accepted)
+    assert result.returncode == 0, result.stderr
+    saved = json.loads(path.read_text())
+    assert saved["tasks"][0]["review_history"] == accepted
+    original = [entry for entry in state["attempts"] if entry["task"] == "4"]
+    assert [entry for entry in saved["attempts"] if entry["task"] == "4"] == original
+    assert saved["attempts"].count(sibling) == 1
+    assert report(path, "--budget")["non_pass_dispatches"] == int(human_stop)
+    assert report(path, "--eligible-set")["tasks"] == []
+    assert report(path, "--next-eligible")["task"] == "none"
+    verdict = report(path)
+    assert (verdict["task"], verdict["action"]) == ("4", action)
+
+
+def test_replaying_the_same_challenge_decision_preserves_a_newer_sibling_result(sibling_after_challenge):
+    path, pending = sibling_after_challenge
+    accepted = review_history(3, reassessment="accepted")
+    assert save_review(path, pending, accepted).returncode == 0
+    state = json.loads(path.read_text())
+    state["tasks"].append({"id": "9", "status": "in_progress", "depends_on": []})
+    state["attempts"].append({"task": "9", "result": "pass", "signature": "Inventory loaded"})
+    path.write_text(json.dumps(state))
+    before = path.read_bytes()
+
+    assert save_review(path, pending, accepted).returncode == 0
+    assert path.read_bytes() == before
+    assert report(path)["task"] == "9"
+    assert report(path, "--budget")["non_pass_dispatches"] == 0
+
+
 def test_identical_first_round_deliveries_allow_a_second_round_and_its_completion_at_no_extra_cost(tmp_path):
     previous = review_history(1)
     completed = approved_history()
