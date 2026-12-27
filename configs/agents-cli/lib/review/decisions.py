@@ -165,10 +165,27 @@ def _pending_results(history: History) -> tuple[tuple[str, ...], tuple[str, ...]
     return checks, reviewers + unfinished
 
 
-def decide(history: History) -> Decision:
-    defects, reasons = _replay(history)
+class _DefectSummary(NamedTuple):
+    open_ids: tuple[str, ...]
+    closed_ids: tuple[str, ...]
+    stalls: Mapping[str, int]
+    recurrences: Mapping[str, int]
+
+
+def _summarize_defects(defects: Mapping[str, _Defect]) -> _DefectSummary:
     open_ids = tuple(key for key, defect in defects.items() if not defect.closed)
     closed_ids = tuple(key for key, defect in defects.items() if defect.closed)
+    return _DefectSummary(
+        open_ids=open_ids,
+        closed_ids=closed_ids,
+        stalls={key: defect.stalls for key, defect in defects.items()},
+        recurrences={key: defect.recurrences for key, defect in defects.items()},
+    )
+
+
+def decide(history: History) -> Decision:
+    defects, reasons = _replay(history)
+    summary = _summarize_defects(defects)
     result = _outcome(history=history, reasons=reasons)
     pending_checks, confirmations = _pending_results(history)
     outstanding = pending_checks + confirmations
@@ -177,7 +194,7 @@ def decide(history: History) -> Decision:
         reasons += (f"Outstanding evidence for {outstanding}",)
     has_allowance = history.rounds_spent < round_limit(history)
     can_review = has_allowance and (not history.rounds or result == "fail")
-    actions = {key: defects[key].action().value for key in open_ids} if can_review else {}
+    actions = {key: defects[key].action().value for key in summary.open_ids} if can_review else {}
     reasons += tuple(
         f"{key} requires {action} after {defects[key].stalls} stalls"
         for key, action in actions.items() if action != _Action.REPAIR
@@ -189,13 +206,13 @@ def decide(history: History) -> Decision:
     return Decision(
         round=history.rounds_spent,
         result=result,
-        open_ids=open_ids,
-        closed_ids=closed_ids,
-        stalls={key: defect.stalls for key, defect in defects.items()},
-        recurrences={key: defect.recurrences for key, defect in defects.items()},
+        open_ids=summary.open_ids,
+        closed_ids=summary.closed_ids,
+        stalls=summary.stalls,
+        recurrences=summary.recurrences,
         actions=actions,
         reasons=reasons,
         pending_checks=pending_checks,
-        pending_work=tuple(dict.fromkeys(open_ids + outstanding)),
+        pending_work=tuple(dict.fromkeys(summary.open_ids + outstanding)),
         can_review=can_review,
     )
