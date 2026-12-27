@@ -121,24 +121,35 @@ def _bound_state(owners: Owners) -> State:
     if state.owner != owners.original:
         raise _Gap("owner_mismatch")
     _check_owner(owner=state.owner, client=owners.client)
+    _check_state(state)
+    if owners.unit is None and owners.verdict is None:
+        if state.goal not in (GoalStatus.ABSENT, GoalStatus.UNKNOWN):
+            return state
     if not _is_identifier(owners.unit):
         raise _Gap("unit_unknown")
-    _check_state(state)
     if owners.verdict is None:
         return state
+    return _with_verdict(state=state, owners=owners)
+
+
+def _with_verdict(*, state: State, owners: Owners) -> State:
     verdict = _record(value=owners.verdict, field="verdict")
-    _match(observed=verdict.get("task"), expected=owners.unit, field="unit")
     if not _is_identifier(verdict.get("reason")):
         raise _Gap("verdict_reason_unknown")
-    if not _is_identifier(verdict.get("action")):
+    action = verdict.get("action")
+    if not _is_identifier(action):
         raise _Gap("verdict_action_unknown")
-    match verdict.get("action"):
-        case "retry":
-            return replace(state, is_eligible=state.is_eligible is not False)
-        case "stuck":
-            return replace(state, is_eligible=False)
+    task = verdict.get("task")
+    is_batch_halt = action == "halt-budget" and task == ""
+    if not is_batch_halt:
+        _match(observed=task, expected=owners.unit, field="unit")
+    match action:
         case "halt-budget":
             return replace(state, has_budget=False)
+        case "retry":
+            return state
+        case "stuck":
+            return replace(state, is_eligible=False)
         case _:
             raise _Gap("unsupported_verdict")
 
@@ -164,7 +175,14 @@ def _terminal(*, raw: dict[str, object], owners: Owners) -> _Observation:
     if turn.get("status") != "failed":
         raise _Gap("unsupported_turn_status")
     error = _record(value=turn.get("error"), field="turn_error")
-    return _failed_turn(error.get("codexErrorInfo"))
+    code = error.get("codexErrorInfo")
+    if isinstance(code, dict) and list(code) == ["httpConnectionFailed"]:
+        details = _record(value=code["httpConnectionFailed"], field="httpConnectionFailed")
+        status = details.get("httpStatusCode")
+        if "httpStatusCode" not in details or type(status) not in (int, type(None)):
+            raise _Gap("http_status_invalid")
+        return _Observation(EventKind.TURN_FAILURE)
+    return _failed_turn(code)
 
 
 def _has_entries(*, raw: dict[str, object], field: str) -> bool:
@@ -192,6 +210,17 @@ def _stop(*, raw: dict[str, object], owners: Owners) -> _Observation:
     return _Observation(EventKind.STOP, owners.channel)
 
 
+def _claude_interrupt(raw: dict[str, object]) -> _Observation:
+    if raw.get("source") not in ("user", "session", "system"):
+        raise _Gap("interrupt_source_invalid")
+    reason = raw.get("reason")
+    if reason not in ("stop", "permission_denied", "rewind", "other"):
+        raise _Gap("interrupt_reason_invalid")
+    if "via" in raw and raw["via"] not in ("terminal", "client"):
+        raise _Gap("interrupt_via_invalid")
+    return _Observation(EventKind.STOP, is_interrupted=True, has_denial=reason == "permission_denied")
+
+
 def _hook(*, raw: dict[str, object], owners: Owners) -> _Observation:
     name = raw.get("hook_event_name")
     if "method" in raw:
@@ -213,6 +242,8 @@ def _hook(*, raw: dict[str, object], owners: Owners) -> _Observation:
         case "StopFailure":
             return _failed_turn(raw.get("error"))
         case "Interrupt":
+            if owners.client is Client.CLAUDE:
+                return _claude_interrupt(raw)
             denied = raw.get("reason") == "permission_denied"
             return _Observation(EventKind.STOP, is_interrupted=True, has_denial=denied)
         case "SessionStart" if raw.get("source") in ("resume", "compact", "fork"):
@@ -244,9 +275,14 @@ def parse_event(raw: object, owners: Owners) -> Probe:
             observed = _terminal(raw=payload, owners=owners)
         else:
             observed = _hook(raw=payload, owners=owners)
-        state = _with_observations(state=_bound_state(owners), observed=observed)
+        state = _bound_state(owners)
     except _Gap as gap:
         return Probe(None, None, None, Decision(Action.HOLD, str(gap)))
+    if state.is_current is not True:
+        reason = "stale_event" if state.is_current is False else "is_current_unknown"
+        event = Event(owners.original, observed.kind, None, state.step)
+        return Probe(event, state, owners.unit, Decision(Action.HOLD, reason))
+    state = _with_observations(state=state, observed=observed)
     event = Event(owners.original, observed.kind, observed.channel, state.step, cause=observed.cause)
     decision = decide(event, state)
     if decision.action in (Action.CONTINUE, Action.RETRY):
