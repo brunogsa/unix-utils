@@ -74,10 +74,12 @@ flowchart TD
   n3 -->|"Yes"| n4{"4. Action per open ID?"}:::gate
   n4 -->|"Challenge"| n4a["4a. Save reassessment and rerun review-state.py before repair"]:::state
   n4 -->|"Recovery"| n4b["4b. Record handoff and continue independent work"]:::state
-  n4 -->|"Investigate"| n4d["4d. Claim the investigation before dispatching a fresh read-only investigator"]:::dispatch
+  n4 -->|"Investigate"| n4h{"4h. Prior worker finished and authorized investigation claimed?"}:::gate
+  n4h -->|"Yes, revision still approved"| n4d["4d. Send a fresh read-only investigator"]:::dispatch
+  n4h -->|"No or unknown"| n4b
   n4d --> n4e["4e. Verify the new cause independently, save authorization and replay"]:::state
   n4e --> n4
-  n4 -->|"Reserve repair"| n4f{"4f. Won the final repair reservation?"}:::gate
+  n4 -->|"Reserve repair"| n4f{"4f. Won the final repair reservation and rechecked approval?"}:::gate
   n4f -->|"Yes"| n4c
   n4f -->|"No"| n4b
   n4 -->|"Repair"| n4c["4c. Batch authorized repairs with the assigned fixer · agent-pinned · serial · foreground"]:::dispatch
@@ -138,10 +140,12 @@ def act_on_saved_decision(decision):
             record_reassessment_and_replay(defect)  # 4a
         if action == "recovery":
             save_open_handoff(defect)  # 4b
-        if action == "investigate" and claim_investigation(defect):
+        if action in {"investigate", "reserve_repair"} and not worker_returned_and_approved(defect):
+            continue
+        if action == "investigate" and claim_investigation(defect) and approval_current():
             evidence = investigate_independently(defect)  # 4d
             action = confirm_cause_check_authority_and_replay(defect, evidence)  # 4e
-        if action == "reserve_repair" and claim_final_repair(defect):  # 4f
+        if action == "reserve_repair" and claim_final_repair(defect) and approval_current():  # 4f
             include_final_repair(defect)
     if authorized_repairs():
         send_selected_repairs_together()  # 4c

@@ -144,9 +144,12 @@ Save the completed round and decision before editing. Return `round`, `result`, 
 
 ### Recover a stalled defect
 
-Use the caller's atomic review writer. Only the coordinator that saves a new reservation against unchanged history may dispatch. If interrupted, reread the record and leave spent reservations alone.
+Use the caller's atomic review writer. If it cannot reserve an action, hold that defect and continue independent work. Only the coordinator that saved a new reservation against unchanged history may dispatch. For stalled defects, verify that the running revision has approval before reserving and again before dispatch.
 
-1. On `investigate`, reserve one fresh read-only investigator. Supply the original ID, revision, attempts, evidence and reason. Request evidence for a new cause and a different approach.
+After an interruption, reread the record. Never reuse a reservation.
+
+1. On `investigate`, reserve a fresh read-only investigator. Keep the specialists who must close the defect independent.
+   - Supply the original ID, revision, attempts, evidence and reason. Require new causal evidence and a different approach.
 
 2. Have a separate read-only reviewer confirm the cause against that evidence. Record the result and check current authorization. Hold missing, stale or disputed evidence.
 3. On `reserve_repair`, confirm a verification round remains. Reserve one repair before sending the approved approach to the fixer.

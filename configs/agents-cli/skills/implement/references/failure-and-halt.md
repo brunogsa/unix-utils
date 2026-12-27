@@ -15,7 +15,7 @@ Both clients follow [shared dispatch](../../dispatch-and-verify-agents/SKILL.md)
 
    Accept only after exit zero, decision review and head recheck.
 
-3. Save JSON with `task` (ID), `previous` (exact history, initially `null`) and `review_history` (full proposal) from the harness root.
+3. Use the [review writer and reservation checks](../scripts/) from the harness root. Save JSON with `task` (ID), `previous` (exact history, initially `null`) and `review_history` (full proposal).
 
    ```sh
    python3 configs/agents-cli/skills/implement/scripts/implement-loop-state.py --save-review <state-file> <update-file>
@@ -51,9 +51,15 @@ Check the saved decision against the loop verdict. Missing evidence or authority
 
 - On `challenge`, complete missing or pending reassessments first. A `rejected` reassessment holds only its ID. Retry that ID only with the accepted revised diagnosis and approach.
 
-- On `recovery`, follow [stalled defect recovery](../../dispatch-and-verify-agents/SKILL.md#recover-a-stalled-defect). Complete pending handoffs only with evidence and authority. Leave approvals and dependent work on hold until independent closure.
+- On `recovery`, follow [shared dispatch](../../dispatch-and-verify-agents/SKILL.md). Keep dependent work on hold until independent verification closes the defect.
 
-  Use [`--save-review`](#save-a-task-review) to claim each action. Dispatch only on a successful save that returns the matching `task`, original `id` and `action` (`investigate` or `repair`). A second save, a missing receipt or a mismatch grants nothing. The saved decision stays on `recovery` after a successful claim.
+  When the assigned worker has returned, confirm no one is still working on the task. If the owner, stop state or return is uncertain, wait.
+
+  For an `in_progress` task, [save](#save-a-task-review) `worker_returned: true` with the task ID and identical `previous` and `review_history`. This returns the task to `pending` under lock. It grants no dispatch.
+
+  Reload the task. Follow §3.1 to verify dependencies outside this unit before each claim and again before dispatch. Hold on missing evidence.
+
+  Claim each action in a separate save. Dispatch only on a new receipt matching the `task`, original `id` and `action` (`investigate` or `repair`). A repeated save, missing receipt or mismatch grants nothing.
 
 After reassessment or handoff, replay the task's saved decision without spending another round. Honor human stops and pending approvals.
 
