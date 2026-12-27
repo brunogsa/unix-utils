@@ -19,13 +19,17 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import re
 import sys
 from pathlib import Path
 from typing import NamedTuple, NoReturn
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
+AGENTS_DIR = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(AGENTS_DIR / "lib"))
+sys.path.insert(0, str(AGENTS_DIR / "scripts"))
+from quality_metrics.atomic_write import write_text_atomically
 from review.decisions import Decision, decide
 from review.history import History, InvalidHistory, parse_json, validate_record
 
@@ -36,6 +40,9 @@ BATCH_CAP_MULT = 4
 GATE_FIX_ALLOWANCE = 2
 
 USAGE = 'usage: implement-loop-state.py <state-file>\n       implement-loop-state.py --budget <state-file>\n       implement-loop-state.py --next-eligible <state-file>\n       implement-loop-state.py --eligible-set <state-file>\n\nWith no flag, reads a /implement run\'s JSON state file at phase "tasks" and\nprints one JSON verdict:\n  {"action": "retry|stuck|next-task|next-chunk|wait|gates|halted|halt-budget", "task": "...", "reason": "..."}\n\n--budget: is the batch\'s dispatch budget exhausted? Works at any phase.\n  {"exhausted": true|false, "non_pass_dispatches": N, "budget_threshold": N, "reason": "..."}\n\n--next-eligible: which pending task is DAG-eligible to dispatch next? Works\nat any phase, and does not depend on attempts[-1].result. Checks the same\nbatch dispatch budget --budget and --eligible-set check; once it\'s\nexhausted this answers "none" regardless of eligibility (reason names the\nbudget). Otherwise "none" with a non-zero in_progress means wait for a live\nsibling, not halt.\n  {"task": "<id or the literal string \\"none\\">", "in_progress": N, "reason": "..."}\n\n--eligible-set: every task dispatchable right now, for a parallel wave. Works\nat any phase. Empty tasks[] with in_progress > 0 means wait; empty with\nin_progress 0 means the wave drained. exhausted true forces tasks[] empty.\n  {"tasks": ["<id>", ...], "in_progress": N, "exhausted": true|false, "reason": "..."}\n\nExamples:\n  implement-loop-state.py /tmp/implement_abc123.json\n  implement-loop-state.py --budget /tmp/implement_abc123.json\n  implement-loop-state.py --next-eligible /tmp/implement_abc123.json\n  implement-loop-state.py --eligible-set /tmp/implement_abc123.json\n'
+
+
+USAGE += "\n--save-review <state-file> <update-file> stores task, previous and review_history from JSON.\n"
 
 
 def normalize_signature(signature: str) -> str:
@@ -149,7 +156,10 @@ def eligible_tasks(state: dict, exclude_id: str) -> list:
     # because it means already dispatched -- the only thing
     # stopping a parallel wave from dispatching one task into
     # two worktrees.
-    status_by_id = {task["id"]: task["status"] for task in state["tasks"]}
+    unfinished = {
+        task["id"] for task in state["tasks"]
+        if task["status"] != "done" or state["verdicts"][task["id"]].action not in ("retry", "pass")
+    }
 
     def is_eligible(task: dict) -> bool:
         if exclude_id and task["id"] == exclude_id:
@@ -164,7 +174,7 @@ def eligible_tasks(state: dict, exclude_id: str) -> list:
         # pr-awareness.md's stop predicate already required to
         # be done before this unit could start, so treating
         # "absent" as "satisfied" is deliberate, not a gap.
-        return all(status_by_id.get(dep, "done") == "done" for dep in deps)
+        return unfinished.isdisjoint(deps)
 
     eligible = [task for task in state["tasks"] if is_eligible(task)]
     eligible.sort(key=lambda task: int(task["id"]))
@@ -334,8 +344,10 @@ def task_history(task: dict, legacy: list[dict]) -> History:
     )
 
 
-def review_verdict(decision: Decision) -> TaskVerdict:
+def review_verdict(decision: Decision, *, has_rounds: bool) -> TaskVerdict:
     reason = ", ".join(decision.reasons) or f"review round {decision.round} returned {decision.result}"
+    if decision.result == "pending" and has_rounds:
+        return TaskVerdict("pending", f"awaiting {', '.join(decision.pending_work)}")
     if decision.result == "pass":
         return TaskVerdict("pass", reason)
     if not decision.can_review:
@@ -380,7 +392,7 @@ def delivery_verdict(history: History, deliveries: list[dict]) -> tuple[list[dic
         delivered += 1
     if unmatched or delivered != len(history.rounds):
         return unmatched, TaskVerdict("stuck", "reconcile review deliveries with the recorded rounds")
-    return [], review_verdict(decide(history))
+    return [], review_verdict(decide(history), has_rounds=bool(history.rounds))
 
 
 def ordinary_stop(task_id: str, failures: list[dict]) -> str:
@@ -403,13 +415,16 @@ def task_dispatch(task: dict, attempts: list[dict]) -> tuple[int, TaskVerdict]:
         unmatched, verdict = review_spending(task, reviews)
         failures.extend(unmatched)
         verdict = TaskVerdict(verdict.action, f"task {task_id} review: {verdict.reason}")
-    if attempts and attempts[-1]["result"] == "blocked":
+    latest = next((a for a in reversed(attempts) if "review" not in a or a["result"] == "blocked"), None)
+    if latest and latest["result"] == "blocked":
         return len(failures), TaskVerdict("stuck", f"task {task_id} reported blocked; only the human can clear it, so no retry is issued")
     if verdict.action == "stuck":
         return len(failures), verdict
     stop = ordinary_stop(task_id, failures)
     if stop:
         verdict = TaskVerdict("stuck", stop)
+    elif task["status"] == "done" and "review_history" in task and verdict.action == "retry":
+        verdict = TaskVerdict("stuck", f"task {task_id} requires approval of the complete change")
     return len(failures), verdict
 
 
@@ -427,7 +442,9 @@ def dispatch_state(state: dict) -> dict:
     for attempts in attempts_by_task.values():
         charges += sum(attempt["result"] != "pass" for attempt in attempts)
     holds = [v.reason for v in verdicts.values() if v.action not in ("retry", "pass")]
-    return {**state, "verdicts": verdicts, "ordinary_failures": charges, "holds": holds}
+    reviewed_tasks = {task["id"] for task in state["tasks"] if "review_history" in task}
+    return {**state, "verdicts": verdicts, "ordinary_failures": charges, "holds": holds,
+            "reviewed_tasks": reviewed_tasks}
 
 
 def report_next_eligible(state: dict, status: BudgetStatus) -> None:
@@ -500,7 +517,8 @@ def verdict_latest_attempt(state: dict, status: BudgetStatus) -> None:
     last_result = attempts[-1]["result"]
 
     verdict = state["verdicts"].get(current_task)
-    if verdict and verdict.action not in ("retry", "pass"):
+    needs_repair = current_task in state["reviewed_tasks"] and verdict.action == "retry"
+    if verdict and (needs_repair or verdict.action not in ("retry", "pass")):
         emit_verdict(verdict.action, current_task, verdict.reason)
     elif last_result == "pass":
         verdict_pass(state, current_task)
@@ -513,8 +531,107 @@ def verdict_latest_attempt(state: dict, status: BudgetStatus) -> None:
              f"(expected pass, blocked, fail, or timeout)")
 
 
+def retains_item(*, field: str, item, entries: list) -> bool:
+    if item in entries:
+        return True
+    if field == "candidates" and not item.get("ruling"):
+        discovery = {key: value for key, value in item.items() if key not in ("ruling", "reason")}
+        return any(discovery.items() <= candidate.items() for candidate in entries)
+    return False
+
+
+def require_saved_evidence(*, before: dict, after: dict) -> None:
+    pending = before["verdict"] == "pending"
+    additions = {"challenges", "recoveries"}
+    if pending:
+        additions.update(("candidates", "checks", "specialists", "remaining", "closed", "verdict"))
+    for field, value in before.items():
+        if field not in additions and after.get(field) != value:
+            raise InvalidHistory(f"Round {before['index']} changed {field}")
+    for field in additions - {"verdict"}:
+        for item in before[field]:
+            if not retains_item(field=field, item=item, entries=after[field]):
+                raise InvalidHistory(f"Round {before['index']} lost evidence in {field}")
+
+
+def require_continuity(*, previous: dict, history: dict) -> None:
+    assignment = previous["assignment"]
+    for field in ("review_id", "base", "mode"):
+        if assignment[field] != history["assignment"][field]:
+            raise InvalidHistory(f"Review assignment changed {field}")
+    prior = previous["rounds"]
+    rounds = history["rounds"]
+    if len(rounds) < len(prior):
+        raise InvalidHistory("Earlier rounds must match the saved review")
+    if prior:
+        last = len(prior) - 1
+        if rounds[:last] != prior[:last]:
+            raise InvalidHistory("Earlier rounds must match the saved review")
+        require_saved_evidence(before=prior[last], after=rounds[last])
+
+
+def record_rounds(*, attempts: list[dict], task_id: str, history: History, deliveries: list[dict]) -> None:
+    for position, current in enumerate(history.rounds):
+        reference = {"review_id": current.review_id, "index": current.index}
+        if position < len(deliveries):
+            deliveries[position]["result"] = current.verdict
+        else:
+            attempts.append({"task": task_id, "result": current.verdict, "review": reference})
+
+
+def saved_deliveries(*, task: dict, legacy: list[dict], deliveries: list[dict]) -> None:
+    previous = task.get("review_history")
+    if previous is None:
+        if deliveries:
+            raise InvalidHistory(f"Missing review history for task {task['id']}")
+        return
+    assignment = previous["assignment"]
+    saved = validate_record({**previous, "legacy_attempts": legacy}, expected_assignment=assignment,
+                            actual_revision=assignment["revision"])
+    unmatched, _ = delivery_verdict(saved, deliveries)
+    if unmatched or len(deliveries) != len(saved.rounds):
+        raise InvalidHistory(f"Task {task['id']} requires matching review deliveries")
+
+
+def apply_review(*, state: dict, update: dict) -> bool:
+    task_id = update["task"]
+    task, = [item for item in state["tasks"] if item["id"] == task_id]
+    previous = task.get("review_history")
+    proposed = update["review_history"]
+    reviews = [a for a in state["attempts"] if a["task"] == task_id and "review" in a]
+    legacy = [a for a in reviews if isinstance(a["review"], dict) and "head" in a["review"]]
+    history = task_history({**task, "review_history": proposed}, legacy)
+    decision = decide(history)
+    if history.rounds and history.rounds[-1].verdict == "pass" and decision.result != "pass":
+        raise InvalidHistory(f"Task {task_id} requires approval: {', '.join(decision.reasons)}")
+    deliveries = reviews[len(legacy):]
+    saved_deliveries(task=task, legacy=legacy, deliveries=deliveries)
+    if previous == proposed:
+        return False
+    if update["previous"] != previous:
+        raise InvalidHistory(f"Review for task {task_id} changed since the last read")
+    if previous is not None:
+        require_continuity(previous=previous, history=proposed)
+    record_rounds(attempts=state["attempts"], task_id=task_id, history=history, deliveries=deliveries)
+    task["review_history"] = proposed
+    return True
+
+
+def save_review(*, path: Path, update_path: Path) -> None:
+    try:
+        update = load_state(update_path)
+        with path.with_name(path.name + ".lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            state = load_state(path)
+            if apply_review(state=state, update=update):
+                write_text_atomically(path, json.dumps(state, indent=2) + "\n", path.name + ".")
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        fail(f"cannot save review for {path}: {error}")
+
+
 def main(argv: list) -> int:
     if len(argv) == 3 and argv[0] == "--save-review":
+        save_review(path=Path(argv[1]), update_path=Path(argv[2]))
         return 0
     if argv and argv[0] in ("--help", "-h"):
         sys.stdout.write(USAGE)
