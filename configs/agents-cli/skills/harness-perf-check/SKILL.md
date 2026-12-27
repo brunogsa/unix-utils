@@ -75,6 +75,7 @@ These exclusions affect only measured and declared standards totals. Skill entri
 - `slack-standards`
 - `script-standards`
 - `hook-standards`
+- `reviewer-standards`
 
 A CLAUDE.md or *-standards skill with zero [Instruction] markers fails the check.
 
@@ -188,7 +189,7 @@ The auditor only reports. Apply only the user's picks because cuts can change in
 
 **Pin performance-check-auditor to opus.** A cheaper model once combined two independent instructions and hid one from the count.
 
-With `--auto`, run three independent auditors in parallel with separate verdict paths. Apply agreed cuts without asking. For disagreements, choose the stronger quoted reason. Explain every cut.
+With `--auto`, give three independent auditors the [reviewer standards](../reviewer-standards/SKILL.md) for judging proposed cuts. Run them in parallel with separate verdict paths. Apply agreed cuts without asking. For disagreements, choose the stronger quoted reason. Explain every cut.
 
 In both modes, use steps 1 to 4 for every file over budget. Verify the counts on scratchpad copies.
 

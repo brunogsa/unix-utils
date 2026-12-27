@@ -35,6 +35,7 @@ STANDARDS_SUBTOTAL_EXCLUDED = (
     "slack-standards",
     "script-standards",
     "hook-standards",
+    "reviewer-standards",
 )
 EXCLUDED_LABEL = " ".join(STANDARDS_SUBTOTAL_EXCLUDED)
 
