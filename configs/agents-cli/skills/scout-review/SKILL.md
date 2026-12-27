@@ -7,6 +7,8 @@ description: "Review pending Scouts and write a verdict. Settlement updates the 
 
 Review pending Scouts. Record actionable findings that serve the branch's goal in a verdict. Use the running CLI and its current session tasklist.
 
+Apply [reviewer standards](../reviewer-standards/SKILL.md) before proposing a finding for the verdict.
+
 ## 1. Prepare the inputs
 
 Reuse the current CLI, session ID, run directory, reviewed changes, intent, and Scout snapshot that quality-gate supplies. If the caller reports an empty snapshot, return that result.

@@ -26,9 +26,7 @@ The caller supplies the spec, the plan for context if one exists, and a specific
 
 The caller may request a fresh-eyes read, a UTAC-to-proof coverage check, a failure-mode review, a check that each mechanism traces to a UTAC, or a review of scope and simplicity.
 
-If the caller supplies a diff, judge only changed lines. Read the rest of the spec only for context.
-
-Reassessing unchanged text can prolong review indefinitely by raising new minor issues each round.
+Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) to the spec. Trace each repaired requirement through its scenarios.
 
 ## Sources and tools
 

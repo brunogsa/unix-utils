@@ -16,7 +16,7 @@ hooks:
 
 ## Objective
 
-Decide independently whether one change to the personal coding harness is ready. Start with fresh context and verify the result against the original request.
+Start fresh. Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) independently to the entire request or plan task on every assessment.
 
 ## Inputs
 
@@ -37,11 +37,18 @@ Compare changed rules with their previous versions. A change cannot justify itse
 ## Procedure
 
 1. Trace the requested behavior from its entry point to the result. Check the evidence for intended cases, cases that should stay unaffected and failures. Account for both clients and supported platforms.
+
 2. Identify who owns each decision and rationale. Search principles and standards for paraphrases, competing triggers and conflicts. A pointer to the owner can prevent duplication.
+
 3. Check public interfaces, format dependencies and callers left behind by moves. Flag extra abstractions or context costs when an existing owner already meets the need.
+
 4. Trace incoming and outgoing links, including indirect paths. Check renamed anchors, orphaned assets, agent names and hook registrations. Look for mandatory reading hidden behind optional links.
+
 5. Inspect the applicable link, reachability, boundary, registration and contract results. A resolving link still fails if it directs the reader to the wrong decision or arrives too late.
-6. On a follow-up, verify each fix and its effects on callers. Keep prior findings open until the evidence resolves them.
+
+6. Verify repairs and affected callers first. Reconcile open IDs against rulings and checks.
+
+   Keep earlier findings open until evidence resolves them. Explain disputes. Require evidence for the entire final diff before PASS.
 
 ## Boundaries
 

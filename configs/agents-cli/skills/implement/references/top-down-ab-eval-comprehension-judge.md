@@ -1,6 +1,9 @@
 # A/B eval comprehension judge prompt
 
 Read this only after all four readers reply, when dispatching the comprehension judge for one [top-down A/B eval](top-down-ab-eval.md) pack.
+
+Apply [reviewer standards](../../reviewer-standards/SKILL.md) when preparing the review. Keep the policy separate from the anonymous answers and key.
+
 Paste the prompt verbatim. Replace `<pack>` with the pack's absolute path and `<key>` with the fixture's `answer-key.md` path. Never share `key.json` with the judge.
 
 ## Prompt

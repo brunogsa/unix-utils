@@ -8,6 +8,8 @@ user-invocable: false
 
 Return the pinned comparison, report path and missing inputs to the caller. The coordinator prepares evidence and dispatches reviewers after this skill returns.
 
+Pin the assignment under [reviewer standards](../reviewer-standards/SKILL.md). Keep prior findings and repair evidence with the comparison.
+
 ## Reuse a prepared context
 
 If the caller supplies a prepared context directory, read its receipts. Compare the repository, comparison range and working-tree policy with the requested scope.

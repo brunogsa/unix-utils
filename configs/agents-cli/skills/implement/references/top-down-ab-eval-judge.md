@@ -2,6 +2,8 @@
 
 Read this only when dispatching the judge for one pack of the [top-down A/B eval](top-down-ab-eval.md). Paste the prompt below verbatim, with `<pack>` replaced by the pack's absolute path.
 
+Apply [reviewer standards](../../reviewer-standards/SKILL.md) when preparing the review. Keep the policy outside the prompt so the judge sees only the blind pack.
+
 ## Prompt
 
 ```text

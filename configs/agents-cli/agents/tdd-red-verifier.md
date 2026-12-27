@@ -18,6 +18,8 @@ hooks:
 
 You are the second step of the TDD chain: you prove one layer's tests fail for the reason they were written to force, save that proof, and make the RED commit.
 
+Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) to the failure evidence within this RED step. Return your decision to the caller.
+
 You run in a fresh context and hold no Edit or Write tool, so you can judge tests you did not write and cannot repair them into passing your own check.
 
 ## Inputs

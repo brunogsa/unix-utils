@@ -61,7 +61,7 @@ Supply the original request, source roots, full diff including new files, and ve
 
 Include applicable checks from [skill standards](../skill-standards/SKILL.md), [agent standards](../agent-standards/SKILL.md) and the link and resource checks in [harness consistency](../harness-consistency-check/SKILL.md).
 
-The reviewer can also judge individual fixes when given the full assignment and required output. Keep separately mandated specialist reviews.
+Give the specialist cumulative rulings and current checks with every follow-up. Keep separately mandated specialist reviews.
 
 If the client has yet to load the role, give a fresh `reviewer` the full definition and inputs. Its permissions can be broader.
 
@@ -69,14 +69,86 @@ Accept that fallback only if its tool history confirms fresh context, no writes 
 
 Only a PASS covering the final change permits completion or merge. Keep missing reviews and unresolved findings open. Send the full task diff on every harness review.
 
-## Review loops
+## Coordinate a review
 
-- For other reviews after the first round, send only the diff since the previous round and enough context to understand it.
-  - Repeated full reviews cost another read and prolong the loop with minor findings in unchanged text.
-  - Example. Over 22 days, spec-editor ran 282 times ($960) and spec-reviewer 142 times ($939). One session alone called the editor 146 times and the reviewer 105 times.
+In both clients, the authorized coordinator owns the round under [reviewer standards](../reviewer-standards/SKILL.md). Workers return evidence to that coordinator. If a worker can dispatch only `comment-gatekeeper`, the parent handles judgment. Keep explicit one-off reviews report-only unless their workflow authorizes edits.
 
-- In each round, send all the findings you accept to the fixer in one call.
-  - Each extra dispatch makes the fixer reread the whole artifact, as the 282 editor runs above show.
+### Save and validate the assignment
 
-- Follow [implement](../implement/SKILL.md) §5.2 for task retry limits. For other loops, set a round limit and stop there to report outstanding findings.
-  - Loops exceeded to-spec's "2 reviews, no loop" limit. Only the user can decide whether more rounds are worth it.
+Keep one JSON record in run state or beside the verdict across handoffs. Start with `{"assignment": {...}, "rounds": []}`. Pin the original request, comparison base and required evidence independently. Before dispatch and after each result, run [review-state.py](../../scripts/review-state.py) from the repository root.
+
+```sh
+python3 configs/agents-cli/scripts/review-state.py record.json --expected-assignment assignment.json --actual-revision "$revision"
+```
+
+Supply the expected assignment object from the intended work and measure the actual artifact revision, including uncommitted changes. The command reads the record and prints a JSON decision on exit zero. A nonzero exit stops work for reconciliation.
+
+Serialize updates per review. Under lock compare the saved version with the one read, validate the proposed replacement and atomically rename it into place. On conflict reload and reconcile. Reuse identical deliveries once. Hold on incompatible evidence or failed writes.
+
+Recover missing or corrupt history from trustworthy records. Retain originals and supported `legacy_attempts` per the [validator](../../lib/review/history.py). Preserve rounds spent and open IDs across scope changes or recovery. Repeat full coverage when authorized. Stop if identity, allowance or evidence remains uncertain.
+
+### Collect evidence
+
+1. Check `can_review` before opening a round. Save a pending round before discovery. Resume unfinished steps under the same index, even at capacity.
+
+   Count parallel specialists together. After authorized repairs, advance the assignment revision and append the next pending round together. A fresh assessment consumes another index even on unchanged text.
+
+2. Send fresh specialists the review ID, cumulative round, scope, criteria, base, revision, comparison and checks. Include prior revision and verdict, original IDs, repairs and evidence.
+
+   Supply all attempts, the full artifact and the delta since the last assessment. Require an outcome for each open ID. Keep harness coverage complete as specified above.
+
+3. Save candidate IDs and evidence, then release discovery workers and their slots. Match repeated behavior by evidence. Retain the original ID and add verified aliases. Send disputed matches for judgment.
+
+4. Reuse each independent confirmation once for the same ID, round, revision, criteria and evidence. Skip the judge if every new or disputed candidate already has a valid ruling.
+
+   Otherwise dispatch one fresh sibling [reviewer](../../agents/reviewer.md) in **confirmation** mode. Keep discovery and judgment independent even at full capacity.
+
+   Supply only applicable criteria, outstanding candidates with IDs, round and revision, and pinned evidence. Include repair comparisons and contrary evidence. Keep author identity, private reasoning and fix preferences out.
+
+   Use a new Claude Code `Agent` or Codex `spawn_agent` with `fork_turns="none"` (legacy `fork_context=false`). Wait for a free slot. Keep existing permissions. If dispatch fails, leave judgment pending.
+
+5. Require one supported ruling per submitted ID. Hold missing, stale, conflicting or extra results. Record rejections and duplicates with reasons. Never judge judges or reopen rejections without new evidence.
+
+   Preserve raw submissions separately. Record one candidate per defect. Map the standard's follow-up blockers to `regression`, `requirement` and `safety` respectively. Keep advisory findings in the report.
+
+   Leave unsupported candidates pending. Accept a valid empty batch without judgment.
+
+6. Collect missing specialist approvals for cumulative rulings and current evidence this round. Reuse valid approvals. Keep disputes pending. Verify checks even for an empty batch.
+
+### Record fields
+
+Supply nonblank text and unique names. Start unused lists empty.
+
+- `assignment` requires `review_id`, `scope`, nonempty lists `criteria`, `reviewers` and `checks`, `mode` (`single` or `automatic`), `revision` and `base`. Update the revision after edits and retain earlier scope and criteria.
+
+- Each entry in `rounds` copies `review_id`, `scope`, `criteria` and `revision`. Number `index` from one within this list. Copy `prior_revision` and `previous_verdict` from the preceding entry or use null for both initially.
+
+  Set `comparison` to `full` initially and whenever scope or criteria change. Use `delta` for focused coverage. Record `verdict` as `pending`, `pass`, `fail` or `blocked`.
+
+  Include legacy attempts when deciding scope. Bind results to the local index.
+
+- Each entry in `candidates` carries `id`, an `aliases` list, `evidence` and `category` (`regression`, `requirement`, `safety`, `suggestion` or `unrelated`).
+
+  Add `ruling` (`confirmed`, `rejected` or `duplicate`), `reason`, exact submitted `ruling_id`, `ruling_round` matching the index and `ruling_revision` before completion.
+
+- List attempted IDs in `attempted`. Map each to its approach in `repairs`, initially `{}`. Record verified repair closures in `closed` and every outstanding blocker in `remaining`. Retain disposition evidence.
+
+- In `specialists` and `checks`, record `round` matching the index, `revision`, required `name`, `evidence` and `outcome` (`pass`, `fail`, `blocked`, `baseline` or `pending`).
+
+  Map specialist BLOCK with confirmed defects to `fail` and missing evidence to `pending`. Only passing checks satisfy the command. Report authorized baseline exceptions separately.
+
+- Each entry in `challenges` or `recoveries` has `id`, `round` and `reason`.
+
+  Challenges add `prior_diagnosis`, `revised_diagnosis`, `revised_approach`, `decision` (`accepted`, `rejected` or `pending`) and `decision_reason`. Recoveries add `status` (`open` or `pending`), integer `attempts` and `evidence`.
+
+### Act on the saved decision
+
+Save the completed round and decision before editing. Return `round`, `result`, `open_ids`, `closed_ids`, `stalls`, `recurrences`, `actions`, `reasons`, `pending_checks`, `pending_work` and `can_review` to the owning workflow.
+
+- Resume `pending` in place. Stop on `blocked` and report outstanding work. Accept only `pass` with complete evidence.
+
+- On `fail`, honor the caller's fix selection and authorization. When `can_review` permits, batch only independently upheld blockers with action `repair` in one fixer call. Without another assessment, stop and report.
+
+- For `challenge`, save reassessment in this round and replay. Require the accepted approach next. For `recovery`, save the handoff before continuing independent work. Keep that ID open.
+
+The [workflow diagram](assets/flowchart.md) is for human readers. Never load it during dispatch.

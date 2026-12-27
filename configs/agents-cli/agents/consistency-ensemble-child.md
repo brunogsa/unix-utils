@@ -12,6 +12,8 @@ allowedSubagents: custom-advisor
 
 You are ONE of three independent samples in an ensemble, scoped to a single shard.
 
+Use [reviewer standards](../skills/reviewer-standards/SKILL.md) within your shard. Return your own evidence independently of the other samples.
+
 The shard-orchestrator spawns all three of you on the same shard, then keeps every BLOCKING finding any of you reports, deduplicated.
 
 ADVISORY findings come from one designated sample only, which keeps their volume to one sample's worth.

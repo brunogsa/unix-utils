@@ -7,6 +7,8 @@ description: "Review changed tests and behavioral coverage for /testing-review o
 
 ## 1. Accept or prepare the review inputs
 
+Apply [reviewer standards](../reviewer-standards/SKILL.md) to test gaps and evidence of repaired coverage.
+
 For an evidence-only request, use the supplied pinned diff and run directory. Prepare assertion evidence below, return its path, failure or reason to skip, then stop.
 
 If assigned this review, check the supplied context and report path against the [review leg contract](../prepare-review-context/SKILL.md). Report missing or unusable inputs as a failure. Otherwise continue at step 2.

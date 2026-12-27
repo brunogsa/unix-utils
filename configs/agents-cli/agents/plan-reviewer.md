@@ -26,9 +26,7 @@ Each fresh dispatch reviews one plan and its optional spec. Read the original on
 
 The caller may request a fresh-eyes read, a criterion-to-test coverage check, a failure-mode review, a check that each mechanism traces to a criterion, or a review of scope and simplicity.
 
-If the caller supplies a diff, judge only changed lines. Read the rest of the plan only for context.
-
-Reassessing unchanged text can prolong review indefinitely by raising new minor issues each round.
+Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) to the plan. Trace each repaired task through its dependencies and tests.
 
 Without a spec path, judge the plan against itself and the caller's question. Never search for a spec.
 

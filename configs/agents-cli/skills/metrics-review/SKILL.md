@@ -7,6 +7,8 @@ description: "Review a branch's code metrics, static performance and change coup
 
 Measure the branch against its base, inspect changed paths for performance regressions, and report which files have often changed together in the past.
 
+Use [reviewer standards](../reviewer-standards/SKILL.md) to assess measured regressions and prior findings.
+
 The skill writes reports only. Selected fixes go through [address-verdicts](../address-verdicts/SKILL.md).
 
 ## Usage

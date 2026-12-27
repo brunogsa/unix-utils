@@ -7,6 +7,8 @@ description: "Compare planned tests with the suite and write a verdict listing m
 
 Check which plan titles have matching tests and which added tests the plan missed. Write the results to a verdict.
 
+Give the test reviewer the [reviewer standards](../reviewer-standards/SKILL.md) alongside the matching procedure.
+
 **Report only.** Never write tests, edit source or commit.
 
 Fixes happen separately, by hand or through `/quality-gate`. The gate writes missing tests when the caller's fix policy permits edits. Otherwise it reports the missing tests.

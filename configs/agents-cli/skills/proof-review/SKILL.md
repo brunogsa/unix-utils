@@ -7,6 +7,8 @@ description: "Review proof for a branch or PR before publishing. Use on /proof-r
 
 Find missing, failed, or invalid proof for the reviewed change. Follow [proof-standards](../proof-standards/SKILL.md) before running local checks with production variables and when judging what a result proves.
 
+Apply [reviewer standards](../reviewer-standards/SKILL.md) when evaluating prepared evidence.
+
 If asked only to prepare the review, write and return the shared inventory and check receipts. If asked to judge proof, use that inventory without rerunning the checks.
 
 ## Run one check with `check-once`

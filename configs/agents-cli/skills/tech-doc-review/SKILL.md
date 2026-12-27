@@ -5,9 +5,9 @@ description: Review an upstream team's technical contract doc (Doc, Sheet, .md, 
 
 # Tech doc review
 
-Review another team's contract and write `review_tech-doc_<slug>_<YYYYMMDD-HHMMSS>.md` in the current working directory. Write in PT-BR for the team that owns the contract.
+Use [reviewer standards](../reviewer-standards/SKILL.md) for contract gaps. Write `review_tech-doc_<slug>_<YYYYMMDD-HHMMSS>.md` locally in PT-BR for the contract owner.
 
-An engineer reviews the report before anyone sends it. [`assets/flowchart.md`](assets/flowchart.md) is for human readers. Do not load it.
+An engineer reviews the report before sharing. Never load the human [diagram](assets/flowchart.md).
 
 ## Hard rules
 
@@ -127,7 +127,7 @@ An engineer reviews the report before anyone sends it. [`assets/flowchart.md`](a
 
    - Exit 3 means the path was wrong, missing or unreadable. Rerun with the report's path.
 
-9. Once per run, send one general-purpose subagent with `model=opus` only the [checker prompt](#checker-prompt) below, with its placeholders filled.
+9. Once per run, send one general-purpose subagent with `model=opus` only the filled [checker prompt](#checker-prompt).
 
    - Copy the entire review checklist section unchanged to the scratchpad, stopping before the checker prompt.
 

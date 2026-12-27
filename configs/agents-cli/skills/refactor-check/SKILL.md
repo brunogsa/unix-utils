@@ -7,6 +7,8 @@ description: "Review changed code for behavior-preserving simplifications. Use o
 
 Find ways to simplify the changed code without changing its behavior. Dispatch `reviewer` to write the verdict. Use [address-verdicts](../address-verdicts/SKILL.md) to have the `refactor` agent apply selected fixes.
 
+Use [reviewer standards](../reviewer-standards/SKILL.md) to classify simplifications before handing selected changes to the fixer.
+
 ## Usage
 
 `/refactor-check [--base-ref <ref>] [--metrics] [<path-or-glob>]`

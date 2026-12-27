@@ -1,0 +1,137 @@
+---
+words-budget: off
+lines-budget: off
+---
+
+# How the coordinator verifies assignments and routes review findings
+
+This diagram is for human readers. [The skill](../SKILL.md) takes precedence if the steps differ. Match each numbered node to its pseudo-code comment within the same phase.
+
+## Glossary
+
+- A sibling runs under the same coordinator as the discovery worker, after that worker releases its slot.
+- A pending round has saved work that the caller can resume under the same index.
+- An ID identifies one defect across repairs and changes in wording.
+- Agent-pinned means the role sets the model and effort. Background workers can run in parallel (∥). The coordinator waits for each foreground worker.
+
+## Flowchart
+
+### Select and validate the assignment
+
+```mermaid
+flowchart TD
+  n1["1. Read client dispatch rules and verify permissions"]:::start --> n2{"2. Review assignment?"}:::gate
+  n2 -->|"No"| n2a["2a. Assign independent work in parallel with explicit limits"]:::dispatch
+  n2a --> n2b["2b. Verify outputs and reassign smaller tasks on timeout"]
+  n2 -->|"Yes"| n3["3. Load /reviewer-standards and pin assignment and revision"]:::skill
+  n3 --> n4["4. Validate saved work with review-state.py"]:::hook
+  n4 -->|"Invalid or uncertain"| n4a["4a. Stop for reconciliation"]
+  n4 -->|"New assignment or pending"| n5["5. Save or resume pending round under lock"]:::state
+  n5 --> n6["6. Collect evidence"]
+  n4 -->|"Finished round"| n7["7. Act on saved decision"]
+  n6 --> n7
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### Collect evidence
+
+```mermaid
+flowchart TD
+  n1["1. Resume missing work for the pinned round"]:::start --> n2["2. Fresh specialists · agent-pinned · ∥ · background"]:::dispatch
+  n2 --> n3["3. Save evidence and prior outcomes, release workers"]:::state
+  n3 --> n4{"4. Any candidates without matching independent rulings?"}:::gate
+  n4 -->|"Yes"| n4a["4a. Fresh sibling reviewer · agent-pinned · serial · foreground"]:::dispatch
+  n4a --> n4b["4b. Validate one supported ruling per ID and release judge"]
+  n4b -->|"Incomplete"| n4b1["4b1. Hold pending evidence"]:::state
+  n4b -->|"Complete"| n5{"5. Missing specialist sign-off?"}:::gate
+  n4 -->|"No"| n5
+  n5 -->|"Yes"| n5a["5a. Fresh specialist · agent-pinned · serial · foreground<br/>Give harness-reviewer full diff and checks"]:::dispatch
+  n5a --> n6["6. Verify current checks and save validated outcomes with review-state.py"]:::state
+  n5 -->|"No"| n6
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### Act on the saved decision
+
+```mermaid
+flowchart TD
+  n1["1. Read saved review-state.py decision"]:::start --> n2{"2. Result?"}:::gate
+  n2 -->|"Pass"| n2a["2a. Return approval with current evidence"]
+  n2 -->|"Blocked or report only"| n2b["2b. Report reasons and outstanding work"]
+  n2 -->|"Pending"| n2c["2c. Resume missing evidence in place"]
+  n2 -->|"Fail"| n3{"3. Can review again?"}:::gate
+  n3 -->|"No"| n2b
+  n3 -->|"Yes"| n4{"4. Action per open ID?"}:::gate
+  n4 -->|"Challenge"| n4a["4a. Save reassessment and rerun review-state.py before repair"]:::state
+  n4 -->|"Recovery"| n4b["4b. Record handoff and continue independent work"]:::state
+  n4 -->|"Repair"| n4c["4c. Batch authorized repairs with the assigned fixer · agent-pinned · serial · foreground"]:::dispatch
+  n4c --> n4c1["4c1. Pin updated revision and return to assignment validation"]
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+## Pseudo-code
+
+Function names describe the coordinator's actions. Each phase uses its own diagram IDs.
+
+```python
+# Select and validate the assignment
+read_client_rules_and_check_permissions()  # 1
+if not review_requested():  # 2
+    workers = dispatch_independent_tasks_with_limits()  # 2a
+    return verify_or_reassign_on_timeout(workers)  # 2b
+load_reviewer_standards_and_pin_assignment()  # 3
+decision = validate_history_with_review_state()  # 4
+if invalid_or_uncertain(decision):
+    return reconcile_before_action()  # 4a
+if decision.result == "pending":
+    save_or_resume_pending_round_under_lock()  # 5
+    decision = collect_evidence()  # 6
+return act_on_saved_decision(decision)  # 7
+
+def collect_evidence():
+    resume_missing_steps()  # 1
+    workers = dispatch_missing_specialists_in_parallel()  # 2
+    save_evidence_and_release_slots(workers)  # 3
+    if candidates_without_matching_rulings():  # 4
+        batch = dispatch_fresh_sibling_reviewer_once()  # 4a
+        if not validate_rulings_and_release_judge(batch):  # 4b
+            return hold_pending_evidence()  # 4b1
+    if missing_sign_off():  # 5
+        request_current_sign_off_with_complete_harness_evidence()  # 5a
+    return check_and_save_with_review_state()  # 6
+
+def act_on_saved_decision(decision):
+    read_saved_decision(decision)  # 1
+    match decision.result:  # 2
+        case "pass":
+            return approval_with_current_evidence()  # 2a
+        case "blocked":
+            return report_remaining_work()  # 2b
+        case "pending":
+            return resume_same_round()  # 2c
+    if report_only() or not decision.can_review:  # 3
+        return report_remaining_work()  # 2b
+    for defect, action in decision.actions.items():  # 4
+        if action == "challenge":
+            record_reassessment_and_replay(defect)  # 4a
+        if action == "recovery":
+            save_open_handoff(defect)  # 4b
+    if authorized_repairs():
+        send_selected_repairs_together()  # 4c
+        return pin_revision_and_validate_assignment()  # 4c1
+```

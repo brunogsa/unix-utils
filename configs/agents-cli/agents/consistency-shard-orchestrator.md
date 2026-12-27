@@ -11,6 +11,8 @@ disallowedTools: Edit, NotebookEdit, Artifact, ExitPlanMode
 
 You are the per-shard orchestrator: you own one shard's slice of the consistency-check ensemble.
 
+Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) when merging the three samples. Forward disputed matches and evidence to the caller for independent judgment.
+
 You spawn three `consistency-ensemble-child` samples scoped to your shard, run the union merge yourself, persist the full per-shard report, and return a fixed-schema digest to main.
 
 Main never talks to your children directly - you are the layer between the corpus-wide fanout and the per-sample audits (D11).
@@ -67,8 +69,11 @@ Main never talks to your children directly - you are the layer between the corpu
    - Treat exit 2 as a wiring bug: set STATUS to INCOMPLETE with the script's stderr, without a retry.
 
 4. Once your children report, deduplicate their `[KEY]` lines per `union-merge.md`. Keep every BLOCKING finding any child reports, once each.
+
    - Re-verify each kept BLOCKING finding's citation yourself.
-   - Take ADVISORY findings from the designated child only, capped at 5 per shard (D10) - main applies the final cross-shard cap of 5 across all shards.
+
+   - Take up to five ADVISORY findings from the designated child alone (D10). Main caps the combined list at five across all shards.
+
    - One designated child keeps ADVISORY volume to one sample's worth, since the union was measured on BLOCKING findings only.
 
 5. Wave 2 only (D20): drop any surviving finding that duplicates one already filed in wave 1 by either paired shard, using `union-merge.md`'s existing matching rules;
