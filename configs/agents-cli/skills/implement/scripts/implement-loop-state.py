@@ -453,7 +453,7 @@ def ordinary_stop(task_id: str, failures: list[dict]) -> str:
     return ""
 
 
-def task_dispatch(task: dict, attempts: list[dict]) -> tuple[int, TaskVerdict]:
+def account_for_reviews(task: dict, attempts: list[dict]) -> tuple[list[dict], bool, TaskVerdict]:
     reviews = [a for a in attempts if "review" in a]
     failures = [a for a in attempts if "review" not in a and a["result"] != "pass"]
     task_id = task["id"]
@@ -464,6 +464,12 @@ def task_dispatch(task: dict, attempts: list[dict]) -> tuple[int, TaskVerdict]:
         failures.extend(unmatched)
         if review.action != "pass" or attempts[-1]["result"] == "pass":
             verdict = TaskVerdict(review.action, f"task {task_id} review: {review.reason}")
+    return failures, has_review, verdict
+
+
+def task_dispatch(task: dict, attempts: list[dict]) -> tuple[int, TaskVerdict]:
+    failures, has_review, verdict = account_for_reviews(task, attempts)
+    task_id = task["id"]
     has_human_stop = task.get("status") == "blocked" or any(attempt["result"] == "blocked" for attempt in attempts)
     if has_human_stop:
         return len(failures), TaskVerdict("stuck", f"task {task_id} reported blocked; only the human can clear it, so no retry is issued")
