@@ -79,21 +79,21 @@ Claim one comment and exact approved draft per [versioned write](#saving-review-
 
 - On interruption or unclear delivery, check the live thread, author, target and exact body. Record a verified match without sending again. Hold ambiguity. Never restore `draft` or change the signed body.
 
-- Retry only a confirmed transient failure after proving absence and ruling out an in-flight send. Require an unchanged head and unchanged open thread.
+- Retry only confirmed transient failures. Prove no reply exists or is in flight. The head and open thread must both be unchanged.
 
-  Keep `uncertain` and claim the sole retry by increasing `retries` from zero to one before sending.
+  Keep `uncertain`. Claim the only retry by raising `retries` from zero to one before sending.
 
-- For a new, existing or reconciled reply, require the GraphQL node `id` and `url` from [publication](../../address-pr-comments/SKILL.md). Save the URL with the receipt.
+- Require GraphQL node `id` and `url` for new, existing and reconciled [replies](../../address-pr-comments/SKILL.md). Save the URL with the receipt.
 
-  Set `reply_id` to the reply's nonempty string `id` and `delivery` to `posted` together.
+  Set `reply_id` to the nonempty string `id` and `delivery` to `posted` together.
 
-  Preserve spent retries even on failure or restart.
+  Never reset `retries`, even after failure or restart.
 
   Leave unsafe or failed retries pending. Report terminal failures as undeliverable.
 
 ## What the watch state records
 
-When a run pushes code, count one round in `rounds_spent` and add its commits to `reviewed_shas` in the per-PR state in `scripts/watch_state.py`.
+On push, increment `rounds_spent` and add pushed commits to `reviewed_shas` in `scripts/watch_state.py`’s per-PR state.
 
 `address_retries` counts consecutive address errors and defaults to zero. Retry at the next scheduled poll. Reset it to zero only after a successful read in a later poll. Save the later `previous_poll_ended_at` in the same write. Never roll back `rounds_spent` or `last_push` within the window.
 
