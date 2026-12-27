@@ -23,27 +23,19 @@ instructions-budget: 8
 
 ## Independent judgment and convergence
 
-- [Instruction] Have a fresh judge rule on each supplied new or disputed finding using only the relevant criteria and evidence for the reviewed revision.
-  - [Why] A reviewer can repeat an earlier assumption. A new search can introduce unrelated claims.
+- [Instruction] As a discovery reviewer, return only candidate findings and their evidence to the caller.
+  - [Why] The caller can release the reviewer before assigning a judge, even when all agent slots are full.
 
-- [Instruction] Send only independently upheld blockers for repair, once per distinct defect per round.
-  - [Why] Duplicate reports can trigger competing fixes. Acting on a false alarm can break correct behavior.
+- [Instruction] As the caller, use [shared dispatch](../dispatch-and-verify-agents/SKILL.md) to get a fresh judge's ruling on each new or disputed finding before selecting repairs.
+  - [Why] A reviewer can repeat an earlier assumption. Acting on a false alarm can break correct behavior.
 
-- [Instruction] **CRITICAL: Apply the [automatic review limits](#automatic-review-limits) to each defect, counting only its first verified closure as progress.**
-  - [Why] One successful repair can hide repeated failures elsewhere. Counting the same closure twice rewards recurrence.
+- [Instruction] **CRITICAL: As the caller, follow the decision from `configs/agents-cli/scripts/review-state.py` for the whole review and each defect.**
+  - [Why] The command counts rounds across the review and stalls per defect. Closing a defect again preserves its recurrence stalls.
 
-- [Instruction] Require every mandatory check and specialist approval for the current revision even with zero findings.
+- [Instruction] As the caller, require every mandatory check and specialist approval for the current revision even with zero findings.
   - [Why] An empty list can mean a reviewer never finished. Earlier approvals cover an older revision.
 
-Mandatory approval for harness changes means a fresh `harness-reviewer` PASS covering the entire final diff, cumulative decisions and current checks.
-
-## Automatic review limits
-
-| Event | Decision |
-|---|---|
-| Two consecutive unsuccessful repairs of one defect, including recurrences | Challenge the diagnosis. Another attempt needs an independently accepted change of diagnosis and approach. |
-| Third stall on that defect | Hand it off for recovery. Keep its assignment blocked while independent work continues. |
-| Eighth round, including the initial review | Accept a complete, clean verdict or stop with the remaining work and evidence. |
+Mandatory approval for harness changes means a fresh `harness-reviewer` PASS covering the entire assignment, final diff, cumulative decisions and current checks.
 
 ## Research
 
