@@ -182,6 +182,16 @@ def test_normal_stop_requires_a_supported_reply(stop, ready, channel):
     assert decide(replace(stop, channel=channel), ready) == Decision("hold", "stop_reply_required")
 
 
+def test_holds_a_stop_with_only_an_unspent_operation(stop, ready, failure):
+    event = replace(stop, operation=failure.operation)
+    assert decide(event, ready) == Decision("hold", "unexpected_failure_details")
+
+
+def test_holds_a_stop_with_only_a_known_failure_cause(stop, ready):
+    event = replace(stop, cause="temporary")
+    assert decide(event, ready) == Decision("hold", "unexpected_failure_details")
+
+
 def test_failed_client_turn_cannot_request_another_turn(failure, ready):
     failed_turn = replace(failure, kind="turn_failure", operation=None, channel=None)
     assert decide(failed_turn, ready) == Decision("report", "turn_failure")
