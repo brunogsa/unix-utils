@@ -12,6 +12,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from supervision.checkpoint import Checkpoint, CheckpointError, Intent, Key, Outcome, Snapshot
+from supervision.checkpoint import Need, PendingNeed, Unresolved
 from supervision.decision import Action, Client, Owner
 
 
@@ -505,6 +506,213 @@ def test_a_failed_outcome_save_leaves_the_pending_retry_spent(*, store, monkeypa
     assert store.read() == spent
     with pytest.raises(CheckpointError):
         store.reserve(key=key, expected_version=spent.version)
+
+
+RETRY_EDIT = Key(Action.RETRY, EDIT.operation)
+
+
+@pytest.fixture
+def spent(store, evidence):
+    progress = published(store=store, evidence=evidence)
+    continued = store.reserve(key=CONTINUE, expected_version=progress.version)
+    pending = store.begin(intent=EDIT, expected_version=continued.version)
+    return store.reserve(key=RETRY_EDIT, expected_version=pending.version)
+
+
+@pytest.mark.parametrize(("field", "key"), [("spent_steps", CONTINUE), ("spent_operations", RETRY_EDIT)])
+@pytest.mark.parametrize("transfers", [0, 2])
+def test_losing_one_spent_allowance_blocks_resume_and_duplicate_work_even_after_transfers(
+    *, store, spent, field, key, transfers,
+):
+    current = spent
+    for session in range(transfers):
+        owner = replace(OWNER, session=f"successor-{session}")
+        store = Checkpoint(store.root, owner)
+        current = store.handoff(previous=current.owner, expected_version=current.version)
+        assert store.read() == current
+    record = saved_record(store)
+    data = json.loads(record.read_bytes())
+    assert data[field] == [[OWNER.run, key.value]]
+    data[field].clear()
+    damaged = json.dumps(data).encode()
+    record.write_bytes(damaged)
+    with pytest.raises(CheckpointError):
+        store.start(is_new_run=False)
+    with pytest.raises(CheckpointError):
+        store.reserve(key=key, expected_version=current.version)
+    assert record.read_bytes() == damaged
+
+
+def case_alias(*, path, monkeypatch):
+    alias = path.with_name(path.name.upper())
+    if not alias.exists():
+        original_open = os.open
+
+        def open_on_case_insensitive_volume(name, *args, **kwargs):
+            if name == alias.name:
+                name = path.name
+            return original_open(name, *args, **kwargs)
+
+        monkeypatch.setattr(os, "open", open_on_case_insensitive_volume)
+    return alias
+
+
+@pytest.mark.parametrize("extension", ["json", "lock"])
+def test_a_storage_alias_cannot_prove_its_own_operation(*, store, monkeypatch, extension):
+    first = store.start(is_new_run=True)
+    pending = store.begin(intent=CREATE, expected_version=first.version)
+    alias = case_alias(path=store.root / f"{OWNER.run}.{extension}", monkeypatch=monkeypatch)
+    with pytest.raises(CheckpointError):
+        store.confirm(intent=CREATE, expected_version=pending.version, step=STEP, evidence=alias)
+    assert store.read() == pending
+
+
+def test_two_spellings_of_one_receipt_cannot_verify_independent_effects(*, store, evidence, monkeypatch):
+    progress = published(store=store, evidence=evidence)
+    pending = store.begin(intent=OTHER, expected_version=progress.version)
+    alias = case_alias(path=evidence, monkeypatch=monkeypatch)
+    with pytest.raises(CheckpointError):
+        store.confirm(intent=OTHER, expected_version=pending.version, step="inventory-ready", evidence=alias)
+    assert store.read() == pending
+
+
+@pytest.mark.parametrize("reference", ["receipt", "json", "lock"])
+def test_resume_rejects_an_outcome_reusing_an_existing_receipt_or_storage_alias(
+    *, store, evidence, monkeypatch, reference,
+):
+    progress = published(store=store, evidence=evidence)
+    pending = store.begin(intent=OTHER, expected_version=progress.version)
+    inventory = store.root / "inventory.receipt"
+    inventory.touch(mode=0o600)
+    verified = store.confirm(intent=OTHER, expected_version=pending.version, step="inventory-ready", evidence=inventory)
+    target = evidence if reference == "receipt" else store.root / f"{OWNER.run}.{reference}"
+    alias = case_alias(path=target, monkeypatch=monkeypatch)
+    record = saved_record(store)
+    data = json.loads(record.read_bytes())
+    data["outcomes"][-1]["evidence"] = str(alias)
+    damaged = json.dumps(data).encode()
+    record.write_bytes(damaged)
+    with pytest.raises(CheckpointError):
+        store.read()
+    with pytest.raises(CheckpointError):
+        store.reserve(key=Key(Action.CONTINUE, verified.step), expected_version=verified.version)
+    assert record.read_bytes() == damaged
+
+
+def fail_publication_sync(*, patch, record, previous):
+    sync = os.fsync
+
+    def fail_after_replacement(descriptor):
+        if stat.S_ISDIR(os.fstat(descriptor).st_mode) and record.read_bytes() != previous:
+            raise OSError(errno.EIO, "directory update unresolved")
+        sync(descriptor)
+
+    patch.setattr(os, "fsync", fail_after_replacement)
+
+
+def failed_confirmation(*, store, spent, monkeypatch):
+    receipt = store.root / "updated.receipt"
+    receipt.touch(mode=0o600)
+    record = saved_record(store)
+    previous = record.read_bytes()
+    with monkeypatch.context() as patch:
+        fail_publication_sync(patch=patch, record=record, previous=previous)
+        with pytest.raises(CheckpointError) as error:
+            store.confirm(intent=EDIT, expected_version=spent.version, step="updated", evidence=receipt)
+    assert error.value.__cause__.errno == errno.EIO
+    return previous
+
+
+def test_directory_sync_failure_keeps_the_complete_previous_result(*, store, spent, monkeypatch):
+    previous = failed_confirmation(store=store, spent=spent, monkeypatch=monkeypatch)
+    files = [path for path in store.root.iterdir() if path.is_file()]
+    assert any(path.read_bytes() == previous for path in files)
+
+
+def test_an_unresolved_confirmation_cannot_fund_a_continuation_after_process_restart(*, store, spent, monkeypatch):
+    failed_confirmation(store=store, spent=spent, monkeypatch=monkeypatch)
+    check = """
+import sys
+from pathlib import Path
+from test_checkpoint import Action, Checkpoint, CheckpointError, Key, OWNER
+store = Checkpoint(Path(sys.argv[1]), OWNER)
+try:
+    state = store.start(is_new_run=False)
+    store.reserve(key=Key(Action.CONTINUE, state.step), expected_version=state.version)
+except CheckpointError:
+    print("held")
+else:
+    print("continued")
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", check, str(store.root)], cwd=Path(__file__).parent,
+        capture_output=True, text=True, check=True, timeout=5,
+    )
+    assert result.stdout.strip() == "held"
+    with pytest.raises(CheckpointError):
+        store.start(is_new_run=False)
+    with pytest.raises(CheckpointError):
+        store.reserve(key=RETRY_EDIT, expected_version=spent.version)
+
+
+def test_an_uncertain_retry_publication_cannot_restore_the_allowance(*, store, evidence, monkeypatch):
+    progress = published(store=store, evidence=evidence)
+    pending = store.begin(intent=EDIT, expected_version=progress.version)
+    record = saved_record(store)
+    previous = record.read_bytes()
+    with monkeypatch.context() as patch:
+        fail_publication_sync(patch=patch, record=record, previous=previous)
+        with pytest.raises(CheckpointError) as error:
+            store.reserve(key=RETRY_EDIT, expected_version=pending.version)
+    assert error.value.__cause__.errno == errno.EIO
+    resumed = Checkpoint(store.root, OWNER)
+    with pytest.raises(CheckpointError):
+        resumed.start(is_new_run=False)
+    for version in (pending.version, pending.version + 1):
+        with pytest.raises(CheckpointError):
+            resumed.reserve(key=RETRY_EDIT, expected_version=version)
+
+
+def test_pending_needs_survive_restart_and_handoff_until_only_the_matching_result_is_verified(*, store, spent):
+    pending = store.begin(intent=OTHER, expected_version=spent.version)
+    blocked = store.hold(intent=EDIT, expected_version=pending.version,
+                         outcome=Unresolved.EXHAUSTED, need=Need.USER_INPUT)
+    uncertain = store.hold(intent=OTHER, expected_version=blocked.version,
+                           outcome=Unresolved.AMBIGUOUS, need=Need.READBACK)
+    resumed = Checkpoint(store.root, OWNER).start(is_new_run=False)
+    decision = PendingNeed(EDIT, Unresolved.EXHAUSTED, Need.USER_INPUT)
+    readback = PendingNeed(OTHER, Unresolved.AMBIGUOUS, Need.READBACK)
+    assert set(resumed.needs) == {decision, readback}
+    assert resumed == uncertain
+    assert resumed.version == pending.version + 2
+    assert resumed.pending == {EDIT, OTHER}
+    assert resumed.step == STEP
+    assert resumed.outcomes == spent.outcomes
+    successor = Checkpoint(store.root, replace(OWNER, session="resumed"))
+    inherited = successor.handoff(previous=OWNER, expected_version=resumed.version)
+    assert inherited.needs == resumed.needs
+    with pytest.raises(CheckpointError):
+        successor.reserve(key=RETRY_EDIT, expected_version=inherited.version)
+    receipt = store.root / "inventory.receipt"
+    receipt.touch(mode=0o600)
+    confirmed = successor.confirm(intent=OTHER, expected_version=inherited.version, step="inventory", evidence=receipt)
+    assert successor.read() == confirmed
+    assert confirmed.needs == (decision,)
+    assert confirmed.pending == {EDIT}
+    assert confirmed.spent_operations == spent.spent_operations
+
+
+@pytest.mark.parametrize("change", [
+    {"intent": OTHER}, {"intent": replace(EDIT, original="different")}, {"expected_version": 1},
+    {"need": "user transcript secret"}, {"outcome": "private response payload"},
+])
+def test_an_unrelated_stale_or_sensitive_report_cannot_change_pending_work(*, store, spent, change):
+    before = saved_record(store).read_bytes()
+    report = dict(intent=EDIT, expected_version=spent.version, outcome=Unresolved.AMBIGUOUS, need=Need.READBACK)
+    with pytest.raises(CheckpointError):
+        store.hold(**{**report, **change})
+    assert saved_record(store).read_bytes() == before
+    assert store.read() == spent
 
 
 if __name__ == "__main__":

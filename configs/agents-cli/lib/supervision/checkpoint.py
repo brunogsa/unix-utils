@@ -1,5 +1,6 @@
 from contextlib import contextmanager, suppress
 from dataclasses import asdict, dataclass, replace
+from enum import Enum
 import fcntl
 import json
 import os
@@ -47,6 +48,23 @@ class Outcome:
     evidence: Path
 
 
+class Unresolved(str, Enum):
+    AMBIGUOUS = "ambiguous"
+    EXHAUSTED = "exhausted"
+
+
+class Need(str, Enum):
+    READBACK = "readback"
+    USER_INPUT = "user_input"
+
+
+@dataclass(frozen=True)
+class PendingNeed:
+    intent: Intent
+    outcome: Unresolved
+    need: Need
+
+
 @dataclass(frozen=True)
 class Snapshot:
     owner: Owner
@@ -56,6 +74,7 @@ class Snapshot:
     spent_operations: frozenset[tuple[str, str]] = frozenset()
     pending: frozenset[Intent] = frozenset()
     outcomes: tuple[Outcome, ...] = ()
+    needs: tuple[PendingNeed, ...] = ()
 
 
 def _identifier(value: str) -> str:
@@ -324,6 +343,9 @@ class Checkpoint:
             updated = _reserve(snapshot=current, key=key)
             _publish(directory=directory, snapshot=updated)
             return updated
+
+    def hold(self, *, intent: Intent, expected_version: int, outcome: Unresolved, need: Need) -> Snapshot:
+        return Snapshot(self.owner)
 
     def confirm(self, *, intent: Intent, expected_version: int, step: str, evidence: Path) -> Snapshot:
         with self._update(owner=self.owner, expected_version=expected_version) as (directory, current):
