@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
 import json
 import re
 from types import MappingProxyType
@@ -36,14 +37,14 @@ def _items(value, field):
     return value
 
 
-def _text(value, field):
+def _text(value: object, field: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise InvalidHistory(f"{field} cannot be blank")
     return value
 
 
-def _choice(value, field, choices):
-    if value not in choices:
+def _choice(value: object, field: str, choices: tuple[str, ...]) -> str:
+    if not isinstance(value, str) or value not in choices:
         raise InvalidHistory(f"Unknown {field} {value!r}, expected one of {choices}")
     return value
 
@@ -126,7 +127,7 @@ def _legacy(data, canonical):
         for key in opened:
             canonical[key] = key
             unresolved[key] = head
-    return tuple(_frozen(attempt) for attempt in attempts), tuple(unresolved), MappingProxyType(closures)
+    return tuple(_frozen_mapping(attempt) for attempt in attempts), tuple(unresolved), MappingProxyType(closures)
 
 
 class _FrozenList(tuple):
@@ -136,9 +137,13 @@ class _FrozenList(tuple):
         return super().__eq__(other)
 
 
+def _frozen_mapping(value: dict) -> Mapping:
+    return MappingProxyType({key: _frozen(item) for key, item in value.items()})
+
+
 def _frozen(value):
     if isinstance(value, dict):
-        return MappingProxyType({key: _frozen(item) for key, item in value.items()})
+        return _frozen_mapping(value)
     if isinstance(value, list):
         return _FrozenList(_frozen(item) for item in value)
     return value
@@ -186,7 +191,7 @@ def _candidates(data, canonical):
     candidates = []
     for value in _items(data.get("candidates"), "candidates"):
         item = _object(value, "candidate")
-        submitted_id = item.get("id")
+        submitted_id = _text(item.get("id"), "defect ID")
         key = _key(submitted_id)
         aliases = _ids(item, "aliases", {})
         identity = _register_aliases(canonical, key, aliases)
@@ -269,7 +274,8 @@ class Recovery(NamedTuple):
     reason: str
 
 
-class ReviewRound(NamedTuple):
+@dataclass(frozen=True)
+class ReviewRound:
     review_id: str
     index: int
     revision: str
