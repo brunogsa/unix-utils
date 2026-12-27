@@ -83,7 +83,11 @@ Claim one comment and exact approved draft per [versioned write](#saving-review-
 
   Keep `uncertain` and claim the sole retry by increasing `retries` from zero to one before sending.
 
-- On verified delivery, save `posted` and the nonempty string `reply_id` from the receipt. Preserve spent retries even on failure or restart.
+- For a new, existing or reconciled reply, require the GraphQL node `id` and `url` from [publication](../../address-pr-comments/SKILL.md). Save the URL with the receipt.
+
+  Set `reply_id` to the reply's nonempty string `id` and `delivery` to `posted` together.
+
+  Preserve spent retries even on failure or restart.
 
   Leave unsafe or failed retries pending. Report terminal failures as undeliverable.
 
