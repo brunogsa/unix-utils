@@ -24,6 +24,7 @@ class _Action(str, Enum):
     CHALLENGE = "challenge"
     RECOVERY = "recovery"
     INVESTIGATE = "investigate"
+    RESERVE_REPAIR = "reserve_repair"
 
 
 _MAX_ROUNDS = 8
@@ -67,6 +68,8 @@ class _Defect(NamedTuple):
             entry.confirmation, entry.authorized, entry.repair_reserved,
         )):
             return _Action.INVESTIGATE
+        if entry.repair_reserved is False and _confirmed_repair(entry, stalled=current):
+            return _Action.RESERVE_REPAIR
         return _Action.RECOVERY
 
     def reassess(self, challenge: Challenge) -> "_Defect":
@@ -122,6 +125,23 @@ def _review_findings(defects: dict[str, _Defect], current: ReviewRound, *, round
     for challenge in current.challenges:
         if challenge.id in defects:
             defects[challenge.id] = defects[challenge.id].reassess(challenge)
+
+
+def _confirmed_repair(entry: Recovery, *, stalled: ReviewRound) -> bool:
+    confirmation = entry.confirmation
+    if not entry.authorized or not entry.investigator or not confirmation:
+        return False
+    if not entry.cause or not entry.causal_evidence or not entry.approach:
+        return False
+    investigator = entry.investigator.strip().casefold()
+    return (
+        confirmation["name"].strip().casefold() != investigator
+        and confirmation["revision"] == entry.revision
+        and confirmation["cause"] == entry.cause
+        and confirmation["evidence"] == entry.causal_evidence
+        and entry.causal_evidence.strip() != entry.evidence.strip()
+        and entry.approach.strip() != stalled.repairs[entry.id].strip()
+    )
 
 
 def _legacy_defects(history: History) -> dict[str, _Defect]:
