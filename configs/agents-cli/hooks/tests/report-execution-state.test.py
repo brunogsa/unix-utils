@@ -621,3 +621,116 @@ def test_unrelated_session_events_cannot_clear_the_outstanding_warning(session, 
     resumed = warning(session)
     assert (original, unrelated, resumed) == (expected, {}, expected)
     assert STEP in resumed
+
+
+@pytest.mark.parametrize("goal", [GoalStatus.UNKNOWN, GoalStatus.STATUS_UNKNOWN])
+@pytest.mark.parametrize("receipt", [DISPLAY, REPLY])
+def test_unknown_goal_states_keep_their_status_and_require_a_new_receipt_for_a_confirmed_crash(
+    session, approval, goal, receipt,
+):
+    before = session.store.read()
+    session.publish(goal=goal)
+    original = warning(session, OPEN, event="abnormal_exit")
+    acknowledge_warning(session, receipt, delivery_text(session, original))
+    acknowledged = invoke(session)
+    crash = session.record(event="abnormal_exit")
+    save(session.folder / CRASH, crash | {"version": before.version - 1})
+    stale = invoke(session)
+    save(session.folder / CRASH, crash)
+    updated = warning(session)
+    repeated = warning(session)
+    acknowledge_warning(session, receipt, delivery_text(session, updated))
+    cleared = invoke(session)
+    session.publish(goal=GoalStatus.PAUSED)
+    paused = warning(session).lower()
+    session.publish(goal=GoalStatus.COMPLETED)
+    completed = warning(session).lower()
+    session.publish(goal=goal, is_cancelled=True)
+    cancelled = warning(session).lower()
+    assert ("interrupt" in original.lower(), acknowledged, stale, "crash" in updated.lower(), cleared) == (
+        True, {}, {}, True, {},
+    )
+    assert updated == repeated
+    assert "crash" not in original.lower()
+    for report in (original, updated):
+        status = report.lower().replace("_", " ")
+        assert f"goal {goal.value.replace('_', ' ')}" in status
+        assert "pending" in status and "read" in status
+    assert "paused" in paused and "completed" in completed and "cancel" in cancelled
+    assert all("crash" not in control for control in (paused, completed, cancelled))
+    assert session.store.read() == before
+
+
+def add_invoice_writes(store, *, invoices, resolution=None):
+    current = store.read()
+    for invoice in invoices:
+        intent = replace(PENDING, target=f"shop/unpublished-invoice-{invoice}")
+        current = store.begin(intent=intent, expected_version=current.version)
+        if resolution is not None:
+            outcome, need = resolution
+            current = store.hold(intent=intent, expected_version=current.version, outcome=outcome, need=need)
+    return current
+
+
+def test_pending_counts_distinguish_repeated_reports_from_distinct_writes_and_unclassified_work(session, approval):
+    first = warning(session, OPEN)
+    readback = (Unresolved.AMBIGUOUS, Need.READBACK)
+    pair = add_invoice_writes(session.store, invoices=[12], resolution=readback)
+    session.publish()
+    second = warning(session)
+    session.store.hold(intent=PENDING, expected_version=pair.version, outcome=Unresolved.AMBIGUOUS, need=Need.READBACK)
+    session.publish()
+    repeated = warning(session)
+    user_input = (Unresolved.EXHAUSTED, Need.USER_INPUT)
+    add_invoice_writes(session.store, invoices=range(13, 16), resolution=user_input)
+    add_invoice_writes(session.store, invoices=range(16, 20))
+    session.publish()
+    mixed = invoke(session)
+    current = add_invoice_writes(session.store, invoices=range(20, 44), resolution=readback)
+    session.publish()
+    many = invoke(session)
+    assert (Unresolved.AMBIGUOUS.value in first.lower(), first != second, second == repeated) == (True, True, True)
+    for reply, ambiguous in [(mixed, 2), (many, 26)]:
+        text = reply.get(VISIBLE, "").lower()
+        assert re.search(rf"\b{ambiguous} {Unresolved.AMBIGUOUS.value}\b", text)
+        assert re.search(rf"\b3 {Unresolved.EXHAUSTED.value}\b", text)
+        assert re.search(r"\b4 (?:other |remaining |unclassified )?pending\b", text)
+        assert "input" in text and "read" in text
+        assert "unpublished-invoice" not in json.dumps(reply)
+    assert len(many[VISIBLE]) <= len(mixed[VISIBLE]) + 16
+    assert session.store.read() == current
+
+
+def recover_transfer(store, sequence):
+    intent = replace(RECOVERED, target=f"shop/private-transfer-{sequence}")
+    step = f"transfer-verified-{sequence}"
+    receipt = store.root / f"{step}.receipt"
+    receipt.write_text(SECRET)
+    receipt.chmod(0o600)
+    pending = store.begin(intent=intent, expected_version=store.read().version)
+    key = Key(Action.RETRY, intent.operation)
+    retry = store.reserve(key=key, expected_version=pending.version)
+    store.confirm(intent=intent, expected_version=retry.version, step=step, evidence=receipt)
+
+
+@pytest.mark.parametrize("earlier", [0, 12], ids=["one-recovery", "long-history"])
+def test_the_latest_recovery_and_last_verified_step_each_link_their_own_private_evidence(session, approval, earlier):
+    for sequence in range(earlier):
+        recover_transfer(session.store, sequence)
+    confirmed = confirm_pending_write(session)
+    recovered, latest = confirmed.outcomes[-2:]
+    session.publish()
+    reply = invoke(session)
+    report = reply.get(VISIBLE, "")
+    recovered.evidence.chmod(0o644)
+    unsafe = invoke(session)
+    assert (recovered.step in report, str(recovered.evidence) in report) == (True, True)
+    assert latest.step in report and str(latest.evidence) in report
+    assert "recover" in report.lower()
+    if earlier:
+        assert re.search(rf"\b{earlier} (earlier|other|more|omitted)\b", report.lower())
+        assert str(session.evidence) not in report
+    assert "private-transfer" not in json.dumps(reply)
+    assert "verify" in unsafe.get(VISIBLE, "").lower()
+    assert str(recovered.evidence) not in json.dumps(unsafe)
+    assert recovered.step not in json.dumps(unsafe)
