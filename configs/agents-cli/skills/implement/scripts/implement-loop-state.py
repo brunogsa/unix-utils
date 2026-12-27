@@ -258,6 +258,13 @@ class FailedReview(NamedTuple):
     open_findings: set[str]
     resolved: set[str]
 
+    def has_consistent_findings(self, previous: "FailedReview | None") -> bool:
+        if previous is None:
+            return not self.resolved
+        if self.resolved and self.head == previous.head:
+            return False
+        return previous.open_findings - self.open_findings == self.resolved
+
 
 def finding_keys(values: object) -> set[str] | None:
     if not isinstance(values, list):
@@ -279,19 +286,21 @@ def failed_review(attempt: dict) -> FailedReview | None:
     resolved = finding_keys(review.get("resolved"))
     if not open_findings or resolved is None:
         return None
+    if open_findings & resolved:
+        return None
     return FailedReview(head, open_findings, resolved)
 
 
 def has_verified_progress(failed_attempts: list[dict]) -> bool:
+    if "review" not in failed_attempts[-2]:
+        return False
     previous = None
     seen = set()
     for attempt in failed_attempts[:-1]:
         if "review" not in attempt:
-            previous = None
             continue
         review = failed_review(attempt)
-        prior_findings = previous.open_findings if previous else set()
-        if review is None or not review.resolved.issubset(prior_findings):
+        if review is None or not review.has_consistent_findings(previous):
             return False
         seen.update(review.open_findings)
         previous = review
