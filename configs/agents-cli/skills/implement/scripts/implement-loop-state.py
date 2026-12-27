@@ -31,7 +31,7 @@ sys.path.insert(0, str(AGENTS_DIR / "lib"))
 sys.path.insert(0, str(AGENTS_DIR / "scripts"))
 from quality_metrics.atomic_write import write_text_atomically
 from review.decisions import Decision, decide
-from review.history import History, InvalidHistory, parse_json, validate_record
+from review.history import History, InvalidHistory, ReviewRound, parse_json, validate_record
 
 # Tunable constants.
 MAX_ATTEMPTS = 3
@@ -429,8 +429,8 @@ def task_dispatch(task: dict, attempts: list[dict]) -> tuple[int, TaskVerdict]:
         failures.extend(unmatched)
         if review.action != "pass" or attempts[-1]["result"] == "pass":
             verdict = TaskVerdict(review.action, f"task {task_id} review: {review.reason}")
-    latest = next((a for a in reversed(attempts) if "review" not in a or a["result"] == "blocked"), None)
-    if latest and latest["result"] == "blocked":
+    has_human_stop = task.get("status") == "blocked" or any(attempt["result"] == "blocked" for attempt in attempts)
+    if has_human_stop:
         return len(failures), TaskVerdict("stuck", f"task {task_id} reported blocked; only the human can clear it, so no retry is issued")
     if verdict.action == "stuck":
         return len(failures), verdict
@@ -549,8 +549,6 @@ def retains_item(*, field: str, item, after: dict) -> bool:
     entries = after[field]
     if item in entries:
         return True
-    if field == "remaining":
-        return item in after["closed"] and item in after["attempted"]
     if field == "candidates" and not item.get("ruling"):
         mutable = ("ruling", "reason")
     elif field in ("checks", "specialists") and item["outcome"] == "pending":
@@ -565,7 +563,7 @@ def retains_item(*, field: str, item, after: dict) -> bool:
     return any(evidence.items() <= entry.items() for entry in entries)
 
 
-def require_saved_evidence(*, before: dict, after: dict) -> None:
+def require_saved_evidence(*, before: dict, after: dict, prior_remaining: tuple[str, ...], current: ReviewRound) -> None:
     pending = before["verdict"] == "pending"
     additions = {"challenges", "recoveries"}
     if pending:
@@ -573,13 +571,16 @@ def require_saved_evidence(*, before: dict, after: dict) -> None:
     for field, value in before.items():
         if field not in additions and after.get(field) != value:
             raise InvalidHistory(f"Round {before['index']} changed {field}")
-    for field in additions - {"verdict"}:
+    repaired = set(current.closed).intersection(current.attempted)
+    if set(prior_remaining).difference(current.remaining, repaired):
+        raise InvalidHistory(f"Round {before['index']} lost evidence in remaining")
+    for field in additions - {"verdict", "remaining"}:
         for item in before[field]:
             if not retains_item(field=field, item=item, after=after):
                 raise InvalidHistory(f"Round {before['index']} lost evidence in {field}")
 
 
-def require_continuity(*, previous: dict, history: dict) -> None:
+def require_continuity(*, previous: dict, history: dict, saved: History, proposed: History) -> None:
     assignment = previous["assignment"]
     for field in ("review_id", "base", "mode"):
         if assignment[field] != history["assignment"][field]:
@@ -592,7 +593,8 @@ def require_continuity(*, previous: dict, history: dict) -> None:
         last = len(prior) - 1
         if rounds[:last] != prior[:last]:
             raise InvalidHistory("Earlier rounds must match the saved review")
-        require_saved_evidence(before=prior[last], after=rounds[last])
+        require_saved_evidence(before=prior[last], after=rounds[last],
+                               prior_remaining=saved.rounds[last].remaining, current=proposed.rounds[last])
 
 
 def record_rounds(*, attempts: list[dict], task_id: str, history: History, deliveries: list[dict]) -> None:
@@ -604,18 +606,19 @@ def record_rounds(*, attempts: list[dict], task_id: str, history: History, deliv
             attempts.append({"task": task_id, "result": current.verdict, "review": reference})
 
 
-def saved_deliveries(*, task: dict, legacy: list[dict], deliveries: list[dict]) -> None:
+def saved_deliveries(*, task: dict, legacy: list[dict], deliveries: list[dict]) -> History | None:
     previous = task.get("review_history")
     if previous is None:
         if deliveries:
             raise InvalidHistory(f"Missing review history for task {task['id']}")
-        return
+        return None
     assignment = previous["assignment"]
     saved = validate_record({**previous, "legacy_attempts": legacy}, expected_assignment=assignment,
                             actual_revision=assignment["revision"])
     unmatched, _ = delivery_verdict(saved, deliveries)
     if unmatched or len(deliveries) != len(saved.rounds):
         raise InvalidHistory(f"Task {task['id']} requires matching review deliveries")
+    return saved
 
 
 def require_valid_delivery(*, task_id: str, history: History) -> None:
@@ -640,13 +643,13 @@ def apply_review(*, state: dict, update: dict) -> bool:
     history = task_history({**task, "review_history": proposed}, legacy)
     require_valid_delivery(task_id=task_id, history=history)
     deliveries = reviews[len(legacy):]
-    saved_deliveries(task=task, legacy=legacy, deliveries=deliveries)
+    saved = saved_deliveries(task=task, legacy=legacy, deliveries=deliveries)
     if previous == proposed:
         return False
     if update["previous"] != previous:
         raise InvalidHistory(f"Review for task {task_id} changed since the last read")
-    if previous is not None:
-        require_continuity(previous=previous, history=proposed)
+    if saved is not None:
+        require_continuity(previous=previous, history=proposed, saved=saved, proposed=history)
     record_rounds(attempts=state["attempts"], task_id=task_id, history=history, deliveries=deliveries)
     task["review_history"] = proposed
     return True
