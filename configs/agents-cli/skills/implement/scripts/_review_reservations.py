@@ -94,12 +94,15 @@ def _recovery_changes(*, saved: History | None, proposed: History) -> list[Recov
 def _require_only_claim(*, previous: dict, proposed: dict, saved: History, change: Recovery, action: _Action) -> None:
     expected = deepcopy(previous)
     index = next(i for i, item in enumerate(saved.rounds[-1].recoveries) if item.id == change.id)
-    entry = expected["rounds"][-1]["recoveries"][index]
-    if action == _Action.INVESTIGATE:
-        entry["investigator"] = change.investigator
-    else:
-        entry["repair_reserved"] = True
-    if expected != proposed:
+    for current in expected["rounds"]:
+        if current["index"] != change.round:
+            continue
+        entry = current["recoveries"][index]
+        if action == _Action.INVESTIGATE:
+            entry["investigator"] = change.investigator
+        else:
+            entry["repair_reserved"] = True
+    if not same_json(saved=expected, proposed=proposed):
         raise InvalidHistory(f"{change.id} requires a separate save for its reservation")
 
 
