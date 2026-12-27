@@ -167,6 +167,45 @@ def test_ignored_links_to_other_worktrees_stay_out_of_the_selected_checkouts_mea
         assert (tree / "settings.local").read_text() == selected
 
 
+@pytest.mark.parametrize("revision", ["HEAD", None], ids=["committed", "working"])
+def test_metrics_keep_local_packages_and_sources_without_exposing_sibling_dependencies(selected_checkouts, revision):
+    selected, _, roots = selected_checkouts
+    repo = roots[selected]
+    sibling = roots["shipping" if selected == "invoice" else "invoice"]
+    package = repo / "packages/invoices"
+    package.mkdir(parents=True)
+    (package / "index.js").write_text("export const total = 100;")
+    commit_all(repo, "Track the invoice source")
+    (package / "orders.json").write_text("[100]")
+    (package / "current.js").symlink_to("index.js")
+    local = repo / "app/node_modules/@store/invoices"
+    local.mkdir(parents=True)
+    (local / "version").write_text(selected)
+    foreign = sibling / "node_modules"
+    foreign.mkdir()
+    (foreign / "version").write_text("private")
+    (repo / "node_modules").symlink_to(foreign)
+    (repo / "web").mkdir()
+    (repo / "web/node_modules").symlink_to(foreign)
+    redirect = package / "redirect"
+    redirect.symlink_to(foreign)
+    (package / "node_modules").symlink_to(redirect)
+
+    with checked_tree(repo, revision, "HEAD", []) as tree:
+        assert (tree / "packages/invoices/index.js").read_text() == "export const total = 100;"
+        if revision is None:
+            assert (tree / "packages/invoices/orders.json").read_text() == "[100]"
+            current = tree / "packages/invoices/current.js"
+            assert current.is_symlink()
+            assert current.read_text() == "export const total = 100;"
+        assert (tree / "app/node_modules/@store/invoices/version").read_text() == selected
+        excluded = ("node_modules", "web/node_modules", "packages/invoices/node_modules", "packages/invoices/redirect")
+        exposed = {
+            path for path in excluded if (tree / path).is_symlink() or (tree / path).exists()
+        }
+        assert exposed == set()
+
+
 def test_dependencies_redirected_to_other_worktrees_stay_out_of_the_selected_checkouts_measurement(
     selected_checkouts, tmp_path,
 ):
