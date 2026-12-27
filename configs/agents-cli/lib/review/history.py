@@ -255,7 +255,8 @@ def _require(data, field, expected):
 def _failure_findings(item, *, canonical, verdict, outcome) -> tuple[str, ...]:
     if _FINDING_IDS not in item:
         return ()
-    if canonical is None or verdict != _Outcome.FAIL or outcome != _Outcome.FAIL:
+    can_cite_findings = canonical is not None and verdict == _Outcome.FAIL and outcome == _Outcome.FAIL
+    if not can_cite_findings:
         raise InvalidHistory("Only failed checks in a failed round can cite findings")
     ids = _known_ids(item, field=_FINDING_IDS, canonical=canonical)
     if not ids:
