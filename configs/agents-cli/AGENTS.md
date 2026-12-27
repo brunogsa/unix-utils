@@ -31,6 +31,9 @@
 - [Instruction] **CRITICAL: Ask me when my intent remains unclear.** Only when I'm away may you make an informed guess about what I want. Keep any resulting change reversible.
   - [Why] A wrong guess can lead to work I never wanted.
 
+- [Instruction] Never end the turn while any [question you sent through a tool](skills/interview-for-decisions/SKILL.md) is pending, even an optional one.
+  - [Why] Ending the turn can close the question while I'm reading it or typing my answer.
+
 - [Instruction] Tell me what you verified and what you assumed.
   - [Why] I can check your interpretation and correct it before more work depends on it.
 

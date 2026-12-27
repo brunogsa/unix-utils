@@ -46,13 +46,11 @@ Cite the relevant primary sources when professional practice informs the decisio
 
 Group independent decisions up to the question tool's limit so the user can answer them in one round. Before asking, save each numbered question and what its options mean in the brief.
 
-Assign independent work before waiting for answers. Only work that depends on the decisions needs to wait.
-
 Include the decision and each option's benefits and costs in the question itself.
 
 Put your recommendation first and explain how it fits the objective. Allow a free-text alternative.
 
-Use the available question tool. Keep the turn open until the user answers, skips or replaces each required question. A queued question can disappear when the turn ends.
+Use the available question tool. If it queues a question, [wait for every answer](#wait-for-every-answer).
 
 If scrolling moves through the expanded Codex question instead of the chat and these shortcuts appear, explain them once with the first question. Use `Shift+Right for chat scrollback, Shift+Left to return`.
 
@@ -61,6 +59,16 @@ Leave the picker collapsed if the user closes it to read.
 Ask in free-text chat only when you cannot offer a set of options.
 
 After each batch, use the latest answers to decide which questions the user can answer next.
+
+## Wait for every answer
+
+Track each question separately, including optional questions and questions sent together. A tool receipt only confirms delivery. Clear a question when the user answers it, explicitly skips it or replaces it.
+
+Continue independent work, send progress updates and queue other independent questions. Wait for the answers before doing work that depends on them.
+
+Before sending a final answer, check every queued question against the replies. After compaction, recover outstanding questions from the conversation and interview brief. An unrelated message leaves them open.
+
+If any question remains and you have no independent work left, use the available wait tool. If it times out, check for replies and wait again. Silence never closes a question.
 
 ## Dispatch subagents for environment-answerable facts
 
