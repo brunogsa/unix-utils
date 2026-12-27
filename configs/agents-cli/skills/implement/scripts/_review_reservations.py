@@ -110,6 +110,13 @@ def _require_only_claim(*, previous: dict, proposed: dict, saved: History, chang
         raise InvalidHistory(f"{change.id} requires a separate save for its reservation")
 
 
+def _require_saved_investigation(*, saved: History, entry: Recovery) -> None:
+    claim = entry._replace(cause=None, causal_evidence=None, approach=None, confirmation=None,
+                           authorized=None, repair_reserved=None)
+    if not claim.investigator or claim not in saved.rounds[-1].recoveries:
+        raise InvalidHistory(f"{entry.id} requires a separately claimed investigation")
+
+
 def validate_recovery_change(*, task: dict, saved: History | None, proposed: History, record: dict) -> DispatchReceipt | None:
     changes = _recovery_changes(saved=saved, proposed=proposed)
     if not changes:
@@ -124,6 +131,8 @@ def validate_recovery_change(*, task: dict, saved: History | None, proposed: His
         _require_only_claim(previous=task["review_history"], proposed=record, saved=saved, change=entry, action=receipt.action)
     elif decide(proposed).actions.get(entry.id) != _Action.RESERVE_REPAIR:
         raise InvalidHistory(f"{entry.id} requires a saved investigation and independent confirmation")
+    else:
+        _require_saved_investigation(saved=saved, entry=entry)
     return receipt
 
 
