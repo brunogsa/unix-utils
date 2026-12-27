@@ -361,10 +361,11 @@ def test_rejects_a_late_poll_that_would_repeat_a_repair_or_reply(tmp_path):
 
 
 def test_rejects_a_legacy_writer_that_would_erase_a_saved_review(tmp_path):
-    legacy = build_mid_watch_state()
-    watch_state.write_state(tmp_path, WATCH_KEY, legacy)
+    watch_state.write_state(tmp_path, WATCH_KEY, build_mid_watch_state())
     completed = watch_with_thread_fix(verified=True)
     watch_state.write_state(tmp_path, WATCH_KEY, completed)
+    legacy = deepcopy(completed)
+    del legacy["review_progress"]
 
     with pytest.raises(watch_state.WatchStateError):
         watch_state.write_state(tmp_path, WATCH_KEY, legacy)
