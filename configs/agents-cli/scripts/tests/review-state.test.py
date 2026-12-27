@@ -8,7 +8,9 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[1] / "review-state.py"
 sys.path.insert(0, str(SCRIPT.parents[1] / "lib"))
 from review.tests.test_decisions import ENVIRONMENT, MERGE, PACKAGES, TEST_FILE, review, stalled_reviews
-from review.tests.test_history import CHECK, RENAMED, REVIEWER, assignment, candidate, challenge, recovery
+from review.tests.test_history import (
+    CHECK, FIRST_HEAD, RENAMED, REVIEWER, SECOND_HEAD, assignment, candidate, challenge, recovery,
+)
 
 
 def record_for(*rounds: dict) -> dict:
@@ -374,6 +376,131 @@ def test_help_explains_how_to_supply_independent_expectations(tmp_path):
 def test_rejects_damaged_records_with_a_diagnostic(tmp_path, raw):
     result = run_cli(tmp_path, follow_up(), raw=raw)
     assert result.returncode == 1
+    assert result.stderr.strip()
+    assert "Traceback" not in result.stderr
+    assert not result.stdout
+
+
+def assert_refused(result: subprocess.CompletedProcess, key: str):
+    if result.returncode:
+        assert_invalid(result, key)
+        return
+    response = json.loads(result.stdout)
+    assert response["result"] == "blocked", response
+    assert not response["can_review"]
+    assert response["actions"] == {}
+    assert any(key in reason for reason in response["reasons"])
+
+
+def test_a_pass_cannot_list_a_previously_closed_defect_as_remaining_without_evidence_of_return(tmp_path):
+    initial = review(1, discovered=(MERGE, PACKAGES), remaining=(MERGE, PACKAGES))
+    partial = review(2, attempted=(MERGE,), closed=(MERGE,), remaining=(PACKAGES,))
+    final = review(3, attempted=(PACKAGES,), closed=(PACKAGES,))
+    record = record_for(initial, partial, final)
+    assert decision(tmp_path, record)["result"] == "pass"
+    final["remaining"] = [MERGE]
+    assert_refused(run_cli(tmp_path, record), MERGE)
+
+
+@pytest.mark.parametrize("status", ["open", "pending"])
+@pytest.mark.parametrize("resume", ["handoff", "interrupted", "unauthorized-closure"])
+def test_recovery_prevents_a_normal_repair_and_approval_after_restart(tmp_path, status, resume):
+    initial = review(1, discovered=(PACKAGES, MERGE), remaining=(PACKAGES, MERGE))
+    mixed = review(2, attempted=(PACKAGES,), remaining=(PACKAGES, MERGE))
+    mixed["recoveries"] = [dict(recovery(status), id=PACKAGES, round=2, attempts=1)]
+    rounds = [initial, mixed]
+    if resume == "interrupted":
+        interrupted = review(3, attempted=(MERGE,), remaining=(PACKAGES,))
+        interrupted.update(verdict="pending", checks=[], specialists=[])
+        rounds.append(interrupted)
+    if resume == "unauthorized-closure":
+        rounds.append(review(3, attempted=(MERGE, PACKAGES), closed=(MERGE, PACKAGES)))
+    result = run_cli(tmp_path, record_for(*rounds))
+    if result.returncode or resume == "unauthorized-closure":
+        assert_refused(result, PACKAGES)
+        return
+    response = json.loads(result.stdout)
+    assert response["result"] in ("fail", "pending", "blocked"), response
+    assert PACKAGES in response["open_ids"]
+    assert response["actions"].get(PACKAGES) != "repair", response
+    if response["can_review"]:
+        assert response["actions"] == {PACKAGES: "recovery", MERGE: "repair"}
+    else:
+        assert response["actions"] == {}
+        assert PACKAGES in response["pending_work"]
+
+
+def test_a_second_return_requires_a_different_approach_from_the_last_verified_repair(tmp_path):
+    initial = review(1, discovered=(PACKAGES, MERGE), remaining=(PACKAGES, MERGE))
+    first = review(2, attempted=(PACKAGES,), closed=(PACKAGES,), remaining=(MERGE,))
+    returned = review(3, discovered=(PACKAGES,), remaining=(MERGE, PACKAGES))
+    second = review(4, attempted=(PACKAGES,), closed=(PACKAGES,), remaining=(MERGE,))
+    again = review(5, discovered=(PACKAGES,), remaining=(MERGE, PACKAGES))
+    for current in (returned, again):
+        current["candidates"][0]["category"] = "regression"
+    reassessment = dict(challenge("accepted"), id=PACKAGES, round=5)
+    again["challenges"] = [reassessment]
+    record = record_for(initial, first, returned, second, again)
+    permitted = decision(tmp_path, record)
+    assert permitted["actions"] == {PACKAGES: "repair", MERGE: "repair"}
+    assert permitted["stalls"][PACKAGES] == permitted["recurrences"][PACKAGES] == 2
+    reassessment["revised_approach"] = second["repairs"][PACKAGES]
+    assert decision(tmp_path, record)["actions"] == {PACKAGES: "challenge", MERGE: "repair"}
+
+
+def test_a_verified_legacy_closure_counts_once_when_the_same_defect_returns(tmp_path):
+    current = review(1, discovered=(PACKAGES,), remaining=(MERGE, PACKAGES))
+    current["candidates"][0]["category"] = "regression"
+    record = record_for(current)
+    record["legacy_attempts"] = [
+        {"result": "fail", "review": {"head": FIRST_HEAD, "open": [PACKAGES, MERGE], "resolved": []}},
+        {"result": "fail", "review": {"head": SECOND_HEAD, "open": [MERGE], "resolved": [PACKAGES]}},
+    ]
+    result = decision(tmp_path, record)
+    assert result["round"] == 3
+    assert set(result["open_ids"]) == {MERGE, PACKAGES}
+    assert result["closed_ids"] == []
+    assert result["recurrences"] == {MERGE: 0, PACKAGES: 1}
+    assert result["stalls"] == {MERGE: 0, PACKAGES: 1}
+    assert result["actions"] == {MERGE: "repair", PACKAGES: "repair"}
+
+
+@pytest.mark.parametrize("index,category", [(1, "suggestoin"), (2, "safety ")])
+def test_rejects_unknown_or_padded_categories_before_deciding_whether_a_finding_blocks(tmp_path, index, category):
+    record = with_finding("safety")
+    record["rounds"][index - 1]["candidates"][0]["category"] = category
+    assert_invalid(run_cli(tmp_path, record), "category")
+
+
+def test_eight_completed_legacy_failures_explain_why_no_new_round_can_start(tmp_path):
+    record = {"assignment": assignment(), "rounds": [], "legacy_attempts": [
+        {"result": "fail", "review": {"head": f"{index:040x}", "open": [MERGE], "resolved": []}}
+        for index in range(1, 9)
+    ]}
+    result = decision(tmp_path, record)
+    assert result["result"] == "blocked", result
+    assert result["round"] == 8
+    assert result["pending_work"] and MERGE in result["pending_work"]
+    assert not result["can_review"]
+    assert result["actions"] == {}
+    assert result["reasons"]
+
+
+def test_an_approval_conflicting_with_a_confirmed_regression_names_the_blocker(tmp_path):
+    record = with_finding("regression")
+    record["rounds"][-1]["remaining"] = [ENVIRONMENT]
+    result = decision(tmp_path, record)
+    assert result["result"] == "blocked"
+    assert not result["can_review"]
+    assert result["actions"] == {}
+    assert any(ENVIRONMENT in reason for reason in result["reasons"]), result
+
+
+@pytest.mark.parametrize("arguments", [[], ["-"], ["--unknown"]])
+def test_bad_arguments_report_a_diagnostic_on_stderr_and_exit_one(tmp_path, arguments):
+    result = subprocess.run([sys.executable, str(SCRIPT), *arguments], cwd=tmp_path,
+                            input="", text=True, capture_output=True)
+    assert result.returncode == 1, result.stderr
     assert result.stderr.strip()
     assert "Traceback" not in result.stderr
     assert not result.stdout
