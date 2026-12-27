@@ -990,6 +990,65 @@ def exhausted_watch():
     return saved
 
 
+@pytest.fixture(params=[
+    pytest.param({"checks": []}, id="missing timeout check"),
+    pytest.param({"specialists": []}, id="missing focused specialist"),
+    pytest.param({"check_outcome": "fail"}, id="failed check"),
+    pytest.param({"specialist_outcome": "pending"}, id="pending specialist"),
+    pytest.param({"specialist_outcome": "blocked"}, id="blocked specialist"),
+    pytest.param({"verdict": "blocked"}, id="blocked verdict with passing results"),
+    pytest.param({"verdict": "pending"}, id="pending verdict with passing results"),
+    pytest.param({"verdict": "pending", "unruled": True}, id="pending candidate ruling"),
+    pytest.param({"reviewer": PACKAGES, "specialists": []}, id="missing specialist named after an open defect"),
+])
+def incomplete_final_review(request):
+    state = exhausted_watch()
+    record = state["review_progress"]["record"]
+    current = record["rounds"][-1]
+    changes = request.param.copy()
+    reviewer = changes.pop("reviewer", "focused")
+    record["assignment"].update(reviewers=[reviewer], checks=["timeout"])
+    for assessment in record["rounds"]:
+        assessment["specialists"][0]["name"] = reviewer
+        assessment["checks"][0]["name"] = "timeout"
+    if changes.pop("unruled", False):
+        discovery = pending_discovery()["review_progress"]["record"]
+        current["candidates"] = discovery["rounds"][-1]["candidates"]
+    current["checks"][0]["outcome"] = changes.pop("check_outcome", "pass")
+    current["specialists"][0]["outcome"] = changes.pop("specialist_outcome", "pass")
+    current.update(changes)
+    return state
+
+
+def test_a_versioned_hold_preserves_the_active_review_when_round_eight_is_incomplete(tmp_path, incomplete_final_review):
+    watch_state.write_state(tmp_path, WATCH_KEY, incomplete_final_review)
+    snapshot = watch_state.read_state(tmp_path, WATCH_KEY)
+    path = watch_state.get_state_path(tmp_path, WATCH_KEY)
+    original = path.read_bytes()
+    proposed = assign_after_hold(snapshot)
+    rejection = None
+    try:
+        watch_state.write_state(tmp_path, WATCH_KEY, proposed, previous=snapshot)
+    except watch_state.WatchStateError as error:
+        rejection = error
+    assert path.read_bytes() == original
+    assert type(rejection) is watch_state.WatchStateError
+
+
+def test_restart_rejects_a_held_review_with_an_incomplete_eighth_round(tmp_path, incomplete_final_review):
+    held = assign_after_hold(incomplete_final_review)
+    path = watch_state.get_state_path(tmp_path, WATCH_KEY)
+    path.write_text(json.dumps(held), encoding="utf-8")
+    resumed = None
+    rejection = None
+    try:
+        resumed = watch_state.read_state(tmp_path, WATCH_KEY)
+    except watch_state.WatchStateError as error:
+        rejection = error
+    assert resumed != held
+    assert type(rejection) is watch_state.WatchStateError
+
+
 def test_an_independent_comment_can_start_after_exhaustion_without_approving_the_blocked_fix(tmp_path):
     exhausted = exhausted_watch()
     watch_state.write_state(tmp_path, WATCH_KEY, exhausted)
