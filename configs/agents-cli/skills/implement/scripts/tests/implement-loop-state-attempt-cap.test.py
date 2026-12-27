@@ -501,6 +501,15 @@ def test_only_matching_recorded_review_attempts_are_free_of_ordinary_dispatch_ch
     assert budget["non_pass_dispatches"] == 1
 
 
+def test_a_timeout_with_matching_review_references_costs_one_dispatch_and_stops_the_task(tmp_path):
+    history = review_history(2)
+    attempts = review_attempts(history)
+    attempts[-1]["result"] = "timeout"
+    budget = verdict_for(tmp_path, attempts, history=history, single_task=True, flag="--budget")
+    assert budget["non_pass_dispatches"] == 1
+    assert verdict_for(tmp_path, attempts, history=history, single_task=True)["action"] == "stuck"
+
+
 def saved_run(tmp_path, history, *, previous=None, status="pending"):
     task = {
         "id": "4", "status": status, "depends_on": [],
