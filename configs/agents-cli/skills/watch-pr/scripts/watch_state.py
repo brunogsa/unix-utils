@@ -69,6 +69,10 @@ def read_state(folder, watch_key):
     return state
 
 
+def review_decision(state, *, expected_assignment, actual_revision):
+    return None
+
+
 def start_new_watch(earlier_state, window_start):
     """Return a state with fresh caps and a new window.
 

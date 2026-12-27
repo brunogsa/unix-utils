@@ -9,11 +9,18 @@ Usage:
 """
 
 import importlib.util
+import json
 from pathlib import Path
+import sys
 
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "watch_state.py"
+sys.path.insert(0, str(SCRIPT.parents[3] / "lib"))
+from review.tests.test_decisions import PACKAGES, review
+from review.tests.test_history import assignment
+
+
 spec = importlib.util.spec_from_file_location("watch_state", SCRIPT)
 if spec is None or spec.loader is None:
     raise ImportError(f"cannot load {SCRIPT}")
@@ -166,5 +173,208 @@ def test_should_refuse_a_state_that_cannot_be_saved_as_json_and_leave_no_file_be
     assert list(tmp_path.iterdir()) == []
 
 
+COMMENT = "PRRC_205"
+REPLY = "PRRC_318"
+DRAFT = "Corrigi a instalação em lote e conferi os pacotes instalados."
+FIX_HEAD = f"{2:040x}"
 
 
+def thread_review(*, verified):
+    initial = review(1, discovered=(PACKAGES,), remaining=(PACKAGES,))
+    correction = review(2, attempted=(PACKAGES,), closed=(PACKAGES,))
+    if not verified:
+        correction.update(verdict="pending", specialists=[], checks=[], remaining=[PACKAGES], closed=[])
+    expected = assignment(correction["revision"])
+    for current in (initial, correction):
+        current.update(scope=expected["scope"], criteria=expected["criteria"])
+    finding = initial["candidates"][0]
+    finding.update(ruling_id=PACKAGES, ruling_revision=initial["revision"], ruling_round=1)
+    return {"assignment": expected, "rounds": [initial, correction]}
+
+
+def watch_with_thread_fix(*, verified):
+    state = build_mid_watch_state()
+    record = thread_review(verified=verified)
+    state.update(
+        rounds_spent=4,
+        reviewed_shas=[record["assignment"]["revision"]],
+        previous_poll_ended_at="2026-11-28T12:45:00Z",
+        last_push="2026-11-28T12:40:00Z",
+        address_retries=1,
+        review_progress={
+            "record": record,
+            "replies": {COMMENT: {
+                "draft": DRAFT,
+                "delivery": "posted" if verified else "draft",
+                "reply_id": REPLY if verified else None,
+            }},
+        },
+    )
+    return state
+
+
+def test_preserves_review_progress_across_polls_and_restarts_without_changing_the_watch_deadline_or_push_allowance(tmp_path):
+    pending = watch_with_thread_fix(verified=False)
+    watch_state.write_state(tmp_path, WATCH_KEY, pending)
+    poll = watch_state.read_state(tmp_path, WATCH_KEY)
+    assert poll == pending
+    completed = watch_with_thread_fix(verified=True)
+    poll["review_progress"] = completed["review_progress"]
+    watch_state.write_state(tmp_path, WATCH_KEY, poll)
+    resumed = watch_state.read_state(tmp_path, WATCH_KEY)
+    assert resumed == completed
+
+    restarted = watch_state.start_new_watch(resumed, NEW_WINDOW_START)
+    assert restarted.get("review_progress") == completed["review_progress"]
+    assert restarted["window_start"] == NEW_WINDOW_START
+    assert restarted["rounds_spent"] == 0
+    assert restarted["reviewed_shas"] == []
+    assert restarted.get("address_retries", 0) == 0
+    outcome = watch_state.review_decision(restarted, expected_assignment=assignment(FIX_HEAD), actual_revision=FIX_HEAD)
+    assert outcome.result == "pass"
+    assert outcome.round == 2
+    assert outcome.closed_ids == (PACKAGES,)
+
+
+def test_restart_keeps_the_pending_check_and_draft_after_the_last_allowed_push():
+    earlier = watch_with_thread_fix(verified=False)
+    restarted = watch_state.start_new_watch(earlier, NEW_WINDOW_START)
+    assert restarted.get("review_progress") == earlier["review_progress"]
+    outcome = watch_state.review_decision(restarted, expected_assignment=assignment(FIX_HEAD), actual_revision=FIX_HEAD)
+    assert outcome.result == "pending"
+    assert outcome.round == 2
+    assert outcome.open_ids == (PACKAGES,)
+    assert not outcome.can_review
+    restarted["review_progress"]["replies"][COMMENT]["draft"] = "Revisei a correção."
+    assert earlier["review_progress"]["replies"][COMMENT]["draft"] == DRAFT
+
+
+def test_an_unconfirmed_post_must_be_reconciled_before_the_same_reply_can_be_sent_again(tmp_path):
+    uncertain = watch_with_thread_fix(verified=True)
+    uncertain["review_progress"]["replies"][COMMENT].update(delivery="uncertain", reply_id=None)
+    watch_state.write_state(tmp_path, WATCH_KEY, uncertain)
+    resumed = watch_state.start_new_watch(watch_state.read_state(tmp_path, WATCH_KEY), NEW_WINDOW_START)
+    assert resumed.get("review_progress") == uncertain["review_progress"]
+    resumed["review_progress"]["replies"][COMMENT]["delivery"] = "draft"
+
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, resumed)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == uncertain
+
+
+@pytest.mark.parametrize("empty", [False, True])
+def test_rejects_a_changed_head_even_before_the_first_round(*, empty):
+    state = watch_with_thread_fix(verified=True)
+    if empty:
+        state["review_progress"].update(record={"assignment": assignment(FIX_HEAD), "rounds": []}, replies={})
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.review_decision(state, expected_assignment=assignment(FIX_HEAD), actual_revision="f" * 40)
+
+
+def test_rejects_a_different_requested_scope_for_the_saved_approval():
+    state = watch_with_thread_fix(verified=True)
+    expected = dict(assignment(FIX_HEAD), scope="uninstall.sh")
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.review_decision(state, expected_assignment=expected, actual_revision=FIX_HEAD)
+
+
+def test_an_empty_review_has_no_approval():
+    state = build_mid_watch_state()
+    state["review_progress"] = {"record": {"assignment": assignment(FIX_HEAD), "rounds": []}, "replies": {}}
+    outcome = watch_state.review_decision(state, expected_assignment=assignment(FIX_HEAD), actual_revision=FIX_HEAD)
+    assert outcome and outcome.result == "pending"
+    assert outcome.round == 0
+
+
+def test_legacy_watch_counters_alone_cannot_prove_approval():
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.review_decision(build_mid_watch_state(), expected_assignment=assignment(FIX_HEAD), actual_revision=FIX_HEAD)
+
+
+def test_build_repair_and_poll_retries_leave_the_review_at_its_pending_check(tmp_path):
+    pending = watch_with_thread_fix(verified=False)
+    pending["rounds_spent"] = 3
+    watch_state.write_state(tmp_path, WATCH_KEY, pending)
+    poll = watch_state.read_state(tmp_path, WATCH_KEY)
+    poll.update(rounds_spent=4, address_retries=2, previous_poll_ended_at="2026-11-28T12:50:00Z")
+    watch_state.write_state(tmp_path, WATCH_KEY, poll)
+
+    restarted = watch_state.start_new_watch(watch_state.read_state(tmp_path, WATCH_KEY), NEW_WINDOW_START)
+    assert restarted.get("review_progress") == pending["review_progress"]
+
+
+def test_rejects_a_different_review_identity_for_the_same_pending_correction(tmp_path):
+    pending = watch_with_thread_fix(verified=False)
+    watch_state.write_state(tmp_path, WATCH_KEY, pending)
+    replacement = watch_with_thread_fix(verified=True)
+    record = replacement["review_progress"]["record"]
+    record["assignment"]["review_id"] = "install-5"
+    for current in record["rounds"]:
+        current["review_id"] = "install-5"
+
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, replacement)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == pending
+
+
+def test_rejects_a_late_poll_that_would_repeat_a_repair_or_reply(tmp_path):
+    watch_state.write_state(tmp_path, WATCH_KEY, watch_with_thread_fix(verified=False))
+    stale = watch_state.read_state(tmp_path, WATCH_KEY)
+    completed = watch_with_thread_fix(verified=True)
+    watch_state.write_state(tmp_path, WATCH_KEY, completed)
+
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, stale)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == completed
+
+
+def test_rejects_a_legacy_writer_that_would_erase_a_saved_review(tmp_path):
+    legacy = build_mid_watch_state()
+    watch_state.write_state(tmp_path, WATCH_KEY, legacy)
+    completed = watch_with_thread_fix(verified=True)
+    watch_state.write_state(tmp_path, WATCH_KEY, completed)
+
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, legacy)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == completed
+
+
+def test_rejects_a_conflicting_reply_receipt_for_the_same_comment(tmp_path):
+    completed = watch_with_thread_fix(verified=True)
+    watch_state.write_state(tmp_path, WATCH_KEY, completed)
+    competing = watch_state.read_state(tmp_path, WATCH_KEY)
+    competing["review_progress"]["replies"][COMMENT]["reply_id"] = "PRRC_319"
+
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, competing)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == completed
+
+
+def test_rejects_a_saved_review_without_its_record(tmp_path):
+    state = watch_with_thread_fix(verified=True)
+    del state["review_progress"]["record"]
+    state_path = watch_state.get_state_path(tmp_path, WATCH_KEY)
+    state_path.write_text(json.dumps(state), encoding="utf-8")
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.read_state(tmp_path, WATCH_KEY)
+
+
+def test_rejects_a_saved_review_without_its_reply_history(tmp_path):
+    state = watch_with_thread_fix(verified=True)
+    del state["review_progress"]["replies"]
+    state_path = watch_state.get_state_path(tmp_path, WATCH_KEY)
+    state_path.write_text(json.dumps(state), encoding="utf-8")
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.read_state(tmp_path, WATCH_KEY)
+
+
+def test_rejects_a_stale_review_ruling_before_it_can_replace_saved_work(tmp_path):
+    pending = watch_with_thread_fix(verified=False)
+    watch_state.write_state(tmp_path, WATCH_KEY, pending)
+    completed = watch_with_thread_fix(verified=True)
+    record = completed["review_progress"]["record"]
+    record["rounds"][0]["candidates"][0]["ruling_revision"] = record["assignment"]["revision"]
+
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, completed)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == pending
