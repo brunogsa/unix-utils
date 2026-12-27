@@ -174,6 +174,17 @@ def test_accepting_a_changed_diagnosis_and_approach_only_permits_that_defects_th
     assert set(replay([*rounds, successful]).closed_ids) == {PACKAGES}
 
 
+def test_the_original_repair_cannot_close_a_defect_after_accepting_a_new_approach():
+    rounds = stalled_reviews()
+    rounds[-1]["challenges"] = [dict(challenge(ACCEPTED), round=3, id=PACKAGES)]
+    rounds.append(review(4, attempted=(PACKAGES,), closed=(PACKAGES,)))
+    decision = replay(rounds)
+    assert decision.result == BLOCKED
+    assert decision.open_ids == (PACKAGES,)
+    assert decision.closed_ids == ()
+    assert decision.actions == {}
+
+
 @pytest.mark.parametrize("unchanged", ["revised_diagnosis", "revised_approach"])
 def test_an_accepted_label_cannot_substitute_for_a_changed_diagnosis_and_approach(unchanged: str):
     rounds = stalled_reviews()
