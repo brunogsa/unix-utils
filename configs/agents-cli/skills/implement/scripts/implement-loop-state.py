@@ -29,8 +29,10 @@ from typing import NamedTuple, NoReturn
 AGENTS_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(AGENTS_DIR / "lib"))
 sys.path.insert(0, str(AGENTS_DIR / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _review_reservations as reservations
 from quality_metrics.atomic_write import write_text_atomically
-from review.decisions import Decision, decide, round_limit
+from review.decisions import Decision, decide
 from review.history import History, InvalidHistory, parse_json, require_continuity, validate_record
 
 # Tunable constants.
@@ -627,21 +629,7 @@ def saved_deliveries(*, task: dict, legacy: list[dict], deliveries: list[dict]) 
     return saved
 
 
-def require_valid_delivery(*, task_id: str, history: History) -> None:
-    if not history.rounds:
-        return
-    if history.rounds_spent > round_limit(history):
-        raise InvalidHistory(f"Task {task_id} exceeds the review allowance")
-    decision = decide(history)
-    verdict = history.rounds[-1].verdict
-    if verdict == decision.result:
-        return
-    if verdict == "fail" and decision.reasons == ("The review allowance is exhausted",):
-        return
-    raise InvalidHistory(f"Task {task_id} cannot record {verdict}: {', '.join(decision.reasons)}")
-
-
-def apply_review(*, state: dict, update: dict) -> bool:
+def apply_review(*, state: dict, update: dict) -> reservations.ReviewSave | None:
     task_id = update["task"]
     task, = [item for item in state["tasks"] if item["id"] == task_id]
     previous = task.get("review_history")
@@ -649,18 +637,19 @@ def apply_review(*, state: dict, update: dict) -> bool:
     reviews = [a for a in state["attempts"] if a["task"] == task_id and "review" in a]
     legacy = [a for a in reviews if isinstance(a["review"], dict) and "head" in a["review"]]
     history = task_history({**task, "review_history": proposed}, legacy)
-    require_valid_delivery(task_id=task_id, history=history)
+    reservations.require_valid_delivery(task_id=task_id, history=history)
     deliveries = reviews[len(legacy):]
     saved = saved_deliveries(task=task, legacy=legacy, deliveries=deliveries)
     if previous == proposed:
-        return False
+        return None
     if update["previous"] != previous:
         raise InvalidHistory(f"Review for task {task_id} changed since the last read")
     if saved is not None:
         require_continuity(previous=previous, history=proposed, saved=saved, proposed=history)
+    receipt = reservations.validate_recovery_change(task=task, saved=saved, proposed=history, record=proposed)
     record_rounds(attempts=state["attempts"], task_id=task_id, history=history, deliveries=deliveries, saved=saved)
     task["review_history"] = proposed
-    return True
+    return reservations.ReviewSave(receipt)
 
 
 def save_review(*, path: Path, update_path: Path) -> None:
@@ -669,8 +658,12 @@ def save_review(*, path: Path, update_path: Path) -> None:
         with path.with_name(path.name + ".lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             state = load_state(path)
-            if apply_review(state=state, update=update):
-                write_text_atomically(path, json.dumps(state, indent=2) + "\n", path.name + ".")
+            saved = apply_review(state=state, update=update)
+            if saved is None:
+                return
+            write_text_atomically(path, json.dumps(state, indent=2) + "\n", path.name + ".")
+            if saved.receipt:
+                print(json.dumps(saved.receipt._asdict()))
     except (OSError, ValueError, KeyError, TypeError) as error:
         fail(f"cannot save review for {path}: {error}")
 

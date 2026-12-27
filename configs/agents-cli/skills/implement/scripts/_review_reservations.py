@@ -1,0 +1,102 @@
+from copy import deepcopy
+from typing import NamedTuple
+
+from review.decisions import _Action, decide, round_limit
+from review.history import History, InvalidHistory, Recovery
+
+
+class DispatchReceipt(NamedTuple):
+    task: str
+    id: str
+    action: _Action
+
+
+class ReviewSave(NamedTuple):
+    receipt: DispatchReceipt | None
+
+
+def require_valid_delivery(*, task_id: str, history: History) -> None:
+    if not history.rounds:
+        return
+    if history.rounds_spent > round_limit(history):
+        raise InvalidHistory(f"Task {task_id} exceeds the review allowance")
+    decision = decide(history)
+    verdict = history.rounds[-1].verdict
+    if verdict == decision.result:
+        return
+    if verdict == "fail" and decision.reasons == ("The review allowance is exhausted",):
+        return
+    raise InvalidHistory(f"Task {task_id} cannot record {verdict}: {', '.join(decision.reasons)}")
+
+
+def require_dispatch_authority(*, task: dict, dispatch: dict, exhausted: bool) -> None:
+    if dispatch["phase"] != "tasks" or task["status"] != "pending":
+        raise InvalidHistory(f"Task {task['id']} must be pending in the task phase")
+    if dispatch["verdicts"][task["id"]].action == "stuck" or exhausted:
+        raise InvalidHistory(f"Task {task['id']} cannot dispatch recovery work")
+
+
+def _recovery_receipt(*, task_id: str, saved: History, entry: Recovery) -> DispatchReceipt | None:
+    action = decide(saved).actions.get(entry.id)
+    if action == _Action.INVESTIGATE and entry.investigator:
+        return DispatchReceipt(task_id, entry.id, _Action.INVESTIGATE)
+    if action == _Action.RESERVE_REPAIR and entry.repair_reserved:
+        return DispatchReceipt(task_id, entry.id, _Action.REPAIR)
+    return None
+
+
+def _has_recovery_progress(entry: Recovery) -> bool:
+    return any(value is not None for value in (
+        entry.investigator, entry.cause, entry.causal_evidence, entry.approach,
+        entry.confirmation, entry.authorized, entry.repair_reserved,
+    ))
+
+
+def _recovery_changes(*, saved: History | None, proposed: History) -> list[Recovery]:
+    if not proposed.rounds:
+        return []
+    prior = saved.rounds[-1].recoveries if saved and saved.rounds else ()
+    return [
+        item for item in proposed.rounds[-1].recoveries
+        if item not in prior and _has_recovery_progress(item)
+    ]
+
+
+def _require_only_claim(*, previous: dict, proposed: dict, saved: History, change: Recovery, action: _Action) -> None:
+    expected = deepcopy(previous)
+    index = next(i for i, item in enumerate(saved.rounds[-1].recoveries) if item.id == change.id)
+    entry = expected["rounds"][-1]["recoveries"][index]
+    if action == _Action.INVESTIGATE:
+        entry["investigator"] = change.investigator
+    else:
+        entry["repair_reserved"] = True
+    if expected != proposed:
+        raise InvalidHistory(f"{change.id} requires a separate save for its reservation")
+
+
+def validate_recovery_change(*, task: dict, saved: History | None, proposed: History, record: dict) -> DispatchReceipt | None:
+    changes = _recovery_changes(saved=saved, proposed=proposed)
+    if not changes:
+        return None
+    if saved is None or len(changes) != 1 or saved.assignment != proposed.assignment:
+        raise InvalidHistory("Recovery requires a single transition against the saved assignment")
+    entry, = changes
+    if entry.round != len(saved.rounds) or len(saved.rounds) != len(proposed.rounds):
+        raise InvalidHistory(f"{entry.id} requires its original recovery round")
+    receipt = _recovery_receipt(task_id=task["id"], saved=saved, entry=entry)
+    if receipt:
+        _require_only_claim(previous=task["review_history"], proposed=record, saved=saved, change=entry, action=receipt.action)
+    elif decide(proposed).actions.get(entry.id) != _Action.RESERVE_REPAIR:
+        raise InvalidHistory(f"{entry.id} requires a saved investigation and independent confirmation")
+    return receipt
+
+
+def require_saved_reservations(*, saved: History | None, proposed: History) -> None:
+    for current in proposed.rounds[:-1]:
+        for entry in current.recoveries:
+            if not _has_recovery_progress(entry):
+                continue
+            if saved is None or current.index > len(saved.rounds):
+                raise InvalidHistory(f"{entry.id} requires a prior recovery record")
+            if entry not in saved.rounds[current.index - 1].recoveries:
+                raise InvalidHistory(f"{entry.id} requires a separate reservation before verification")
