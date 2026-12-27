@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from typing import NamedTuple
 
 import pytest
 
@@ -22,8 +23,14 @@ def record_for(*rounds: dict) -> dict:
     return {"assignment": expected, "rounds": list(rounds)}
 
 
-def run_cli(directory: Path, record: dict, *, expected: dict | None = None, revision: str | None = None,
+class ReviewInputs(NamedTuple):
+    expected_assignment: dict | None = None
+    actual_revision: str | None = None
+
+
+def run_cli(directory: Path, record: dict, *, inputs: ReviewInputs = ReviewInputs(),
             raw: str | None = None, stdin: bool = False) -> subprocess.CompletedProcess:
+    expected, revision = inputs
     saved = directory / "record.json"
     intended = directory / "expected.json"
     content = json.dumps(record) if raw is None else raw
@@ -199,11 +206,11 @@ def test_rejects_a_record_for_a_different_intended_assignment(tmp_path, field):
         "scope": "service", "criteria": ["Preserve old packages"], "review_id": "another-review",
         "base": "f" * 40, "mode": "single", "reviewers": ["security-reviewer"], "checks": ["lint"],
     }[field]
-    assert_invalid(run_cli(tmp_path, record, expected=expected), field)
+    assert_invalid(run_cli(tmp_path, record, inputs=ReviewInputs(expected_assignment=expected)), field)
 
 
 def test_rejects_a_record_from_a_different_artifact_revision(tmp_path):
-    assert_invalid(run_cli(tmp_path, follow_up(), revision="d" * 40), "revision")
+    assert_invalid(run_cli(tmp_path, follow_up(), inputs=ReviewInputs(actual_revision="d" * 40)), "revision")
 
 
 @pytest.mark.parametrize(("field", "value"), [("scope", "install.sh and setup.py"), ("criteria", ["Verify rollback"])])
