@@ -197,6 +197,51 @@ class TestFailureScenarios:
         assert result.returncode == 0
 
 
+IMPLEMENTATION_SPECIALISTS = ("direct-coder", "tdd-test-writer", "tdd-red-verifier", "tdd-green-coder")
+
+
+class TestConfiguredTaskDelegation:
+    @pytest.mark.parametrize("specialist", IMPLEMENTATION_SPECIALISTS)
+    def test_should_allow_general_purpose_to_dispatch_each_implementation_specialist(self, tmp_path, specialist):
+        _write_agent(tmp_path, "general-purpose", (AGENTS_DIR / "general-purpose.md").read_text())
+
+        result = _run_guard(
+            {"tool_name": "Agent", "agent_type": "general-purpose", "tool_input": {"subagent_type": specialist}},
+            tmp_path,
+        )
+
+        assert _decision(result) == "allow"
+
+    @pytest.mark.parametrize("tool_input", [
+        pytest.param({"subagent_type": "reviewer"}, id="unrelated-reviewer"),
+        pytest.param({}, id="missing-child"),
+    ])
+    def test_should_deny_general_purpose_dispatch_to_an_unrelated_or_unnamed_agent(self, tmp_path, tool_input):
+        _write_agent(tmp_path, "general-purpose", (AGENTS_DIR / "general-purpose.md").read_text())
+
+        result = _run_guard({"tool_name": "Agent", "agent_type": "general-purpose", "tool_input": tool_input}, tmp_path)
+
+        assert _decision(result) == "deny"
+
+    @pytest.mark.parametrize("specialist", IMPLEMENTATION_SPECIALISTS)
+    def test_should_deny_implementation_specialists_dispatching_the_task_owner(self, tmp_path, specialist):
+        _write_agent(tmp_path, specialist, (AGENTS_DIR / f"{specialist}.md").read_text())
+
+        result = _run_guard(
+            {"tool_name": "Agent", "agent_type": specialist, "tool_input": {"subagent_type": "general-purpose"}},
+            tmp_path,
+        )
+
+        assert _decision(result) == "deny"
+
+    def test_should_deny_the_red_verifier_starting_a_workflow(self, tmp_path):
+        _write_agent(tmp_path, "tdd-red-verifier", (AGENTS_DIR / "tdd-red-verifier.md").read_text())
+
+        result = _run_guard({"tool_name": "Workflow", "agent_type": "tdd-red-verifier"}, tmp_path)
+
+        assert _decision(result) == "deny"
+
+
 class TestConfiguredWorkerAdvisorAccess:
     @pytest.mark.parametrize("worker", ["direct-coder", "tdd-green-coder"])
     def test_should_allow_restricted_workers_to_consult_the_advisor(self, tmp_path, worker):
