@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from enum import Enum
 import json
 import os
@@ -75,14 +75,31 @@ def pending_work(snapshot: Snapshot) -> str:
     return " ".join(dict.fromkeys(messages))
 
 
-def summary(snapshot: Snapshot, goal: GoalStatus, confirmed_crash: bool) -> str:
-    reason = "Confirmed crash." if confirmed_crash else "Interruption with unknown cause."
-    if goal != GoalStatus.ABSENT:
-        reason = f"Goal {goal.value}. Automatic failure recovery unavailable."
+@dataclass(frozen=True)
+class RunStatus:
+    snapshot: Snapshot
+    goal: GoalStatus
+    is_cancelled: bool | None
+
+
+def return_reason(*, status: RunStatus, confirmed_crash: bool) -> str:
+    if status.is_cancelled is True:
+        return "Operation cancelled."
+    cause = "Confirmed crash." if confirmed_crash else "Interruption with unknown cause."
+    if status.goal == GoalStatus.ACTIVE:
+        return f"Goal active. {cause} Automatic failure recovery unavailable."
+    if status.goal != GoalStatus.ABSENT:
+        return f"Goal {status.goal.value}."
+    return cause if status.snapshot.pending else "Run status unknown."
+
+
+def summary(*, status: RunStatus, confirmed_crash: bool) -> str:
+    reason = return_reason(status=status, confirmed_crash=confirmed_crash)
+    snapshot = status.snapshot
     return " ".join(filter(None, [reason, progress(snapshot), pending_work(snapshot)]))
 
 
-def current_snapshot(folder: Path, event: dict, client: Client) -> tuple[Snapshot, GoalStatus]:
+def current_snapshot(folder: Path, event: dict, client: Client) -> RunStatus:
     current = record(folder, Record.CURRENT)
     identity_fields = current["owner"]
     owner = Owner(**(identity_fields | {"client": Client(identity_fields["client"])}))
@@ -92,7 +109,14 @@ def current_snapshot(folder: Path, event: dict, client: Client) -> tuple[Snapsho
     snapshot = Checkpoint(STATE_ROOT / "checkpoints", owner).read()
     if not matches(current, snapshot):
         raise ValueError("Stale session record")
-    return snapshot, GoalStatus(current["goal"])
+    cancellation = current.get("is_cancelled")
+    if cancellation is not None and not isinstance(cancellation, bool):
+        raise ValueError("Expected a boolean or unknown cancellation status")
+    return RunStatus(
+        snapshot=snapshot,
+        goal=GoalStatus(current["goal"]),
+        is_cancelled=cancellation,
+    )
 
 
 def delivered(folder: Path, snapshot: Snapshot, message: str) -> bool:
@@ -106,6 +130,8 @@ def delivered(folder: Path, snapshot: Snapshot, message: str) -> bool:
 
 
 def warning(event: dict, client: Client) -> str:
+    if event.get("agent_id") is not None or event.get("agent_type") is not None:
+        return "" if event["source"] == STARTUP else HOLD
     session = _identifier(event.get("session_id"))
     folder = STATE_ROOT / "sessions" / client.value / session
     if event["source"] == STARTUP:
@@ -114,16 +140,13 @@ def warning(event: dict, client: Client) -> str:
                 pass
         except FileNotFoundError:
             return ""
-    if event.get("agent_id") is not None or event.get("agent_type") is not None:
+    status = current_snapshot(folder, event, client)
+    crash = observation(folder, Record.CRASH, status.snapshot)
+    message = summary(status=status, confirmed_crash=crash.get("event") == "abnormal_exit")
+    acknowledged = delivered(folder, status.snapshot, message)
+    if current_snapshot(folder, event, client) != status:
         return HOLD
-    snapshot, goal = current_snapshot(folder, event, client)
-    crash = observation(folder, Record.CRASH, snapshot)
-    message = summary(snapshot, goal, crash.get("event") == "abnormal_exit")
-    if delivered(folder, snapshot, message):
-        return ""
-    if current_snapshot(folder, event, client) != (snapshot, goal):
-        return HOLD
-    return message
+    return "" if acknowledged else message
 
 
 def response(message: str) -> dict:
