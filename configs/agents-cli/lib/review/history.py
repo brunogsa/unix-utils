@@ -156,6 +156,7 @@ def _assignment(value):
 
 class Candidate(NamedTuple):
     id: str
+    submitted_id: str
     aliases: tuple[str, ...]
     category: str
     evidence: str
@@ -167,7 +168,8 @@ def _candidates(data, canonical):
     candidates = []
     for value in _items(data.get("candidates"), "candidates"):
         item = _object(value, "candidate")
-        key = _key(item.get("id"))
+        submitted_id = item.get("id")
+        key = _key(submitted_id)
         aliases = _ids(item, "aliases", {})
         identity = _register_aliases(canonical, key, aliases)
         ruling = item.get("ruling")
@@ -176,7 +178,7 @@ def _candidates(data, canonical):
             _choice(ruling, f"{key} ruling", ("confirmed", "rejected", "duplicate"))
             _text(reason, f"{key} reason")
         candidates.append(Candidate(
-            identity, aliases, _text(item.get("category"), f"{key} category"),
+            identity, submitted_id, aliases, _text(item.get("category"), f"{key} category"),
             _text(item.get("evidence"), f"{key} evidence"), ruling, reason,
         ))
     _unique([candidate.id for candidate in candidates], "candidate")
