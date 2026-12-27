@@ -93,7 +93,7 @@ Supply the expected assignment object from the intended work and measure the act
 
 Serialize updates per review. Under lock compare the saved version with the one read, validate the proposed replacement and atomically rename it into place. On conflict reload and reconcile. Reuse identical deliveries once. Hold on incompatible evidence or failed writes.
 
-Recover missing or corrupt history from trustworthy records. Retain originals and supported `legacy_attempts` per the [validator](../../lib/review/history.py). Preserve rounds spent and open IDs across scope changes or recovery. Repeat full coverage when authorized. Stop if identity, allowance or evidence remains uncertain.
+Recover missing or corrupt history from trustworthy records. Retain originals and [legacy attempts](../../formats/review-history.md#legacy-attempts) supported by the [validator](../../lib/review/history.py). Preserve rounds spent and open IDs across scope changes or recovery. Repeat full coverage when authorized. Stop if identity, allowance or evidence remains uncertain.
 
 ### Collect evidence
 
@@ -123,31 +123,9 @@ Recover missing or corrupt history from trustworthy records. Retain originals an
 
 6. Collect missing specialist approvals for cumulative rulings and current evidence this round. Reuse valid approvals. Keep disputes pending. Verify checks even for an empty batch.
 
-### Record fields
+Use the [review history format](../../formats/review-history.md) for each update. Retain earlier scope, criteria and disposition evidence. Include legacy attempts when deciding coverage.
 
-Supply nonblank text and unique names. Start unused lists empty.
-
-- `assignment` requires `review_id`, `scope`, nonempty lists `criteria`, `reviewers` and `checks`, `mode` (`single` or `automatic`), `revision` and `base`. Update the revision after edits and retain earlier scope and criteria.
-
-- Each entry in `rounds` copies `review_id`, `scope`, `criteria` and `revision`. Number `index` from one within this list. Copy `prior_revision` and `previous_verdict` from the preceding entry or use null for both initially.
-
-  Set `comparison` to `full` initially and whenever scope or criteria change. Use `delta` for focused coverage. Record `verdict` as `pending`, `pass`, `fail` or `blocked`.
-
-  Include legacy attempts when deciding scope. Bind results to the local index.
-
-- Each entry in `candidates` carries `id`, an `aliases` list, `evidence` and `category` (`regression`, `requirement`, `safety`, `suggestion` or `unrelated`).
-
-  Add `ruling` (`confirmed`, `rejected` or `duplicate`), `reason`, exact submitted `ruling_id`, `ruling_round` matching the index and `ruling_revision` before completion.
-
-- List attempted IDs in `attempted`. Map each to its approach in `repairs`, initially `{}`. Record verified repair closures in `closed` and every outstanding blocker in `remaining`. Retain disposition evidence.
-
-- In `specialists` and `checks`, record `round` matching the index, `revision`, required `name`, `evidence` and `outcome` (`pass`, `fail`, `blocked`, `baseline` or `pending`).
-
-  Map specialist BLOCK with confirmed defects to `fail` and missing evidence to `pending`. Only passing checks satisfy the command. Report authorized baseline exceptions separately.
-
-- Each entry in `challenges` or `recoveries` has `id`, `round` and `reason`.
-
-  Challenges add `prior_diagnosis`, `revised_diagnosis`, `revised_approach`, `decision` (`accepted`, `rejected` or `pending`) and `decision_reason`. Recoveries add `status` (`open` or `pending`), integer `attempts` and `evidence`.
+Map specialist BLOCK with confirmed defects to `fail` and missing evidence to `pending`. Report authorized baseline exceptions separately.
 
 ### Act on the saved decision
 

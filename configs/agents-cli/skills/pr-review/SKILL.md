@@ -37,7 +37,7 @@ This lookup is read-only. Return before preparing the review, running the gate o
 
 - Call [quality-gate](../quality-gate/SKILL.md) in the clone with `--auto --report-only --base-ref <base SHA> --intent-dir <intent dir> --risk-tier-file <risk file> --review-guide <work dir>/guide.md`.
 
-- Pass `quality-gate-run-dir: <RUN_DIR>` as trusted context. Use the selected run’s `<RUN_DIR>/review.json` as its sole [review record](../dispatch-and-verify-agents/SKILL.md) through receipt updates.
+- Pass `quality-gate-run-dir: <RUN_DIR>` as trusted context. Use the selected run’s `<RUN_DIR>/review.json` as its sole [review record](../../formats/review-history.md) through receipt updates.
 
 - Give the gate `Prepared PR snapshot: <snapshot.json>` and `Prepared CI evidence: <ci-evidence.json>`. Include the reviewed head SHA and any previously verified commit stamp from a code review on GitHub.
 

@@ -89,7 +89,7 @@ Omit disabled checks and passes. Report which ones you skipped and whether the r
 
 Use [shared dispatch](../dispatch-and-verify-agents/SKILL.md) for evidence masking, record updates, independent rulings and decisions. Apply [reviewer standards](../reviewer-standards/SKILL.md) to coverage and blockers.
 
-Pin the ID, scope, specialist, criteria, checks, sources and base independently per document. Honor explicit one-off reviews with `mode=single`. Use `automatic` for authoring.
+Pin the ID, scope, specialist, criteria, checks, sources and base independently per document in its [review history](../../formats/review-history.md). Honor explicit one-off reviews with `mode=single`. Use `automatic` for authoring.
 
 Set `scope` to the public copy's absolute path. Retain that path and record through renames, user messages, compaction and restarts. Stop on uncertain identity, history or authority.
 

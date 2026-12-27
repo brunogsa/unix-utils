@@ -2,7 +2,7 @@
 
 Use this after [checking for a stamp](../SKILL.md#determine-review-scope).
 
-Resume [shared review history](../../dispatch-and-verify-agents/SKILL.md) before consulting the stamp. A stamp records coverage. It cannot close defects, replace current checks or reset allowances.
+Resume [shared review history](../../../formats/review-history.md) before consulting the stamp. A stamp records coverage. It cannot close defects, replace current checks or reset allowances.
 
 For repairs, use [reviewer standards](../../reviewer-standards/SKILL.md) before checkpoint shortcuts. Give affected specialists the prior verdict, all open IDs, attempts, full authorized context, repair delta and affected callers.
 

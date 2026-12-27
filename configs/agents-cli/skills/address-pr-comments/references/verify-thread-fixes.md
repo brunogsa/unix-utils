@@ -45,7 +45,7 @@ Hold publication for a missing, duplicate, unexpected or malformed row. Resume m
 
 ## Recheck repairs and replies
 
-Follow the saved decision. For permitted `repair` actions, group confirmed blockers by fix. Send [address-verdicts](../../address-verdicts/SKILL.md) `mode: correct`, exact authorized IDs, expected HEAD, provisional proof, corrections and the shared history.
+Follow the saved decision. For permitted `repair` actions, group confirmed blockers by fix. Send [address-verdicts](../../address-verdicts/SKILL.md) `mode: correct`, exact authorized IDs, expected HEAD, provisional proof, corrections and the [shared history](../../../formats/review-history.md).
 
 Revise only authorized local replies. Refresh any affected links and claims. Preserve every prior body, target, thread snapshot, SHA, ruling and proof. Save the new revision and next pending round before reassessment.
 

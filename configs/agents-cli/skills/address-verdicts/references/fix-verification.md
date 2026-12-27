@@ -2,7 +2,7 @@
 
 ## Fix authorization
 
-For `quality-gate-run-dir: <RUN_DIR>`, resume `<RUN_DIR>/review.json`. Preserve the original reviewed SHA, independent expected assignment path, ID map, ruling evidence paths, edit policy, decision and repair proof.
+For `quality-gate-run-dir: <RUN_DIR>`, resume the [review history](../../../formats/review-history.md) in `<RUN_DIR>/review.json`. Preserve the original reviewed SHA, independent expected assignment path, ID map, ruling evidence paths, edit policy, decision and repair proof.
 
 Before §4 on a gate handoff, match each selected heading to its authorized original ID. Require `fail`, `can_review`, independent confirmation and action `repair` for that ID. Hold contradictions. Return the updated history, evidence paths, actions, open IDs, checks and commits to the gate.
 

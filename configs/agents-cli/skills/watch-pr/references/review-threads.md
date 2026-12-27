@@ -35,7 +35,7 @@ Save each transition before acting and each receipt after verification with `wri
 
 ### Resuming a review
 
-For the first review, initialize `review_progress` with the [shared record](../../dispatch-and-verify-agents/SKILL.md) in `record` and an empty `replies` map. Pin the intended assignment and base independently. Include source comment IDs in the thread scope.
+For the first review, initialize `review_progress` with the [shared record](../../../formats/review-history.md) in `record` and an empty `replies` map. Pin the intended assignment and base independently. Include source comment IDs in the thread scope.
 
 Call `review_decision(state, expected_assignment=assignment, actual_revision=revision)` with the intended assignment and measured revision. Bind exact drafts to revision evidence and recheck every changed draft. Follow [reviewer standards](../../reviewer-standards/SKILL.md).
 

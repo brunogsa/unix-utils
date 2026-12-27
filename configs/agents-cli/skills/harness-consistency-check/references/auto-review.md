@@ -1,6 +1,6 @@
 # Confirm findings and select automatic repairs
 
-Main keeps [one review record](../../dispatch-and-verify-agents/SKILL.md) across both waves and all repairs. Save the manifest, digests, citations, resource results and merged report each round. Keep incomplete audits pending without edits.
+Main keeps [one review record](../../../formats/review-history.md) across both waves and all repairs. Save the manifest, digests, citations, resource results and merged report each round. Keep incomplete audits pending without edits.
 
 ## Confirm the merged findings
 
