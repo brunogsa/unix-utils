@@ -140,9 +140,22 @@ def _check_watch_update(*, saved, state):
         raise WatchStateError(f"A poll cannot restore a window before {start}")
     if state.get("window_start", "") > start:
         return
-    for key in ("rounds_spent", "address_retries", "previous_poll_ended_at", "last_push"):
+    for key in ("rounds_spent", "previous_poll_ended_at", "last_push"):
         if key in saved and (key not in state or state[key] < saved[key]):
             raise WatchStateError(f"A poll cannot reset {key} in the window starting at {start}")
+    if "address_retries" in saved:
+        _check_address_retries(saved=saved, state=state)
+
+
+def _check_address_retries(*, saved, state):
+    retries = state.get("address_retries")
+    if type(retries) is not int:
+        raise WatchStateError("A poll must retain the address_retries counter")
+    if retries >= saved["address_retries"]:
+        return
+    is_later_poll = state.get("previous_poll_ended_at", "") > saved.get("previous_poll_ended_at", "")
+    if retries != 0 or not is_later_poll:
+        raise WatchStateError("Only a later successful poll can reset address_retries")
 
 
 def _check_review_update(*, saved, progress):
@@ -173,7 +186,40 @@ def _check_record_update(*, saved, record):
     for previous, updated in zip(earlier, current):
         if previous == updated:
             continue
-        _check_pending_update(previous=previous, updated=updated)
+        if previous["verdict"] == "fail" and previous["index"] == earlier[-1]["index"]:
+            _check_late_evidence(saved=saved, previous=previous, updated=updated)
+        else:
+            _check_pending_update(previous=previous, updated=updated)
+
+
+def _check_late_evidence(*, saved, previous, updated):
+    assignment = saved["assignment"]
+    history = validate_record(saved, expected_assignment=assignment, actual_revision=assignment["revision"])
+    decision = decide(history)
+    expected = previous.copy()
+    for field, action in (("challenges", "challenge"), ("recoveries", "recovery")):
+        entries = previous[field].copy()
+        for receipt in updated[field]:
+            if receipt in entries:
+                continue
+            defect = history.canonical_ids.get(receipt["id"].strip().casefold())
+            if decision.actions.get(defect) != action:
+                raise WatchStateError(f"Round {previous['index']} does not require {action} for {defect}")
+            entries.append(receipt)
+        expected[field] = entries
+    if expected != updated:
+        raise WatchStateError(f"Conflicting results for round {previous['index']}")
+
+
+def _preserves_candidate(*, previous, candidates):
+    if previous.get("ruling") is not None:
+        return previous in candidates
+    ruling_fields = {"ruling", "ruling_id", "ruling_revision", "ruling_round", "reason"}
+    for candidate in candidates:
+        if candidate["id"] == previous["id"]:
+            discovery = {key: value for key, value in candidate.items() if key not in ruling_fields}
+            return discovery == {key: value for key, value in previous.items() if key not in ruling_fields}
+    return False
 
 
 def _check_pending_update(*, previous, updated):
@@ -182,7 +228,14 @@ def _check_pending_update(*, previous, updated):
     for field in ("revision", "attempted", "repairs", "challenges", "recoveries"):
         if previous[field] != updated[field]:
             raise WatchStateError(f"Cannot replace {field} for round {previous['index']}")
-    for field in ("specialists", "checks", "candidates", "closed"):
+    for candidate in previous["candidates"]:
+        if not _preserves_candidate(previous=candidate, candidates=updated["candidates"]):
+            raise WatchStateError(f"Missing candidates evidence for round {previous['index']}")
+    _check_completed_results(previous=previous, updated=updated)
+
+
+def _check_completed_results(*, previous, updated):
+    for field in ("specialists", "checks", "closed"):
         for entry in previous[field]:
             if isinstance(entry, dict) and entry.get("outcome") in ("pending", "blocked"):
                 continue
