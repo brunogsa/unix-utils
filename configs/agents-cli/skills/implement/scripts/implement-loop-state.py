@@ -628,12 +628,15 @@ def complete_delivery(*, attempts: list[dict], delivery: dict, verdict: str) -> 
     attempts[start:] = siblings + own
 
 
-def record_rounds(*, attempts: list[dict], task_id: str, history: History, deliveries: list[dict]) -> None:
+def record_rounds(*, attempts: list[dict], task_id: str, history: History, deliveries: list[dict],
+                  saved: History | None) -> None:
     for position, current in enumerate(history.rounds):
         reference = {"review_id": current.review_id, "index": current.index}
         if position < len(deliveries):
             delivery = deliveries[position]
-            if delivery["result"] != current.verdict:
+            is_latest_round = position == len(history.rounds) - 1
+            action_changed = is_latest_round and saved is not None and decide(saved).actions != decide(history).actions
+            if delivery["result"] != current.verdict or action_changed:
                 complete_delivery(attempts=attempts, delivery=delivery, verdict=current.verdict)
         else:
             attempt = {"task": task_id, "result": current.verdict, "review": reference}
@@ -688,7 +691,7 @@ def apply_review(*, state: dict, update: dict) -> bool:
         raise InvalidHistory(f"Review for task {task_id} changed since the last read")
     if saved is not None:
         require_continuity(previous=previous, history=proposed, saved=saved, proposed=history)
-    record_rounds(attempts=state["attempts"], task_id=task_id, history=history, deliveries=deliveries)
+    record_rounds(attempts=state["attempts"], task_id=task_id, history=history, deliveries=deliveries, saved=saved)
     task["review_history"] = proposed
     return True
 
