@@ -647,6 +647,9 @@ def apply_review(*, state: dict, update: dict) -> reservations.ReviewSave | None
     if saved is not None:
         require_continuity(previous=previous, history=proposed, saved=saved, proposed=history)
     receipt = reservations.validate_recovery_change(task=task, saved=saved, proposed=history, record=proposed)
+    if receipt:
+        dispatch = dispatch_state(state)
+        reservations.require_dispatch_authority(task=task, dispatch=dispatch, exhausted=compute_budget_status(dispatch).exhausted)
     record_rounds(attempts=state["attempts"], task_id=task_id, history=history, deliveries=deliveries, saved=saved)
     task["review_history"] = proposed
     return reservations.ReviewSave(receipt)
