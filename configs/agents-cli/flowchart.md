@@ -1345,7 +1345,7 @@ flowchart TB
     Claude -->|"Prepares and restores context"| Startup["Session start and compaction"]
     Codex -->|"Prepares and restores context"| Startup
     Claude -->|"Runs checks before notifying on stop"| Stop["Claude stop checks"]
-    Claude -->|"Updates attention and handles failed turns"| Tmux["tmux attention and recovery"]
+    Claude -->|"Updates attention and titles"| Tmux["tmux attention and titles"]
     Codex -->|"Updates attention and titles"| Tmux
 ```
 
@@ -1465,7 +1465,7 @@ flowchart TB
     n15 -->|"Prioritizes reloading this workflow if still needed"| n13
 ```
 
-### tmux attention and recovery
+### tmux attention and titles
 
 ```mermaid
 flowchart TB
@@ -1481,9 +1481,6 @@ flowchart TB
     n10{{"post-codex-tmux-attention-state.py"}}
     n11[/"Claude Notification"/]
     n12{{"post-tmux-attention-notification.py"}}
-    n13[/"Claude StopFailure"/]
-    n14{{"post-resume-prompt-after-api-error.py"}}
-    n15[/"Claude Stop"/]
     n1 -->|"Prompts the session to name its tmux window"| n2
     n1 -->|"Resets the title compaction counter"| n3
     n4 -->|"Releases window title ownership"| n3
@@ -1493,8 +1490,6 @@ flowchart TB
     n8 -->|"Bumps the title compaction counter"| n3
     n9 -->|"Signals attention or idle state"| n10
     n11 -->|"Signals that user attention is needed"| n12
-    n13 -->|"Schedules a bounded tmux retry for transient API errors"| n14
-    n15 -->|"Clears the consecutive retry counter"| n14
 ```
 
 ### Live state and handoff files have different owners
