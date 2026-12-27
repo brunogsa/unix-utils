@@ -270,6 +270,10 @@ def _validate_record_fields(fields):
         if name == "attempts":
             if type(value) is not int or value < 0:
                 raise InvalidHistory(f"{fields['id']} attempts must be a nonnegative integer")
+        elif name == "decision":
+            _choice(value, f"{fields['id']} decision", ("accepted", "rejected", "pending"))
+        elif name == "status":
+            _choice(value, f"{fields['id']} status", ("open", "pending"))
         elif name != "round":
             _text(value, f"{fields['id']} {name}")
 
