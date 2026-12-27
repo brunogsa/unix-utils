@@ -294,3 +294,65 @@ def test_upgrade_holds_when_process_inventory_fails_even_with_empty_private_stat
     assert result.returncode == 1
     assert result.stderr.strip()
     assert not (home / "calls").exists()
+
+
+@pytest.mark.parametrize(
+    "inventory,status",
+    [
+        ("{uid} 17 python3 /other/notify.py --send %9", 0),
+        ("{uid} 21 {sender}", 1),
+        ("unknown 17 python3 /other/notify.py", 1),
+        ("", 1),
+        (None, 1),
+    ],
+    ids=["unrelated-job", "active-sender", "unknown-owner", "empty-inventory", "unavailable-inventory"],
+)
+def test_first_upgrade_without_retry_state_requires_a_verified_inventory_free_of_senders(home, terminal, inventory, status):
+    reservation(home).parent.rmdir()
+    settings = home / ".claude/settings.json"
+    preferences = settings.read_bytes()
+    other = home / "other.count"
+    other.write_text(PENDING)
+    ps = home / "ps"
+    output = "exit 1"
+    if inventory is not None:
+        row = inventory.format(uid=os.getuid(), sender=shlex.join(delayed_command(home)))
+        output = f"printf '%s\\n' {shlex.quote(row)}"
+    ps.write_text(f'#!/bin/sh\nprintf "inspected\\n" >> "$HOME/inspections"\n{output}\n')
+    ps.chmod(0o700)
+
+    result = subprocess.run([sys.executable, RETIREMENT], env=terminal, capture_output=True, text=True, check=False)
+
+    assert (home / "inspections").is_file(), result.stderr
+    assert result.returncode == status, result.stderr
+    assert result.stderr.strip() if status else result.stdout.strip()
+    assert settings.read_bytes() == preferences
+    assert other.read_text() == PENDING
+    assert not (home / "calls").exists()
+
+
+def test_holds_activation_when_a_state_directory_link_mimics_a_clean_home(home, retire):
+    directory = reservation(home).parent
+    directory.rmdir()
+    target = home / "private-data"
+    target.mkdir(mode=0o700)
+    directory.symlink_to(target)
+    jobs = TerminalJobs()
+
+    assert retire(home, jobs)
+    assert directory.is_symlink()
+    assert list(target.iterdir()) == []
+    assert jobs.cancelled == []
+
+
+def test_holds_activation_when_another_user_owns_the_empty_state_directory(home, retire, monkeypatch):
+    directory = reservation(home).parent
+    other_uid = directory.stat().st_uid + 1
+    jobs = TerminalJobs()
+    with monkeypatch.context() as scope:
+        scope.setattr(os, "getuid", lambda: other_uid)
+        blockers = retire(home, jobs)
+
+    assert blockers
+    assert directory.is_dir()
+    assert jobs.cancelled == []
