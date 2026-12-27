@@ -139,9 +139,9 @@ Print the selected paths and name any absent kind. A missing plan skips `compare
 
 ## 3. Prepare shared inputs, then dispatch the legs
 
-Create `<RUN_DIR>` in the session scratchpad. Its parent’s parent names the session.
+Create `<RUN_DIR>` in the session scratchpad. Its grandparent names the session.
 
-Follow [shared dispatch](../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md). Keep [review history](../../formats/review-history.md) in `<RUN_DIR>/review.json` across handoffs. Use `automatic` for authorized repairs including standalone planned tests. Use `single` for one-off reports and read-only PRs.
+Follow [shared dispatch](../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md). Share [review history](../../formats/review-history.md) via `<RUN_DIR>/review.json`. Choose `automatic` for authorized repairs including standalone planned tests, `single` for one-off reports and read-only PRs.
 
 Before discovery, pin all required legs, checks, criteria and base. Validate against independent inputs and measured revision. Include parallel repeats, confirmation and approvals in one round.
 
