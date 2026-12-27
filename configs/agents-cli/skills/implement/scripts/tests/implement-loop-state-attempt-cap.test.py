@@ -958,3 +958,166 @@ def test_retries_a_timeout_after_approval_of_an_earlier_chunk(tmp_path):
 
     assert report(path)["action"] == "retry"
     assert report(path, "--budget")["non_pass_dispatches"] == 1
+
+
+@pytest.mark.parametrize("status,late_result", [
+    ("pending", "pass"),
+    ("in_progress", "pass"),
+    ("done", "pass"),
+    ("pending", "timeout"),
+])
+def test_a_delayed_result_cannot_restart_work_after_a_human_stop(tmp_path, status, late_result):
+    path = tmp_path / "run.json"
+    state = {
+        "phase": "tasks",
+        "tasks": [{"id": "4", "status": status, "depends_on": []}],
+        "attempts": [
+            attempt("blocked", "Awaiting permission to update orders"),
+            attempt(late_result, "Delayed chunk report"),
+        ],
+        "gate_dispatches": 0,
+    }
+    path.write_text(json.dumps(state))
+
+    assert report(path)["action"] == "stuck"
+    assert report(path, "--next-eligible")["task"] == "none"
+    assert report(path, "--eligible-set")["tasks"] == []
+
+
+@pytest.mark.parametrize("status,late_result,charges", [
+    ("pending", "pass", 1),
+    ("pending", "fail", 2),
+    ("in_progress", "pass", 1),
+    ("done", "pass", 1),
+])
+def test_a_delayed_chunk_and_approval_preserve_the_human_stop_and_only_allow_independent_work(
+    tmp_path, status, late_result, charges,
+):
+    approved = approved_history()
+    previous = review_history(1)
+    path = saved_run(tmp_path, approved, previous=previous, status=status)
+    state = json.loads(path.read_text())
+    state["tasks"].extend([
+        {"id": "5", "status": "pending", "depends_on": ["4"]},
+        {"id": "6", "status": "pending", "depends_on": []},
+    ])
+    state["attempts"].extend([
+        attempt("blocked", "Awaiting permission to update orders"),
+        attempt(late_result, "Delayed chunk report"),
+    ])
+    path.write_text(json.dumps(state))
+
+    result = save_review(path, previous, approved)
+    assert result.returncode == 0, result.stderr
+    saved = json.loads(path.read_text())
+    assert saved["attempts"][:-1] == state["attempts"]
+    assert saved["tasks"][0] == {**state["tasks"][0], "review_history": approved}
+    assert report(path)["action"] == "stuck"
+    assert report(path, "--budget")["non_pass_dispatches"] == charges
+    assert report(path, "--next-eligible")["task"] == "6"
+    assert report(path, "--eligible-set")["tasks"] == ["6"]
+
+
+@pytest.mark.parametrize("late_result,charges", [("fail", 1), ("pass", 0)])
+def test_a_saved_human_block_without_the_original_report_prevents_retry_and_approval(tmp_path, late_result, charges):
+    approved = approved_history()
+    previous = review_history(1)
+    path = saved_run(tmp_path, approved, previous=previous, status="blocked")
+    state = json.loads(path.read_text())
+    state["attempts"].append(attempt(late_result, "Delayed chunk report"))
+    path.write_text(json.dumps(state))
+
+    result = save_review(path, previous, approved)
+    assert result.returncode == 0, result.stderr
+    assert report(path)["action"] == "stuck"
+    assert report(path, "--budget")["non_pass_dispatches"] == charges
+    assert report(path, "--next-eligible")["task"] == "none"
+    assert report(path, "--eligible-set")["tasks"] == []
+
+
+@pytest.mark.parametrize("late_result", ["fail", "pass"])
+def test_blocked_status_alone_holds_an_ordinary_task_after_its_report_arrives(tmp_path, late_result):
+    path = tmp_path / "run.json"
+    state = {
+        "phase": "tasks",
+        "tasks": [{"id": "4", "status": "blocked", "depends_on": []}],
+        "attempts": [attempt(late_result, "Delayed chunk report")],
+        "gate_dispatches": 0,
+    }
+    path.write_text(json.dumps(state))
+
+    assert report(path)["action"] == "stuck"
+
+
+def test_a_final_sibling_pass_cannot_open_gates_after_a_delayed_chunk_masks_a_human_stop(tmp_path):
+    path = tmp_path / "run.json"
+    state = {
+        "phase": "tasks",
+        "tasks": [
+            {"id": "4", "status": "done", "depends_on": []},
+            {"id": "5", "status": "done", "depends_on": []},
+        ],
+        "attempts": [
+            attempt("blocked", "Awaiting permission to update orders"),
+            attempt("pass", "Delayed chunk report"),
+            {"task": "5", "result": "pass", "signature": ""},
+        ],
+        "gate_dispatches": 0,
+    }
+    path.write_text(json.dumps(state))
+    before = path.read_bytes()
+
+    assert report(path)["action"] == "halted"
+    assert path.read_bytes() == before
+
+
+def test_a_new_run_after_human_clearance_can_finish_the_previously_blocked_task(tmp_path):
+    approved = approved_history()
+    previous = review_history(1)
+    archived = saved_run(tmp_path, approved, previous=previous, status="blocked")
+    archived = archived.rename(tmp_path / "archived.json")
+    before = archived.read_bytes()
+    path = saved_run(tmp_path, approved, previous=previous, status="done")
+
+    finish_round(path, previous, approved)
+    assert report(path)["action"] == "gates"
+    assert archived.read_bytes() == before
+
+
+@pytest.mark.parametrize("repair_id,aliases", [("t5-01", []), ("write-race", ["write-race"])])
+def test_approval_closes_a_pending_defect_by_case_or_registered_alias_and_keeps_original_evidence(
+    tmp_path, repair_id, aliases,
+):
+    approved = approved_history()
+    initial, final = approved["rounds"]
+    initial["candidates"][0].update(id="T5-01", ruling_id="T5-01", aliases=aliases)
+    initial["remaining"] = ["T5-01"]
+    final.update(attempted=[repair_id], repairs={repair_id: REVISED_APPROACH}, closed=["T5-01"])
+    previous = deepcopy(approved)
+    previous["rounds"][-1].update(verdict="pending", remaining=["T5-01"], closed=[], checks=[], specialists=[])
+    path = saved_run(tmp_path, approved, previous=previous, status="done")
+
+    finish_round(path, previous, approved)
+    assert report(path)["action"] == "gates"
+    assert report(path, "--budget")["non_pass_dispatches"] == 0
+
+
+@pytest.mark.parametrize("change", ["omitted closure", "unverified repair", "rebound ruling"])
+def test_an_alias_cannot_justify_missing_closure_evidence_or_a_changed_ruling(tmp_path, change):
+    approved = approved_history()
+    initial, final = approved["rounds"]
+    initial["candidates"][0]["aliases"] = ["write-race"]
+    final.update(attempted=["write-race"], repairs={"write-race": REVISED_APPROACH})
+    previous = deepcopy(approved)
+    previous["rounds"][-1].update(verdict="pending", remaining=[DEFECT], closed=[], checks=[], specialists=[])
+    path = saved_run(tmp_path, approved, previous=previous, status="done")
+    before = path.read_bytes()
+    if change == "omitted closure":
+        final["closed"] = []
+    elif change == "unverified repair":
+        final["specialists"] = []
+    else:
+        initial["candidates"][0]["ruling_id"] = "write-race"
+
+    assert save_review(path, previous, approved).returncode == 1
+    assert path.read_bytes() == before
