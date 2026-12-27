@@ -27,7 +27,7 @@ The diagrams and pseudocode below assume GitHub access. When access alone fails,
 
 - **Full-suite verdicts** - `GREEN` passes. `GREEN-WITH-EXCEPTIONS` keeps baseline or unclassifiable findings for the package. `HALT` stops on surviving failures or missing input.
 
-- **Loop verdicts** - `retry` repeats a task, `stuck` blocks it and its dependents, and `halt-budget` stops dispatch. The post-attempt verdict picks the next task, chunk, wait, gate, or halt.
+- **Loop verdicts**. `pending` holds incomplete reviews. `challenge` requests reassessment. `recovery` stops repairs and approval. `stuck` blocks dependents. `halt-budget` stops dispatch.
 
 - **`NOT PROVEN`** - A required check has insufficient current evidence. After-deploy verification stays pending until the expected merge and deploy are verified.
 
@@ -393,21 +393,20 @@ flowchart TD
   n27["27. Step 5.1 · Verify each reported commit with git cat-file"]:::hook
   n28{"28. At least one reported commit, and all resolve?"}
   n28r{"28r. Final chunk of a personal harness task?"}
-  n28s["28s. Dispatch fresh harness-reviewer on all task changes (agent-pinned · foreground · per task)"]:::dispatch
-  n28t{"28t. What verdict covers the full change?"}
-  missing["28w. Record missing-harness-review and retain the same diff"]:::state
-  findings["28x. Keep the findings as feedback for the coder"]:::state
-  accepted(["28u. Accept the report"])
-  failed(["28v. Record a failure in step 28a"])
+  n28s["28s. Pin assignment and head, save pending via implement-loop-state.py --save-review"]:::state
+  n28t["28t. Use /dispatch-and-verify-agents for fresh full-task harness-reviewer and independent rulings"]:::skill
+  n28u{"28u. Save evidence and replay. Current verified PASS and no holds?"}:::hook
+  n28v(["28v. Route saved review to loop verdict"])
+  n28w(["28w. Accept report"])
+  n28x(["28x. Record ordinary failure"])
 
   n27 --> n28
-  n28 -->|"No"| failed
+  n28 -->|"No"| n28x
   n28 -->|"Yes"| n28r
-  n28r -->|"No"| accepted
-  n28r -->|"Yes"| n28s --> n28t
-  n28t -->|"PASS"| accepted
-  n28t -->|"Missing or incomplete"| missing --> failed
-  n28t -->|"BLOCK"| findings --> failed
+  n28r -->|"No"| n28w
+  n28r -->|"Yes"| n28s --> n28t --> n28u
+  n28u -->|"Yes"| n28w
+  n28u -->|"No"| n28v
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -419,33 +418,32 @@ flowchart TD
 
 Before the first dispatch that needs metrics, load the metrics-check rules and relay the agent's tool requests.
 
-Run each TDD task's three-step chain in breadth-first order, innermost layer first. The orchestrator verifies the commits and obtains the required harness verdict before accepting the task.
-`tdd-red-verifier` judges RED and makes the RED commit. `tdd-green-coder` writes only the GREEN code.
+Run each task's TDD chain breadth-first, innermost first. The orchestrator verifies commits and harness approval before acceptance.
 
 Run a task's TDD chunks serially on the same branch and index. Give each chunk its own run label. Give later chunks the base and a summary of landed work.
 
 A timeout, blocked or partial report, or failed commit check goes to **Record failures and advance**. An accepted report enters at the advancement step.
 
-The task agent commits each task. In the TDD lane, `tdd-red-verifier` commits RED and `tdd-green-coder` commits GREEN for each layer.
-Commit refactors separately. Wait until the gates for batch-wide reviews.
+Task agents commit their work. For each layer, `tdd-red-verifier` judges and commits RED and `tdd-green-coder` writes and commits only GREEN. Commit refactors separately. Wait until the gates for batch-wide reviews.
 
 ### Record failures and advance
 
 ~~~mermaid
 flowchart TD
   n28a["28a. Load failure and halt rules"]:::skill
-  n28b["28b. Step 5.2 · Record failure, timeout, blocked or partial attempt with its signature"]:::state
+  n28b["28b. Step 5.2 · Record ordinary attempt or reuse saved review round"]:::state
   n28c{"28c. Step 5.2 · What does the state script decide?"}:::hook
   n28d["28d. Step 5.3 · Mark task blocked, complete tasklist entry, and chain-abort dependents"]:::state
   n28e{"28e. Step 5.3 · Any independent task runnable?"}
-  n29["29. Step 5.4 · Record pass, mark final task done, and file Scouts"]:::state
+  n29["29. Step 5.4 · Count pass once, mark finished task done and file Scouts"]:::state
   n30{"30. Step 5.4 · What does the state script decide after advancement?"}:::hook
 
   n28a --> n28b --> n28c
-  n28c -->|"Retry missing verdict"| review(["28f. Repeat step 28s on the same diff"])
-  n28c -->|"Retry failed work"| coder(["28g. Return to lane selection with feedback"])
-  n28c -->|"Stuck"| n28d
-  n28d --> n28e
+  n28c -->|"Pending or challenge"| n28f(["28f. Resume or reassess this round and replay"])
+  n28c -->|"Retry ordinary work or authorized repair"| n28g(["28g. Return to lane selection with feedback"])
+  n28c -->|"Recovery"| n28h(["28h. Save handoff, hold task and continue independent work"]):::state
+  n28c -->|"Stuck"| n28d --> n28e
+  n28c -->|"Halt-budget"| n28i(["28i. Halt at the ordinary batch limit"]):::gate
   n29 --> n30
   n30 -->|"Wait for sibling report"| n30
 
@@ -457,9 +455,7 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Load the plan-status marker rules before editing markers. Load `debug-standards` before retrying the same task from lane selection.
-Return to task selection for a runnable task or lane selection for another chunk. For a halt, follow **Halt or close the invocation**.
-Only the script's `gates` verdict starts **Push and record the branches**.
+Load marker rules before edits and `debug-standards` for repeated retries. Require review clearance for dependents. Follow **Halt or close the invocation** on halt. Only `gates` starts **Push and record the branches**.
 
 ### Push and record the branches
 
@@ -505,7 +501,7 @@ flowchart TD
   n40{"40. Quality gate enabled?"}
   n40a["40a. Report that hard metrics were skipped by request"]
   n41["41. Step 8.2 · Rate the branch with /rate-change-risk and pass the file to /quality-gate"]:::skill
-  n41a["41a. Save verdict paths and the publication result"]:::state
+  n41a["41a. Preserve reviewed SHA, review.json, authorization, evidence, verdict paths and publication result"]:::state
   n41b{"41b. Did quality-gate clear publication?"}
   n41b1["41b1. Report the hold and local commits, then halt"]
   n41c["41c. Mark phase tails"]:::state
@@ -538,8 +534,7 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Pass the spec or `none`, plan, task IDs, batch base and risk tier to `/quality-gate`. Use `--report-only` when auto-fix is off.
-Save the returned verdict paths and publication result. Leave unapplied findings in their verdict files.
+Pass spec or `none`, plan, task IDs, base and risk tier to `/quality-gate`. Use `--report-only` when auto-fix is off. Count reviews separately. Keep unapplied findings in verdicts.
 
 The runner owns the repository-wide lint, test, and repair loop. Pass the baseline failures, inventory, and log path. Count this dispatch against the run budget.
 
@@ -789,7 +784,7 @@ def implement(invocation):
                 remind("Run full-suite gate")                             # 16d ·
             remind("Re-push, open PR, and package")                       # 16e ·
     # 17 · Step 2.3 · Create JSON for every unit plus scratchpad notes.
-    # Restart interrupted task execution with fresh state and keep it updated.
+    # Keep earlier rounds, holds, evidence and charges on restart.
     persist_all_run_state(units, options, stack)
 
     for unit in units:                                                   # 53 ·
@@ -820,7 +815,7 @@ def run_unit(unit):
         match verdict.kind:
             case "next-task":
                 if state.stack.wanted:                                   # 21 · Step 5.4
-                    task = next_layer_from_stored_order()                  # 21a ·
+                    task = require_eligible_next_layer()                   # 21a ·
                     if not task.first_layer:                              # 21b ·
                         adopt_or_create_layer_branch_from_previous(task)   # 21c ·
                     run_task(task)
@@ -833,9 +828,9 @@ def run_unit(unit):
             case "next-chunk":
                 run_task(verdict.task, activate=False)
             case "wait":
-                wait_for_dispatched_sibling()
+                wait_for_live_sibling_or_resume_held_review()
             case "gates":
-                state.phase = "gates"
+                require_current_approvals_then_enter_gates()
                 break
             case "halted" | "halt-budget":
                 raise HaltRequired(verdict)
@@ -857,7 +852,7 @@ def run_parallel_wave(wave):
         reports = dispatch_in_worktrees(lane, subset, base=head(), state=state)
         for report in reports:                                            # 22e ·
             preserve_masked_red_if_needed(report)
-            accept_or_retry(report, check=check_report, retry=retry_target)
+            accept_or_retry(report, check=check_report, retry=review_or_ordinary_verdict)
         cleanup = merge_in_task_order_or_keep_worktrees_and_halt(subset)   # 22f ·
         report_retained_evidence_worktrees_and_cleanup_errors(cleanup)
 
@@ -868,19 +863,13 @@ def check_report(report):
     if not report.commits or not cat_file_for_each_reported_commit(report): # 27, 28
         return failure("no-commits")
     if report.final_chunk and report.task.changes_personal_harness:         # 28r
-        verdict = dispatch_fresh_harness_reviewer(review_inputs(report))    # 28s
-        if not covers_final_change(verdict, report):                        # 28t
-            return failure("missing-harness-review")                        # 28w
-        if verdict.blocked:
-            return failure(verdict.signature, verdict.findings)             # 28x
-    return accepted()                                                       # 28u
-
-
-def retry_target(result):
-    if result.signature == "missing-harness-review":
-        return "review"                                                     # 28f
-    return "coder"                                                          # 28g
-
+        load("failure-and-halt")
+        bind_assignment_and_head_and_save_pending_if_needed(report)         # 28s
+        resume_or_dispatch_fresh_harness_reviewer_and_confirm(report)       # 28t
+        decision = save_evidence_and_replay(report)                         # 28u
+        if not current_pass_without_holds(decision):
+            return saved_review(decision)                                   # 28v
+    return accepted()                                                       # 28w
 
 def run_task(task, activate=True):
     if activate:
@@ -912,16 +901,19 @@ def run_task(task, activate=True):
         while True:
             result = check_report(report)                                    # 26a
             if result.accepted:
-                # 29 · Step 5.4 · Write pass before the next verdict.
-                return record_pass_and_advance(task, report)
-            load("failure-and-halt")                                         # 28v, 28a
-            record_failed_attempt_and_signature(task, result)                # 28b
-            match implement_loop_state(state):                               # 28c
+                return check_stops_count_pass_once_and_advance(task, report) # 29 · Step 5.4
+            load("failure-and-halt")                                         # 28a
+            if not result.saved_review:
+                record_ordinary_attempt_and_signature(task, result)          # 28x, 28b
+            match implement_loop_state_for_report(state, task):              # 28c
+                case "pending" | "challenge":
+                    resume_or_reassess_and_replay_in_place_or_hold(task)     # 28f
+                    continue
+                case "recovery":
+                    return save_handoff_and_select_independent_work(task)    # 28h
                 case "retry":
                     load("debug-standards")
-                    if retry_target(result) == "review":
-                        continue
-                    task.feedback = result.feedback
+                    task.feedback = require_permitted_feedback(result)       # 28g
                     break
                 case "stuck":
                     mark_blocked_and_chain_abort_dependents(task)            # 28d
@@ -929,7 +921,7 @@ def run_task(task, activate=True):
                         return
                     raise HaltRequired(task)
                 case "halt-budget":
-                    raise HaltRequired(task)
+                    raise HaltRequired(task)                                 # 28i
 
 
 def publish_and_gate(unit):
@@ -954,7 +946,7 @@ def publish_and_gate(unit):
         gate = call_quality_gate(plan, unit.task_ids, spec=spec or "none",
                                  base=state.batch_base_sha, risk_tier=risk_tier,
                                  report_only=not options.auto_fix)
-        record_verdict_paths_and_publication_result(gate)                       # 41a ·
+        retain_gate_record_authority_evidence_and_publication(gate)               # 41a ·
         if gate.publication != "clear":                                         # 41b ·
             raise HaltRequired(report_hold_and_local_commits(gate))             # 41b1 ·
         mark_phase_tails()                                                      # 41c ·
@@ -975,7 +967,7 @@ def publish_and_gate(unit):
 
     # On resume, confirm the recorded publication result again before Finalize.
     for change in unit.harness_changes_since_review():                             # 43d
-        if not recheck_affected_change(change).accepted:                            # 43e
+        if not recheck_full_task_with_history(change).accepted:                    # 43e
             raise HaltRequired(unit)                                               # 43f
     split = skip_split_for_no_pr()
     wants_pr = options.pr and route != "by-hand"

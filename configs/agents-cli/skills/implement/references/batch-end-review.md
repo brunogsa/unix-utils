@@ -22,29 +22,21 @@ Invoke the skill in this session with the paths §1.1 resolved. Pass `--spec non
 
 Pass `--base-ref` to prevent a review against `origin/HEAD` that includes unrelated changes.
 
-Run the skill in the main session for two reasons.
+Use the main session for the `compare-plan-and-tests` permission prompt and metrics. Agents already have fresh context. `--tasks` scopes only the planned-test check to this unit.
 
-- Only the main session displays the `compare-plan-and-tests` write-permission prompt.
-- Review agents already use fresh context and metrics run in the main session. An extra dispatch would add a nesting level.
+[Quality-gate](../../quality-gate/SKILL.md) owns triage, verdicts and the in-session `/address-verdicts` handoff. Save `quality-gate-run-dir: <RUN_DIR>` for resume. Reuse `<RUN_DIR>/review.json` and the original reviewed SHA.
 
-`--tasks` limits only the planned-test check to this unit's task IDs. This keeps PR-2's review from flagging tests due in PR-3.
+- Carry the independently pinned assignment path, ID and ruling evidence paths, edit policy, saved decision and repair evidence. Check the actual revision at every handoff.
 
-Quality-gate handles verdict files, triage, the `/address-verdicts` handoff and the closing report.
+- Require `fail`, `can_review: true`, action `repair` for each confirmed ID and separate authorization for the original selection. Keep pending discovery and candidate collection on hold.
 
-Process the result as follows.
+- Forbid edits in read-only runs. Preserve report-only and planned-test restrictions on resume. Count review calls separately in `review_gate_dispatches`, outside the ordinary batch budget.
 
-- Record each verdict file **path** into `.quality_gate.reports`, never its content.
-- Include the closing report in §8.4's package. Identify applied and skipped findings and explain why.
-- Save its `Publication gate` result to `.quality_gate.publication_gate` before advancing.
+- Store only verdict paths in `.quality_gate.reports` and the `Publication gate` result in `.quality_gate.publication_gate`. Explain applied and skipped findings in §8.4. Link unapplied findings. Never file Scouts for them.
 
-  For `held` or a missing result, record the reports and halt at §5.5. Link the failed verification or missing proof and the verdict.
-  List local commit SHAs and leave the commits in place. Repo-green cannot clear this hold.
-- Never create a `[Scout]` for an unapplied finding. The package links its verdict file.
-  - The human reviews the file directly. Creating a `[Scout]` per finding once produced 85 duplicate tasklist entries in an 11-PR series.
+- Require `clear` after verified repairs and final validation, including on resume. Hold publication without approval. Link verdict and missing or failed proof, list local SHAs and halt (§5.5). Preserve commits.
 
-After the tail completes and the publication gate clears, set `phase: "tails"`. The Stop hook blocks on `tails` until Finalize.
-
-Update only the `Batch-end` reminder §2.2 created when `quality_gate.wanted` was true. `/quality-gate` creates its own per-finding entries. Never duplicate them.
+After clearance set `phase: "tails"`. The Stop hook stays closed until Finalize. Update only §2.2's `Batch-end` reminder. The gate owns per-finding entries.
 
 ## Repo-green GATE, run by the repo-green-runner agent (§8.3)
 
@@ -55,7 +47,7 @@ Include `baseline.failures`, `baseline.log_path` and `baseline.inventory` from t
 
 Follow §4. Dispatch in the background with a 30-minute `Monitor` timeout. Call `TaskStop` on expiry. Omit the model to use the agent file's pin.
 
-Increment `gate_dispatches` only. Each `attempts[]` entry requires a task ID, which repo-green failures lack.
+Increment `gate_dispatches` for repo-green. Its failures lack the task ID required by `attempts[]`.
 
 `~/.claude/agents/repo-green-runner.md` defines failure classification and the three-cycle fix budget per failure. The runner reports pre-existing failures without fixing them.
 

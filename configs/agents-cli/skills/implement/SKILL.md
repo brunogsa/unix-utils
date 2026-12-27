@@ -123,9 +123,7 @@ Use the listed defaults unless the developer already chose otherwise in the invo
   - Each PR past 4 adds a branch to sync whenever a lower PR changes. A 12-PR stack cost hours per sync round.
 
 - **Quality-gate batch-end tail**. Run `/quality-gate` in §8.2 with auto-fix by default.
-  - For auto-fix, pass `--auto`. A fresh judge marks findings Fix or Skip. Apply every Fix, review the commits once and report results.
-
-  - Without auto-fix, pass `--report-only`. Apply only findings about missing planned tests. Leave the rest for the developer.
+  - Pass `--auto`. Follow the [gate's repair permissions](references/batch-end-review.md). When auto-fix is off, add `--report-only` to limit edits to authorized missing planned tests.
 
 - **Repo-green gate at batch end**. Enable it by default for each PR only if the [local full-suite policy](../test-standards/SKILL.md) permits a local run. Decide independently of the quality gate.
   - When ineligible, run focused tests locally and use PR CI for the full suite when available.
@@ -242,7 +240,7 @@ Create both artifacts **immediately after adding §2.2's reminders**.
 
 #### State file schema
 
-Each state file has exactly this shape:
+Start each unit with this state.
 
 ```json
 {
@@ -257,6 +255,7 @@ Each state file has exactly this shape:
   "tasks": [{ "id": "1", "status": "pending", "depends_on": [], "branch": "", "worktree_path": "" }],
   "attempts": [],
   "gate_dispatches": 0,
+  "review_gate_dispatches": 0,
   "baseline": { "log_path": "", "failures": [], "inventory": [] },
   "repo_green_gate": { "wanted": true },
   "quality_gate": { "wanted": true, "auto_fix": true, "reports": [] },
@@ -294,18 +293,17 @@ Each state file has exactly this shape:
 - `stack.refused` names the check that forced `wanted: false` despite a request for stacked delivery (`""` if no check did), so the batch-end report can explain why.
 
 - `pr_label` is `""` on a plain run, else the `PR-N` that file belongs to.
-- §5.2/§5.4 append `attempts[]` entries with `task`, `n`, `result`, `signature` and `at`. For a harness BLOCK, include the [review record](references/failure-and-halt.md#record-the-attempt).
+- Use `task`, `n`, `result`, `signature` and `at` for ordinary `attempts[]`. The [review writer](references/failure-and-halt.md#save-a-task-review) records review attempts.
+
+  Keep each reviewed task's `review_assignment`, `head` and `review_history` across restarts. Retain the same state file on interruption. Revalidate before dispatch, advancement and gates.
+
 - `watch.wanted` and `watch.auto_solve` store §1.2's watch choices. Both default to true. Read `auto_solve` only when `wanted` is true.
   - Use phase `watching` for the last unit's nested watch after printing the package and before writing `presented`. See `watch-after-push.md`.
 
 - `baseline.log_path` and `baseline.failures` come from §1.6, empty when `repo_green_gate.wanted` is `false`.
 - Copy §1.6's **Suite inventory** verbatim into `baseline.inventory` for comparison at §8.3. Leave it empty when `repo_green_gate.wanted` is `false`.
 
-**Update both artifacts** with every status change, attempt, verdict, report path and block. Only data on disk survives compaction or termination.
-
-Restart interrupted tasks with a fresh state file unless the previous phase is `watching`. That phase means the session closed during the nested watch.
-
-Report it as "interrupted", write phase `presented`, and resume nothing, per [`references/watch-after-push.md`](references/watch-after-push.md).
+Persist every change to both artifacts. For interrupted `watching`, [report interruption](references/watch-after-push.md), set `presented` and stop.
 
 ## 3. Start a unit (once per PR, or once for a `<task-ids>` run)
 
@@ -563,17 +561,15 @@ git cat-file -e <sha>^{commit}
 Exit 0 confirms existence only. Compare the artifact or diff with the assignment.
 
 - Missing or unresolved commits go to §5.2.
-- After the final chunk of a harness task, [dispatch](../dispatch-and-verify-agents/SKILL.md) a fresh `harness-reviewer` on the full task diff. Include [prior findings](references/failure-and-halt.md#record-the-attempt).
+- For the last harness chunk, [save the review](references/failure-and-halt.md#save-a-task-review) and [coordinate](../dispatch-and-verify-agents/SKILL.md) a fresh `harness-reviewer` on the full task diff.
 
-  Require PASS before acceptance or worktree merge. Otherwise follow §5.2.
+  Require current PASS before acceptance or worktree merge. Include all prior findings and evidence. Follow §5.2 for unfinished reviews.
 
-- Record accepted attempts in §5.4.
+- Advance accepted attempts at §5.4. Route blocks and timeouts to §5.2.
 
-Blocks and timeouts go directly to §5.2.
+### 5.2. On failure or a block
 
-### 5.2. On failure or a block - record the attempt, obey the verdict
-
-Follow [failure and halt](references/failure-and-halt.md) to record the attempt, load `debug-standards`, run `implement-loop-state.py` and follow its `retry`, `stuck` or `halt-budget` verdict.
+Follow [failure and halt](references/failure-and-halt.md) for ordinary attempts, review holds and retries. Obey `implement-loop-state.py` on both clients.
 
 ### 5.3. On `stuck` - mark terminal, chain-abort dependents, advance
 
@@ -583,7 +579,7 @@ Mark the task terminal, chain-abort all transitive dependents, mark the plan `[B
 
 ### 5.4. On an accepted `done` - advance
 
-Record the attempt with `result: "pass"`, `signature: "n/a"`.
+Count the saved review pass once. Otherwise record `result: "pass"`, `signature: "n/a"`. A bare pass cannot close prior findings.
 
 Before calling the verdict script, set `status: "done"` and `reason: "done"` in the state file. Keep the task `in_progress` if more chunks remain (§4.1).
 
@@ -591,21 +587,21 @@ The script selects by `status` and would dispatch a passed task again if left `p
 
 Only after accepting the final chunk, mark the plan `[Done]` (§6), file the subagent's `[Scout]` items (§4.3) and use `tasklist_update` to mark the task `completed`.
 
-Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` and obey the verdict:
+Run [implement-loop-state.py](scripts/implement-loop-state.py) with `<state-file>`. Resolve review holds via §5.2 before advancing the affected task or its dependents.
 
 - **`next-chunk`**. The `task` field names an `in_progress` task that passed a chunk. Dispatch its next chunk (§4.1).
   - If that was its last chunk, mark it `done` and rerun the verdict instead.
 
 - **`next-task`**. Repeat §3.4 for the ID in `task`. Skip §1, §2 and §3.1-§3.3.
-  - **When `stack.wanted` is true, use the next ID in `stack.order` instead**. Dispatch it alone. See "Stacked mode is strictly sequential" in `stacked-by-task.md`.
+  - **If `stack.wanted`, dispatch only the next eligible ID in `stack.order`**. Respect holds and stack order. See "Stacked mode is strictly sequential" in `stacked-by-task.md`.
 
   - When `--eligible-set` returns several IDs, load `run-tasks-in-worktrees` and dispatch them together.
     - The skill defines its four inputs. Use the unit branch's HEAD when that group of tasks starts as its base. Never use `batch_base_sha`.
 
     - Before each spawn it writes `in_progress`, `branch` and `worktree_path` to this state file.
 
-- **`wait`**. A sibling hasn't reported yet. Neither dispatch nor halt. Rerun the verdict when its report arrives.
-- **`gates`**. Every task in the unit is `done`. Set `phase: "gates"` and go to §8.
+- **`wait`**. Wait for live siblings. Resume unfinished review work in place (§5.2). Rerun the verdict after delivery.
+- **`gates`**. Require fresh approval on each reviewed task and reconcile legacy history (§5.2). Once all tasks are `done`, set `phase: "gates"` and enter §8.
 - **`halted`**. Every task is terminal (blocked or stuck), or a dependency deadlock within the unit leaves pending tasks with unsatisfied `depends_on`. Go to §5.5.
 
 - **`halt-budget`**. The unit exhausted its dispatch budget. Go to §5.5.
@@ -783,7 +779,7 @@ PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owne
 
 ### Finalize - the step order inside §8.4
 
-Before finalizing, including on resume, check for harness edits since the last PASS. Send only affected changes through §5.1 with prior findings and updated evidence. Halt at §5.5 without a current PASS.
+Before Finalize or resume, repeat §5.1 on each affected harness task's full diff with updated evidence. Halt at §5.5 without current PASS.
 
 When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` before any Finalize step, including on resume. If held or missing, halt at §5.5 before splitting branches, re-pushing, or opening the PR.
 

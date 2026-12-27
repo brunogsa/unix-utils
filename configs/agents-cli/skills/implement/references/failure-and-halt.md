@@ -1,66 +1,76 @@
 # Failure, stuck & halt - detail for /implement's §5.2, §5.3 and §5.5
 
-Load this when acceptance fails (§5.1), on a §4 timeout, a self-reported `blocked` (§4.4), or any route to a halt. An accepted `done` skips this file (§5.4).
+Load this before harness review, on failure, timeout, block or halt.
 
-## §5.2 - On failure or a block: record the attempt, obey the verdict
+## §5.2 - Record the attempt and obey the verdict
 
-### The full verdict set - for orientation
+### Save a task review
 
-`implement-loop-state.py` emits eight verdicts.
+In Claude Code and Codex, the orchestrator follows [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md). Keep judgment read-only.
 
-Handle `retry`, `stuck` and `halt-budget` here for failed or blocked attempts. The other five verdicts follow only a `pass` (§5.4).
+1. Under lock, pin task `review_assignment` from the request and `head` from the actual artifact before saving. Trust neither field from workers.
 
-| Verdict | When | Routes to |
-|---|---|---|
-| `retry` | the task has retries left or the reviewer verified [progress](#record-the-attempt), and no stop applies | re-dispatch the same task (§4) |
-| `stuck` | a human blocker, repeated failure or exhausted task retries without verified progress | §5.3 below |
-| `next-chunk` | a `pass` attempt on a task still `in_progress` - more of its chunks remain | §4 - dispatch that task's next chunk |
-| `next-task` | a `pass` attempt, with another non-terminal task still pending | §3.4 - activate that task |
-| `wait` | a `pass` attempt, no pending task eligible yet, another task still `in_progress` | §5.4 - dispatch nothing until its report lands |
-| `gates` | a `pass` attempt, every task now `done`, none `blocked` | [the implementation workflow](../SKILL.md), §8.1 |
-| `halted` | a `pass` attempt, either every task terminal with at least one `blocked`, or pending tasks remain with none `depends_on`-eligible | §5.5 below |
-| `halt-budget` | non-pass dispatches (`attempts` not `pass`, + `gate_dispatches`) hit the batch cap, checked before anything else | §5.5 below |
+2. Start `review_history` with `assignment` and empty `rounds`. Run the shared `review-state.py` verifier before dispatch, after each result and on restart. Save decisions and evidence.
+
+   Pass the assignment file via `--expected-assignment` and measured head via `--actual-revision`. Require exit zero and inspect the decision. Recheck head before acceptance.
+
+3. Write an update JSON with `task` (ID), `previous` (exact saved history or `null` initially) and `review_history` (complete proposed record). Run this for every save.
+
+   ```sh
+   python3 configs/agents-cli/skills/implement/scripts/implement-loop-state.py --save-review <state-file> <update-file>
+   ```
+
+   From the harness root save pending before discovery. Save each result and decision before acting. Keep immutable evidence. The writer tracks one attempt per round by `review_id` and `index`.
+
+   After edits refresh the pinned revision and save the next pending round together before dispatch. Keep the assignment's original identity, base and authority.
+
+   Serialize other writes on `<state-file>.lock`. On failed writes or conflicts stop, reload and reconcile. Count identical deliveries once.
+
+4. Retain legacy `head`, `open` and `resolved` attempts. Preserve spending and outstanding IDs. Reconcile ambiguous history before proceeding. Require fresh approval after migration.
+
+   A bare pass cannot clear legacy findings. Require verified resolutions and a validated history before claiming dependents or entering gates.
+
+### Review decisions
+
+Check the saved decision and loop verdict together. Hold claims on the affected task and its dependents while evidence or authority is missing. Keep independent work moving.
+
+- Resume only unfinished `pending` work at the same index. Missing verdicts, disputed claims, incomplete confirmation, checks or specialist approval keep the task open.
+
+- For `challenge` record reassessment and replay before retry. Require the accepted approach. On `recovery`, save the handoff and freeze that ID's repair and task approval across restarts.
+
+- A review `retry` permits one batch of authorized, independently confirmed blockers only on `fail` with `can_review` and matching `repair` actions. Follow §4's edit permissions.
+
+  Hold retries without a permitted repair, including stale or absent evidence.
+
+  Supply repair evidence, all prior IDs and current checks for a new assessment. Require verified closures. Only `pass` with all required checks and fresh full-task harness PASS advances §5.4.
+
+- Honor ordinary stops and exhausted review allowance. On `stuck` use §5.3. Without independent or resumable work, report missing evidence and halt (§5.5).
 
 ### Record the attempt
 
-Record one attempt per outcome. Keep every failure in the batch count.
+Keep ordinary attempts separate. Record one outcome and signature each.
 
-- **A reported commit that doesn't resolve, or a `done` reporting none** (§5.1) → `result: "fail"`, `signature` the literal string `no-commits`.
+- Use `fail` with `no-commits` for missing or unresolved commits.
+- Use `timeout` with `timeout` for an expired dispatch.
+- Use `blocked` with the agent's exact blocker. Refer it directly to the human.
 
-  - The subagent reported success without verifiable commits and supplied no failure text.
-
-- **Harness review** → `result: "fail"`. Use the unresolved finding as the signature. For a missing or incomplete verdict, use `missing-harness-review`, omit `review` and retry the same diff.
-
-- **Timeout** → `result: "timeout"`, `signature` the literal string `timeout` - the subagent never reported back.
-- **Self-reported block** → `result: "blocked"`, `signature` the subagent's own blocker statement verbatim, so the batch-end package can quote what needs clearing.
-
-For each BLOCK, give the coder all findings. Give the next fresh reviewer the full diff and prior findings, including closed ones. Ask which previous defects they verified fixed and which remain or returned. Reuse each defect’s key even if the wording or location changes.
-
-Copy the reviewer's evidence into the attempt's `review` object.
-
-- `head` holds the full lowercase Git commit ID they reviewed.
-- `open` lists stable keys for every current defect.
-- `resolved` lists keys from the previous review they verified fixed. Start with `[]`.
-
-Beyond the task limit, only a changed revision with every previous finding verified fixed and solely new findings can earn another retry. Missing evidence earns none. Repeated failures and the batch limit still stop retries. Only a fresh PASS accepts the task.
+Each validated assessment spends one round. Exclude matched reviews from repeated signatures, task retries and batch charges. Preserve unmatched charges and ordinary failures across restarts.
 
 ### Obey the verdict
 
-Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` and follow its verdict. Only this script sets the retry count.
+Run [implement-loop-state.py](../scripts/implement-loop-state.py) with `<state-file>` after each attempt. It judges the latest attempt's task. Serialize parallel reports through this check. Verify the target on replay.
 
-- **`retry`** → retry the missing review directly or re-dispatch the **same task** as a fresh subagent (§4), passing the recorded failure as feedback.
-- **`stuck`** → go to §5.3 below.
-  - A `fail` or `timeout` becomes `stuck` when the script detects too many attempts or a repeated failure signature.
+| Verdict | Next step |
+|---|---|
+| `retry` | Follow [review decisions](#review-decisions) for reviews. Otherwise dispatch the same task afresh with failure feedback (§4). |
+| `pending`, `challenge`, `recovery` | Follow [review decisions](#review-decisions). |
+| `stuck` | Apply §5.3 for human blocks, repeated signatures, exhausted attempts or unresolved review stops. |
+| `halt-budget` | Ordinary failures plus `gate_dispatches` reached the batch limit. Halt immediately (§5.5), even after a pass. |
+| `next-chunk`, `next-task`, `wait`, `gates`, `halted` | Follow [§5.4](../SKILL.md#54-on-an-accepted-done---advance) after a pass. |
 
-  - Both checks count only non-pass attempts. Passing chunks never consume the retry budget.
+Load `debug-standards` before retrying repeated failures. Passing chunks consume no retries.
 
-  - A `blocked` attempt returns `stuck` immediately. Only the human can clear the blocker, so a retry would waste a dispatch.
-
-- **`halt-budget`** → the batch's dispatch budget is exhausted. Go to §5.5 below.
-  - The same limit applies after a pass in §5.4.
-  - Skip §8 because the batch is unfinished.
-
-Load `debug-standards` before retrying a repeatedly failing task. Refer a `blocked` attempt directly to the human.
+Check `--budget` before dispatch. Honor holds in `--next-eligible` for single claims and `--eligible-set` for parallel claims. Empty results can mean pending work. Eligibility alone grants no approval.
 
 ## §5.3 - On `stuck`: mark terminal, chain-abort dependents, advance
 
@@ -80,8 +90,7 @@ Run `implement-loop-state.py --next-eligible <state-file>` to apply §5.4's `nex
 
 If the result contains a `task` ID, repeat §3.4 for that task.
 
-For `task: "none"`, read `reason`. Either the terminal task lacks `[Done]` and blocks all remaining work, or the dispatch budget ran out.
-**Skip the gates** and go to §5.5.
+For `task: "none"`, check budget, reason and `in_progress`. Wait for live siblings or resume outstanding reviews when allowed. Otherwise halt (§5.5).
 
 ## Pending publication
 
@@ -118,4 +127,4 @@ Follow the same steps in every case.
 
 Then stop. The Stop hook releases on `phase: "halted"`.
 
-After clearing the blocker, delete this unit's state file (§2.3) and start a fresh `/implement`. Never resume the halted run.
+After clearance, archive the state and start a fresh `/implement`. Carry forward spending, assignments, original evidence and unresolved reviews. Never restart the halted loop.
