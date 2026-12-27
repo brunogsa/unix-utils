@@ -294,7 +294,7 @@ Each state file has exactly this shape:
 - `stack.refused` names the check that forced `wanted: false` despite a request for stacked delivery (`""` if no check did), so the batch-end report can explain why.
 
 - `pr_label` is `""` on a plain run, else the `PR-N` that file belongs to.
-- §5.2/§5.4 append `attempts[]` entries as `{ "task", "n", "result", "signature", "at" }`.
+- §5.2/§5.4 append `attempts[]` entries with `task`, `n`, `result`, `signature` and `at`. For a harness BLOCK, include the [review record](references/failure-and-halt.md#record-the-attempt).
 - `watch.wanted` and `watch.auto_solve` store §1.2's watch choices. Both default to true. Read `auto_solve` only when `wanted` is true.
   - Use phase `watching` for the last unit's nested watch after printing the package and before writing `presented`. See `watch-after-push.md`.
 
@@ -563,7 +563,10 @@ git cat-file -e <sha>^{commit}
 Exit 0 confirms existence only. Compare the artifact or diff with the assignment.
 
 - Missing or unresolved commits go to §5.2.
-- For personal harness changes, [dispatch](../dispatch-and-verify-agents/SKILL.md) `harness-reviewer` after the final chunk. Review all chunks before acceptance or worktree merge. A missing or failed verdict goes to §5.2.
+- For personal harness changes, [dispatch](../dispatch-and-verify-agents/SKILL.md) a fresh `harness-reviewer` on all chunks. Send [prior findings](references/failure-and-halt.md#record-the-attempt) for verification.
+
+  Require PASS before acceptance or worktree merge. Otherwise follow §5.2.
+
 - Record accepted attempts in §5.4.
 
 Blocks and timeouts go directly to §5.2.

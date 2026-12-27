@@ -12,8 +12,8 @@ Handle `retry`, `stuck` and `halt-budget` here for failed or blocked attempts. T
 
 | Verdict | When | Routes to |
 |---|---|---|
-| `retry` | a `fail`/`timeout` attempt, within the attempt limit and below the threshold for consecutive identical failures | re-dispatch the same task (§4) |
-| `stuck` | a `blocked` attempt (first try), or `fail`/`timeout` attempts that exceed the limit or reach the threshold for consecutive identical failures | §5.3 below |
+| `retry` | the task has retries left or the reviewer verified [progress](#record-the-attempt), and no stop applies | re-dispatch the same task (§4) |
+| `stuck` | a human blocker, repeated failure or exhausted task retries without verified progress | §5.3 below |
 | `next-chunk` | a `pass` attempt on a task still `in_progress` - more of its chunks remain | §4 - dispatch that task's next chunk |
 | `next-task` | a `pass` attempt, with another non-terminal task still pending | §3.4 - activate that task |
 | `wait` | a `pass` attempt, no pending task eligible yet, another task still `in_progress` | §5.4 - dispatch nothing until its report lands |
@@ -23,16 +23,26 @@ Handle `retry`, `stuck` and `halt-budget` here for failed or blocked attempts. T
 
 ### Record the attempt
 
-Record one attempt for each outcome. Only `result` and `signature` differ.
+Record one attempt per outcome. Keep every failure in the batch count.
 
 - **A reported commit that doesn't resolve, or a `done` reporting none** (§5.1) → `result: "fail"`, `signature` the literal string `no-commits`.
 
   - The subagent reported success without verifiable commits and supplied no failure text.
 
-- **Harness review** → `result: "fail"`. Use the unresolved finding as the signature or `missing-harness-review` for an absent or incomplete verdict.
-  - Retry a missing review on the same task diff. For findings, pass the full set to the coder and recheck fixes before acceptance.
+- **Harness review** → `result: "fail"`. Use the unresolved finding as the signature. For a missing or incomplete verdict, use `missing-harness-review`, omit `review` and retry the same diff.
+
 - **Timeout** → `result: "timeout"`, `signature` the literal string `timeout` - the subagent never reported back.
 - **Self-reported block** → `result: "blocked"`, `signature` the subagent's own blocker statement verbatim, so the batch-end package can quote what needs clearing.
+
+For each BLOCK, give the coder all findings. Give the next fresh reviewer the full diff and prior findings, including closed ones. Ask which previous defects they verified fixed and which remain or returned. Reuse each defect’s key even if the wording or location changes.
+
+Copy the reviewer's evidence into the attempt's `review` object.
+
+- `head` holds the full lowercase Git commit ID they reviewed.
+- `open` lists stable keys for every current defect.
+- `resolved` lists keys from the previous review they verified fixed. Start with `[]`.
+
+Beyond the task limit, only a changed revision with every previous finding verified fixed and solely new findings can earn another retry. Missing evidence earns none. Repeated failures and the batch limit still stop retries. Only a fresh PASS accepts the task.
 
 ### Obey the verdict
 
