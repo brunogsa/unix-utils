@@ -145,7 +145,9 @@ If Git advanced before the checkpoint was saved, pause the run. Confirm every wr
 
 While paused, send `reconcile_integration` with the original `integrate` fields, including [approval](#approval-fields), plus the worker’s `attempt` and `verified: true`.
 
-This records the move without accepting the task or releasing the pause. After resuming, repeat `prepare`, checks and independent review on the new base before `integrate`.
+This records the move without accepting the task or releasing the pause. If another worker committed before stopping, [reconcile its work](#recover-committed-work-during-a-hold) next. Use its PR’s current integration tip. Verify each stopped worker before resuming.
+
+After resuming, repeat `prepare`, checks and independent review on the new base before `integrate`.
 
 ### Resume and clean up
 
