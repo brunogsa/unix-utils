@@ -139,7 +139,17 @@ Send `reconcile_stopped` with `pr`, `task`, `attempt`, saved `previous_tip`, obs
 
 Neither case releases the hold or accepts the task.
 
+### Recover an interrupted fast-forward
+
+If Git advanced before the checkpoint was saved, pause the run. Confirm every writer stopped, including workers on other PRs. Compare the clean integration and worker checkouts with the approved candidate, branch, base and recorded attempt. Hold any unexplained difference.
+
+While paused, send `reconcile_integration` with the original `integrate` fields, including [approval](#approval-fields), plus the worker’s `attempt` and `verified: true`.
+
+This records the move without accepting the task or releasing the pause. After resuming, repeat `prepare`, checks and independent review on the new base before `integrate`.
+
 ### Resume and clean up
+
+If the first worker checkout failed, preserve the conflicting branch. Verify the untouched integration checkout, owner, base, parent tips and original task scope against the saved assignment. Keep that task eligible for resume. Resolve the collision before retrying dispatch.
 
 After accounting and reconciliation, send `retry` with `pr` and the failed `task` for a local failure.
 
