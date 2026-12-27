@@ -80,7 +80,8 @@ def _review_repairs(*, defects: dict[str, _Defect], current: ReviewRound) -> lis
         if defect.accepted_approach and repair != defect.accepted_approach:
             reasons.append(f"{key} requires the accepted repair approach")
             continue
-        defects[key] = defect.after_repair(key in current.closed)._replace(last_repair=repair)
+        if current.verdict != "pending":
+            defects[key] = defect.after_repair(key in current.closed)._replace(last_repair=repair)
     return reasons
 
 
@@ -132,9 +133,9 @@ def _replay(history: History) -> tuple[dict[str, _Defect], tuple[str, ...]]:
     defects = _legacy_defects(history)
     legacy_count = len(history.legacy_attempts)
     for current in history.rounds[:max(0, round_limit(history) - legacy_count)]:
+        reasons.extend(_review_repairs(defects=defects, current=current))
         if current.verdict == "pending":
             break
-        reasons.extend(_review_repairs(defects=defects, current=current))
         _review_findings(defects, current, round_number=legacy_count + current.index)
         reasons.extend(_check_outcomes(defects=defects, current=current))
     return defects, tuple(reasons)
