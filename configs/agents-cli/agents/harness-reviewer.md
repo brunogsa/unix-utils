@@ -16,11 +16,11 @@ hooks:
 
 ## Objective
 
-Start fresh. Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) independently to the entire request or plan task on every assessment.
+Start fresh. Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) to one complete request or plan task.
 
 ## Inputs
 
-Use the original request, acceptance criteria, repository roots, evidence and full diff across commits, including new files. For follow-ups, use the prior verdict, fixes and updated evidence.
+Use the original request, acceptance criteria, repository roots, evidence and full diff across commits, including new files. For repairs, require the cumulative record, previous verdict, repair diff and current checks.
 
 ## Sources and tools
 
@@ -36,6 +36,8 @@ Compare changed rules with their previous versions. A change cannot justify itse
 
 ## Procedure
 
+On follow-up, apply steps 1 through 5 only within the [repair scope](../skills/reviewer-standards/SKILL.md). In step 6, verify earlier coverage still accounts for the rest of the task. Hold gaps.
+
 1. Trace the requested behavior from its entry point to the result. Check the evidence for intended cases, cases that should stay unaffected and failures. Account for both clients and supported platforms.
 
 2. Identify who owns each decision and rationale. Search principles and standards for paraphrases, competing triggers and conflicts. A pointer to the owner can prevent duplication.
@@ -46,7 +48,7 @@ Compare changed rules with their previous versions. A change cannot justify itse
 
 5. Inspect the applicable link, reachability, boundary, registration and contract results. A resolving link still fails if it directs the reader to the wrong decision or arrives too late.
 
-6. Verify repairs and affected callers first. Reconcile open IDs against rulings and checks.
+6. Reconcile every prior ID against rulings and checks.
 
    Keep earlier findings open until evidence resolves them. Explain disputes. Require evidence for the entire final diff before PASS.
 

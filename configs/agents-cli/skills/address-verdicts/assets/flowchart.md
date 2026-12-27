@@ -257,6 +257,8 @@ flowchart TD
 
 Sort by prerequisites, then lens order. Resolve required Sites files before grouping. After each dispatch, [record finding outcomes](#8-record-finding-outcomes) before continuing.
 
+Use one [TDD team](../../test-driven-development/SKILL.md) and label per task. Keep separate logs for each layer.
+
 ```mermaid
 flowchart TD
   n40(["40. Selected findings for the current branch"]):::start
@@ -269,7 +271,7 @@ flowchart TD
   n43 -->|"Other non-code change"| n43b["43b. Dispatch direct-coder (agent-pinned · serial · background)"]:::dispatch
   n43 -->|"Structural change"| n43c["43c. Dispatch refactor (agent-pinned · serial · background)"]:::dispatch
   n43 -->|"Behavior or test"| n43d["43d. Preserve planned titles and batch compatible TDD units across lenses"]
-  n43d --> n43e["43e. Dispatch the TDD chain per layer: writer, verifier, coder (agent-pinned · serial · background)"]:::dispatch
+  n43d --> n43e["43e. Reuse writer, verifier and coder across layers per task<br/>agent-pinned · serial · background"]:::dispatch
   n43b --> n44["44. Confirm commits and verify each finding against diff and proof"]
   n43c --> n44
   n43e --> n44
@@ -584,7 +586,7 @@ def apply_serial_batches(findings, test_command, state):
                 # 43d · Preserve planned test titles. Omit the unplanned-tests
                 #       report item. Share proof only for equivalent patches.
                 units = form_tdd_units_and_group_by_focused_runner(batch)
-                results = dispatch_tdd_chain_per_layer(units, test_command)   # 43e ·
+                results = reuse_task_team_across_layers(units, test_command, task_label, layer_logs)  # 43e ·
 
         if batch.dispatched:
             results = verify_per_finding_with_commit_diff_and_proof(results)  # 44 ·

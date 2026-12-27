@@ -45,6 +45,10 @@ After clearance set `phase: "tails"`. The Stop hook stays closed until Finalize.
 Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green gate)` with `mode: gate` and the repo's full lint and test commands.
 Include `baseline.failures`, `baseline.log_path` and `baseline.inventory` from the state file.
 
+When §8.2 ran, pass its [final validation](../../quality-gate/SKILL.md) directory, exact check inputs, receipts and logs. Require the runner to classify the [final suite](../../proof-review/SKILL.md) against baseline even with complete receipts.
+
+If the runner commits fixes, hold delivery until approvals and enabled gates cover the new HEAD. Preserve budgets and history.
+
 Follow §4. Dispatch in the background with a 30-minute `Monitor` timeout. Call `TaskStop` on expiry. Omit the model to use the agent file's pin.
 
 Increment `gate_dispatches` for repo-green. Its failures lack the task ID required by `attempts[]`.

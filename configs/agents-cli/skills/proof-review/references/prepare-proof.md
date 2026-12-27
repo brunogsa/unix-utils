@@ -20,6 +20,20 @@ Record why any checks or inputs are missing.
 For each entry in `<RUN_DIR>/validation-inventory.md`, give the result and full paths to the receipt and log, or explain why proof is unavailable.
 Give every worker that inventory, including on retries and repeated reviews.
 
+## Focused checks
+
+Run cheap checks for affected behavior before dispatch. On [repair rounds](../../reviewer-standards/SKILL.md), target the selected repairs and affected callers. Account for every required check on the current revision before approval.
+
+Share current results through one inventory. Where policy permits earlier deterministic evidence, record the original revision, exact command, status, log and artifacts.
+
+Borrow the comparison from [Bazel remote caching](https://bazel.build/remote/caching). Verify identical commands and inputs, including transitive dependencies, configuration, tools, fixtures and environment. Record how you verified that the output artifacts still apply and remain intact.
+
+Local receipts still require an exact [check-once](../SKILL.md#run-one-check-with-check-once) identity match.
+
+Rerun on changed inputs, uncertain coverage or any requirement for execution at the current revision. Keep original receipts intact. Never present earlier runs as executions at another SHA.
+
+Run the required full suite once on the final integrated revision before delivery. Share that run across gates when their requirements match. Preserve mandatory earlier runs, baseline comparisons and retries. A subsequent edit needs fresh final validation.
+
 ## Local checkout
 
 Use a clean checkout of the pinned SHA. If the review includes uncommitted edits, state that receipts cover only committed files.
@@ -29,7 +43,7 @@ Skip mutation testing during proof preparation for quality-gate. The coordinator
 
 Mark proof as unavailable if the machine lacks capacity or another problem prevents the run.
 
-Use the [check-once procedure](../SKILL.md#run-one-check-with-check-once) for each distinct check at the reviewed SHA. Record the returned status and evidence paths in the inventory.
+For each distinct execution required at the reviewed SHA, use [check-once](../SKILL.md#run-one-check-with-check-once). Record its status and evidence paths in the inventory.
 
 For receipt maintenance, see the [atomic writer](../scripts/atomic_write.py) and [runner tests](../scripts/tests/).
 

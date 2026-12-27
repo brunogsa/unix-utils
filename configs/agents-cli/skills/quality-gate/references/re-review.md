@@ -4,9 +4,11 @@ Use this after [checking for a stamp](../SKILL.md#determine-review-scope).
 
 Resume [shared review history](../../../formats/review-history.md) before consulting the stamp. A stamp records coverage. It cannot close defects, replace current checks or reset allowances.
 
-For repairs, use [reviewer standards](../../reviewer-standards/SKILL.md) before checkpoint shortcuts. Give affected specialists the prior verdict, all open IDs, attempts, full authorized context, repair delta and affected callers.
+For repair rounds, bypass stamp shortcuts and use [reviewer standards](../../reviewer-standards/SKILL.md) to limit §4 findings. Give each required specialist the full assignment and diff, prior verdict, cumulative IDs and rulings, repair delta, affected callers and current checks.
 
-Require explicit outcomes even with no diff. Preserve the initial reviewed SHA. Use the table for repeat requests.
+Use `delta` for unchanged scope and criteria. If earlier coverage is missing, recover it or hold the review. The table below applies to separate repeat requests.
+
+Require explicit outcomes even with no diff. Preserve the initial reviewed SHA.
 
 | State | Check | Run |
 |---|---|---|

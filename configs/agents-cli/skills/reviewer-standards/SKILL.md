@@ -9,16 +9,16 @@ instructions-budget: 8
 
 ## Review scope
 
-- [Instruction] Review the full assignment against its original criteria on the first round and after a material scope change.
-  - [Why] Evidence about a repair covers only part of the assignment.
+- [Instruction] Review the full assignment in round one and whenever scope or criteria change. Preserve [review history](../../formats/review-history.md) and limits.
+  - [Why] Earlier coverage depends on the original assignment.
 
-- [Instruction] Focus follow-ups on open findings, repairs and affected callers using the prior verdict and the changes since that revision.
-  - [Why] Starting over invites unrelated work. Checking only edited lines can miss a broken caller.
+- [Instruction] On follow-up, review and verify only selected, independently confirmed repairs, affected callers and resulting regressions. Match prior coverage to the full diff and cumulative record. Hold gaps and unexplained edits.
+  - [Why] Repeating discovery invites unrelated work. Checking only edited lines can miss a broken caller.
 
-- [Instruction] On follow-up, admit a new blocker only for a repair regression, a missed explicit requirement or a serious safety risk.
+- [Instruction] Within that follow-up scope, admit a new blocker only for a repair regression, a missed explicit requirement or a serious safety risk.
   - [Why] Unrelated defects and optional suggestions can prolong a review after the requested work is complete.
 
-- [Instruction] Give every earlier open finding an explicit outcome under its original ID, even when its wording or location changes.
+- [Instruction] Account for every previous ID as resolved with evidence or still open. Preserve aliases and reopen only with evidence of recurrence.
   - [Why] A renamed defect can lose its repair history. Silence leaves its status unknown.
 
 ## Independent judgment and convergence
@@ -35,7 +35,7 @@ instructions-budget: 8
 - [Instruction] As the caller, require every mandatory check and specialist approval for the current revision even with zero findings.
   - [Why] An empty list can mean a reviewer never finished. Earlier approvals cover an older revision.
 
-Mandatory approval for harness changes means a fresh `harness-reviewer` PASS covering the entire assignment, final diff, cumulative decisions and current checks.
+Harness changes require a fresh `harness-reviewer` PASS covering the entire assignment, final diff, cumulative decisions and current checks. For follow-ups, combine verified earlier coverage with the focused assessment.
 
 ## Research
 

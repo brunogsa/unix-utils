@@ -26,7 +26,9 @@ Release discovery before independent confirmation of new or disputed defects. Re
 
 Save each SHA, approach and proof or gap under `Fix verification pending` before handing off. Retain the original ID through renames, challenges and recovery.
 
-Follow the shared decision. When `fail` and `can_review` permit, batch only authorized confirmed blockers marked `repair` through §4 with the prior evidence. Recheck focused proof and send a fresh reviewer the actual changes, affected callers and previous verdict for the next round. Record attempted IDs and append the new pending round with the measured revision.
+When `fail` and `can_review` permit, batch only authorized confirmed blockers marked `repair` through §4 with the prior evidence. Record attempted IDs and append the pending round with the measured revision.
+
+Run [focused checks](../../proof-review/SKILL.md) before dispatch. Give a fresh reviewer the [repair scope](../../reviewer-standards/SKILL.md), prior verdict, cumulative record, actual changes, affected callers and current proof.
 
 Require explicit resolution of each earlier blocker and current approvals and checks. Hold unsupported gaps, blocked repairs and outstanding recovery. Report each pending ID, marks, SHAs and next action. Leave learning and outcomes open.
 

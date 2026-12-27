@@ -45,7 +45,10 @@ Bash to run the suite commands and save their output. Read/Edit to diagnose and 
 2. If `mode` is `gate` and the caller did not hand you `baseline.failures`, `baseline.log_path`, and `baseline.inventory` - all three - stop here.
    You cannot classify a failure as pre-existing without evidence, and guessing is not an option - return `HALT` naming the missing input, and run nothing else.
 
-3. Run the caller-given full lint + full test command(s).
+3. Run each full lint and test command once. For [shared validation](../skills/quality-gate/SKILL.md), use [check-once](../skills/proof-review/SKILL.md) with the same directory and inputs.
+
+   Accept a prior pass only when the runner verifies its identity at clean current HEAD and the log proves complete suite coverage. Run uncovered commands. For invalid or incomplete proof, run again in a fresh directory. Return `HALT` if execution remains unavailable.
+
    Save the complete output to a stable path (e.g. `<scratchpad>/repo-green-runner_<mode>_<timestamp>.log`, in your scratchpad directory) and read the result from that file, per the slow-command discipline.
    A command's exit code alone can under-report failures.
 
@@ -95,9 +98,9 @@ Bash to run the suite commands and save their output. Read/Edit to diagnose and 
 
    Follow `debug-standards`: reproduce with the failing test itself, trace to root cause, fix the minimal code, never the test.
 
-   Re-run the full suite + lint after each fix and re-extract signatures - a fix nobody re-ran full-suite is a claim, not a green repo.
+   Run focused checks after each fix. Count each attempt against its signature's limit. After focused success, commit each fix separately, naming its failure.
 
-   On success, commit that one fix on its own, naming the failure it closed.
+   Repeat steps 3 through 6 on the integrated repairs at final HEAD before a passing verdict. Route new failures through step 7 with the existing counts.
 
    If one signature is still red after 3 fix-and-rerun cycles, stop attempting it and carry it into the surviving red set instead of continuing to loop.
 

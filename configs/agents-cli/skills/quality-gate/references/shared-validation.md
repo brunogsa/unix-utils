@@ -4,6 +4,8 @@
 
 Complete [proof review preparation](../../proof-review/SKILL.md) before dispatching review legs. Give all consumers the final inventory and its receipts, CI evidence, or reasons for missing results. The coordinator runs shared checks.
 
+For [focused checks and delivery](../../proof-review/SKILL.md), share the run directory and exact inputs across consumers. When a required full run already covers a named suite, verify its output before scheduling that suite separately.
+
 ## Final commit
 
 For §6, pass `quality-gate-run-dir: <RUN_DIR>` as context in this session. The main agent handles the final `--test-cmd` and named integration proofs accepted from `/address-verdicts`.
