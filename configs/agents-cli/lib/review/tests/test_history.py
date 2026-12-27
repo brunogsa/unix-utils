@@ -333,6 +333,46 @@ def test_preserves_supported_recovery_statuses(status):
     assert history.rounds[1].recoveries[0].status == status
 
 
+@pytest.mark.parametrize("references", [
+    {"remaining": [DEPENDENCIES, "orphan"]},
+    {"challenges": [{**challenge("accepted"), "id": "orphan"}]},
+    {"recoveries": [{**recovery("open"), "id": "orphan"}]},
+], ids=["remaining", "challenge", "recovery"])
+def test_rejects_references_to_defects_missing_from_all_rounds_so_far(references):
+    record = follow_up()
+    record["rounds"][1].update(references)
+    error = history_error(record, SECOND_HEAD)
+    assert type(error) is InvalidHistory
+    assert "orphan" in str(error)
+
+
+def test_remaining_defects_challenges_and_recoveries_accept_prior_aliases_and_new_candidates():
+    record = follow_up()
+    record["rounds"][0]["candidates"][0]["aliases"] = [RENAMED]
+    current = record["rounds"][1]
+    current["candidates"] = [candidate(INTEGRATION)]
+    current["remaining"] = [RENAMED, INTEGRATION]
+    current["challenges"] = [{**challenge("pending"), "id": key} for key in current["remaining"]]
+    current["recoveries"] = [{**recovery("open"), "id": key} for key in current["remaining"]]
+    history = validate_history(record, expected_assignment=assignment(SECOND_HEAD), actual_revision=SECOND_HEAD)
+    review = history.rounds[1]
+    assert set(review.remaining) == {DEPENDENCIES, INTEGRATION}
+    assert {entry.id for entry in review.challenges} == {DEPENDENCIES, INTEGRATION}
+    assert {entry.id for entry in review.recoveries} == {DEPENDENCIES, INTEGRATION}
+
+
+def test_preserves_the_exact_submitted_alias_or_original_id_alongside_the_canonical_defect():
+    submissions = []
+    for submitted_id in (f" {RENAMED.upper()} ", DEPENDENCIES):
+        record = follow_up()
+        record["rounds"][0]["candidates"][0]["aliases"] = [RENAMED]
+        record["rounds"][1]["candidates"] = [candidate(submitted_id)]
+        history = validate_history(record, expected_assignment=assignment(SECOND_HEAD), actual_revision=SECOND_HEAD)
+        reported = history.rounds[1].candidates[0]
+        submissions.append((reported.id, getattr(reported, "submitted_id", None)))
+    assert submissions == [(DEPENDENCIES, f" {RENAMED.upper()} "), (DEPENDENCIES, DEPENDENCIES)]
+
+
 def test_merges_a_verified_alias_without_losing_the_earlier_defect_history():
     record = follow_up()
     current = record["rounds"][1]
