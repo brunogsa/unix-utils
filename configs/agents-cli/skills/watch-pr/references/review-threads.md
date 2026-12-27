@@ -57,7 +57,7 @@ Switch only in these cases. Hold pending, incomplete or merely failing reviews i
 
 - After verified `pass`, archive the approval in `review_progress.completed_records`.
 
-- When `review_decision` returns `blocked` with open IDs and only `The review allowance is exhausted` in `reasons`, use `review_progress.held_records` for the unresolved review.
+- Archive `fail` in `review_progress.held_records` only after required checks pass, reviewers finish and every candidate gets a ruling. Require `blocked`, open IDs and only `The review allowance is exhausted` in `reasons`.
 
   Require a new trusted reply-only comment at the same pinned head. Verify a distinct scope from its source ID and evidence. Reject abusive requests, duplicates and anything that depends on the blocked fix. Hold doubts for human review.
 
