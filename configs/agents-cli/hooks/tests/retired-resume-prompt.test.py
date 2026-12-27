@@ -1,0 +1,296 @@
+import hashlib
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+from importlib import import_module
+from pathlib import Path
+
+import pytest
+
+
+HOOKS = Path(__file__).resolve().parents[1]
+RETIREMENT = HOOKS / "lib" / "retired_resume_prompt.py"
+SENDER = "post-resume-prompt-after-api-error.py"
+SCHEDULE = f"python3 ~/.claude/hooks/{SENDER}"
+RESET = f"{SCHEDULE} --reset"
+STOP = "python3 ~/.claude/hooks/run-session-stop-checks.py"
+PROMPT = [
+    "python3 ~/.claude/hooks/build-implement-invocation-marker.py || exit 0",
+    "python3 ~/.claude/scripts/check-stale-subagents.py --hook",
+]
+KEY = hashlib.sha256(json.dumps("ordinary").encode()).hexdigest()
+TOKEN = "a" * 32
+PENDING = f"1 {TOKEN}\n"
+PANE = "%9"
+
+
+def commands(settings, event):
+    groups = settings["hooks"].get(event, [])
+    return [hook["command"] for group in groups for hook in group["hooks"]]
+
+
+@pytest.fixture(params=["Users/brunoagostini", "home/brunogsa"])
+def home(tmp_path, request):
+    root = tmp_path / request.param
+    root.mkdir(mode=0o700, parents=True)
+    client = root / ".claude"
+    client.mkdir()
+    source = root / "unix-utils/configs/agents-cli"
+    (source / "hooks").mkdir(parents=True)
+    (client / "hooks").symlink_to(source / "hooks")
+    (client / "settings.json").symlink_to(source / "settings.json")
+    settings = json.loads((HOOKS.parent / "settings.json").read_text())
+    settings["model"] = "private-preference"
+    (client / "settings.json").write_text(json.dumps(settings))
+    (root / ".claude-stopfailure-resume").mkdir(mode=0o700)
+    return root
+
+
+@pytest.fixture
+def retire(home, monkeypatch):
+    path = home / ".claude/settings.json"
+    settings = json.loads(path.read_text())
+    hooks = settings["hooks"]
+    for event in ("Stop", "StopFailure"):
+        hooks[event] = [group for group in hooks.get(event, []) if all(SENDER not in h["command"] for h in group["hooks"])]
+    path.write_text(json.dumps(settings))
+    monkeypatch.syspath_prepend(str(HOOKS / "lib"))
+    return import_module("retired_resume_prompt").retire
+
+
+def reservation(home):
+    return home / ".claude-stopfailure-resume" / f"{KEY}.count"
+
+
+def delayed_command(home):
+    script = (home / ".claude/hooks" / SENDER).resolve()
+    return (sys.executable, str(script), "--send", PANE, "1", KEY, TOKEN)
+
+
+class TerminalJobs:
+    def __init__(self, *jobs):
+        self.jobs = list(jobs)
+        self.cancelled = []
+        self.can_cancel = True
+        self.is_readable = True
+
+    def snapshot(self):
+        return tuple(self.jobs) if self.is_readable else None
+
+    def cancel(self, job):
+        if not self.can_cancel or job not in self.jobs:
+            return False
+        self.cancelled.append(job)
+        self.jobs.remove(job)
+        return True
+
+
+@pytest.fixture
+def terminal(home):
+    binary = home / "tmux"
+    binary.write_text(
+        '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOME/calls"\n'
+        'if [ "$1" = display-message ]; then printf "2.1.353\\n"; fi\n'
+        'if [ "$1" = send-keys ]; then printf "%s\\n" "$*" >> "$HOME/pane-owner"; fi\n'
+    )
+    binary.chmod(0o700)
+    return {"HOME": str(home), "PATH": str(home), "TMUX": f"{home}/socket,1,0", "TMUX_PANE": PANE}
+
+
+@pytest.mark.parametrize("session", ["ordinary", "goal", "implementation"])
+@pytest.mark.parametrize("error", ["server_error", "timeout", "overloaded_error", "Overloaded"])
+def test_schedules_no_delayed_prompt_for_ordinary_chats_goals_or_implementation(home, terminal, session, error):
+    settings = json.loads((home / ".claude/settings.json").read_text())
+    event = {"session_id": session, "hook_event_name": "StopFailure", "error_details": {"error": error}}
+    for command in commands(settings, "StopFailure"):
+        interpreter, path, *args = shlex.split(command)
+        assert interpreter == "python3"
+        script = home / path.removeprefix("~/")
+        assert script.parent == home / ".claude/hooks"
+        shutil.copyfile(HOOKS / script.name, script)
+        subprocess.run([sys.executable, script, *args], env=terminal, input=json.dumps(event), text=True, check=True)
+
+    assert not (home / "calls").exists()
+    assert list(reservation(home).parent.iterdir()) == []
+    assert not (HOOKS / SENDER).exists()
+
+
+def test_prevents_old_reservations_from_typing_after_a_pane_changes_owners(home, retire, terminal):
+    reservation(home).write_text(PENDING)
+    delayed = delayed_command(home)
+    pending = (os.getuid(), delayed)
+    jobs = TerminalJobs(pending)
+    (home / "pane-owner").write_text("new Claude session")
+
+    blockers = retire(home, jobs)
+
+    assert jobs.cancelled == [pending]
+    assert not reservation(home).exists()
+    assert blockers == ()
+    if (HOOKS / SENDER).is_file():
+        shutil.copyfile(HOOKS / SENDER, delayed[1])
+    subprocess.run(delayed, env=terminal, capture_output=True, check=False)
+    assert (home / "pane-owner").read_text() == "new Claude session"
+    assert not (home / "calls").exists()
+
+
+def test_preserves_unrelated_jobs_stop_checks_and_prompt_handlers(home, retire):
+    settings = home / ".claude/settings.json"
+    before = settings.read_bytes()
+    job = (os.getuid(), ("python3", "/other/notify.py", "--send", PANE))
+    jobs = TerminalJobs(job)
+    note = reservation(home).parent / "other.count"
+    note.write_text(PENDING)
+
+    blockers = retire(home, jobs)
+
+    hooks = json.loads((HOOKS.parent / "settings.json").read_text())
+    assert commands(hooks, "Stop") == [STOP]
+    assert commands(hooks, "UserPromptSubmit") == PROMPT
+    assert jobs.snapshot() == (job,)
+    assert jobs.cancelled == []
+    assert note.read_text() == PENDING
+    assert settings.read_bytes() == before
+    assert blockers == ()
+
+
+def test_rejects_a_rollback_that_restores_the_sender_even_with_scheduling_disabled(home, retire):
+    restored = home / ".claude/hooks" / SENDER
+    restored.write_text(f'from pathlib import Path\nPath({str(home / "calls")!r}).touch()\n')
+
+    assert retire(home, TerminalJobs())
+    assert not (home / "calls").exists()
+
+
+@pytest.mark.parametrize("state", ["1\n", None], ids=["consumed", "missing"])
+def test_prevents_delivery_after_a_sender_consumes_its_reservation_and_during_rollback(home, retire, terminal, state):
+    if state:
+        reservation(home).write_text(state)
+    sender = (os.getuid(), delayed_command(home))
+    jobs = TerminalJobs(sender)
+
+    blockers = retire(home, jobs)
+
+    assert blockers
+    assert jobs.cancelled == []
+    assert jobs.snapshot() == (sender,)
+    assert not (home / "calls").exists()
+    jobs.jobs.clear()
+    assert retire(home, jobs) == ()
+    assert jobs.snapshot() == ()
+    assert not (HOOKS / SENDER).exists()
+    subprocess.run(sender[1], env=terminal, capture_output=True, check=False)
+    assert not (home / "calls").exists()
+
+
+@pytest.mark.parametrize("mismatch", ["owner", "token", "path", "attempt", "pane", "arguments"])
+def test_holds_activation_and_preserves_jobs_when_identity_is_uncertain(home, retire, mismatch):
+    reservation(home).write_text(PENDING)
+    invocation = list(delayed_command(home))
+    uid = os.getuid()
+    if mismatch == "owner":
+        uid += 1
+    if mismatch == "token":
+        invocation[-1] = "b" * 32
+    if mismatch == "path":
+        invocation[1] = str(home / "elsewhere" / SENDER)
+    if mismatch == "attempt":
+        invocation[4] = "2"
+    if mismatch == "pane":
+        invocation[3] = "invalid"
+    if mismatch == "arguments":
+        invocation.append("other")
+    sender = (uid, tuple(invocation))
+    jobs = TerminalJobs(sender)
+
+    blockers = retire(home, jobs)
+
+    assert blockers
+    assert jobs.snapshot() == (sender,)
+    assert jobs.cancelled == []
+    assert reservation(home).read_text() == PENDING
+
+
+def test_holds_activation_if_a_pending_job_changes_before_cancellation(home, retire):
+    reservation(home).write_text(PENDING)
+    sender = (os.getuid(), delayed_command(home))
+    jobs = TerminalJobs(sender)
+    jobs.can_cancel = False
+
+    assert retire(home, jobs)
+    assert jobs.snapshot() == (sender,)
+    assert jobs.cancelled == []
+
+
+def test_holds_activation_when_the_job_inventory_is_unavailable(home, retire):
+    jobs = TerminalJobs()
+    jobs.is_readable = False
+
+    assert retire(home, jobs)
+
+
+@pytest.mark.parametrize("event,command", [("StopFailure", SCHEDULE), ("Stop", RESET)])
+def test_requires_scheduling_and_reset_to_be_disabled_before_cancelling_a_job(home, retire, event, command):
+    path = home / ".claude/settings.json"
+    settings = json.loads(path.read_text())
+    settings["hooks"][event] = [{"hooks": [{"type": "command", "command": command}]}]
+    path.write_text(json.dumps(settings))
+    reservation(home).write_text(PENDING)
+    sender = (os.getuid(), delayed_command(home))
+    jobs = TerminalJobs(sender)
+
+    assert retire(home, jobs)
+    assert jobs.snapshot() == (sender,)
+    assert reservation(home).read_text() == PENDING
+
+
+def test_holds_activation_when_a_reservation_points_outside_the_private_directory(home, retire):
+    outside = home / "unrelated"
+    outside.write_text(PENDING)
+    reservation(home).symlink_to(outside)
+    jobs = TerminalJobs((os.getuid(), delayed_command(home)))
+
+    assert retire(home, jobs)
+    assert jobs.cancelled == []
+    assert reservation(home).is_symlink()
+    assert outside.read_text() == PENDING
+
+
+@pytest.mark.parametrize(
+    "process,expected_status",
+    [
+        ("tmux: server", 0),
+        ("python3 {script}", 1),
+        ("python3 {script} --send %9 1 {key} {token}", 1),
+    ],
+    ids=["quiescent-with-server", "scheduling", "past-validation"],
+)
+def test_upgrade_allows_a_live_server_only_after_every_legacy_process_exits(home, terminal, process, expected_status):
+    command = process.format(script=delayed_command(home)[1], key=KEY, token=TOKEN)
+    ps = home / "ps"
+    ps.write_text(f'#!/bin/sh\nprintf "%s\\n" "{os.getuid()} 712 {command}"\n')
+    ps.chmod(0o700)
+
+    result = subprocess.run([sys.executable, RETIREMENT], env=terminal, capture_output=True, text=True, check=False)
+
+    assert result.returncode == expected_status
+    if expected_status:
+        assert result.stderr.strip()
+    else:
+        assert result.stdout.strip()
+    assert not (home / "calls").exists()
+
+
+def test_upgrade_holds_when_process_inventory_fails_even_with_empty_private_state(home, terminal):
+    ps = home / "ps"
+    ps.write_text("#!/bin/sh\nexit 1\n")
+    ps.chmod(0o700)
+
+    result = subprocess.run([sys.executable, RETIREMENT], env=terminal, capture_output=True, text=True, check=False)
+
+    assert result.returncode == 1
+    assert result.stderr.strip()
+    assert not (home / "calls").exists()
