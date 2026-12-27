@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+from collections import Counter
 from dataclasses import asdict, dataclass
 from enum import Enum
 import json
@@ -25,6 +26,7 @@ class Record(str, Enum):
 
 START = "SessionStart"
 STARTUP = "startup"
+UNKNOWN_GOALS = (GoalStatus.UNKNOWN, GoalStatus.STATUS_UNKNOWN)
 MAX_BYTES = 1024 * 1024
 HOLD = "Verify the session, checkpoint and local evidence before resuming the affected operation."
 INVALID = (OSError, ValueError, TypeError, KeyError, RecursionError, CheckpointError)
@@ -60,19 +62,38 @@ def progress(snapshot: Snapshot) -> str:
     if not snapshot.outcomes:
         return "No verified step yet."
     last = snapshot.outcomes[-1]
-    retries = snapshot.spent_operations
-    recovered = sum((snapshot.owner.run, result.intent.operation) in retries for result in snapshot.outcomes)
-    return f"Last verified step: {last.step} ({last.evidence}). Recovered operations: {recovered}."
+    verified = f"Last verified step: {last.step} ({last.evidence})."
+    recovered = [
+        result for result in snapshot.outcomes
+        if (snapshot.owner.run, result.intent.operation) in snapshot.spent_operations
+    ]
+    total = len(recovered)
+    report = f"{verified} Recovered operations: {total}."
+    if total == 0:
+        return report
+    latest = recovered[-1]
+    if latest != last:
+        report += f" Last recovery: {latest.step} ({latest.evidence})."
+    else:
+        report += " The last step succeeded on retry."
+    earlier = total - 1
+    if earlier:
+        omitted = "recovery" if earlier == 1 else "recoveries"
+        report += f" Omitted details for {earlier} earlier {omitted}."
+    return report
 
 
 def pending_work(snapshot: Snapshot) -> str:
+    counts = Counter((item.outcome, item.need) for item in snapshot.needs)
     messages = []
-    for need in snapshot.needs:
-        action = "read back the result" if need.need == Need.READBACK else "provide input"
-        messages.append(f"Pending write ({need.outcome.value}): {action}.")
-    if len(snapshot.pending) > len(snapshot.needs):
-        messages.append("Read back remaining pending writes before deciding what to do.")
-    return " ".join(dict.fromkeys(messages))
+    for (outcome, need), count in sorted(counts.items()):
+        action = "read back the result" if need == Need.READBACK else "provide input"
+        messages.append(f"Pending writes: {count} {outcome.value}. Please {action}.")
+    remaining = len(snapshot.pending) - len(snapshot.needs)
+    if remaining:
+        writes = "write" if remaining == 1 else "writes"
+        messages.append(f"Read back the result of {remaining} other pending {writes}.")
+    return " ".join(messages)
 
 
 @dataclass(frozen=True)
@@ -88,6 +109,8 @@ def return_reason(*, status: RunStatus, confirmed_crash: bool) -> str:
     cause = "Confirmed crash." if confirmed_crash else "Interruption with unknown cause."
     if status.goal == GoalStatus.ACTIVE:
         return f"Goal active. {cause} Automatic failure recovery unavailable."
+    if status.goal in UNKNOWN_GOALS and status.snapshot.pending:
+        return f"Goal {status.goal.value}. {cause}"
     if status.goal != GoalStatus.ABSENT:
         return f"Goal {status.goal.value}."
     return cause if status.snapshot.pending else "Run status unknown."
