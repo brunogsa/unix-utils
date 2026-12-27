@@ -31,6 +31,7 @@ WATCH_KEY_PATTERN = re.compile(r"^[\w.-]+/[\w.-]+#[0-9]+$")
 REUSED_KEYS = ("open_fix_prs", "carried_layers", "assigned_reasons", "review_progress")
 
 NOT_FOUND = "not found"
+COMPLETED_RECORDS = "completed_records"
 
 
 class WatchStateError(Exception):
@@ -105,22 +106,41 @@ def _review_progress(state):
         raise WatchStateError("Review progress requires a reply history")
     for comment, reply in progress["replies"].items():
         _check_reply(comment=comment, reply=reply)
-    if not isinstance(progress.get("record"), dict):
-        raise WatchStateError("Review progress requires a review record")
+    _check_review_history(progress)
     return progress
+
+
+def _saved_history(record):
+    try:
+        assignment = record["assignment"]
+        return validate_record(record, expected_assignment=assignment, actual_revision=assignment["revision"])
+    except (KeyError, TypeError, InvalidHistory) as error:
+        raise WatchStateError(f"Invalid saved review record: {error}") from error
+
+
+def _check_review_history(progress):
+    completed = progress.get(COMPLETED_RECORDS, [])
+    if not isinstance(completed, list):
+        raise WatchStateError("Completed reviews must be an ordered list")
+    active = _saved_history(progress.get("record"))
+    review_ids = {active.assignment.review_id}
+    scopes = {(active.assignment.scope, active.assignment.revision)}
+    for record in completed:
+        history = _saved_history(record)
+        assignment = history.assignment
+        if decide(history).result != "pass":
+            raise WatchStateError(f"Review {assignment.review_id} requires verified approval")
+        scope = (assignment.scope, assignment.revision)
+        if assignment.review_id in review_ids or scope in scopes:
+            raise WatchStateError(f"Repeated review assignment for {assignment.review_id}")
+        review_ids.add(assignment.review_id)
+        scopes.add(scope)
 
 
 def _saved_progress(state):
-    if "review_progress" not in state:
-        return None
-    progress = _review_progress(state)
-    try:
-        record = progress["record"]
-        assignment = record["assignment"]
-        validate_record(record, expected_assignment=assignment, actual_revision=assignment["revision"])
-    except (KeyError, TypeError, InvalidHistory) as error:
-        raise WatchStateError(f"Invalid saved review record: {error}") from error
-    return progress
+    if "review_progress" in state:
+        return _review_progress(state)
+    return None
 
 
 def review_decision(state, *, expected_assignment, actual_revision):
@@ -161,7 +181,7 @@ def _check_address_retries(*, saved, state):
 def _check_review_update(*, saved, progress):
     if progress is None:
         raise WatchStateError("A poll must preserve the saved review")
-    _check_record_update(saved=saved["record"], record=progress["record"])
+    _check_assignment_update(saved=saved, progress=progress)
     for comment, previous in saved["replies"].items():
         current = progress["replies"].get(comment)
         if current is None:
@@ -171,6 +191,20 @@ def _check_review_update(*, saved, progress):
         if previous["delivery"] == "uncertain":
             if current["delivery"] == "draft" or current["draft"] != previous["draft"]:
                 raise WatchStateError(f"Reconcile the uncertain reply for comment {comment}")
+
+
+def _check_assignment_update(*, saved, progress):
+    previous = saved.get(COMPLETED_RECORDS, [])
+    completed = progress.get(COMPLETED_RECORDS, [])
+    record = progress["record"]
+    if completed == previous:
+        _check_record_update(saved=saved["record"], record=record)
+        return
+    if completed != [*previous, saved["record"]]:
+        raise WatchStateError("A new assignment must retain every approval in order")
+    decision = decide(_saved_history(record))
+    if decision.round != 1 or decision.result != "pending":
+        raise WatchStateError("A new assignment must start with a pending first round")
 
 
 def _check_record_update(*, saved, record):
@@ -193,8 +227,7 @@ def _check_record_update(*, saved, record):
 
 
 def _check_late_evidence(*, saved, previous, updated):
-    assignment = saved["assignment"]
-    history = validate_record(saved, expected_assignment=assignment, actual_revision=assignment["revision"])
+    history = _saved_history(saved)
     decision = decide(history)
     expected = previous.copy()
     for field, action in (("challenges", "challenge"), ("recoveries", "recovery")):
