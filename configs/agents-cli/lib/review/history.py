@@ -150,6 +150,25 @@ def _require(data, field, expected):
         raise InvalidHistory(f"{field} must equal {expected!r}, received {data.get(field)!r}")
 
 
+def _results(data, field, required):
+    results = {}
+    for value in _items(data.get(field), field):
+        item = _object(value, field)
+        _require(item, "revision", data["revision"])
+        _require(item, "round", data["index"])
+        name = _choice(item.get("name"), field, required)
+        outcomes = ("pass", "fail", "pending", "blocked", "baseline")
+        result = Result(
+            item["round"], item["revision"], name,
+            _choice(item.get("outcome"), f"{name} outcome", outcomes),
+            _text(item.get("evidence"), f"{name} evidence"),
+        )
+        if name in results and result != results[name]:
+            raise InvalidHistory(f"Conflicting {field} for {name}")
+        results[name] = result
+    return tuple(results.values())
+
+
 class Challenge(NamedTuple):
     id: str
     round: int
@@ -187,6 +206,54 @@ class ReviewRound(NamedTuple):
     checks: tuple[Result, ...]
     challenges: tuple[Challenge, ...]
     recoveries: tuple[Recovery, ...]
+
+
+def _validate_record_fields(fields):
+    for name, value in fields.items():
+        if name == "attempts":
+            if type(value) is not int or value < 0:
+                raise InvalidHistory(f"{fields['id']} attempts must be a nonnegative integer")
+        elif name != "round":
+            _text(value, f"{fields['id']} {name}")
+
+
+def _round_records(data, field, record_type, canonical):
+    records = []
+    for value in _items(data.get(field), field):
+        item = _object(value, field)
+        _require(item, "round", data["index"])
+        key = _key(item.get("id"))
+        fields = dict(item, id=canonical.get(key, key))
+        if fields.keys() != set(record_type._fields):
+            raise InvalidHistory(f"{field} for {key} requires {record_type._fields}")
+        _validate_record_fields(fields)
+        records.append(record_type(**fields))
+    _unique([entry.id for entry in records], field)
+    return tuple(records)
+
+
+def _review_round(data, assignment, canonical):
+    _require(data, "review_id", assignment.review_id)
+    candidates = _candidates(data, canonical)
+    attempted = _ids(data, "attempted", canonical)
+    closed = _ids(data, "closed", canonical)
+    remaining = _ids(data, "remaining", canonical)
+    overlap = set(closed).intersection(remaining)
+    if overlap:
+        raise InvalidHistory(f"Defects both closed and remaining: {sorted(overlap)}")
+    return ReviewRound(
+        review_id=data["review_id"], index=data["index"],
+        revision=_text(data.get("revision"), "revision"),
+        prior_revision=data["prior_revision"], previous_verdict=data["previous_verdict"],
+        comparison=_choice(data.get("comparison"), "comparison", ("full", "delta")),
+        verdict=_choice(data.get("verdict"), "verdict", ("pending", "pass", "fail", "blocked")),
+        candidates=candidates, attempted=attempted, repairs=_repairs(data, attempted, canonical),
+        closed=closed, remaining=remaining,
+        specialists=_results(data, "specialists", assignment.reviewers),
+        checks=_results(data, "checks", assignment.checks),
+        challenges=_round_records(data, "challenges", Challenge, canonical),
+        recoveries=_round_records(data, "recoveries", Recovery, canonical),
+    )
 
 
 class History(NamedTuple):
