@@ -327,6 +327,61 @@ def test_skip_environment_files_and_ignored_directories_in_sibling_worktrees_dur
     assert not (path / ".worktrees").exists()
 
 
+@pytest.mark.parametrize("caller", ["primary", "linked"])
+@pytest.mark.parametrize("target", ["file", "chained-directory"])
+def test_refuse_setup_when_a_nested_dependency_link_reaches_a_sibling_checkout(repo, sibling, caller, target):
+    root = repo if caller == "primary" else sibling
+    package = repo / "node_modules/@store/admin"
+    package.mkdir(parents=True)
+    if target == "file":
+        (package / "index.js").symlink_to(sibling / "node_modules/package")
+    else:
+        (repo / "current").symlink_to(sibling)
+        (package / "library").symlink_to(repo / "current/node_modules")
+    slot, = slots(root, "orders")
+    before = git(repo, "show-ref")
+    registrations = git(repo, "worktree", "list", "--porcelain")
+    files = checkout_bytes(package)
+
+    response = create(root, "orders", slot, "--require", "node_modules")
+
+    path = repo / ".worktrees/spring-orders"
+    assert_refused(response, path, "orders")
+    assert not path.exists()
+    assert checkout_bytes(package) == files
+    assert (sibling / "node_modules/package").read_bytes() == b"sibling"
+    assert git(repo, "show-ref") == before
+    assert git(repo, "worktree", "list", "--porcelain") == registrations
+    assert slots(root, "orders") == [slot]
+
+
+@pytest.mark.parametrize("action", ["retry", "inspect"])
+def test_recheck_nested_dependency_links_before_reusing_a_ready_checkout_and_preserve_its_slot(repo, sibling, action):
+    commands = repo / "node_modules/.bin"
+    commands.mkdir(parents=True)
+    (commands.parent / "package").write_bytes(b"primary")
+    command = commands / "compile"
+    command.symlink_to("../package")
+    path, slot = checkout(repo, "orders", "--require", "node_modules")
+    assert (path / "node_modules/.bin/compile").read_bytes() == b"primary"
+    command.unlink()
+    command.symlink_to(sibling / "node_modules/package")
+    before = checkout_bytes(path)
+    refs = git(repo, "show-ref")
+
+    if action == "retry":
+        response = create(repo, "orders", slot, "--require", "node_modules")
+    else:
+        response = lifecycle(sibling, "inspect", "orders", slot)
+
+    assert_refused(response, path, "orders")
+    assert checkout_bytes(path) == before
+    assert command.readlink() == sibling / "node_modules/package"
+    assert (sibling / "node_modules/package").read_bytes() == b"sibling"
+    assert git(repo, "show-ref") == refs
+    assert slots(repo, "orders") == [slot]
+
+
 def test_refuse_a_required_dependency_redirected_into_another_checkout(repo, sibling):
     source = sibling / "node_modules"
     (repo / "node_modules").symlink_to(source, target_is_directory=True)

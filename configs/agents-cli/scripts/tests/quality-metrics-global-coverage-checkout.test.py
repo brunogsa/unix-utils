@@ -21,6 +21,7 @@ from quality_metrics_support import (
     SCRIPTS_DIR,
     commit_all,
     coverage_run_for,
+    git,
     head_of,
     install_global_collector,
     load_measure_script,
@@ -326,6 +327,120 @@ class TestDirtyCheckoutMeasuredInCleanWorktree:
         assert collector_run["status"] == CLEAN_CHECKOUT_STATUS
         assert status_before == "?? test_untracked_draft.py\n"
         assert status_after == status_before
+
+
+class TestInstalledToolLinks:
+    command = Path("tools/node_modules/.bin/pyright")
+
+    @pytest.fixture(params=["primary", "linked"])
+    def dirty_source(self, tmp_path, monkeypatch, request):
+        from quality_metrics import dependency_trees
+
+        primary, base = dirty_checkout_of_a_range(tmp_path, monkeypatch, node_tools_installed=False)
+        repo = primary
+        if request.param == "linked":
+            repo = primary / ".worktrees/orders"
+            git(primary, "worktree", "add", "--detach", str(repo), "HEAD")
+            (repo / "test_untracked_draft.py").write_text("def broken(:\n")
+        monkeypatch.setattr(dependency_trees, "NODE_MODULES_DIR", repo / self.command.parent.parent)
+        return repo, base, primary
+
+    def test_collect_the_same_local_command_as_in_isolation_and_remove_the_copy(
+        self, dirty_source, tmp_path, monkeypatch
+    ):
+        repo, base, primary = dirty_source
+        (repo / INSTALLED_NODE_TOOL).parent.mkdir(parents=True)
+        (repo / INSTALLED_NODE_TOOL).write_text("local")
+        command = repo / self.command
+        command.parent.mkdir()
+        command.symlink_to("../pyright/index.js")
+        readings = []
+        seen = []
+
+        def read_command(checkout):
+            readings.append(((checkout / self.command).read_text(), (checkout / self.command).resolve()))
+
+        install_inspecting_collector(monkeypatch, seen, edit=read_command)
+        assert measure_range(repo, base, tmp_path, monkeypatch) != 2
+        sibling = primary / ".worktrees/shipping"
+        git(primary, "worktree", "add", "--detach", str(sibling), "HEAD")
+        (sibling / INSTALLED_NODE_TOOL).parent.mkdir(parents=True)
+        (sibling / INSTALLED_NODE_TOOL).write_text("shipping")
+
+        assert measure_range(repo, base, tmp_path, monkeypatch) != 2
+
+        assert len(seen) == 2
+        assert readings == [("local", run["dir"] / INSTALLED_NODE_TOOL) for run in seen]
+        assert all(not run["dir"].exists() for run in seen)
+        assert command.read_text() == "local"
+        assert (sibling / INSTALLED_NODE_TOOL).read_text() == "shipping"
+
+    @pytest.mark.parametrize("redirect", ["installation", "nested-command"])
+    def test_refuse_collection_before_exposing_an_installation_or_command_from_a_sibling_checkout(
+        self, dirty_source, tmp_path, monkeypatch, redirect
+    ):
+        repo, base, primary = dirty_source
+        sibling = primary / ".worktrees/shipping"
+        git(primary, "worktree", "add", "--detach", str(sibling), "HEAD")
+        marker = sibling / INSTALLED_NODE_TOOL
+        marker.parent.mkdir(parents=True)
+        marker.write_text("shipping")
+        if redirect == "installation":
+            link = repo / "tools/node_modules"
+            link.symlink_to(marker.parent.parent)
+        else:
+            link = repo / self.command
+            link.parent.mkdir(parents=True)
+            link.symlink_to(marker)
+        original = link.readlink()
+        before = worktrees_of(repo)
+        seen = []
+        install_inspecting_collector(monkeypatch, seen)
+
+        code = measure_range(repo, base, tmp_path, monkeypatch)
+
+        assert seen == []
+        assert code == 2
+        assert worktrees_of(repo) == before
+        assert marker.read_text() == "shipping"
+        assert link.readlink() == original
+        assert (repo / "test_untracked_draft.py").read_text() == "def broken(:\n"
+
+    def test_refuse_measurement_when_copying_a_local_relative_command_would_redirect_it_to_a_sibling(
+        self, tmp_path, monkeypatch
+    ):
+        from quality_metrics import dependency_trees
+        from quality_metrics.tools import ToolError
+
+        repo = make_repo(tmp_path, NODE_TOOLS_REPO_FILES)
+        (repo / "shipping").symlink_to("../shipping")
+        commit_all(repo, "link the shipping tools")
+        (repo / "shipping").unlink()
+        monkeypatch.setattr(
+            dependency_trees, "NODE_MODULES_DIR", repo / "tools/node_modules",
+        )
+        sibling = repo / ".worktrees/shipping"
+        git(repo, "worktree", "add", "--detach", str(sibling), "HEAD")
+        marker = sibling / "compile.js"
+        marker.write_text("shipping")
+        local = repo / "shipping/compile.js"
+        local.parent.mkdir()
+        local.write_text("local")
+        command = repo / self.command
+        command.parent.mkdir(parents=True)
+        command.symlink_to("../../../shipping/compile.js")
+        assert command.read_text() == "local"
+        readings = []
+        try:
+            with dependency_trees.clean_checkout_of(repo, head_of(repo)) as checkout:
+                readings.append((checkout / self.command).resolve())
+        except ToolError as error:
+            assert str(error).strip()
+
+        assert readings == []
+        assert command.read_text() == "local"
+        assert marker.read_text() == "shipping"
+        assert worktrees_of(repo) == [repo.resolve(), sibling.resolve()]
 
 
 class TestReservedMeasurement:
