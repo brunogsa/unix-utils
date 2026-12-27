@@ -229,8 +229,16 @@ def test_review_eight_is_allowed_after_seven_but_progress_never_allows_a_ninth()
     assert set(terminal.open_ids) == {PACKAGES}
     assert terminal.actions.get(PACKAGES) != REPAIR
     assert terminal.result != PASSED
+    assert terminal.result == BLOCKED
+    assert terminal.reasons
+    assert terminal.pending_work == (PACKAGES,)
     ninth = review(9, attempted=(PACKAGES,), closed=(PACKAGES,))
     assert replay([*rounds, eighth, ninth]).result == BLOCKED
+    over_budget = replay([*rounds, eighth, ninth])
+    assert over_budget.reasons
+    assert over_budget.open_ids == (PACKAGES,)
+    assert not over_budget.can_review
+    assert over_budget.actions == {}
 
 
 def test_a_clean_eighth_review_can_pass():

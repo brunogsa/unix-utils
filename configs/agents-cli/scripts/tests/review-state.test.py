@@ -1,0 +1,379 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "review-state.py"
+sys.path.insert(0, str(SCRIPT.parents[1] / "lib"))
+from review.tests.test_decisions import ENVIRONMENT, MERGE, PACKAGES, TEST_FILE, review, stalled_reviews
+from review.tests.test_history import CHECK, RENAMED, REVIEWER, assignment, candidate, challenge, recovery
+
+
+def record_for(*rounds: dict) -> dict:
+    expected = assignment(rounds[-1]["revision"])
+    for current in rounds:
+        current.update(scope=expected["scope"], criteria=expected["criteria"])
+        for item in current["candidates"]:
+            item.update(ruling_id=item["id"], ruling_revision=current["revision"], ruling_round=current["index"])
+    return {"assignment": expected, "rounds": list(rounds)}
+
+
+def run_cli(directory: Path, record: dict, *, expected: dict | None = None, revision: str | None = None,
+            raw: str | None = None, stdin: bool = False) -> subprocess.CompletedProcess:
+    saved = directory / "record.json"
+    intended = directory / "expected.json"
+    content = json.dumps(record) if raw is None else raw
+    saved.write_text(content)
+    intended.write_text(json.dumps(record["assignment"] if expected is None else expected))
+    before = {path: path.read_bytes() for path in directory.iterdir()}
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "-" if stdin else saved.name, "--expected-assignment", intended.name,
+         "--actual-revision", record["assignment"]["revision"] if revision is None else revision],
+        cwd=directory, input=content if stdin else "", text=True, capture_output=True,
+    )
+    assert {path: path.read_bytes() for path in directory.iterdir()} == before
+    return result
+
+
+def decision(directory: Path, record: dict, *, stdin: bool = False) -> dict:
+    result = run_cli(directory, record, stdin=stdin)
+    assert result.returncode == 0, result.stderr
+    response = json.loads(result.stdout)
+    assert "result" in response, response
+    return response
+
+
+def assert_invalid(result: subprocess.CompletedProcess, field: str):
+    assert result.returncode == 1, result.stdout
+    assert field in result.stderr.lower()
+    assert "Traceback" not in result.stderr
+    assert not result.stdout
+
+
+def follow_up() -> dict:
+    initial = review(1, discovered=(PACKAGES,), remaining=(PACKAGES,))
+    initial["comparison"] = "full"
+    final = review(2, attempted=(PACKAGES,), closed=(PACKAGES,))
+    final["comparison"] = "delta"
+    return record_for(initial, final)
+
+
+def with_finding(category: str) -> dict:
+    record = follow_up()
+    current = record["rounds"][-1]
+    current["candidates"] = [dict(
+        candidate(ENVIRONMENT), category=category, ruling_id=ENVIRONMENT,
+        ruling_round=2, ruling_revision=current["revision"],
+        evidence="The environment resolves to a sibling checkout",
+        reason="Changing the sibling checkout alters the installed tools",
+    )]
+    return record
+
+
+def test_returns_only_the_confirmed_repair_when_a_suggestion_and_a_duplicate_accompany_a_regression(tmp_path):
+    record = with_finding("regression")
+    current = record["rounds"][-1]
+    regression = current["candidates"][0]
+    current["candidates"].extend([
+        dict(regression, id="rename", ruling_id="rename", category="suggestion", reason="Optional rename"),
+        dict(regression, id="other-link", ruling_id="other-link", ruling="duplicate", reason=ENVIRONMENT),
+    ])
+    current.update(remaining=[ENVIRONMENT], verdict="fail")
+    current["specialists"][0]["outcome"] = "fail"
+    result = decision(tmp_path, record)
+    assert result["actions"] == {ENVIRONMENT: "repair"}
+    assert result["open_ids"] == [ENVIRONMENT]
+
+
+def test_blocks_approval_when_a_follow_up_confirms_a_newly_reported_unmet_explicit_requirement(tmp_path):
+    record = with_finding("requirement")
+    record["rounds"][-1]["remaining"] = [ENVIRONMENT]
+    result = decision(tmp_path, record)
+    assert result["result"] == "blocked"
+    assert result["open_ids"] == [ENVIRONMENT]
+    assert not result["can_review"]
+
+
+def test_blocks_approval_when_a_follow_up_confirms_a_new_serious_safety_risk(tmp_path):
+    record = with_finding("safety")
+    current = record["rounds"][-1]
+    current["remaining"] = [ENVIRONMENT]
+    result = decision(tmp_path, record)
+    assert result["result"] == "blocked"
+    assert result["open_ids"] == [ENVIRONMENT]
+    current["verdict"] = "fail"
+    current["specialists"][0]["outcome"] = "fail"
+    assert decision(tmp_path, record)["actions"] == {ENVIRONMENT: "repair"}
+
+
+def test_keeps_a_verified_unrelated_defect_advisory_on_follow_up(tmp_path):
+    result = decision(tmp_path, with_finding("unrelated"))
+    assert result["result"] == "pass"
+    assert result["actions"] == {}
+    assert result["open_ids"] == []
+
+
+@pytest.mark.parametrize("stdin", [False, True])
+def test_accepts_a_clean_review_with_no_candidates_after_all_required_checks_pass(tmp_path, stdin):
+    result = decision(tmp_path, record_for(review(1)), stdin=stdin)
+    assert result["result"] == "pass"
+    assert result["pending_work"] == []
+    assert result["actions"] == {}
+    assert not result["can_review"]
+
+
+@pytest.mark.parametrize("field", ["ruling_id", "ruling_revision", "ruling_round", "reason"])
+def test_holds_a_review_when_a_ruling_lacks_its_binding_or_reason(tmp_path, field):
+    record = with_finding("unrelated")
+    del record["rounds"][-1]["candidates"][0][field]
+    assert_invalid(run_cli(tmp_path, record), field)
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("ruling_revision", f"{1:040x}"), ("ruling_round", 1), ("ruling_id", "foreign"),
+])
+def test_holds_a_review_when_a_ruling_is_stale_or_outside_the_submitted_batch(tmp_path, field, value):
+    record = with_finding("unrelated")
+    record["rounds"][-1]["candidates"][0][field] = value
+    assert_invalid(run_cli(tmp_path, record), field)
+
+
+def test_holds_a_review_when_two_rulings_conflict_for_the_same_candidate(tmp_path):
+    record = with_finding("unrelated")
+    batch = record["rounds"][-1]["candidates"]
+    batch.append(dict(batch[0], ruling="rejected", reason="Cannot reproduce"))
+    assert_invalid(run_cli(tmp_path, record), ENVIRONMENT)
+
+
+def test_binds_a_ruling_to_the_submitted_alias_before_reusing_the_original_identity(tmp_path):
+    record = record_for(*stalled_reviews()[:2])
+    initial, current = record["rounds"]
+    initial["candidates"][0]["aliases"] = [RENAMED]
+    submitted = dict(candidate(RENAMED), ruling_id=RENAMED, ruling_round=2, ruling_revision=current["revision"])
+    current["candidates"] = [submitted]
+    assert decision(tmp_path, record)["stalls"] == {PACKAGES: 1}
+    submitted["ruling_id"] = PACKAGES
+    assert_invalid(run_cli(tmp_path, record), "ruling_id")
+
+
+@pytest.mark.parametrize("source", ["checks", "specialists"])
+@pytest.mark.parametrize("outcome", [None, "pending", "fail", "blocked", "baseline"])
+def test_blocks_acceptance_without_current_checks_and_every_required_specialist_approval(tmp_path, source, outcome):
+    record = follow_up()
+    entries = record["rounds"][-1][source]
+    if outcome is None:
+        entries.clear()
+    else:
+        entries[0]["outcome"] = outcome
+    result = decision(tmp_path, record)
+    missing = CHECK if source == "checks" else REVIEWER
+    assert missing in result["pending_work"]
+    assert result["result"] in ("pending", "blocked")
+    assert not result["can_review"]
+    assert result["actions"] == {}
+
+
+def test_refuses_specialist_approval_from_an_earlier_revision_even_when_current_checks_pass(tmp_path):
+    record = follow_up()
+    previous, current = record["rounds"]
+    current["specialists"][0]["revision"] = previous["revision"]
+    assert_invalid(run_cli(tmp_path, record), "revision")
+
+
+def test_refuses_passing_checks_from_an_earlier_revision_despite_current_approvals(tmp_path):
+    record = follow_up()
+    previous, current = record["rounds"]
+    current["checks"][0]["revision"] = previous["revision"]
+    assert_invalid(run_cli(tmp_path, record), "revision")
+
+
+@pytest.mark.parametrize("field", ["scope", "criteria", "review_id", "base", "mode", "reviewers", "checks"])
+def test_rejects_a_record_for_a_different_intended_assignment(tmp_path, field):
+    record = follow_up()
+    expected = dict(record["assignment"])
+    expected[field] = {
+        "scope": "service", "criteria": ["Preserve old packages"], "review_id": "another-review",
+        "base": "f" * 40, "mode": "single", "reviewers": ["security-reviewer"], "checks": ["lint"],
+    }[field]
+    assert_invalid(run_cli(tmp_path, record, expected=expected), field)
+
+
+def test_rejects_a_record_from_a_different_artifact_revision(tmp_path):
+    assert_invalid(run_cli(tmp_path, follow_up(), revision="d" * 40), "revision")
+
+
+@pytest.mark.parametrize(("field", "value"), [("scope", "install.sh and setup.py"), ("criteria", ["Verify rollback"])])
+def test_requires_a_full_assessment_for_a_changed_assignment_while_preserving_rounds_already_spent(
+    tmp_path, field, value,
+):
+    record = follow_up()
+    record["assignment"][field] = value
+    current = record["rounds"][-1]
+    assert_invalid(run_cli(tmp_path, record), field)
+    current[field] = value
+    assert_invalid(run_cli(tmp_path, record), "full")
+    current["comparison"] = "full"
+    result = decision(tmp_path, record)
+    assert result["round"] == 2
+    assert result["result"] == "pass"
+    assert result["closed_ids"] == [PACKAGES]
+
+
+def mixed_review() -> dict:
+    initial = review(1, discovered=(MERGE, PACKAGES), remaining=(MERGE, PACKAGES))
+    current = review(2, discovered=(ENVIRONMENT, TEST_FILE), attempted=(MERGE, PACKAGES),
+                     closed=(MERGE,), remaining=(PACKAGES, ENVIRONMENT, TEST_FILE))
+    current["comparison"] = "delta"
+    return record_for(initial, current)
+
+
+def test_closes_interrupted_integration_and_charges_one_dependency_stall_while_opening_two_confirmed_defects_at_zero(
+    tmp_path,
+):
+    result = decision(tmp_path, mixed_review())
+    assert result["closed_ids"] == [MERGE]
+    assert result["round"] == 2
+    assert result["result"] == "fail"
+    assert set(result["open_ids"]) == {PACKAGES, ENVIRONMENT, TEST_FILE}
+    assert result["stalls"] == {MERGE: 0, PACKAGES: 1, ENVIRONMENT: 0, TEST_FILE: 0}
+    assert result["actions"] == {PACKAGES: "repair", ENVIRONMENT: "repair", TEST_FILE: "repair"}
+
+
+@pytest.mark.parametrize(("rejected", "accepted"), [(ENVIRONMENT, TEST_FILE), (TEST_FILE, ENVIRONMENT)])
+def test_keeps_the_same_dependency_stall_when_either_new_candidate_is_rejected(tmp_path, rejected, accepted):
+    record = mixed_review()
+    current = record["rounds"][-1]
+    finding = next(item for item in current["candidates"] if item["id"] == rejected)
+    finding.update(ruling="rejected", reason="An independent copy was verified")
+    current["remaining"].remove(rejected)
+    result = decision(tmp_path, record)
+    assert result["stalls"] == {MERGE: 0, PACKAGES: 1, accepted: 0}
+    assert result["actions"] == {PACKAGES: "repair", accepted: "repair"}
+    assert result["closed_ids"] == [MERGE]
+
+
+def test_accepts_a_complete_clean_eighth_round_and_reports_outstanding_work_on_a_blocked_eighth(tmp_path):
+    rounds = [review(1, discovered=(PACKAGES,), remaining=(PACKAGES,))]
+    rounds.extend(review(index, remaining=(PACKAGES,)) for index in range(2, 8))
+    clean = decision(tmp_path, record_for(*rounds, review(8, attempted=(PACKAGES,), closed=(PACKAGES,))))
+    assert clean["result"] == "pass"
+    assert clean["round"] == 8
+    assert not clean["can_review"]
+    blocked = decision(tmp_path, record_for(*rounds, review(8, remaining=(PACKAGES,))))
+    assert blocked["result"] == "blocked"
+    assert blocked["round"] == 8
+    assert blocked["pending_work"] == [PACKAGES]
+    assert blocked["reasons"]
+    assert not blocked["can_review"]
+    assert blocked["actions"] == {}
+
+
+def test_ends_an_explicit_single_review_with_its_findings_still_open(tmp_path):
+    record = record_for(review(1, discovered=(PACKAGES,), remaining=(PACKAGES,)))
+    record["assignment"]["mode"] = "single"
+    result = decision(tmp_path, record)
+    assert result["result"] == "fail"
+    assert result["open_ids"] == [PACKAGES]
+    assert not result["can_review"]
+    assert result["actions"] == {}
+
+
+def test_returns_the_same_reasons_counts_and_pending_actions_on_identical_redelivery(tmp_path):
+    record = record_for(*stalled_reviews())
+    original = decision(tmp_path, record)
+    assert original["actions"] == {PACKAGES: "challenge"}
+    assert original["round"] == 3
+    assert original["stalls"] == {PACKAGES: 2}
+    assert original["pending_work"] == [PACKAGES]
+    assert original["reasons"]
+    record["rounds"].append(record["rounds"][-1])
+    assert decision(tmp_path, record) == original
+
+
+def test_keeps_incomplete_work_pending_across_an_interrupted_confirmation(tmp_path):
+    record = mixed_review()
+    current = record["rounds"][-1]
+    for field in ("ruling", "reason", "ruling_id", "ruling_round", "ruling_revision"):
+        del current["candidates"][1][field]
+    current["verdict"] = "pending"
+    pending = decision(tmp_path, record)
+    assert pending["result"] == "pending"
+    assert not pending["can_review"]
+    assert pending["actions"] == {}
+    assert TEST_FILE in pending["pending_work"]
+    assert pending["stalls"] == {MERGE: 0, PACKAGES: 0}
+    assert decision(tmp_path, record) == pending
+    current["verdict"] = "fail"
+    assert_invalid(run_cli(tmp_path, record), "ruling")
+
+
+@pytest.mark.parametrize("field", ["previous_verdict", "comparison", "evidence"])
+def test_holds_a_resumed_review_when_its_previous_verdict_comparison_or_evidence_is_missing(tmp_path, field):
+    record = follow_up()
+    previous, current = record["rounds"]
+    if field == "evidence":
+        del previous["candidates"][0][field]
+    else:
+        del current[field]
+    assert_invalid(run_cli(tmp_path, record), field)
+
+
+@pytest.mark.parametrize("comparison", [None, "unknown", {}, " "])
+def test_rejects_malformed_comparisons_on_resume(tmp_path, comparison):
+    record = follow_up()
+    record["rounds"][-1]["comparison"] = comparison
+    assert_invalid(run_cli(tmp_path, record), "comparison")
+
+
+@pytest.mark.parametrize("field", ["comparison", "verdict", "ruling"])
+def test_rejects_duplicate_json_keys_even_inside_a_round_or_candidate(tmp_path, field):
+    record = follow_up()
+    raw = json.dumps(record).replace(f'"{field}":', f'"{field}": null, "{field}":', 1)
+    assert_invalid(run_cli(tmp_path, record, raw=raw), field)
+
+
+@pytest.mark.parametrize("source", ["checks", "specialists"])
+def test_an_incomplete_earlier_result_cannot_be_bypassed_by_a_later_clean_round(tmp_path, source):
+    record = follow_up()
+    record["rounds"][0][source] = []
+    assert_invalid(run_cli(tmp_path, record), source)
+
+
+def test_an_earlier_defect_requires_an_explicit_outcome_even_when_another_repair_passes(tmp_path):
+    record = mixed_review()
+    current = record["rounds"][-1]
+    current["remaining"].remove(PACKAGES)
+    assert_invalid(run_cli(tmp_path, record), PACKAGES)
+
+
+@pytest.mark.parametrize("handoff", ["challenge", "recovery"])
+def test_a_handoff_cannot_erase_a_missing_earlier_check(tmp_path, handoff):
+    rounds = stalled_reviews()
+    rounds[-1]["challenges"] = [dict(challenge("accepted"), round=3, id=PACKAGES)]
+    if handoff == "recovery":
+        current = review(4, attempted=(PACKAGES,), remaining=(PACKAGES,))
+        current["repairs"][PACKAGES] = challenge("accepted")["revised_approach"]
+        current["recoveries"] = [dict(recovery("open"), round=4, attempts=3, id=PACKAGES)]
+        rounds.append(current)
+    record = record_for(*rounds)
+    assert decision(tmp_path, record)["actions"] == {PACKAGES: "repair" if handoff == "challenge" else "recovery"}
+    rounds[1]["checks"] = []
+    assert_invalid(run_cli(tmp_path, record), "checks")
+
+
+def test_help_explains_how_to_supply_independent_expectations(tmp_path):
+    result = subprocess.run([sys.executable, str(SCRIPT), "--help"], cwd=tmp_path, text=True, capture_output=True)
+    assert result.returncode == 0
+    assert "--expected-assignment" in result.stdout
+    assert "--actual-revision" in result.stdout
+
+
+@pytest.mark.parametrize("raw", ["{", "[]", "null"])
+def test_rejects_damaged_records_with_a_diagnostic(tmp_path, raw):
+    result = run_cli(tmp_path, follow_up(), raw=raw)
+    assert result.returncode == 1
+    assert result.stderr.strip()
+    assert "Traceback" not in result.stderr
+    assert not result.stdout
