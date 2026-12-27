@@ -687,3 +687,243 @@ def test_preserves_a_human_stop_when_a_delayed_approval_arrives(tmp_path):
     assert report(path)["action"] == "stuck"
     assert report(path, "--eligible-set")["tasks"] == []
     assert report(path, "--next-eligible")["task"] == "none"
+
+
+@pytest.fixture
+def completed_legacy_task(tmp_path):
+    path = tmp_path / "run.json"
+    state = {
+        "phase": "tasks",
+        "tasks": [
+            {"id": "4", "status": "done", "depends_on": []},
+            {"id": "5", "status": "pending", "depends_on": ["4"]},
+            {"id": "6", "status": "pending", "depends_on": []},
+        ],
+        "attempts": [
+            attempt("fail", SIG_DB),
+            failed_review("a", findings=["unlocked-read"], resolved=[]),
+            failed_review("b", findings=[DEFECT], resolved=["unlocked-read"]),
+            attempt("pass", "Chunk completed"),
+        ],
+        "gate_dispatches": 0,
+    }
+    path.write_text(json.dumps(state))
+    return path
+
+
+@pytest.mark.parametrize("flags,key,expected", [
+    ((), "action", "stuck"),
+    (("--next-eligible",), "task", "6"),
+    (("--eligible-set",), "tasks", ["6"]),
+])
+def test_open_legacy_findings_hold_a_completed_task_after_a_chunk_pass_and_restart(
+    completed_legacy_task, flags, key, expected,
+):
+    path = completed_legacy_task
+    before = path.read_bytes()
+    for _ in range(2):
+        assert report(path, "--budget")["non_pass_dispatches"] == 1
+        assert report(path, *flags)[key] == expected
+    assert path.read_bytes() == before
+
+
+def test_verified_closure_releases_dependents_and_preserves_legacy_attempts_without_charging_twice(completed_legacy_task):
+    path = completed_legacy_task
+    state = json.loads(path.read_text())
+    approval = review_history(1)
+    final = approval["rounds"][0]
+    final.update(
+        verdict="pass", candidates=[], attempted=[DEFECT], repairs={DEFECT: REVISED_APPROACH},
+        remaining=[], closed=[DEFECT],
+    )
+    final["specialists"][0].update(outcome="pass", evidence="Both concurrent writes survived")
+    state["tasks"][0].update(head=final["revision"], review_assignment=approval["assignment"])
+    path.write_text(json.dumps(state))
+
+    result = save_review(path, None, approval)
+    assert result.returncode == 0, result.stderr
+    saved = json.loads(path.read_text())
+    assert saved["attempts"][:-1] == state["attempts"]
+    assert saved["tasks"][0]["review_history"] == approval
+    assert report(path)["action"] == "next-task"
+    assert report(path, "--next-eligible")["task"] == "5"
+    assert report(path, "--eligible-set")["tasks"] == ["5", "6"]
+    assert report(path, "--budget")["non_pass_dispatches"] == 1
+
+
+def finish_round(path, previous, completed):
+    result = save_review(path, previous, completed)
+    assert result.returncode == 0, result.stderr
+    state = json.loads(path.read_text())
+    assert state["tasks"][0]["review_history"] == completed
+    assert state["attempts"][0] == attempt("pass", "")
+    assert [(item["review"], item["result"]) for item in state["attempts"][1:]] == [
+        ({"review_id": entry["review_id"], "index": entry["index"]}, entry["verdict"])
+        for entry in completed["rounds"]
+    ]
+
+
+@pytest.mark.parametrize("pending", ["checks", "specialists", "remaining"])
+def test_final_approval_closes_the_attempted_repair_in_the_same_pending_round(tmp_path, pending):
+    approved = approved_history()
+    previous = deepcopy(approved)
+    current = previous["rounds"][-1]
+    current.update(verdict="pending", closed=[])
+    if pending == "remaining":
+        current["remaining"] = [DEFECT]
+        current["checks"] = []
+        current["specialists"] = []
+    else:
+        current[pending][0]["outcome"] = "pending"
+        current[pending][0]["evidence"] = "Awaiting the concurrent write replay"
+    path = saved_run(tmp_path, approved, previous=previous, status="done")
+    assert report(path)["action"] == "pending"
+
+    finish_round(path, previous, approved)
+    assert report(path)["action"] == "gates"
+    assert report(path, "--budget")["non_pass_dispatches"] == 0
+
+
+def test_accepting_a_pending_challenge_releases_the_revised_approach_on_the_same_round(tmp_path):
+    previous = review_history(3, reassessment="pending")
+    path = saved_run(tmp_path, previous, previous=previous)
+    assert report(path)["action"] == "challenge"
+    accepted = review_history(3, reassessment="accepted")
+
+    finish_round(path, previous, accepted)
+    assert report(path)["action"] == "retry"
+    assert report(path, "--eligible-set")["tasks"] == ["4"]
+
+
+def recovery_history(count, status="open"):
+    history = review_history(count, reassessment="accepted")
+    history["rounds"][3]["recoveries"] = [{
+        "id": DEFECT, "round": 4, "status": status, "attempts": 3,
+        "evidence": "Two orders still overwrite each other", "reason": "Investigate file locking",
+    }]
+    return history
+
+
+def test_opening_a_pending_recovery_keeps_the_repair_on_hold_after_restart(tmp_path):
+    previous = recovery_history(4, status="pending")
+    path = saved_run(tmp_path, previous, previous=previous)
+    assert report(path)["action"] == "recovery"
+
+    finish_round(path, previous, recovery_history(4))
+    assert report(path)["action"] == "recovery"
+    assert report(path, "--eligible-set")["tasks"] == []
+
+
+@pytest.mark.parametrize("field", ["challenges", "recoveries"])
+def test_finishing_a_pending_handoff_cannot_rewrite_its_original_evidence(tmp_path, field):
+    if field == "challenges":
+        previous = review_history(3, reassessment="pending")
+        proposed = review_history(3, reassessment="accepted")
+        proposed["rounds"][-1][field][0]["prior_diagnosis"] = "Delayed write"
+    else:
+        previous = recovery_history(4, status="pending")
+        proposed = recovery_history(4)
+        proposed["rounds"][-1][field][0]["attempts"] = 1
+    path = saved_run(tmp_path, previous, previous=previous)
+    before = path.read_bytes()
+
+    assert save_review(path, previous, proposed).returncode == 1
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("field", ["checks", "specialists"])
+@pytest.mark.parametrize("change", ["rename pending", "remove completed", "rewrite completed"])
+def test_rejects_replacing_a_pending_recipient_or_losing_a_finished_result_during_discovery(tmp_path, field, change):
+    previous = pending_discovery()
+    entries = previous["rounds"][0][field]
+    if field == "specialists":
+        entries.extend(review_history(1)["rounds"][0][field])
+    if change == "rename pending":
+        previous["assignment"]["checks" if field == "checks" else "reviewers"].append("orders-audit")
+        entries[0]["outcome"] = "pending"
+    path = saved_run(tmp_path, previous, previous=previous)
+    proposed = deepcopy(previous)
+    results = proposed["rounds"][0][field]
+    if change == "rename pending":
+        results[0].update(name="orders-audit", outcome="pass")
+    elif change == "remove completed":
+        results.clear()
+    else:
+        results[0]["evidence"] = "Replacement run"
+    before = path.read_bytes()
+
+    assert save_review(path, previous, proposed).returncode == 1
+    assert path.read_bytes() == before
+    assert report(path)["action"] == "pending"
+
+
+def reviews_without_repair(count):
+    history = review_history(count)
+    for entry in history["rounds"][1:]:
+        entry.update(attempted=[], repairs={})
+    return history
+
+
+@pytest.mark.parametrize("hold", ["challenge", "recovery", "single", "ninth round"])
+def test_refuses_even_a_failed_review_after_an_unauthorized_repair_and_preserves_the_last_delivery(tmp_path, hold):
+    if hold == "challenge":
+        previous = review_history(3)
+        proposed = review_history(4)
+    elif hold == "recovery":
+        previous = recovery_history(4)
+        proposed = recovery_history(5)
+    elif hold == "single":
+        previous = review_history(1)
+        proposed = review_history(2)
+        previous["assignment"]["mode"] = proposed["assignment"]["mode"] = "single"
+    else:
+        previous = reviews_without_repair(8)
+        proposed = reviews_without_repair(9)
+    path = saved_run(tmp_path, proposed, previous=previous)
+    before = path.read_bytes()
+
+    for _ in range(2):
+        result = save_review(path, previous, proposed)
+        assert result.returncode == 1, result.stdout
+        assert path.read_bytes() == before
+
+
+def test_persists_an_eighth_failed_review_even_though_it_exhausts_the_allowance(tmp_path):
+    history = reviews_without_repair(8)
+    previous = reviews_without_repair(7)
+    path = saved_run(tmp_path, history, previous=previous)
+
+    finish_round(path, previous, history)
+    assert report(path)["action"] == "stuck"
+    assert report(path, "--budget")["non_pass_dispatches"] == 0
+
+
+@pytest.mark.parametrize("approval", ["pending", "stale", "missing delivery"])
+def test_the_last_parallel_success_halts_when_a_completed_sibling_lacks_verified_approval(tmp_path, approval):
+    history = approved_history()
+    if approval == "pending":
+        history["rounds"][-1].update(verdict="pending", specialists=[])
+    path = saved_run(tmp_path, history, previous=history, status="done")
+    state = json.loads(path.read_text())
+    if approval == "stale":
+        state["tasks"][0]["head"] = "a" * 40
+    if approval == "missing delivery":
+        state["attempts"].pop()
+    state["tasks"].append({"id": "5", "status": "done", "depends_on": []})
+    state["attempts"].append({"task": "5", "result": "pass", "signature": ""})
+    path.write_text(json.dumps(state))
+
+    assert report(path)["action"] == "halted"
+    assert report(path, "--next-eligible")["task"] == "none"
+    assert report(path, "--eligible-set")["tasks"] == []
+
+
+def test_retries_a_timeout_after_approval_of_an_earlier_chunk(tmp_path):
+    history = approved_history()
+    path = saved_run(tmp_path, history, previous=history, status="in_progress")
+    state = json.loads(path.read_text())
+    state["attempts"].append(attempt("timeout", SIG_TIMEOUT))
+    path.write_text(json.dumps(state))
+
+    assert report(path)["action"] == "retry"
+    assert report(path, "--budget")["non_pass_dispatches"] == 1
