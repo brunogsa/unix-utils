@@ -232,10 +232,12 @@ A round is one fix attempt on one PR.
 - If the watch made commits, review its fixes and conflict merges before every stop with a fresh read-only reviewer under [shared dispatch](../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md).
   - Pin watch commits and stamp findings by SHA. Check new diffs, earlier IDs, repairs and affected callers. Report outside findings only when Important.
 
-  - Persist [review history](references/review-threads.md#saving-review-progress) even without auto-solve. Polls and restarts preserve pending work. Retry missing responses next poll. After two errors or one at the last poll, report "not run (<error>)" and unreviewed SHAs.
+  - Persist [review history](references/review-threads.md#saving-review-progress) even without auto-solve. Polls and restarts preserve pending work.
+    - Retry missing responses next poll. After two errors or one at the last poll, report "not run (<error>)" and unreviewed SHAs.
 
 - On `fail` with `can_review`, batch only authorized, confirmed Important blockers marked `repair` when another assessment and permitted push fit. Observe the PR's fix rounds. Push and resume polling.
-  - Require focused follow-up approval and fresh green checks on the pushed head before success. Report every unresolved ID and SHA at cutoff. Hold green on incomplete review. At the review limit, stop repairs for that assignment and continue independent PRs.
+  - Require focused follow-up approval and fresh green checks on the pushed head before success. Report every unresolved ID and SHA at cutoff.
+  - Hold green on incomplete review. At the review limit, stop repairs for that assignment and continue independent PRs.
 
 ## Stop rules
 

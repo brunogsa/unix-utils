@@ -92,7 +92,8 @@ For a disputed finding or unattended run, see [held findings and automatic decis
 
 Before reading new markers, complete any work an interrupted run left behind in the following order.
 
-1. If the apply commit exists but its record is missing, check the saved pass against that commit and proof. Reconcile gaps before recording. Reuse the verified commit, send its outcome to record-learning and await the receipt before removing the marker.
+1. If the apply commit exists but its record is missing, check the saved pass against that commit and proof. Reconcile gaps before recording.
+   - Reuse the verified commit, send its outcome to record-learning and await the receipt before removing the marker.
    - The record is missing when no line in the learning queue contains the marker's `finding_id` defined above.
 
 2. If the queue record exists but the removal remains uncommitted, remove the marker if needed. Commit the removals as the run's first commit.

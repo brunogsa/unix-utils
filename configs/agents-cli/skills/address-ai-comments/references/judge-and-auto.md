@@ -22,7 +22,8 @@ Hold the finding when evidence suggests the marker is wrong and the AI applied n
 
 `/address-ai-comments --auto [<path(s)>]` runs without prompting the developer.
 
-- Have the AI judge rule on every held finding. Keep the proposal and evidence under the original ID. After [verification](marker-lifecycle.md), record APPLIED, SKIPPED (<reason>) or INVALID with `ai_judge` as decider. Remove the marker only after the record exists.
+- Have the AI judge rule on every held finding. Keep the proposal and evidence under the original ID.
+  - After [verification](marker-lifecycle.md), record APPLIED, SKIPPED (<reason>) or INVALID with `ai_judge` as decider. Remove the marker only after the record exists.
   - With `--auto`, no developer marks held findings. Waiting would block the run indefinitely.
 
   - Example: for `# AI!: drop the lock here` on a function that two threads call, list both callers as evidence in the finding. Send it to the judge for a ruling.
