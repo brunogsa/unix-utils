@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import json
+import re
 from types import MappingProxyType
 from typing import NamedTuple
 
@@ -69,6 +71,13 @@ def _register_aliases(canonical, key, aliases):
     return identity
 
 
+def _legacy_head(value):
+    head = _text(value, "legacy head")
+    if not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise InvalidHistory(f"Legacy head {head!r} must contain 40 lowercase hexadecimal digits")
+    return head
+
+
 def _legacy(data, canonical):
     attempts = _items(data.get("legacy_attempts", []), "legacy_attempts")
     unresolved = {}
@@ -79,7 +88,7 @@ def _legacy(data, canonical):
             _text(attempt.get("signature"), "legacy failure signature")
             continue
         review = _object(attempt["review"], "legacy review")
-        head = _text(review.get("head"), "legacy head")
+        head = _legacy_head(review.get("head"))
         opened = _ids(review, "open", canonical)
         resolved = _ids(review, "resolved", canonical)
         if not opened:
@@ -313,7 +322,7 @@ def _deliveries(data):
         if type(index) is not int:
             raise InvalidHistory(f"Round index must be an integer, received {index!r}")
         if previous is not None and index == previous["index"]:
-            if item != previous:
+            if json.dumps(item, sort_keys=True) != json.dumps(previous, sort_keys=True):
                 raise InvalidHistory(f"Conflicting duplicate round index {index}")
             continue
         yield item
