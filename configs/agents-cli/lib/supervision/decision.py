@@ -1,10 +1,56 @@
 from dataclasses import dataclass
-from typing import Literal
+from enum import Enum
+
+
+class _StringEnum(str, Enum):
+    __str__ = str.__str__
+
+
+class Client(_StringEnum):
+    CLAUDE = "claude"
+    CODEX = "codex"
+
+
+class EventKind(_StringEnum):
+    STOP = "stop"
+    OPERATION_FAILURE = "operation_failure"
+    TURN_FAILURE = "turn_failure"
+
+
+class Channel(_StringEnum):
+    STOP_REPLY = "stop_reply"
+    LIVE_OWNER = "live_owner"
+
+
+class Cause(_StringEnum):
+    TEMPORARY = "temporary"
+    PERMANENT = "permanent"
+    UNKNOWN = "unknown"
+    POLICY = "policy"
+
+
+class GoalStatus(_StringEnum):
+    ABSENT = "absent"
+    ACTIVE = "active"
+    STATUS_UNKNOWN = "status_unknown"
+    UNKNOWN = "unknown"
+    PAUSED = "paused"
+    BLOCKED = "blocked"
+    USAGE_LIMITED = "usage_limited"
+    COMPLETED = "completed"
+
+
+class Action(_StringEnum):
+    DEFER = "defer"
+    HOLD = "hold"
+    REPORT = "report"
+    CONTINUE = "continue"
+    RETRY = "retry"
 
 
 @dataclass(frozen=True)
 class Owner:
-    client: Literal["claude", "codex"]
+    client: Client
     repository: str
     session: str
     instance: str
@@ -14,11 +60,11 @@ class Owner:
 @dataclass(frozen=True)
 class Event:
     owner: Owner
-    kind: Literal["stop", "operation_failure", "turn_failure"]
-    channel: Literal["stop_reply", "live_owner"] | None
+    kind: EventKind
+    channel: Channel | None
     step: str | None
     operation: str | None = None
-    cause: Literal["temporary", "permanent", "unknown", "policy"] = "unknown"
+    cause: Cause = Cause.UNKNOWN
     can_repeat: bool | None = None
     is_within_deadline: bool | None = None
 
@@ -26,8 +72,7 @@ class Event:
 @dataclass(frozen=True)
 class State:
     owner: Owner | None
-    goal: Literal["absent", "active", "status_unknown", "unknown", "paused",
-                  "blocked", "usage_limited", "completed"]
+    goal: GoalStatus
     is_current: bool | None
     is_authorized: bool | None
     is_eligible: bool | None
@@ -56,105 +101,105 @@ class State:
 
 @dataclass(frozen=True)
 class Decision:
-    action: Literal["defer", "hold", "report", "continue", "retry"]
+    action: Action
     reason: str
 
 
 _GOAL_DECISIONS = {
-    "active": Decision("defer", "native_goal"),
-    "status_unknown": Decision("defer", "native_goal"),
-    "paused": Decision("hold", "goal_paused"),
-    "blocked": Decision("hold", "goal_blocked"),
-    "usage_limited": Decision("hold", "goal_usage_limited"),
-    "completed": Decision("report", "goal_completed"),
+    GoalStatus.ACTIVE: Decision(Action.DEFER, "native_goal"),
+    GoalStatus.STATUS_UNKNOWN: Decision(Action.DEFER, "native_goal"),
+    GoalStatus.PAUSED: Decision(Action.HOLD, "goal_paused"),
+    GoalStatus.BLOCKED: Decision(Action.HOLD, "goal_blocked"),
+    GoalStatus.USAGE_LIMITED: Decision(Action.HOLD, "goal_usage_limited"),
+    GoalStatus.COMPLETED: Decision(Action.REPORT, "goal_completed"),
 }
 
 
 _REQUIREMENTS = (
-    ("is_cancelled", False, Decision("hold", "cancelled")),
-    ("is_paused", False, Decision("hold", "paused")),
-    ("has_policy_stop", False, Decision("hold", "policy_stop")),
-    ("has_denial", False, Decision("hold", "denied")),
-    ("is_complete", False, Decision("report", "completed")),
-    ("is_interrupted", False, Decision("hold", "interrupted")),
-    ("is_typing", False, Decision("hold", "typing")),
-    ("has_queued_input", False, Decision("hold", "queued_input")),
-    ("has_question", False, Decision("hold", "question")),
-    ("has_pending_consent", False, Decision("hold", "pending_consent")),
-    ("is_current", True, Decision("hold", "stale_event")),
-    ("is_authorized", True, Decision("hold", "unauthorized")),
-    ("has_budget", True, Decision("hold", "budget_exhausted")),
-    ("has_checkpoint", True, Decision("hold", "checkpoint_unavailable")),
-    ("has_safe_effects", True, Decision("hold", "unresolved_effects")),
-    ("is_eligible", True, Decision("hold", "ineligible")),
-    ("has_workers", False, Decision("defer", "workers")),
-    ("is_compacting", False, Decision("defer", "compaction")),
-    ("is_waiting_for_resources", False, Decision("defer", "resource_wait")),
-    ("has_scheduled_continuation", False, Decision("defer", "scheduled_continuation")),
-    ("has_native_retry", False, Decision("defer", "native_retry")),
+    ("is_cancelled", False, Decision(Action.HOLD, "cancelled")),
+    ("is_paused", False, Decision(Action.HOLD, "paused")),
+    ("has_policy_stop", False, Decision(Action.HOLD, "policy_stop")),
+    ("has_denial", False, Decision(Action.HOLD, "denied")),
+    ("is_complete", False, Decision(Action.REPORT, "completed")),
+    ("is_interrupted", False, Decision(Action.HOLD, "interrupted")),
+    ("is_typing", False, Decision(Action.HOLD, "typing")),
+    ("has_queued_input", False, Decision(Action.HOLD, "queued_input")),
+    ("has_question", False, Decision(Action.HOLD, "question")),
+    ("has_pending_consent", False, Decision(Action.HOLD, "pending_consent")),
+    ("is_current", True, Decision(Action.HOLD, "stale_event")),
+    ("is_authorized", True, Decision(Action.HOLD, "unauthorized")),
+    ("has_budget", True, Decision(Action.HOLD, "budget_exhausted")),
+    ("has_checkpoint", True, Decision(Action.HOLD, "checkpoint_unavailable")),
+    ("has_safe_effects", True, Decision(Action.HOLD, "unresolved_effects")),
+    ("is_eligible", True, Decision(Action.HOLD, "ineligible")),
+    ("has_workers", False, Decision(Action.DEFER, "workers")),
+    ("is_compacting", False, Decision(Action.DEFER, "compaction")),
+    ("is_waiting_for_resources", False, Decision(Action.DEFER, "resource_wait")),
+    ("has_scheduled_continuation", False, Decision(Action.DEFER, "scheduled_continuation")),
+    ("has_native_retry", False, Decision(Action.DEFER, "native_retry")),
 )
 
 
 def _authority_veto(event: Event, state: State) -> Decision | None:
-    if state.goal != "absent":
-        return _GOAL_DECISIONS.get(state.goal, Decision("hold", "goal_unknown"))
+    if state.goal != GoalStatus.ABSENT:
+        return _GOAL_DECISIONS.get(state.goal, Decision(Action.HOLD, "goal_unknown"))
     if state.owner is None:
-        return Decision("hold", "owner_unknown")
+        return Decision(Action.HOLD, "owner_unknown")
     if event.owner != state.owner:
-        return Decision("hold", "owner_mismatch")
+        return Decision(Action.HOLD, "owner_mismatch")
     for field, expected, veto in _REQUIREMENTS:
         actual = getattr(state, field)
         if type(actual) is not bool:
-            return Decision("hold", f"{field}_unknown")
+            return Decision(Action.HOLD, f"{field}_unknown")
         if actual is not expected:
             return veto
     return None
 
 
 def _retry_decision(event: Event) -> Decision:
-    if event.cause == "policy":
-        return Decision("hold", "policy_stop")
-    if event.cause == "permanent":
-        return Decision("hold", "permanent_failure")
-    if event.cause != "temporary":
-        return Decision("hold", "unknown_cause")
-    if event.channel != "live_owner":
-        return Decision("hold", "live_owner_required")
+    if event.cause == Cause.POLICY:
+        return Decision(Action.HOLD, "policy_stop")
+    if event.cause == Cause.PERMANENT:
+        return Decision(Action.HOLD, "permanent_failure")
+    if event.cause != Cause.TEMPORARY:
+        return Decision(Action.HOLD, "unknown_cause")
+    if event.channel != Channel.LIVE_OWNER:
+        return Decision(Action.HOLD, "live_owner_required")
     if not event.operation or not event.operation.strip():
-        return Decision("hold", "operation_unknown")
+        return Decision(Action.HOLD, "operation_unknown")
     if event.can_repeat is not True:
         reason = "unsafe_repeat" if event.can_repeat is False else "repeatability_unknown"
-        return Decision("hold", reason)
+        return Decision(Action.HOLD, reason)
     if event.is_within_deadline is not True:
         reason = "deadline_expired" if event.is_within_deadline is False else "deadline_unknown"
-        return Decision("hold", reason)
-    return Decision("retry", "temporary_failure")
+        return Decision(Action.HOLD, reason)
+    return Decision(Action.RETRY, "temporary_failure")
 
 
 def _continuation_decision(
     *, event: Event, step: str, spent_steps: frozenset[tuple[str, str]],
 ) -> Decision:
-    if event.kind != "stop" or event.channel != "stop_reply":
-        return Decision("hold", "stop_reply_required")
-    if event.operation is not None or event.cause != "unknown":
-        return Decision("hold", "unexpected_failure_details")
+    if event.kind != EventKind.STOP or event.channel != Channel.STOP_REPLY:
+        return Decision(Action.HOLD, "stop_reply_required")
+    if event.operation is not None or event.cause != Cause.UNKNOWN:
+        return Decision(Action.HOLD, "unexpected_failure_details")
     if (event.owner.run, step) in spent_steps:
-        return Decision("hold", "continuation_spent")
-    return Decision("continue", "early_stop")
+        return Decision(Action.HOLD, "continuation_spent")
+    return Decision(Action.CONTINUE, "early_stop")
 
 
 def decide(event: Event, state: State) -> Decision:
     veto = _authority_veto(event=event, state=state)
     if veto:
         return veto
-    if event.kind == "turn_failure":
-        return Decision("report", "turn_failure")
+    if event.kind == EventKind.TURN_FAILURE:
+        return Decision(Action.REPORT, "turn_failure")
     if not event.step or not event.step.strip():
-        return Decision("hold", "step_unknown")
+        return Decision(Action.HOLD, "step_unknown")
     if event.step != state.step:
-        return Decision("hold", "step_mismatch")
+        return Decision(Action.HOLD, "step_mismatch")
     if event.operation is not None and (event.owner.run, event.operation) in state.spent_operations:
-        return Decision("hold", "retry_spent")
-    if event.kind == "operation_failure":
+        return Decision(Action.HOLD, "retry_spent")
+    if event.kind == EventKind.OPERATION_FAILURE:
         return _retry_decision(event)
     return _continuation_decision(event=event, step=event.step, spent_steps=state.spent_steps)

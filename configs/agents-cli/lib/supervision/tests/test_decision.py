@@ -5,10 +5,12 @@ import sys
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from supervision.decision import Decision, Event, Owner, State, decide
+from supervision.decision import (
+    Action, Cause, Channel, Client, Decision, Event, EventKind, GoalStatus, Owner, State, decide,
+)
 
 
-@pytest.fixture(params=["claude", "codex"])
+@pytest.fixture(params=[Client.CLAUDE, Client.CODEX])
 def owner(request):
     return Owner(client=request.param, repository="/work/shop", session="session-3",
                  instance="client-1", run="publish-7")
@@ -17,7 +19,7 @@ def owner(request):
 @pytest.fixture
 def ready(owner):
     return State(
-        owner=owner, goal="absent", is_current=True, is_authorized=True, is_eligible=True,
+        owner=owner, goal=GoalStatus.ABSENT, is_current=True, is_authorized=True, is_eligible=True,
         has_budget=True, is_paused=False, is_cancelled=False, is_complete=False,
         is_interrupted=False, has_policy_stop=False, has_denial=False, is_typing=False,
         has_queued_input=False, has_question=False, has_pending_consent=False,
@@ -30,29 +32,29 @@ def ready(owner):
 
 @pytest.fixture
 def stop(owner):
-    return Event(owner=owner, kind="stop", channel="stop_reply", step="tests-passed")
+    return Event(owner=owner, kind=EventKind.STOP, channel=Channel.STOP_REPLY, step="tests-passed")
 
 
 @pytest.fixture
 def failure(owner):
-    return Event(owner=owner, kind="operation_failure", channel="live_owner",
+    return Event(owner=owner, kind=EventKind.OPERATION_FAILURE, channel=Channel.LIVE_OWNER,
                  step="tests-passed", operation="create-pr:shop:orders:master",
-                 cause="temporary", can_repeat=True, is_within_deadline=True)
+                 cause=Cause.TEMPORARY, can_repeat=True, is_within_deadline=True)
 
 
-@pytest.fixture(params=["stop", "failure"])
+@pytest.fixture(params=[EventKind.STOP, EventKind.OPERATION_FAILURE])
 def event(request, stop, failure):
-    return {"stop": stop, "failure": failure}[request.param]
+    return {EventKind.STOP: stop, EventKind.OPERATION_FAILURE: failure}[request.param]
 
 
 @pytest.mark.parametrize(("goal", "action", "reason"), [
-    ("active", "defer", "native_goal"),
-    ("status_unknown", "defer", "native_goal"),
-    ("unknown", "hold", "goal_unknown"),
-    ("paused", "hold", "goal_paused"),
-    ("blocked", "hold", "goal_blocked"),
-    ("usage_limited", "hold", "goal_usage_limited"),
-    ("completed", "report", "goal_completed"),
+    (GoalStatus.ACTIVE, Action.DEFER, "native_goal"),
+    (GoalStatus.STATUS_UNKNOWN, Action.DEFER, "native_goal"),
+    (GoalStatus.UNKNOWN, Action.HOLD, "goal_unknown"),
+    (GoalStatus.PAUSED, Action.HOLD, "goal_paused"),
+    (GoalStatus.BLOCKED, Action.HOLD, "goal_blocked"),
+    (GoalStatus.USAGE_LIMITED, Action.HOLD, "goal_usage_limited"),
+    (GoalStatus.COMPLETED, Action.REPORT, "goal_completed"),
 ])
 def test_leaves_nested_implementation_with_native_goals_even_when_their_status_is_unknown(
     event, ready, goal, action, reason,
@@ -62,8 +64,8 @@ def test_leaves_nested_implementation_with_native_goals_even_when_their_status_i
 
 def test_goal_without_a_tasklist_keeps_native_control(stop, ready):
     goal = replace(stop, step=None)
-    state = replace(ready, goal="active", step=None, is_eligible=None, has_checkpoint=None)
-    assert decide(goal, state) == Decision("defer", "native_goal")
+    state = replace(ready, goal=GoalStatus.ACTIVE, step=None, is_eligible=None, has_checkpoint=None)
+    assert decide(goal, state) == Decision(Action.DEFER, "native_goal")
 
 
 @pytest.mark.parametrize(("changes", "reason"), [
@@ -86,7 +88,7 @@ def test_goal_without_a_tasklist_keeps_native_control(stop, ready):
 def test_honors_pauses_pending_questions_new_input_denials_policy_decisions_and_exhausted_limits(
     event, ready, changes, reason,
 ):
-    assert decide(event, replace(ready, **changes)) == Decision("hold", reason)
+    assert decide(event, replace(ready, **changes)) == Decision(Action.HOLD, reason)
 
 
 @pytest.mark.parametrize(("field", "reason"), [
@@ -99,7 +101,7 @@ def test_honors_pauses_pending_questions_new_input_denials_policy_decisions_and_
 def test_waits_for_workers_compaction_resource_checks_and_scheduled_continuations(
     event, ready, field, reason,
 ):
-    assert decide(event, replace(ready, **{field: True})) == Decision("defer", reason)
+    assert decide(event, replace(ready, **{field: True})) == Decision(Action.DEFER, reason)
 
 
 @pytest.mark.parametrize(("field", "reason"), [
@@ -127,109 +129,112 @@ def test_waits_for_workers_compaction_resource_checks_and_scheduled_continuation
     ("owner", "owner_unknown"),
 ])
 def test_holds_when_a_required_fact_is_unknown(event, ready, field, reason):
-    assert decide(event, replace(ready, **{field: None})) == Decision("hold", reason)
+    assert decide(event, replace(ready, **{field: None})) == Decision(Action.HOLD, reason)
 
 
 @pytest.mark.parametrize("field", ["client", "repository", "session", "instance", "run"])
 def test_holds_when_live_ownership_differs(event, ready, field):
-    other = "codex" if event.owner.client == "claude" else "claude"
+    other = Client.CODEX if event.owner.client == Client.CLAUDE else Client.CLAUDE
     value = other if field == "client" else "other-run"
     mismatch = replace(ready.owner, **{field: value})
-    assert decide(event, replace(ready, owner=mismatch)) == Decision("hold", "owner_mismatch")
+    assert decide(event, replace(ready, owner=mismatch)) == Decision(Action.HOLD, "owner_mismatch")
 
 
 @pytest.mark.parametrize(("run_changes", "failure_changes", "reason"), [
     ({"is_cancelled": True}, {}, "cancelled"),
     ({"is_typing": True}, {}, "typing"),
     ({"is_cancelled": True, "has_native_retry": True}, {}, "cancelled"),
-    ({}, {"cause": "unknown"}, "unknown_cause"),
+    ({}, {"cause": Cause.UNKNOWN}, "unknown_cause"),
 ])
 def test_rejects_cancellation_active_typing_and_unknown_failure_causes(
     failure, ready, run_changes, failure_changes, reason,
 ):
     event = replace(failure, **failure_changes)
-    assert decide(event, replace(ready, **run_changes)) == Decision("hold", reason)
+    assert decide(event, replace(ready, **run_changes)) == Decision(Action.HOLD, reason)
 
 
 @pytest.mark.parametrize(("changes", "reason"), [
-    ({"cause": "permanent"}, "permanent_failure"),
-    ({"cause": "policy"}, "policy_stop"),
+    ({"cause": Cause.PERMANENT}, "permanent_failure"),
+    ({"cause": Cause.POLICY}, "policy_stop"),
     ({"can_repeat": False}, "unsafe_repeat"),
     ({"can_repeat": None}, "repeatability_unknown"),
     ({"is_within_deadline": False}, "deadline_expired"),
     ({"is_within_deadline": None}, "deadline_unknown"),
     ({"operation": None}, "operation_unknown"),
-    ({"channel": "stop_reply"}, "live_owner_required"),
+    ({"channel": Channel.STOP_REPLY}, "live_owner_required"),
     ({"channel": None}, "live_owner_required"),
 ])
 def test_only_confirmed_temporary_failures_can_reach_the_live_operation_owner(
     failure, ready, changes, reason,
 ):
-    assert decide(replace(failure, **changes), ready) == Decision("hold", reason)
+    assert decide(replace(failure, **changes), ready) == Decision(Action.HOLD, reason)
 
 
 def test_cancellation_and_active_typing_also_block_a_normal_stop(stop, ready):
-    assert decide(stop, replace(ready, is_cancelled=True)) == Decision("hold", "cancelled")
-    assert decide(stop, replace(ready, is_typing=True)) == Decision("hold", "typing")
+    assert decide(stop, replace(ready, is_cancelled=True)) == Decision(Action.HOLD, "cancelled")
+    assert decide(stop, replace(ready, is_typing=True)) == Decision(Action.HOLD, "typing")
 
 
 def test_completed_work_needs_no_action(event, ready):
-    assert decide(event, replace(ready, is_complete=True)) == Decision("report", "completed")
+    assert decide(event, replace(ready, is_complete=True)) == Decision(Action.REPORT, "completed")
 
 
-@pytest.mark.parametrize("channel", [None, "live_owner"])
+@pytest.mark.parametrize("channel", [None, Channel.LIVE_OWNER])
 def test_normal_stop_requires_a_supported_reply(stop, ready, channel):
-    assert decide(replace(stop, channel=channel), ready) == Decision("hold", "stop_reply_required")
+    assert decide(replace(stop, channel=channel), ready) == Decision(Action.HOLD, "stop_reply_required")
 
 
 def test_holds_a_stop_with_only_an_unspent_operation(stop, ready, failure):
     event = replace(stop, operation=failure.operation)
-    assert decide(event, ready) == Decision("hold", "unexpected_failure_details")
+    assert decide(event, ready) == Decision(Action.HOLD, "unexpected_failure_details")
 
 
 def test_holds_a_stop_with_only_a_known_failure_cause(stop, ready):
-    event = replace(stop, cause="temporary")
-    assert decide(event, ready) == Decision("hold", "unexpected_failure_details")
+    event = replace(stop, cause=Cause.TEMPORARY)
+    assert decide(event, ready) == Decision(Action.HOLD, "unexpected_failure_details")
 
 
 def test_failed_client_turn_cannot_request_another_turn(failure, ready):
-    failed_turn = replace(failure, kind="turn_failure", operation=None, channel=None)
-    assert decide(failed_turn, ready) == Decision("report", "turn_failure")
+    failed_turn = replace(failure, kind=EventKind.TURN_FAILURE, operation=None, channel=None)
+    assert decide(failed_turn, ready) == Decision(Action.REPORT, "turn_failure")
 
 
 @pytest.mark.parametrize(("step", "reason"), [(None, "step_unknown"), ("old-step", "step_mismatch")])
 def test_requires_the_current_verified_step(event, ready, step, reason):
-    assert decide(replace(event, step=step), ready) == Decision("hold", reason)
+    assert decide(replace(event, step=step), ready) == Decision(Action.HOLD, reason)
 
 
 def test_allows_standalone_continuation_after_a_verified_step(stop, ready):
-    assert decide(stop, ready) == Decision("continue", "early_stop")
+    assert decide(stop, ready) == Decision(Action.CONTINUE, "early_stop")
 
 
 def test_prohibits_a_second_continuation_for_the_same_step(stop, ready):
     spent = replace(ready, spent_steps=frozenset({(stop.owner.run, stop.step)}))
-    assert decide(stop, spent) == Decision("hold", "continuation_spent")
+    assert decide(stop, spent) == Decision(Action.HOLD, "continuation_spent")
 
 
 def test_new_verified_progress_earns_a_new_continuation(stop, ready):
     spent = replace(ready, spent_steps=frozenset({(stop.owner.run, stop.step)}))
     next_step = replace(stop, step="review-passed")
-    assert decide(next_step, replace(spent, step=next_step.step)) == Decision("continue", "early_stop")
+    assert decide(next_step, replace(spent, step=next_step.step)) == Decision(Action.CONTINUE, "early_stop")
 
 
 def test_allows_one_safe_temporary_failure_retry(failure, ready):
-    assert decide(failure, ready) == Decision("retry", "temporary_failure")
+    assert decide(failure, ready) == Decision(Action.RETRY, "temporary_failure")
 
 
-@pytest.mark.parametrize(("kind", "channel"), [("operation_failure", "live_owner"), ("stop", "stop_reply")])
+@pytest.mark.parametrize(("kind", "channel"), [
+    (EventKind.OPERATION_FAILURE, Channel.LIVE_OWNER),
+    (EventKind.STOP, Channel.STOP_REPLY),
+])
 def test_spent_retry_blocks_another_attempt_and_a_continuation_for_the_same_failure(
     failure, ready, kind, channel,
 ):
     spent = replace(ready, spent_operations=frozenset({(failure.owner.run, failure.operation)}))
-    assert decide(replace(failure, kind=kind, channel=channel), spent) == Decision("hold", "retry_spent")
+    assert decide(replace(failure, kind=kind, channel=channel), spent) == Decision(Action.HOLD, "retry_spent")
 
 
 def test_a_different_operation_keeps_its_retry(failure, ready):
     spent = replace(ready, spent_operations=frozenset({(failure.owner.run, failure.operation)}))
     other = replace(failure, operation="create-pr:shop:checkout:master")
-    assert decide(other, spent) == Decision("retry", "temporary_failure")
+    assert decide(other, spent) == Decision(Action.RETRY, "temporary_failure")
