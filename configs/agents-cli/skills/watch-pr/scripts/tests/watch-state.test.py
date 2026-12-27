@@ -734,11 +734,12 @@ def watch_after_stalls(count):
     return state
 
 
-@pytest.mark.parametrize("stalls, field, receipt, before, after", [
-    pytest.param(2, "challenges", dict(challenge("accepted"), round=3), "challenge", "repair", id="reassessment"),
-    pytest.param(3, "recoveries", dict(recovery("open"), round=4, attempts=3), "recovery", "recovery", id="recovery"),
+@pytest.mark.parametrize("stalls, field, receipt, expected_actions", [
+    pytest.param(2, "challenges", dict(challenge("accepted"), round=3), ("challenge", "repair"), id="reassessment"),
+    pytest.param(3, "recoveries", dict(recovery("open"), round=4, attempts=3), ("recovery", "recovery"), id="recovery"),
 ])
-def test_late_evidence_preserves_the_failed_round_and_attempts(tmp_path, stalls, field, receipt, before, after):
+def test_late_evidence_preserves_the_failed_round_and_attempts(tmp_path, stalls, field, receipt, expected_actions):
+    before, after = expected_actions
     watch_state.write_state(tmp_path, WATCH_KEY, watch_after_stalls(stalls))
     index = stalls + 1
     assert saved_decision(tmp_path, index=index).actions == {PACKAGES: before}
