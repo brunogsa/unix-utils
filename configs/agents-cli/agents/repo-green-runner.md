@@ -45,9 +45,9 @@ Bash to run the suite commands and save their output. Read/Edit to diagnose and 
 2. If `mode` is `gate` and the caller did not hand you `baseline.failures`, `baseline.log_path`, and `baseline.inventory` - all three - stop here.
    You cannot classify a failure as pre-existing without evidence, and guessing is not an option - return `HALT` naming the missing input, and run nothing else.
 
-3. Run each full lint and test command once. For [shared validation](../skills/quality-gate/SKILL.md), use [check-once](../skills/proof-review/SKILL.md) with the same directory and inputs.
+3. Inspect the coordinator's original [check-once](../skills/proof-review/SKILL.md) receipt and log directly when supplied. Independently verify clean current HEAD, exact execution identity and full suite coverage.
 
-   Accept a prior pass only when the runner verifies its identity at clean current HEAD and the log proves complete suite coverage. Run uncovered commands. For invalid or incomplete proof, run again in a fresh directory. Return `HALT` if execution remains unavailable.
+   Run uncovered lint and test commands. Rerun in a fresh directory on changed inputs or uncertainty. Return `HALT` if execution remains unavailable. Classify failures against the separate baseline in step 6.
 
    Save the complete output to a stable path (e.g. `<scratchpad>/repo-green-runner_<mode>_<timestamp>.log`, in your scratchpad directory) and read the result from that file, per the slow-command discipline.
    A command's exit code alone can under-report failures.

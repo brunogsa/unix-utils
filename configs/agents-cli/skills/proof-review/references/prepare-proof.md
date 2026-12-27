@@ -28,11 +28,11 @@ Share current results through one inventory. Where policy permits earlier determ
 
 Borrow the comparison from [Bazel remote caching](https://bazel.build/remote/caching). Verify identical commands and inputs, including transitive dependencies, configuration, tools, fixtures and environment. Record how you verified that the output artifacts still apply and remain intact.
 
-Local receipts still require an exact [check-once](../SKILL.md#run-one-check-with-check-once) identity match.
+Before launch, one coordinator groups all known gates' requirements. Run the full suite once on the final integrated revision before delivery through [check-once](../SKILL.md#run-one-check-with-check-once). Share its original receipt and complete log directly with each consumer.
 
-Rerun on changed inputs, uncertain coverage or any requirement for execution at the current revision. Keep original receipts intact. Never present earlier runs as executions at another SHA.
+Each gate independently checks the runner's pinned execution identity against its requirements and verifies coverage in the log. Separate tool calls can change the environment hash. Never strip inputs or relabel receipts to force a match.
 
-Run the required full suite once on the final integrated revision before delivery. Share that run across gates when their requirements match. Preserve mandatory earlier runs, baseline comparisons and retries. A subsequent edit needs fresh final validation.
+Rerun on changed inputs, uncertain coverage or missing revision-specific proof. Preserve mandatory earlier checks, baseline comparisons and retries. Revalidate after edits.
 
 ## Local checkout
 
