@@ -11,7 +11,9 @@ Before any standalone or paired check, run the [public document extractor](../..
 
 Validate, render and review only the public copies. Refresh them after edits. Editors apply fixes to the originals above the private record.
 
-For decision coverage, give the plan reviewer the approved interview briefs separately as private context. If the only copy is inside the original plan, supply that path solely to read its [private interview record](../../formats/document-sources.md#local-interview-record). Keep it out of public copies and reports.
+For decision coverage, give the plan reviewer the approved interview briefs as private context. If a brief exists only in the original plan, extract just its [interview record](../../formats/document-sources.md#local-interview-record) into a private scratchpad file such as `interview.txt`. Keep the original intact.
+
+Copy other approved briefs to neutral private scratchpad files too. Give the reviewer only those paths because the original plan path would introduce a second target. Keep private material out of public copies and reports.
 
 Run `~/unix-utils/configs/agents-cli/scripts/check-spec-and-plan.py` with one of the following operations.
 
@@ -131,7 +133,13 @@ _, reviewers = history.rounds[-1].outstanding_results(history.assignment)
 
 Require the assigned role in `reviewers` before dispatch. A check or defect may share its name in `pending_work`.
 
-Dispatch only a missing or nonpassing specialist in that pending round. Reuse a delivered pass. Resume a lost response in place. Route new assessments after confirmed failure through the next authorized round.
+Dispatch only a missing or nonpassing specialist in that pending round. Bundle mandatory and enabled checks in one call per document so each reservation covers the full assignment. An explicit single review gets one call.
+
+For follow-ups, save `diff -u -L previous -L current "$previous_reviewed_copy" "$current_public_copy"` output as `changes.diff` in a private scratchpad directory per document and round. Exit 1 means the copies differ. Stop on errors.
+
+Give the reviewer the diff path alongside the full current document and the same sources. Keep earlier paths and raw evidence out of the prompt so only the assigned target appears.
+
+Reuse a delivered pass. Resume a lost response in place. Route new assessments after confirmed failure through the next authorized round.
 
 ### Apply the decision
 

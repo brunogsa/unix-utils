@@ -134,7 +134,7 @@ flowchart TD
   n14["14. Use /check-spec-and-plan to reserve or resume review of the public copy"]:::skill
   n14 --> n15{"15. Does the saved decision authorize this reviewer?"}:::gate
   n15 -->|"Missing evidence or blocked"| n15a(["15a. Report outstanding work and stop"])
-  n15 -->|"Pending specialist"| n15b["15b. Dispatch plan-reviewer with context, sources and any repair diff (agent-pinned · background · serial)"]:::dispatch
+  n15 -->|"Pending specialist"| n15b["15b. Dispatch plan-reviewer once with checks, private briefs and separate diff (agent-pinned · background · serial)"]:::dispatch
   n15b --> n16["16. Use /dispatch-and-verify-agents for independent rulings and current sign-off"]:::skill
   n15 -->|"Already delivered"| n16
   n16 --> n17{"17. Saved result?"}:::gate
@@ -213,8 +213,9 @@ def to_plan():
         if review.held:                                # 15 ·
             return report_outstanding_work(review)     # 15a ·
         if review.authorizes_specialist:
-            # 15b · Include mandatory checks, enabled options and prior evidence.
-            dispatch_plan_reviewer_with_context(review)
+            # 15b · Bundle mandatory checks and enabled options in one call.
+            evidence = prepare_private_briefs_and_follow_up_diff_in_scratchpad(review)
+            dispatch_plan_reviewer_with_context(review, evidence)
         decision = confirm_and_collect_sign_off(review)  # 16 ·
         if decision.pending:                             # 17 ·
             return report_and_resume_pending_work(decision)

@@ -22,7 +22,7 @@ Assign **judged checks** to `spec-reviewer` for specs or `plan-reviewer` for pla
 
 - These include the qualitative review, whether tests prove their criteria, "proofs are readable and sufficient", "how would this break?" and both optional checks.
 
-- For plans, supply available interview brief paths alongside the public spec. Require independent [decision coverage](../../../formats/plan/references/plan-writing.md#testable-acceptance-criteria) before approval.
+- For plans, supply [private brief copies](../SKILL.md#check-a-spec-and-plan) and any public spec. Require independent [decision coverage](../../../formats/plan/references/plan-writing.md#testable-acceptance-criteria) before approval.
 
 - Read [the optional checks](self-review-toggle-checks.md) only for enabled checks.
 - Use `effort=high` for each reviewer. `xhigh` and `max` take longer without improving accuracy.
@@ -33,7 +33,7 @@ Assign **judged checks** to `spec-reviewer` for specs or `plan-reviewer` for pla
 
 Use the companion as context only. Only PR size blocks approval here.
 
-**Skip and report this checklist when `qualitative_pass` is false** (SKILL.md toggles). Dispatch the always-on checks.
+**Skip and report this checklist when `qualitative_pass` is false** (SKILL.md toggles). Keep all mandatory checks in the assignment.
 
 - **Placeholders**. Look for TBD, TODO, XXX or vague requirements.
 

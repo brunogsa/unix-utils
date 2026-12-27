@@ -112,7 +112,7 @@ If the spec has a formatting error such as an unclosed code fence, send it to th
 
 If the command is invalid, a dependency is missing or a template is unavailable, report the check as failed. Do not mark the spec as validated.
 
-After gates pass, reserve or resume the review. If the round still needs this specialist, dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` in the background. Supply the public spec path, the local index path for a milestone spec and the checks below.
+After gates pass, reserve or resume the review. If the round still needs this specialist, dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` once in the background. Supply the absolute public spec path, the local index path for a milestone spec and all applicable checks below.
 
 - Always verify [source access and self-containment](../../formats/document-sources.md) from the spec alone. Flag missing context, broken anchors and unsupported claims.
 
@@ -128,7 +128,7 @@ After gates pass, reserve or resume the review. If the round still needs this sp
 
 Check missing details against the recorded replies. A fresh reviewer sees only what the spec explains.
 
-Freeze the gate-tested public copy each round. For follow-ups, supply `diff -u <previous-reviewed-copy> <current-public-copy>`, the full current spec and the same sources. Check earlier IDs, repairs and affected requirements first.
+Freeze the gate-tested public copy each round. For follow-ups, supply the separate `changes.diff` path from [check-spec-and-plan](../check-spec-and-plan/SKILL.md), the full current spec and the same sources. Check earlier IDs, repairs and affected requirements first.
 
 When reassessment is available, batch authorized, independently confirmed repairs for `spec-editor`. Include eligible gate fixes.
 

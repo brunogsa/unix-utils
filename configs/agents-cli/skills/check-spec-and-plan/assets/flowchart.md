@@ -26,7 +26,7 @@ flowchart TD
   n4a -->|Edited| n3
   n4 -->|Yes| n5["5. Use /dispatch-and-verify-agents to reserve or resume the saved round"]:::skill
   n5 --> n6{"6. Context, digest, decision and missing role match?"}:::gate
-  n6 -->|Yes| n6a["6a. Dispatch spec-reviewer or plan-reviewer with mandatory and enabled checks (agent-pinned · background · serial)"]:::dispatch
+  n6 -->|Yes| n6a["6a. Bundle mandatory and enabled checks for spec-reviewer or plan-reviewer (agent-pinned · background · serial)"]:::dispatch
   n6 -->|"Delivered"| n7["7. Collect independent rulings, checks and remaining approvals"]:::state
   n6a --> n7
   n7 -->|"Authorized repairs"| n7a["7a. Batch confirmed repairs for the document editor (agent-pinned · foreground · serial)"]:::dispatch
@@ -68,7 +68,8 @@ def check_documents(paths, operation):
         review = reserve_or_resume_review(gates)           # 5 ·
         while review.valid:                               # 6 ·
             if review.authorizes_specialist:
-                dispatch_document_reviewer(review)        # 6a ·
+                evidence = prepare_neutral_scratch_paths_for_briefs_and_follow_up_diff(review)
+                dispatch_once_with_all_applicable_checks(review, evidence)  # 6a ·
             review = collect_rulings_and_approvals(review) # 7 ·
             if review.conflict:
                 return ask_before_editing(review)         # 7b ·

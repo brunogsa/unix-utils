@@ -176,15 +176,15 @@ Send ordinary plan defects such as unclosed fences or missing required sections 
 
 If the command, template or a dependency prevents the check from running, report it as unavailable. Neither a plan defect nor an unavailable check counts as a pass.
 
-After gates pass, reserve or resume the review. If the round still needs this specialist, dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan)` in the background. Supply the public plan path, optional public spec path and available interview brief paths.
+After gates pass, reserve or resume the review. If the round still needs this specialist, dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan)` once in the background. Supply the absolute public plan path, any public spec and neutral paths to private scratchpad briefs.
 
 Always ask the reviewer to verify [source access and self-containment](../../formats/document-sources.md) from the plan alone before comparing it with the spec. Check copied anchors and task prerequisites.
 
-Read `qualitative_pass` from `<scratchpad>/sdd_<session_id>.json`. The reviewer runs the qualitative checklist only when it is true. Always require the mandatory reviewer checks to pass.
+Read `<scratchpad>/sdd_<session_id>.json`. Include every mandatory check and each enabled option in this assignment. Include the qualitative checklist only when `qualitative_pass` is true. Always require the mandatory reviewer checks to pass.
 
 Require the fresh reviewer to check [decision-to-criterion coverage](../../formats/plan/references/plan-writing.md#testable-acceptance-criteria) against the recorded replies and spec.
 
-Freeze the gate-tested public copy each round. For follow-ups, supply `diff -u <previous-reviewed-copy> <current-public-copy>`, the full current plan and the same sources. Check earlier IDs, repairs and affected requirements first.
+Freeze the gate-tested public copy each round. For follow-ups, supply the separate `changes.diff` path from [check-spec-and-plan](../check-spec-and-plan/SKILL.md), the full current plan and the same sources. Check earlier IDs, repairs and affected requirements first.
 
 When reassessment is available, batch authorized, independently confirmed repairs for `plan-editor`. Include eligible gate fixes.
 

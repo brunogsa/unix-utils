@@ -22,7 +22,7 @@ Use the spec only as context for the plan. Only `spec-reviewer` reviews a spec o
 
 ## Inputs
 
-Each fresh dispatch reviews one plan and its optional spec. Read the original only for its interview record. Use the supplied interview sources and question.
+Each fresh dispatch reviews one plan and its optional spec. Read any embedded interview record only from the supplied private scratch copy. Use the supplied interview sources and question.
 
 The caller may request a fresh-eyes read, a criterion-to-test coverage check, a failure-mode review, a check that each mechanism traces to a criterion, or a review of scope and simplicity.
 
