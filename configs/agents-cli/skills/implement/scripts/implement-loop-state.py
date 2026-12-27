@@ -371,6 +371,9 @@ def review_verdict(decision: Decision, *, has_rounds: bool) -> TaskVerdict:
 
 
 def unmatched_historical_deliveries(*, task: dict, legacy: list[dict], deliveries: list[dict]) -> list[dict]:
+    if "review_history" not in task and legacy:
+        task_history({"id": task["id"]}, legacy)
+        return deliveries
     record = task.get("review_history")
     expected = task.get("review_assignment")
     if not isinstance(record, dict) or not isinstance(expected, dict):
@@ -389,8 +392,7 @@ def review_spending(task: dict, attempts: list[dict]) -> tuple[list[dict], TaskV
     legacy = []
     deliveries = []
     for attempt in attempts:
-        reference = attempt["review"]
-        if isinstance(reference, dict) and "head" in reference and not deliveries:
+        if not deliveries and failed_review(attempt) is not None:
             legacy.append(attempt)
         else:
             deliveries.append(attempt)
