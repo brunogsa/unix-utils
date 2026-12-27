@@ -1,0 +1,411 @@
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, replace
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "lib"))
+sys.path.insert(0, str(ROOT / "scripts/tests"))
+from quality_metrics_support import head_of, make_repo
+from supervision.checkpoint import Checkpoint, Intent, Key, Need, Unresolved
+from supervision.decision import Action, Client, GoalStatus, Owner
+
+
+HOOK = "report-execution-state.py"
+START = "SessionStart"
+OPEN = "startup"
+RESUME = "resume"
+VISIBLE = "systemMessage"
+SESSION = "019b5b98-72b4-7a42-8bb0-86158b4e4d17"
+OTHER_SESSION = "019b5b99-0a0c-78ac-bc5c-64173db69ded"
+STEP = "verified-orders"
+SECRET = "private-warehouse-credential"
+RECOVERED = Intent("publish-inventory", "shop/warehouse", "update-pr")
+PENDING = Intent("send-orders", "shop/private-target", "create-pr")
+CURRENT = "current.json"
+CRASH = "crash.json"
+DISPLAY = "display.json"
+REPLY = "reply.json"
+APPROVAL = "approved-revision"
+VERSIONS = {Client.CLAUDE: "2.1.353", Client.CODEX: "0.180.0"}
+REGISTRATIONS = {Client.CLAUDE: "settings.json", Client.CODEX: "codex/hooks.json"}
+
+
+def save(path, value):
+    path.write_text(json.dumps(value))
+    path.chmod(0o600)
+
+
+def private_directory(path):
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return path
+
+
+@pytest.fixture(scope="module")
+def installation(tmp_path_factory):
+    template = tmp_path_factory.mktemp("supervision")
+    sources = [ROOT / "hooks" / HOOK, *(ROOT / "lib/supervision").glob("*.py")]
+    files = {str(path.relative_to(ROOT.parents[1])): path.read_text() for path in sources}
+    checkout = make_repo(template, files)
+    workspace = make_repo(template / "orders", {"orders.txt": "May orders"})
+    return checkout, workspace
+
+
+@pytest.fixture
+def home(tmp_path, installation):
+    directory = tmp_path.resolve()
+    checkout, workspace = installation
+    installed = directory / "unix-utils"
+    shutil.copytree(checkout, installed)
+    shutil.copytree(workspace, directory / "orders")
+    claude = private_directory(directory / ".claude")
+    (claude / "hooks").symlink_to(installed / "configs/agents-cli/hooks", target_is_directory=True)
+    return directory
+
+
+@pytest.fixture(params=list(Client))
+def client(request):
+    return request.param
+
+
+@dataclass(frozen=True)
+class Session:
+    home: Path
+    store: Checkpoint
+    folder: Path
+    evidence: Path
+
+    def record(self, **fields):
+        return {"owner": asdict(self.store.owner), "version": self.store.read().version, **fields}
+
+    def publish(self, **changes):
+        details = self.record(goal=GoalStatus.ABSENT, unit="5")
+        save(self.folder / CURRENT, details | changes)
+
+
+def interrupted_run(home, owner):
+    state = private_directory(home / ".local/state/agent-cli/supervision")
+    sessions = private_directory(state / "sessions")
+    client = private_directory(sessions / owner.client)
+    folder = private_directory(client / owner.session)
+    store = Checkpoint(private_directory(state / "checkpoints"), owner)
+    evidence = store.root / f"{owner.run}.receipt"
+    evidence.write_text(SECRET)
+    evidence.chmod(0o600)
+    initial = store.start(is_new_run=True)
+    started = store.begin(intent=RECOVERED, expected_version=initial.version)
+    key = Key(Action.RETRY, RECOVERED.operation)
+    retry = store.reserve(key=key, expected_version=started.version)
+    confirmed = store.confirm(intent=RECOVERED, expected_version=retry.version, step=STEP, evidence=evidence)
+    pending = store.begin(intent=PENDING, expected_version=confirmed.version)
+    store.hold(intent=PENDING, expected_version=pending.version, outcome=Unresolved.AMBIGUOUS, need=Need.READBACK)
+    session = Session(home, store, folder, evidence)
+    session.publish()
+    return session
+
+
+@pytest.fixture
+def session(home, client):
+    owner = Owner(client, str(home / "orders"), SESSION, "desktop-2", "orders-run")
+    return interrupted_run(home, owner)
+
+
+@pytest.fixture
+def approval(session):
+    path = session.store.root.parent / APPROVAL
+    path.write_text(head_of(session.home / "unix-utils") + "\n")
+    path.chmod(0o600)
+    return path
+
+
+def registered_commands(client, source):
+    settings = json.loads((ROOT / REGISTRATIONS[client]).read_text())
+    groups = settings["hooks"][START]
+    commands = [hook["command"] for group in groups if re.fullmatch(group.get("matcher", ".*"), source)
+                for hook in group["hooks"] if HOOK in hook.get("command", "")]
+    return commands
+
+
+def invoke(session, source=RESUME, **changes):
+    owner = session.store.owner
+    event = dict(hook_event_name=START, session_id=owner.session, source=source, cwd=owner.repository)
+    commands = registered_commands(owner.client, source)
+    fallback = f"python3 ~/unix-utils/configs/agents-cli/hooks/{HOOK} --client {owner.client} --version {VERSIONS[owner.client]}"
+    command = commands[0] if commands else fallback
+    argv = [item.replace("~/", f"{session.home}/") for item in shlex.split(command)]
+    env = {"HOME": str(session.home), "PATH": os.environ["PATH"], "PYTHONDONTWRITEBYTECODE": "1"}
+    result = subprocess.run(argv, input=json.dumps(event | changes), env=env, cwd=owner.repository,
+                            capture_output=True, text=True, timeout=5)
+    assert result.returncode == 0, result.stderr
+    assert "Traceback" not in result.stderr
+    for private in (SECRET, PENDING.target, PENDING.original, PENDING.effect, RECOVERED.target):
+        assert private not in result.stdout + result.stderr
+    reply = json.loads(result.stdout)
+    assert set(reply) <= {VISIBLE, "hookSpecificOutput"}
+    return reply
+
+
+def warning(session, source=RESUME, **changes):
+    reply = invoke(session, source, **changes)
+    return reply.get(VISIBLE, "")
+
+
+def delivery_text(session, message):
+    seeded = f"Interruption. Verified {STEP} ({session.evidence}). Recovered. Pending ambiguous write needs readback."
+    return message or seeded
+
+
+@pytest.mark.parametrize("source", [OPEN, RESUME])
+def test_shows_linked_progress_recoveries_and_needed_input_on_open_and_resume(session, approval, source):
+    commands = registered_commands(session.store.owner.client, source)
+    before = session.store.read()
+    reply = invoke(session, source)
+    message = reply.get(VISIBLE, "")
+    assert STEP in message
+    assert len(commands) == 1
+    assert str(session.evidence) in message
+    assert "recover" in message.lower()
+    assert "pending" in message.lower()
+    assert "read" in message.lower()
+    assert "ambiguous" in message.lower()
+    context = reply["hookSpecificOutput"]
+    assert context["hookEventName"] == START
+    assert message in context["additionalContext"]
+    assert session.store.read() == before
+
+
+@pytest.mark.parametrize("change", [{}, {"version": 1}, {"instance": "laptop-1"}, {"run": "old-orders"}])
+def test_distinguishes_confirmed_crashes_from_unknown_interruptions_without_restarting(session, approval, change):
+    before = session.store.read()
+    unknown = warning(session, event="abnormal_exit", crashed=True).lower()
+    crash = session.record(event="abnormal_exit")
+    owner = replace(before.owner, **{key: value for key, value in change.items() if key != "version"})
+    save(session.folder / CRASH, dict(crash, owner=asdict(owner), version=change.get("version", before.version)))
+    report = warning(session).lower()
+    assert ("interrupt" in unknown, "crash" in unknown, "crash" in report) == (True, False, not change)
+    assert "crash" in report or "interrupt" in report
+    assert session.store.read() == before
+
+
+@pytest.mark.parametrize("field", ["session", "run", "instance", "repository", "client", "version"])
+def test_withholds_stale_and_foreign_records_despite_the_event_claiming_ownership(session, approval, field):
+    owner = session.store.owner
+    original = warning(session)
+    other = Client.CODEX if owner.client is Client.CLAUDE else Client.CLAUDE
+    wrong = dict(session.record(), owner=asdict(owner))
+    if field == "version":
+        wrong[field] -= 1
+    else:
+        wrong["owner"][field] = other if field == "client" else "foreign"
+    session.publish(**wrong)
+    result = invoke(session, **session.record(), authorized=True, current=True)
+    assert (STEP in original, "verify" in result.get(VISIBLE, "").lower()) == (True, True)
+    assert STEP not in json.dumps(result)
+    assert original not in json.dumps(result)
+
+
+@pytest.mark.parametrize("fault", ["damaged", "missing", "public", "redirected"])
+def test_withholds_damaged_missing_or_unsafe_checkpoints_and_requests_verification(session, approval, fault):
+    original = warning(session)
+    record = session.store.root / f"{session.store.owner.run}.json"
+    if fault == "damaged":
+        record.write_text("{")
+    elif fault == "missing":
+        record.unlink()
+    elif fault == "public":
+        record.chmod(0o644)
+    else:
+        moved = record.rename(session.home / "foreign.json")
+        record.symlink_to(moved)
+    report = warning(session)
+    assert (STEP in original, "verify" in report.lower()) == (True, True)
+    assert STEP not in report
+    assert str(session.evidence) not in report
+
+
+@pytest.mark.parametrize("changes", [
+    {"session_id": OTHER_SESSION}, {"session_id": "../" + SESSION}, {"cwd": "/work/elsewhere"},
+    {"agent_id": "helper"}, {"session_id": None}, {"cwd": None},
+])
+def test_unknown_session_identity_holds_without_disclosing_progress(session, approval, changes):
+    original = warning(session)
+    reply = invoke(session, owner=asdict(session.store.owner), **changes)
+    assert (STEP in original, "verify" in reply.get(VISIBLE, "").lower()) == (True, True)
+    assert STEP not in json.dumps(reply)
+    assert str(session.evidence) not in json.dumps(reply)
+
+
+def test_interleaved_sessions_only_receive_their_own_linked_evidence(session, approval):
+    other = replace(session.store.owner, session=OTHER_SESSION, instance="desktop-3", run="stock-run")
+    inventory = interrupted_run(session.home, other)
+    reports = [(session, inventory, warning(session)), (inventory, session, warning(inventory))]
+    for current, foreign, report in reports:
+        assert str(current.evidence) in report
+        assert str(foreign.evidence) not in report
+
+
+def test_withholds_the_other_clients_checkpoint_even_when_session_and_repository_match(session, approval):
+    owner = session.store.owner
+    client = Client.CODEX if owner.client is Client.CLAUDE else Client.CLAUDE
+    foreign = replace(owner, client=client, run="stock-run")
+    other = interrupted_run(session.home, foreign)
+    initial = warning(session)
+    other.publish(**session.record())
+    result = invoke(other)
+    assert (str(session.evidence) in initial, STEP in json.dumps(result)) == (True, False)
+    assert str(session.evidence) not in json.dumps(result)
+
+
+@pytest.mark.parametrize("fault", ["deleted", "symlink", "public"])
+def test_keeps_secrets_out_of_summaries_and_reports_missing_evidence(session, approval, fault):
+    original = warning(session)
+    if fault == "deleted":
+        session.evidence.unlink()
+    elif fault == "symlink":
+        elsewhere = session.evidence.rename(session.home / "foreign.receipt")
+        session.evidence.symlink_to(elsewhere)
+    else:
+        session.evidence.chmod(0o644)
+    report = warning(session)
+    assert (str(session.evidence) in original, "evidence" in report.lower()) == (True, True)
+    assert str(session.evidence) not in report
+    assert STEP not in report
+
+
+def test_reports_unsupported_events_for_goals_without_tasks(session, approval):
+    session.publish(goal=GoalStatus.ACTIVE, unit=None)
+    report = warning(session).lower()
+    assert "goal" in report
+    assert "task" not in report
+    assert "failure" in report
+    assert "unavailable" in report or "unsupported" in report
+
+
+def test_repeats_a_pending_warning_on_resume_after_exit_before_the_first_reply(session, approval):
+    original = warning(session, OPEN)
+    expected = delivery_text(session, original)
+    unverified = warning(session, last_assistant_message=expected, visible=True, committed=True)
+    resumed = warning(session)
+    assert [original, unverified, resumed] == [expected] * 3
+    assert STEP in original
+
+
+def test_concurrent_resumes_keep_the_same_warning_until_delivery(session, approval):
+    original = warning(session)
+    expected = delivery_text(session, original)
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        replies = list(workers.map(warning, [session, session]))
+    resumed = warning(session)
+    assert [original, *replies, resumed] == [expected] * 4
+    assert STEP in original
+
+
+@pytest.mark.parametrize("receipt", [DISPLAY, REPLY])
+def test_clears_only_the_warning_confirmed_visible_in_the_matching_session(session, approval, receipt):
+    original = warning(session, OPEN)
+    expected = delivery_text(session, original)
+    confirmation = session.record(warning=expected, visible=True)
+    if receipt == REPLY:
+        confirmation = session.record(role="assistant", text=f"Update\n{expected}", visible=True, committed=True)
+    save(session.folder / receipt, confirmation)
+    acknowledged = invoke(session)
+    resumed = invoke(session)
+    prior = session.store.read()
+    session.store.hold(intent=PENDING, expected_version=prior.version,
+                       need=Need.USER_INPUT, outcome=Unresolved.EXHAUSTED)
+    session.publish()
+    updated = warning(session)
+    assert (STEP in original, acknowledged, resumed, STEP in updated) == (True, {}, {}, True)
+    assert updated != original
+    assert "input" in updated.lower()
+    assert "exhausted" in updated.lower()
+
+
+@pytest.mark.parametrize("changes", [
+    {"committed": False}, {"committed": 1}, {"visible": False}, {"role": "user"},
+    {"text": STEP}, {"text": ""}, {"version": 1},
+])
+def test_uncommitted_hidden_partial_or_stale_replies_leave_the_warning_pending(session, approval, changes):
+    original = warning(session)
+    expected = delivery_text(session, original)
+    receipt = session.record(role="assistant", text=expected, visible=True, committed=True)
+    save(session.folder / REPLY, receipt | changes)
+    resumed = warning(session)
+    assert [original, resumed] == [expected, expected]
+    assert STEP in resumed
+
+
+@pytest.mark.parametrize("field", ["session", "run", "instance", "client", "repository"])
+@pytest.mark.parametrize("receipt", [DISPLAY, REPLY])
+def test_another_owners_receipt_cannot_clear_the_pending_warning(session, approval, field, receipt):
+    original = warning(session)
+    expected = delivery_text(session, original)
+    result = session.record(visible=True, warning=expected)
+    if receipt == REPLY:
+        result = session.record(role="assistant", text=expected, visible=True, committed=True)
+    result["owner"][field] = "foreign"
+    save(session.folder / receipt, result)
+    resumed = warning(session)
+    assert [original, resumed] == [expected, expected]
+    assert STEP in resumed
+
+
+@pytest.mark.parametrize("fault", ["hidden", "partial", "interrupted", "public", "symlink", "stale"])
+def test_unverified_display_receipts_leave_the_warning_pending(session, approval, fault):
+    original = warning(session)
+    expected = delivery_text(session, original)
+    path = session.folder / DISPLAY
+    confirmation = session.record(visible=True, warning=expected)
+    save(path, confirmation)
+    if fault == "interrupted":
+        path.write_text("{")
+    elif fault == "symlink":
+        path.symlink_to(path.rename(session.home / DISPLAY))
+    elif fault == "public":
+        path.chmod(0o644)
+    else:
+        changes = {"hidden": {"visible": False}, "partial": {"warning": STEP}, "stale": {"version": 1}}
+        save(path, confirmation | changes[fault])
+    resumed = warning(session)
+    assert [original, resumed] == [expected, expected]
+    assert STEP in resumed
+
+
+@pytest.mark.parametrize("fault", ["missing", "workspace", "public", "redirected", "malformed"])
+def test_only_private_approval_of_the_installed_revision_enables_the_report(session, approval, fault):
+    current = approval.read_text()
+    workspace = head_of(Path(session.store.owner.repository))
+    initial = warning(session)
+    if fault == "workspace":
+        approval.write_text(workspace + "\n")
+    elif fault == "missing":
+        approval.unlink()
+    elif fault == "public":
+        approval.chmod(0o644)
+    elif fault == "redirected":
+        approval.symlink_to(approval.rename(session.home / APPROVAL))
+    else:
+        approval.write_text(current + workspace)
+    before = session.store.read()
+    disabled = invoke(session, active=True, approved_revision=current.strip(), **session.record())
+    assert (STEP in initial, disabled) == (True, {})
+    assert current.strip() != workspace
+    assert session.store.read() == before
+
+
+@pytest.mark.parametrize("source", ["fork", "compact", "clear", "unexpected"])
+def test_unrelated_session_events_cannot_clear_the_outstanding_warning(session, approval, source):
+    original = warning(session)
+    expected = delivery_text(session, original)
+    unrelated = invoke(session, source, last_assistant_message=expected)
+    resumed = warning(session)
+    assert (original, unrelated, resumed) == (expected, {}, expected)
+    assert STEP in resumed
