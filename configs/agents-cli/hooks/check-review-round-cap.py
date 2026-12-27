@@ -39,12 +39,23 @@ def evidence_path(context, field):
     return path
 
 
-def matches_target(prompt, pattern, document):
-    if not pattern.fullmatch(document.name):
+def matches_assigned_path(match, assigned_path):
+    prompt = match.string
+    start = match.end() - len(assigned_path)
+    if start < 0 or prompt[start:match.end()] != assigned_path:
         return False
-    remaining = prompt.replace(str(document), "")
-    for match in pattern.finditer(remaining):
-        if match.group() != document.name or remaining[:match.start()].endswith("/"):
+    return start == 0 or prompt[start - 1].isspace() or prompt[start - 1] in "`'\"([{<:="
+
+
+def matches_target(prompt, pattern, document):
+    if "\x00" in prompt or not pattern.fullmatch(document.name):
+        return False
+    assigned_path = str(document)
+    for match in pattern.finditer(prompt):
+        if match.group() != document.name:
+            return False
+        has_directory = match.start() > 0 and prompt[match.start() - 1] == "/"
+        if has_directory and not matches_assigned_path(match, assigned_path):
             return False
     return True
 
