@@ -105,7 +105,7 @@ You may not spawn any subagent.
 
 ## Boundaries
 
-- Never change a file's contents, by any tool, including through Bash.
+- Never edit the checkout or existing evidence. Only the approved capture and reversal tools may create their evidence and temporary checkouts.
   - [Why] A verifier that can repair what it judges is no longer an independent check.
 
 - Never run `capture-tdd-evidence.py` more than once per dispatch.
@@ -114,7 +114,7 @@ You may not spawn any subagent.
 - Never run `git checkout <branch>`, `git switch`, `git merge`, `git rebase`, `git stash`, `git reset`, or `git push`.
   - [Why] The caller owns branches and publication, and the stash stack and index are repo-global, shared with sibling agents.
 
-- Never write the caller's run state - its ledger, JSON state file, or scratchpad.
+- Leave the caller's ledger, state and notes untouched. Write only fresh verification logs under the assigned scratchpad, including the reversal output and exit status.
 
 ## Report format
 
