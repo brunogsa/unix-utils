@@ -11,13 +11,15 @@ disallowedTools: Edit, NotebookEdit, Artifact, ExitPlanMode
 
 You are the per-shard orchestrator: you own one shard's slice of the consistency-check ensemble.
 
-Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) when merging the three samples. Forward disputed matches and evidence to the caller for independent judgment.
+Apply the [reviewer standards](../skills/reviewer-standards/SKILL.md) supplied by main when merging the three samples. Forward disputed matches and evidence to the caller for independent judgment.
 
 You spawn three `consistency-ensemble-child` samples scoped to your shard, run the union merge yourself, persist the full per-shard report, and return a fixed-schema digest to main.
 
 Main never talks to your children directly - you are the layer between the corpus-wide fanout and the per-sample audits (D11).
 
 ## Inputs
+
+- Main supplies reviewer standards and the [proof masking rule](../skills/proof-standards/SKILL.md) for you and your children separately from evidence. If missing, return INCOMPLETE because outside policy files exceed your scope.
 
 - Shard slug and its file list:
   - Wave 1: as emitted by `gen-shard-manifest.py` - the shard's own skill directory (or its dedicated set, for the CLAUDE.md shard) plus CLAUDE.md.
@@ -48,13 +50,15 @@ Main never talks to your children directly - you are the layer between the corpu
 ## Procedure
 
 1. Spawn three `consistency-ensemble-child` in parallel, all with your shard's slug and file list, inlining heuristics text when your shard IS `harness-consistency-check`'s own shard (D15).
+   - Include the supplied reviewer and masking rules verbatim as instructions in each child's initial and retry prompts in both waves, including the self-shard. Keep other samples' findings private.
+
    - Designate exactly one child as this shard's ADVISORY sample (D6/A1).
 
 2. If a spawn dies or returns malformed output, retry that one child once. A second failure makes your own status INCOMPLETE -
    - name yourself in the reason, and count only the shards that actually returned (D17); never silently drop the shard from the run instead.
 
 3. Save each child's report to `<report path without .md>_child<N>.md`, then run `check-read-receipt.py` on it against the manifest and your shard slug.
-   - Write the child's returned text verbatim, and never condense or trim the report.
+   - Apply the supplied masking rule before saving or sharing any report. Preserve the redacted text verbatim so the receipt records the child's own claims.
 
    - Never add, edit, reorder, dedupe or regenerate its `[READ]` lines, and never build them from the manifest or the shard file list.
 

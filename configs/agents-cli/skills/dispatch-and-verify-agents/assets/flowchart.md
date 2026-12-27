@@ -23,7 +23,7 @@ flowchart TD
   n1["1. Read client dispatch rules and verify permissions"]:::start --> n2{"2. Review assignment?"}:::gate
   n2 -->|"No"| n2a["2a. Assign independent work in parallel with explicit limits"]:::dispatch
   n2a --> n2b["2b. Verify outputs and reassign smaller tasks on timeout"]
-  n2 -->|"Yes"| n3["3. Load /reviewer-standards and pin assignment and revision"]:::skill
+  n2 -->|"Yes"| n3["3. Apply /proof-standards masking before storage or dispatch<br/>Load /reviewer-standards and pin assignment and revision"]:::skill
   n3 --> n4["4. Validate saved work with review-state.py"]:::hook
   n4 -->|"Invalid or uncertain"| n4a["4a. Stop for reconciliation"]
   n4 -->|"New assignment or pending"| n5["5. Save or resume pending round under lock"]:::state
@@ -43,9 +43,9 @@ flowchart TD
 ```mermaid
 flowchart TD
   n1["1. Resume missing work for the pinned round"]:::start --> n2["2. Fresh specialists · agent-pinned · ∥ · background"]:::dispatch
-  n2 --> n3["3. Save evidence and prior outcomes, release workers"]:::state
+  n2 --> n3["3. Save redacted submissions separately from rulings and release workers"]:::state
   n3 --> n4{"4. Any candidates without matching independent rulings?"}:::gate
-  n4 -->|"Yes"| n4a["4a. Fresh sibling reviewer · agent-pinned · serial · foreground"]:::dispatch
+  n4 -->|"Yes"| n4a["4a. Fresh sibling reviewer · agent-pinned · serial · foreground<br/>Supply rules separately from evidence"]:::dispatch
   n4a --> n4b["4b. Validate one supported ruling per ID and release judge"]
   n4b -->|"Incomplete"| n4b1["4b1. Hold pending evidence"]:::state
   n4b -->|"Complete"| n5{"5. Missing specialist sign-off?"}:::gate
@@ -94,6 +94,7 @@ read_client_rules_and_check_permissions()  # 1
 if not review_requested():  # 2
     workers = dispatch_independent_tasks_with_limits()  # 2a
     return verify_or_reassign_on_timeout(workers)  # 2b
+apply_proof_masking_before_storage_and_dispatch()  # 3
 load_reviewer_standards_and_pin_assignment()  # 3
 decision = validate_history_with_review_state()  # 4
 if invalid_or_uncertain(decision):
@@ -106,9 +107,9 @@ return act_on_saved_decision(decision)  # 7
 def collect_evidence():
     resume_missing_steps()  # 1
     workers = dispatch_missing_specialists_in_parallel()  # 2
-    save_evidence_and_release_slots(workers)  # 3
+    save_redacted_submissions_separately_and_release_slots(workers)  # 3
     if candidates_without_matching_rulings():  # 4
-        batch = dispatch_fresh_sibling_reviewer_once()  # 4a
+        batch = dispatch_fresh_sibling_reviewer_once(instructions=applicable_rules, evidence=pinned_evidence)  # 4a
         if not validate_rulings_and_release_judge(batch):  # 4b
             return hold_pending_evidence()  # 4b1
     if missing_sign_off():  # 5

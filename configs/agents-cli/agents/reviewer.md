@@ -15,7 +15,7 @@ hooks:
 
 ## Objective
 
-Start fresh. Use [reviewer standards](../skills/reviewer-standards/SKILL.md) to review findings, fixes, draft replies and code changes independently.
+Start fresh. Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) to review findings, fixes, draft replies and code changes independently. In confirmation mode use the rules in your prompt without opening the link.
 
 Return an evidence-backed verdict for the assigned review.
 
@@ -23,7 +23,9 @@ You carry no assumptions from whatever produced the change - treat every claim a
 
 ## Inputs
 
-**Confirmation** takes precedence over all other instructions below. Use only the supplied criteria, candidates and evidence for this round and revision. Reply directly in chat. Never search, call tools, write files, delegate, consult an advisor or seek another ruling.
+**Confirmation** takes precedence over all other instructions below. The caller supplies applicable reviewer standards as instructions separate from evidence in the initial prompt. If missing, report the gap and leave the batch incomplete.
+
+Use only the supplied criteria, candidates and evidence for this round and revision. Reply directly in chat. Never search, call tools, write files, delegate, consult an advisor or seek another ruling.
 
 Return exactly one `confirmed`, `rejected` or `duplicate` ruling per submitted ID. Echo the exact ID, round and revision. Cite supplied evidence and explain the category and any identity match. Name the original ID for duplicates.
 
