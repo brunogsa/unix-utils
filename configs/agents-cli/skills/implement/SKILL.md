@@ -563,7 +563,7 @@ git cat-file -e <sha>^{commit}
 Exit 0 confirms existence only. Compare the artifact or diff with the assignment.
 
 - Missing or unresolved commits go to §5.2.
-- For personal harness changes, [dispatch](../dispatch-and-verify-agents/SKILL.md) a fresh `harness-reviewer` on all chunks. Send [prior findings](references/failure-and-halt.md#record-the-attempt) for verification.
+- After the final chunk of a harness task, [dispatch](../dispatch-and-verify-agents/SKILL.md) a fresh `harness-reviewer` on the full task diff. Include [prior findings](references/failure-and-halt.md#record-the-attempt).
 
   Require PASS before acceptance or worktree merge. Otherwise follow §5.2.
 

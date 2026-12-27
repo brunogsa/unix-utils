@@ -67,16 +67,16 @@ If the client has yet to load the role, give a fresh `reviewer` the full definit
 
 Accept that fallback only if its tool history confirms fresh context, no writes and no child calls. Without that evidence, keep the task open until the dedicated role is available.
 
-Only a PASS covering the final change permits completion or merge. Keep missing reviews and unresolved findings open. Send corrections through the review loop below.
+Only a PASS covering the final change permits completion or merge. Keep missing reviews and unresolved findings open. Send the full task diff on every harness review.
 
 ## Review loops
 
-- After the first review round, send only the diff since the previous round and enough context to understand it.
+- For other reviews after the first round, send only the diff since the previous round and enough context to understand it.
   - Repeated full reviews cost another read and prolong the loop with minor findings in unchanged text.
   - Example. Over 22 days, spec-editor ran 282 times ($960) and spec-reviewer 142 times ($939). One session alone called the editor 146 times and the reviewer 105 times.
 
 - In each round, send all the findings you accept to the fixer in one call.
   - Each extra dispatch makes the fixer reread the whole artifact, as the 282 editor runs above show.
 
-- Set a round limit for every review loop. At the limit, report outstanding findings to the user and stop.
+- For `implement` tasks, follow [§5.2](../implement/references/failure-and-halt.md) for retry limits. For other loops, set a round limit and stop there to report outstanding findings.
   - Loops exceeded to-spec's "2 reviews, no loop" limit. Only the user can decide whether more rounds are worth it.
