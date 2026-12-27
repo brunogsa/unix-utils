@@ -30,8 +30,8 @@ AGENTS_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(AGENTS_DIR / "lib"))
 sys.path.insert(0, str(AGENTS_DIR / "scripts"))
 from quality_metrics.atomic_write import write_text_atomically
-from review.decisions import Decision, decide
-from review.history import History, InvalidHistory, ReviewRound, parse_json, validate_record
+from review.decisions import Decision, _limit, decide
+from review.history import History, InvalidHistory, ReviewRound, _deliveries, parse_json, validate_record
 
 # Tunable constants.
 MAX_ATTEMPTS = 3
@@ -370,6 +370,21 @@ def review_verdict(decision: Decision, *, has_rounds: bool) -> TaskVerdict:
     return TaskVerdict("retry", reason)
 
 
+def unmatched_historical_deliveries(*, task: dict, legacy: list[dict], deliveries: list[dict]) -> list[dict]:
+    record = task.get("review_history")
+    expected = task.get("review_assignment")
+    if not isinstance(record, dict) or not isinstance(expected, dict):
+        raise InvalidHistory("Missing review assignment or history")
+    assignment = record.get("assignment")
+    if not isinstance(assignment, dict) or not isinstance(expected.get("revision"), str):
+        raise InvalidHistory("Missing review revision")
+    revision = assignment.get("revision")
+    historical = {**task, "head": revision, "review_assignment": {**expected, "revision": revision}}
+    history = task_history(historical, legacy)
+    unmatched, _ = delivery_verdict(history, deliveries)
+    return unmatched
+
+
 def review_spending(task: dict, attempts: list[dict]) -> tuple[list[dict], TaskVerdict]:
     legacy = []
     deliveries = []
@@ -382,7 +397,12 @@ def review_spending(task: dict, attempts: list[dict]) -> tuple[list[dict], TaskV
     try:
         history = task_history(task, legacy)
     except InvalidHistory as error:
-        return attempts, TaskVerdict("stuck", f"reconcile review evidence: {error}")
+        hold = TaskVerdict("stuck", f"reconcile review evidence: {error}")
+        try:
+            unmatched = unmatched_historical_deliveries(task=task, legacy=legacy, deliveries=deliveries)
+            return unmatched, hold
+        except InvalidHistory:
+            return attempts, hold
 
     return delivery_verdict(history, deliveries)
 
@@ -585,8 +605,8 @@ def require_continuity(*, previous: dict, history: dict, saved: History, propose
     for field in ("review_id", "base", "mode"):
         if assignment[field] != history["assignment"][field]:
             raise InvalidHistory(f"Review assignment changed {field}")
-    prior = previous["rounds"]
-    rounds = history["rounds"]
+    prior = list(_deliveries(previous))
+    rounds = list(_deliveries(history))
     if len(rounds) < len(prior):
         raise InvalidHistory("Earlier rounds must match the saved review")
     if prior:
@@ -597,13 +617,27 @@ def require_continuity(*, previous: dict, history: dict, saved: History, propose
                                prior_remaining=saved.rounds[last].remaining, current=proposed.rounds[last])
 
 
+def complete_delivery(*, attempts: list[dict], delivery: dict, verdict: str) -> None:
+    delivery["result"] = verdict
+    start = attempts.index(delivery)
+    later = attempts[start:]
+    siblings = [attempt for attempt in later if attempt["task"] != delivery["task"]]
+    own = [attempt for attempt in later if attempt["task"] == delivery["task"]]
+    attempts[start:] = siblings + own
+
+
 def record_rounds(*, attempts: list[dict], task_id: str, history: History, deliveries: list[dict]) -> None:
     for position, current in enumerate(history.rounds):
         reference = {"review_id": current.review_id, "index": current.index}
         if position < len(deliveries):
-            deliveries[position]["result"] = current.verdict
+            delivery = deliveries[position]
+            if delivery["result"] != current.verdict:
+                complete_delivery(attempts=attempts, delivery=delivery, verdict=current.verdict)
         else:
-            attempts.append({"task": task_id, "result": current.verdict, "review": reference})
+            attempt = {"task": task_id, "result": current.verdict, "review": reference}
+            if current.verdict == "fail":
+                attempt["signature"] = ", ".join(current.remaining)
+            attempts.append(attempt)
 
 
 def saved_deliveries(*, task: dict, legacy: list[dict], deliveries: list[dict]) -> History | None:
@@ -624,6 +658,8 @@ def saved_deliveries(*, task: dict, legacy: list[dict], deliveries: list[dict]) 
 def require_valid_delivery(*, task_id: str, history: History) -> None:
     if not history.rounds:
         return
+    if history.rounds_spent > _limit(history):
+        raise InvalidHistory(f"Task {task_id} exceeds the review allowance")
     decision = decide(history)
     verdict = history.rounds[-1].verdict
     if verdict == decision.result:
