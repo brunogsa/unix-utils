@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from quality_metrics.atomic_write import write_text_atomically
+from quality_metrics.checkout_sources import is_safe_source
 from worktree_capacity import STATE_FILE, capacity_path, locked_capacity, owned_slots, release_slot, reserve, unique_fields
 from checkout_inventory import git, output_receipts, verify_contents
 
@@ -104,6 +105,8 @@ def required_directory(root, name):
     if source.is_symlink() or not source.is_dir() or source.resolve() != source:
         raise ValueError(f"{source} must be a local directory")
     git(root, "check-ignore", "--quiet", "--", name)
+    if not is_safe_source(root, source):
+        raise ValueError(f"All dependencies in {source} must stay within the primary checkout")
     return source
 
 

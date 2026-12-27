@@ -6,12 +6,12 @@ gate.
 import fnmatch
 import os
 import shutil
-import stat
 import tarfile
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+from quality_metrics.checkout_sources import is_safe_source
 from quality_metrics.dependency_trees import extract_tree_at
 from quality_metrics.node_tools_install import LOCAL_NODE_MODULES, NODE_TOOLS_BIN
 from quality_metrics.tools import ToolError, run_command, run_tool
@@ -120,7 +120,7 @@ def gitignored_files_linked(repo_dir, tree, config_names):
     links = []
     try:
         for name in _gitignored_names(repo):
-            if _is_linkable(tree, name, config_names) and _is_safe_source(repo, repo / name):
+            if _is_linkable(tree, name, config_names) and is_safe_source(repo, repo / name):
                 link = tree / name
                 link.parent.mkdir(parents=True, exist_ok=True)
                 link.symlink_to(repo / name)
@@ -151,33 +151,6 @@ def _is_linkable(tree, name, config_names):
     return not any((tree / parent).is_symlink() for parent in path.parents)
 
 
-def _is_safe_source(repo, source):
-    try:
-        root = repo.resolve(strict=True)
-        pending = [source.resolve(strict=True)]
-        visited = set()
-        while pending:
-            target = pending.pop()
-            if ".worktrees" in target.relative_to(root).parts:
-                return False
-            if target in visited or not stat.S_ISDIR(target.stat().st_mode):
-                continue
-            visited.add(target)
-            pending.extend(_directory_and_link_targets(target))
-        return True
-    except (OSError, RuntimeError, ValueError):
-        return False
-
-
-def _directory_and_link_targets(directory):
-    with os.scandir(directory) as entries:
-        for entry in entries:
-            if entry.is_symlink():
-                yield Path(entry.path).resolve(strict=True)
-            elif entry.is_dir(follow_symlinks=False):
-                yield Path(entry.path)
-
-
 def link_dependencies(*, repo, tree):
     links = []
     for current, directories, _ in os.walk(repo):
@@ -187,7 +160,7 @@ def link_dependencies(*, repo, tree):
         if DEPENDENCY_DIRECTORY in directories:
             directories.remove(DEPENDENCY_DIRECTORY)
             source = Path(current) / DEPENDENCY_DIRECTORY
-            if not _is_safe_source(repo, source):
+            if not is_safe_source(repo, source):
                 continue
             relative = source.relative_to(repo)
             if any((tree / parent).is_symlink() for parent in relative.parents):
@@ -236,7 +209,7 @@ def _node_tools_path_in_checkout(repo, installed):
     if target.returncode != 0 or Path(target.stdout.rstrip("\n")).resolve() != source_common_dir.resolve():
         return None
     source_path = installed.parent.resolve() / installed.name
-    if not _is_safe_source(source_root, source_path):
+    if not is_safe_source(source_root, source_path):
         return None
     try:
         return source_path.relative_to(source_root.resolve())

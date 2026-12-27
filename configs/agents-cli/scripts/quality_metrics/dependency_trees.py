@@ -7,6 +7,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+from quality_metrics.checkout_sources import is_safe_source
 from quality_metrics.tools import ToolError, run_command, run_tool
 from quality_metrics.touched import FULL_COMMIT_ID
 from reserved_checkout import WorktreeQueued, reserved_checkout
@@ -126,11 +127,15 @@ def _remove_copy(destination, original):
 
 @contextmanager
 def _installed_tools(repo_dir, worktree):
-    installed = Path(NODE_MODULES_DIR).resolve()
+    installed = Path(NODE_MODULES_DIR)
     repo = Path(repo_dir).resolve()
-    if not installed.is_dir() or not installed.is_relative_to(repo):
+    is_missing = not installed.exists() and not installed.is_symlink()
+    if is_missing or not installed.is_relative_to(repo):
         yield
         return
+    if not is_safe_source(repo, installed) or not installed.is_dir():
+        raise ToolError(f"Installed tools in {installed} must stay within {repo}")
+    installed = installed.resolve()
     destination = worktree / installed.relative_to(repo)
     if destination.is_symlink() or destination.exists() or destination.resolve() != destination:
         raise ToolError(f"Installed tools require a vacant path at {destination}")
@@ -138,6 +143,8 @@ def _installed_tools(repo_dir, worktree):
     run_tool(["cp", "-Rp", str(installed), str(destination)])
     inventory = _inventory(destination)
     try:
+        if not is_safe_source(worktree, destination):
+            raise ToolError(f"Copied tools in {destination} must stay within {worktree}")
         yield
     finally:
         if destination.resolve() != destination:
