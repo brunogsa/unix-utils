@@ -577,7 +577,7 @@ def test_save_review_reports_malformed_update_json_and_preserves_saved_state(tmp
     update.write_text('{"task": "4",')
 
     result = subprocess.run(
-        [sys.executable, SCRIPT, "--save-review", path, update], capture_output=True, text=True,
+        [sys.executable, SCRIPT, "--save-review", path, update], capture_output=True, text=True, timeout=15,
     )
 
     assert result.returncode == 1
@@ -876,6 +876,256 @@ def recovery_history(count, status="open"):
         "evidence": "Two orders still overwrite each other", "reason": "Investigate file locking",
     }]
     return history
+
+
+TASK_ID = "4"
+ALIAS = "missing-order"
+TRACE_READER = "trace-reader"
+REPAIR_PLAN = "Keep the lock through the atomic rename"
+INVESTIGATE = "investigate"
+REPAIR = "repair"
+
+
+class RecoveryStages(NamedTuple):
+    opened: dict
+    claimed: dict
+    confirmed: dict
+    reserved: dict
+
+
+def handoff(history):
+    return history["rounds"][3]["recoveries"][0]
+
+
+def recovery_stages():
+    opened = recovery_history(4)
+    opened["rounds"][0]["candidates"][0]["aliases"] = [ALIAS]
+    handoff(opened)["revision"] = opened["assignment"]["revision"]
+    claimed = deepcopy(opened)
+    handoff(claimed)["investigator"] = TRACE_READER
+    confirmed = deepcopy(claimed)
+    cause = "A replacement inode bypasses the existing lock"
+    trace = "The second writer locks the replacement before the first writer exits"
+    handoff(confirmed).update(
+        cause=cause, causal_evidence=trace, approach=REPAIR_PLAN, authorized=True, repair_reserved=False,
+        confirmation=dict(name="lock-reviewer", revision=handoff(opened)["revision"], cause=cause, evidence=trace),
+    )
+    reserved = deepcopy(confirmed)
+    handoff(reserved)["repair_reserved"] = True
+    return RecoveryStages(opened, claimed, confirmed, reserved)
+
+
+def verified_history(reserved):
+    proposed = review_history(5)
+    proposed["rounds"][:4] = deepcopy(reserved["rounds"])
+    final = proposed["rounds"][-1]
+    final.update(verdict="pass", remaining=[], closed=[DEFECT], repairs={DEFECT: REPAIR_PLAN})
+    final["specialists"][0].update(outcome="pass", evidence="Both orders survived concurrent updates")
+    return proposed
+
+
+def assert_no_claim(path, *, previous, proposed):
+    before = path.read_bytes()
+    result = save_review(path, previous, proposed)
+    assert (result.returncode, result.stdout) == (1, "")
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("action", [INVESTIGATE, REPAIR])
+def test_admits_one_competing_repair_while_withholding_approval_until_independent_closure(tmp_path, action):
+    stages = recovery_stages()
+    previous, proposed = stages.confirmed, stages.reserved
+    if action == INVESTIGATE:
+        previous, proposed = stages.opened, stages.claimed
+        handoff(previous)["id"] = handoff(proposed)["id"] = ALIAS
+    path = saved_run(tmp_path, previous, previous=previous)
+    original = json.loads(path.read_text())
+    barrier = Barrier(2)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        saves = [pool.submit(save_review, path, previous, proposed, delivery=name, barrier=barrier)
+                 for name in ("first", "second")]
+        results = [save.result(timeout=25) for save in saves]
+    receipts = [json.loads(result.stdout) for result in results if result.stdout.strip()]
+    assert receipts == [{"task": TASK_ID, "id": DEFECT, "action": action}]
+    assert all(result.returncode == 0 for result in results if result.stdout)
+    original["tasks"][0]["review_history"] = proposed
+    assert json.loads(path.read_text()) == original
+    assert_review_dispatch(path, "recovery", [])
+    before = path.read_bytes()
+    assert save_review(path, previous, proposed).stdout == ""
+    assert save_review(path, proposed, proposed).stdout == ""
+    assert path.read_bytes() == before
+
+
+def test_keeps_independent_work_eligible_through_recovery_without_resetting_other_limits(tmp_path):
+    opened, claimed, confirmed, reserved = recovery_stages()
+    path = saved_run(tmp_path, opened, previous=opened)
+    state = json.loads(path.read_text())
+    state["tasks"].extend([
+        {"id": "5", "status": "pending", "depends_on": [TASK_ID]},
+        {"id": "6", "status": "pending", "depends_on": []},
+    ])
+    state["attempts"].append(attempt("timeout", SIG_TIMEOUT))
+    state["gate_dispatches"] = 1
+    path.write_text(json.dumps(state))
+    claim = save_review(path, opened, claimed)
+    assert report(path, "--eligible-set")["tasks"] == ["6"]
+    assert report(path, "--next-eligible")["task"] == "6"
+    assert report(path, "--budget")["non_pass_dispatches"] == 2
+    assert claim.stdout and json.loads(claim.stdout) == {"task": TASK_ID, "id": DEFECT, "action": INVESTIGATE}
+    evidence = save_review(path, claimed, confirmed)
+    assert (evidence.returncode, evidence.stdout) == (0, "")
+    saved = json.loads(path.read_text())
+    assert saved["attempts"] == state["attempts"]
+    saved["attempts"].extend([attempt("fail", signature) for signature in (SIG_DB, SIG_LINT, SIG_IMPORT)])
+    path.write_text(json.dumps(saved))
+    assert report(path, "--budget")["non_pass_dispatches"] == 5
+    assert report(path, "--eligible-set")["tasks"] == ["6"]
+    assert_no_claim(path, previous=confirmed, proposed=reserved)
+
+
+@pytest.mark.parametrize("stop", [
+    "blocked", "done", "in_progress", "head", "assignment", "budget", "review-limit", "human-stop", "missing-delivery",
+])
+def test_cannot_claim_a_repair_after_the_saved_authority_revision_or_allowance_changes(tmp_path, stop):
+    _, _, confirmed, reserved = recovery_stages()
+    path = saved_run(tmp_path, confirmed, previous=confirmed)
+    state = json.loads(path.read_text())
+    task = state["tasks"][0]
+    if stop == "head":
+        task["head"] = "f" * 40
+    elif stop == "assignment":
+        task["review_assignment"]["scope"] = "inventory.py"
+    elif stop == "budget":
+        state["gate_dispatches"] = report(path, "--budget")["budget_threshold"]
+    elif stop == "review-limit":
+        state["attempts"][:0] = [failed_review(head, findings=[DEFECT], resolved=[]) for head in "abcd"]
+    elif stop == "human-stop":
+        state["attempts"].append(attempt("blocked", "Awaiting permission"))
+    elif stop == "missing-delivery":
+        state["attempts"].pop()
+    else:
+        task["status"] = stop
+    path.write_text(json.dumps(state))
+    assert_no_claim(path, previous=confirmed, proposed=reserved)
+
+
+@pytest.mark.parametrize("problem", [
+    "missing", "self-confirmed", "stale", "different-evidence", "malformed", "unauthorized",
+])
+def test_blocks_repair_and_approval_after_restart_without_independent_confirmation(tmp_path, problem):
+    _, claimed, confirmed, _ = recovery_stages()
+    entry = handoff(confirmed)
+    if problem == "missing":
+        del entry["confirmation"]
+    elif problem == "unauthorized":
+        entry["authorized"] = False
+    else:
+        changes = {"self-confirmed": {"name": TRACE_READER}, "stale": {"revision": claimed["rounds"][2]["revision"]},
+                   "different-evidence": {"evidence": "An unrelated trace"}, "malformed": {"name": " "}}
+        entry["confirmation"].update(changes[problem])
+    path = saved_run(tmp_path, claimed, previous=claimed)
+    saved = save_review(path, claimed, confirmed)
+    assert saved.stdout == ""
+    previous = json.loads(path.read_text())["tasks"][0]["review_history"]
+    assert previous in (claimed, confirmed)
+    assert_review_dispatch(path, "recovery", [])
+    approved = verified_history(previous)
+    path = saved_run(tmp_path, approved, previous=previous)
+    assert_no_claim(path, previous=previous, proposed=approved)
+    path = saved_run(tmp_path, previous, previous=previous)
+    proposed = deepcopy(previous)
+    handoff(proposed)["repair_reserved"] = True
+    assert_no_claim(path, previous=previous, proposed=proposed)
+
+
+@pytest.mark.parametrize("jump", [
+    "first-save", "skip-claim", "skip-confirmation", "rewrite", "alias", "stale-read", "wrong-id", "combined-claim",
+])
+def test_refuses_a_reservation_that_skips_a_transition_or_changes_the_saved_handoff(tmp_path, jump):
+    opened, claimed, confirmed, reserved = recovery_stages()
+    previous = {"first-save": None, "skip-claim": opened, "skip-confirmation": claimed}.get(jump, confirmed)
+    if jump == "rewrite":
+        handoff(reserved)["evidence"] = "Replaced the original failing trace"
+    elif jump == "alias":
+        handoff(reserved)["id"] = ALIAS
+    elif jump == "wrong-id":
+        handoff(reserved)["id"] = "another-lock"
+    elif jump == "combined-claim":
+        previous, reserved = opened, confirmed
+    path = saved_run(tmp_path, reserved, previous=previous)
+    assert_no_claim(path, previous=claimed if jump == "stale-read" else previous, proposed=reserved)
+
+
+def test_preserves_unresolved_defects_when_verification_times_out_or_evidence_changes(tmp_path):
+    _, _, confirmed, reserved = recovery_stages()
+    approved = verified_history(reserved)
+    pending = deepcopy(approved)
+    pending["rounds"][-1].update(verdict="pending", remaining=[DEFECT], closed=[], specialists=[])
+    path = saved_run(tmp_path, pending, previous=reserved)
+    finish_round(path, reserved, pending)
+    state = json.loads(path.read_text())
+    state["attempts"].append(attempt("timeout", SIG_TIMEOUT))
+    path.write_text(json.dumps(state))
+    assert report(path, "--budget")["non_pass_dispatches"] == 1
+    assert report(path, "--eligible-set")["tasks"] == []
+    assert report(path)["action"] in ("stuck", "pending")
+    changed = deepcopy(approved)
+    handoff(changed)["causal_evidence"] = "Another trace after the timeout"
+    assert_no_claim(path, previous=pending, proposed=changed)
+    assert_no_claim(path, previous=pending, proposed=reserved)
+    assert save_review(path, confirmed, reserved).stdout == ""
+    assert json.loads(path.read_text()) == state
+    path = saved_run(tmp_path, pending, previous=confirmed)
+    assert_no_claim(path, previous=confirmed, proposed=pending)
+
+
+def test_verifies_a_final_repair_on_the_current_revision_before_closing_recovery(tmp_path):
+    _, _, confirmed, reserved = recovery_stages()
+    path = saved_run(tmp_path, reserved, previous=confirmed)
+    receipt = save_review(path, confirmed, reserved)
+    approved = verified_history(reserved)
+    state = json.loads(path.read_text())
+    state["tasks"][0].update(head=approved["assignment"]["revision"], review_assignment=approved["assignment"])
+    state["attempts"][:0] = [failed_review(head, findings=[DEFECT], resolved=[]) for head in "abc"]
+    path.write_text(json.dumps(state))
+    for field in ("specialists", "checks"):
+        stale = deepcopy(approved)
+        stale["rounds"][-1][field][0]["revision"] = reserved["assignment"]["revision"]
+        assert_no_claim(path, previous=reserved, proposed=stale)
+    result = save_review(path, reserved, approved)
+    assert (result.returncode, result.stdout) == (0, "")
+    saved = json.loads(path.read_text())
+    assert saved["tasks"][0]["review_history"] == approved
+    assert saved["attempts"][:-1] == state["attempts"]
+    assert saved["attempts"][-1]["review"]["index"] == 5
+    assert report(path)["action"] == "gates"
+    assert report(path, "--budget")["non_pass_dispatches"] == 0
+    path = saved_run(tmp_path, approved, previous=confirmed)
+    assert_no_claim(path, previous=confirmed, proposed=approved)
+    assert receipt.stdout and json.loads(receipt.stdout) == {"task": TASK_ID, "id": DEFECT, "action": REPAIR}
+
+
+def test_a_recurrence_under_an_alias_cannot_reopen_the_original_reservation_after_restart(tmp_path):
+    _, _, confirmed, reserved = recovery_stages()
+    path = saved_run(tmp_path, reserved, previous=confirmed)
+    result = save_review(path, confirmed, reserved)
+    partial = verified_history(reserved)
+    current = partial["rounds"][-1]
+    discover_order_defect(current, INDEPENDENT, "A retry duplicates an order")
+    current["verdict"] = "fail"
+    current["specialists"][0]["outcome"] = "fail"
+    resumed = review_history(6)
+    resumed["rounds"][:5] = partial["rounds"]
+    returned = resumed["rounds"][-1]
+    returned.update(attempted=[INDEPENDENT], closed=[INDEPENDENT], repairs={INDEPENDENT: "Deduplicate"}, remaining=[])
+    discover_order_defect(returned, ALIAS, "Two concurrent writes again lose one order")
+    returned["candidates"][0]["category"] = "regression"
+    path = saved_run(tmp_path, resumed, previous=partial)
+    finish_round(path, partial, resumed)
+    assert_review_dispatch(path, "recovery", [])
+    assert save_review(path, confirmed, reserved).stdout == ""
+    assert result.stdout and json.loads(result.stdout)["id"] == DEFECT
 
 
 def test_opening_a_pending_recovery_keeps_the_repair_on_hold_after_restart(tmp_path):
