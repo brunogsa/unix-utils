@@ -1,5 +1,6 @@
 from copy import deepcopy
 from pathlib import Path
+import re
 import sys
 
 import pytest
@@ -164,6 +165,31 @@ def test_rejects_contradictory_duplicates_of_the_same_round():
         validate_history(record, expected_assignment=assignment(), actual_revision=FIRST_HEAD)
 
 
+def history_error(record, revision):
+    try:
+        validate_history(record, expected_assignment=assignment(revision), actual_revision=revision)
+    except InvalidHistory as error:
+        return error
+    return None
+
+
+@pytest.mark.parametrize("number", [True, 1.0], ids=["boolean", "float"])
+def test_rejects_a_redelivered_check_with_a_noninteger_round(number):
+    repeated = first_round()
+    repeated["checks"][0]["round"] = number
+    record = {"assignment": assignment(), "rounds": [first_round(), repeated]}
+    error = history_error(record, FIRST_HEAD)
+    assert type(error) is InvalidHistory
+    assert re.search("(?i)round|duplicate|conflict", str(error))
+
+
+def test_an_identical_first_round_delivery_counts_once():
+    record = {"assignment": assignment(), "rounds": [first_round(), first_round()]}
+    history = validate_history(record, expected_assignment=assignment(), actual_revision=FIRST_HEAD)
+    assert history.rounds_spent == len(history.rounds) == 1
+    assert history.rounds[0].checks[0].round == 1
+
+
 @pytest.mark.parametrize("source", ["specialists", "checks"])
 @pytest.mark.parametrize("field,value", [("revision", SECOND_HEAD), ("round", 2), ("outcome", "maybe")])
 def test_rejects_mismatched_or_unknown_results(source, field, value):
@@ -212,6 +238,99 @@ def test_rejects_a_legacy_closure_without_a_changed_revision():
     record = {"assignment": assignment(), "rounds": [], "legacy_attempts": attempts}
     with pytest.raises(InvalidHistory, match=INTEGRATION):
         validate_history(record, expected_assignment=assignment(), actual_revision=FIRST_HEAD)
+
+
+@pytest.mark.parametrize("head", [
+    FIRST_HEAD + " ", " " + FIRST_HEAD, FIRST_HEAD + "\n", FIRST_HEAD.upper(),
+    FIRST_HEAD[:-1], FIRST_HEAD + "a", "g" * 40,
+], ids=["trailing-space", "leading-space", "newline", "uppercase", "short", "long", "non-hex"])
+def test_rejects_a_malformed_legacy_revision_used_to_claim_closure(head):
+    attempts = [
+        {"result": "fail", "review": {"head": FIRST_HEAD, "open": [DEPENDENCIES, INTEGRATION], "resolved": []}},
+        {"result": "fail", "review": {"head": head, "open": [DEPENDENCIES], "resolved": [INTEGRATION]}},
+    ]
+    record = {"assignment": assignment(), "rounds": [], "legacy_attempts": attempts}
+    error = history_error(record, FIRST_HEAD)
+    assert type(error) is InvalidHistory
+    assert re.search("(?i)head|revision", str(error))
+
+
+@pytest.mark.parametrize("operation", ["attempted", "closed"])
+@pytest.mark.parametrize("first_seen_now", [False, True], ids=["unknown", "new-candidate"])
+def test_repairs_and_closures_require_an_earlier_defect(operation, first_seen_now):
+    record = follow_up()
+    current = record["rounds"][1]
+    if first_seen_now:
+        current["candidates"].append(candidate(INTEGRATION))
+    current[operation].append(INTEGRATION)
+    if operation == "attempted":
+        current["repairs"][INTEGRATION] = "Resume interrupted integration"
+    error = history_error(record, SECOND_HEAD)
+    assert type(error) is InvalidHistory
+    assert INTEGRATION in str(error)
+
+
+def test_accepts_repairs_and_closures_for_prior_aliases_and_open_legacy_defects():
+    record = follow_up()
+    record["legacy_attempts"] = [
+        {"result": "fail", "review": {"head": FIRST_HEAD, "open": [INTEGRATION], "resolved": []}},
+    ]
+    record["rounds"][0]["candidates"][0]["aliases"] = [RENAMED]
+    current = record["rounds"][1]
+    current["attempted"] = [RENAMED, INTEGRATION]
+    current["repairs"] = {RENAMED: "Install packages in batch mode", INTEGRATION: "Resume interrupted integration"}
+    current["closed"] = [RENAMED, INTEGRATION]
+    current["remaining"] = []
+    current["candidates"] = []
+    history = validate_history(record, expected_assignment=assignment(SECOND_HEAD), actual_revision=SECOND_HEAD)
+    assert history.rounds[1].attempted == (DEPENDENCIES, INTEGRATION)
+    assert history.rounds[1].closed == (DEPENDENCIES, INTEGRATION)
+    assert history.rounds[0].remaining == (DEPENDENCIES,)
+    assert history.legacy_attempts[0]["review"]["open"] == [INTEGRATION]
+
+
+def challenge(decision):
+    return {
+        "id": DEPENDENCIES, "round": 2, "reason": "Batch installs still omit packages",
+        "prior_diagnosis": "The package list is empty", "revised_diagnosis": "The batch option skips installation",
+        "revised_approach": "Run installation before the batch exit", "decision": decision,
+        "decision_reason": "Compared the interactive and batch traces",
+    }
+
+
+def recovery(status):
+    return {
+        "id": DEPENDENCIES, "round": 2, "status": status, "attempts": 1,
+        "evidence": "Clean install still lacks dependencies", "reason": "Investigate batch mode separately",
+    }
+
+
+@pytest.mark.parametrize("source,entry,field", [
+    ("challenges", challenge("accpeted"), "decision"),
+    ("recoveries", recovery("opne"), "status"),
+])
+def test_rejects_misspelled_challenge_decisions_and_recovery_statuses(source, entry, field):
+    record = follow_up()
+    record["rounds"][1][source] = [entry]
+    error = history_error(record, SECOND_HEAD)
+    assert type(error) is InvalidHistory
+    assert field in str(error)
+
+
+@pytest.mark.parametrize("decision", ["accepted", "rejected", "pending"])
+def test_preserves_supported_challenge_decisions(decision):
+    record = follow_up()
+    record["rounds"][1]["challenges"] = [challenge(decision)]
+    history = validate_history(record, expected_assignment=assignment(SECOND_HEAD), actual_revision=SECOND_HEAD)
+    assert history.rounds[1].challenges[0].decision == decision
+
+
+@pytest.mark.parametrize("status", ["open", "pending"])
+def test_preserves_supported_recovery_statuses(status):
+    record = follow_up()
+    record["rounds"][1]["recoveries"] = [recovery(status)]
+    history = validate_history(record, expected_assignment=assignment(SECOND_HEAD), actual_revision=SECOND_HEAD)
+    assert history.rounds[1].recoveries[0].status == status
 
 
 def test_merges_a_verified_alias_without_losing_the_earlier_defect_history():
