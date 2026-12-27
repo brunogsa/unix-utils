@@ -8,17 +8,19 @@ Usage:
   ./run-tests.py <this file>
 """
 
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import json
 from pathlib import Path
 import sys
+from threading import Barrier
 
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "watch_state.py"
 sys.path.insert(0, str(SCRIPT.parents[3] / "lib"))
 from review.tests.test_decisions import PACKAGES, review
-from review.tests.test_history import assignment
+from review.tests.test_history import assignment, challenge, recovery
 
 
 spec = importlib.util.spec_from_file_location("watch_state", SCRIPT)
@@ -378,3 +380,214 @@ def test_rejects_a_stale_review_ruling_before_it_can_replace_saved_work(tmp_path
     with pytest.raises(watch_state.WatchStateError):
         watch_state.write_state(tmp_path, WATCH_KEY, completed)
     assert watch_state.read_state(tmp_path, WATCH_KEY) == pending
+
+
+COMPILER = "missing-batch-compiler"
+NEXT_POLL = "2026-11-28T12:50:00Z"
+
+
+def pending_discovery():
+    state = watch_with_thread_fix(verified=False)
+    state["review_progress"]["record"]["rounds"][-1]["candidates"] = [{
+        "id": COMPILER, "category": "requirement", "aliases": [],
+        "evidence": "Batch setup skips the compiler on a clean runner",
+    }]
+    return state
+
+
+def ruling_for_compiler(ruling):
+    return {
+        "ruling": ruling, "ruling_id": COMPILER, "ruling_revision": FIX_HEAD, "ruling_round": 2,
+        "reason": "Checked the compiler path on a second clean runner",
+    }
+
+
+def saved_decision(folder, *, index):
+    head = f"{index:040x}"
+    resumed = watch_state.read_state(folder, WATCH_KEY)
+    return watch_state.review_decision(resumed, expected_assignment=assignment(head), actual_revision=head)
+
+
+def save_and_assert_accepted(folder, *, state):
+    rejection = None
+    try:
+        watch_state.write_state(folder, WATCH_KEY, state)
+    except watch_state.WatchStateError as error:
+        rejection = str(error)
+    assert rejection is None, f"Watch rejected a valid update for {WATCH_KEY}: {rejection}"
+
+
+@pytest.mark.parametrize("include_verdict", [False, True], ids=["ruling alone", "ruling with verdict"])
+def test_first_ruling_keeps_the_saved_discovery_in_the_same_round(tmp_path, *, include_verdict):
+    watch_state.write_state(tmp_path, WATCH_KEY, pending_discovery())
+    assert COMPILER in saved_decision(tmp_path, index=2).pending_work
+    updated = watch_state.read_state(tmp_path, WATCH_KEY)
+    current = updated["review_progress"]["record"]["rounds"][-1]
+    current["candidates"][0].update(ruling_for_compiler("confirmed"))
+    if include_verdict:
+        completed = thread_review(verified=True)["rounds"][-1]
+        current.update(verdict="fail", closed=[PACKAGES], remaining=[COMPILER],
+                       specialists=completed["specialists"], checks=completed["checks"])
+        current["specialists"][0].update(outcome="fail", evidence="pytest installed but compiler missing")
+
+    save_and_assert_accepted(tmp_path, state=updated)
+
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == updated
+    outcome = saved_decision(tmp_path, index=2)
+    assert outcome.round == 2
+    if include_verdict:
+        assert outcome.result == "fail"
+        assert outcome.closed_ids == (PACKAGES,)
+        assert outcome.actions == {COMPILER: "repair"}
+    else:
+        assert outcome.result == "pending"
+        assert COMPILER not in outcome.pending_work
+        assert outcome.actions == {}
+
+
+def test_only_one_competing_ruling_survives_and_retrying_it_preserves_the_result(tmp_path):
+    watch_state.write_state(tmp_path, WATCH_KEY, pending_discovery())
+    ready = Barrier(2, timeout=5)
+
+    def deliver(ruling):
+        state = watch_state.read_state(tmp_path, WATCH_KEY)
+        state["review_progress"]["record"]["rounds"][-1]["candidates"][0].update(ruling_for_compiler(ruling))
+        ready.wait()
+        try:
+            watch_state.write_state(tmp_path, WATCH_KEY, state)
+        except watch_state.WatchStateError:
+            return None
+        return state
+
+    with ThreadPoolExecutor(max_workers=2) as writers:
+        deliveries = list(writers.map(deliver, ["confirmed", "rejected"]))
+
+    winners = [state for state in deliveries if state is not None]
+    assert len(winners) == 1
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == winners[0]
+    watch_state.write_state(tmp_path, WATCH_KEY, winners[0])
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == winners[0]
+
+
+@pytest.mark.parametrize("change", [
+    pytest.param({"evidence": "Compiler missing only inside Docker"}, id="changed evidence"),
+    pytest.param({"ruling_revision": "f" * 40}, id="different revision"),
+    pytest.param({"ruling_round": 1}, id="different round"),
+    pytest.param({"ruling_id": PACKAGES}, id="different defect"),
+])
+def test_first_ruling_cannot_change_the_saved_finding_or_its_binding(tmp_path, change):
+    discovery = pending_discovery()
+    watch_state.write_state(tmp_path, WATCH_KEY, discovery)
+    updated = watch_state.read_state(tmp_path, WATCH_KEY)
+    finding = updated["review_progress"]["record"]["rounds"][-1]["candidates"][0]
+    finding.update(ruling_for_compiler("confirmed"))
+    finding.update(change)
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, updated)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == discovery
+
+
+def watch_after_stalls(count):
+    state = watch_with_thread_fix(verified=False)
+    record = state["review_progress"]["record"]
+    rounds = record["rounds"]
+    expected = assignment(f"{count + 1:040x}")
+    record["assignment"] = expected
+    rounds[1:] = []
+    for index in range(2, count + 2):
+        failed = review(index, attempted=(PACKAGES,), remaining=(PACKAGES,))
+        failed.update(scope=expected["scope"], criteria=expected["criteria"])
+        rounds.append(failed)
+    if count == 3:
+        rounds[2]["challenges"] = [dict(challenge("accepted"), round=3)]
+        rounds[3]["repairs"][PACKAGES] = challenge("accepted")["revised_approach"]
+    return state
+
+
+@pytest.mark.parametrize("stalls, field, receipt, before, after", [
+    pytest.param(2, "challenges", dict(challenge("accepted"), round=3), "challenge", "repair", id="reassessment"),
+    pytest.param(3, "recoveries", dict(recovery("open"), round=4, attempts=3), "recovery", "recovery", id="recovery"),
+])
+def test_late_evidence_preserves_the_failed_round_and_attempts(tmp_path, stalls, field, receipt, before, after):
+    watch_state.write_state(tmp_path, WATCH_KEY, watch_after_stalls(stalls))
+    index = stalls + 1
+    assert saved_decision(tmp_path, index=index).actions == {PACKAGES: before}
+    updated = watch_state.read_state(tmp_path, WATCH_KEY)
+    updated["review_progress"]["record"]["rounds"][-1][field].append(receipt)
+    save_and_assert_accepted(tmp_path, state=updated)
+
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == updated
+    outcome = saved_decision(tmp_path, index=index)
+    assert outcome.round == index
+    assert outcome.stalls == {PACKAGES: stalls}
+    assert outcome.actions == {PACKAGES: after}
+
+
+@pytest.mark.parametrize("field, change", [
+    ("challenges", {"decision": "rejected"}),
+    ("recoveries", {"evidence": "Different installation trace"}),
+    ("checks", {"evidence": "Unrelated test output"}),
+])
+def test_late_delivery_cannot_rewrite_previous_decisions_or_checks(tmp_path, field, change):
+    saved = watch_after_stalls(3)
+    saved["review_progress"]["record"]["rounds"][-1]["recoveries"] = [dict(recovery("open"), round=4, attempts=3)]
+    watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    competing = watch_state.read_state(tmp_path, WATCH_KEY)
+    rounds = competing["review_progress"]["record"]["rounds"]
+    current = rounds[2] if field == "challenges" else rounds[-1]
+    current[field][0].update(change)
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, competing)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == saved
+
+
+def test_a_later_successful_read_resets_only_consecutive_address_errors(tmp_path):
+    pending = watch_with_thread_fix(verified=False)
+    watch_state.write_state(tmp_path, WATCH_KEY, pending)
+    poll = watch_state.read_state(tmp_path, WATCH_KEY)
+    poll.update(previous_poll_ended_at=NEXT_POLL, address_retries=0)
+    save_and_assert_accepted(tmp_path, state=poll)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == dict(pending, previous_poll_ended_at=NEXT_POLL, address_retries=0)
+    resumed = watch_state.start_new_watch(watch_state.read_state(tmp_path, WATCH_KEY), NEW_WINDOW_START)
+    watch_state.write_state(tmp_path, WATCH_KEY, resumed)
+    assert saved_decision(tmp_path, index=2).result == "pending"
+    assert watch_state.read_state(tmp_path, WATCH_KEY)["review_progress"] == pending["review_progress"]
+
+
+@pytest.mark.parametrize("update", [
+    pytest.param({}, id="same poll"),
+    pytest.param({"previous_poll_ended_at": "2026-11-28T12:41:00Z"}, id="older poll"),
+    pytest.param({"previous_poll_ended_at": NEXT_POLL, "address_retries": 1}, id="partial decrease"),
+    pytest.param({"previous_poll_ended_at": NEXT_POLL, "rounds_spent": 3}, id="restored push allowance"),
+    pytest.param({"previous_poll_ended_at": NEXT_POLL, "last_push": "2026-11-28T12:30:00Z"}, id="earlier push"),
+])
+def test_a_retry_reset_requires_a_later_poll_and_preserved_push_history(tmp_path, update):
+    failed = dict(watch_with_thread_fix(verified=False), address_retries=2)
+    watch_state.write_state(tmp_path, WATCH_KEY, failed)
+    poll = watch_state.read_state(tmp_path, WATCH_KEY)
+    poll["address_retries"] = 0
+    poll.update(update)
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, poll)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == failed
+
+
+def test_a_new_window_cannot_discard_the_pending_review_after_two_stalls(tmp_path):
+    failed = watch_after_stalls(2)
+    watch_state.write_state(tmp_path, WATCH_KEY, failed)
+    restart = watch_state.start_new_watch(watch_state.read_state(tmp_path, WATCH_KEY), NEW_WINDOW_START)
+    fresh = dict(assignment(FIX_HEAD), review_id="install-5")
+    restart["review_progress"]["record"] = {"assignment": fresh, "rounds": []}
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, restart)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == failed
+    assert saved_decision(tmp_path, index=3).actions == {PACKAGES: "challenge"}
+
+
+def test_a_pending_round_cannot_lose_its_saved_ruling(tmp_path):
+    ruled = pending_discovery()
+    ruled["review_progress"]["record"]["rounds"][-1]["candidates"][0].update(ruling_for_compiler("confirmed"))
+    watch_state.write_state(tmp_path, WATCH_KEY, ruled)
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, pending_discovery())
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == ruled
