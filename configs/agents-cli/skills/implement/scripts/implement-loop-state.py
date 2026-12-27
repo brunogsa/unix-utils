@@ -25,13 +25,9 @@ import sys
 from pathlib import Path
 from typing import NamedTuple, NoReturn
 
-# Pure: no writes, no clock reads, deterministic -- the same
-# state file always yields the same verdict.
-#
-# The orchestrator (main session AI) is the fallible recorder of
-# raw facts (attempt outcomes, phase, report paths); this script
-# is the infallible judge that turns those facts into one of
-# eight actions.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
+from review.decisions import Decision, decide
+from review.history import History, InvalidHistory, parse_json, validate_record
 
 # Tunable constants.
 MAX_ATTEMPTS = 3
@@ -117,7 +113,7 @@ class BudgetStatus:
 
 def compute_budget_status(state: dict) -> BudgetStatus:
     task_count = len(state["tasks"])
-    non_pass_attempts_n = sum(1 for a in state["attempts"] if a["result"] != "pass")
+    non_pass_attempts_n = state["ordinary_failures"]
     gate_n = state.get("gate_dispatches") or 0
     non_pass_dispatches = non_pass_attempts_n + gate_n
     budget_threshold = BATCH_CAP_MULT * task_count + GATE_FIX_ALLOWANCE
@@ -160,6 +156,8 @@ def eligible_tasks(state: dict, exclude_id: str) -> list:
             return False
         if task["status"] in ("done", "blocked", "in_progress"):
             return False
+        if state["verdicts"][task["id"]].action not in ("retry", "pass"):
+            return False
         deps = task.get("depends_on") or []
 
         # An absent dependency id belongs to an earlier PR that
@@ -177,8 +175,8 @@ def load_state(state_file: Path) -> dict:
     if not state_file.is_file():
         fail(f"state file not found: {state_file}")
     try:
-        return json.loads(state_file.read_text())
-    except json.JSONDecodeError:
+        return parse_json(state_file.read_text())
+    except (InvalidHistory, json.JSONDecodeError):
         fail(f"state file is not valid JSON: {state_file}")
 
 
@@ -291,70 +289,145 @@ def failed_review(attempt: dict) -> FailedReview | None:
     return FailedReview(head, open_findings, resolved)
 
 
-def has_verified_progress(failed_attempts: list[dict]) -> bool:
-    if "review" not in failed_attempts[-2]:
-        return False
+class TaskVerdict(NamedTuple):
+    action: str
+    reason: str
+
+
+def legacy_record(task_id: str, attempts: list[dict]) -> dict:
+    assignment = {
+        "review_id": f"task-{task_id}", "scope": f"task {task_id}",
+        "criteria": ["Resolve recorded findings"], "reviewers": ["legacy"],
+        "checks": ["legacy"], "mode": "automatic",
+        "revision": attempts[-1]["review"]["head"], "base": attempts[0]["review"]["head"],
+    }
+    return {"assignment": assignment, "rounds": [], "legacy_attempts": attempts}
+
+
+def validate_legacy_attempts(attempts: list[dict]) -> None:
     previous = None
-    seen = set()
-    for attempt in failed_attempts[:-1]:
-        if "review" not in attempt:
-            continue
+    closed = set()
+    for attempt in attempts:
         review = failed_review(attempt)
         if review is None or not review.has_consistent_findings(previous):
-            return False
-        seen.update(review.open_findings)
+            raise InvalidHistory("Inconsistent legacy review evidence")
+        if closed.intersection(review.open_findings):
+            raise InvalidHistory("A resolved review finding returned without a verified identity")
+        closed.update(review.resolved)
         previous = review
 
-    current = failed_review(failed_attempts[-1])
-    if previous is None or current is None:
-        return False
-    return (
-        current.head != previous.head
-        and current.resolved == previous.open_findings
-        and current.open_findings.isdisjoint(seen)
+
+def task_history(task: dict, legacy: list[dict]) -> History:
+    validate_legacy_attempts(legacy)
+    if "review_history" not in task and "review_assignment" not in task and legacy:
+        record = legacy_record(task["id"], legacy)
+        return validate_record(record, expected_assignment=record["assignment"],
+                               actual_revision=record["assignment"]["revision"])
+    record = task.get("review_history")
+    if not isinstance(record, dict):
+        raise InvalidHistory("Missing review history")
+    if record.get("legacy_attempts", legacy) != legacy:
+        raise InvalidHistory("Review history differs from recorded legacy attempts")
+    return validate_record(
+        {**record, "legacy_attempts": legacy},
+        expected_assignment=task.get("review_assignment"), actual_revision=task.get("head"),
     )
 
 
-def verdict_fail_or_timeout(state: dict, current_task: str) -> None:
-    # Both the attempt cap and the signature window read only
-    # non-pass attempts: /implement records one attempt per
-    # chunk dispatch, and a passing chunk is forward progress
-    # on the task, not a retry of it.
-    failed_attempts = [
-        a for a in state["attempts"]
-        if a["task"] == current_task and a["result"] != "pass"
-    ]
-    n_attempts = len(failed_attempts)
-    signatures = [normalize_signature(a["signature"]) for a in failed_attempts]
+def review_verdict(decision: Decision) -> TaskVerdict:
+    reason = ", ".join(decision.reasons) or f"review round {decision.round} returned {decision.result}"
+    if decision.result == "pass":
+        return TaskVerdict("pass", reason)
+    if not decision.can_review:
+        return TaskVerdict("stuck", reason)
+    for action in ("recovery", "challenge"):
+        if action in decision.actions.values():
+            return TaskVerdict(action, reason)
+    return TaskVerdict("retry", reason)
 
-    # A "blocked" attempt (handled by the caller before this
-    # function runs) verdicts "stuck" on its first occurrence,
-    # with no retry and no signature comparison.
-    #
-    # A repeated "fail" needs the signature-window check below
-    # to tell "stuck in a loop" from "still making forward
-    # progress".
-    consecutive_identical = False
-    if n_attempts >= STUCK_CONSECUTIVE:
-        window = signatures[n_attempts - STUCK_CONSECUTIVE:]
-        consecutive_identical = len(set(window)) == 1
 
-    if consecutive_identical:
-        emit_verdict("stuck", current_task,
-            f"task {current_task} repeated the same failure signature "
-            f"{STUCK_CONSECUTIVE} times in a row")
-    elif n_attempts > MAX_ATTEMPTS and has_verified_progress(failed_attempts):
-        emit_verdict("retry", current_task,
-            f"task {current_task} resolved all previous review findings on a new revision; "
-            f"retry for new findings")
-    elif n_attempts > MAX_ATTEMPTS:
-        emit_verdict("stuck", current_task,
-            f"task {current_task} exceeded the {MAX_ATTEMPTS}-attempt cap "
-            f"without a consistent pass")
-    else:
-        emit_verdict("retry", current_task,
-            f"task {current_task} failed attempt {n_attempts} of "
-            f"{MAX_ATTEMPTS + 1}; retry")
+def review_spending(task: dict, attempts: list[dict]) -> tuple[list[dict], TaskVerdict]:
+    legacy = []
+    deliveries = []
+    for attempt in attempts:
+        reference = attempt["review"]
+        if isinstance(reference, dict) and "head" in reference and not deliveries:
+            legacy.append(attempt)
+        else:
+            deliveries.append(attempt)
+    try:
+        history = task_history(task, legacy)
+    except InvalidHistory as error:
+        return attempts, TaskVerdict("stuck", f"reconcile review evidence: {error}")
+
+    return delivery_verdict(history, deliveries)
+
+
+def delivery_verdict(history: History, deliveries: list[dict]) -> tuple[list[dict], TaskVerdict]:
+    unmatched = []
+    delivered = 0
+    for attempt in deliveries:
+        reference = attempt["review"]
+        expected = {"review_id": history.assignment.review_id, "index": delivered + 1}
+        matches = reference == expected and type(reference["index"]) is int
+        if not matches or delivered >= len(history.rounds):
+            unmatched.append(attempt)
+            continue
+        current = history.rounds[delivered]
+        if attempt["result"] != current.verdict:
+            unmatched.append(attempt)
+            continue
+        delivered += 1
+    if unmatched or delivered != len(history.rounds):
+        return unmatched, TaskVerdict("stuck", "reconcile review deliveries with the recorded rounds")
+    return [], review_verdict(decide(history))
+
+
+def ordinary_stop(task_id: str, failures: list[dict]) -> str:
+    if len(failures) >= STUCK_CONSECUTIVE:
+        window = failures[-STUCK_CONSECUTIVE:]
+        signatures = {normalize_signature(a.get("signature", "")) for a in window}
+        if len(signatures) == 1:
+            return f"task {task_id} repeated the same failure signature {STUCK_CONSECUTIVE} times in a row"
+    if len(failures) > MAX_ATTEMPTS:
+        return f"task {task_id} exceeded the {MAX_ATTEMPTS}-attempt cap without a consistent pass"
+    return ""
+
+
+def task_dispatch(task: dict, attempts: list[dict]) -> tuple[int, TaskVerdict]:
+    reviews = [a for a in attempts if "review" in a]
+    failures = [a for a in attempts if "review" not in a and a["result"] != "pass"]
+    task_id = task["id"]
+    verdict = TaskVerdict("retry", f"task {task_id} failed attempt {len(failures)} of {MAX_ATTEMPTS + 1}; retry")
+    if reviews or "review_history" in task or "review_assignment" in task:
+        unmatched, verdict = review_spending(task, reviews)
+        failures.extend(unmatched)
+        verdict = TaskVerdict(verdict.action, f"task {task_id} review: {verdict.reason}")
+    if attempts and attempts[-1]["result"] == "blocked":
+        return len(failures), TaskVerdict("stuck", f"task {task_id} reported blocked; only the human can clear it, so no retry is issued")
+    if verdict.action == "stuck":
+        return len(failures), verdict
+    stop = ordinary_stop(task_id, failures)
+    if stop:
+        verdict = TaskVerdict("stuck", stop)
+    return len(failures), verdict
+
+
+def dispatch_state(state: dict) -> dict:
+    attempts_by_task = {}
+    for attempt in state["attempts"]:
+        attempts_by_task.setdefault(attempt["task"], []).append(attempt)
+    verdicts = {}
+    charges = 0
+    for task in state["tasks"]:
+        task_id = task["id"]
+        count, verdict = task_dispatch(task, attempts_by_task.pop(task_id, []))
+        charges += count
+        verdicts[task_id] = verdict
+    for attempts in attempts_by_task.values():
+        charges += sum(attempt["result"] != "pass" for attempt in attempts)
+    holds = [v.reason for v in verdicts.values() if v.action not in ("retry", "pass")]
+    return {**state, "verdicts": verdicts, "ordinary_failures": charges, "holds": holds}
 
 
 def report_next_eligible(state: dict, status: BudgetStatus) -> None:
@@ -365,7 +438,9 @@ def report_next_eligible(state: dict, status: BudgetStatus) -> None:
             "; dispatch nothing further and let any live sibling finish")
         return
     eligible = eligible_tasks(state, "")
-    if not eligible:
+    if not eligible and state["holds"]:
+        emit_next_eligible("none", running, state["holds"][0])
+    elif not eligible:
         emit_next_eligible("none", running,
             "no pending task has every declared dependency satisfied "
             "(done, or absent from this unit's own tasks[]); a "
@@ -385,6 +460,9 @@ def report_eligible_set(state: dict, status: BudgetStatus) -> None:
             "; dispatch nothing further and let any live sibling finish")
         return
     eligible = eligible_tasks(state, "")
+    if not eligible and state["holds"]:
+        emit_eligible_set([], running, False, state["holds"][0])
+        return
     emit_eligible_set([task["id"] for task in eligible], running, False,
         "every task whose declared dependencies are all done and "
         "which is not already dispatched, lowest id first")
@@ -421,14 +499,15 @@ def verdict_latest_attempt(state: dict, status: BudgetStatus) -> None:
     current_task = attempts[-1]["task"]
     last_result = attempts[-1]["result"]
 
-    if last_result == "pass":
+    verdict = state["verdicts"].get(current_task)
+    if verdict and verdict.action not in ("retry", "pass"):
+        emit_verdict(verdict.action, current_task, verdict.reason)
+    elif last_result == "pass":
         verdict_pass(state, current_task)
-    elif last_result == "blocked":
-        emit_verdict("stuck", current_task,
-            f"task {current_task} reported blocked; only the human can clear it, "
-            f"so no retry is issued")
     elif last_result in ("fail", "timeout"):
-        verdict_fail_or_timeout(state, current_task)
+        if verdict is None:
+            fail(f"missing task {current_task}")
+        emit_verdict(verdict.action, current_task, verdict.reason)
     else:
         fail(f"unknown attempt result '{last_result}' for task {current_task} "
              f"(expected pass, blocked, fail, or timeout)")
@@ -449,7 +528,7 @@ def main(argv: list) -> int:
         return 1
 
     state_file = Path(argv[0])
-    state = load_state(state_file)
+    state = dispatch_state(load_state(state_file))
     status = compute_budget_status(state)
 
     if mode == "budget":
