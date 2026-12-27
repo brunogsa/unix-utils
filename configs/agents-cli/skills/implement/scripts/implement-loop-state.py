@@ -646,6 +646,7 @@ def apply_review(*, state: dict, update: dict) -> reservations.ReviewSave | None
         raise InvalidHistory(f"Review for task {task_id} changed since the last read")
     if saved is not None:
         require_continuity(previous=previous, history=proposed, saved=saved, proposed=history)
+    reservations.require_saved_reservations(saved=saved, proposed=history)
     receipt = reservations.validate_recovery_change(task=task, saved=saved, proposed=history, record=proposed)
     if receipt:
         dispatch = dispatch_state(state)
