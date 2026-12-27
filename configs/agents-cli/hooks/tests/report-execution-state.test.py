@@ -734,3 +734,30 @@ def test_the_latest_recovery_and_last_verified_step_each_link_their_own_private_
     assert "verify" in unsafe.get(VISIBLE, "").lower()
     assert str(recovered.evidence) not in json.dumps(unsafe)
     assert recovered.step not in json.dumps(unsafe)
+
+
+def test_readback_after_a_retry_reservation_reports_the_latest_recovery_without_claiming_a_retry_ran(session, approval):
+    owner = replace(session.store.owner, run="inventory-reconciliation")
+    store = Checkpoint(session.store.root, owner)
+    initial = store.start(is_new_run=True)
+    pending = store.begin(intent=RECOVERED, expected_version=initial.version)
+    receipt = store.root / "inventory-published.receipt"
+    save(receipt, {"operation": RECOVERED.operation, "step": STEP, "credential": SECRET})
+    key = Key(Action.RETRY, RECOVERED.operation)
+    reserved = store.reserve(key=key, expected_version=pending.version)
+    restarted = Checkpoint(store.root, owner)
+    resumed = restarted.start(is_new_run=False)
+    readback = json.loads(receipt.read_text())
+    verified = restarted.confirm(intent=RECOVERED, expected_version=resumed.version,
+                                 step=readback["step"], evidence=receipt)
+    session = replace(session, store=restarted, evidence=receipt)
+    session.publish()
+    reply = invoke(session, RESUME)
+    report = reply.get(VISIBLE, "")
+    assert re.search(r"\b(?:retry|retried|retries)\b", json.dumps(reply).lower()) is None
+    assert re.search(r"\b(?:last|latest) recovery\b", report.lower())
+    assert "recovered operations: 1" in report.lower()
+    assert STEP in report and report.count(str(receipt)) == 1
+    assert resumed == reserved
+    assert readback["operation"] == RECOVERED.operation
+    assert restarted.read() == verified
