@@ -89,26 +89,57 @@ class _Defect(NamedTuple):
 
     def after_repair(self, verified: bool) -> "_Defect":
         if verified:
-            return _Defect(closed=True, stalls=self.stalls if self.recurrences else 0, recurrences=self.recurrences)
+            return _Defect(closed=True, stalls=self.stalls if self.recurrences else 0,
+                           recurrences=self.recurrences, recovery=self.recovery)
         return self._replace(stalls=self.stalls + 1, accepted_approach=None)
 
 
-def _review_repairs(*, defects: dict[str, _Defect], current: ReviewRound) -> list[str]:
+def _reserved_repair_matches(*, defect: _Defect, current: ReviewRound, history: History) -> bool:
+    entry = defect.recovery
+    if entry is None or entry.round + 1 != current.index:
+        return False
+    stalled = history.rounds[entry.round - 1]
+    return (
+        defect.original_recovery(stalled) is not None and entry.repair_reserved is True
+        and _confirmed_repair(entry, stalled=stalled)
+        and current.revision != stalled.revision and current.repairs[entry.id] == entry.approach
+    )
+
+
+def _verified_closure(current: ReviewRound, *, history: History, entry: Recovery) -> bool:
+    checks, reviewers = current.outstanding_results(history.assignment)
+    if checks or reviewers or current.verdict not in ("pass", "fail"):
+        return False
+    investigator = entry.investigator.strip().casefold()
+    return all(result.name.strip().casefold() != investigator for result in current.specialists)
+
+
+def _repair_objection(*, defect: _Defect, key: str, current: ReviewRound, history: History) -> str | None:
+    if defect.recovery:
+        if not _reserved_repair_matches(defect=defect, current=current, history=history):
+            return f"{key} requires the reserved approach in the next round on a changed revision"
+        if key in current.closed and not _verified_closure(current, history=history, entry=defect.recovery):
+            return f"{key} requires independent verification of the reserved repair"
+    elif defect.action() != _Action.REPAIR:
+        return f"{key} requires {defect.action().value} before further repairs"
+    elif defect.accepted_approach and current.repairs[key] != defect.accepted_approach:
+        return f"{key} requires the accepted repair approach"
+    return None
+
+
+def _review_repairs(*, defects: dict[str, _Defect], current: ReviewRound, history: History) -> list[str]:
     reasons = []
     for key in current.attempted:
         defect = defects.get(key)
         if defect is None or defect.closed:
             reasons.append(f"{key} requires an open defect before repair")
             continue
-        repair = current.repairs[key]
-        if defect.action() != _Action.REPAIR:
-            reasons.append(f"{key} requires {defect.action().value} before further repairs")
-            continue
-        if defect.accepted_approach and repair != defect.accepted_approach:
-            reasons.append(f"{key} requires the accepted repair approach")
+        objection = _repair_objection(defect=defect, key=key, current=current, history=history)
+        if objection:
+            reasons.append(objection)
             continue
         if current.verdict != "pending":
-            defects[key] = defect.after_repair(key in current.closed)._replace(last_repair=repair)
+            defects[key] = defect.after_repair(key in current.closed)._replace(last_repair=current.repairs[key])
     return reasons
 
 
@@ -177,7 +208,7 @@ def _replay(history: History) -> tuple[dict[str, _Defect], tuple[str, ...]]:
     defects = _legacy_defects(history)
     legacy_count = len(history.legacy_attempts)
     for current in history.rounds[:max(0, round_limit(history) - legacy_count)]:
-        reasons.extend(_review_repairs(defects=defects, current=current))
+        reasons.extend(_review_repairs(defects=defects, current=current, history=history))
         if current.verdict == "pending":
             break
         _review_findings(defects, current, round_number=legacy_count + current.index)
