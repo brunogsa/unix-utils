@@ -19,6 +19,8 @@ from supervision.events import _VERSIONS
 class Record(str, Enum):
     CURRENT = "current.json"
     CRASH = "crash.json"
+    DISPLAY = "display.json"
+    REPLY = "reply.json"
 
 
 START = "SessionStart"
@@ -92,6 +94,16 @@ def current_snapshot(folder: Path, event: dict, client: Client) -> tuple[Snapsho
     return snapshot, GoalStatus(current["goal"])
 
 
+def delivered(folder: Path, snapshot: Snapshot, message: str) -> bool:
+    display = observation(folder, Record.DISPLAY, snapshot)
+    if display.get("visible") is True and display.get("warning") == message:
+        return True
+    reply = observation(folder, Record.REPLY, snapshot)
+    confirmed = reply.get("visible") is True and reply.get("committed") is True
+    text = reply.get("text")
+    return confirmed and reply.get("role") == "assistant" and isinstance(text, str) and message in text
+
+
 def warning(event: dict, client: Client) -> str:
     if event.get("agent_id") is not None or event.get("agent_type") is not None:
         return HOLD
@@ -100,6 +112,8 @@ def warning(event: dict, client: Client) -> str:
     snapshot, goal = current_snapshot(folder, event, client)
     crash = observation(folder, Record.CRASH, snapshot)
     message = summary(snapshot, goal, crash.get("event") == "abnormal_exit")
+    if delivered(folder, snapshot, message):
+        return ""
     if current_snapshot(folder, event, client) != (snapshot, goal):
         return HOLD
     return message
