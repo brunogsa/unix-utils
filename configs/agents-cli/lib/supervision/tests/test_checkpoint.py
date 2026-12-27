@@ -715,5 +715,66 @@ def test_an_unrelated_stale_or_sensitive_report_cannot_change_pending_work(*, st
     assert store.read() == spent
 
 
+@pytest.fixture
+def reported(store, spent):
+    pending = store.begin(intent=OTHER, expected_version=spent.version)
+    first = store.hold(intent=EDIT, expected_version=pending.version,
+                       outcome=Unresolved.AMBIGUOUS, need=Need.READBACK)
+    inventory = store.hold(intent=OTHER, expected_version=first.version,
+                           outcome=Unresolved.AMBIGUOUS, need=Need.READBACK)
+    return store.hold(intent=EDIT, expected_version=inventory.version,
+                      outcome=Unresolved.EXHAUSTED, need=Need.USER_INPUT)
+
+
+def test_repeated_reports_keep_the_latest_need_for_each_item_until_its_own_confirmation(*, store, reported):
+    resumed = Checkpoint(store.root, OWNER).read()
+    decision = PendingNeed(EDIT, Unresolved.EXHAUSTED, Need.USER_INPUT)
+    readback = PendingNeed(OTHER, Unresolved.AMBIGUOUS, Need.READBACK)
+    assert resumed == reported
+    assert resumed.reports == 3
+    assert set(resumed.needs) == {decision, readback}
+    receipt = store.root / "updated.receipt"
+    receipt.touch(mode=0o600)
+    confirmed = store.confirm(intent=EDIT, expected_version=resumed.version, step="updated", evidence=receipt)
+    assert store.read() == confirmed
+    assert confirmed.reports == 3
+    assert confirmed.needs == (readback,)
+    assert confirmed.pending == {OTHER}
+
+
+def assert_read_rejects_and_preserves_record(*, store, record, data):
+    damaged = json.dumps(data).encode()
+    record.write_bytes(damaged)
+    rejected = False
+    try:
+        store.read()
+    except CheckpointError:
+        rejected = True
+    assert record.read_bytes() == damaged
+    assert rejected
+
+
+@pytest.mark.parametrize("missing", [EDIT, OTHER])
+def test_an_unrelated_confirmation_cannot_account_for_a_missing_need_on_read(*, store, reported, missing):
+    assert store.read() == reported
+    record = saved_record(store)
+    data = json.loads(record.read_bytes())
+    data["needs"] = [item for item in data["needs"] if item["intent"] != asdict(missing)]
+    assert_read_rejects_and_preserves_record(store=store, record=record, data=data)
+
+
+def test_a_single_report_must_have_an_open_need_or_a_matching_confirmation_on_read(store):
+    initial = store.start(is_new_run=True)
+    pending = store.begin(intent=CREATE, expected_version=initial.version)
+    held = store.hold(intent=CREATE, expected_version=pending.version,
+                      outcome=Unresolved.AMBIGUOUS, need=Need.READBACK)
+    assert store.read() == held
+    record = saved_record(store)
+    data = json.loads(record.read_bytes())
+    assert data["reports"] == 1
+    data["needs"].clear()
+    assert_read_rejects_and_preserves_record(store=store, record=record, data=data)
+
+
 if __name__ == "__main__":
     print(attempt_reservation(root=Path(sys.argv[1]), version=int(sys.argv[2])))
