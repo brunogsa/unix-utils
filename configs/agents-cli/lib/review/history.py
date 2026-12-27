@@ -1,10 +1,72 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import NamedTuple
 
 
 class InvalidHistory(ValueError):
     pass
+
+
+def _object(value, field):
+    if not isinstance(value, dict):
+        raise InvalidHistory(f"{field} requires an object")
+    return value
+
+
+def _items(value, field):
+    if not isinstance(value, list):
+        raise InvalidHistory(f"{field} requires a list")
+    return value
+
+
+def _text(value, field):
+    if not isinstance(value, str) or not value.strip():
+        raise InvalidHistory(f"{field} cannot be blank")
+    return value
+
+
+def _choice(value, field, choices):
+    if value not in choices:
+        raise InvalidHistory(f"Unknown {field} {value!r}, expected one of {choices}")
+    return value
+
+
+def _unique(values, field):
+    seen = set()
+    for value in values:
+        if value in seen:
+            raise InvalidHistory(f"Duplicate {field} {value}")
+        seen.add(value)
+    return tuple(values)
+
+
+def _names(data, field):
+    values = _items(data.get(field), field)
+    if not values:
+        raise InvalidHistory(f"{field} must have at least one entry")
+    return _unique([_text(value, field) for value in values], field)
+
+
+def _key(value):
+    return _text(value, "defect ID").strip().casefold()
+
+
+def _ids(data, field, canonical):
+    values = _items(data.get(field), field)
+    keys = [_key(value) for value in values]
+    return _unique([canonical.get(key, key) for key in keys], field)
+
+
+def _register_aliases(canonical, key, aliases):
+    names = _unique([key, *aliases], "alias")
+    identity = canonical.get(key, key)
+    for name in aliases:
+        if name in canonical and canonical[name] != identity:
+            raise InvalidHistory(f"Alias {name} already belongs to {canonical[name]}")
+    canonical.update(dict.fromkeys(names, identity))
+    return identity
 
 
 class Assignment(NamedTuple):
@@ -18,6 +80,20 @@ class Assignment(NamedTuple):
     base: str
 
 
+def _assignment(value):
+    data = _object(value, "assignment")
+    return Assignment(
+        review_id=_text(data.get("review_id"), "review_id"),
+        scope=_text(data.get("scope"), "scope"),
+        criteria=_names(data, "criteria"),
+        reviewers=_names(data, "reviewers"),
+        checks=_names(data, "checks"),
+        mode=_choice(data.get("mode"), "mode", ("single", "automatic")),
+        revision=_text(data.get("revision"), "revision"),
+        base=_text(data.get("base"), "base"),
+    )
+
+
 class Candidate(NamedTuple):
     id: str
     aliases: tuple[str, ...]
@@ -27,12 +103,51 @@ class Candidate(NamedTuple):
     reason: str | None
 
 
+def _candidates(data, canonical):
+    candidates = []
+    for value in _items(data.get("candidates"), "candidates"):
+        item = _object(value, "candidate")
+        key = _key(item.get("id"))
+        aliases = _ids(item, "aliases", {})
+        identity = _register_aliases(canonical, key, aliases)
+        ruling = item.get("ruling")
+        reason = item.get("reason")
+        if ruling is not None or reason is not None:
+            _choice(ruling, f"{key} ruling", ("confirmed", "rejected", "duplicate"))
+            _text(reason, f"{key} reason")
+        candidates.append(Candidate(
+            identity, aliases, _text(item.get("category"), f"{key} category"),
+            _text(item.get("evidence"), f"{key} evidence"), ruling, reason,
+        ))
+    _unique([candidate.id for candidate in candidates], "candidate")
+    return tuple(candidates)
+
+
+def _repairs(data, attempted, canonical):
+    repairs = {}
+    for name, evidence in _object(data.get("repairs"), "repairs").items():
+        key = _key(name)
+        identity = canonical.get(key, key)
+        if identity in repairs or identity not in attempted:
+            raise InvalidHistory(f"{identity} needs exactly one attempted repair")
+        repairs[identity] = _text(evidence, f"{identity} repair")
+    for identity in attempted:
+        if identity not in repairs:
+            raise InvalidHistory(f"Missing repair for {identity}")
+    return MappingProxyType(repairs)
+
+
 class Result(NamedTuple):
     round: int
     revision: str
     name: str
     outcome: str
     evidence: str
+
+
+def _require(data, field, expected):
+    if field not in data or type(data[field]) is not type(expected) or data[field] != expected:
+        raise InvalidHistory(f"{field} must equal {expected!r}, received {data.get(field)!r}")
 
 
 class Challenge(NamedTuple):
@@ -65,7 +180,7 @@ class ReviewRound(NamedTuple):
     verdict: str
     candidates: tuple[Candidate, ...]
     attempted: tuple[str, ...]
-    repairs: dict[str, str]
+    repairs: Mapping[str, str]
     closed: tuple[str, ...]
     remaining: tuple[str, ...]
     specialists: tuple[Result, ...]
