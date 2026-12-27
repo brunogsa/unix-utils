@@ -791,3 +791,306 @@ def test_a_pending_round_cannot_lose_its_saved_ruling(tmp_path):
     with pytest.raises(watch_state.WatchStateError):
         watch_state.write_state(tmp_path, WATCH_KEY, pending_discovery())
     assert watch_state.read_state(tmp_path, WATCH_KEY) == ruled
+
+
+def pending_receipt(field):
+    if field == "challenges":
+        state = watch_after_stalls(2)
+        receipt = dict(challenge("pending"), round=3, decision_reason="Waiting for a second trace")
+    else:
+        state = watch_after_stalls(3)
+        receipt = dict(recovery("pending"), round=4, attempts=3)
+    state["review_progress"]["record"]["rounds"][-1][field] = [receipt]
+    return state
+
+
+@pytest.mark.parametrize("field, resolution, action", [
+    pytest.param("challenges", {"decision": "accepted", "decision_reason": "Reproduced the early exit",
+                               "revised_diagnosis": "Batch mode returns before dependency setup",
+                               "revised_approach": "Move batch exit after dependency setup"}, "repair", id="accepted"),
+    pytest.param("challenges", {"decision": "rejected", "decision_reason": "Batch mode runs setup"}, "challenge",
+                 id="rejected"),
+    pytest.param("recoveries", {"status": "open"}, "recovery", id="open recovery"),
+])
+def test_resolving_pending_evidence_preserves_the_failed_round_across_restart(tmp_path, *, field, resolution, action):
+    pending = pending_receipt(field)
+    watch_state.write_state(tmp_path, WATCH_KEY, pending)
+    updated = watch_state.read_state(tmp_path, WATCH_KEY)
+    record = updated["review_progress"]["record"]
+    record["rounds"][-1][field][0].update(resolution)
+    save_and_assert_accepted(tmp_path, state=updated)
+    restart = watch_state.start_new_watch(watch_state.read_state(tmp_path, WATCH_KEY), NEW_WINDOW_START)
+    save_and_assert_accepted(tmp_path, state=restart)
+    assert watch_state.read_state(tmp_path, WATCH_KEY)["review_progress"] == updated["review_progress"]
+    index = len(record["rounds"])
+    decision = saved_decision(tmp_path, index=index)
+    assert decision.result == "fail"
+    assert decision.round == index
+    assert decision.stalls == {PACKAGES: index - 1}
+    assert decision.actions == {PACKAGES: action}
+    assert decision.open_ids == (PACKAGES,)
+    assert_update_refused(folder=tmp_path, saved=restart, proposed=watch_state.start_new_watch(pending, NEW_WINDOW_START))
+
+
+def test_opening_recovery_must_preserve_the_accepted_challenge_and_failed_repairs(tmp_path):
+    saved = pending_receipt("recoveries")
+    watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    proposed = watch_state.read_state(tmp_path, WATCH_KEY)
+    rounds = proposed["review_progress"]["record"]["rounds"]
+    rounds[-1]["recoveries"][0]["status"] = "open"
+    rounds[-2]["challenges"][0]["decision_reason"] = "Different trace"
+    assert_update_refused(folder=tmp_path, saved=saved, proposed=proposed)
+    rounds[-2]["challenges"][0] = dict(challenge("accepted"), round=3)
+    rounds[-1]["repairs"][PACKAGES] = "Another approach"
+    assert_update_refused(folder=tmp_path, saved=saved, proposed=proposed)
+
+
+@pytest.mark.parametrize("field, change", [
+    ("challenges", {"id": COMPILER}),
+    ("challenges", {"round": 2}),
+    ("challenges", {"reason": "A different failure"}),
+    ("challenges", {"prior_diagnosis": "Different starting point"}),
+    ("recoveries", {"attempts": 2}),
+    ("recoveries", {"evidence": "A different trace"}),
+    ("recoveries", {"reason": "A different failure"}),
+])
+def test_a_resolution_cannot_replace_the_saved_request(tmp_path, *, field, change):
+    saved = pending_receipt(field)
+    watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    updated = watch_state.read_state(tmp_path, WATCH_KEY)
+    receipt = updated["review_progress"]["record"]["rounds"][-1][field][0]
+    receipt.update({"decision": "accepted"} if field == "challenges" else {"status": "open"})
+    receipt.update(change)
+    assert_update_refused(folder=tmp_path, saved=saved, proposed=updated)
+    updated["review_progress"]["record"]["rounds"][-1][field].clear()
+    assert_update_refused(folder=tmp_path, saved=saved, proposed=updated)
+
+
+def approved_draft():
+    state = watch_with_thread_fix(verified=True)
+    state["review_progress"]["replies"][COMMENT].update(delivery="draft", reply_id=None)
+    return state
+
+
+def change_reply(state, **change):
+    updated = deepcopy(state)
+    updated["review_progress"]["replies"][COMMENT].update(change)
+    return updated
+
+
+def save_against_snapshot(folder, *, previous, proposed):
+    try:
+        return watch_state.write_state(folder, WATCH_KEY, proposed, previous=previous)
+    except TypeError as error:
+        if "unexpected keyword argument 'previous'" in str(error):
+            pytest.fail(f"Cannot claim a reply against its saved snapshot: {error}")
+        raise
+
+
+@pytest.mark.parametrize("retry", [False, True], ids=["initial send", "retry after reconciliation"])
+def test_only_one_of_two_concurrent_writers_can_send_the_same_reply(tmp_path, *, retry):
+    saved = approved_draft()
+    if retry:
+        saved = change_reply(saved, delivery="uncertain")
+    watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    ready = Barrier(2, timeout=5)
+    sends = []
+
+    def claim_and_send(_):
+        snapshot = watch_state.read_state(tmp_path, WATCH_KEY)
+        proposed = change_reply(snapshot, delivery="uncertain", retries=int(retry))
+        ready.wait()
+        claimed = save_against_snapshot(tmp_path, previous=snapshot, proposed=proposed)
+        if claimed is True:
+            sends.append((COMMENT, proposed["review_progress"]["replies"][COMMENT]["draft"]))
+        return claimed
+
+    with ThreadPoolExecutor(max_workers=2) as senders:
+        results = list(senders.map(claim_and_send, range(2)))
+    assert sends == [(COMMENT, DRAFT)]
+    assert results.count(True) == results.count(False) == 1
+    claimed = change_reply(saved, delivery="uncertain", retries=int(retry))
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == claimed
+    assert save_against_snapshot(tmp_path, previous=saved, proposed=claimed) is False
+    assert save_against_snapshot(tmp_path, previous=claimed, proposed=claimed) is False
+
+
+def test_a_changed_poll_invalidates_a_send_even_when_the_saved_draft_matches(tmp_path):
+    previous = approved_draft()
+    watch_state.write_state(tmp_path, WATCH_KEY, previous)
+    later = dict(previous, reviewed_shas=[FIX_HEAD, "3" * 40])
+    watch_state.write_state(tmp_path, WATCH_KEY, later)
+    proposed = change_reply(previous, delivery="uncertain")
+    with pytest.raises(watch_state.WatchStateError):
+        save_against_snapshot(tmp_path, previous=previous, proposed=proposed)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == later
+
+
+def test_an_unversioned_save_cannot_authorize_a_send_even_after_a_restart(tmp_path):
+    draft = approved_draft()
+    watch_state.write_state(tmp_path, WATCH_KEY, draft)
+    uncertain = change_reply(draft, delivery="uncertain")
+    assert not watch_state.write_state(tmp_path, WATCH_KEY, uncertain)
+    restart = watch_state.start_new_watch(watch_state.read_state(tmp_path, WATCH_KEY), NEW_WINDOW_START)
+    assert not watch_state.write_state(tmp_path, WATCH_KEY, restart)
+    assert save_against_snapshot(tmp_path, previous=restart, proposed=restart) is False
+    retry = change_reply(restart, retries=1)
+    assert save_against_snapshot(tmp_path, previous=restart, proposed=retry) is True
+    posted = change_reply(retry, delivery="posted", reply_id=REPLY)
+    assert save_against_snapshot(tmp_path, previous=retry, proposed=posted) is True
+    assert_update_refused(folder=tmp_path, saved=posted, proposed=change_reply(posted, retries=0))
+
+
+@pytest.mark.parametrize("before, change", [
+    pytest.param({}, {"draft": "Outro texto."}, id="swapped draft"),
+    pytest.param({}, {"retries": 1}, id="first send spends a retry"),
+    pytest.param({"delivery": "uncertain"}, {"draft": "Outro texto.", "retries": 1}, id="different retry body"),
+    pytest.param({"delivery": "uncertain", "retries": 1}, {"retries": 0}, id="refund"),
+    pytest.param({"delivery": "uncertain", "retries": 1}, {}, id="refund by omission"),
+    pytest.param({"delivery": "uncertain", "retries": 1}, {"retries": 2}, id="second retry"),
+])
+def test_a_reply_claim_preserves_the_exact_draft_and_the_spent_retry(tmp_path, *, before, change):
+    saved = change_reply(approved_draft(), **before)
+    watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    proposed = change_reply(saved, delivery="uncertain", **change)
+    if not change:
+        del proposed["review_progress"]["replies"][COMMENT]["retries"]
+    assert_update_refused(folder=tmp_path, saved=saved, proposed=proposed)
+    with pytest.raises(watch_state.WatchStateError):
+        save_against_snapshot(tmp_path, previous=saved, proposed=proposed)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == saved
+
+
+@pytest.mark.parametrize("count", [-1, 2, True, 1.0, "1", None])
+def test_a_corrupt_retry_count_blocks_both_save_and_reload(tmp_path, *, count):
+    corrupt = change_reply(approved_draft(), delivery="uncertain", retries=count)
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, corrupt)
+    watch_state.get_state_path(tmp_path, WATCH_KEY).write_text(json.dumps(corrupt), encoding="utf-8")
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.read_state(tmp_path, WATCH_KEY)
+
+
+EXHAUSTED_HEAD = f"{8:040x}"
+INDEPENDENT = dict(NEXT_ASSIGNMENT, revision=EXHAUSTED_HEAD)
+
+
+def assign_after_hold(state, *, expected=INDEPENDENT):
+    updated = assign_comment(state=state, expected=expected)
+    progress = updated["review_progress"]
+    progress.setdefault("held_records", []).append(progress["completed_records"].pop())
+    if not progress["completed_records"]:
+        del progress["completed_records"]
+    return updated
+
+
+def exhausted_watch():
+    saved = watch_with_thread_fix(verified=False)
+    saved["review_progress"]["record"] = failed_review(8)
+    return saved
+
+
+def test_an_independent_comment_can_start_after_exhaustion_without_approving_the_blocked_fix(tmp_path):
+    exhausted = exhausted_watch()
+    watch_state.write_state(tmp_path, WATCH_KEY, exhausted)
+    blocked = saved_decision(tmp_path, index=8)
+    assert blocked.result == "blocked"
+    assert blocked.open_ids == (PACKAGES,)
+    assert not blocked.can_review
+    pending = assign_after_hold(watch_state.read_state(tmp_path, WATCH_KEY))
+    save_and_assert_accepted(tmp_path, state=pending)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == pending
+    restart = watch_state.start_new_watch(watch_state.read_state(tmp_path, WATCH_KEY), NEW_WINDOW_START)
+    save_and_assert_accepted(tmp_path, state=restart)
+    resumed = watch_state.read_state(tmp_path, WATCH_KEY)
+    assert resumed["review_progress"]["held_records"] == [exhausted["review_progress"]["record"]]
+    assert resumed["review_progress"].get("completed_records", []) == []
+    assert resumed["review_progress"]["replies"] == pending["review_progress"]["replies"]
+    outcome = watch_state.review_decision(resumed, expected_assignment=INDEPENDENT, actual_revision=EXHAUSTED_HEAD)
+    assert outcome.result == "pending"
+    assert outcome.round == 1
+    assert outcome.closed_ids == ()
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.review_decision(resumed, expected_assignment=assignment(EXHAUSTED_HEAD), actual_revision=EXHAUSTED_HEAD)
+
+
+@pytest.mark.parametrize("record", [
+    pytest.param(thread_review(verified=False), id="pending correction"),
+    pytest.param(failed_review(7), id="one more round available"),
+    pytest.param(approval_without_check(), id="incomplete approval"),
+    pytest.param(thread_review(verified=True), id="verified approval"),
+])
+def test_only_an_exhausted_unresolved_review_can_be_held(tmp_path, *, record):
+    state = watch_with_thread_fix(verified=False)
+    state["review_progress"]["record"] = record
+    watch_state.write_state(tmp_path, WATCH_KEY, state)
+    expected = dict(INDEPENDENT, revision=record["assignment"]["revision"])
+    assert_update_refused(folder=tmp_path, saved=state, proposed=assign_after_hold(state, expected=expected))
+
+
+@pytest.mark.parametrize("expected", [
+    pytest.param(dict(INDEPENDENT, scope=assignment()["scope"]), id="same scope and head"),
+    pytest.param(dict(INDEPENDENT, review_id=assignment()["review_id"]), id="same review identity"),
+    pytest.param(NEXT_ASSIGNMENT, id="different head"),
+])
+def test_holding_an_exhausted_review_requires_an_independent_assignment_at_the_same_head(tmp_path, *, expected):
+    saved = exhausted_watch()
+    watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    assert_update_refused(folder=tmp_path, saved=saved, proposed=assign_after_hold(saved, expected=expected))
+
+
+def test_a_hold_cannot_restore_watch_allowances_or_replace_evidence(tmp_path):
+    saved = exhausted_watch()
+    watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    pending = assign_after_hold(saved)
+    assert_update_refused(folder=tmp_path, saved=saved, proposed=dict(pending, rounds_spent=0))
+    rewritten = deepcopy(pending)
+    rewritten["review_progress"]["held_records"][0]["rounds"][0]["candidates"][0]["reason"] = "Another trace"
+    assert_update_refused(folder=tmp_path, saved=saved, proposed=rewritten)
+    completed = deepcopy(pending)
+    current = completed["review_progress"]["record"]["rounds"][0]
+    passed = review(1)
+    for result in passed["specialists"] + passed["checks"]:
+        result["revision"] = EXHAUSTED_HEAD
+    current.update(verdict="pass", specialists=passed["specialists"], checks=passed["checks"])
+    assert_update_refused(folder=tmp_path, saved=saved, proposed=completed)
+
+
+def test_later_polls_cannot_drop_or_edit_the_held_review(tmp_path):
+    saved = assign_after_hold(exhausted_watch())
+    watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    lost = deepcopy(saved)
+    del lost["review_progress"]["held_records"]
+    assert_update_refused(folder=tmp_path, saved=saved, proposed=lost)
+    rewritten = deepcopy(saved)
+    rewritten["review_progress"]["held_records"][0]["rounds"][0]["candidates"][0]["reason"] = "Other evidence"
+    assert_update_refused(folder=tmp_path, saved=saved, proposed=rewritten)
+
+
+@pytest.mark.parametrize("expected", [
+    pytest.param(dict(INDEPENDENT, scope=assignment()["scope"]), id="held scope and head"),
+    pytest.param(dict(INDEPENDENT, review_id=assignment()["review_id"]), id="held identity"),
+])
+def test_a_reload_cannot_give_a_held_assignment_another_allowance(tmp_path, *, expected):
+    replay = assign_after_hold(exhausted_watch(), expected=expected)
+    watch_state.get_state_path(tmp_path, WATCH_KEY).write_text(json.dumps(replay), encoding="utf-8")
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.read_state(tmp_path, WATCH_KEY)
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.review_decision(replay, expected_assignment=expected, actual_revision=EXHAUSTED_HEAD)
+
+
+@pytest.mark.parametrize("history", [
+    pytest.param([failed_review(7)], id="still reviewable"),
+    pytest.param([thread_review(verified=True)], id="approval"),
+    pytest.param([failed_review(8)] * 2, id="duplicate held assignment"),
+    pytest.param(None, id="invalid list"),
+])
+def test_corrupt_held_reviews_block_reload_and_direct_decisions(tmp_path, *, history):
+    saved = assign_after_hold(exhausted_watch())
+    saved["review_progress"]["held_records"] = history
+    watch_state.get_state_path(tmp_path, WATCH_KEY).write_text(json.dumps(saved), encoding="utf-8")
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.read_state(tmp_path, WATCH_KEY)
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.review_decision(saved, expected_assignment=INDEPENDENT, actual_revision=EXHAUSTED_HEAD)
