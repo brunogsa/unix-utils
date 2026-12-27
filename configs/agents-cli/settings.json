@@ -347,6 +347,15 @@
     ],
     "SessionStart": [
       {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/report-execution-state.py --client claude --version 2.1.353"
+          }
+        ]
+      },
+      {
         "matcher": "startup|clear|resume|fork",
         "hooks": [
           {

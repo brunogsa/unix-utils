@@ -102,6 +102,15 @@
     ],
     "SessionStart": [
       {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/report-execution-state.py --client codex --version 0.180.0"
+          }
+        ]
+      },
+      {
         "hooks": [
           {
             "type": "command",
