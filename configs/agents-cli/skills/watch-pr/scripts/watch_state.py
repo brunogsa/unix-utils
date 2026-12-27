@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 
 from quality_metrics.atomic_write import write_text_atomically
 from review.decisions import decide
-from review.history import InvalidHistory, parse_json, validate_record
+from review.history import InvalidHistory, distinct_rounds, parse_json, validate_record
 
 WATCH_KEY_PATTERN = re.compile(r"^[\w.-]+/[\w.-]+#[0-9]+$")
 
@@ -269,8 +269,8 @@ def _check_record_update(*, saved, record):
         raise WatchStateError(f"Cannot replace review {expected['review_id']}")
     if saved.get("legacy_attempts", []) != record.get("legacy_attempts", []):
         raise WatchStateError(f"Cannot replace earlier attempts for review {expected['review_id']}")
-    earlier = saved["rounds"]
-    current = record["rounds"]
+    earlier = list(distinct_rounds(saved))
+    current = list(distinct_rounds(record))
     if len(current) < len(earlier):
         raise WatchStateError(f"Cannot discard rounds of review {expected['review_id']}")
     for previous, updated in zip(earlier, current):

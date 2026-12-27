@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 import json
 import re
 from types import MappingProxyType
@@ -358,7 +358,7 @@ class History(NamedTuple):
     legacy_closures: Mapping[str, int]
 
 
-def _deliveries(data):
+def distinct_rounds(data: dict) -> Iterator[dict]:
     previous = None
     for value in _items(data.get("rounds"), "rounds"):
         item = _object(value, "round")
@@ -413,8 +413,8 @@ def require_continuity(*, previous: dict, history: dict, saved: History, propose
     for field in ("review_id", "base", "mode"):
         if assignment[field] != history["assignment"][field]:
             raise InvalidHistory(f"Review assignment changed {field}")
-    prior = list(_deliveries(previous))
-    rounds = list(_deliveries(history))
+    prior = list(distinct_rounds(previous))
+    rounds = list(distinct_rounds(history))
     if len(rounds) < len(prior):
         raise InvalidHistory("Earlier rounds must match the saved review")
     if prior:
@@ -428,7 +428,7 @@ def require_continuity(*, previous: dict, history: dict, saved: History, propose
 def _ordered_rounds(data, assignment, canonical):
     rounds = []
     previous = None
-    for index, item in enumerate(_deliveries(data), start=1):
+    for index, item in enumerate(distinct_rounds(data), start=1):
         _require(item, "index", index)
         _require(item, "prior_revision", previous.revision if previous else None)
         _require(item, "previous_verdict", previous.verdict if previous else None)
@@ -479,7 +479,7 @@ def _validate_coverage(record: dict, history: History) -> None:
     assignment = history.assignment
     previous = None
     outstanding = history.unresolved_legacy_ids
-    for data, current in zip(_deliveries(record), history.rounds):
+    for data, current in zip(distinct_rounds(record), history.rounds):
         scope = _text(data.get("scope"), "scope")
         criteria = _names(data, "criteria")
         if current.index == len(history.rounds):
