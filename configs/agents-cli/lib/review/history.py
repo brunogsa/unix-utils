@@ -310,6 +310,12 @@ class Recovery(NamedTuple):
     authorized: bool | None = None
     repair_reserved: bool | None = None
 
+    def has_progress(self) -> bool:
+        return any(value is not None for value in (
+            self.investigator, self.cause, self.causal_evidence, self.approach,
+            self.confirmation, self.authorized, self.repair_reserved,
+        ))
+
 
 @dataclass(frozen=True)
 class ReviewRound:

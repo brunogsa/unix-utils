@@ -128,7 +128,11 @@ def _review_progress(state):
 def _saved_history(record):
     try:
         assignment = record["assignment"]
-        return validate_record(record, expected_assignment=assignment, actual_revision=assignment["revision"])
+        history = validate_record(record, expected_assignment=assignment, actual_revision=assignment["revision"])
+        for current in history.rounds:
+            if any(entry.has_progress() for entry in current.recoveries):
+                raise WatchStateError("Watch cannot dispatch or verify a recovery reservation")
+        return history
     except (KeyError, TypeError, InvalidHistory) as error:
         raise WatchStateError(f"Invalid saved review record: {error}") from error
 

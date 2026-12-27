@@ -64,10 +64,7 @@ class _Defect(NamedTuple):
         entry = self.original_recovery(current)
         if entry is None:
             return _Action.RECOVERY
-        if all(value is None for value in (
-            entry.investigator, entry.cause, entry.causal_evidence, entry.approach,
-            entry.confirmation, entry.authorized, entry.repair_reserved,
-        )):
+        if not entry.has_progress():
             return _Action.INVESTIGATE
         if entry.repair_reserved is False and _confirmed_repair(entry, history=history):
             return _Action.RESERVE_REPAIR

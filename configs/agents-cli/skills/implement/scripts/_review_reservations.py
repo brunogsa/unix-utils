@@ -81,20 +81,13 @@ def _recovery_receipt(*, task_id: str, saved: History, entry: Recovery) -> Dispa
     return None
 
 
-def _has_recovery_progress(entry: Recovery) -> bool:
-    return any(value is not None for value in (
-        entry.investigator, entry.cause, entry.causal_evidence, entry.approach,
-        entry.confirmation, entry.authorized, entry.repair_reserved,
-    ))
-
-
 def _recovery_changes(*, saved: History | None, proposed: History) -> list[Recovery]:
     if not proposed.rounds:
         return []
     prior = saved.rounds[-1].recoveries if saved and saved.rounds else ()
     return [
         item for item in proposed.rounds[-1].recoveries
-        if item not in prior and _has_recovery_progress(item)
+        if item not in prior and item.has_progress()
     ]
 
 
@@ -153,7 +146,7 @@ def validate_update(*, task: dict, saved: History | None, history: History, upda
 def require_saved_reservations(*, saved: History | None, proposed: History) -> None:
     for current in proposed.rounds[:-1]:
         for entry in current.recoveries:
-            if not _has_recovery_progress(entry):
+            if not entry.has_progress():
                 continue
             if saved is None or current.index > len(saved.rounds):
                 raise InvalidHistory(f"{entry.id} requires a prior recovery record")
