@@ -13,7 +13,9 @@ instructions-budget: 64
 - [Instruction] Use the [skill taxonomy](references/skill-taxonomy.md) to create or split skills, assign ownership, place formats or choose reference examples.
   - [Why] Consistent names, roles and file locations make it easier to follow the harness as it changes.
 
-[Budget overrides](references/budget-overrides.md) cover overages and exceptions. [Agent dispatch](../dispatch-and-verify-agents/SKILL.md) covers delegation.
+[Budget overrides](references/budget-overrides.md) cover overages and exceptions.
+
+Use [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) for one assignment and [swarm](../swarm/SKILL.md) to coordinate workers.
 
 [Evaluate-skill](../evaluate-skill/SKILL.md) runs evals to test triggers, grade outputs, compare variants and improve descriptions.
 

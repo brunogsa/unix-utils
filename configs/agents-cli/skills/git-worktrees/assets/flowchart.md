@@ -77,6 +77,8 @@ flowchart TD
 
 ### Create and dispatch the wave
 
+Use [swarm](../../swarm/SKILL.md) to coordinate workers within the available capacity.
+
 After all reports pass the acceptance check, continue to [Rebase and integrate accepted branches](#rebase-and-integrate-accepted-branches).
 
 ```mermaid
@@ -86,7 +88,7 @@ flowchart TD
   n6a --> n6b["6b. Link needed artifacts and read-only dependencies, and copy environment files"]:::state
   n6b --> n6c["6c. Record the item's branch and checkout in the caller's ledger when present"]:::state
   n6c --> n6
-  n6 -->|"No"| n7["7. Dispatch caller-selected agents together (caller configuration · ∥ · background) with checkout and branch"]:::dispatch
+  n6 -->|"No"| n7["7. Swarm dispatches eligible workers (caller configuration · ∥ · background) with checkout and branch"]:::dispatch
   n7 -.->|"If the caller queries again mid-wave"| n7a["7a. Exclude in-flight items and check live siblings for path overlap"]
   n7 --> n8["8. Run the caller's acceptance check as each report arrives"]
   n8 --> n9{"9. All reports accepted?"}
@@ -151,8 +153,8 @@ def git_worktrees(candidates, files_by_item, base_commit, slug):
         if ledger_exists():
             mark_in_flight(item, item.branch, item.path)  # 6c ·
 
-    # 7 · Supply each worktree path and branch in one concurrent dispatch.
-    reports = dispatch_wave(wave)
+    # 7 · Give swarm each worktree path and branch. Queue work beyond capacity.
+    reports = swarm(wave, within_capacity=True)
     # 7a · A caller with no ledger dispatches once. Any top-up accounts
     # for live tasks and repeats both path-overlap checks.
     if caller_requests_top_up():

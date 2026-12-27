@@ -1,4 +1,4 @@
-# Dispatch in Codex
+# Dispatch one agent in Codex
 
 Start `harness-reviewer` with `fork_turns="none"` (legacy `fork_context=false`). The guard rejects inherited context and child calls from an identified reviewer. File restrictions rely on instructions.
 
