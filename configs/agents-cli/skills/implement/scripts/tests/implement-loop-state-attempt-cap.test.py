@@ -845,6 +845,174 @@ def test_opening_a_pending_recovery_keeps_the_repair_on_hold_after_restart(tmp_p
     assert report(path, "--eligible-set")["tasks"] == []
 
 
+INDEPENDENT = "duplicate-order"
+
+
+def discover_order_defect(entry, key, evidence):
+    entry["remaining"].append(key)
+    entry["candidates"].append({
+        "id": key, "aliases": [], "category": "requirement", "evidence": evidence,
+        "ruling": "confirmed", "reason": "Reproduced in orders.py", "ruling_id": key,
+        "ruling_revision": entry["revision"], "ruling_round": entry["index"],
+    })
+
+
+def mixed_recovery(count=4):
+    history = recovery_history(count)
+    discover_order_defect(history["rounds"][3], INDEPENDENT, "Retry creates a duplicate order")
+    for entry in history["rounds"][4:]:
+        entry.update(attempted=[], repairs={}, remaining=[DEFECT, INDEPENDENT])
+    return history
+
+
+@pytest.mark.parametrize("handoff", ["missing", "pending"])
+def test_only_an_open_handoff_releases_the_independent_repair_after_restart(tmp_path, handoff):
+    opened = mixed_recovery()
+    previous = deepcopy(opened)
+    recoveries = previous["rounds"][-1]["recoveries"]
+    if handoff == "missing":
+        recoveries.clear()
+    else:
+        recoveries[0]["status"] = "pending"
+    path = saved_run(tmp_path, previous, previous=previous)
+    state = json.loads(path.read_text())
+    state["tasks"].append({"id": "5", "status": "pending", "depends_on": ["4"]})
+    state["attempts"].append(attempt("timeout", SIG_TIMEOUT))
+    path.write_text(json.dumps(state))
+    assert report(path)["action"] == "recovery"
+    assert report(path, "--next-eligible")["task"] == "none"
+    assert report(path, "--eligible-set")["tasks"] == []
+
+    result = save_review(path, previous, opened)
+    assert result.returncode == 0, result.stderr
+    before = path.read_bytes()
+    assert report(path)["action"] == "retry"
+    assert report(path, "--next-eligible")["task"] == "4"
+    assert report(path, "--eligible-set")["tasks"] == ["4"]
+    assert report(path, "--budget")["non_pass_dispatches"] == 1
+    assert path.read_bytes() == before
+
+
+def test_opening_recovery_after_a_sibling_finishes_resumes_repair_once_and_replay_preserves_newer_work(tmp_path):
+    opened = mixed_recovery()
+    pending = deepcopy(opened)
+    pending["rounds"][-1]["recoveries"][0]["status"] = "pending"
+    path = saved_run(tmp_path, pending, previous=pending, status="in_progress")
+    state = json.loads(path.read_text())
+    state["tasks"].append({"id": "5", "status": "done", "depends_on": []})
+    sibling = {"task": "5", "result": "pass", "signature": "Orders exported"}
+    state["attempts"].append(sibling)
+    path.write_text(json.dumps(state))
+    assert report(path)["action"] == "wait"
+
+    result = save_review(path, pending, opened)
+    assert result.returncode == 0, result.stderr
+    verdict = report(path)
+    assert (verdict["task"], verdict["action"]) == ("4", "retry")
+    saved = json.loads(path.read_text())
+    assert saved["attempts"] == [*state["attempts"][:-2], sibling, state["attempts"][-2]]
+    assert saved["tasks"][0]["review_history"] == opened
+    saved["tasks"].append({"id": "6", "status": "in_progress", "depends_on": []})
+    saved["attempts"].append({"task": "6", "result": "pass", "signature": "Stock counted"})
+    path.write_text(json.dumps(saved))
+    before = path.read_bytes()
+    assert save_review(path, pending, opened).returncode == 0
+    assert path.read_bytes() == before
+    assert report(path)["task"] == "6"
+    assert report(path, "--budget")["non_pass_dispatches"] == 0
+
+
+def test_closing_the_independent_repair_keeps_recovery_open_and_dependents_waiting(tmp_path):
+    previous = mixed_recovery()
+    completed = mixed_recovery(5)
+    completed["rounds"][-1].update(
+        attempted=[INDEPENDENT], repairs={INDEPENDENT: "Enforce unique order IDs"},
+        closed=[INDEPENDENT], remaining=[DEFECT],
+    )
+    path = saved_run(tmp_path, completed, previous=previous)
+    state = json.loads(path.read_text())
+    state["tasks"].append({"id": "5", "status": "pending", "depends_on": ["4"]})
+    path.write_text(json.dumps(state))
+    finish_round(path, previous, completed)
+    assert report(path)["action"] == "recovery"
+    assert DEFECT in report(path)["reason"]
+    assert report(path, "--next-eligible")["task"] == "none"
+    assert report(path, "--eligible-set")["tasks"] == []
+
+
+@pytest.mark.parametrize("verdict", ["fail", "pass"])
+def test_the_independent_repair_cannot_authorize_repair_of_the_held_defect_or_approval(tmp_path, verdict):
+    previous = mixed_recovery()
+    proposed = mixed_recovery(5)
+    final = proposed["rounds"][-1]
+    final.update(attempted=[INDEPENDENT, DEFECT], repairs={INDEPENDENT: "Enforce unique order IDs", DEFECT: "Retry"})
+    if verdict == "pass":
+        final.update(verdict="pass", closed=[INDEPENDENT, DEFECT], remaining=[])
+        final["specialists"][0].update(outcome="pass", evidence="Both orders saved once")
+    path = saved_run(tmp_path, proposed, previous=previous)
+    before = path.read_bytes()
+    assert save_review(path, previous, proposed).returncode == 1
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("status", ["blocked", "done", "in_progress"])
+def test_an_independent_repair_cannot_dispatch_a_stopped_completed_or_running_task(tmp_path, status):
+    history = mixed_recovery()
+    path = saved_run(tmp_path, history, previous=history, status=status)
+    assert report(path, "--next-eligible")["task"] == "none"
+    assert report(path, "--eligible-set")["tasks"] == []
+
+
+def stalled_order_repairs(count):
+    history = mixed_recovery(count)
+    for entry in history["rounds"][4:]:
+        entry.update(attempted=[INDEPENDENT], repairs={INDEPENDENT: f"Retry order creation {entry['index']} times"})
+    return history
+
+
+def test_an_open_handoff_cannot_release_a_second_defect_awaiting_a_challenge(tmp_path):
+    history = stalled_order_repairs(6)
+    path = saved_run(tmp_path, history, previous=history)
+    assert report(path)["action"] == "challenge"
+    assert report(path, "--next-eligible")["task"] == "none"
+    assert report(path, "--eligible-set")["tasks"] == []
+
+
+def test_every_held_defect_needs_its_own_open_handoff_before_a_new_repair_can_start(tmp_path):
+    opened = stalled_order_repairs(7)
+    opened["rounds"][5]["challenges"] = [{
+        "id": INDEPENDENT, "round": 6, "decision": "accepted", "decision_reason": "Verified duplicate requests",
+        "prior_diagnosis": "Lost response", "revised_diagnosis": "Repeated order ID",
+        "revised_approach": "Enforce unique order IDs", "reason": "Two repairs stalled",
+    }]
+    final = opened["rounds"][-1]
+    final["repairs"][INDEPENDENT] = "Enforce unique order IDs"
+    discover_order_defect(final, "wrong-total", "Shipping charged twice")
+    final["recoveries"] = [{
+        "id": INDEPENDENT, "round": 7, "status": "open", "attempts": 3,
+        "evidence": "Duplicate order persisted", "reason": "Investigate replayed requests",
+    }]
+    pending = deepcopy(opened)
+    pending["rounds"][-1]["recoveries"][0]["status"] = "pending"
+    path = saved_run(tmp_path, pending, previous=pending)
+    assert report(path)["action"] == "recovery"
+    assert report(path, "--next-eligible")["task"] == "none"
+    assert report(path, "--eligible-set")["tasks"] == []
+
+    finish_round(path, pending, opened)
+    assert report(path)["action"] == "retry"
+    assert report(path, "--next-eligible")["task"] == "4"
+    assert report(path, "--eligible-set")["tasks"] == ["4"]
+
+
+def test_the_eighth_failure_stops_independent_repair_even_with_an_open_handoff(tmp_path):
+    history = mixed_recovery(8)
+    path = saved_run(tmp_path, history, previous=history)
+    assert report(path)["action"] == "stuck"
+    assert report(path, "--next-eligible")["task"] == "none"
+    assert report(path, "--eligible-set")["tasks"] == []
+
+
 @pytest.mark.parametrize("field", ["challenges", "recoveries"])
 def test_finishing_a_pending_handoff_cannot_rewrite_its_original_evidence(tmp_path, field):
     if field == "challenges":
