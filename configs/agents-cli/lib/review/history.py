@@ -105,6 +105,7 @@ def _legacy_head(value):
 def _legacy(data, canonical):
     attempts = _items(data.get("legacy_attempts", []), "legacy_attempts")
     unresolved = {}
+    closures: dict[str, int] = {}
     for value in attempts:
         attempt = _object(value, "legacy attempt")
         _require(attempt, "result", "fail")
@@ -121,10 +122,11 @@ def _legacy(data, canonical):
             if key in opened or key not in unresolved or unresolved[key] == head:
                 raise InvalidHistory(f"{key} requires a verified closure on a different revision")
             del unresolved[key]
+            closures[key] = closures.get(key, 0) + 1
         for key in opened:
             canonical[key] = key
             unresolved[key] = head
-    return tuple(_frozen(attempt) for attempt in attempts), tuple(unresolved)
+    return tuple(_frozen(attempt) for attempt in attempts), tuple(unresolved), MappingProxyType(closures)
 
 
 class _FrozenList(tuple):
@@ -177,6 +179,9 @@ class Candidate(NamedTuple):
     reason: str | None
 
 
+_CATEGORIES = ("regression", "requirement", "safety", "suggestion", "unrelated")
+
+
 def _candidates(data, canonical):
     candidates = []
     for value in _items(data.get("candidates"), "candidates"):
@@ -191,7 +196,7 @@ def _candidates(data, canonical):
             _choice(ruling, f"{key} ruling", ("confirmed", "rejected", "duplicate"))
             _text(reason, f"{key} reason")
         candidates.append(Candidate(
-            identity, submitted_id, aliases, _text(item.get("category"), f"{key} category"),
+            identity, submitted_id, aliases, _choice(item.get("category"), f"{key} category", _CATEGORIES),
             _text(item.get("evidence"), f"{key} evidence"), ruling, reason,
         ))
     _unique([candidate.id for candidate in candidates], "candidate")
@@ -350,6 +355,7 @@ class History(NamedTuple):
     unresolved_legacy_ids: tuple[str, ...]
     rounds_spent: int
     canonical_ids: Mapping[str, str]
+    legacy_closures: Mapping[str, int]
 
 
 def _deliveries(data):
@@ -391,9 +397,9 @@ def validate_history(record: object, *, expected_assignment: dict, actual_revisi
         _require(assignment._asdict(), field, value)
     _require(data["assignment"], "revision", actual_revision)
     canonical = {}
-    legacy, unresolved = _legacy(data, canonical)
+    legacy, unresolved, closures = _legacy(data, canonical)
     rounds = _ordered_rounds(data, assignment, canonical)
-    return History(assignment, rounds, legacy, unresolved, len(legacy) + len(rounds), MappingProxyType(canonical))
+    return History(assignment, rounds, legacy, unresolved, len(legacy) + len(rounds), MappingProxyType(canonical), closures)
 
 
 def _validate_rulings(data: dict, current: ReviewRound) -> None:

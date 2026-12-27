@@ -36,9 +36,10 @@ class _Defect(NamedTuple):
     recurrences: int = 0
     last_repair: str = ""
     accepted_approach: str | None = None
+    in_recovery: bool = False
 
     def action(self) -> _Action:
-        if self.stalls >= _RECOVER_AT:
+        if self.in_recovery or self.stalls >= _RECOVER_AT:
             return _Action.RECOVERY
         if self.stalls == _CHALLENGE_AT and not self.accepted_approach:
             return _Action.CHALLENGE
@@ -57,7 +58,7 @@ class _Defect(NamedTuple):
     def reopen(self) -> "_Defect":
         if not self.closed:
             return self
-        return _Defect(stalls=self.stalls + 1, recurrences=self.recurrences + 1)
+        return self._replace(closed=False, stalls=self.stalls + 1, recurrences=self.recurrences + 1)
 
     def after_repair(self, verified: bool) -> "_Defect":
         if verified:
@@ -98,14 +99,43 @@ def _review_findings(defects: dict[str, _Defect], current: ReviewRound) -> None:
             defects[challenge.id] = defects[challenge.id].reassess(challenge)
 
 
+def _legacy_defects(history: History) -> dict[str, _Defect]:
+    defects = {key: _Defect() for key in history.unresolved_legacy_ids}
+    for key, closures in history.legacy_closures.items():
+        returns = closures - 1
+        defect = _Defect(closed=True, stalls=returns, recurrences=returns)
+        defects[key] = defect.reopen() if key in defects else defect
+    return defects
+
+
+def _check_outcomes(*, defects: dict[str, _Defect], current: ReviewRound) -> list[str]:
+    reasons = []
+    for recovery in current.recoveries:
+        defect = defects.get(recovery.id)
+        if defect is None or defect.closed:
+            reasons.append(f"{recovery.id} requires an open defect for recovery")
+            continue
+        defects[recovery.id] = defect._replace(in_recovery=True)
+    open_ids = {key for key, defect in defects.items() if not defect.closed}
+    if open_ids and current.verdict == "pass":
+        reasons.append(f"Approval requires closing open defects {sorted(open_ids)}")
+    for key in sorted(open_ids.symmetric_difference(current.remaining)):
+        reasons.append(f"Round {current.index} remaining defects conflict with the evidence for {key}")
+    for key in current.closed:
+        if key not in current.attempted:
+            reasons.append(f"Round {current.index} requires a repair before closing {key}")
+    return reasons
+
+
 def _replay(history: History) -> tuple[dict[str, _Defect], tuple[str, ...]]:
     reasons = []
-    defects = {key: _Defect() for key in history.unresolved_legacy_ids}
+    defects = _legacy_defects(history)
     for current in history.rounds[:max(0, _limit(history) - len(history.legacy_attempts))]:
         if current.verdict == "pending":
             break
         reasons.extend(_review_repairs(defects=defects, current=current))
         _review_findings(defects, current)
+        reasons.extend(_check_outcomes(defects=defects, current=current))
     return defects, tuple(reasons)
 
 
@@ -113,14 +143,12 @@ def _limit(history: History) -> int:
     return 1 if history.assignment.mode == "single" else _MAX_ROUNDS
 
 
-def _outcome(*, history: History, open_ids: tuple[str, ...], reasons: tuple[str, ...]) -> str:
+def _outcome(*, history: History, reasons: tuple[str, ...]) -> str:
     if history.rounds_spent > _limit(history) or reasons:
         return "blocked"
     if not history.rounds:
-        return "pending"
+        return "blocked" if history.rounds_spent == _limit(history) else "pending"
     verdict = history.rounds[-1].verdict
-    if open_ids and verdict == "pass":
-        return "blocked"
     if history.rounds_spent == _MAX_ROUNDS and verdict == "fail":
         return "blocked"
     return verdict
@@ -139,7 +167,7 @@ def decide(history: History) -> Decision:
     defects, reasons = _replay(history)
     open_ids = tuple(key for key, defect in defects.items() if not defect.closed)
     closed_ids = tuple(key for key, defect in defects.items() if defect.closed)
-    result = _outcome(history=history, open_ids=open_ids, reasons=reasons)
+    result = _outcome(history=history, reasons=reasons)
     pending_checks, confirmations = _pending_results(history)
     outstanding = pending_checks + confirmations
     if outstanding and result in ("pass", "fail"):
