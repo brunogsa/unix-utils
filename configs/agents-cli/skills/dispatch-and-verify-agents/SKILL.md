@@ -140,6 +140,16 @@ Save the completed round and decision before editing. Return `round`, `result`, 
 
 - On `fail`, honor the caller's fix selection and authorization. When `can_review` permits, batch only independently upheld blockers with action `repair` in one fixer call. Without another assessment, stop and report.
 
-- For `challenge`, save reassessment in this round and replay. Require the accepted approach next. For `recovery`, save the handoff before continuing independent work. Keep that ID open.
+- For `challenge`, save the reassessment this round and require the accepted approach next. For `recovery`, save the [open handoff](../../formats/review-history.md#challenges-and-recoveries) and continue independent work.
+
+### Recover a stalled defect
+
+Use the caller's atomic review writer. Only the coordinator that saves a new reservation against unchanged history may dispatch. If interrupted, reread the record and leave spent reservations alone.
+
+1. On `investigate`, reserve one fresh read-only investigator. Supply the original ID, revision, attempts, evidence and reason. Request evidence for a new cause and a different approach.
+
+2. Have a separate read-only reviewer confirm the cause against that evidence. Record the result and check current authorization. Hold missing, stale or disputed evidence.
+3. On `reserve_repair`, confirm a verification round remains. Reserve one repair before sending the approved approach to the fixer.
+4. Check the change in the next round of the same review. Require independent closure and current checks before approval. A failed repair, recurrence or exhausted allowance leaves the defect on hold.
 
 The [workflow diagram](assets/flowchart.md) is for human readers. Never load it during dispatch.

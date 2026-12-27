@@ -51,9 +51,9 @@ Check the saved decision against the loop verdict. Missing evidence or authority
 
 - On `challenge`, complete missing or pending reassessments first. A `rejected` reassessment holds only its ID. Retry that ID only with the accepted revised diagnosis and approach.
 
-- On `recovery`, hold repairs until each required ID's latest saved handoff is verified `open`. Complete missing or pending handoffs only with evidence and authority.
+- On `recovery`, follow [stalled defect recovery](../../dispatch-and-verify-agents/SKILL.md#recover-a-stalled-defect). Complete pending handoffs only with evidence and authority. Leave approvals and dependent work on hold until independent closure.
 
-  Hold recovery IDs across restarts. Open recovery blocks task approval and dependents.
+  Use [`--save-review`](#save-a-task-review) to claim each action. Dispatch only on a successful save that returns the matching `task`, original `id` and `action` (`investigate` or `repair`). A second save, a missing receipt or a mismatch grants nothing. The saved decision stays on `recovery` after a successful claim.
 
 After reassessment or handoff, replay the task's saved decision without spending another round. Honor human stops and pending approvals.
 

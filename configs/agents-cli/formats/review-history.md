@@ -40,7 +40,16 @@ Each entry in a round's `challenges` or `recoveries` list contains a known `id`,
 
 - Challenges add `prior_diagnosis`, `revised_diagnosis`, `revised_approach`, `decision` (`accepted`, `rejected` or `pending`) and `decision_reason`.
 
-- Recoveries add `status` (`open` or `pending`), a nonnegative integer `attempts` and `evidence`. A pending recovery can change only its status to `open`. The defect remains open.
+- Recoveries add `status` (`open` or `pending`), a nonnegative integer `attempts` and `evidence`. A pending handoff can change only its status to `open`. Keep the original ID, reason and evidence.
+
+For one investigation after the third stall, bind the open record to the current `revision`. A record without that binding stays on hold. Save each transition against the exact previous record.
+
+1. Add `investigator` to reserve the investigation.
+2. Record the new `cause`, `causal_evidence` and `approach`. The independent `confirmation` identifies the verifier by `name` and matches the same `revision`, `cause` and `evidence` for that cause.
+
+3. Record the current permission in `authorized`. Change `repair_reserved` from false to true once to claim the repair. Both fields are booleans.
+
+The defect stays open until independent verification closes it on the new revision.
 
 ## Legacy attempts
 
