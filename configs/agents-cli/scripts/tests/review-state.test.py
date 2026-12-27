@@ -448,6 +448,39 @@ def test_a_second_return_requires_a_different_approach_from_the_last_verified_re
     assert decision(tmp_path, record)["actions"] == {PACKAGES: "challenge", MERGE: "repair"}
 
 
+def test_a_first_review_can_authorize_repair_of_a_confirmed_unrelated_defect(tmp_path):
+    current = review(1, discovered=(ENVIRONMENT,), remaining=(ENVIRONMENT,))
+    current["candidates"][0]["category"] = "unrelated"
+    result = decision(tmp_path, record_for(current))
+    assert result["round"] == 1
+    assert result["actions"] == {ENVIRONMENT: "repair"}
+
+
+def after_legacy_repairs(*, remaining: tuple[str, ...] = ()) -> dict:
+    repaired = (MERGE, PACKAGES)
+    current = review(1, discovered=(ENVIRONMENT,), attempted=repaired, closed=repaired, remaining=remaining)
+    current["candidates"][0]["category"] = "unrelated"
+    record = record_for(current)
+    record["legacy_attempts"] = [
+        {"result": "fail", "review": {"head": FIRST_HEAD, "open": list(repaired), "resolved": []}},
+    ]
+    return record
+
+
+def test_a_follow_up_can_pass_after_verified_legacy_repairs_despite_an_unrelated_finding(tmp_path):
+    result = decision(tmp_path, after_legacy_repairs())
+    assert result["round"] == 2
+    assert result["result"] == "pass", result
+    assert set(result["closed_ids"]) == {MERGE, PACKAGES}
+    assert result["open_ids"] == []
+    assert result["actions"] == {}
+
+
+def test_a_follow_up_cannot_authorize_an_unrelated_repair_after_a_legacy_failure(tmp_path):
+    record = after_legacy_repairs(remaining=(ENVIRONMENT,))
+    assert_refused(run_cli(tmp_path, record), ENVIRONMENT)
+
+
 def test_a_verified_legacy_closure_counts_once_when_the_same_defect_returns(tmp_path):
     current = review(1, discovered=(PACKAGES,), remaining=(MERGE, PACKAGES))
     current["candidates"][0]["category"] = "regression"
