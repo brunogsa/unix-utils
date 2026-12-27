@@ -20,7 +20,9 @@ Read this in §4 when a leg run fails or never returns, and in §4.1 when N is a
   - This also applies at N=1 when a repeated leg's only run and its retry both fail.
     - The leg's checks never ran. Without this finding the verdict would look as if they passed.
 
-  - Keep the findings from every other leg. As long as one leg finished, the failed runs do not fail the whole review.
+  - Keep the other legs' findings. Merge completed runs with successful [confirmation](confirmation-pass.md). Exclude every failed confirmation from the merge.
+
+  - Even a successful merge leaves the review [incomplete](../SKILL.md#41-merge-the-legs-files-into-one-verdict) while required evidence is missing.
 
 ## Merge rules for several runs
 
