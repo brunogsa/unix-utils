@@ -77,6 +77,7 @@ class Snapshot:
     needs: tuple[PendingNeed, ...] = ()
     handoffs: int = 0
     reports: int = 0
+    reported_operations: tuple[str, ...] = ()
 
 
 def _identifier(value: str) -> str:
@@ -148,8 +149,13 @@ def _validate_needs(snapshot: Snapshot) -> None:
     blocked = {item.intent for item in snapshot.needs}
     if len(blocked) != len(snapshot.needs) or not blocked <= snapshot.pending:
         raise CheckpointError("Each need must identify a distinct pending intent")
-    if type(snapshot.reports) is not int or snapshot.reports < len(blocked):
+    if type(snapshot.reports) is not int or snapshot.reports != len(snapshot.reported_operations):
         raise CheckpointError("Missing pending report history")
+    reported = set(snapshot.reported_operations)
+    required = {intent.operation for intent in blocked}
+    confirmed = {item.intent.operation for item in snapshot.outcomes}
+    if not required <= reported <= required | confirmed:
+        raise CheckpointError("Each report must match an open need or a confirmed outcome")
     if type(snapshot.handoffs) is not int or snapshot.handoffs < 0:
         raise CheckpointError("Invalid handoff count")
 
@@ -181,6 +187,7 @@ def _record(snapshot: Snapshot) -> dict:
         record["handoffs"] = snapshot.handoffs
     if snapshot.reports:
         record["reports"] = snapshot.reports
+        record["reported_operations"] = snapshot.reported_operations
         record["needs"] = [asdict(item) for item in snapshot.needs]
     return record
 
@@ -203,6 +210,7 @@ def _decode(*, raw: bytes, owner: Owner) -> Snapshot:
         version=data["version"],
         handoffs=data.get("handoffs", 0),
         reports=data.get("reports", 0),
+        reported_operations=tuple(data.get("reported_operations", [])),
         needs=tuple(PendingNeed(Intent(**item["intent"]), Unresolved(item["outcome"]), Need(item["need"]))
                     for item in data.get("needs", [])),
         step=data["step"],
@@ -404,7 +412,8 @@ class Checkpoint:
                 raise CheckpointError("Expected a known outcome and need")
             others = tuple(item for item in current.needs if item.intent != intent)
             updated = replace(current, needs=others + (PendingNeed(intent, outcome, need),),
-                              reports=current.reports + 1)
+                              reports=current.reports + 1,
+                              reported_operations=current.reported_operations + (intent.operation,))
             _publish(directory=directory, snapshot=updated)
             return updated
 
