@@ -27,6 +27,7 @@ Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. 
 3. Complete the inventory, receipts and baseline reproductions through [proof-review](../../proof-review/SKILL.md).
 
    Supply the relevant plan excerpt with planned and required scores per proof item. With no plan, record the gap and use the proof catalog and risk tier.
+
    For PRs prefer the pinned CI bundle and fill eligible gaps through the [targeted local fallback](../../pr-review/SKILL.md).
 
    Complete coordinator preparation in [metrics-review](../../metrics-review/SKILL.md) once. Pass the private decision path and include the full PR file count and coupling.

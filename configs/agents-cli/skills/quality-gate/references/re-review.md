@@ -20,6 +20,7 @@ Require explicit outcomes even with no diff. Preserve the initial reviewed SHA. 
 ## 2. Nothing to review
 
 If `<REVIEWED>` matches the stamp, intent is unchanged, the policy and checks still match and no outstanding work or pending writes remain, skip code legs and a second guide.
+
 Print `head <short SHA> already reviewed` only if no Important context finding is new. Pending writes include description refreshes and finding posts.
 
 - For `pr-review`, check the previous verdict's proof inventory and metric availability against the current policy.
