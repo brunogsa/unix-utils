@@ -991,6 +991,19 @@ def test_a_reply_claim_preserves_the_exact_draft_and_the_spent_retry(tmp_path, *
     assert watch_state.read_state(tmp_path, WATCH_KEY) == saved
 
 
+@pytest.mark.parametrize("delivery,reply_id", [
+    pytest.param("posted", "   ", id="posted without a receipt"),
+    pytest.param("uncertain", REPLY, id="uncertain with a receipt"),
+])
+def test_inconsistent_reply_receipts_block_both_save_and_reload(tmp_path, *, delivery, reply_id):
+    corrupt = change_reply(approved_draft(), delivery=delivery, reply_id=reply_id)
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, corrupt)
+    watch_state.get_state_path(tmp_path, WATCH_KEY).write_text(json.dumps(corrupt), encoding="utf-8")
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.read_state(tmp_path, WATCH_KEY)
+
+
 @pytest.mark.parametrize("count", [-1, 2, True, 1.0, "1", None])
 def test_a_corrupt_retry_count_blocks_both_save_and_reload(tmp_path, *, count):
     corrupt = change_reply(approved_draft(), delivery="uncertain", retries=count)
