@@ -1465,6 +1465,40 @@ flowchart TB
     n15 -->|"Prioritizes reloading this workflow if still needed"| n13
 ```
 
+### Reporting interrupted work on open or resume
+
+```mermaid
+flowchart TB
+    n1[/"Claude and Codex open or resume"/]
+    n2{{"report-execution-state.py"}}
+    n3{"Approved revision?"}
+    n4{"Can we verify the matching run?"}
+    n5["Report missing evidence without restarting"]
+    n6{"Delivery of this warning confirmed?"}
+    n7["Show the last verified step, recoveries and outstanding needs"]
+    n8["Leave unrelated work alone"]
+    n9["Suppress only the matching warning"]
+    n10{"Child startup or new chat without a supervised run?"}
+    n11{"Known pause, cancellation or completion?"}
+    n12["Use the known state"]
+    n13{"Unfinished work and matching abnormal exit?"}
+    n14["Identify the confirmed crash"]
+    n15["Keep the cause unconfirmed"]
+    n1 --> n2 --> n3
+    n3 -->|"No"| n8
+    n3 -->|"Yes"| n10
+    n10 -->|"Yes"| n8
+    n10 -->|"No"| n4
+    n4 -->|"No"| n5
+    n4 -->|"Yes"| n11
+    n11 -->|"Yes"| n12 --> n6
+    n11 -->|"No"| n13
+    n13 -->|"Yes"| n14 --> n6
+    n13 -->|"No"| n15 --> n6
+    n6 -->|"No or unknown"| n7
+    n6 -->|"Yes"| n9
+```
+
 ### tmux attention and titles
 
 ```mermaid
