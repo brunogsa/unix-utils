@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import hashlib
 import json
+from collections.abc import Iterator
 from pathlib import Path
 import re
 import sys
@@ -20,14 +21,27 @@ REVIEWED_DOCUMENT_PATTERNS = {
 DOCUMENT_END = re.compile(r"""[`'")\]}>]|[.,;:!?]?(?:\s|$)""")
 
 
-def review_context(prompt):
-    lines = [line.strip() for line in prompt.splitlines() if line.strip().startswith(CONTEXT_PREFIX)]
-    if len(lines) != 1:
+def review_context(prompt: str) -> tuple[dict, str]:
+    lines = prompt.splitlines()
+    indices = [index for index, line in enumerate(lines) if line.strip().startswith(CONTEXT_PREFIX)]
+    if len(indices) != 1:
         raise ValueError("Supply one Review context line for the requested document.")
-    context = parse_json(lines[0].removeprefix(CONTEXT_PREFIX))
+    context = parse_json(lines.pop(indices[0]).strip().removeprefix(CONTEXT_PREFIX))
     if type(context.get("round")) is not int:
         raise ValueError("Supply the reserved round number.")
-    return context
+    return context, "\n".join(lines)
+
+
+def context_strings(value: object) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from context_strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from context_strings(item)
 
 
 def evidence_path(context, field):
@@ -87,9 +101,10 @@ def round_denial(*, history, reviewer, requested_round):
 
 def dispatch_denial(reviewer, prompt, pattern):
     try:
-        context = review_context(prompt)
+        context, instructions = review_context(prompt)
         document = evidence_path(context, "document")
-        if not matches_target(prompt, pattern, document):
+        targets = (instructions, *context_strings(context))
+        if not all(matches_target(text, pattern, document) for text in targets):
             return "Specify one review target that matches the assigned document."
         history = document_history(context, document)
     except (OSError, ValueError, RecursionError):
