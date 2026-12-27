@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from quality_metrics.tools import ToolError
+from quality_metrics.tools import ToolError, run_tool
 
 
 LIFECYCLE = Path(__file__).resolve().parents[1] / "skills/git-worktrees/scripts/worktree-lifecycle.py"
@@ -41,6 +41,23 @@ def _lifecycle(repo, action, *arguments):
         reason = reply.get("reason", reply["status"])
         raise ToolError(f"Worktree {action} held at {reply.get('path', repo)}: {reason}")
     return reply
+
+
+def provisioned_dependency(repo, name):
+    from worktree_capacity import checkout_owner
+
+    try:
+        checkout = repo.resolve(strict=True)
+        run, item, slot = checkout_owner(checkout)
+        tip = run_tool(["git", "rev-parse", "HEAD"], cwd=checkout).strip()
+        saved = _lifecycle(
+            checkout, "inspect", "--run", run, "--item", item, "--slot", slot, "--expected-tip", tip,
+        )
+    except (OSError, ValueError, subprocess.CalledProcessError, ToolError):
+        return None
+    if saved["path"] != str(checkout) or name not in saved["dependencies"]:
+        return None
+    return checkout.parent.parent / name
 
 
 def _reservation(repo, item):

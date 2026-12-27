@@ -103,6 +103,18 @@ def locked_capacity(path):
         yield
 
 
+def checkout_owner(repo):
+    reservations = _read_reservations(capacity_path(repo))
+    for (run, item), slots in reservations.items():
+        name = f"{run}-{item}"
+        if repo.name == name:
+            return run, item, slots[0]
+        for slot in slots[1:]:
+            if repo.name == f"{name}-{slot}":
+                return run, item, slot
+    raise ValueError(f"{repo} requires an active reservation")
+
+
 def owned_slots(path, run, item):
     slots = _read_reservations(path).get((run, item))
     if slots is None:

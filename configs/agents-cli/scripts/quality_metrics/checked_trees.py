@@ -15,6 +15,7 @@ from quality_metrics.checkout_sources import is_safe_source
 from quality_metrics.dependency_trees import extract_tree_at
 from quality_metrics.node_tools_install import LOCAL_NODE_MODULES, NODE_TOOLS_BIN
 from quality_metrics.tools import ToolError, run_command, run_tool
+from reserved_checkout import provisioned_dependency
 
 DEPENDENCY_DIRECTORY = "node_modules"
 EXCLUDE_WORKTREES = ":(exclude,top).worktrees"
@@ -58,6 +59,8 @@ def _copy_working_files(repo, tree):
     ).split("\0")
     for name in filter(None, listed):
         source = repo / name
+        if Path(name).parts[0] == DEPENDENCY_DIRECTORY and (repo / DEPENDENCY_DIRECTORY).is_symlink():
+            continue
         if source.is_file() or source.is_symlink():
             (tree / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, tree / name, follow_symlinks=False)
@@ -151,6 +154,15 @@ def _is_linkable(tree, name, config_names):
     return not any((tree / parent).is_symlink() for parent in path.parents)
 
 
+def _dependency_source(repo, source):
+    is_task_link = repo.parent.name == ".worktrees" and source.parent == repo and source.is_symlink()
+    if is_task_link:
+        return provisioned_dependency(repo, source.name)
+    if is_safe_source(repo, source):
+        return source
+    return None
+
+
 def link_dependencies(*, repo, tree):
     links = []
     for current, directories, _ in os.walk(repo):
@@ -160,7 +172,8 @@ def link_dependencies(*, repo, tree):
         if DEPENDENCY_DIRECTORY in directories:
             directories.remove(DEPENDENCY_DIRECTORY)
             source = Path(current) / DEPENDENCY_DIRECTORY
-            if not is_safe_source(repo, source):
+            dependency = _dependency_source(repo, source)
+            if dependency is None:
                 continue
             relative = source.relative_to(repo)
             if any((tree / parent).is_symlink() for parent in relative.parents):
@@ -168,7 +181,7 @@ def link_dependencies(*, repo, tree):
             link = tree / relative
             link.parent.mkdir(parents=True, exist_ok=True)
             if not link.exists() and not link.is_symlink():
-                link.symlink_to(repo / relative)
+                link.symlink_to(dependency)
                 links.append(link)
     return links
 
