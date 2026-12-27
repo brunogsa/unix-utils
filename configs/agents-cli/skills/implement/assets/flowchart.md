@@ -512,7 +512,8 @@ flowchart TD
   n42{"42. Local full-suite gate enabled for this unit?"}
   n42a{"42a. Does the baseline have all three required fields?"}:::hook
   n42b["42b. Report missing baseline fields and halt"]
-  n43["43. Step 8.3 · Run repo-green-runner (agent-pinned · background · serial)"]:::dispatch
+  n42c["42c. Pass baseline and any final validation directory, exact inputs, receipts and logs"]
+  n43["43. Step 8.3 · Have repo-green-runner classify the suite against baseline"]:::dispatch
   n43a{"43a. What verdict did repo-green-runner return?"}
   n43b["43b. Save Scouts and unclassifiable failures for the package"]:::state
   n43c["43c. Check the run budget and report surviving failures"]:::hook
@@ -524,7 +525,7 @@ flowchart TD
   n41b -->|"Clear"| n41c --> n42
   n41b -->|"Held or missing"| n41b1
   n42 -->|"Yes"| n42a
-  n42a -->|"Yes"| n43
+  n42a -->|"Yes"| n42c --> n43
   n42a -->|"No"| n42b
   n43 --> n43a
   n43a -->|"GREEN-WITH-EXCEPTIONS"| n43b
@@ -540,9 +541,9 @@ flowchart TD
 
 Pass spec or `none`, plan, task IDs, base and risk tier to `/quality-gate`. Use `--report-only` when auto-fix is off. Count reviews separately. Keep unapplied findings in verdicts.
 
-The runner owns the repository-wide lint, test, and repair loop. Pass the baseline failures, inventory, and log path. Count this dispatch against the run budget.
+Pass baseline failures, inventory and log path. The runner compares failures with baseline even with complete receipts. Dispatch it serially in the background with its pinned model. Count the lint, test and repair run against the budget.
 
-For a green result, green with exceptions or a disabled suite, continue to **Split refactors, re-push, and write proof**.
+After GREEN, GREEN-WITH-EXCEPTIONS or a disabled suite, check approvals and gates before splitting.
 For a publication hold, missing baseline, remaining batch failures or timeout, follow **Halt or close the invocation**.
 
 ### Split refactors, re-push, and write proof
@@ -552,6 +553,8 @@ flowchart TD
   n43d{"43d. Any harness edits since the last PASS?"}
   n43e["43e. Recheck affected changes through step 5.1"]:::dispatch
   n43f(["43f. Halt without a current PASS"])
+  n43g{"43g. Did the runner commit fixes that lack approvals or enabled gate checks at HEAD?"}
+  n43h(["43h. Hold delivery and preserve budgets and history"]):::gate
   n44["44. Step 8.4 · Split forced refactors when a pull request is wanted"]:::hook
   n44a(["44a. Pause publication for manual milestone numbering or a failed check"]):::gate
   n44b["44b. Update both breakdown diagrams and revalidate the plan"]:::hook
@@ -564,10 +567,12 @@ flowchart TD
   n47["47. Check links and re-capture stale proof"]
   n48["48. After cleanup, reconcile changed PR proof and recheck the report"]:::state
 
-  n43d -->|"No"| n44
+  n43d -->|"No"| n43g
   n43d -->|"Yes"| n43e
-  n43e -->|"PASS"| n44
+  n43e -->|"PASS"| n43g
   n43e -->|"Failed or missing"| n43f
+  n43g -->|"No"| n44
+  n43g -->|"Yes"| n43h
   n44 -->|"Milestone needs a split"| n44a
   n44 -->|"Split changed the plan"| n44b
   n44b -->|"Failed"| n44a
@@ -978,7 +983,10 @@ def publish_and_gate(unit):
     if unit.full_suite:                                                         # 42 ·
         if not all_baseline_fields_present(state.baseline):                     # 42a ·
             raise HaltRequired(report_missing_baseline_fields())                # 42b ·
-        outcome = dispatch_repo_green_runner(state.baseline, timeout_minutes=30) # 43 · Step 8.3
+        validation = gate.final_validation if options.quality_gate else None     # 42c ·
+        outcome = dispatch_repo_green_runner(                                   # 43 · Step 8.3
+            state.baseline, directory_inputs_receipts_and_logs(validation),
+            classify_against_baseline=True, timeout_minutes=30)
         match outcome.verdict:                                                  # 43a ·
             case "GREEN":
                 pass
@@ -992,6 +1000,8 @@ def publish_and_gate(unit):
     for change in unit.harness_changes_since_review():                             # 43d
         if not recheck_full_task_with_history(change).accepted:                    # 43e
             raise HaltRequired(unit)                                               # 43f
+    if unit.has_runner_commits and not approvals_and_enabled_gates_cover(head()):  # 43g
+        raise HaltRequired(hold_delivery_preserving_budgets_and_history(unit))     # 43h
     split = skip_split_for_no_pr()
     wants_pr = options.pr and route != "by-hand"
     if wants_pr:                                                                # 44 · Step 8.4
