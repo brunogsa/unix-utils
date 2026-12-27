@@ -32,6 +32,7 @@ REUSED_KEYS = ("open_fix_prs", "carried_layers", "assigned_reasons", "review_pro
 
 NOT_FOUND = "not found"
 COMPLETED_RECORDS = "completed_records"
+HELD_RECORDS = "held_records"
 
 
 class WatchStateError(Exception):
@@ -47,7 +48,7 @@ def get_state_path(folder, watch_key):
     return Path(folder) / file_name
 
 
-def write_state(folder, watch_key, state):
+def write_state(folder, watch_key, state, *, previous=None):
     # A temp file plus a rename leaves the old file or the new
     # one after a crash, never half of one.
     state_path = get_state_path(folder, watch_key)
@@ -58,10 +59,16 @@ def write_state(folder, watch_key, state):
     try:
         fcntl.flock(directory, fcntl.LOCK_EX)
         saved = read_state(folder, watch_key)
+        if previous is not None:
+            if saved == state:
+                return False
+            if saved != previous:
+                raise WatchStateError(f"Reload the changed watch for {watch_key}")
         if saved and "review_progress" in saved:
             _check_watch_update(saved=saved, state=state)
             _check_review_update(saved=saved["review_progress"], progress=progress)
         write_text_atomically(state_path, text, "watch-state-")
+        return True if previous is not None else None
     finally:
         os.close(directory)
 
@@ -90,6 +97,7 @@ def _check_reply(*, comment, reply):
     if not isinstance(draft, str) or not draft.strip():
         raise WatchStateError(f"Missing draft for comment {comment}")
     delivery = reply.get("delivery")
+    _check_retry_count(comment=comment, delivery=delivery, retries=reply.get("retries", 0))
     if "reply_id" not in reply:
         raise WatchStateError(f"Missing delivery history for comment {comment}")
     receipt = reply["reply_id"]
@@ -98,6 +106,13 @@ def _check_reply(*, comment, reply):
             raise WatchStateError(f"Missing reply receipt for comment {comment}")
     elif delivery not in ("draft", "uncertain") or receipt is not None:
         raise WatchStateError(f"Conflicting delivery for comment {comment}")
+
+
+def _check_retry_count(*, comment, delivery, retries):
+    if type(retries) is not int or retries not in (0, 1):
+        raise WatchStateError(f"Expected zero or one retry for comment {comment}")
+    if delivery == "draft" and retries:
+        raise WatchStateError(f"Cannot retry an unsent draft for comment {comment}")
 
 
 def _review_progress(state):
@@ -119,22 +134,39 @@ def _saved_history(record):
 
 
 def _check_review_history(progress):
-    completed = progress.get(COMPLETED_RECORDS, [])
-    if not isinstance(completed, list):
-        raise WatchStateError("Completed reviews must be an ordered list")
     active = _saved_history(progress.get("record"))
     review_ids = {active.assignment.review_id}
     scopes = {(active.assignment.scope, active.assignment.revision)}
-    for record in completed:
-        history = _saved_history(record)
+    for history in _archived_reviews(progress):
         assignment = history.assignment
-        if decide(history).result != "pass":
-            raise WatchStateError(f"Review {assignment.review_id} requires verified approval")
         scope = (assignment.scope, assignment.revision)
         if assignment.review_id in review_ids or scope in scopes:
             raise WatchStateError(f"Repeated review assignment for {assignment.review_id}")
         review_ids.add(assignment.review_id)
         scopes.add(scope)
+
+
+def _archived_reviews(progress):
+    for field in (COMPLETED_RECORDS, HELD_RECORDS):
+        records = progress.get(field, [])
+        if not isinstance(records, list):
+            raise WatchStateError(f"{field} must be an ordered list")
+        for record in records:
+            history = _saved_history(record)
+            decision = decide(history)
+            if field == COMPLETED_RECORDS and decision.result != "pass":
+                raise WatchStateError(f"Review {history.assignment.review_id} requires verified approval")
+            if field == HELD_RECORDS and not _is_exhausted(decision):
+                raise WatchStateError(f"Review {history.assignment.review_id} must exhaust its rounds with open defects")
+            yield history
+
+
+def _is_exhausted(decision):
+    return (
+        decision.result == "blocked"
+        and decision.open_ids
+        and decision.reasons == ("The review allowance is exhausted",)
+    )
 
 
 def _saved_progress(state):
@@ -186,21 +218,38 @@ def _check_review_update(*, saved, progress):
         current = progress["replies"].get(comment)
         if current is None:
             raise WatchStateError(f"Missing reply history for comment {comment}")
-        if previous["delivery"] == "posted" and current != previous:
-            raise WatchStateError(f"Cannot replace a posted reply for comment {comment}")
-        if previous["delivery"] == "uncertain":
-            if current["delivery"] == "draft" or current["draft"] != previous["draft"]:
-                raise WatchStateError(f"Reconcile the uncertain reply for comment {comment}")
+        _check_reply_update(comment=comment, previous=previous, current=current)
+
+
+def _check_reply_update(*, comment, previous, current):
+    if previous["delivery"] == "posted" and current != previous:
+        raise WatchStateError(f"Cannot replace a posted reply for comment {comment}")
+    if current["delivery"] == "draft" and previous["delivery"] == "uncertain":
+        raise WatchStateError(f"Reconcile the uncertain reply for comment {comment}")
+    if current["delivery"] != "draft" and current["draft"] != previous["draft"]:
+        raise WatchStateError(f"Preserve the saved reply for comment {comment}")
+    spent = previous.get("retries", 0)
+    retries = current.get("retries", 0)
+    can_retry = previous["delivery"] == current["delivery"] == "uncertain"
+    if retries < spent or (retries > spent and not can_retry):
+        raise WatchStateError(f"Only an uncertain reply can spend its one retry for comment {comment}")
 
 
 def _check_assignment_update(*, saved, progress):
     previous = saved.get(COMPLETED_RECORDS, [])
     completed = progress.get(COMPLETED_RECORDS, [])
+    earlier_holds = saved.get(HELD_RECORDS, [])
+    held = progress.get(HELD_RECORDS, [])
     record = progress["record"]
-    if completed == previous:
+    if held != earlier_holds:
+        if completed != previous or held != [*earlier_holds, saved["record"]]:
+            raise WatchStateError("A hold must preserve every review in order")
+        if record["assignment"]["revision"] != saved["record"]["assignment"]["revision"]:
+            raise WatchStateError("A hold requires an independent assignment at the same revision")
+    elif completed == previous:
         _check_record_update(saved=saved["record"], record=record)
         return
-    if completed != [*previous, saved["record"]]:
+    elif completed != [*previous, saved["record"]]:
         raise WatchStateError("A new assignment must retain every approval in order")
     decision = decide(_saved_history(record))
     if decision.round != 1 or decision.result != "pending":
@@ -228,20 +277,42 @@ def _check_record_update(*, saved, record):
 
 def _check_late_evidence(*, saved, previous, updated):
     history = _saved_history(saved)
-    decision = decide(history)
     expected = previous.copy()
     for field, action in (("challenges", "challenge"), ("recoveries", "recovery")):
-        entries = previous[field].copy()
-        for receipt in updated[field]:
-            if receipt in entries:
-                continue
-            defect = history.canonical_ids.get(receipt["id"].strip().casefold())
-            if decision.actions.get(defect) != action:
-                raise WatchStateError(f"Round {previous['index']} does not require {action} for {defect}")
-            entries.append(receipt)
-        expected[field] = entries
+        _check_receipts(history=history, previous=previous[field], updated=updated[field], action=action)
+        expected[field] = updated[field]
     if expected != updated:
         raise WatchStateError(f"Conflicting results for round {previous['index']}")
+
+
+def _check_receipts(*, history, previous, updated, action):
+    if len(updated) < len(previous):
+        raise WatchStateError(f"Cannot discard a {action} for {history.assignment.review_id}")
+    decision = decide(history)
+    for index, receipt in enumerate(updated):
+        if index < len(previous) and receipt == previous[index]:
+            continue
+        defect = history.canonical_ids.get(receipt["id"].strip().casefold())
+        if decision.actions.get(defect) != action:
+            raise WatchStateError(f"Round {decision.round} does not require {action} for {defect}")
+        if index < len(previous):
+            _check_resolution(previous=previous[index], receipt=receipt, action=action)
+
+
+def _check_resolution(*, previous, receipt, action):
+    if action == "recovery":
+        expected = dict(previous, status="open")
+    else:
+        expected = dict(previous, decision=receipt["decision"], decision_reason=receipt["decision_reason"])
+        if receipt["decision"] == "accepted":
+            expected.update(
+                revised_diagnosis=receipt["revised_diagnosis"],
+                revised_approach=receipt["revised_approach"],
+            )
+    status = "status" if action == "recovery" else "decision"
+    is_resolution = previous[status] == "pending" and receipt[status] != "pending"
+    if not is_resolution or expected != receipt:
+        raise WatchStateError(f"Preserve the saved {action} request for {previous['id']}")
 
 
 def _preserves_candidate(*, previous, candidates):
