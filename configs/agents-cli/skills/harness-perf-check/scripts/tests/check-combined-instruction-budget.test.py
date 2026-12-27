@@ -89,6 +89,22 @@ def test_combined_cap_passes_at_200_and_fails_when_any_component_adds_one(
     assert over_cap.returncode == 1
 
 
+def test_counts_one_discoverable_reviewer_skill_without_adding_its_instructions_twice(tmp_path, fake_home):
+    fixture = new_fixture(tmp_path, instructions(1))
+    skill(fixture, "code-standards", 2, "instructions-budget: 2\n")
+    before = run_check(fixture, fake_home)
+
+    skill(fixture, "reviewer-standards", 3, "instructions-budget: 3\nuser-invocable: false\n")
+    after = run_check(fixture, fake_home)
+
+    assert measured(before.stdout, SKILLS) == "1"
+    assert measured(after.stdout, SKILLS) == "2"
+    assert measured(before.stdout, STANDARDS) == measured(after.stdout, STANDARDS) == "2"
+    assert table_row(before.stdout, TOTAL) == f"| {TOTAL} | 4 | 200 | OK |"
+    assert table_row(after.stdout, TOTAL) == f"| {TOTAL} | 5 | 200 | OK |"
+    assert before.returncode == after.returncode == 0
+
+
 def test_shared_standards_count_instructions_with_existing_specialized_exclusions(tmp_path, fake_home):
     fixture = new_fixture(tmp_path, instructions(1))
     counts = {

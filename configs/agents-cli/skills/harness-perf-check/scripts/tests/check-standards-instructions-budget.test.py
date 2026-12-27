@@ -10,6 +10,7 @@ from perf_check_support import (
     row_cell,
     run_check_in_process as run_check,
     section_lines,
+    table_row,
     write_skill,
 )
 
@@ -17,7 +18,7 @@ MISSING_BUDGET_SECTION = r"^## \*-standards skills with no `instructions-budget`
 OVER_BUDGET_SECTION = r"^## Skills over their `instructions-budget`"
 EXCLUDED = (
     "skill-standards agent-standards agents-md-standards doc-sections-standards"
-    " slack-standards script-standards hook-standards"
+    " slack-standards script-standards hook-standards reviewer-standards"
 )
 INSTRUCTION_PAIR = (
     "- [Instruction] Never bundle unrelated changes into one commit.\n"
@@ -28,9 +29,13 @@ INSTRUCTION_PAIR = (
 def write_standards(fixture, name, budget_line):
     """A skill with one [Instruction], declaring `budget_line`
     in its frontmatter unless that is empty."""
+    return write_standards_with_count(fixture, name, budget_line, count=1)
+
+
+def write_standards_with_count(fixture, name, budget_line, *, count):
     budget = f"{budget_line}\n" if budget_line else ""
     header = f'---\nname: {name}\ndescription: "Demo standards skill."\n{budget}---\n\n'
-    return write_skill(fixture, name, header + INSTRUCTION_PAIR)
+    return write_skill(fixture, name, header + INSTRUCTION_PAIR * count)
 
 
 def lines_containing(report, needle):
@@ -156,6 +161,7 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
         "slack-standards": 1,
         "script-standards": 2,
         "hook-standards": 6,
+        "reviewer-standards": 1,
     }
     for name, budget in budgets.items():
         write_standards(fixture, name, f"instructions-budget: {budget}")
@@ -182,6 +188,41 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
     assert lines_containing(report, "- agents-md-standards: 2 [Instruction] (>1 budget)") == (
         "- agents-md-standards: 2 [Instruction] (>1 budget)"
     )
+
+
+@pytest.mark.parametrize(
+    "count, status, expected_exit",
+    [(1, "OK", 0), (2, "OVER", 1)],
+)
+def test_excludes_reviewer_guidance_from_shared_measured_and_declared_totals_while_enforcing_its_own_limit(
+    fixture, fake_home, count, status, expected_exit
+):
+    write_standards(fixture, "code-standards", "instructions-budget: 5")
+    write_standards_with_count(fixture, "reviewer-standards", "instructions-budget: 1", count=count)
+
+    result = run_check(fixture, fake_home)
+
+    assert measured_total_cells(result.stdout) == "| 1 | 200 | OK |"
+    assert declared_total_cells(result.stdout) == "5 OK"
+    label = "| reviewer-standards [Instruction] count |"
+    assert lines_containing(result.stdout, label) == f"{label} {count} | 1 | {status} |"
+    assert result.returncode == expected_exit
+
+
+def test_still_reports_an_existing_common_instruction_overage_after_adding_reviewer_guidance(
+    fixture, fake_home
+):
+    write_standards_with_count(fixture, "code-standards", "instructions-budget: 201", count=201)
+    before = run_check(fixture, fake_home)
+
+    write_standards(fixture, "reviewer-standards", "instructions-budget: 1")
+    after = run_check(fixture, fake_home)
+
+    for result in (before, after):
+        assert measured_total_cells(result.stdout) == "| 201 | 200 | OVER |"
+        declared = table_row(result.stdout, "*-standards declared instructions-budget total")
+        assert declared.endswith("| 201 | 200 | OVER |")
+        assert result.returncode == 1
 
 
 @pytest.mark.parametrize(
