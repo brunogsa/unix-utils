@@ -320,7 +320,7 @@ A wave runs eligible tasks with disjoint paths together. Each task gets a worktr
 ~~~mermaid
 flowchart TD
   n22a["22a. Step 4.0 · Run the planned-test extractor for every eligible task and group by lane"]:::hook
-  n22b["22b. Load run-tasks-in-worktrees for each nonempty lane"]:::skill
+  n22b["22b. Load git-worktrees for each nonempty lane"]:::skill
   n22c{"22c. Still at least two disjoint tasks after filtering and limiting the wave?"}
   n22d["22d. Dispatch tdd-green-coder or direct-coder per worktree (agent-pinned · background · ∥)"]:::dispatch
   n22e["22e. Preserve RED evidence and check each report, including the final harness verdict, before merging"]
@@ -845,7 +845,7 @@ def run_unit(unit):
 def run_parallel_wave(wave):
     lanes = extract_planned_tests_for_each_task_or_stop(wave)              # 22a · Step 4.0
     for lane, tasks in lanes.nonempty():
-        load("run-tasks-in-worktrees")                                        # 22b ·
+        load("git-worktrees")                                        # 22b ·
         subset = filter_disjoint_and_cap_wave(tasks)                        # 22c ·
         if len(subset) < 2:
             for task in subset:
