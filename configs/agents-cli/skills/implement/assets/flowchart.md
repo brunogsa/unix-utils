@@ -13,15 +13,15 @@ The diagrams and pseudocode below assume GitHub access. When access alone fails,
 
 - **Agent dispatch** - The agent definition specifies its model. A background agent runs while the orchestrator continues. ∥ means the agents run at the same time.
 
-- **Agent report statuses** - `done` supplies commits. `blocked` names what must change. `partial` reports incomplete work, and `Needs-TDD` hands it to `tdd-green-coder`.
+- **Agent reports**. `done` supplies commits. `blocked` names the obstacle. `partial` reports unfinished work. `Needs-TDD` transfers the affected part to the task's TDD team.
 
 - **Batch base** - The commit at the start of a unit. The unit saves it as `BATCH_BASE_SHA` for review, tests, and reporting.
 
 - **`by-hand`** - The push route for the default branches `main` and `master`. It skips remote publishing and watches.
 
-- **Dispatch lane** - The procedure to use for a task. Planned tests select `tdd-green-coder`. A task without tests selects `direct-coder`.
+- **Dispatch lane**. Planned tests select one `general-purpose` coordinator per task. Otherwise `direct-coder` owns it.
 
-- **Three-step TDD chain** - Each layer, innermost first, runs `tdd-test-writer`, `tdd-red-verifier`, then `tdd-green-coder`.
+- **TDD team**. Each task keeps separate writer, RED verifier and GREEN coder threads. The RED verifier checks GREEN reversal.
 
 - **Full-suite gate** - Runs repository-wide lint and tests against a preflight baseline. The local full-suite policy controls eligibility.
 
@@ -324,7 +324,7 @@ flowchart TD
   n22a["22a. Step 4.0 · Run the planned-test extractor for every eligible task and group by lane"]:::hook
   n22b["22b. Load run-tasks-in-worktrees for each nonempty lane"]:::skill
   n22c{"22c. Still at least two disjoint tasks after filtering and limiting the wave?"}
-  n22d["22d. Dispatch tdd-green-coder or direct-coder per worktree (agent-pinned · background · ∥)"]:::dispatch
+  n22d["22d. Reserve owner and child slots, then start one owner per worktree in parallel"]:::dispatch
   n22e["22e. Preserve RED evidence and check each report, including the final harness verdict, before merging"]
   n22f["22f. Merge accepted branches in task order and collect cleanup outcomes"]:::state
 
@@ -359,8 +359,8 @@ flowchart TD
   n24d1["24d1. Apply subagent-model-guard and git-guard"]:::hook
   n24d2["24d2. Stop direct-coder on 30-minute Monitor timeout"]:::hook
   n24e["24e. Step 4.1 · Prepare a TDD chunk of up to three units"]
-  n24g["24g. Step 4 · Per layer, innermost first: tdd-test-writer, tdd-red-verifier, tdd-green-coder (agent-pinned · background · serial)"]:::dispatch
-  n25c["25c. Stop the running chain subagent on 30-minute Monitor timeout"]:::hook
+  n24g["24g. Resume writer, RED verifier, GREEN coder and the same verifier for reversal"]:::dispatch
+  n25c["25c. Stop the affected subtree on 30-minute timeout"]:::hook
   n25d["25d. Step 4.4 · Save masked RED evidence or note missing proof"]:::state
   n26{"26. Step 4.4 · Done, blocked, partial, or Needs-TDD?"}
 
@@ -418,9 +418,9 @@ flowchart TD
 
 Before the first dispatch that needs metrics, load the metrics-check rules and relay the agent's tool requests.
 
-Run each task's TDD chain breadth-first, innermost first. The orchestrator verifies commits and harness approval before acceptance.
+Run chunks serially on one branch and index, innermost layer first. Pass the base and prior commits. Keep one globally unique run label per task. Pass chunk, layer and attempt separately. Append checklist sections and evidence. Use new raw paths for each run.
 
-Run a task's TDD chunks serially on the same branch and index. Give each chunk its own run label. Give later chunks the base and a summary of landed work.
+The root checks commits and harness approval. On resume, reconcile IDs, checkout, pinned SHAs, logs and reversal before continuing. Hold uncertain work.
 
 A timeout, blocked or partial report, or failed commit check goes to **Record failures and advance**. An accepted report enters at the advancement step.
 
@@ -851,7 +851,8 @@ def run_parallel_wave(wave):
                 run_task(task)
             continue
         # 22d · Use wave-time HEAD and unit state as the dispatch ledger.
-        reports = dispatch_in_worktrees(lane, subset, base=head(), state=state)
+        grants = reserve_owner_and_descendant_slots(subset, session_limit=16)
+        reports = run_owners_in_worktrees(lane, subset, grants, base=head(), state=state)
         for report in reports:                                            # 22e ·
             preserve_masked_red_if_needed(report)
             accept_or_retry(report, check=check_report, retry=review_or_ordinary_verdict)
@@ -892,11 +893,16 @@ def run_task(task, activate=True):
                 task_stop(report.agent)                                    # 24d2 ·
         if lane.tdd or report.status == "Needs-TDD":
             # 24d1 · The model and Git guards apply.
+            team = resume_or_start_task_team(task, state, serial_root_fallback=True)
             chunk = make_tdd_chunk(task, max_units=3)                      # 24e · Step 4.1
-            # 24g · Innermost layer first, breadth-first; RED is judged by the verifier only.
-            report = dispatch_writer_then_red_verifier_then_coder_per_layer(chunk, timeout_minutes=30)  # Step 4
+            for layer in innermost_first(chunk):                            # 24g · Step 4
+                step = reconcile_or_hold(team, team.run_label, chunk, layer, task.attempt)
+                report = team.resume_writer_red_green_reversal(step, timeout_minutes=30)
+                if report.status != "done":
+                    break
+                verify_pinned_commits_and_reversal_or_hold(report)
             if report.timed_out:
-                task_stop(report.agent)                                    # 25c ·
+                stop_and_confirm_release(report.subtree)                    # 25c ·
             else:
                 preserve_red_or_record_missing_proof(report)                 # 25d · Step 4.4
 

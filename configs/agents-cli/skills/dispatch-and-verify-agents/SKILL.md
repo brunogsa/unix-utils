@@ -6,21 +6,12 @@ user-invocable: false
 
 # Dispatch and verify agents
 
-To start an agent, use the assigned task and prepared inputs. To verify its work, use the agent’s report and anything it produced.
-
-Apply the rules below. Return the result of starting the agent or fresh evidence from verification.
-
-- Read [references/claude-code.md](references/claude-code.md) before dispatching when running under Claude Code.
-  - It holds the `Agent` description format that only Claude Code uses.
-
-- Read [references/codex.md](references/codex.md) before dispatching when running under Codex.
-  - It holds the commentary line Codex needs before `spawn_agent`, since its UI shows no dispatch label.
+Before each call, follow the dispatch format for [Claude Code](references/claude-code.md) or [Codex](references/codex.md). Include the goal, task number if assigned, model and effort. Return the dispatch result or verified evidence.
 
 ## Subagents
 
-- **CRITICAL: Run independent tasks in parallel by default.** When tasks are independent by file, module, target, ERP or service, start one subagent per task in a single message.
-  - Running independent tasks in sequence costs the user time even when token use stays the same.
-  - Example. Running six tasks in sequence just because the plan lists them in order wastes time. Group tasks by file and start groups that share no files together.
+- Start independent tasks together within the [session budget](#session-budget). Give each task one persistent owner with fresh context. Reuse it for that task's chunks, retries and repairs.
+  - Parallelize tasks with disjoint files and satisfied dependencies.
 
 - Delegate TaskList items outside the main goal, including `[Side]` and `[Scout]`, to a subagent. Use `lateral-session` only on request for a new session, window or tmux.
   - Files for unrelated work take up context the main task needs.
@@ -31,8 +22,7 @@ Apply the rules below. Return the result of starting the agent or fresh evidence
 - Never use the TDD chain for documents, specs, plans or other non-code edits, even if you can name an input that produces different behavior.
   - Writing and maintaining tests for prose costs more than the regressions they catch.
 
-- Keep actions that require permission, such as commits, pushes and replies, in the main session. Delegate the rest.
-  - Only the main session displays permission prompts, so a subagent cannot complete these actions.
+- The root session owns the tasklist, shared state, integration, permission prompts and publication. Owners return reports and escalate blocked actions to the root.
 
 - Keep each agent assignment well below 64 turns. Group mechanical edits into batches of 4 to 6 files. Specify when each loop that collects or checks results must stop.
   - Five sessions lost all work on a task when an agent reached the cap or went silent for 45 minutes.
@@ -43,8 +33,7 @@ Apply the rules below. Return the result of starting the agent or fresh evidence
 - Treat 32 minutes as a soft limit. When an agent exceeds it, decide whether to split its task or treat it as stuck.
   - Half of all subagents finish within 3.3 minutes. After 32, the task is too large or the agent is stuck.
 
-- Use the dispatch format in your tool's reference. Include a brief goal, the task number if assigned, and the effective model and effort.
-  - The user can see each agent’s task, model and effort as it starts.
+- Check the caller's identity and the named child's permissions on every handoff. Delegate only authorized roles within the task's scope.
 
 - **CRITICAL: Use a subagent with fresh context if reviewing your own work could bias how you verify it, compare meanings or judge quality.**
   - A fresh agent sees the work and the question without inheriting the author’s assumptions.
@@ -52,6 +41,20 @@ Apply the rules below. Return the result of starting the agent or fresh evidence
 - **Verify every subagent claim.** Check changes against the diff, file or output. Recheck findings at higher tier or effort, or run two subagents and compare results in main.
   - Rereading the same files in the main session uses the context delegation saved.
   - Example. If the user repeats a subagent’s finding, verify it just as you would the original claim. Repetition adds no evidence.
+
+## Session budget
+
+The root tracks one session budget of 16 live and pending descendants across all depths. Apply lower client limits. Count each owner, waiting worker, pending call and helper once. A reservation becomes an occupied slot when the worker starts.
+
+Reserve the owner's slot and its child allowance before dispatch. Each parent divides only its grant. A nested TDD task with a gatekeeper needs five slots. Queue excess work. Return unused reservations promptly. Reclaim occupied slots only after confirmed release, including on cancellation.
+
+Give each owner the task ID, scope, checkout, verification, permitted child names and allowance. It schedules only its own workers and reports IDs and evidence. Request more slots before use. Return idle slots before waiting for more.
+
+Check [child permissions](../agent-standards/SKILL.md), tools and depth before nesting. Match the requested role against the caller's explicit list in both clients. Codex omits that list at runtime. Pass the source restrictions verbatim. Deny uncertain calls.
+
+When nesting or thread reuse is unavailable, the root coordinates specialists serially. Preserve role isolation and all gates. Block work if a required role cannot run.
+
+Start fresh reviewers and judges separately for every assessment. Never reuse task threads for review.
 
 ## Changes to the personal harness
 

@@ -49,7 +49,7 @@ If the existing checks fail, follow `debug-standards` to stash the suspect files
 
 For delegated tests, keep the verifier's RED commit and raw failure log with the GREEN commit. For tests you run yourself, record both commits, both test titles and why the RED run failed.
 
-When assigning RED-GREEN work to subagents, follow the three steps in [`references/three-step-dispatch.md`](references/three-step-dispatch.md).
+For delegated work, keep three separate worker threads per task. Follow [three-step dispatch](references/three-step-dispatch.md) for each layer and retry.
 
 ---
 

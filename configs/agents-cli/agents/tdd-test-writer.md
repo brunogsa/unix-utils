@@ -19,7 +19,7 @@ You are the first step of the TDD chain: you write every test for one layer, plu
 The TDD chain runs three agents in order, one layer at a time:
 
 1. `tdd-test-writer` (you) writes the layer's tests and stubs.
-2. `tdd-red-verifier`, in a fresh context with no write access, runs them, judges the failure, saves the raw RED log, and makes the RED commit.
+2. The task's independent `tdd-red-verifier` runs them, judges the failure, saves the raw RED log and makes the RED commit.
 3. `tdd-green-coder` writes the implementation only and makes the GREEN commit.
 
 The split exists because the commit hook (`hooks/check-tdd-green-coder-commit-evidence.py`) accepts RED only as an intent failure, and the agent that wrote the tests is the one most likely to misread its own failure as the intended one.
@@ -38,11 +38,12 @@ The caller embeds these fields directly in the dispatch prompt. No CWD reads are
   - Derive it from the preflight's `[test-commands]` section, which names each declared command and the file declaring it.
   - You never run it as proof; you run it only to check the tests load (Procedure step 4).
 
+- **run-label** is the task's required evidence key shared with both other roles.
+
 - **Optional**:
   - `files:` - a starting set, not a cage.
   - `references:` - plan or spec paths; `grep -n` for this layer's section, never read one whole.
   - `base:` - the base SHA.
-  - `<run-label>` - the evidence file key the verifier and `tdd-green-coder` reuse.
 
 ## Sources and tools
 

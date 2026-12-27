@@ -24,18 +24,13 @@ For `validate-delivery-report <arguments>`, run `scripts/check-delivery-report.p
 
 Write `delivery-report_<slug>.md` in the working directory only after `/implement` finishes or the user explicitly requests a report. Report routine checks in chat.
 
-## Execution model - orchestrator + per-task subagents
+## Execution model
 
-`/implement` runs asynchronously and hands the finished commits to the human for batch-end review.
+The root orchestrator runs setup, assigns independent tasks under [shared dispatch](../dispatch-and-verify-agents/SKILL.md), verifies commits and hands them to the human for batch review. It controls the tasklist, shared state, worktrees, integration, approvals and publication.
 
-- **Orchestrator**. This session checks setup, manages the tasklist, assigns tasks, verifies commits and reports at batch end. Only it starts subagents. It keeps only what it needs to coordinate them.
+Keep one owner through retries and chunks. Supply the plan, optional spec and base so it can check local history. Start eligible tasks with disjoint files together under §5.4.
 
-- **Task subagent**. Each task starts with fresh context. The subagent follows the procedure chosen in §4.0, verifies its work, commits and reports.
-  - It reads the plan, the spec if available and `git log`. It ignores session history.
-
-Use Sonnet for coders, a stronger orchestrator and each reviewer's configured model.
-
-Under §5.4, dispatch tasks **in parallel** when their dependencies are satisfied and they share no files. Run other tasks sequentially.
+Keep the root stronger than the Sonnet coders. Use each reviewer's configured model. Run asynchronously.
 
 ### Two delivery shapes, chosen at §1.2 - never by the plan
 
@@ -357,9 +352,7 @@ As each task becomes active, the orchestrator performs only these actions betwee
   - Only when the plan's tracker passes that file's access gate.
   - Only when the task's `### PR-N.` entry has a non-empty `**Issue**:` field, or a legacy `**Linear**:` field until 2027-03-19, with no outcome recorded in `notes.md` yet.
 
-**The subagent manages the checklist file.** The orchestrator supplies only the `<run-label>` key.
-
-For `tdd-green-coder` (§4.0), §4.1 uses `/tmp/tdd-green-coder_substeps_<run-label>.md`. `~/.claude/agents/tdd-green-coder.md` defines the path, contents and how to resume on re-dispatch.
+The root records one globally unique `<run-label>` per task. Send the chunk, layer and attempt separately. [The GREEN coder](../../agents/tdd-green-coder.md) maintains one checklist across all dispatches.
 
 Edit that file and this section together.
 
@@ -375,21 +368,15 @@ If the subagent identifies a helper or drift mid-task, it adds RED-GREEN lines a
 
 Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch. Non-empty stdout selects `tdd-green-coder` (§4.1). Empty stdout selects [`direct-coder`](references/direct-coder-dispatch.md).
 
-See [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) for the rationale.
+Exit 1 means malformed input. Stop under §1.3.
 
-For `tdd-green-coder`, run the [test-driven-development skill](../test-driven-development/SKILL.md) chain innermost layer first. Use three dispatches per layer. Only `tdd-red-verifier` judges RED. Treat ungrouped work as one layer.
+For §5.4, check every eligible ID. Let `direct-coder` own direct edits. For planned tests or a transfer to TDD, assign one `general-purpose` owner the [TDD chain](../test-driven-development/SKILL.md). Pass the task ID, checkout, layer inputs and reserved slots.
 
-Exit 1 means the task section is malformed. Stop under §1.3 before choosing a lane.
+Limit the owner to coordination. Allow only `direct-coder`, `tdd-test-writer`, `tdd-red-verifier` and `tdd-green-coder` as assigned. Relay reports to the root after every chunk.
 
-For §5.4's `run-tasks-in-worktrees` wave, check every eligible ID and dispatch a separate batch per lane.
+Use [client dispatch](../dispatch-and-verify-agents/SKILL.md) with Sonnet or its mapped equivalent for the unpinned owner. Honor specialist pins. In Claude Code, use background dispatch and `Monitor` with `timeout_ms: 1800000`. In Codex, wait within the same 30-minute limit.
 
-Spawn one fresh-context `agent(subAgent=<lane>, title=Implement task <N>: <task subject>)` per task in the background. Only background dispatch supports the Monitor cap.
-
-Omit the model. The check-subagent-dispatch-policy hook enforces each agent file's model pin.
-
-Set `Monitor` to its maximum timeout of 30 minutes (`timeout_ms: 1800000`).
-
-On expiry, call `TaskStop` on the subagent. Record the resulting `timeout` and handle it like a `fail` (§5.2).
+On expiry, stop the affected subtree. Record `timeout` and handle it like a `fail` (§5.2).
 
 Both coders run `measure-quality-metrics.py --per-unit`. Before the first dispatch, prepare the tools and relay any `ask` records.
 

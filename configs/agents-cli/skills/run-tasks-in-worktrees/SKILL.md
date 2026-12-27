@@ -92,9 +92,7 @@ If the caller keeps no such record, start the group of tasks once. Do not add mo
 
 ## Dispatch - one message for the whole set
 
-Spawn every agent in the set in a single message so they run concurrently.
-
-Separate messages would start the agents one after another and waste the time saved by parallel work.
+Start each wave together within the [session budget](../dispatch-and-verify-agents/SKILL.md). Reserve child slots before adding tasks.
 
 Add the required worktree path and branch name to each item's usual prompt.
 
@@ -147,7 +145,7 @@ Leave caller-created worktrees alone. They may hold material the user still need
 
 ## What parallelism does not change
 
-- Only the agent coordinating the work creates branches or worktrees and starts agents. An agent assigned a task never checks anything out.
+- The root creates branches and worktrees. Each owner passes its assigned checkout to every child. Only the root switches branches.
 
 - Run the caller's acceptance check for each report as it arrives. Retry a failed item in its own worktree while the others continue.
 

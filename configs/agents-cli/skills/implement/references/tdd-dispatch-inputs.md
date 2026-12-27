@@ -4,13 +4,14 @@
 Supply a `Context`/`Units`/`Verification`/`Optional` block verbatim using the Inputs field names from `tdd-green-coder.md`. The subagent reads no inputs from CWD.
 
 Build one block per layer using only that layer's units. Follow the plan's task grouping, innermost layer first. Treat an ungrouped task as one layer.
-Send the same block and `<run-label>` suffixed `-layer<i>` to `tdd-test-writer`, `tdd-red-verifier`, then `tdd-green-coder`.
+
+Pass the same block and required [task label](../../test-driven-development/SKILL.md) to all three roles. Send the chunk, layer and attempt separately.
 
 Read Units, Verification, and Files from the task's `### N.` entry under the appendix `## Task Breakdown`, and its planned-test titles from the criterion entries' Automated tests leaves tagged `// T<N>`.
 
 - **Context**: the task's heading and brief description, plan's own words.
 - **Units**: the task's acceptance criteria and planned-test titles, one unit for each case that requires an implementation change, in the order given for that part of the plan.
-  - Limit each dispatch to **3 units**. Split larger tasks into chunks of at most 3 units with distinct `<run-label>` values. `tdd-green-coder.md` forbids the coder from splitting its own task.
+  - The owner splits larger tasks into chunks of at most **3 units**. Keep the same role threads and label.
   - Keep prompts short. Even a single-unit dispatch has triggered automatic compaction.
   - Run chunks of one task **sequentially** because they share a branch and Git index. Use `run-tasks-in-worktrees` (§5.4) for parallel tasks.
   - In each later chunk's **Context**, summarize previous commits in one line and include `base:` so the coder can read the rationale with `git log`.
@@ -26,6 +27,5 @@ Read Units, Verification, and Files from the task's `### N.` entry under the app
   - `references:` - `plan_<slug>.md`, plus `spec_<slug>.md` when one exists.
   - `base:` - `BATCH_BASE_SHA` and the base branch.
   - Leave `worktree:` unset. A single-worktree run uses CWD (§1.4). Per-task worktrees use the four inputs of `run-tasks-in-worktrees` (§5.4).
-  - `<run-label>` - this task's number.
 
 Leave all other instructions in `tdd-green-coder.md`. Never repeat them in the prompt.

@@ -72,6 +72,8 @@ Start with the dispatch prompt. You need no local files, plan or spec to begin.
 - **red-log** must give the absolute path of the RED log that commit names.
   - If either `red-commit:` or `red-log:` is missing, report `blocked`. Name the missing input and explain that `tdd-red-verifier` must run first.
 
+- **run-label** must match the verifier's globally unique task label across chunks, layers and retries. Resolve conflicts before editing.
+
 - **Optional** fields guide the rest of the work.
   - `files:` lists the initial paths. Classify other files as Drift, Abstract-in-place or Scout.
   - `references:` names plans or specs such as `plan_<slug>.md` or `spec_<slug>.md`. Skip this lookup if omitted.
@@ -91,11 +93,7 @@ Start with the dispatch prompt. You need no local files, plan or spec to begin.
 
     When deferring lint or typecheck, pass along the final commands and scope the caller accepted.
 
-  - The caller chooses a unique `<run-label>` for each concurrent dispatch. Use it for `/tmp/tdd-green-coder_substeps_<run-label>.md` and `/tmp/tdd-green-coder_evidences_<run-label>.txt`.
-
-    - Examples include `implement`'s task number and `address-verdicts`'s batch number. Only if the caller omits the label, derive one from the task or batch and add a short unique suffix.
-
-Proceed without any other missing or unusable optional field. Note each omission once in the report. Only Units, Verification, `red-commit:` and `red-log:` can cause `blocked` solely because they are missing.
+Report `blocked` for missing Units, Verification, `red-commit:`, `red-log:` or `run-label`. Proceed without unusable optional fields. Report each omission once.
 
 ## Sources and tools
 
@@ -139,15 +137,14 @@ Before touching code, complete these steps.
 
 2. Use `/tmp/tdd-green-coder_substeps_<run-label>.md` for the checklist. Choose the label as described in Inputs.
 
-   - On a fresh dispatch, write the checklist yourself. Never delegate it. Give each unit CODE and GREEN sub-bullets and a COMMIT step. End with a verification step.
+   - Write the checklist yourself. Append one section per new chunk, layer and attempt with its RED SHA.
+     - Resume existing sections in place. Give each unit CODE and GREEN substeps and a COMMIT step. End with verification.
 
    - With `caller-commits: true`, replace each COMMIT step with an evidence handoff. End with a review of each unit's diff and proof.
 
-   - On a repeat dispatch, check `[checked-paths]`. If the checklist is missing, recreate it. If present, compare it with `[status]` and `[log]` before trusting any checkbox.
+   - On resume, reconcile `[checked-paths]`, checklist, pinned commits, logs, `[status]` and `[log]`. Hold on missing prior proof or conflicts.
 
-     - Run `git diff` only for units whose state remains unclear. Run Verification once for diagnosis. Append no evidence for this run.
-
-     - Resume at the first unit where the checklist and the working tree disagree.
+     - Diagnose unclear units with `git diff` and one uncaptured Verification run. Resume at the first verified unfinished step.
 
    - In Codex, send each checklist edit and GREEN evidence capture as a standalone `functions.exec` call.
      The commit evidence hook matches the whole script, so use JSON string literals and omit variables,
@@ -310,9 +307,9 @@ Before touching code, complete these steps.
 - Run intermediate debugging checks and resume checks without capture. Never append those results.
 - Use `~/.claude/scripts/capture-tdd-evidence.py` for every entry. Never type an entry with Write, Edit or Bash. The script records the actual time, verbatim command, exit code and output tail.
 
-  - Give GREEN its own log. Run `~/.claude/scripts/capture-tdd-evidence.py --label <run-label> --kind GREEN --note 'runner declared in <file>' --log /absolute/scratchpad/green_<run-label>.txt -- '<Verification command>'`.
+  - Replace `/absolute/scratchpad/` with a fresh absolute directory under `/tmp` for every capture.
 
-    - [Why] Reusing the RED log path overwrites the verifier's log and invalidates its sha256.
+    `~/.claude/scripts/capture-tdd-evidence.py --label '<run-label>' --kind GREEN --note 'runner declared in <file>' --log /absolute/scratchpad/green_<run-label>.txt -- '<Verification command>'`.
 
   - Use only plain words and single-quoted strings in the standalone capture command. Single-quote every free-text argument.
 

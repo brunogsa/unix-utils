@@ -2,15 +2,23 @@
 
 Read this for every RED-GREEN dispatch to subagents, including `implement`, `address-verdicts`, a `quality-gate` harness fix or a `[Harness]` task.
 
-Start each of the three agents with a fresh context for each layer. Assign the work to `tdd-test-writer`, then `tdd-red-verifier`, then `tdd-green-coder`.
+## One team per task
 
-An agent that writes both the test and the implementation can mistake an unrelated failure for the expected RED. Separate the three jobs so nobody judges their own work.
+Apply the [session budget](../../dispatch-and-verify-agents/SKILL.md). Start each role fresh once per task. Keep three distinct IDs keyed by task and role. Reuse only the matching thread across layers, chunks and retries.
+
+In Claude Code use `Agent` then `SendMessage` to the returned ID. In Codex use `spawn_agent` with `fork_turns="none"` then `followup_task`. Use the client's equivalent where available. Verify the recipient's role before each handoff.
+
+After each step, report task, checkout, HEAD, owner and role IDs, label, chunk, layer, attempt, SHAs and proof paths to the root. On resume, reconcile these against the checklist, log hashes and history before advancing.
+
+Stop the previous worker before replacing only a missing role in fresh context. Pass verified inputs for the first unfinished step. Hold on uncertain ownership, state or proof. Never repeat a verified commit.
 
 ## What the caller supplies
 
 - A `Context`/`Units`/`Verification`/`Optional` block covering only the units in the current layer.
 
-- A `run-label` such as `<task-id>-layer<i>`, passed to every step of that layer.
+- Keep one globally unique `run-label` per task through retries and replacements. Check both task files are unused before starting.
+
+- Pass chunk, layer and attempt separately. Use a new absolute log path per capture and reversal. Preserve old logs and append evidence.
 
 - An optional model override, such as `opus` for a `[Harness]` task. Apply it to all three dispatches. Each agent permits `opus` through `allowedModelOverrides`.
 
@@ -18,14 +26,14 @@ An agent that writes both the test and the implementation can mistake an unrelat
 
 The caller groups units by layer and lists the layers innermost first. Work with no layer grouping runs as one layer.
 
-Finish all three steps for every unit of layer 1 before starting any unit of layer 2.
+Finish RED, GREEN and reversal before advancing. Verify the prior SHAs and saved reversal verdict against this task and attempt. Route new behavior back through the writer.
 
-## The three dispatches, one layer at a time
+## The three roles, one layer at a time
 
 1. **`tdd-test-writer`** - pass the layer's `Context`/`Units`/`Verification`/`Optional` block and the `run-label`.
    - It writes the tests plus empty stubs and commits nothing.
 
-2. **`tdd-red-verifier`** - start a fresh thread. Never reuse the writer’s thread.
+2. **`tdd-red-verifier`** judges RED independently of both authors.
    - Pass the same Units, Verification and `run-label`, plus the test and stub paths the writer reported.
    - It runs the tests, judges the failure, saves the raw RED log, and makes the RED commit.
 
@@ -46,7 +54,7 @@ The verifier makes that judgment. The commit hook enforces it.
 
 - Store each step's commit SHA and the RED log path with the caller's evidence so the caller can preserve them later.
 
-- After GREEN, send an independent verifier both commit IDs, the repository path and the RED log path.
+- After GREEN, return both commit IDs, repository and RED log path to that layer's `tdd-red-verifier`. If its thread is lost, have its independent replacement validate the pinned RED evidence first.
 
   - Have it run [check-green-revert.py](../../../scripts/check-green-revert.py) with `--repo`, `--red`, `--green` and the RED log's test command after `--`.
 
