@@ -216,6 +216,35 @@ def watch_with_thread_fix(*, verified):
     return state
 
 
+def test_identical_pending_delivery_can_finish_once(tmp_path):
+    pending = watch_with_thread_fix(verified=False)
+    rounds = pending["review_progress"]["record"]["rounds"]
+    rounds.append(deepcopy(rounds[-1]))
+    watch_state.write_state(tmp_path, WATCH_KEY, pending)
+    saved = watch_state.read_state(tmp_path, WATCH_KEY)
+    completed = watch_with_thread_fix(verified=True)
+
+    save_and_assert_accepted(tmp_path, state=completed)
+    assert watch_state.write_state(tmp_path, WATCH_KEY, completed, previous=saved) is False
+    resumed = watch_state.read_state(tmp_path, WATCH_KEY)
+    assert resumed == completed
+    outcome = watch_state.review_decision(resumed, expected_assignment=assignment(FIX_HEAD), actual_revision=FIX_HEAD)
+    assert outcome.result == "pass"
+    assert outcome.round == 2
+    assert outcome.closed_ids == (PACKAGES,)
+
+
+def test_conflicting_pending_deliveries_cannot_replace_the_saved_approach(tmp_path):
+    pending = watch_with_thread_fix(verified=False)
+    watch_state.write_state(tmp_path, WATCH_KEY, pending)
+    competing = deepcopy(pending)
+    rounds = competing["review_progress"]["record"]["rounds"]
+    rounds.append(deepcopy(rounds[-1]))
+    rounds[-1]["repairs"][PACKAGES] = "Rebuild the package index"
+
+    assert_update_refused(folder=tmp_path, saved=pending, proposed=competing)
+
+
 def test_preserves_review_progress_across_polls_and_restarts_without_changing_the_watch_deadline_or_push_allowance(tmp_path):
     pending = watch_with_thread_fix(verified=False)
     watch_state.write_state(tmp_path, WATCH_KEY, pending)

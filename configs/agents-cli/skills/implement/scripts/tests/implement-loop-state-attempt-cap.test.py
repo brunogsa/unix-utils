@@ -20,6 +20,9 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "implement-loop-state.py"
+sys.path.insert(0, str(SCRIPT.parents[3] / "lib"))
+from review.decisions import decide
+from review.history import validate_record
 
 
 def attempt(result: str, signature: str) -> dict:
@@ -1194,6 +1197,43 @@ def test_rejects_replacing_a_pending_recipient_or_losing_a_finished_result_durin
     assert save_review(path, previous, proposed).returncode == 1
     assert path.read_bytes() == before
     assert report(path)["action"] == "pending"
+
+
+def pending_fourth_repair(*, reassessment=None):
+    proposed = review_history(4, reassessment=reassessment)
+    proposed["rounds"][-1].update(verdict="pending", specialists=[], checks=[])
+    return proposed
+
+
+def test_rejects_pending_repair_before_reassessment_without_changing_history(tmp_path):
+    previous = review_history(3)
+    proposed = pending_fourth_repair()
+    path = saved_run(tmp_path, proposed, previous=previous)
+    before = path.read_bytes()
+
+    result = save_review(path, previous, proposed)
+    assert result.returncode == 1, result.stdout
+    assert path.read_bytes() == before
+
+
+def test_an_accepted_repair_stays_open_without_another_stall_until_the_verdict(tmp_path):
+    previous = review_history(3, reassessment="accepted")
+    proposed = pending_fourth_repair(reassessment="accepted")
+    path = saved_run(tmp_path, proposed, previous=previous)
+
+    finish_round(path, previous, proposed)
+    task = json.loads(path.read_text())["tasks"][0]
+    history = validate_record(
+        task["review_history"], expected_assignment=task["review_assignment"], actual_revision=task["head"],
+    )
+    decision = decide(history)
+    assert decision.result == "pending"
+    assert decision.open_ids == (DEFECT,)
+    assert decision.closed_ids == ()
+    assert decision.stalls == {DEFECT: 2}
+
+    finish_round(path, proposed, review_history(4, reassessment="accepted"))
+    assert report(path)["action"] == "recovery"
 
 
 def reviews_without_repair(count):

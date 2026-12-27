@@ -385,6 +385,32 @@ def test_allows_the_assigned_plan_in_a_directory_with_spaces(tmp_path, instructi
     assert_allowed(dispatch(tmp_path, PLAN, prompt))
 
 
+def test_document_reservation_accepts_an_escaped_unicode_folder(tmp_path):
+    directory = tmp_path / "revisão"
+    directory.mkdir()
+    context = save_review(directory, PLAN, 1)
+    prompt = prompt_for(context)
+
+    assert PLAN in codex_decision(context)["pending_work"]
+    assert_allowed(dispatch(directory, PLAN, prompt))
+
+
+@pytest.mark.parametrize("conflict", ["instructions", "context"])
+def test_an_escaped_unicode_folder_cannot_hide_a_conflicting_plan(tmp_path, conflict):
+    directory = tmp_path / "revisão"
+    directory.mkdir()
+    context = save_review(directory, PLAN, 1)
+    other = directory / "plan_refund.md"
+    other.write_bytes(Path(context["document"]).read_bytes())
+    if conflict == "instructions":
+        prompt = f"Also review `{other}`.\n{prompt_for(context)}"
+    else:
+        context["document"] = str(other)
+        prompt = prompt_for(context)
+
+    assert_held(dispatch(directory, PLAN, prompt))
+
+
 def test_holds_a_document_target_containing_a_null_character(tmp_path):
     context = save_review(tmp_path, SPEC, 1)
     prompt = f"Review `/archive\x00{context['document']}`.\n{CONTEXT}{json.dumps(context)}"
