@@ -17,6 +17,8 @@ RESERVATION = re.compile(rb"([123])(?: ([a-f0-9]{32}))?\n")
 
 
 def check_home(home):
+    if not home.is_absolute() or os.path.normpath(home) == home.anchor:
+        raise ValueError("HOME must be an absolute path to a directory below the filesystem root")
     try:
         directory = os.open(home, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     except OSError as error:
@@ -157,7 +159,8 @@ def main() -> int:
     if len(sys.argv) != 1:
         print("Unexpected arguments. See --help.", file=sys.stderr)
         return 2
-    blockers = retire(Path.home(), ProcessInventory())
+    home = Path(os.environ.get("HOME", ""))
+    blockers = retire(home, ProcessInventory())
     if blockers:
         print(*blockers, file=sys.stderr)
         return 1
