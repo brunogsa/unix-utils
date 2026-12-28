@@ -17,6 +17,7 @@ from perf_check_support import (
     table_row,
     write_skill,
 )
+from python_cli import fresh_package
 
 
 TOTAL = "Combined instruction load"
@@ -277,26 +278,35 @@ def checkout(tmp_path):
 
 
 def run_without_site_packages(target, home):
+    script = perf_check_support.SCRIPTS / "check.py"
     return subprocess.run(
-        [sys.executable, "-ES", str(CHECK_SCRIPT), str(target)],
+        [sys.executable, "-ES", str(script), str(target)],
         env={**os.environ, "HOME": str(home)},
         capture_output=True,
         text=True,
     )
 
 
-def test_project_audit_measures_load_without_pyyaml(tmp_path, fake_home):
+def run_in_process_without_pyyaml(target, home):
+    with fresh_package("perf_check"), pytest.MonkeyPatch.context() as scope:
+        scope.setitem(sys.modules, "yaml", None)
+        return run_check(target, home)
+
+
+@pytest.mark.parametrize("check", [run_without_site_packages, run_in_process_without_pyyaml])
+def test_project_audit_measures_load_without_pyyaml(tmp_path, fake_home, check):
     fixture = new_fixture(tmp_path, instructions(2))
     skill(fixture, "review")
 
-    result = run_without_site_packages(fixture, fake_home)
+    result = check(fixture, fake_home)
 
-    assert measured(result.stdout, TOTAL) == "3"
-    assert result.returncode == 0
+    assert result.returncode == 0, result
+    assert measured(result.stdout, TOTAL) == "3", result
 
 
-def test_full_audit_names_missing_yaml_dependency_without_a_traceback(checkout, fake_home):
-    result = run_without_site_packages(checkout, fake_home)
+@pytest.mark.parametrize("check", [run_without_site_packages, run_in_process_without_pyyaml])
+def test_full_audit_names_missing_yaml_dependency_without_a_traceback(checkout, fake_home, check):
+    result = check(checkout, fake_home)
 
     output = result.stdout + result.stderr
     traceback_lines = sum("Traceback" in line for line in output.splitlines())
@@ -304,9 +314,9 @@ def test_full_audit_names_missing_yaml_dependency_without_a_traceback(checkout, 
         "yaml" in line and any(word in line for word in ("missing", "install", "require", "unavailable", "not found"))
         for line in output.lower().splitlines()
     )
-    assert result.returncode == 1
-    assert traceback_lines == 0
-    assert names_dependency
+    assert result.returncode == 1, result
+    assert traceback_lines == 0, output
+    assert names_dependency, result
     assert "All budgets met" not in output
 
 
