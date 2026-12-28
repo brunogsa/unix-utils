@@ -7,6 +7,18 @@ from pathlib import Path
 from delivery_plan import MAX_OPEN_LAYERS
 
 
+REQUIRED_TASK_DEPENDENCIES = {
+    "2": "1",
+    "3": "2",
+    "4": "3",
+    "5": "4",
+    "6": "5",
+    "7": "6",
+    "8": "6",
+    "19": "6",
+}
+
+
 REQUIRED_DRAFTS = {
     "1": ("2", []),
     "2": ("3", []),
@@ -122,6 +134,9 @@ def validate_tasks(records):
         needs = task["needs"]
         require(condition=isinstance(needs, list) and len(needs) == len(set(needs)), rule="tasks require unique dependencies")
         require(condition=earlier.issuperset(needs), rule=f"task {number} requires its dependencies first")
+        prerequisite = REQUIRED_TASK_DEPENDENCIES.get(number)
+        if prerequisite is not None:
+            require(condition=prerequisite in needs, rule=f"task {number} must depend on task {prerequisite}")
         earlier.add(number)
         require(condition=task["status"] in ("Done", "Pending"), rule=f"tasks {number} status")
         if task["status"] == "Done":
@@ -207,16 +222,19 @@ def verify_resume(*, repo, resume, drafts):
     return {"draft": draft["id"], "original": draft["base_tip"], "head": head}
 
 
-def readiness(*, drafts, done, layers):
+def readiness(*, drafts, tasks, done, layers):
     ready, held = [], []
     for number, draft in drafts.items():
         if draft["status"] != "pending":
             continue
         parents_ready = all(drafts[key]["status"] != "pending" for key in draft["parents"])
-        if not parents_ready or not done.issuperset(draft["gates"]) or layers[number] > MAX_OPEN_LAYERS:
-            held.append(number)
-        else:
+        has_prerequisites = all(done.issuperset(tasks[task]["needs"]) for task in draft["tasks"])
+        gates_ready = done.issuperset(draft["gates"])
+        is_ready = parents_ready and has_prerequisites and gates_ready and layers[number] <= MAX_OPEN_LAYERS
+        if is_ready:
             ready.append(number)
+        else:
+            held.append(number)
     return ready, held
 
 
@@ -230,7 +248,7 @@ def compare_delivery(plan):
     for draft in drafts.values():
         if draft["status"] == "open":
             verify_ancestry(repo=repo, draft=draft, drafts=drafts, master=plan["master"])
-    ready, held = readiness(drafts=drafts, done=done, layers=layers)
+    ready, held = readiness(drafts=drafts, tasks=tasks, done=done, layers=layers)
     report = {
         "reviewed": reviewed, "ready": ready, "held": held, "layers": layers, "merges": [], "order": plan["order"],
         "parents": {key: draft["parents"] for key, draft in drafts.items()},
