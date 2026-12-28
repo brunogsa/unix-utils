@@ -97,7 +97,7 @@ Print paths and absent kinds. Skip `compare-plan-and-tests` without a plan.
 
 Create `<RUN_DIR>` inside the session scratchpad. Its grandparent names the session.
 
-Follow [dispatch](../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md).
+Follow [dispatch](../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md).
 
 Share [history](../../formats/review-history.md) in `<RUN_DIR>/review.json`.
 
@@ -187,7 +187,7 @@ Follow [automatic marks and fallback](references/fix-judge.md#required-planned-t
 
 ## 6. Apply through `/address-verdicts`
 
-Require `fail` with `can_review` and confirmed blocker action `repair` per selected ID. Enforce permissions and [challenge or recovery](../dispatch-and-verify-agents/SKILL.md).
+Require `fail` with `can_review` and confirmed blocker action `repair` per selected ID. Enforce permissions and [challenge or recovery](../dispatch-and-verify-agent/SKILL.md).
 
 Resolve test command. Invoke in-session for authorized selections.
 

@@ -2,7 +2,7 @@
 
 Pass `quality-gate-run-dir: <RUN_DIR>` to `/address-verdicts` with `review.json`, the independent expected assignment path, identity and ruling evidence paths, edit policy and saved decision. Preserve the reviewed SHA.
 
-Validate expected inputs and measured revision independently at each [handoff](../../dispatch-and-verify-agents/SKILL.md).
+Validate expected inputs and measured revision independently at each [handoff](../../dispatch-and-verify-agent/SKILL.md).
 
 Hand the complete authorized selection to [/address-verdicts](../../address-verdicts/SKILL.md) once. It routes findings and orders repair batches within that call.
 

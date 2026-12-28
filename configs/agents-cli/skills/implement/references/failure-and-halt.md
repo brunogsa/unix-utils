@@ -54,6 +54,8 @@ After each attempt, run [implement-loop-state.py](../scripts/implement-loop-stat
 | `halt-budget` | Ordinary failures plus `gate_dispatches` reached the batch limit. Halt immediately (§5.5), even after a pass. |
 | `reconcile-task`, `next-task`, `wait`, `gates`, `halted` | Follow [§5.4](../SKILL.md#54-on-an-accepted-done---advance) after a pass. |
 
+After a timeout, use [swarm](../../swarm/SKILL.md) to confirm the worker, descendants and subprocesses stopped. Preserve edits and hold overlapping work until every stop is confirmed. Repeat §4’s assignment checks before retrying.
+
 Load `debug-standards` before retrying repeated failures. Reconciling a recorded pass consumes no retry.
 
 Check `--budget` before dispatch. Honor holds in `--next-eligible` for single claims and `--eligible-set` for parallel claims. Empty results may indicate pending work. Eligibility grants no approval.

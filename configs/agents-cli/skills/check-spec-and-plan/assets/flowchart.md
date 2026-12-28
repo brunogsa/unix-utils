@@ -24,7 +24,7 @@ flowchart TD
   n3 --> n4{"4. Gates pass?"}:::gate
   n4 -->|No| n4a["4a. Route authorized fixes and rerun gates or report the blocker"]
   n4a -->|Edited| n3
-  n4 -->|Yes| n5["5. Use /dispatch-and-verify-agents to reserve or resume the saved round"]:::skill
+  n4 -->|Yes| n5["5. Use /dispatch-and-verify-agent to reserve or resume the saved round"]:::skill
   n5 --> n6{"6. Context, digest, decision and missing role match?"}:::gate
   n6 -->|Yes| n6a["6a. Bundle mandatory and enabled checks for spec-reviewer or plan-reviewer (agent-pinned · background · serial)"]:::dispatch
   n6 -->|"Delivered"| n7["7. Collect independent rulings, checks and remaining approvals"]:::state

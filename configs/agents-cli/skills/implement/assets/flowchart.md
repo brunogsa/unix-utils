@@ -320,14 +320,14 @@ If no task qualifies, use the state script's verdict, including `wait` if a sibl
 
 ### Run a parallel wave
 
-A wave runs eligible tasks with disjoint paths together. Each task gets a worktree with its own checkout and staging area.
+[Swarm](../../swarm/SKILL.md) coordinates eligible tasks with disjoint paths. Each task gets a worktree with its own checkout and staging area.
 
 ~~~mermaid
 flowchart TD
   n22a["22a. Step 4.0 · Run the planned-test extractor for every eligible task and group by lane"]:::hook
   n22b["22b. Load git-worktrees for each nonempty lane"]:::skill
   n22c{"22c. Still at least two disjoint tasks after filtering and limiting the wave?"}
-  n22d["22d. Start worktree owners (Sonnet TDD owner or agent-pinned direct-coder · background · ∥)"]:::dispatch
+  n22d["22d. Use /swarm across worktrees (Sonnet TDD owner or agent-pinned direct-coder · background · ∥)"]:::dispatch
   n22e["22e. Preserve RED evidence and check each report, including the final harness verdict, before merging"]
   n22f["22f. Merge accepted branches in task order and collect cleanup outcomes"]:::state
 
@@ -352,18 +352,20 @@ Report the branch and path for each worktree kept because it contains `proofs/` 
 
 ### Dispatch and evaluate its report
 
+Use [dispatch-and-verify-agent](../../dispatch-and-verify-agent/SKILL.md) for each launch and result. Have [swarm](../../swarm/SKILL.md) confirm stops before retrying timed-out work.
+
 ~~~mermaid
 flowchart TD
   n24{"24. Step 4.0 · Does planned-test extraction succeed, and does it return tests?"}:::hook
   n24a(["24a. Stop on a malformed task section"])
-  n24b["24b. Load coder metrics checks before the first dispatch that needs them"]:::skill
+  n24b["24b. Load metrics checks and use dispatch-and-verify-agent before every launch"]:::skill
   n24c["24c. Load direct-coder dispatch rules"]:::skill
   n24d["24d. Step 4 · Dispatch direct-coder (agent-pinned · background · serial)"]:::dispatch
   n24d1["24d1. Apply subagent-model-guard and git-guard"]:::hook
-  n24d2["24d2. Stop direct-coder on 30-minute Monitor timeout"]:::hook
+  n24d2["24d2. After 30 minutes, request stop and confirm all descendants stopped"]:::hook
   n24e["24e. Step 4.1 · Give the task coordinator all planned cases"]
   n24g["24g. Run writer, independent RED verifier and GREEN coder (agent-pinned · background · serial)"]:::dispatch
-  n25c["25c. Stop the affected subtree on 30-minute timeout"]:::hook
+  n25c["25c. After 30 minutes, request stop and confirm all descendants stopped"]:::hook
   n25d["25d. Step 4.4 · Save masked RED evidence or note missing proof"]:::state
   n26{"26. Step 4.4 · Done, blocked, partial, or Needs-TDD?"}
 
@@ -393,11 +395,11 @@ flowchart TD
 
 ~~~mermaid
 flowchart TD
-  n27["27. Step 5.1 · Verify each reported commit with git cat-file"]:::hook
+  n27["27. Step 5.1 · Verify results via dispatch-and-verify-agent and commits with git cat-file"]:::hook
   n28{"28. At least one reported commit, and all resolve?"}
   n28r{"28r. Does the completed task change the harness?"}
   n28s["28s. Pin assignment and head, save pending via implement-loop-state.py --save-review"]:::state
-  n28t["28t. Check harness approval via /dispatch-and-verify-agents and obtain independent rulings"]:::skill
+  n28t["28t. Use /dispatch-and-verify-agent to coordinate harness review and obtain independent rulings"]:::skill
   n28u{"28u. Save evidence and replay. Current verified PASS and no holds?"}:::hook
   n28v(["28v. Route saved review to loop verdict"])
   n28w(["28w. Accept report"])
@@ -447,7 +449,7 @@ flowchart TD
 
   n28a --> n28b --> n28c
   n28c -->|"Pending or challenge"| n28f(["28f. Resume or complete reassessments, then replay"])
-  n28c -->|"Retry ordinary work or only confirmed, authorized repair IDs on fail with can_review"| n28g(["28g. Reselect lane with feedback"])
+  n28c -->|"Retry ordinary work or only confirmed, authorized repair IDs on fail with can_review"| n28g(["28g. Confirm stops before overlapping retries, then repeat assignment checks with feedback"])
   n28c -->|"Recovery"| n28h{"28h. Latest handoff open for each recovery ID?"}:::state
   n28h -->|"No, require evidence and authority, save and verify open, then replay"| n28c
   n28h -->|"Yes, maintain holds"| n28e
@@ -874,7 +876,7 @@ def run_parallel_wave(wave):
             continue
         # 22d · Use wave-time HEAD and unit state as the dispatch ledger.
         grants = reserve_owner_and_descendant_slots(subset, session_limit=16)
-        reports = run_owners_in_worktrees(lane, subset, grants, base=head(), state=state)
+        reports = swarm.run_owners_in_worktrees(lane, subset, grants, base=head(), state=state)
         for report in reports:                                            # 22e ·
             preserve_masked_red_if_needed(report)
             accept_or_retry(report, check=check_report, retry=review_or_ordinary_verdict)
@@ -883,7 +885,7 @@ def run_parallel_wave(wave):
 
 
 def check_report(report):
-    if report.status != "done":                                            # 26
+    if report.status != "done" or not dispatcher.verify(report):           # 26
         return failure_from(report)
     if not report.commits or not cat_file_for_each_reported_commit(report): # 27, 28
         return failure("no-commits")
@@ -906,13 +908,14 @@ def run_task(task, activate=True):
         lane = extract_planned_tests(task)                                 # 24 · Step 4.0
         if lane.invalid:
             return stop(lane.diagnostic)                                   # 24a ·
+        require_dispatch_and_verify_agent_for_each_launch(task)
         load_metrics_check_if_needed_and_relay_tool_requests(task)          # 24b ·
         if lane.direct:
             load("direct-coder-dispatch")                                  # 24c ·
             # 24d1 · The model and Git guards apply.
             report = dispatch_direct_coder(task, timeout_minutes=30)        # 24d · Step 4
             if report.timed_out:
-                task_stop(report.agent)                                    # 24d2 ·
+                swarm.stop_and_confirm_release(report.subtree)              # 24d2 ·
         if lane.tdd or report.status == "Needs-TDD":
             # 24d1 · The model and Git guards apply.
             team = resume_or_start_task_team(task, state, serial_root_fallback=True)
@@ -926,7 +929,7 @@ def run_task(task, activate=True):
             if report.status == "done":
                 verify_pinned_commits_and_each_case_or_hold(report)
             if report.timed_out:
-                stop_and_confirm_release(report.subtree)                    # 25c ·
+                swarm.stop_and_confirm_release(report.subtree)              # 25c ·
             else:
                 preserve_red_or_record_missing_proof(report)                 # 25d · Step 4.4
 
@@ -949,6 +952,7 @@ def run_task(task, activate=True):
                     report = reload_same_review_report(task)
                     continue
                 case "retry":
+                    hold_overlapping_retries_until_stops_confirmed(task)
                     load("debug-standards")
                     if result.saved_review:
                         require_fail_and_can_review(result)

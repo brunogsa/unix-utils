@@ -14,7 +14,7 @@ description: "Audit AGENTS.md and skills for contradictions, hidden constraints,
 
 # Harness consistency check
 
-Strip `--auto` before scoping. Main saves both waves together under [shared dispatch](../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md). Use `single` by default and `automatic` with authorized `--auto`.
+Strip `--auto` before scoping. Main saves both waves together under [shared dispatch](../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md). Use `single` by default and `automatic` with authorized `--auto`.
 
 ## Modes (main vs shard-orchestrator vs ensemble child)
 

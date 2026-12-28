@@ -138,7 +138,7 @@ A round is one fix attempt on one PR.
 
   - If a rate-limit pause spans the deadline, make no GitHub call. Report each unsettled PR as "window ended". Never use stale evidence to report green.
 
-- If the watch made commits, review its fixes and conflict merges before every stop with a fresh read-only reviewer under [shared dispatch](../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md).
+- If the watch made commits, review its fixes and conflict merges before every stop with a fresh read-only reviewer under [shared dispatch](../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md).
   - Pin watch commits and stamp findings by SHA. Check new diffs, earlier IDs, repairs and affected callers. Report outside findings only when Important.
 
   - Persist [review history](references/review-threads.md#saving-review-progress) even without auto-solve. Polls and restarts preserve pending work.

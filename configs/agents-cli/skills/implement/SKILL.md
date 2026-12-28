@@ -22,7 +22,7 @@ Write `delivery-report_<slug>.md` in CWD only after completion or explicit reque
 
 ## Execution model
 
-The root controls setup, tasklist, state, worktrees, integration, approvals, publication, commit verification and human review handoff. Use asynchronous [shared dispatch](../dispatch-and-verify-agents/SKILL.md), stronger root than Sonnet coders and configured reviewer models.
+The root owns setup, tasklist, state, worktrees, acceptance, integration, approvals, publication, commit verification and human review handoff. Dispatch asynchronously. Use configured reviewer models and a stronger root than Sonnet coders.
 
 Keep one owner through retries and repairs. Supply plan, optional spec and history base. Verify shared tooling before dependent work. Parallelize eligible file-disjoint tasks (§5.4).
 
@@ -50,7 +50,7 @@ Create tasklist entries before each slow §1.4-1.6 step (worktree, dependency in
 
 ### 1.1. Locate the plan (and spec)
 
-For chat approval, [tasklist](../tasklist/SKILL.md) records approved tasks. [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) in dependency order. Preserve scope and verification, then report results.
+Record chat-approved tasks via [tasklist](../tasklist/SKILL.md). [Dispatch](../dispatch-and-verify-agent/SKILL.md) in dependency order ([swarm](../swarm/SKILL.md) for groups). Preserve scope and verification. Report results.
 
 Use an explicit plan path or search only the working directory.
 
@@ -256,9 +256,9 @@ Nonempty stdout or transfer to TDD assigns one `general-purpose` owner solely to
 
 Allow only `direct-coder`, `tdd-test-writer`, `tdd-red-verifier` and `tdd-green-coder` as assigned. Relay each specialist's report to the root.
 
-Use [client dispatch](../dispatch-and-verify-agents/SKILL.md) with Sonnet or its mapped equivalent for the unpinned owner. Honor specialist pins. In Claude Code, use background dispatch and `Monitor` with `timeout_ms: 1800000`. In Codex, wait within the same 30-minute limit.
+[Check every launch](../dispatch-and-verify-agent/SKILL.md), including TDD, retries and reviews. Hold affected work on failure. [Swarm](../swarm/SKILL.md) coordinates groups and pauses.
 
-On expiry, stop the affected subtree. Record `timeout` and handle it like a `fail` (§5.2).
+Honor specialist pins. Use Sonnet or equivalent for unpinned owners. Allow 30 minutes per launch (Claude Code background `Monitor`, `timeout_ms: 1800000`). On expiry request subtree stop. Record `timeout` as failure (§5.2).
 
 Both coders run `measure-quality-metrics.py --per-unit`. Prepare before first dispatch and relay `ask` records.
 
@@ -348,7 +348,7 @@ Clean only this run's verification processes and worktrees, keeping report and `
 
 ### 5.1. Verify commits and harness changes
 
-Use the agent's verification evidence. Check each **Commits** SHA (§4.4).
+[Verify results and evidence](../dispatch-and-verify-agent/SKILL.md). Hold missing or failed checks. Resolve each **Commits** SHA (§4.4).
 
 ```bash
 git cat-file -e <sha>^{commit}
@@ -356,7 +356,7 @@ git cat-file -e <sha>^{commit}
 
 Exit 0 confirms existence. Compare artifact or diff with assignment. Missing or unresolved commits, blocks and timeouts require §5.2.
 
-For harness acceptance [save the review](references/task-review.md#save-a-task-review) and [coordinate](../dispatch-and-verify-agents/SKILL.md) fresh `harness-reviewer` on full task including all prior evidence and findings.
+[Save harness reviews](references/task-review.md#save-a-task-review). Use [Coordinate a review](../dispatch-and-verify-agent/SKILL.md) with fresh `harness-reviewer` covering the entire task, prior evidence and findings.
 
 Require current PASS before acceptance or worktree merge. Resume unfinished reviews (§5.2). On recheck or post-PASS edits [verify the approved artifact](references/task-review.md#after-approval). Advance at §5.4.
 
@@ -378,7 +378,7 @@ Run [implement-loop-state.py](scripts/implement-loop-state.py) with `<state-file
 
 - `reconcile-task`. For passes still `in_progress`, [reconcile without recounting](references/failure-and-halt.md#reconcile-a-recorded-pass).
 - `next-task`. Repeat only §3.4 for `task`. If `stack.wanted`, dispatch only next eligible `stack.order` ID respecting holds.
-  - Otherwise dispatch multiple `--eligible-set` IDs together via `git-worktrees` with its four inputs. Base on unit branch HEAD at wave start, never `batch_base_sha`. Before spawning record `in_progress`, `branch` and `worktree_path` in state.
+  - Otherwise [swarm](../swarm/SKILL.md) coordinates multiple `--eligible-set` IDs via [git-worktrees](../git-worktrees/SKILL.md) with four inputs. Use unit branch HEAD at wave start, never `batch_base_sha`. Record `in_progress`, `branch` and `worktree_path` before spawning.
 
 - `wait`. Wait for siblings, resume unfinished reviews in place (§5.2), rerun verdict after delivery.
 - `gates`. Recheck approvals and reconcile legacy history (§5.2). Once all `done`, set `phase: "gates"` and enter §8.

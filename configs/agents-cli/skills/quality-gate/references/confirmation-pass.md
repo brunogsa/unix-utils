@@ -1,6 +1,6 @@
 # Confirm each leg's verdict file
 
-In §4 the coordinator follows [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) in both clients. Include every leg, repeat and supplemental source regardless of patch size.
+In §4 the coordinator follows [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) in both clients. Include every leg, repeat and supplemental source regardless of patch size.
 
 ## Run the confirmation
 

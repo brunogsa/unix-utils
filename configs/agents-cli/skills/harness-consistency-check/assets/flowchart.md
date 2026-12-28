@@ -120,7 +120,7 @@ flowchart TD
   n15["15. Step 7 · Keep five ADVISORY findings by confidence and heuristic priority"]
   n16["16. Prepare the merged report without KEY lines"]
   n16a{"16a. Complete audit?"}:::gate
-  n16b["16b. Step 9 · /dispatch-and-verify-agents · confirm IDs this round after releasing workers"]:::skill
+  n16b["16b. Step 9 · /dispatch-and-verify-agent · confirm IDs this round after releasing workers"]:::skill
   n16c{"16c. Authorized --auto and saved decision allows repair?"}:::gate
   n16d["16d. Report open IDs and hold unresolved work"]
   n16e["16e. Fresh reviewer selects authorized edits · agent-pinned · serial foreground"]:::dispatch

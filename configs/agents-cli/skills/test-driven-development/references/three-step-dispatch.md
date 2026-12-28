@@ -4,9 +4,9 @@ Read this for every RED-GREEN dispatch to subagents, including `implement`, `add
 
 ## One team per task
 
-Give each task one coordinator with fresh context. Apply the [session budget and client dispatch rules](../../dispatch-and-verify-agents/SKILL.md). Check permissions and reserved slots before each dispatch. Keep the task's checkout, role IDs and allowed children within the root's assignment.
+Give each task one coordinator with fresh context. Apply the [session budget and client dispatch rules](../../dispatch-and-verify-agent/SKILL.md). Check permissions and reserved slots before each dispatch. Keep the task's checkout, role IDs and allowed children within the root's assignment.
 
-Start each role fresh. In Claude Code, use `Agent` and return to the same role with `SendMessage`. In Codex, use `spawn_agent` with `fork_turns="none"` and return with `followup_task`. If nesting or reuse is unavailable, follow the [serial fallback](../../dispatch-and-verify-agents/SKILL.md).
+Start each role fresh. In Claude Code, use `Agent` and return to the same role with `SendMessage`. In Codex, use `spawn_agent` with `fork_turns="none"` and return with `followup_task`. If nesting or reuse is unavailable, follow the [serial fallback](../../dispatch-and-verify-agent/SKILL.md).
 
 Use each specialist's pinned model and effort. Override a model only when the caller authorizes it and that specific agent lists it in `allowedModelOverrides`. The verifier has a fixed pin.
 

@@ -87,7 +87,7 @@ Omit disabled checks and passes. Report which ones you skipped and whether the r
 
 ## Authorize a document review
 
-Use [shared dispatch](../dispatch-and-verify-agents/SKILL.md) for evidence masking, record updates, independent rulings and decisions. Apply [reviewer standards](../reviewer-standards/SKILL.md) to coverage and blockers.
+Use [shared dispatch](../dispatch-and-verify-agent/SKILL.md) for evidence masking, record updates, independent rulings and decisions. Apply [reviewer standards](../reviewer-standards/SKILL.md) to coverage and blockers.
 
 Pin the ID, scope, specialist, criteria, checks, sources and base independently per document in its [review history](../../formats/review-history.md). Honor explicit one-off reviews with `mode=single`. Use `automatic` for authoring.
 

@@ -44,7 +44,7 @@
 
    Keep other decisions about the mark in the reply when the parent is outside the pending review or the mark has no staged finding.
 
-   Use [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) for a fresh read-only review of each finding, answer and operation. Pin the original mark, evidence, live bodies and exact plan.
+   Use [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) for a fresh read-only review of each finding, answer and operation. Pin the original mark, evidence, live bodies and exact plan.
 
    Save one history by PR, review, comment and occurrence. Measure the bodies and ordered operations together. Preserve preimages, intended edits, attribution, rulings, captures and receipts. Reconcile completed writes on readback before resuming.
 

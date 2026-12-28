@@ -42,7 +42,7 @@ An independent ruling establishes a defect. Triage ranks eligible repairs by ris
 
 ## Why corrections need focused checks
 
-An edit can move a defect into a caller. Checking each open ID against the repair and its effects exposes that regression. Keeping [one history](../../dispatch-and-verify-agents/SKILL.md) across application and verification limits repeated attempts and keeps unresolved corrections visible at publication.
+An edit can move a defect into a caller. Checking each open ID against the repair and its effects exposes that regression. Keeping [one history](../../dispatch-and-verify-agent/SKILL.md) across application and verification limits repeated attempts and keeps unresolved corrections visible at publication.
 
 ## Why standalone report-only adds missing planned tests
 

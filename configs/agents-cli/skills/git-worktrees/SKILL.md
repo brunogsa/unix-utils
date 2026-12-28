@@ -90,9 +90,9 @@ Only this mark stops a later round from assigning the same item to a second work
 
 If the caller keeps no such record, start the group of tasks once. Do not add more tasks while they run.
 
-## Dispatch - one message for the whole set
+## Dispatch isolated work
 
-Start each wave together within the [session budget](../dispatch-and-verify-agents/SKILL.md). Reserve child slots before adding tasks.
+Have [swarm](../swarm/SKILL.md) coordinate eligible assignments. Before adding tasks, reserve child slots as described in the Session budget section of [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md). The caller accepts and integrates the results.
 
 Add the required worktree path and branch name to each item's usual prompt.
 

@@ -24,7 +24,7 @@ Ask each question separately with **No** as the default and **Yes** to opt in. I
 
 Save `selected_reviews` in the caller's run state. Include only the keys the user chose, for example `["testing", "refactor"]`. With `--auto`, show the notice and use the defaults without prompting.
 
-Reuse saved choices on resume or handoff so the user never answers twice. An empty list skips all optional reviews. The caller still verifies repairs under [shared dispatch](../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md).
+Reuse saved choices on resume or handoff so the user never answers twice. An empty list skips all optional reviews. The caller still verifies repairs under [shared dispatch](../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md).
 
 ## Run the selected reviews
 

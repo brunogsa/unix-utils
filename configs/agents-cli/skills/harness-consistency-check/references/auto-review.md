@@ -10,7 +10,7 @@ Record rejections and aliases. Keep suggestions visible. Require current approva
 
 ## Choose edits
 
-After confirmation, use [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) for one fresh read-only `reviewer` with configured model and effort. For each confirmed blocker, require APPLY with reason, citations, exact source and replacement or SKIP with evidence. Preserve rulings.
+After confirmation, use [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) for one fresh read-only `reviewer` with configured model and effort. For each confirmed blocker, require APPLY with reason, citations, exact source and replacement or SKIP with evidence. Preserve rulings.
 
 Hold missing, duplicate or invalid decisions. Record subjective and false claims as SKIP. Keep advisory findings unchanged.
 

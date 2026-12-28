@@ -1,60 +1,84 @@
 ---
-name: dispatch-and-verify-agents
-description: "Use before splitting work, choosing or dispatching a specialist, requesting an independent review or verifying agent output. Return the dispatch result or fresh verification evidence."
+name: dispatch-and-verify-agent
+description: "Use when choosing a specialist, assigning one task, requesting independent review or verifying a worker's result. Check permissions and return the launch status or verified evidence."
 user-invocable: false
 ---
 
-# Dispatch and verify agents
+# Dispatch and verify one agent
 
-Before each call, follow the dispatch format for [Claude Code](references/claude-code.md) or [Codex](references/codex.md). Include the goal, task number if assigned, model and effort. Return the dispatch result or verified evidence.
+Use this skill for each assignment, including nested work. [Swarm](../swarm/SKILL.md) starts independent tasks together and coordinates pauses, even for one worker. Before each call, follow the [Claude Code](references/claude-code.md) or [Codex](references/codex.md) format with goal, assigned task number, model and effort.
 
 ## Subagents
 
-- Start independent tasks together within the [session budget](#session-budget). Give each task one owner with fresh context. Keep that owner across attempts and repairs.
-  - Parallelize tasks with disjoint files and satisfied dependencies.
+Give each task one owner with fresh context across attempts and repairs. The root owns the tasklist, shared state, permission prompts, integration and publication. Owners report results and blocked actions to the root. For plans the root uses [implement](../implement/SKILL.md) for acceptance, integration and publication.
 
-- Delegate TaskList items outside the main goal, including `[Side]` and `[Scout]`, to a subagent. Use `lateral-session` only on request for a new session, window or tmux.
-  - Files for unrelated work take up context the main task needs.
+Delegate unrelated TaskList items, including `[Side]` and `[Scout]`, to preserve context. Use `lateral-session` only on request.
 
-- Use the [TDD chain](../test-driven-development/SKILL.md) if you can name an input that produces different behavior before and after the change. Otherwise use `direct-coder`.
-  - Without such an input, a test can only check the text you typed. You cannot show the old behavior failing.
+Use one [TDD chain](../test-driven-development/SKILL.md) per task when an input exposes changed code behavior. Otherwise use `direct-coder`, including for documents, specs, plans and all non-code edits.
 
-- Never use the TDD chain for documents, specs, plans or other non-code edits, even if you can name an input that produces different behavior.
-  - Writing and maintaining tests for prose costs more than the regressions they catch.
+## Check one assignment
 
-- The root session owns the tasklist, shared state, integration, permission prompts and publication. Owners return reports and escalate blocked actions to the root.
+Check caller identity, role, scope and prerequisites at each handoff. Run [the dispatch check](../../hooks/check-subagent-dispatch-policy.py) with `--check-scope` and one JSON object on stdin alongside both clients' automatic checks.
 
-- Keep each agent assignment well below 64 turns. Group mechanical edits into batches of 4 to 6 files. Specify when each loop that collects or checks results must stop.
-  - Five sessions lost all work on a task when an agent reached the cap or went silent for 45 minutes.
+```json
+{
+  "paused": false,
+  "assignments": [],
+  "observed": {},
+  "launch": {
+    "id": "inspect",
+    "action": "work",
+    "authorized": true,
+    "capacity": true,
+    "writes": false,
+    "writes_allowed": false
+  }
+}
+```
 
-- Stop the worker at the turn cap or after 16 minutes of silence from it and its children. Have the owner reassign a smaller task.
-  - If the owner stops, transfer the task and its history to one replacement. In 99% of healthy runs, the longest silence lasts under 10.2 minutes.
+List prior IDs in `assignments`. Register the new ID after the check passes and before launch. Set `authorized` from verified authority and prerequisites, `capacity` from current [slots](#session-budget) and [machine headroom](../../scripts/check-machine-headroom.py). Uncertainty blocks launch.
 
-- Treat 32 minutes as a soft limit. When an agent exceeds it, decide whether to split the work under the same owner or treat it as stuck.
-  - Half of all subagents finish within 3.3 minutes. After 32, the task is too large or the agent is stuck.
+Set `writes` from proposed work and `writes_allowed` from granted scope. For `race`, `lateral` or `publish`, specify that action and list explicit grants in top-level `permissions`. The check grants no rights.
 
-- Check the caller's identity and the named child's permissions on every handoff. Delegate only authorized roles within the task's scope.
-
-- **CRITICAL: Use a subagent with fresh context if reviewing your own work could bias how you verify it, compare meanings or judge quality.**
-  - A fresh agent sees the work and the question without inheriting the author’s assumptions.
-
-- **Verify every subagent claim.** Check changes against the diff, file or output. Recheck findings at higher tier or effort, or run two subagents and compare results in main.
-  - Rereading the same files in the main session uses the context delegation saved.
-  - Example. If the user repeats a subagent’s finding, verify it just as you would the original claim. Repetition adds no evidence.
+Proceed only on exit 0. On 1 preserve work and report the hold. Otherwise correct inputs or restore the check before retrying.
 
 ## Session budget
 
-The root tracks one session budget of 16 live and pending descendants across all depths. Apply lower client limits. Count each owner, waiting worker, pending call and helper once. A reservation becomes an occupied slot when the worker starts.
+The root tracks up to 16 live and pending descendants across all depths. Apply lower client limits. Count each owner, waiting worker, pending call and helper once.
 
-Reserve the owner's slot and its child allowance before dispatch. Each parent divides only its grant. A nested TDD task with a gatekeeper needs five slots. Queue excess work. Return unused reservations promptly. Reclaim occupied slots only after confirmed release, including on cancellation.
+Reserve the owner's slot and child allowance before dispatch. Each parent divides only its grant. A nested TDD task with a gatekeeper needs five slots. Queue excess work.
 
-Give each owner the task ID, scope, checkout, verification, permitted child names and allowance. It schedules only its own workers and reports IDs and evidence. Request more slots before use. Return idle slots before waiting for more.
+Return unused reservations promptly and before waiting for more. On launch the reservation becomes occupied until confirmed release, even on cancellation.
 
-Check [child permissions](../agent-standards/SKILL.md), tools and depth before nesting. Match the requested role against the caller's explicit list in both clients. Codex omits that list at runtime. Pass the source restrictions verbatim. Deny uncertain calls.
+Supply task ID, inputs, scope, paths, checkout, required evidence, stopping point, permitted children and allowance. Owners schedule only their workers, report IDs and evidence and request extra slots before use.
 
-When nesting or thread reuse is unavailable, the root coordinates specialists serially. Preserve role isolation and all gates. Block work if a required role cannot run.
+Check [child permissions](../agent-standards/SKILL.md), tools and depth before nesting. Match the role against the caller's explicit list. Codex omits it at runtime. Pass source restrictions verbatim. Deny uncertain calls.
 
-Start fresh reviewers and judges separately for every assessment. Never reuse task threads for review.
+Without nesting or thread reuse, the root coordinates specialists serially. Preserve isolation and gates. Block if required roles cannot run.
+
+## Choose and supervise the worker
+
+**CRITICAL: Use a subagent with fresh context whenever author bias could affect verification, comparison or judgment.** Start fresh reviewers and judges separately for every assessment. Never reuse task threads for review.
+
+Stay well below 64 turns. Batch mechanical edits in groups of 4 to 6 files. Bound every loop. At 32 minutes consider splitting under the same owner or treating the worker as stuck.
+
+At the turn cap or after 16 minutes of silence across the worker and descendants, request a stop for all of them and their subprocesses. [Confirm inactivity](#replace-a-failed-attempt) before assigning smaller tasks.
+
+## Verify the result
+
+Verify every claim against outputs and scope. Recheck findings at higher tier or effort, or compare two independent assessments in main. Missing results, prohibited writes and unsupported claims block acceptance.
+
+For individual or group verification, send the same command only `paused` set to false, `assignments` listing every required ID and descendant, and `observed` mapping those IDs to known outcomes. Omit `launch` and `permissions` even after races. Require exit 0 and all required reviews before acceptance.
+
+Use `verified` only with checked evidence. Otherwise use `running`, `failed_launch`, `stopped`, `unconfirmed` or `missing_evidence`. Omit unknown observations.
+
+### Replace a failed attempt
+
+Hold affected work until you independently confirm inactivity across the worker, descendants, subprocesses and pending launches even without handles. Transfer a stopped owner's task and history to one replacement.
+
+Keep every attempt for launch and pause checks, including failed launches. Record retry links and scope outside the JSON. Check each replacement with a fresh ID against full history.
+
+Only for acceptance, substitute independently verified replacements covering the failed scope exactly once. Retain all descendants unless separately replaced under the same rule. Unresolved descendants block acceptance.
 
 ## Changes to the personal harness
 

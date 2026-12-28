@@ -10,7 +10,7 @@ For standalone runs, preserve the caller's exact selection and marks. Keep revie
 
 The [PR handoff](pr-comments-handoff.md) leaves verification with the caller. Require its authorized repair decision on correction and current pass on finalization.
 
-Use the same [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) before edits and on every return. Validate against the independently pinned assignment and measured revision. Include working changes and proposed remote text when applicable.
+Use the same [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) before edits and on every return. Validate against the independently pinned assignment and measured revision. Include working changes and proposed remote text when applicable.
 
 ## Review each selected finding
 

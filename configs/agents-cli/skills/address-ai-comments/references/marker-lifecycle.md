@@ -12,7 +12,7 @@ Send all questions and proposed answers together. Before committing actions or n
 
 Give the fresh read-only `reviewer` each finding ID, original mark, evidence, proposed answer or disposition, developer rulings and exact diff. Ask whether each result satisfies the request. Preserve developer attribution and follow the linked hold rules.
 
-Coordinate [shared review](../../dispatch-and-verify-agents/SKILL.md) under [reviewer standards](../../reviewer-standards/SKILL.md) beside the verdict. Pin each marker's path, occurrence, provenance and original decision. Measure the exact answer and working diff, including local edits.
+Coordinate [shared review](../../dispatch-and-verify-agent/SKILL.md) under [reviewer standards](../../reviewer-standards/SKILL.md) beside the verdict. Pin each marker's path, occurrence, provenance and original decision. Measure the exact answer and working diff, including local edits.
 
 Save the pending round before discovery. Release the specialist before independent confirmation. Reuse a valid ruling once per candidate. An automatic selection cannot approve its implementation.
 

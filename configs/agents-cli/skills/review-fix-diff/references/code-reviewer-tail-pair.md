@@ -10,7 +10,7 @@ Include tracked uncommitted edits only if the caller selected the working-tree o
 
 If `testing` is selected, request assertion evidence only from [testing-review](../../testing-review/SKILL.md) once for the pinned diff. Pass the result or failure to the testing reviewer.
 
-Use [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) with a separate `single` assignment. Pin the saved keys and measured diff. Save one pending round before parallel discovery, one fresh background `reviewer` per selected key. Skip every declined key.
+Use [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) with a separate `single` assignment. Pin the saved keys and measured diff. Save one pending round before parallel discovery, one fresh background `reviewer` per selected key. Skip every declined key.
 
 | Key | Review skill |
 |---|---|

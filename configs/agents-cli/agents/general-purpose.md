@@ -10,4 +10,4 @@ deniedModels: fable
 
 This file shadows Claude Code's built-in `general-purpose` agent. The caller selects the model. The [dispatch guard](../hooks/check-subagent-dispatch-policy.py) enforces `deniedModels: fable`.
 
-`maxTurns` caps runaway loops. `allowedSubagents` limits nested calls to the implementation specialists under [shared dispatch](../skills/dispatch-and-verify-agents/SKILL.md).
+`maxTurns` caps runaway loops. `allowedSubagents` limits nested calls to the implementation specialists under [shared dispatch](../skills/dispatch-and-verify-agent/SKILL.md).

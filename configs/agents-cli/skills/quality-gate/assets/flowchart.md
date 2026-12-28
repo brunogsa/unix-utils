@@ -221,7 +221,7 @@ flowchart TD
   n15e -->|"No"| n16["16. Await every run, failure and confirmation"]
   n15e1 --> n15f
   n15f -->|"Empty or exactly covered"| n15g["15g. Record coverage and retain run identity"]
-  n15f -->|"Yes, as slots open"| n15i["15i. /dispatch-and-verify-agents · fresh confirmation reviewer · agent-pinned · ∥ background"]:::skill
+  n15f -->|"Yes, as slots open"| n15i["15i. /dispatch-and-verify-agent · fresh confirmation reviewer · agent-pinned · ∥ background"]:::skill
   n15i --> n15g
   n15g --> n16
 

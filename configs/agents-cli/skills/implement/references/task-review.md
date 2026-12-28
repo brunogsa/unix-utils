@@ -4,7 +4,7 @@
 
 ### Save a task review
 
-Both clients follow [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md). Keep judgment read-only.
+Both clients follow [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md). Keep judgment read-only.
 
 1. Under lock, pin `review_assignment` from the request and `head` from the artifact independently of workers.
 
@@ -49,7 +49,7 @@ Check the saved decision against the loop verdict. Missing evidence or authority
 
 - On `challenge`, complete missing or pending reassessments first. A `rejected` reassessment holds only its ID. Retry that ID only with the accepted revised diagnosis and approach.
 
-- On `recovery`, follow [shared dispatch](../../dispatch-and-verify-agents/SKILL.md). Keep dependent work on hold until independent verification closes the defect.
+- On `recovery`, follow [shared dispatch](../../dispatch-and-verify-agent/SKILL.md). Keep dependent work on hold until independent verification closes the defect.
 
   When the assigned worker has returned, confirm no one is still working on the task. If the owner, stop state or return is uncertain, wait.
 

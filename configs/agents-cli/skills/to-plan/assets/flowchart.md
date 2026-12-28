@@ -135,7 +135,7 @@ flowchart TD
   n14 --> n15{"15. Does the saved decision authorize this reviewer?"}:::gate
   n15 -->|"Missing evidence or blocked"| n15a(["15a. Report outstanding work and stop"])
   n15 -->|"Pending specialist"| n15b["15b. Dispatch plan-reviewer once with checks, private briefs and separate diff (agent-pinned · background · serial)"]:::dispatch
-  n15b --> n16["16. Use /dispatch-and-verify-agents for independent rulings and current sign-off"]:::skill
+  n15b --> n16["16. Use /dispatch-and-verify-agent for independent rulings and current sign-off"]:::skill
   n15 -->|"Already delivered"| n16
   n16 --> n17{"17. Saved result?"}:::gate
   n17 -->|"Pending"| n15

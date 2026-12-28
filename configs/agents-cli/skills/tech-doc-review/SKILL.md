@@ -59,7 +59,7 @@ Accept a Drive link or ID, Slack link or local path. Context, reference contract
    - 2: Skill defect. Fix report structure.
    - 3: Wrong, missing or unreadable path. Supply correct report path.
 
-9. Dispatch one general-purpose `model=opus` checker once with the filled [prompt](#checker-prompt) and separate [reviewer and masking instructions](../dispatch-and-verify-agents/SKILL.md) together.
+9. Dispatch one general-purpose `model=opus` checker once with the filled [prompt](#checker-prompt) and separate [reviewer and masking instructions](../dispatch-and-verify-agent/SKILL.md) together.
 
    Copy the complete checklist unchanged into the scratchpad, excluding the prompt. Supply all placeholders. Mark cuts and exclusions decided. Limit evidence to those inputs.
 

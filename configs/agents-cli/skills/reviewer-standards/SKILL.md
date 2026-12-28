@@ -26,7 +26,7 @@ instructions-budget: 8
 - [Instruction] As a discovery reviewer, return only candidate findings and their evidence to the caller.
   - [Why] The caller can release the reviewer before assigning a judge, even when all agent slots are full.
 
-- [Instruction] As the caller, use [shared dispatch](../dispatch-and-verify-agents/SKILL.md) to get a fresh judge's ruling on each new or disputed finding before selecting repairs.
+- [Instruction] As the caller, use [shared dispatch](../dispatch-and-verify-agent/SKILL.md) to get a fresh judge's ruling on each new or disputed finding before selecting repairs.
   - [Why] A reviewer can repeat an earlier assumption. Acting on a false alarm can break correct behavior.
 
 - [Instruction] **CRITICAL: As the caller, follow the decision from the installed [review-state.py](../../scripts/review-state.py) for the whole review and each defect.**
@@ -35,7 +35,7 @@ instructions-budget: 8
 - [Instruction] As the caller, require every mandatory check and specialist approval for the current revision even with zero findings.
   - [Why] An empty list can mean a reviewer never finished. Earlier approvals cover an older revision.
 
-For personal harness changes, use [shared dispatch](../dispatch-and-verify-agents/SKILL.md) to verify coverage through integration.
+For personal harness changes, use [shared dispatch](../dispatch-and-verify-agent/SKILL.md) to verify coverage through integration.
 
 ## Research
 

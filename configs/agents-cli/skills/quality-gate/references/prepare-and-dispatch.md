@@ -85,7 +85,7 @@ Use BSD/macOS and GNU/Linux common commands and flags. Avoid `date -d` and `read
 
 Keep discovery running while [confirmation](confirmation-pass.md) uses released slots. Track each run and retry by leg, run number, path and reviewed SHA in the same round. Serialize history updates and respect the shared worker limit.
 
-After GO, start fresh parallel workers under [shared dispatch](../../dispatch-and-verify-agents/SKILL.md). Override nested reviewer instructions explicitly in every prompt. Include required outcomes for prior IDs. Use focused [repair scope](re-review.md).
+After GO, start fresh parallel workers under [shared dispatch](../../dispatch-and-verify-agent/SKILL.md). Override nested reviewer instructions explicitly in every prompt. Include required outcomes for prior IDs. Use focused [repair scope](re-review.md).
 
 For PR review and colleague runs, disable tooling and repository repairs before preparing inputs. Preserve the caller’s trusted execution limits.
 

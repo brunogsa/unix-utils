@@ -70,7 +70,7 @@ Keep merged text outside coordinator context.
 
   ``awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^### [0-9]+\. /{if(gsub(/\[(auto-review|refactor|test-sdd|metrics|scout)\]/,"&")!=1)b++} END{print b+0}' <merged path>``.
 
-**On Pass**, retain sources. Save [current approvals and checks](../../dispatch-and-verify-agents/SKILL.md) against cumulative rulings. A verified merge alone cannot clear the gate.
+**On Pass**, retain sources. Save [current approvals and checks](../../dispatch-and-verify-agent/SKILL.md) against cumulative rulings. A verified merge alone cannot clear the gate.
 
 Record exclusions by ID. Write each leg to `<RUN_DIR>/legs.json` as `{"legs": [[finding, ...], ...], "skipped": [...], "off_diff": [...]}`.
 

@@ -1,6 +1,6 @@
 # Review the fixes and exact replies
 
-Run mandatory verification even with empty `selected_reviews`. Keep one [shared review](../../dispatch-and-verify-agents/SKILL.md) under [reviewer standards](../../reviewer-standards/SKILL.md) in the run directory or the supplied watch record.
+Run mandatory verification even with empty `selected_reviews`. Keep one [shared review](../../dispatch-and-verify-agent/SKILL.md) under [reviewer standards](../../reviewer-standards/SKILL.md) in the run directory or the supplied watch record.
 
 Pin PR, base, trusted sources, selected marks, original IDs, publication rights and checks independently. Measure the current HEAD and exact draft fingerprint together. Validate both on every return. Save a pending round before discovery.
 

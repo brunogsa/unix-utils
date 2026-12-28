@@ -160,7 +160,7 @@ One call lets the editor apply the answers and fix the failed checks without rer
 
 Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below. Use its document admission procedure in both clients before every reviewer call.
 
-Follow [shared dispatch](../dispatch-and-verify-agents/SKILL.md) for the saved assignment and independent judgment. Apply [reviewer standards](../reviewer-standards/SKILL.md) to every assessment.
+Follow [shared dispatch](../dispatch-and-verify-agent/SKILL.md) for the saved assignment and independent judgment. Apply [reviewer standards](../reviewer-standards/SKILL.md) to every assessment.
 
 Before the first gate run, copy the plan to the session scratchpad. Keep the baseline because `git diff` omits the untracked plan.
 

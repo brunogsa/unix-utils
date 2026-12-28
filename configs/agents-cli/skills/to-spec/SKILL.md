@@ -96,7 +96,7 @@ A separate call for the answers would make the editor read the whole spec twice.
 
 Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below. Use its document admission procedure in both clients before every reviewer call.
 
-Follow [shared dispatch](../dispatch-and-verify-agents/SKILL.md) for the saved assignment and independent judgment. Apply [reviewer standards](../reviewer-standards/SKILL.md) to every assessment.
+Follow [shared dispatch](../dispatch-and-verify-agent/SKILL.md) for the saved assignment and independent judgment. Apply [reviewer standards](../reviewer-standards/SKILL.md) to every assessment.
 
 Copy the spec to the session scratchpad before the first gate run. Keep the baseline because `git diff` omits the untracked spec.
 

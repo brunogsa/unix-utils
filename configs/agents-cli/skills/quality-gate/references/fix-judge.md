@@ -2,7 +2,7 @@
 
 ## Select candidates
 
-After [confirmation](confirmation-pass.md), preserve heading IDs. Filter marks and fallback tests by caller and [repair permissions](../../dispatch-and-verify-agents/SKILL.md).
+After [confirmation](confirmation-pass.md), preserve heading IDs. Filter marks and fallback tests by caller and [repair permissions](../../dispatch-and-verify-agent/SKILL.md).
 
 Run `~/unix-utils/configs/agents-cli/scripts/get-fix-apply-list.py --candidates <merged>` and save stdout to `<RUN_DIR>/judge-candidates.txt`. This excludes dropped, informational, closed and non-applicable findings. Planned tests are selected separately.
 
