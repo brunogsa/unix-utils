@@ -9,7 +9,7 @@ from .effects import Outcome, assess
 from .publication_readback import Draft, Observation, observe
 from .publication_scope import Run, open_run, select_unit
 from .recovery import Candidate, current_owners, operation_candidate, require, reserve_once
-from .session import INVALID
+from .session import INVALID, Session
 
 
 @dataclass(frozen=True)
@@ -39,9 +39,15 @@ class Retry:
             raise CheckpointError("verify_the_original_pull_request")
         return evidence
 
-    def eligible(self, evidence: Observation) -> Candidate:
+    @property
+    def session(self) -> Session:
         session = self.run.session
-        require(session is not None, "check_the_pending_publication_with_the_coordinator")
+        if session is None:
+            raise CheckpointError("check_the_pending_publication_with_the_coordinator")
+        return session
+
+    def eligible(self, evidence: Observation) -> Candidate:
+        session = self.session
         require(self.intent in self.snapshot.pending, "publication_not_pending")
         require(all(item.intent != self.intent for item in self.snapshot.needs), "manual_review_required")
         owners = current_owners(session.owner)
@@ -66,6 +72,6 @@ class Retry:
             self.pause(Unresolved.EXHAUSTED)
             raise CheckpointError("retry_exhausted")
         initial = self.eligible(evidence)
-        decision = reserve_once(session=self.run.session, snapshot=self.snapshot, initial=initial, observe=self.recheck)
+        decision = reserve_once(session=self.session, snapshot=self.snapshot, initial=initial, observe=self.recheck)
         require(decision.action == Action.RETRY, decision.reason)
         return self.run.store.read()
