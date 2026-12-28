@@ -60,8 +60,9 @@ class _Defect(NamedTuple):
         return entry if is_original else None
 
     def recovery_action(self, history: History | None) -> _Action:
-        current = history.rounds[-1] if history and history.rounds else None
-        entry = self.original_recovery(current)
+        if not history or not history.rounds:
+            return _Action.RECOVERY
+        entry = self.original_recovery(history.rounds[-1])
         if entry is None:
             return _Action.RECOVERY
         if not entry.has_progress():
@@ -106,7 +107,7 @@ def _reserved_repair_matches(*, defect: _Defect, current: ReviewRound, history: 
 
 def _verified_closure(current: ReviewRound, *, history: History, entry: Recovery) -> bool:
     checks, reviewers = current.outstanding_results(history.assignment)
-    if checks or reviewers or current.verdict not in ("pass", "fail"):
+    if checks or reviewers or current.verdict not in ("pass", "fail") or not entry.investigator:
         return False
     return independent_investigator(name=entry.investigator, stalled=current)
 
@@ -154,25 +155,25 @@ def independent_investigator(*, name: str, stalled: ReviewRound) -> bool:
     return all(specialist.name.strip().casefold() != identity for specialist in stalled.specialists)
 
 
-def _reuses_challenge(*, entry: Recovery, current: ReviewRound) -> bool:
+def _reuses_challenge(*, key: str, cause: str, approach: str, current: ReviewRound) -> bool:
     for challenge in current.challenges:
-        if challenge.id != entry.id:
+        if challenge.id != key:
             continue
-        if entry.cause.strip() in (challenge.prior_diagnosis.strip(), challenge.revised_diagnosis.strip()):
+        if cause.strip() in (challenge.prior_diagnosis.strip(), challenge.revised_diagnosis.strip()):
             return True
-        if entry.approach.strip() == challenge.revised_approach.strip():
+        if approach.strip() == challenge.revised_approach.strip():
             return True
     return False
 
 
-def _new_evidence(*, entry: Recovery, history: History) -> bool:
-    for current in history.rounds[:entry.round]:
+def _new_evidence(*, key: str, cause: str, evidence: str, approach: str, rounds: tuple[ReviewRound, ...]) -> bool:
+    for current in rounds:
         for candidate in current.candidates:
-            if candidate.id == entry.id and candidate.evidence.strip() == entry.causal_evidence.strip():
+            if candidate.id == key and candidate.evidence.strip() == evidence.strip():
                 return False
-        if _reuses_challenge(entry=entry, current=current):
+        if _reuses_challenge(key=key, cause=cause, approach=approach, current=current):
             return False
-        if entry.approach.strip() == current.repairs.get(entry.id, "").strip():
+        if approach.strip() == current.repairs.get(key, "").strip():
             return False
     return True
 
@@ -192,7 +193,8 @@ def _confirmed_repair(entry: Recovery, *, history: History) -> bool:
         and confirmation["cause"] == entry.cause
         and confirmation["evidence"] == entry.causal_evidence
         and entry.causal_evidence.strip() != entry.evidence.strip()
-        and _new_evidence(entry=entry, history=history)
+        and _new_evidence(key=entry.id, cause=entry.cause, evidence=entry.causal_evidence,
+                          approach=entry.approach, rounds=history.rounds[:entry.round])
     )
 
 
