@@ -1,40 +1,4 @@
 #!/usr/bin/env python3
-"""capture-tdd-evidence.py - run a tdd-green-coder Verification
-command and append the evidence entry that run produced.
-
-A hand-typed entry can carry any timestamp and exit code. This
-script writes the header time, the `exit:` line and the output
-tail from the run it just made. It then prints an
-`evidence-stamp:` line with the entry's sha256, which the
-commit-evidence hook matches.
-
-Usage:
-  capture-tdd-evidence.py --label <run-label>
-      --kind RED|GREEN|NEVER-RED [--reason <text>]
-      [--note <text>]... [--log <path>] -- '<shell command>'
-
-  --reason  required for NEVER-RED: why the tests never
-            failed, written into its header
-  --note    one `note:` line under the command, such as the
-            file declaring the runner; repeatable
-  --log     also save the full output to this path, and
-            record its sha256 as a `log-sha256:` line above
-            the `exit:` line
-
-Input:  the command runs under `bash -c`, inheriting stdin.
-Output: the entry on stdout, then
-        `evidence-stamp: <KIND> <sha256>` as the last line.
-        The entry is appended to
-        /tmp/tdd-green-coder_evidences_<run-label>.txt.
-Exit:   the command's own exit code, 128 + N when signal N
-        killed it, or 2 with nothing run or written on bad
-        usage or on an evidence path that is a symlink, a
-        hardlink, no regular file, or another user's file.
-        Also 2, with the command run but nothing written, when
-        --log names a file an earlier entry's log-sha256 still
-        records and this run's output differs from it.
-"""
-
 import argparse
 import importlib.util
 import os
@@ -66,20 +30,52 @@ def load_stamp_lib():
     return module
 
 
-def parse_arguments(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="capture-tdd-evidence.py")
+def get_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="capture-tdd-evidence.py", allow_abbrev=False,
+        description="Run a check, append evidence and print the entry and stamp. Return the check's exit status.",
+        epilog="Pass -- 'command' last. Use separate absolute --log paths for RED and GREEN. Bad input exits 2.",
+    )
     parser.add_argument("--label", required=True)
-    parser.add_argument("--kind", required=True, choices=KINDS)
-    parser.add_argument("--reason")
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--kind", choices=KINDS)
+    action.add_argument("--approve-temporary", action="store_true", help="Ask the verifier hook to approve this label's RED")
+    parser.add_argument("--temporary", action="store_true", help="Replay a temporary bug check on RED and GREEN")
+    parser.add_argument("--expect", help="Distinctive text of the failing assertion")
+    parser.add_argument("--input", action="append", default=[], help="Absolute temporary script or data file, repeatable")
+    parser.add_argument("--reason", help="Why permanent coverage is disproportionate or why tests never failed")
     parser.add_argument("--note", action="append", default=[])
-    parser.add_argument("--log", type=Path)
-    parser.add_argument("command")
+    parser.add_argument("--log", type=Path, help="Save full output and record its SHA-256")
+    parser.add_argument("command", nargs="?")
+    return parser
+
+
+def parse_arguments(argv: list[str]) -> argparse.Namespace:
+    parser = get_parser()
     arguments = parser.parse_args(argv)
-    if not LABEL.match(arguments.label):
+    if not LABEL.fullmatch(arguments.label):
         parser.error(f"--label {arguments.label!r} must hold only letters, digits, '.', '_' or '-'")
+    if arguments.approve_temporary:
+        if argv != ["--approve-temporary", "--label", arguments.label]:
+            parser.error("run --approve-temporary --label LABEL alone")
+        return arguments
+    if arguments.command is None:
+        parser.error("provide -- 'command'")
+    validate_temporary_options(parser, arguments)
     if arguments.kind == "NEVER-RED" and not arguments.reason:
         parser.error("--kind NEVER-RED needs --reason naming why the tests never failed")
     return arguments
+
+
+def validate_temporary_options(parser: argparse.ArgumentParser, arguments: argparse.Namespace) -> None:
+    if not arguments.temporary:
+        if arguments.input or arguments.expect is not None:
+            parser.error("--input and --expect need --temporary")
+        return
+    if arguments.kind == "NEVER-RED" or not arguments.log:
+        parser.error("--temporary needs RED or GREEN with --log")
+    if arguments.note:
+        parser.error("use --reason for temporary checks")
 
 
 def get_entry(
@@ -89,6 +85,7 @@ def get_entry(
     lines = [
         f"=== {arguments.kind} {finished_at}{reason} ===",
         f"command: {arguments.command}",
+        *([arguments.temporary_line] if arguments.temporary else []),
         *[f"note: {note}" for note in arguments.note],
         *([log_digest_line] if log_digest_line is not None else []),
         f"exit: {exit_code}",
@@ -147,50 +144,77 @@ def append_entry(descriptor: int, entry: str) -> None:
     os.write(descriptor, (("\n" if has_open_line else "") + entry).encode("utf-8"))
 
 
-def main(argv: list[str]) -> int:
-    arguments = parse_arguments(argv)
-    stamp_lib = load_stamp_lib()
-    evidence = Path(EVIDENCE_PATH.format(label=arguments.label))
-    try:
-        descriptor = open_evidence(evidence)
-    except OSError as error:
-        print(f"capture-tdd-evidence.py: refusing to append to {evidence}: {error}", file=sys.stderr)
-        return 2
+def save_log(path: Path, log: bytes, *, temporary: bool) -> None:
+    if not temporary:
+        path.write_bytes(log)
+    elif path.exists():
+        if path.read_bytes() != log:
+            raise ValueError("use a fresh --log file for the temporary run")
+    else:
+        with path.open("xb") as destination:
+            destination.write(log)
 
+
+def capture(arguments: argparse.Namespace, descriptor: int, stamp_lib) -> int:
     run = subprocess.run(
         ["bash", "-c", arguments.command],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
-        errors="replace",
         check=False,
     )
+    output = run.stdout.decode("utf-8", errors="replace")
+    if arguments.temporary:
+        current = stamp_lib.get_temporary_check(arguments, Path.cwd())
+        if current != arguments.check:
+            raise ValueError("the worktree, HEAD or temporary inputs changed during capture")
+    else:
+        output = output.replace("\r\n", "\n").replace("\r", "\n")
     finished_at = time.strftime("%a %b %d %H:%M:%S %z %Y")
     log_digest_line = None
     if arguments.log is not None:
-        log = run.stdout.encode("utf-8")
+        log = run.stdout if arguments.temporary else output.encode("utf-8")
         refusal = get_log_reuse_refusal(
             descriptor=descriptor, log_path=arguments.log, new_log=log, stamp_lib=stamp_lib
         )
         if refusal is not None:
-            os.close(descriptor)
             print(refusal, file=sys.stderr)
             return 2
-        arguments.log.write_bytes(log)
+        save_log(arguments.log, log, temporary=arguments.temporary)
         log_digest_line = stamp_lib.format_log_digest_line(log)
 
     entry = get_entry(
         arguments=arguments,
         exit_code=run.returncode,
-        output=run.stdout,
+        output=output,
         finished_at=finished_at,
         log_digest_line=log_digest_line,
     )
     append_entry(descriptor, entry)
-    os.close(descriptor)
     print(entry, end="")
     print(stamp_lib.format_stamp_line(arguments.kind, stamp_lib.get_entry_digest(entry)))
     return run.returncode if run.returncode >= 0 else 128 - run.returncode
+
+
+def main(argv: list[str]) -> int:
+    arguments = parse_arguments(argv)
+    stamp_lib = load_stamp_lib()
+    evidence = Path(EVIDENCE_PATH.format(label=arguments.label))
+    try:
+        if arguments.approve_temporary:
+            stamp_lib.confirm_temporary_approval(evidence, arguments.label)
+            print(f"Verifier approval recorded for {arguments.label}")
+            return 0
+        if arguments.temporary:
+            arguments.check = stamp_lib.get_temporary_check(arguments, Path.cwd())
+            arguments.temporary_line = stamp_lib.format_temporary_line(arguments)
+        descriptor = open_evidence(evidence)
+        try:
+            return capture(arguments, descriptor, stamp_lib)
+        finally:
+            os.close(descriptor)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        print(f"capture-tdd-evidence.py: refusing to append to {evidence}: {error}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

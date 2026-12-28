@@ -46,7 +46,7 @@ CAPTURE_IN_PIPE_OR_CHAIN_PROBLEM = (
 PLAIN_WORD = r"(?:[A-Za-z0-9_./=:,@%+~-]|'[^'\n]*')+"
 PLAIN_CAPTURE_CALL = re.compile(rf"(?:cd +{PLAIN_WORD} +&& +)?{PLAIN_WORD}(?: +{PLAIN_WORD})*")
 CAPTURE_CALL_WORD = re.compile(rf"&&|{PLAIN_WORD}")
-CAPTURE_FREE_TEXT_OPTIONS = ("--reason", "--note")
+CAPTURE_FREE_TEXT_OPTIONS = ("--reason", "--note", "--expect")
 CAPTURE_ATTACHED_FREE_TEXT_PREFIXES = tuple(f"{option}=" for option in CAPTURE_FREE_TEXT_OPTIONS)
 HIDDEN_FREE_TEXT = "''"
 STAMP_LINE = re.compile(r"^evidence-stamp: (NEVER-RED|RED|GREEN) ([0-9a-f]{64})$")

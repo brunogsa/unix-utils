@@ -1,151 +1,4 @@
 #!/usr/bin/env python3
-# check-tdd-green-coder-commit-evidence.py - deny a
-# tdd-green-coder Bash call that may run a git commit until
-# its run's evidence file holds a RED entry followed by a
-# GREEN entry.
-#
-# A RED entry proves a failing run: its body carries a
-# non-zero `exit: <code>` line, and its header a `date` or
-# ISO 8601 timestamp no later than this call.
-#
-# Each entry the commit relies on must also match the
-# evidence-stamp line, a sha256 of that entry, that
-# capture-tdd-evidence.py printed last in a Bash call made of
-# that script alone, in the agent's own transcript.
-#
-# The RED or NEVER-RED stamp must come before the GREEN one,
-# and the script and its stamp lib must be committed
-# unchanged, so a typed header or an echoed stamp never passes.
-#
-# A backgrounded capture call, or a result Claude Code cuts
-# short, leaves no stamp line in the transcript, so its
-# commit is denied; the capture call runs in the foreground.
-#
-# So a unit that edits either file can never commit itself: it
-# stops and hands its diff to the main session, since trusting
-# the edited copy would let it rewrite the code that judges it.
-#
-# A NEVER-RED entry stands in for RED when a unit's tests pass
-# on their first run, but only for a guard chain whose git add
-# steps name test files alone. The deny names any other path.
-#
-# Under NEVER-RED evidence, one lone `git [-C <dir>] restore
-# --staged <files>` naming literal files also passes, since
-# unstaging commits nothing.
-#
-# Each RED entry's capture call must save the run's full
-# output with an absolute `--log <path>`. The entry must copy
-# at least one output line and record the log's sha256.
-#
-# That log must end with those lines, match that sha256 and be
-# no newer than the entry's header.
-#
-# The log must show a failed assertion from a runner this hook
-# reads: pytest, jest, vitest, go test, node:test, bats, or a
-# bash suite printing `N passed, M failed`.
-#
-# A log showing an import, syntax, compile or typecheck error,
-# or a not-implemented throw, is denied, since such a run
-# failed before any test asserted anything.
-#
-# Output from any other runner is denied too, since no failure
-# can be read off it.
-#
-# Why only tdd-red-verifier makes the RED commit: See
-# three-step-dispatch.md in test-driven-development.
-#
-# It must be a guard chain that stages a test file, stages only
-# literal files inside its repo, holds no file changed after the
-# RED run, and names each RED log path in its message, so the
-# commit carries its proof.
-#
-# A per-layer GREEN step trusts tdd-red-verifier's RED entry
-# through the `RED sha256:` pin of a RED commit on HEAD's
-# first-parent history, but only when this hook's pin store
-# holds that pin.
-#
-# The hook appends it there when it lets the verifier's own call
-# through, since any agent can write the line into a message.
-# Its GREEN capture must launch after both that entry's header
-# time and that commit's date.
-#
-# This hook cannot read the verifier's transcript at GREEN
-# time, so it trusts a verifier-run commit as the verifier's:
-# its stored pin, header time and committer date.
-#
-# It denies a call naming the pin store's leaf name, and a
-# Write, Edit, MultiEdit, NotebookEdit or apply_patch into the
-# store.
-#
-# A name built at run time, a script whose text names the store,
-# or a process outside the hooked tools still writes it; only an
-# HMAC key or another OS user closes that.
-#
-# A deny caused by a relative script after a `;`-joined cd,
-# or by a path part starting with a bare * or ?, names that
-# screen and its rewrite before the evidence it lacks.
-#
-# Usage (tdd-green-coder frontmatter PreToolUse Bash hook):
-#   check-tdd-green-coder-commit-evidence.py
-#
-# stdin: the PreToolUse hook payload, as JSON
-# reads: the agent's own JSONL transcript, for the run label,
-#   and /tmp/tdd-green-coder_evidences_<run-label>.txt
-#
-# stdout: a PreToolUse deny decision as JSON when a possible
-#   commit lacks that evidence; nothing otherwise
-# exit: always 0; stdin that is not a JSON object fails open.
-#
-# The gated agent is the adversary, so this screens instead of
-# parsing: any call whose raw text names the word commit, runs
-# git with anything but a fixed no-commit subcommand, or runs
-# a script file whose text does either, is a possible commit.
-#
-# So is any git call after a cd, pushd, popd or chdir, and
-# any relative script after one, unless it sits in the && or
-# | chain of one leading cd to a plain absolute path.
-#
-# So is any git call in a repo whose git config or hooks run
-# a program of their own, and any call that names a git
-# config path or exports a variable.
-#
-# A call made only of git status, diff, log or show reads
-# runs only the hooks those reads fire, so a husky hooks dir
-# passes; an active post-index-change still denies a status
-# or diff, since both may write the index and fire it.
-#
-# A config path counts in any glob or splice, and in every
-# alternative a brace group expands to; a group with no comma
-# or .. is literal text, as in a jq object filter, unless
-# xargs, find -exec or zsh's BRACE_CCL fills it in.
-#
-# A locale, time zone or color name set to a plain value
-# before one command passes, since no such value runs code.
-#
-# A $(...) or backtick inside single quotes is text, not a
-# command, so only one outside them is screened as one.
-#
-# A script committed and unchanged since is trusted, so
-# tdd-green-coder's own preflight scripts never count.
-#
-# A prose-only call needs no evidence, since prose has no
-# behavior to test. It stages only literal .md or .txt files,
-# in a repo whose config and hooks run no program of their
-# own.
-#
-# It is the git guard's chain `git diff --cached --quiet &&
-# git add <paths> && git commit -m ...`, or one plain git add.
-#
-# Known limits: a name built at run time - concatenated
-# strings, base64, an env var holding "commit" - passes the
-# screen, as does a script another script runs, or one read
-# in through $(cat ...).
-#
-# A forged tool result appended to the agent's own transcript
-# passes the stamp check too, since the hook trusts that file.
-#
-# The real check stays with the caller, who re-runs
-# Verification and reads the evidence file's entry order.
 
 import hashlib
 import importlib.util
@@ -189,6 +42,7 @@ commit_paths = evidence_checks.commit_paths
 evidence_entries = evidence_checks.evidence_entries
 git_reads = evidence_checks.git_reads
 shell_words = evidence_checks.shell_words
+temporary = evidence_checks.temporary
 
 red_proof = evidence_checks.dependencies.red_proof
 report_files = evidence_checks.dependencies.report_files
@@ -400,6 +254,9 @@ def get_label_problem(labels: list[str]) -> str | None:
 
 def get_commit_problem(payload: dict, command: str) -> str | None:
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None
+    if temporary.is_approval_request(command):
+        temporary.get_approval_label(command)
+        return get_run_problem(payload, command, cwd)
     if not is_possible_commit(command, cwd):
         return None
     if commit_paths.is_prose_only_call(command, cwd):
@@ -463,6 +320,17 @@ def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
     )
     if file_problem is not None:
         return file_problem
+    entries = evidence_entries.get_entries(evidence_path.read_text(encoding="utf-8"))
+    attempt = temporary.get_temporary_attempt(entries)
+    if attempt:
+        temporary.check_attempt(attempt, records, payload, command, labels[0])
+        if payload.get("agent_type") == report_files.AGENT_TYPE:
+            return get_green_step_problem(evidence_path, records)
+        return None
+    if temporary.is_approval_request(command):
+        return "approval needs a temporary failure captured by the verifier"
+    if any(line.startswith(f"temporary:{labels[0]}:") for line in red_proof.read_pin_lines()):
+        return "this label already has temporary approval and requires a matching temporary replay"
     vouched_logs = captured_evidence.get_vouched_red_logs(evidence_path, records, command, cwd)
     problem = (
         captured_evidence.get_stamp_problem(
