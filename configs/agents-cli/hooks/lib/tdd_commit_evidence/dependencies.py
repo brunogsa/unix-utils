@@ -25,7 +25,7 @@ stamp_lib = load_module("tdd_evidence_stamp", HOOKS_DIR / "lib" / "tdd_evidence_
 staged_file_checks = load_module("staged_file_checks", HOOKS_DIR / "lib" / "staged_file_checks.py")
 raw_log_checks = load_module("raw_log_checks", HOOKS_DIR / "lib" / "raw_log_checks.py")
 if TYPE_CHECKING:
-    from .. import per_layer_red_proof as red_proof
+    from .. import red_proof as red_proof
 else:
-    red_proof = load_module("per_layer_red_proof", HOOKS_DIR / "lib" / "per_layer_red_proof.py")
+    red_proof = load_module("red_proof", HOOKS_DIR / "lib" / "red_proof.py")
 git_guard_shell = load_module("git_guard_shell", HOOKS_DIR / "lib" / "git_guard_shell.py")

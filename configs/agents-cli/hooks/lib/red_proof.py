@@ -1,44 +1,3 @@
-"""How the commit-evidence hook reads the per-layer TDD split,
-where tdd-red-verifier captures RED and makes the RED commit,
-and tdd-green-coder then captures GREEN and makes the GREEN
-commit.
-
-The hook reads only the committing agent's own transcript, so it
-cannot see the stamp the verifier's capture printed.
-A tdd-green-coder RED entry without a stamp needs a RED
-commit on HEAD's first-parent history whose message pins, as a
-`RED output: <log>` line followed by a `RED sha256: <digest>`
-line, the sha256 that RED entry recorded. The raw log itself is
-never re-hashed for this, because a log and an entry rewritten
-together would match each other.
-
-Any agent can write such lines into a message, through -m, -F,
--t, -C or an editor, so a pin vouches only when the hook's own
-pin store holds its sha256 and log path. The hook appends a pin
-there only when it lets through a tdd-red-verifier call whose
-evidence passes, and only for a RED entry that verifier's own
-capture stamped. A missing, unreadable, symlinked or
-group/other-accessible store vouches for nothing. The GREEN
-capture must launch after both the RED entry's header time and
-the RED commit's committer date, since either one alone is set
-by a single party.
-
-The hook cannot read the verifier's transcript at GREEN time, so
-it trusts a verifier-run commit as the verifier's: a stored pin,
-the RED entry's header and the committer date the verifier's
-commit carries. The store sits outside every repo tree.
-
-The store screen denies a gated call whose literal text names
-the store directory's leaf name in any letter case, and a file
-edit whose path, as given or resolved, does. Limits:
-- a name built at run time, as by variable concatenation, still
-  passes, as does a script whose text names the store
-- any process running as this user outside the hooked tools
-  still writes the store
-- only an HMAC key the agents cannot read, or a store owned by
-  another OS user, closes these, which is left to the user
-"""
-
 import errno
 import os
 import re
@@ -272,7 +231,7 @@ def append_red_pins_or_raise(pins: list[tuple[str, str]]) -> None:
         os.close(dir_descriptor)
 
 
-def read_trusted_red_pins_or_empty() -> frozenset[tuple[str, str]]:
+def read_pin_lines() -> list[str]:
     try:
         dir_descriptor = open_owner_only_or_raise(get_red_pin_dir(), os.O_RDONLY | os.O_DIRECTORY, kind=stat.S_IFDIR)
         try:
@@ -284,6 +243,10 @@ def read_trusted_red_pins_or_empty() -> frozenset[tuple[str, str]]:
         finally:
             os.close(descriptor)
     except OSError:
-        return frozenset()
-    matches = [RED_PIN_LINE.fullmatch(line) for line in text.splitlines()]
+        return []
+    return text.splitlines()
+
+
+def read_trusted_red_pins_or_empty() -> frozenset[tuple[str, str]]:
+    matches = [RED_PIN_LINE.fullmatch(line) for line in read_pin_lines()]
     return frozenset((match.group(1), match.group(2)) for match in matches if match is not None)
