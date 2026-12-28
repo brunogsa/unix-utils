@@ -4,9 +4,11 @@ Pass `quality-gate-run-dir: <RUN_DIR>` to `/address-verdicts` with `review.json`
 
 Validate expected inputs and measured revision independently at each [handoff](../../dispatch-and-verify-agents/SKILL.md).
 
-Group selected IDs into one `/address-verdicts` assignment only when evidence proves a common cause and one repair covers all sites under compatible routing and permissions.
+Hand the complete authorized selection to [/address-verdicts](../../address-verdicts/SKILL.md) once. It routes findings and orders repair batches within that call.
 
-Keep distinct causes separate even in one file. Keep separately authorized inherited patches apart from branch repairs.
+Group IDs within a batch only when evidence proves a common cause and one repair covers all sites under compatible routing and permissions.
+
+Keep distinct causes separate even in one file. Require separate authorization for inherited patches and keep them apart from branch repairs.
 
 Carry each ID's aliases, prior evidence, ruling, authorization, expected result and checks. Require independent verification and ledger outcomes per ID, including partial failures. Close each ID only on its own proof.
 

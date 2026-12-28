@@ -207,19 +207,19 @@ flowchart TD
 
 ~~~mermaid
 flowchart TD
-  n14(["14. Dispatched review runs"]):::start --> n15{"15. Step 4 · Run finished with usable output?"}
-  n15 -->|"Yes"| n15a["15a. Save evidence and release this worker"]
-  n15 -->|"No"| n15h{"15h. Machine headroom gives GO for retry?"}
-  n15h -->|"Waits exhausted"| n15d
-  n15h -->|"GO"| n15b["15b. Retry that run once alongside other runs"]
-  n15b --> n15c{"15c. Retry succeeded?"}
-  n15c -->|"Yes"| n15a
-  n15c -->|"No"| n15d["15d. Record run failure"]
-  n15d --> n15e{"15e. Leg has any finished run?"}
-  n15e -->|"No"| n15e1["15e1. Add an Important finding for missing review"]
-  n15e -->|"Yes"| n16["16. Await every run, failure and confirmation"]
-  n15e1 --> n16
-  n15a --> n15f{"15f. Outstanding IDs at reviewed SHA?"}
+  n14(["14. Each finished attempt"]):::start --> n15["15. Step 4 · Save evidence and release the worker even on failure"]
+  n15 --> n15a{"15a. Usable verdict?"}
+  n15a -->|"Yes"| n15f{"15f. Outstanding IDs at reviewed SHA?"}
+  n15a -->|"No"| n15b{"15b. First attempt?"}
+  n15b -->|"Yes"| n15c{"15c. Machine headroom gives GO for retry?"}
+  n15c -->|"GO"| n15h["15h. Retry this run once alongside other runs"]
+  n15h --> n15
+  n15c -->|"Waits exhausted"| n15d
+  n15b -->|"No"| n15d["15d. Record run failure"]
+  n15d --> n15e{"15e. All leg attempts finished without any usable run?"}
+  n15e -->|"Yes"| n15e1["15e1. Queue one Important finding for this missing leg"]
+  n15e -->|"No"| n16["16. Await every run, failure and confirmation"]
+  n15e1 --> n15f
   n15f -->|"Empty or exactly covered"| n15g["15g. Record coverage and retain run identity"]
   n15f -->|"Yes, as slots open"| n15i["15i. /dispatch-and-verify-agents · fresh confirmation reviewer · agent-pinned · ∥ background"]:::skill
   n15i --> n15g
@@ -502,20 +502,21 @@ def dispatch_review_legs(inputs):
 def collect_verdicts(runs, run_dir, context_finding):
     verdicts = context_finding_source(context_finding)
     for run in as_completed_with_supplemental_sources(runs, verdicts):
-        # 15 · Step 4
-        if run.failed_first_attempt and machine_headroom_gives_go():  # 15h ·
-            runs.schedule_retry_once(run)                             # 15b ·
-            continue
-        if not run.has_usable_verdict:                                # 15c ·
+        save_source_and_release_worker_if_present(verdicts, run)      # 15 · Step 4
+        source = run
+        if not run.has_usable_verdict:                                # 15a ·
+            if run.first_attempt:                                     # 15b ·
+                if machine_headroom_gives_go():                       # 15c ·
+                    runs.schedule_retry_once(run)                     # 15h ·
+                    continue
             record_failed_run(run_dir, run)                           # 15d ·
-            if leg_finished_without_usable_runs(run):                 # 15e ·
-                record_missing_leg_finding(run_dir, run.leg)          # 15e1 ·
-            continue
-        save_source_and_release_worker(verdicts, run)                 # 15a ·
-        outstanding = ids_without_identical_independent_rulings(run)  # 15f ·
+            if not all_attempts_terminal_without_usable_runs(run.leg): # 15e ·
+                continue
+            source = add_one_missing_leg_finding(verdicts, run.leg)   # 15e1 ·
+        outstanding = ids_without_identical_independent_rulings(source) # 15f ·
         if outstanding:
             queue_fresh_confirmation_in_released_slots(outstanding)   # 15i ·
-        record_run_coverage_including_empty_batches(run)              # 15g ·
+        record_run_coverage_including_empty_batches(source)           # 15g ·
     wait_for_all_confirmations_and_record_outcomes(verdicts)           # 16 ·
     return verdicts
 
