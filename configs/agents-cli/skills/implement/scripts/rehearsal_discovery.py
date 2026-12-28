@@ -1,4 +1,6 @@
+import json
 import re
+from hashlib import sha256
 from pathlib import Path
 
 from rehearsal_delivery import index_by, match, require
@@ -192,8 +194,35 @@ def compare_claude(*, probe, home, names):
     return claude_commands(commands=commands, names=names)
 
 
+def managed_source(*, label, probe):
+    if label == "codex-all":
+        return None
+    sources = re.findall(r"\[DEBUG\] Loading skills from: managed=(.+?), user=", probe["debug"])
+    require(condition=len(sources) == 1, rule=f"discovery {label} requires one managed source")
+    path = Path(sources[0])
+    require(condition=path.is_absolute() and ".." not in path.parts, rule=f"discovery {label} requires an absolute managed source")
+    return sources[0]
+
+
 def compare_approvals(*, plan, probes):
-    return None
+    approvals = plan.get("discovery")
+    require(condition=isinstance(approvals, dict), rule="discovery approvals are required")
+    difference = approvals.keys() ^ SELECTIONS.keys()
+    require(condition=not difference, rule=f"discovery approvals differ for {sorted(difference)}")
+    match(field="discovery captures", actual=sorted(probes), expected=sorted(SELECTIONS))
+    for label, probe in probes.items():
+        receipt = approvals[label]
+        require(condition=isinstance(receipt, dict), rule=f"discovery {label} requires an approval")
+        raw = json.dumps(probe, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        fields = {
+            "run": plan["run"], "stage": plan["stage"], "commit": plan["commit"],
+            "command": probe["input"]["command"], "managed": managed_source(label=label, probe=probe),
+            "sha256": sha256(raw.encode("utf-8")).hexdigest(),
+        }
+        for key, value in fields.items():
+            require(condition=key in receipt, rule=f"discovery {label} missing {key}")
+            match(field=f"discovery {label} {key}", actual=value, expected=receipt[key])
+        match(field=f"discovery {label} fields", actual=sorted(receipt), expected=sorted(fields))
 
 
 def compare_discovery(*, probes, versions, skills):

@@ -9,16 +9,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 FIELDS = {
     "run", "stage", "checkout", "capture_checkout", "commit", "files", "versions", "worker",
-    "platforms", "drafts", "mode", "tasks", "order", "master", "authority", "reviews", "settings",
+    "platforms", "drafts", "mode", "tasks", "order", "master", "authority", "reviews", "settings", "discovery",
 }
 OPTIONAL = {"integrations", "resume"}
-CAPTURES = {"worker", "platforms"}
+CAPTURES = {"worker", "platforms", "discovery"}
+USAGE = "Usage: python3 check-worktree-rehearsal.py EXPECTED OBSERVED"
 
 
 def print_help():
-    print("Usage: check-worktree-rehearsal.py EXPECTED OBSERVED\n"
-          "Compare two local JSON files against a pinned checkout and print a read-only JSON report.\n"
-          "Exits 0 on agreement and 1 on a hold. Neither stage releases work.")
+    print(USAGE)
+    print("Compare two local JSON files against a pinned checkout and print a read-only JSON report.")
+    print("Exit codes are 0 for agreement, 1 for a verification hold and 2 for a usage error.")
 
 
 def unique_keys(pairs):
@@ -40,7 +41,7 @@ def check_fields(*, plan, observations):
     extra = plan.keys() - FIELDS - OPTIONAL
     missing = FIELDS - plan.keys()
     require(condition=not extra and not missing, rule=f"expected fields must be complete and unique {sorted(extra | missing)}")
-    difference = (plan.keys() | {"discovery"}) ^ observations.keys()
+    difference = plan.keys() ^ observations.keys()
     require(condition=not difference, rule=f"observations must include exactly the approved fields {sorted(difference)}")
     for field in plan.keys() - CAPTURES:
         match(field=field, actual=observations[field], expected=plan[field])
@@ -92,7 +93,7 @@ def platform_runs(*, plan, captures):
 
 def compare(*, plan, observations):
     from rehearsal_delivery import compare_delivery
-    from rehearsal_discovery import compare_discovery
+    from rehearsal_discovery import compare_approvals, compare_discovery
     from rehearsal_worker import compare_worker, pinned_files
 
     check_fields(plan=plan, observations=observations)
@@ -104,6 +105,7 @@ def compare(*, plan, observations):
     check_interval(label="worker", capture=worker)
     execution = compare_worker(plan=plan, worker=worker, pins=pins)
     discovery = compare_discovery(probes=observations["discovery"], versions=plan["versions"], skills=worker["skills"])
+    compare_approvals(plan=plan, probes=observations["discovery"])
     if plan["stage"] == "rehearsal":
         delivery["ready"] = []
     return {"stage": plan["stage"], "commit": plan["commit"], "run": plan["run"], "release": False,
@@ -114,15 +116,18 @@ def main(args):
     if args == ["--help"]:
         print_help()
         return 0
-    if len(args) != 2:
-        print("Expected two local records. See --help.", file=sys.stderr)
-        return 1
+    if len(args) != 2 or any(arg.startswith("-") for arg in args):
+        print(USAGE, file=sys.stderr)
+        return 2
+    plan = {}
     try:
         plan = load_record(args[0])
         result = compare(plan=plan, observations=load_record(args[1]))
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError, RecursionError,
             subprocess.TimeoutExpired) as error:
-        print(f"Hold verification of JSON evidence. {error}", file=sys.stderr)
+        stage = plan.get("stage", "unknown stage")
+        revision = plan.get("commit", "unknown revision")
+        print(f"Hold {stage} at {revision}. JSON verification failed. {error}", file=sys.stderr)
         return 1
     print(json.dumps(result, sort_keys=True))
     return 0

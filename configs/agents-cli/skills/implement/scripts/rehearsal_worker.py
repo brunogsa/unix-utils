@@ -9,6 +9,7 @@ ROOT = Path("configs/agents-cli")
 SKILLS = ("implement", "git-worktrees", "swarm", "dispatch-and-verify-agent")
 COORDINATOR = "skills/implement/scripts/schedule-ready-work.py"
 READINESS = "skills/implement/scripts/check-pr-dependencies-ready.py"
+REPEATED_LOADS = ("scripts/plan_tasks/plan-section.py", "scripts/parse-fences.py")
 GIT_QUERY = ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"]
 READ_FLAGS = {16777216, 524288}
 LOCK_FLAGS = {16777985, 524865}
@@ -71,7 +72,7 @@ def verify_program(*, events, pins):
     path = events[0]["path"]
     require(condition=path in pins and path.endswith(".py"), rule=f"worker requires a pinned helper at {path}")
     match(field="worker compiled bytes", actual=events[0], expected={"event": "compile", "path": path, **pins[path]})
-    match(field="worker execution", actual=events[1], expected={"event": "exec", "path": path})
+    match(field="worker execution", actual=events[1:], expected=[{"event": "exec", "path": path}])
     return path
 
 
@@ -88,9 +89,10 @@ def verify_reads(*, events, pins):
         elif event["event"] == "compile":
             require(condition=path in opened, rule=f"worker did not read {path} before compilation")
             executed.append(verify_program(events=events[offset:offset + 2], pins=pins))
+            opened.remove(path)
         else:
             require(condition=offset and events[offset - 1]["event"] == "compile", rule=f"worker unexpected event {event['event']}")
-    match(field="worker opened files", actual=sorted(opened), expected=sorted(pins))
+    match(field="worker opened files", actual=sorted(opened), expected=sorted(path for path in pins if not path.endswith(".py")))
     return executed
 
 
@@ -102,7 +104,9 @@ def verify_audit(*, worker, pins, root, reads):
     verify_git_query(events=events[boundary:], cwd=Path(worker["cwd"]), run=worker["run"])
     executed = verify_reads(events=events[:boundary], pins=pins)
     match(field="worker instructions", actual=[event["path"] for event in events[:len(reads)]], expected=reads)
-    match(field="worker helpers", actual=sorted(set(executed)), expected=sorted(pins.keys() - set(reads)))
+    helpers = list(pins.keys() - set(reads))
+    helpers.extend(str(root / relative) for relative in REPEATED_LOADS)
+    match(field="worker helpers", actual=sorted(executed), expected=sorted(helpers))
     match(field="worker entry point", actual=executed[0], expected=str(root / COORDINATOR))
     require(condition=str(root / READINESS) in executed, rule="worker must execute the dependency check")
     return executed

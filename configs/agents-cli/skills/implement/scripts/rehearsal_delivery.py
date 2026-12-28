@@ -7,6 +7,17 @@ from pathlib import Path
 from delivery_plan import MAX_OPEN_LAYERS
 
 
+REQUIRED_DRAFTS = {
+    "1": ("2", []),
+    "2": ("3", []),
+    "3": ("4", ["2"]),
+    "4": ("5", ["3"]),
+    "5": ("7", ["4"]),
+    "6": ("8", ["4"]),
+    "17": ("19", ["4"]),
+}
+
+
 def require(*, condition, rule):
     if not condition:
         raise ValueError(rule)
@@ -104,22 +115,38 @@ def check_revisions(*, plan, drafts, refs):
 
 def validate_tasks(records):
     tasks = index_by(rows=records, key="id", field="tasks")
+    earlier = set()
     done = set()
     for number, task in tasks.items():
         match(field="tasks fields", actual=sorted(task), expected=["id", "needs", "status"])
         needs = task["needs"]
         require(condition=isinstance(needs, list) and len(needs) == len(set(needs)), rule="tasks require unique dependencies")
-        require(condition=set(needs) <= set(tasks) and number not in needs, rule=f"tasks {number} has unknown dependencies")
+        require(condition=earlier.issuperset(needs), rule=f"task {number} requires its dependencies first")
+        earlier.add(number)
         require(condition=task["status"] in ("Done", "Pending"), rule=f"tasks {number} status")
         if task["status"] == "Done":
             require(condition=done.issuperset(needs), rule=f"tasks {number} requires completed prerequisites")
             done.add(number)
-    return done
+    return tasks, done
 
 
-def check_assignment(*, draft, assigned, done):
+def check_required_drafts(*, drafts, tasks):
+    require(condition=drafts.keys() >= REQUIRED_DRAFTS.keys(), rule="draft graph is incomplete")
+    require(condition={"1", "6"} <= tasks.keys(), rule="tasks require the activation and release checks")
+    for number, (task, parents) in REQUIRED_DRAFTS.items():
+        draft = drafts[number]
+        match(field=f"draft {number} parents", actual=draft["parents"], expected=parents)
+        match(field=f"draft {number} tasks", actual=draft["tasks"], expected=[task])
+        if parents == ["4"]:
+            require(condition="6" in draft["gates"], rule=f"draft {number} requires gate 6")
+
+
+def check_assignment(*, draft, assigned, done, known):
     tasks = draft["tasks"]
     require(condition=isinstance(tasks, list) and tasks and len(set(tasks)) == len(tasks), rule="draft tasks must be unique")
+    require(condition=known.issuperset(tasks), rule=f"draft {draft['id']} has unknown tasks")
+    gates = draft["gates"]
+    require(condition=isinstance(gates, list) and known.issuperset(gates), rule=f"draft {draft['id']} has invalid gates")
     require(condition=assigned.isdisjoint(tasks), rule=f"draft {draft['id']} repeats an assigned task")
     require(condition=draft["status"] in ("open", "pending", "squashed"), rule="draft status must be open, pending or squashed")
     completed = draft["status"] != "pending"
@@ -139,15 +166,17 @@ def draft_depth(*, draft, earlier, depths, master):
     return 1 + max((depths[key] for key in active), default=0)
 
 
-def check_graph(*, plan, drafts, done):
+def check_graph(*, plan, drafts, tasks, done):
+    check_required_drafts(drafts=drafts, tasks=tasks)
     match(field="mode", actual=plan["mode"], expected="merge")
     match(field="order", actual=plan["order"], expected=[{"before": "1", "after": "2", "tip": drafts["1"]["tip"]}])
     match(field="draft 4 tip", actual=drafts["4"]["tip"], expected=plan["commit"])
-    earlier, layers, assigned = {}, {}, set()
+    earlier, layers, assigned = {}, {}, {"1", "6"}
+    known = set(tasks)
     for number, draft in drafts.items():
         match(field="draft fields", actual=sorted(draft),
               expected=["base", "base_tip", "branch", "gates", "id", "parents", "status", "tasks", "tip"])
-        check_assignment(draft=draft, assigned=assigned, done=done)
+        check_assignment(draft=draft, assigned=assigned, done=done, known=known)
         original_base = draft["base_tip"] if not draft["parents"] else plan["master"]
         layers[number] = draft_depth(draft=draft, earlier=earlier, depths=layers, master=original_base)
         earlier[number] = draft
@@ -195,9 +224,9 @@ def compare_delivery(plan):
     repo = Path(plan["checkout"])
     refs = checkout_refs(repo=repo, revision=plan["commit"], master=plan["master"])
     drafts = index_by(rows=plan["drafts"], key="id", field="drafts")
-    done = validate_tasks(plan["tasks"])
+    tasks, done = validate_tasks(plan["tasks"])
     reviewed = check_revisions(plan=plan, drafts=drafts, refs=refs)
-    layers = check_graph(plan=plan, drafts=drafts, done=done)
+    layers = check_graph(plan=plan, drafts=drafts, tasks=tasks, done=done)
     for draft in drafts.values():
         if draft["status"] == "open":
             verify_ancestry(repo=repo, draft=draft, drafts=drafts, master=plan["master"])
