@@ -37,7 +37,11 @@ def test_resuming_a_pass_reconciles_the_same_task_and_keeps_its_dependent_waitin
     assert report(path, "--eligible-set")["tasks"] == []
     assert report(path, "--next-eligible")["task"] == "none"
     assert path.read_bytes() == before
-    assert (verdict["action"], verdict["task"]) == ("reconcile-task", "5")
+    assert_reconciliation(verdict, task="5")
+
+
+def assert_reconciliation(verdict, *, task):
+    assert (verdict["action"], verdict["task"]) == ("reconcile-task", task)
     reason = verdict["reason"].lower()
     assert "evidence" in reason and "accept" in reason
     assert "review" in reason and "complete task" in reason
@@ -45,6 +49,102 @@ def test_resuming_a_pass_reconciles_the_same_task_and_keeps_its_dependent_waitin
     assert "done" in reason
     assert ("re-run" in reason or "rerun" in reason) and "verdict" in reason
     assert "dispatch nothing" in reason or "do not dispatch" in reason
+
+
+@pytest.fixture
+def parallel_run(tmp_path):
+    state = {
+        "phase": "tasks",
+        "tasks": [
+            {"id": "4", "status": "in_progress", "depends_on": []},
+            {"id": "5", "status": "done", "depends_on": []},
+            {"id": "6", "status": "pending", "depends_on": ["4"]},
+        ],
+        "attempts": [{"task": "5", "result": "pass", "signature": ""}],
+        "gate_dispatches": 0,
+    }
+    return tmp_path / "run.json", state
+
+
+def record_review(state, *, result):
+    if result == "fail":
+        current = review(1, discovered=(PACKAGES,), remaining=(PACKAGES,))
+        current["candidates"][0].update(ruling_id=PACKAGES, ruling_revision=current["revision"], ruling_round=1)
+    else:
+        current = review(1)
+    if result == "pending":
+        current.update(verdict="pending", specialists=[])
+    original = assignment(current["revision"])
+    current.update(scope=original["scope"], criteria=original["criteria"])
+    state["tasks"][0].update(
+        head=current["revision"], review_assignment=original,
+        review_history={"assignment": original, "rounds": [current]},
+    )
+    state["attempts"].insert(-1, {
+        "task": "4", "result": result, "review": {"review_id": original["review_id"], "index": 1},
+    })
+
+
+@pytest.mark.parametrize("has_approval", [pytest.param(False, id="ordinary"), pytest.param(True, id="approved")])
+def test_reconciles_an_earlier_pass_before_waiting_when_a_parallel_task_finishes_last(parallel_run, has_approval):
+    path, state = parallel_run
+    state["attempts"].insert(0, {"task": "4", "result": "pass", "signature": ""})
+    if has_approval:
+        record_review(state, result="pass")
+    path.write_text(json.dumps(state))
+    before = path.read_bytes()
+
+    verdict = report(path)
+    assert report(path) == verdict
+    assert report(path, "--eligible-set")["tasks"] == []
+    assert report(path, "--next-eligible")["task"] == "none"
+    assert path.read_bytes() == before
+    assert_reconciliation(verdict, task="4")
+
+
+def test_waits_for_a_parallel_task_that_has_never_reported(parallel_run):
+    path, state = parallel_run
+    path.write_text(json.dumps(state))
+    assert report(path)["action"] == "wait"
+
+
+@pytest.mark.parametrize("result", ["fail", "timeout", "blocked"])
+def test_a_later_failure_timeout_or_human_stop_overrides_an_earlier_parallel_pass(parallel_run, result):
+    path, state = parallel_run
+    state["attempts"][:0] = [
+        {"task": "4", "result": "pass", "signature": ""},
+        {"task": "4", "result": result, "signature": "Installation interrupted"},
+    ]
+    if result == "blocked":
+        state["attempts"].insert(-1, {"task": "4", "result": "pass", "signature": "Delayed report"})
+    path.write_text(json.dumps(state))
+    assert report(path)["action"] != "reconcile-task"
+
+
+@pytest.mark.parametrize("result,action", [("fail", "retry"), ("pending", "pending")])
+def test_a_failed_or_pending_review_prevents_reconciling_a_parallel_pass(parallel_run, result, action):
+    path, state = parallel_run
+    record_review(state, result=result)
+    sibling = state["attempts"].pop()
+    state["tasks"][1]["status"] = "in_progress"
+    state["attempts"].append({"task": "4", "result": "pass", "signature": ""})
+    path.write_text(json.dumps(state))
+    held = report(path)
+    assert (held["task"], held["action"]) == ("4", action)
+
+    state["tasks"][1]["status"] = "done"
+    state["attempts"].append(sibling)
+    path.write_text(json.dumps(state))
+    assert report(path)["action"] != "reconcile-task"
+
+
+def test_an_exhausted_budget_stops_the_batch_before_reconciling_a_parallel_pass(parallel_run):
+    path, state = parallel_run
+    state["attempts"].insert(0, {"task": "4", "result": "pass", "signature": ""})
+    path.write_text(json.dumps(state))
+    state["gate_dispatches"] = report(path, "--budget")["budget_threshold"]
+    path.write_text(json.dumps(state))
+    assert report(path)["action"] == "halt-budget"
 
 
 def test_one_approval_covers_all_installation_criteria_and_waits_for_task_completion(tmp_path):
