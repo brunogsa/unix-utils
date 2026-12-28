@@ -27,7 +27,7 @@ Load /code-standards and /test-standards. Start with the diff for the specified 
 
 Use the supplied evidence for claims about what happens when the code runs.
 
-After GREEN, apply the [assertion review](../test-standards/SKILL.md#assertion-review) to the final diff, including edits since RED. Trace each changed behavior to the tests that would fail if it regressed.
+After GREEN, apply the [assertion review](../test-standards/SKILL.md) to the final diff, including edits since RED. Trace each changed behavior to the tests that would fail if it regressed.
 
 Use the `test-standards` checklist to find gaps, then look for cases specific to this change. Cite a concrete counterexample for each assertion defect.
 

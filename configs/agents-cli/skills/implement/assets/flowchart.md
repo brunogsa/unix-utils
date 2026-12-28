@@ -308,7 +308,7 @@ flowchart TD
 
 Run [the readiness check](../scripts/check-pr-dependencies-ready.py) with `--tasks` on a fresh public plan copy for every unit, including resumes. Require `[Done]` for outside dependencies such as clarifications and for linked PR gates.
 
-Verify shared tools before dispatching dependent work, including repairs. Run [fast checks](../../test-standards/SKILL.md#fast-feedback) after relevant changes and before expensive runs.
+Verify shared tools before dispatching dependent work, including repairs. Run [fast checks](../../test-standards/SKILL.md) after relevant changes and before expensive runs.
 
 Ask once for a PR-label checkout in an interactive run. With `--auto`, follow the checkout script. Only new branches with parents need ancestry and stray-commit checks. Halt on failure.
 

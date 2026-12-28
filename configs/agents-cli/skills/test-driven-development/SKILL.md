@@ -16,7 +16,7 @@ Give each task one coordinator. Follow [three-step dispatch](references/three-st
 
 ## Green baseline first
 
-Apply [fast checks](../test-standards/SKILL.md#fast-feedback) before the baseline. Confirm the existing suite and lint pass before writing tests.
+Apply [fast checks](../test-standards/SKILL.md) before the baseline. Confirm the existing suite and lint pass before writing tests.
 
 If you start with a failing suite, you can mistake an existing failure for a regression.
 
@@ -32,7 +32,7 @@ A task can span several components and contain any number of units. A unit descr
 
 2. **RED**. Write all planned tests together. Run affected fast checks, including applicable type checks on tests and stubs, before the load check. Type errors never count as RED.
 
-   The independent verifier [reviews assertions](../test-standards/SKILL.md#assertion-review), rules out typos, missing imports and setup errors, then confirms each intended mismatch before committing once.
+   The independent verifier [reviews assertions](../test-standards/SKILL.md), rules out typos, missing imports and setup errors, then confirms each intended mismatch before committing once.
 
 3. **GREEN**. Implement only the required behavior. Repeat applicable fast checks, including production type checks. Verify the same cases together and commit once they all pass.
    - Load `code-standards` before editing production code to check for magic values, premature abstractions and missing constants.

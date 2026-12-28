@@ -60,7 +60,7 @@ ls -1 plan_*.md spec_*.md 2>/dev/null
 
 Use one pair and print both paths. Match by `<slug>`. Defer ambiguity or absence to §1.2. Proceed with plan alone when spec is absent.
 
-Load [test standards](../test-standards/SKILL.md#fast-feedback) before each task. Record deviations and sync plan and tasklist via [status markers](../task-status-markers/SKILL.md).
+Load [test standards](../test-standards/SKILL.md) before each task. Record deviations and sync plan and tasklist via [status markers](../task-status-markers/SKILL.md).
 
 Only §3.4 assigns the PR issue to the user and sets In Progress automatically. Leave other writes to `plan-to-issue-tracker`. Skip tracker comparison.
 
