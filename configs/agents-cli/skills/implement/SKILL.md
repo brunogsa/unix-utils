@@ -425,7 +425,7 @@ Run §8.1-8.4 in order over `<BATCH_BASE_SHA>..HEAD` for asynchronous review. Fo
 
   - Reviewers cannot decode `UTAC-<n>`, `DTAC-<n>` or `T<n>` IDs from an uncommitted plan.
 
-  - Example. Bad: `// UTAC-9 T4`. Good: the rule in plain language, or a committed doc cited as `// UTAC-4 - docs/designs/<doc>.md#utac-4`.
+  - Example. Write `// Retry the request once after a timeout.` If you cite an acceptance criterion, link to its committed source.
 
 2. After confirmed push or `by-hand` skip, [record labeled branches](references/batch-end-pr-branch-record.md) with `Branch:` and PR `[Done]`. Halt (§5.5) on record failure.
 
