@@ -20,7 +20,9 @@
 
 ## Blockers and other discoveries
 
-Fix a missing or incorrect document, test or script during the current task if it blocks progress. For Drift during implementation, follow [implement](../../implement/SKILL.md).
+Fix missing or incorrect documents, tests or scripts blocking the current task within its repair permissions. For Drift during implementation, follow [implement](../../implement/SKILL.md).
+
+For an inherited blocker, try equivalent focused verification first. Record which obligation it proves. If verification still depends on a repair, isolate the smallest authorized prerequisite on a separate branch from its owning base. Rerun the original check after repair. Keep unverified evidence blocked and continue independent work.
 
 A discovery is an existing problem, gap in test coverage, or error in text you notice during other work. Classify it using the rules below, then record it with [tasklist](../../tasklist/SKILL.md).
 
@@ -35,14 +37,15 @@ A discovery is an existing problem, gap in test coverage, or error in text you n
   - A bare label made me ask what a Scout meant and what it risked before I could triage it.
   - Example. Bad: "Scout 1: SOQL limit". Good: "`getSchools` SOQL caps at 10 schools, so an 11th school's sync silently drops. Prior: fix, 1 line."
 
-- If an approved Scout describes a defect already on the default branch, start from that branch and fix it in a separate small PR.
-  - A fix in a feature PR must wait for that feature to ship.
+- During automatic review, compare the pinned base and reviewed revision under the same conditions. Use the immediate parent for stacked PRs. Record both revisions, the check or input and each result.
+  - A new failure or measurable worsening belongs to the current change. Limit the finding and repair to the regression.
+  - Keep unchanged unrelated defects as pending Scouts even with a review run ID. Hold uncertain origin pending until the comparison resolves it.
 
-- If the current change introduced an approved Scout, fix it in the same PR.
-  - The team can review, ship and revert the fix with the change that caused it.
+- Fix approved regressions in the PR that caused them. For approved inherited repairs, branch separately from the owning base, including the stack parent when it owns the defect.
+  - Only authorized local auto-solve can dispatch a separate automatic repair after selection. Preserve task permissions, required verification and review. Leave publication to the caller's explicit authority.
 
-- Drop a Scout if a later PR in the same stack already fixes the defect.
-  - The fix ships with the stack, so a separate fix is duplicate work.
+- Keep inherited tasks live until an approved repair passes verification or an authorized offload succeeds. Verify any claimed fix in a later PR before closing a duplicate.
+  - A pending proposal or a later PR alone cannot establish that the defect is fixed.
 
 - If a flaky or missing test falls within the current goal, file it as `[Harness]`. Never label it `[Scout]`.
   - We fix gaps in the current goal as we work. They need no separate triage.
