@@ -125,13 +125,14 @@ def test_keeps_task_five_paused_despite_a_retry_after_attempt_two_of_four(client
     assert result.unit == TASK
 
 
-@pytest.mark.parametrize(("dependency", "eligible_tasks", "expected"), [
-    ("pending", ["4"], Decision(Action.HOLD, "ineligible")),
-    ("done", [TASK], Decision(Action.HOLD, "probe_only")),
+@pytest.mark.parametrize(("dependency", "expected_readback"), [
+    ("pending", (["4"], Decision(Action.HOLD, "ineligible"))),
+    ("done", ([TASK], Decision(Action.HOLD, "probe_only"))),
 ])
 def test_retry_preserves_the_dependency_readback_for_task_five(
-    client, task_file, retry, dependency, eligible_tasks, expected,
+    client, task_file, retry, dependency, expected_readback,
 ):
+    eligible_tasks, expected = expected_readback
     batch = json.loads(task_file.read_text())
     batch["tasks"][0]["depends_on"] = ["4"]
     batch["tasks"].insert(0, {"id": "4", "status": dependency, "depends_on": []})
