@@ -5,8 +5,10 @@ import shlex
 import shutil
 import subprocess
 import sys
+from contextlib import contextmanager
 from importlib import import_module
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
@@ -359,6 +361,53 @@ def test_holds_activation_when_another_user_owns_the_empty_state_directory(home,
     assert blockers
     assert directory.is_dir()
     assert jobs.cancelled == []
+
+
+@contextmanager
+def isolated_retirement(monkeypatch):
+    monkeypatch.syspath_prepend(str(HOOKS / "lib"))
+    retirement = import_module("retired_resume_prompt")
+    calls = Mock()
+    calls.account.return_value = SimpleNamespace(pw_dir="/home/sofia")
+    calls.directory.side_effect = OSError("Unexpected directory access")
+    calls.settings.side_effect = OSError("Unexpected settings access")
+    calls.state.side_effect = OSError("Unexpected state creation")
+    calls.process.side_effect = OSError("Unexpected process action")
+    with monkeypatch.context() as scope:
+        scope.setattr("pwd.getpwuid", calls.account)
+        scope.setattr(os, "open", calls.directory)
+        scope.setattr(Path, "open", calls.settings)
+        scope.setattr(Path, "mkdir", calls.state)
+        scope.setattr(subprocess, "run", calls.process)
+        yield retirement, calls
+
+
+@pytest.mark.parametrize("value", [None, "", ".", "workspace", "/"], ids=["unset", "empty", "dot", "relative", "root"])
+def test_retirement_requires_an_explicit_absolute_non_root_home(monkeypatch, capsys, value):
+    monkeypatch.setattr(sys, "argv", [str(RETIREMENT)])
+    if value is None:
+        monkeypatch.delenv("HOME", raising=False)
+    else:
+        monkeypatch.setenv("HOME", value)
+
+    with isolated_retirement(monkeypatch) as (retirement, calls):
+        status = retirement.main()
+
+    assert status == 1
+    assert "HOME" in capsys.readouterr().err
+    assert calls.mock_calls == []
+
+
+@pytest.mark.parametrize("path", [".", "workspace", "/", "//", "/..", "/workspace/.."])
+def test_rejects_relative_or_root_home_paths_before_retirement(monkeypatch, path):
+    with isolated_retirement(monkeypatch) as (retirement, calls):
+        blockers = retirement.retire(Path(path), calls.jobs)
+
+    assert len(blockers) == 1
+    message = blockers[0].lower()
+    assert "home" in message
+    assert "absolute" in message or "root" in message
+    assert calls.mock_calls == []
 
 
 @pytest.mark.parametrize(
