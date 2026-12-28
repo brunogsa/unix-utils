@@ -41,7 +41,13 @@ Before repeating a PR dispatch, follow [pending publication](#pending-publicatio
 
 ## Installation handoff
 
-Require explicit user handoff, completed review convergence and fresh independent approval of the combined revision. Verify both clients, interruption, publication and rollback in isolated homes. Pin the full reviewed commit at `~/unix-utils`.
+Before activation, require explicit user handoff, completed review convergence and fresh independent approval of the combined revision. Verify both clients, interruption, publication and rollback in isolated homes.
+
+To upgrade an approved installation, [revoke the previous approval](#revoke-approval) before pinning the new commit. Keep dispatch stopped through activation.
+
+### Activate supervision
+
+Pin the full reviewed commit at `~/unix-utils`. On upgrades, repeat the retirement check below even after a successful rollback.
 
 1. For upgrades and rollback, disable scheduling and reset. Remove the delayed sender. Immediately before changing approval, run [the retirement check](../../../hooks/lib/retired_resume_prompt.py).
 
@@ -53,8 +59,13 @@ Require explicit user handoff, completed review convergence and fresh independen
 
 2. Activate once with `python3 ~/unix-utils/configs/agents-cli/hooks/supervise-execution.py --activate <full-commit>`. Verify `active` is true and private `~/.local/state/agent-cli/supervision/approved-revision` matches the commit.
 
-3. For rollback, stop dispatch. Repeat step 1. Run the same supervisor with `--rollback <approved-commit>`. Confirm `active` is false and approval absent.
-   - Drain in-flight work before reverting. Preserve spent allowances. Keep delayed typing disabled.
+### Revoke approval
+
+Stop dispatch and drain in-flight work. Read the previous full commit from `~/.local/state/agent-cli/supervision/approved-revision`. Follow [step 1](#activate-supervision) immediately before running `python3 ~/unix-utils/configs/agents-cli/hooks/supervise-execution.py --rollback <approved-commit>` with that commit.
+
+Verify both `active: false` and removal of the approval file before reverting or upgrading. A stale approval can report inactive while still blocking activation.
+
+Preserve checkpoints and spent allowances. Keep delayed typing disabled. Never restart work automatically.
 
 ## §5.2 - Record the attempt and obey the verdict
 
