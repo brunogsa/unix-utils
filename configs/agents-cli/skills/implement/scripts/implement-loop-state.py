@@ -26,9 +26,12 @@ import sys
 from pathlib import Path
 from typing import NamedTuple, NoReturn
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+LOCAL_DIR = Path(__file__).resolve().parent
+SCRIPTS = LOCAL_DIR.parent if LOCAL_DIR.parent.name == "scripts" else LOCAL_DIR
+AGENTS_CLI = SCRIPTS.parents[2]
+sys.path.insert(0, str(AGENTS_CLI / "lib"))
+sys.path.insert(0, str(AGENTS_CLI / "scripts"))
+sys.path.insert(0, str(LOCAL_DIR))
 import _review_reservations as reservations
 from quality_metrics.atomic_write import write_text_atomically
 from review.decisions import Decision, decide
