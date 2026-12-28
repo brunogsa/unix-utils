@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import runpy
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -71,7 +72,9 @@ class Request(str, Enum):
 
 FAKE_READER = """
 import json
+import os
 from pathlib import Path
+import socket
 import sys
 
 home = Path.home()
@@ -87,6 +90,12 @@ if len(answers) > 1:
     response.unlink()
 else:
     content = response.read_text()
+if (home / "pause-read").exists():
+    os.chdir(home)
+    with socket.socket(socket.AF_UNIX) as barrier:
+        barrier.settimeout(2)
+        barrier.connect("pause-read")
+        barrier.recv(1)
 print(content, end="")
 """
 
@@ -584,6 +593,40 @@ def interrupt_read(pub, enrollment, change):
     failed = pub.read(Request.LEGACY, **pub.files) if enrollment == Request.LEGACY else pub.begin()
     assert_blocked(failed)
     assert len(pub.calls()) == 1
+
+
+def test_only_the_first_recovery_checks_github_and_adopts_the_matching_edit_while_a_second_attempt_is_held(
+    publication,
+):
+    pub = publication
+    interrupt_read(pub, Request.LEGACY, Change.EDIT)
+    prepared = pub.read(Request.INSPECT)
+    assert prepared["action"] == PREPARED
+    retry = cursor(prepared) | pub.files
+    pub.respond(pub.pull())
+    with ThreadPoolExecutor(max_workers=1) as workers, socket.socket(socket.AF_UNIX) as listener:
+        with pytest.MonkeyPatch.context() as patch:
+            patch.chdir(pub.home)
+            listener.bind("pause-read")
+        listener.listen()
+        listener.settimeout(10)
+        first = workers.submit(pub.read, Request.BEGIN, **retry)
+        connection, _ = listener.accept()
+        with connection:
+            (pub.home / "pause-read").unlink()
+            assert_blocked(pub.read(Request.BEGIN, **retry))
+            assert not first.done()
+            assert len(pub.calls()) == 2
+        adopted = first.result(timeout=10)
+
+    assert adopted["action"] == ADOPT
+    assert adopted["number"] == NUMBER
+    assert adopted["original"] == prepared["original"]
+    assert pub.read(Request.INSPECT) == adopted
+    assert_blocked(pub.read(Request.BEGIN, **retry))
+    assert pub.read(Request.INSPECT) == adopted
+    assert len(pub.calls()) == 2
+    assert_reads_only(pub, edit=True)
 
 
 @pytest.mark.parametrize("enrollment", [Request.INITIALIZE, Request.LEGACY])
