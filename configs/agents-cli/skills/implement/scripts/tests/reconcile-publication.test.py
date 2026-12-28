@@ -555,10 +555,12 @@ def test_preserves_the_charge_if_the_last_authoritative_read_changes_under_the_s
     pub.enroll()
     intent = pub.observe_failure()
     pub.respond([], [pub.pull(body="Late conflicting draft")])
+    setup_reads = len(pub.calls())
+    assert setup_reads == 1
     refused = pub.reconcile()
 
     assert_blocked(refused)
-    assert len(pub.calls()) == 2
+    assert len(pub.calls()) - setup_reads == 2
     assert pub.run.store.read().spent_operations == {(pub.run.owner.run, intent.operation)}
 
 
