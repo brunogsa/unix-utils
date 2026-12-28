@@ -113,11 +113,12 @@ class Capture:
         return [dict(record, timestamp=self.launched) for record in records]
 
 
-def capture(repo, kind, check=Check(), *, options=None, log=True, use_cd=False):
+def capture(repo, kind, check=Check(), *, options=None, log=True, log_path=None, use_cd=False):
     arguments = ["--label", RUN_LABEL, "--kind", kind]
     arguments.extend(check.options() if options is None else options)
     if log:
-        arguments.extend(["--log", str(RED_LOG if kind == "RED" else GREEN_LOG)])
+        path = log_path or (RED_LOG if kind == "RED" else GREEN_LOG)
+        arguments.extend(["--log", str(path)])
     arguments.extend(["--", check.command])
     command = f"{CAPTURE_SCRIPT_CALL} {shlex.join(arguments)}"
     launched = datetime.now(timezone.utc).isoformat()
@@ -131,7 +132,10 @@ def capture(repo, kind, check=Check(), *, options=None, log=True, use_cd=False):
 def gate(repo, records, *, command, role, agent_id, vendor):
     if vendor == "codex":
         meta = codex_session_meta_record()
-        thread_id = "01a21823-3890-7671-8d28-0a894db6bab7" if agent_id == CODER_ID else meta["payload"]["id"]
+        thread_id = {
+            AGENT_ID: meta["payload"]["id"],
+            CODER_ID: "01a21823-3890-7671-8d28-0a894db6bab7",
+        }.get(agent_id, agent_id)
         meta["payload"]["id"] = thread_id
         meta["payload"]["source"]["subagent"]["thread_spawn"]["agent_role"] = role
         return check_codex_commit(
@@ -144,16 +148,16 @@ def gate(repo, records, *, command, role, agent_id, vendor):
     return deny_reason(run_hook_in_process(json.dumps(fields)))
 
 
-def approve(repo, red, *, vendor="claude", role=RED_VERIFIER, command=APPROVE):
+def approve(repo, red, *, vendor="claude", role=RED_VERIFIER, command=APPROVE, agent_id=AGENT_ID, log_path=RED_LOG):
     records = red.records("RED", vendor)
-    if RED_LOG.exists():
-        read_log = f"cat {RED_LOG}"
+    if log_path.exists():
+        read_log = f"cat {log_path}"
         if vendor == "codex":
             script = f"text(await tools.exec_command({{cmd:{json.dumps(read_log)}}}));\n"
-            records += codex_exec_records("call_read", script, RED_LOG.read_text())
+            records += codex_exec_records("call_read", script, log_path.read_text())
         else:
-            records += bash_run_records("toolu_read", read_log, RED_LOG.read_text())
-    return gate(repo, records, command=command, role=role, agent_id=AGENT_ID, vendor=vendor)
+            records += bash_run_records("toolu_read", read_log, log_path.read_text())
+    return gate(repo, records, command=command, role=role, agent_id=agent_id, vendor=vendor)
 
 
 def commit_problem(repo, green, *, vendor="claude", agent_id=CODER_ID, command=COMMIT_FIX):
@@ -183,6 +187,37 @@ def test_an_approved_inline_failure_and_silent_success_allow_the_fix_without_a_t
     green = passing_replay(repo)
     assert GREEN_LOG.read_bytes() == b""
     assert commit_problem(repo, green, vendor=vendor) is None
+
+
+@pytest.mark.parametrize("vendor", ["claude", "codex"])
+def test_only_the_latest_passing_replay_with_its_own_stamp_can_authorize_the_fix(repo, vendor):
+    verified_failure(repo, vendor=vendor)
+    first = passing_replay(repo)
+    assert commit_problem(repo, first, vendor=vendor) is None
+
+    (repo / "amount.py").write_text(BROKEN)
+    failed = capture(repo, "GREEN", log_path=RAW_LOG_DIR / "failed-replay.txt")
+    assert failed.status == 1, failed.output
+    after_failure = commit_problem(repo, first, vendor=vendor)
+
+    last = passing_replay(repo, log_path=RAW_LOG_DIR / "repaired-replay.txt")
+    stale_stamp = commit_problem(repo, first, vendor=vendor)
+    repaired = commit_problem(repo, last, vendor=vendor)
+    assert (after_failure is None, stale_stamp is None, repaired is None) == (False, False, True)
+
+
+@pytest.mark.parametrize("vendor", ["claude", "codex"])
+def test_a_fresh_verifier_cannot_reopen_a_temporary_label_after_a_passing_replay(repo, vendor):
+    verified_failure(repo, vendor=vendor)
+    green = passing_replay(repo)
+    assert commit_problem(repo, green, vendor=vendor) is None
+
+    (repo / "amount.py").write_text(BROKEN)
+    second_log = RAW_LOG_DIR / "second-failure.txt"
+    second = capture(repo, "RED", log_path=second_log)
+    assert second.status == 1, second.output
+    verifier = "01a21823-3890-7671-8d28-0a894db6bab8" if vendor == "codex" else "a3c9e1d4e3f5a6b79"
+    assert approve(repo, second, vendor=vendor, agent_id=verifier, log_path=second_log) is not None
 
 
 def test_an_approved_script_and_export_can_be_replayed_from_the_explicit_worktree(repo):
