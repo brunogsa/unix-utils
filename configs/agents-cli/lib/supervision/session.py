@@ -1,4 +1,4 @@
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import fcntl
 import json
 import os
@@ -62,14 +62,16 @@ class Session:
             raise CheckpointError("stale_version")
         return snapshot
 
-    def publish(self, snapshot: Snapshot) -> None:
+    def publish(self, snapshot: Snapshot) -> "Session":
         with _private_root(self.folder) as directory:
             fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if self.current != _previous(directory):
                 raise CheckpointError("session_changed")
             if snapshot != self.store.read() or not is_active():
                 raise CheckpointError("approval_or_checkpoint_changed")
-            _publish(directory, self.current | {"version": snapshot.version})
+            record = self.current | {"version": snapshot.version}
+            _publish(directory, record)
+            return replace(self, current=record)
 
 
 def _previous(directory: int) -> dict | None:

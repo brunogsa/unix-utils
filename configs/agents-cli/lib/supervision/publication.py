@@ -1,4 +1,4 @@
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import json
 from pathlib import Path
 import secrets
@@ -167,7 +167,7 @@ def _record(*, slot: Slot, snapshot: Snapshot, request: dict) -> dict:
     current = open_run(path=slot.run.path, client=slot.run.owner.client, action="inspect")
     require(_slot(current, request) == slot, "publication_changed")
     begun = slot.run.store.begin(intent=intent, expected_version=snapshot.version)
-    slot.run.publish(begun)
+    slot = replace(slot, run=slot.run.publish(begun))
     if evidence.outcome == Outcome.MATCH:
         return _adopt(slot=slot, intent=intent, snapshot=begun, number=evidence.number)
     return _deliver(slot=slot, intent=intent, snapshot=begun, action="begun")

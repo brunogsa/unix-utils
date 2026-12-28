@@ -1,4 +1,4 @@
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import fcntl
 import hashlib
 import json
@@ -134,10 +134,10 @@ class Run:
     def read(self) -> Snapshot:
         return self.session.read() if self.session else self.store.read()
 
-    def publish(self, snapshot: Snapshot) -> None:
-        if self.session:
-            self.session.publish(snapshot)
+    def publish(self, snapshot: Snapshot) -> "Run":
+        session = self.session.publish(snapshot) if self.session else None
         require(is_active() and self.store.read() == snapshot, "approval_or_record_changed")
+        return replace(self, session=session)
 
 
 def _binding_name(client: Client, session: str, label: str) -> str:
