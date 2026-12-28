@@ -897,6 +897,71 @@ def test_rejects_initialization_on_a_resume_or_when_the_pull_request_is_disabled
 
 
 @pytest.mark.parametrize("checkout", ["controlled"], indirect=True)
+@pytest.mark.parametrize("change", [
+    pytest.param({"extra": "unexpected"}, id="extra-field"),
+    pytest.param({"unit": "6"}, id="different-unit"),
+    pytest.param({"linked": 1}, id="numeric-link"),
+])
+def test_a_changed_linked_publication_binding_cannot_authorize_another_draft_for_the_same_target(publication, change):
+    pub = publication
+    begun = pub.enroll()
+    assert begun["action"] == BEGUN
+    binding, = pub.run.store.root.glob("binding-*.record")
+    saved = json.loads(binding.read_text())
+    save(binding, saved | change)
+    pub.body.write_text("Revised order evidence")
+    assert_publication_held(pub, begun, binding, saved)
+
+
+def publication_store(pub, begun):
+    owner = Owner(**(begun["owner"] | {"client": Client(begun["owner"]["client"])}))
+    return Checkpoint(pub.run.store.root, owner)
+
+
+@pytest.mark.parametrize("checkout", ["production"], indirect=True)
+@pytest.mark.parametrize("defect", ["different-run", "numeric-link", "numeric-stack", "legacy-to-initialize"])
+def test_a_changed_coordinator_binding_cannot_authorize_another_draft_for_the_same_target(publication, defect):
+    pub = publication
+    if defect == "legacy-to-initialize":
+        pub.finish_gates()
+        begun = pub.read(Request.LEGACY, **pub.files)
+    else:
+        begun = pub.enroll()
+    assert begun["action"] == BEGUN
+    binding, = pub.run.store.root.glob("binding-*.record")
+    saved = json.loads(binding.read_text())
+    if defect == "different-run":
+        other = replace(publication_store(pub, begun).owner, run="a" * 64)
+        Checkpoint(pub.run.store.root, other).start(is_new_run=True)
+        save(binding, saved | {"owner": asdict(other)})
+    elif defect == "numeric-link":
+        save(binding, saved | {"linked": 0})
+    elif defect == "numeric-stack":
+        stack = saved["scope"]["stack"] | {"wanted": 0}
+        save(binding, saved | {"scope": saved["scope"] | {"stack": stack}})
+    else:
+        save(binding, saved | {"mode": Request.INITIALIZE})
+    assert_publication_held(pub, begun, binding, saved)
+
+
+def assert_publication_held(pub, begun, binding, saved):
+    store = publication_store(pub, begun)
+    before = store.read(), pub.calls()
+    inspected = pub.read(Request.INSPECT)
+    repeated = pub.read(Request.INSPECT)
+    attempt = pub.read(Request.BEGIN, **cursor(repeated), **pub.files)
+    save(binding, saved)
+    restored = pub.read(Request.INSPECT)
+
+    assert_blocked(inspected)
+    assert_blocked(repeated)
+    assert_blocked(attempt)
+    assert restored["action"] == PENDING
+    assert restored["original"] == begun["original"] and restored["owner"] == begun["owner"]
+    assert (store.read(), pub.calls()) == before
+
+
+@pytest.mark.parametrize("checkout", ["controlled"], indirect=True)
 def test_preserves_replay_protection_if_a_known_checkpoint_disappears(publication):
     pub = publication
     pub.enroll()

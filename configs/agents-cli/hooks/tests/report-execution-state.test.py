@@ -347,6 +347,44 @@ def test_a_damaged_pull_request_leaves_its_verified_sibling_visible_on_return(pu
     assert before[0].step in report and str(verified.evidence) in report
 
 
+def test_opening_and_resuming_a_matching_chat_warns_when_the_publication_binding_is_missing(home, client):
+    pub, finished, pending = publication_pair(home, client, labels=False)
+    waiting = coordinator_session(pub, pending)
+    verified = coordinator_session(pub, finished)
+    binding, = waiting.store.root.glob("binding-*.record")
+    binding.unlink()
+    before = waiting.store.read(), pub.calls()
+    assert invoke(waiting, OPEN, session_id=OTHER_SESSION) == {}
+    opened = invoke(waiting, OPEN)
+    resumed = invoke(waiting, RESUME)
+
+    assert (waiting.store.read(), pub.calls()) == before
+    for reply in (opened, resumed):
+        message = reply.get(VISIBLE, "")
+        assert "verify" in message.lower()
+        assert message in reply["hookSpecificOutput"]["additionalContext"]
+        for private in (str(verified.evidence), finished["original"], pending["original"], waiting.store.owner.run):
+            assert private not in str(reply)
+        assert "pending write" not in str(reply).lower()
+
+
+@pytest.mark.parametrize("source", [OPEN, RESUME])
+def test_a_missing_publication_binding_leaves_its_verified_sibling_visible_with_a_warning(publications, source):
+    pub, verified, waiting, _ = publications
+    binding, = (path for path in waiting.store.root.glob("binding-*.record")
+                if json.loads(path.read_text())["owner"] == asdict(waiting.store.owner))
+    binding.unlink()
+    before = verified.store.read(), waiting.store.read(), pub.calls()
+    reply = invoke(verified, source)
+    message = reply.get(VISIBLE, "")
+
+    assert (verified.store.read(), waiting.store.read(), pub.calls()) == before
+    assert before[0].step in message and str(verified.evidence) in message
+    assert "pending write" not in str(reply).lower() and waiting.store.owner.run not in str(reply)
+    assert "verify" in message.lower()
+    assert message in reply["hookSpecificOutput"]["additionalContext"]
+
+
 def test_fresh_chats_stay_silent_beside_unrelated_damaged_publication_bindings(damaged_neighbor):
     pub, verified, waiting, neighbor, _ = damaged_neighbor
     assert len(registered_commands(waiting.store.owner.client, OPEN)) == 1
