@@ -206,9 +206,7 @@ def assert_private_report(pub, session, source):
         assert "pending" not in response.get(VISIBLE, "").lower()
 
 
-@pytest.mark.parametrize("source", [OPEN, RESUME])
-@pytest.mark.parametrize("labels", [False, True], ids=["plain", "multiple-prs"])
-def test_reports_pending_and_verified_coordinator_work_on_return_without_granting_recovery(home, client, source, labels):
+def publication_pair(home, client, labels):
     pub = coordinator(home, client)
     if labels:
         plan = PUBLISH["plan_for"](pub)
@@ -216,7 +214,6 @@ def test_reports_pending_and_verified_coordinator_work_on_return_without_grantin
     pub.respond([pub.pull()])
     finished = pub.enroll()
     assert finished["action"] == PUBLISH["ADOPT"]
-    verified = coordinator_session(pub, finished)
     if labels:
         git(pub.run.owner.repository, "branch", PUBLISH["PARENT"])
         pub.target = replace(pub.target, head=PUBLISH["PARENT"])
@@ -228,6 +225,14 @@ def test_reports_pending_and_verified_coordinator_work_on_return_without_grantin
         pub.edit()
     pending = pub.enroll() if labels else pub.begin()
     assert pending["action"] == PUBLISH["BEGUN"]
+    return pub, finished, pending
+
+
+@pytest.mark.parametrize("source", [OPEN, RESUME])
+@pytest.mark.parametrize("labels", [False, True], ids=["plain", "multiple-prs"])
+def test_reports_pending_and_verified_coordinator_work_on_return_without_granting_recovery(home, client, source, labels):
+    pub, finished, pending = publication_pair(home, client, labels)
+    verified = coordinator_session(pub, finished)
     waiting = coordinator_session(pub, pending)
     before = waiting.store.read()
     assert not (waiting.folder / CURRENT).exists()
@@ -258,6 +263,102 @@ def test_reports_pending_and_verified_coordinator_work_on_return_without_grantin
     assert pub.reconcile()["action"] == PUBLISH["ADOPT"]
     updated = warning(waiting, RESUME)
     assert pending["original"] in updated and "pending write" not in updated.lower()
+
+
+@pytest.fixture(params=["truncated", "public"])
+def damage(request):
+    def damage_binding(path):
+        if request.param == "truncated":
+            path.write_text("{")
+        else:
+            path.chmod(0o644)
+
+    return damage_binding
+
+
+@pytest.fixture
+def publications(home, client):
+    pub, finished, pending = publication_pair(home, client, labels=True)
+    verified = coordinator_session(pub, finished)
+    waiting = coordinator_session(pub, pending)
+    message = warning(waiting, OPEN)
+    assert finished["original"] in message and str(verified.evidence) in message
+    assert "pending write" in message.lower() and "read back" in message.lower()
+    assert "PR-1" in message and "PR-2" in message
+    return pub, verified, waiting, message
+
+
+@pytest.fixture
+def damaged_neighbor(publications, damage):
+    pub, verified, waiting, message = publications
+    root = waiting.store.root
+    existing = set(root.glob("binding-*.record"))
+    pub.run = replace(pub.run, state=pub.home / f"implement_{OTHER_SESSION}.json",
+                      folder=waiting.folder.parent / OTHER_SESSION)
+    pub.workflow = PUBLISH["workflow"](pub.target.revision, session_id=OTHER_SESSION)
+    pub.finish_gates()
+    request = pub.pull()
+    request["head"]["ref"] = pub.target.head
+    pub.respond([request])
+    legacy = pub.read(PUBLISH["Request"].LEGACY, **pub.files)
+    assert legacy["action"] == PUBLISH["ADOPT"]
+    neighbor = coordinator_session(pub, legacy)
+    intact = warning(neighbor, OPEN)
+    assert legacy["original"] in intact and str(neighbor.evidence) in intact
+    assert warning(waiting, OPEN) == message
+    binding, = set(root.glob("binding-*.record")) - existing
+    damage(binding)
+    return pub, verified, waiting, neighbor, message
+
+
+@pytest.mark.parametrize("source", [OPEN, RESUME])
+def test_a_damaged_binding_leaves_matching_pending_and_verified_publication_reports_intact(damaged_neighbor, source):
+    pub, verified, waiting, neighbor, message = damaged_neighbor
+    assert len(registered_commands(waiting.store.owner.client, source)) == 1
+    stores = [verified.store, waiting.store, neighbor.store]
+    before = [store.read() for store in stores]
+    calls = pub.calls()
+    report = invoke(waiting, source)
+    affected = invoke(neighbor, source)
+    assert_private_report(pub, verified, source)
+    assert "verify" in affected.get(VISIBLE, "").lower()
+    for private in (str(neighbor.evidence), before[-1].step, str(verified.evidence), before[0].step):
+        assert private not in json.dumps(affected)
+    assert str(neighbor.evidence) not in json.dumps(report)
+    assert before[-1].step not in json.dumps(report)
+    PUBLISH["assert_blocked"](pub.read(PUBLISH["Request"].INSPECT))
+    assert pub.calls() == calls
+    assert [store.read() for store in stores] == before
+    assert report.get(VISIBLE) == message
+    assert message in report["hookSpecificOutput"]["additionalContext"]
+
+
+@pytest.mark.parametrize("source", [OPEN, RESUME])
+def test_a_damaged_pull_request_leaves_its_verified_sibling_visible_on_return(publications, damage, source):
+    pub, verified, waiting, _ = publications
+    binding, = (path for path in waiting.store.root.glob("binding-*.record")
+                if json.loads(path.read_text())["owner"] == asdict(waiting.store.owner))
+    damage(binding)
+    before = verified.store.read(), waiting.store.read(), pub.calls()
+    report = warning(verified, source)
+    assert (verified.store.read(), waiting.store.read(), pub.calls()) == before
+    assert "pending write" not in report.lower()
+    assert "verify" in report.lower()
+    assert before[0].step in report and str(verified.evidence) in report
+
+
+def test_fresh_chats_stay_silent_beside_unrelated_damaged_publication_bindings(damaged_neighbor):
+    pub, verified, waiting, neighbor, _ = damaged_neighbor
+    assert len(registered_commands(waiting.store.owner.client, OPEN)) == 1
+    fresh_id = "019b5b9a-92bd-711b-a671-f78e7b36a19d"
+    assert len({waiting.store.owner.session, neighbor.store.owner.session, fresh_id}) == 3
+    fresh = waiting.folder.parent / fresh_id
+    assert not fresh.exists()
+    before = verified.store.read(), waiting.store.read(), neighbor.store.read(), pub.calls()
+    reply = invoke(waiting, OPEN, session_id=fresh_id)
+    assert not fresh.exists()
+    assert (verified.store.read(), waiting.store.read(), neighbor.store.read(), pub.calls()) == before
+    assert reply == {}
 
 
 @pytest.mark.parametrize("source", [OPEN, RESUME])
