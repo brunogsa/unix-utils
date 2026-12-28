@@ -11,7 +11,8 @@ import subprocess
 from . import live
 from .activation import STATE_ROOT, is_active
 from .checkpoint import (
-    Checkpoint, Snapshot, _CREATE_FLAGS, _MAX_RECORD_BYTES, _identifier, _private_file, _private_root, _unique_fields,
+    Checkpoint, Outcome, Snapshot, _CREATE_FLAGS, _MAX_RECORD_BYTES, _identifier, _private_file, _private_root,
+    _unique_fields,
 )
 from .decision import Client, Owner, authority_veto
 from .effects import Target
@@ -49,6 +50,15 @@ def freeze(name: str, content: str) -> Path:
                 os.fsync(descriptor)
         os.fsync(directory)
     return ROOT / name
+
+
+def preserve(name: str, content: str) -> Path:
+    try:
+        return freeze(name, content)
+    except FileExistsError:
+        path = ROOT / name
+        require(read_private(path) == content, "saved_evidence_changed")
+        return path
 
 
 def git(*args: str) -> str:
@@ -155,25 +165,105 @@ def _read_binding(path: Path) -> tuple[dict, bool]:
     return binding, True
 
 
+def publication_key(binding: dict, unit: str, kind: str, number: int | None) -> str:
+    return "publication-" + digest([binding, unit, kind, number])
+
+
+def receipt_number(outcome: Outcome) -> int:
+    require(outcome.evidence.parent == ROOT, "receipt_mismatch")
+    receipt = json.loads(read_private(outcome.evidence), object_pairs_hook=_unique_fields)
+    number = receipt["number"]
+    require(type(number) is int and number > 0, "invalid_receipt_number")
+    require(receipt["operation"] == outcome.intent.operation, "receipt_mismatch")
+    require(outcome.evidence.name == digest([outcome.intent.original, receipt]) + ".receipt", "receipt_changed")
+    return number
+
+
+def _completed_units(binding: dict, snapshot: Snapshot) -> None:
+    scope = binding["scope"]
+    units = {scope["label"] or binding["unit"]}
+    if scope["stack"]["wanted"] is True:
+        units = set(scope["tasks"])
+    completed = set()
+    for item in snapshot.outcomes:
+        number = receipt_number(item)
+        kind = item.intent.effect.partition("-")[0]
+        require(kind in ("edit", "create"), "unknown_publication")
+        original_number = number if kind == "edit" else None
+        matches = [
+            unit for unit in units
+            if publication_key(binding, unit, kind, original_number) == item.intent.original
+        ]
+        require(len(matches) == 1 and item.step == item.intent.original, "unverified_publication")
+        completed.update(matches)
+    require(completed == units, "unfinished_publication")
+    originals = {item.intent.original for item in snapshot.outcomes}
+    for path in ROOT.glob(f"draft-{digest(binding)}-*.slot"):
+        require(read_private(path) in originals, "unfinished_draft")
+
+
+def _require_finished(binding: dict, scope: dict) -> None:
+    previous = binding["scope"]
+    require(binding["linked"] is False and binding["mode"] == "initialize", "verify_previous_owner")
+    require(previous["repository"] == scope["repository"], "repository_changed")
+    is_new_work = previous["slug"] != scope["slug"] or set(previous["tasks"]).isdisjoint(scope["tasks"])
+    require(is_new_work, "already_enrolled")
+    expected = _expected_binding(scope=previous, session=None, mode="initialize")
+    require(digest(binding) == digest(expected), "binding_changed")
+    owner = decode_owner(binding["owner"])
+    snapshot = Checkpoint(ROOT, owner).read()
+    require(not snapshot.pending and not snapshot.needs, "pending_publication")
+    _completed_units(binding, snapshot)
+
+
+def _successor(binding: dict) -> Path:
+    return ROOT / f"next-{digest(binding)}.record"
+
+
+def _history(path: Path):
+    visited = set()
+    while path.exists() or path.is_symlink():
+        require(path not in visited, "binding_cycle")
+        visited.add(path)
+        binding, pinned = _read_binding(path)
+        successor = _successor(binding)
+        is_single_legacy = len(visited) == 1 and not successor.exists()
+        require(pinned or is_single_legacy, "binding_missing")
+        yield binding, pinned
+        path = successor
+    require(not (ROOT / f"{path.name}.digest").exists(), "binding_missing")
+
+
+def _new_binding_path(*, root: Path, scope: dict, action: str, session: Session | None) -> Path:
+    path = root
+    for previous, pinned in _history(root):
+        can_replace = pinned and action == "initialize" and session is None
+        require(can_replace, "already_enrolled")
+        _require_finished(previous, scope)
+        path = _successor(previous)
+    return path
+
+
 def _binding(*, scope: dict, session: Session | None, path: Path, action: str) -> tuple[dict, bool]:
     name = _binding_name(scope["client"], scope["session"], scope["label"])
     with _private_root(ROOT) as directory:
         fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if action in ("initialize", "legacy"):
-            require(not (ROOT / name).exists(), "already_enrolled")
+            record = _new_binding_path(root=ROOT / name, scope=scope, action=action, session=session)
             binding = _expected_binding(scope=scope, session=session, mode=action)
             _enroll(scope=scope, session=session, path=path)
-            freeze(f"{name}.digest", digest(binding))
-            freeze(name, json.dumps(binding))
+            freeze(f"{record.name}.digest", digest(binding))
+            freeze(record.name, json.dumps(binding))
             return binding, True
-        binding, pinned = _read_binding(ROOT / name)
+        bindings = list(_history(ROOT / name))
+        require(bool(bindings), "binding_missing")
+        binding, pinned = bindings[-1]
         expected = _expected_binding(scope=scope, session=session, mode=binding["mode"])
         require(digest(binding) == digest(expected), "workflow_changed")
         return expected, pinned
 
 
-def _bound_coordinator(*, path: Path, client: Client, session: str, repository: str) -> tuple[str, Owner] | None:
-    binding, _ = _read_binding(path)
+def _bound_coordinator(*, binding: dict, client: Client, session: str, repository: str) -> tuple[str, Owner] | None:
     scope = binding["scope"]
     identity = (scope["client"], scope["session"], scope["repository"])
     if identity != (client, session, repository) or binding["linked"] is True:
@@ -181,22 +271,31 @@ def _bound_coordinator(*, path: Path, client: Client, session: str, repository: 
     require(binding["linked"] is False, "invalid_link")
     label = scope["label"]
     require(label == "" or re.fullmatch(r"PR-[1-9][0-9]*", label), "invalid_pr_label")
-    require(path.name == _binding_name(client, session, label), "binding_changed")
     owner = decode_owner(binding["owner"])
     require(owner == _coordinator(scope), "coordinator_changed")
     return label, owner
+
+
+def _coordinator_batches(*, path: Path, client: Client, session: str, repository: str):
+    for index, (binding, _) in enumerate(_history(path)):
+        match = _bound_coordinator(binding=binding, client=client, session=session, repository=repository)
+        if match is None:
+            break
+        label, owner = match
+        require(path.name == _binding_name(client, session, label), "binding_changed")
+        heading = f"{label or 'Publication'} (batch {index + 1})" if index else label
+        yield heading, owner
 
 
 def _coordinator_owners(*, client: Client, session: str, repository: str) -> dict[str, Owner]:
     owners = {}
     for path in sorted(ROOT.glob("binding-*.record")):
         try:
-            match = _bound_coordinator(path=path, client=client, session=session, repository=repository)
+            batches = _coordinator_batches(path=path, client=client, session=session, repository=repository)
+            for heading, owner in batches:
+                owners[heading] = owner
         except INVALID:
             continue
-        if match is not None:
-            label, owner = match
-            owners[label] = owner
     return owners
 
 

@@ -1,7 +1,6 @@
 from dataclasses import asdict, dataclass, replace
 import json
 from pathlib import Path
-import secrets
 import subprocess
 
 from .activation import is_active
@@ -10,7 +9,9 @@ from .decision import Action, Client
 from .effects import Create, Edit, Outcome, Target
 from .publication_readback import Draft, observe, validate_target
 from .publication_retry import Retry
-from .publication_scope import ROOT, Run, digest, freeze, open_run, read_private, select_unit
+from .publication_scope import (
+    ROOT, Run, digest, freeze, open_run, preserve, publication_key, read_private, receipt_number, select_unit,
+)
 from .recovery import require
 from .session import INVALID
 
@@ -51,8 +52,7 @@ def _slot(run: Run, request: dict) -> Slot:
         require(type(number) is int and number > 0, "pull_request_number_required")
     else:
         require(kind == "create" and "number" not in request, "invalid_change")
-    key = digest([run.binding, unit, kind, number])
-    return Slot(run, target, layer, number, "publication-" + key)
+    return Slot(run, target, layer, number, publication_key(run.binding, unit, kind, number))
 
 
 def _inputs(*, slot: Slot, request: dict) -> dict:
@@ -98,6 +98,8 @@ def _freeze(*, slot: Slot, request: dict) -> Intent:
     if prepared is None:
         require(slot.run.allows_new_drafts or request["action"] == "legacy", "review_legacy_history")
         record = dict(intent=asdict(intent), target=asdict(slot.target))
+        name = f"draft-{digest(slot.run.binding)}-{slot.original}.slot"
+        preserve(name, slot.original)
         freeze(f"{slot.original}.prepared", json.dumps(record))
     else:
         require(prepared == intent and request["action"] == "begin", "prepared_intent_changed")
@@ -135,15 +137,14 @@ def _inspect(slot: Slot, snapshot: Snapshot, intent: Intent | None) -> dict:
     if intent in snapshot.pending:
         return slot.reply("pending", snapshot, reason="reconcile_before_repeating")
     outcome = next(item for item in snapshot.outcomes if item.intent == intent)
-    require(outcome.evidence.parent == ROOT, "receipt_mismatch")
-    receipt = json.loads(read_private(outcome.evidence))
-    require(receipt["operation"] == intent.operation, "receipt_mismatch")
-    return slot.reply("adopt", snapshot, number=receipt["number"])
+    number = receipt_number(outcome)
+    require(slot.number is None or slot.number == number, "receipt_mismatch")
+    return slot.reply("adopt", snapshot, number=number)
 
 
 def _adopt(*, slot: Slot, intent: Intent, snapshot: Snapshot, number: int) -> dict:
     receipt = dict(operation=intent.operation, number=number)
-    evidence = freeze(secrets.token_hex(24) + ".receipt", json.dumps(receipt))
+    evidence = preserve(digest([slot.original, receipt]) + ".receipt", json.dumps(receipt))
     require(is_active(), "approval_changed")
     proven = slot.run.store.confirm(intent=intent, expected_version=snapshot.version,
                                     step=slot.original, evidence=evidence)
@@ -176,11 +177,10 @@ def _record(*, slot: Slot, snapshot: Snapshot, request: dict) -> dict:
 def _reconcile(*, slot: Slot, snapshot: Snapshot, intent: Intent) -> dict:
     require(intent in snapshot.pending, "inspect_saved_result")
     draft, _ = _frozen(slot, intent)
-    evidence = observe(draft)
+    retry = Retry(run=slot.run, intent=intent, draft=draft, snapshot=snapshot, layer=slot.layer)
+    evidence = retry.readback()
     if evidence.outcome == Outcome.MATCH:
         return _adopt(slot=slot, intent=intent, snapshot=snapshot, number=evidence.number)
-    require(evidence.outcome == Outcome.ABSENT, "verify_the_original_pull_request")
-    retry = Retry(run=slot.run, intent=intent, draft=draft, snapshot=snapshot, layer=slot.layer)
     charged = retry.reserve(evidence)
     return _deliver(slot=slot, intent=intent, snapshot=charged, action=slot.kind)
 

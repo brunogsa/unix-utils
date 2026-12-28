@@ -22,8 +22,8 @@ def session_folder(client: Client, session: str) -> Path:
     return STATE_ROOT / "sessions" / client.value / _identifier(session)
 
 
-def read_current(directory: int) -> dict:
-    with _private_file(directory=directory, name=CURRENT) as descriptor:
+def read_session_record(directory: int, name: str) -> dict:
+    with _private_file(directory=directory, name=name) as descriptor:
         with os.fdopen(descriptor, "rb", closefd=False) as stream:
             raw = stream.read(_MAX_RECORD_BYTES + 1)
     if len(raw) > _MAX_RECORD_BYTES:
@@ -34,7 +34,7 @@ def read_current(directory: int) -> dict:
     return data
 
 
-def _publish(directory: int, record: dict) -> None:
+def publish_session_record(directory: int, record: dict, *, name: str = CURRENT) -> None:
     temporary = secrets.token_hex(16)
     flags = os.O_WRONLY | _CREATE_FLAGS
     with _private_file(directory=directory, name=temporary, flags=flags) as descriptor:
@@ -42,7 +42,7 @@ def _publish(directory: int, record: dict) -> None:
             json.dump(record, stream)
             stream.flush()
             os.fsync(descriptor)
-    os.replace(temporary, CURRENT, src_dir_fd=directory, dst_dir_fd=directory)
+    os.replace(temporary, name, src_dir_fd=directory, dst_dir_fd=directory)
     os.fsync(directory)
 
 
@@ -70,13 +70,13 @@ class Session:
             if snapshot != self.store.read() or not is_active():
                 raise CheckpointError("approval_or_checkpoint_changed")
             record = self.current | {"version": snapshot.version}
-            _publish(directory, record)
+            publish_session_record(directory, record)
             return replace(self, current=record)
 
 
 def _previous(directory: int) -> dict | None:
     try:
-        return read_current(directory)
+        return read_session_record(directory, CURRENT)
     except FileNotFoundError:
         return None
 
@@ -85,7 +85,7 @@ def linked_session(client: Client, session: str) -> Session | None:
     folder = session_folder(client, session)
     try:
         with _private_root(folder) as directory:
-            record = read_current(directory)
+            record = read_session_record(directory, CURRENT)
     except FileNotFoundError:
         return None
     owner = decode_owner(record["owner"])
@@ -118,5 +118,5 @@ def start_session(owners: Owners) -> Snapshot:
         if _previous(directory) is not None or not is_active():
             raise CheckpointError("session_unavailable")
         snapshot = store.start(is_new_run=True)
-        _publish(directory, record | {"version": snapshot.version})
+        publish_session_record(directory, record | {"version": snapshot.version})
         return snapshot

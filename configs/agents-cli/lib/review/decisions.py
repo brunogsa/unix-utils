@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from enum import Enum
 from typing import NamedTuple
 
-from .history import Candidate, Challenge, History, Recovery, ReviewRound
+from .history import Challenge, History, Recovery, ReviewRound, is_blocker
 
 
 class Decision(NamedTuple):
@@ -140,15 +140,9 @@ def _review_repairs(*, defects: dict[str, _Defect], current: ReviewRound, histor
     return reasons
 
 
-def _is_blocker(candidate: Candidate, *, round_number: int) -> bool:
-    if candidate.ruling != "confirmed" or candidate.category == "suggestion":
-        return False
-    return round_number == 1 or candidate.category in ("regression", "requirement", "safety")
-
-
 def _review_findings(defects: dict[str, _Defect], current: ReviewRound, *, round_number: int) -> None:
     for candidate in current.candidates:
-        if _is_blocker(candidate, round_number=round_number):
+        if is_blocker(candidate, round_number=round_number):
             defects[candidate.id] = defects.get(candidate.id, _Defect()).reopen()
     for challenge in current.challenges:
         if challenge.id in defects:

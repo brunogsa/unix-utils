@@ -190,6 +190,12 @@ _BLOCKING_CATEGORIES = ("regression", "requirement", "safety")
 _CATEGORIES = (*_BLOCKING_CATEGORIES, "suggestion", "unrelated")
 
 
+def is_blocker(candidate: Candidate, *, round_number: int) -> bool:
+    if candidate.ruling != _CONFIRMED:
+        return False
+    return candidate.category in _BLOCKING_CATEGORIES or (round_number == 1 and candidate.category == "unrelated")
+
+
 def _candidates(data, canonical):
     candidates = []
     for value in _items(data.get("candidates"), "candidates"):
@@ -532,7 +538,7 @@ def validate_history(record: object, *, expected_assignment: dict | None, actual
     legacy, unresolved, closures = _legacy(data, canonical)
     rounds = _ordered_rounds(data, assignment, canonical)
     if any(check.finding_ids for current in rounds for check in current.checks):
-        _validate_failure_links(data, rounds)
+        _validate_failure_links(data, rounds, legacy_count=len(legacy))
     return History(assignment, rounds, legacy, unresolved, len(legacy) + len(rounds), MappingProxyType(canonical), closures)
 
 
@@ -547,7 +553,7 @@ def _validate_rulings(data: dict, current: ReviewRound) -> None:
         _require(item, "ruling_round", current.index)
 
 
-def _validate_failure_links(data: dict, rounds: tuple[ReviewRound, ...]) -> None:
+def _validate_failure_links(data: dict, rounds: tuple[ReviewRound, ...], *, legacy_count: int) -> None:
     confirmed = set()
     for item, current in zip(distinct_rounds(data), rounds):
         _validate_rulings(item, current)
@@ -556,7 +562,7 @@ def _validate_failure_links(data: dict, rounds: tuple[ReviewRound, ...]) -> None
         repeated = confirmed.intersection(current.attempted)
         fresh = {
             candidate.id for candidate in current.candidates
-            if candidate.ruling == _CONFIRMED and candidate.category in _BLOCKING_CATEGORIES
+            if is_blocker(candidate, round_number=legacy_count + current.index)
         }
         fresh.intersection_update(current.remaining)
         confirmed.update(fresh)

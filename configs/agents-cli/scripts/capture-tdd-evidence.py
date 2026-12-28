@@ -144,15 +144,33 @@ def append_entry(descriptor: int, entry: str) -> None:
     os.write(descriptor, (("\n" if has_open_line else "") + entry).encode("utf-8"))
 
 
-def save_log(path: Path, log: bytes, *, temporary: bool) -> None:
-    if not temporary:
-        path.write_bytes(log)
-    elif path.exists():
-        if path.read_bytes() != log:
-            raise ValueError("use a fresh --log file for the temporary run")
-    else:
-        with path.open("xb") as destination:
-            destination.write(log)
+def save_temporary_log(path: Path, log: bytes) -> None:
+    try:
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    except FileExistsError:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor, "rb") as source:
+            status = os.fstat(descriptor)
+            is_private = status.st_uid == os.getuid() and status.st_mode & 0o077 == 0
+            if not is_private or not stat.S_ISREG(status.st_mode) or status.st_nlink != 1:
+                raise PermissionError("temporary logs must be private regular files with one link")
+            if source.read(len(log) + 1) != log:
+                raise ValueError("use a fresh --log file for the temporary run")
+        return
+    with os.fdopen(descriptor, "wb") as destination:
+        destination.write(log)
+
+
+def save_log(arguments: argparse.Namespace, *, descriptor: int, log: bytes, stamp_lib) -> None:
+    if arguments.temporary:
+        save_temporary_log(arguments.log, log)
+        return
+    refusal = get_log_reuse_refusal(
+        descriptor=descriptor, log_path=arguments.log, new_log=log, stamp_lib=stamp_lib
+    )
+    if refusal is not None:
+        raise ValueError(refusal)
+    arguments.log.write_bytes(log)
 
 
 def capture(arguments: argparse.Namespace, descriptor: int, stamp_lib) -> int:
@@ -173,13 +191,7 @@ def capture(arguments: argparse.Namespace, descriptor: int, stamp_lib) -> int:
     log_digest_line = None
     if arguments.log is not None:
         log = run.stdout if arguments.temporary else output.encode("utf-8")
-        refusal = get_log_reuse_refusal(
-            descriptor=descriptor, log_path=arguments.log, new_log=log, stamp_lib=stamp_lib
-        )
-        if refusal is not None:
-            print(refusal, file=sys.stderr)
-            return 2
-        save_log(arguments.log, log, temporary=arguments.temporary)
+        save_log(arguments, descriptor=descriptor, log=log, stamp_lib=stamp_lib)
         log_digest_line = stamp_lib.format_log_digest_line(log)
 
     entry = get_entry(

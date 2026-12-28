@@ -1,53 +1,102 @@
+import hashlib
 import json
 import os
 import re
 import stat
 
 from . import live
-from .checkpoint import CheckpointError, Snapshot, _MAX_RECORD_BYTES, _private_file, _unique_fields
+from .activation import STATE_ROOT
+from .checkpoint import CheckpointError, Snapshot, _MAX_RECORD_BYTES, _private_file, _private_root, _unique_fields
 from .decision import Action, Client, Decision, GoalStatus, decide
 from .events import parse_event
 from .recovery import Candidate, bound_state, check_link, check_workflow, require, reserve_once
-from .session import INVALID, Session, linked_session
+from .session import INVALID, Session, linked_session, publish_session_record, read_session_record
 
 
 SILENT = ("stop_reentry", "completed", "goal_completed")
 MID_FLIGHT_PHASES = ("tasks", "gates", "tails")
+FAILURE_LABELS = ("rate_limit", "authentication_failed", "billing_error", "overloaded", "server_error", "timeout")
 
 
-def _is_unfinished(path: str) -> bool:
+def _unfinished_unit(path: str, *, session: str | None) -> str | None:
     try:
         with _private_file(directory=None, name=path) as descriptor:
-            if stat.S_IMODE(os.fstat(descriptor).st_mode) != 0o600:
-                return False
+            status = os.fstat(descriptor)
+            if stat.S_IMODE(status.st_mode) != 0o600:
+                return None
             with os.fdopen(descriptor, "rb", closefd=False) as stream:
                 raw = stream.read(_MAX_RECORD_BYTES + 1)
         if len(raw) > _MAX_RECORD_BYTES:
-            return False
+            return None
         state = json.loads(raw.decode(), object_pairs_hook=_unique_fields)
-        return isinstance(state, dict) and state.get("phase") in MID_FLIGHT_PHASES
+        if not isinstance(state, dict) or state.get("phase") not in MID_FLIGHT_PHASES:
+            return None
+        if session is not None and state.get("session_id") != session:
+            return None
+        return f"{os.path.basename(path)}:{status.st_dev}:{status.st_ino}"
     except INVALID:
-        return False
+        return None
 
 
-def _has_unfinished_work(session: str) -> bool:
+def _unfinished_units(session: str, *, require_owner: bool):
     unit = re.compile(rf"implement_{re.escape(session)}(?:_pr[1-9][0-9]*)?\.json")
     with os.scandir("/tmp") as entries:
-        return any(
-            _is_unfinished(entry.path)
-            for entry in entries
-            if unit.fullmatch(entry.name) and entry.is_file(follow_symlinks=False)
-        )
+        for entry in entries:
+            if not unit.fullmatch(entry.name) or not entry.is_file(follow_symlinks=False):
+                continue
+            identity = _unfinished_unit(entry.path, session=session if require_owner else None)
+            if identity:
+                yield identity
+
+
+def _notice_name(event: dict) -> str:
+    cwd = event["cwd"]
+    if not isinstance(cwd, str) or not os.path.isabs(cwd) or not cwd.isprintable():
+        raise ValueError("Invalid working directory")
+    identity = json.dumps([event["session_id"], cwd])
+    return "claude-failure-" + hashlib.sha256(identity.encode()).hexdigest()
+
+
+def _save_failure(payload: dict) -> None:
+    session = payload["session_id"]
+    unit = next(_unfinished_units(session, require_owner=True), None)
+    if unit is None or not payload.get("cwd"):
+        return
+    code = payload.get("error")
+    label = code if code in FAILURE_LABELS else "unknown"
+    with _private_root(STATE_ROOT) as directory:
+        publish_session_record(directory, dict(unit=unit, error=label), name=_notice_name(payload))
+
+
+def failure_notice(*, event: dict, client: Client) -> str:
+    if client != Client.CLAUDE:
+        return ""
+    session = event["session_id"]
+    try:
+        with _private_root(STATE_ROOT) as directory:
+            notice = read_session_record(directory, _notice_name(event))
+    except INVALID:
+        return ""
+    unit = notice.get("unit")
+    if not isinstance(unit, str) or unit not in _unfinished_units(session, require_owner=True):
+        return ""
+    code = notice.get("error")
+    label = code if code in FAILURE_LABELS else "unknown"
+    return f"Claude stopped during unfinished implementation work ({label}). Check the pending task before resuming."
 
 
 def _unlinked_notice(*, client: Client, payload: dict) -> dict:
-    if payload.get("hook_event_name") != "Stop" or payload.get("stop_hook_active") is not False:
-        return {}
     if payload.get("agent_id") is not None or payload.get("agent_type") is not None:
+        return {}
+    if client == Client.CLAUDE and payload.get("hook_event_name") == "StopFailure":
+        if payload.get("session_id"):
+            _save_failure(payload)
+        return {}
+    if payload.get("hook_event_name") != "Stop" or payload.get("stop_hook_active") is not False:
         return {}
     if not payload.get("session_id"):
         return {"systemMessage": "The session ID is missing. Check the current session before resuming."}
-    if client == Client.CODEX and _has_unfinished_work(payload["session_id"]):
+    if client == Client.CODEX and any(_unfinished_units(payload["session_id"], require_owner=False)):
         return {"systemMessage": "Implement work is unfinished. Check the session owner before resuming."}
     return {}
 

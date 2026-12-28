@@ -16,6 +16,7 @@ from supervision.checkpoint import (
 from supervision.decision import Client, GoalStatus, Owner
 from supervision.events import _VERSIONS
 from supervision.publication_scope import coordinator_snapshots
+from supervision.stops import failure_notice
 
 
 class Record(str, Enum):
@@ -183,7 +184,9 @@ def warning(event: dict, client: Client) -> str:
     except FileNotFoundError:
         if (folder / Record.CURRENT.value).is_symlink() or (folder / Record.CURRENT.value).exists():
             return HOLD
-        return coordinator_warning(event=event, client=client, folder=folder)
+        notice = failure_notice(event=event, client=client)
+        publication = coordinator_warning(event=event, client=client, folder=folder)
+        return "\n".join(filter(None, [notice, publication]))
     crash = observation(folder, Record.CRASH, status.snapshot)
     message = summary(status=status, confirmed_crash=crash.get("event") == "abnormal_exit")
     acknowledged = delivered(folder, status.snapshot, message)
