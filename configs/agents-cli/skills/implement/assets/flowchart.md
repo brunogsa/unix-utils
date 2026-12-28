@@ -278,7 +278,7 @@ flowchart TD
   n20["20. Step 3.3 · Match exact task IDs, stopping on any ambiguous heading"]
   n21{"21. Step 5.4 · Is this unit stacked?"}
   n21a{"21a. Is the next eligible task in stored PR order first in the stack?"}
-  n21c["21c. Create or adopt the branch from the preceding task and record it"]:::state
+  n21b["21b. Create or adopt the branch from the preceding task and record it"]:::state
   n22{"22. How many tasks are eligible for a worktree wave?"}:::hook
   n23["23. Step 3.4 · Mark task active, give breadcrumb, and claim eligible tracker issue"]:::state
 
@@ -293,8 +293,8 @@ flowchart TD
   n19a -->|"No"| n20
   n20 --> n21
   n21 -->|"Yes"| n21a
-  n21a -->|"Later task"| n21c
-  n21c --> n23
+  n21a -->|"Later task"| n21b
+  n21b --> n23
   n21a -->|"First task"| n23
   n21 -->|"No"| n22
   n22 -->|"One"| n23
@@ -840,7 +840,7 @@ def run_unit(unit):
                 if state.stack.wanted:                                   # 21 · Step 5.4
                     task = require_next_eligible_task_in_stack()          # 21a ·
                     if not task.first_in_stack:
-                        adopt_or_create_task_branch_from_previous(task)   # 21c ·
+                        adopt_or_create_task_branch_from_previous(task)   # 21b ·
                     run_task(task)
                 else:
                     wave = eligible_set(state)                            # 22 ·
