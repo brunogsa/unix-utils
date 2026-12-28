@@ -12,7 +12,10 @@ READINESS = "skills/implement/scripts/check-pr-dependencies-ready.py"
 REPEATED_LOADS = ("scripts/plan_tasks/plan-section.py", "scripts/parse-fences.py")
 GIT_QUERY = ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"]
 READ_FLAGS = {16777216, 524288}
-LOCK_FLAGS = {16777985, 524865}
+DARWIN_LOCK_FLAGS = 16777985
+LINUX_ARM64_LOCK_FLAGS = 557121
+LINUX_GENERIC_LOCK_FLAGS = 655425
+LOCK_FLAGS = {DARWIN_LOCK_FLAGS, LINUX_ARM64_LOCK_FLAGS, LINUX_GENERIC_LOCK_FLAGS}
 
 
 def pinned_files(plan):
