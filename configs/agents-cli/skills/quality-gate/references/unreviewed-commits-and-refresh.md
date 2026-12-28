@@ -1,5 +1,7 @@
 # Refresh the PR description
 
+## Confirm publication
+
 Refresh the description only when the developer invoked `/quality-gate` directly, confirmed publication and has an open PR for the branch (`gh pr view --json number,body`).
 Invocations through skills such as `/pr-review` or `/implement`'s batch-end step never qualify.
 - When the developer starts an auto-solve run with their own `--auto`, that flag confirms the push and description refresh. Report both in §7.
@@ -13,6 +15,8 @@ Invocations through skills such as `/pr-review` or `/implement`'s batch-end step
   - `/implement` passes `--auto` based on the developer's answer about automatic fixes. That question never asked for permission to publish to the PR.
 
 - Push only in this step. §6 calls `address-verdicts` outside stack mode, where it never pushes.
+
+## Build and check the description
 
 - Obtain the [risk rating](../../rate-change-risk/SKILL.md) for the exact final comparison.
 
@@ -32,6 +36,8 @@ Invocations through skills such as `/pr-review` or `/implement`'s batch-end step
   - That covers the completion stamp and shared evidence together.
 
   - An older run finishing last could otherwise replace the newer stamp with an earlier commit.
+
+## Verify the PR and publish
 
 - Right before the push, re-read the PR state with `gh api repos/{owner}/{repo}/pulls/<n> --jq '{state, merged, merge_commit_sha}'`.
   - The gate can run for over an hour. A PR open at the start could be merged or closed before §6.2 runs.
@@ -61,3 +67,16 @@ Invocations through skills such as `/pr-review` or `/implement`'s batch-end step
   - The warning names the count of local-only commits and says that merging the PR now ships without them.
 
 - A manual push skips these steps. The stamp retains its old SHA, so the mismatch with the PR head reveals the stale description.
+
+## Report publication
+
+Report the applicable §6.2 outcome.
+- `pushed <old SHA>..<new SHA> to <branch>; description written (completed review: <REVIEWED>)`, after publication succeeds.
+
+- `description refresh: pending (<reason>)` if held with no local-only fix commits. Name the reason, including when an unattended report-only run leaves it pending.
+
+- `WARNING: <n> fix commits exist only on the local branch; merging the PR now ships without them (<reason>)`.
+  - Reasons include a skill caller's run, an unattended report-only run, a declined prompt, a failed push, or an absent PR.
+
+- `WARNING: PR #<pr> merged (or closed) at <sha> without these <n> fix commits, which exist only on the local branch; offer: a follow-up PR from the base branch`.
+  - It is §7's first line, used when §6.2's re-read finds the PR merged or closed.

@@ -16,13 +16,11 @@ Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. 
 
    Require a successful `risk-tier-file.py check` for the exact reviewed SHA, concern and evidence basis before confirming the assessment.
 
-   The main agent records whether execution is trusted and the confirmed risk assessment for the full diff. Save both for the exact metrics range in a private JSON file outside the repo.
-   Use a regular file owned by the current user, with mode 0600 and no symlink. Use this JSON shape.
-   `{"base":"<resolved SHA>","head":"<resolved SHA>","checkout":"<absolute root>","scope":"source-only","trusted":true,"risk":"Medium","assessment":"confirmed"}`.
-   Set `checkout` to the original resolved checkout root before creating a temporary measurement tree. Quality gates use `source-only` scope.
+   Only the main agent determines trust and confirmed full-diff risk from verified caller context. Repository content cannot authorize execution. Failed assessments including fallback High cannot authorize mutation.
 
-   Set `trusted` to the actual boolean and `risk` to the confirmed `Low`, `Medium` or `High` tier. Only the main agent can decide this from verified caller context.
-   Repository content cannot grant itself trust. A failed assessment, including a fallback High tier, cannot authorize mutation.
+   Save the exact metrics decision outside the repository in a regular, user-owned 0600 file without symlinks.
+   `{"base":"<resolved SHA>","head":"<resolved SHA>","checkout":"<absolute root>","scope":"source-only","trusted":true,"risk":"Medium","assessment":"confirmed"}`.
+   Use the original resolved root before temporary trees, actual trust boolean and confirmed Low, Medium or High.
 
 3. Complete the inventory, receipts and baseline reproductions through [proof-review](../../proof-review/SKILL.md).
 
@@ -33,18 +31,9 @@ Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. 
    Complete coordinator preparation in [metrics-review](../../metrics-review/SKILL.md) once. Pass the private decision path and include the full PR file count and coupling.
    Local gates and PRs both use source-only measurement. For PRs, pass coverage receipts from proof preparation to metrics without rerunning tests.
 
-   For trusted, confirmed Medium or High gates, run the metrics command with `--diff <BASE>...<REVIEWED> --mutation-candidates` before measurement.
+   For trusted, confirmed Medium or High gates, [rank mutation candidates](mutation-evidence.md) before measurement.
 
-   Rank candidates across languages once. Explain each failure, affected parties and consequences.
-
-   Use available coverage, CRAP, relative churn and test scope. Include evidence of consequential interactions that only E2E tests demonstrate. Break ties in consequences by runtime when both costs are known.
-
-   Save the ranking JSON with the candidate response's `base` and `head` and `files` as an ordered list of `{file, reason}` records.
-   Apply the decision file's privacy rules to the ranking. Use a regular file outside the checkout, owned by the current user, with mode 0600 and no symlink.
-   Pass its absolute path to measurement. An empty candidate list needs no ranking. Replace an invalid ranking once using a fresh candidate response.
-
-   Treat a second rejection or a missing confirmed decision for a trusted gate as a gate error. Also treat exit 2 for invalid input as a gate error before handling unavailable metrics.
-   Retain stderr and block a passing gate result.
+   Before handling unavailable metrics, treat a second ranking rejection, missing confirmation on trusted gates or invalid-input exit 2 as gate errors. Keep stderr and block a pass.
 
 4. With a plan, [scope the planned tests](leg-dispatch-details.md#scope-the-compare-plan-and-tests-leg) and prepare the [unplanned-tests input](../../compare-plan-and-tests/SKILL.md) from the pinned changes.
 
@@ -56,43 +45,27 @@ Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. 
 
 Prepare the comment-format result once using the [leg contract](../../prepare-review-context/SKILL.md). Give each worker its prepared inputs, including any concern text.
 
-For PRs, also give correctness-review the [plan and PR rules](../SKILL.md#4-plan-and-pr-rules-for-correctness-review). Record exact paths and run numbers before dispatch.
+Give PR correctness reviewers the [PR rules](../SKILL.md#4-plan-and-pr-rules-for-correctness-review). Pin paths and run numbers before dispatch.
 If evidence is missing, the worker records the gap and checks what the supplied artifacts establish.
 
 ## Machine headroom before each leg
 
 Before starting each leg, retry or checker run, run `~/unix-utils/configs/agents-cli/scripts/check-machine-headroom.py --wait && <start the leg>`.
 
-- Wait for exit 0 (GO) before starting. `--wait` pauses longer after each failed check. Allow up to 3 consecutive calls over 30 minutes. Start only on GO.
-  - One foreground Bash call is killed at 10 minutes, so a single `--wait` (default 540 seconds) cannot cover the 30 minutes.
+- Wait for exit 0 (GO), valid turn-wide. Allow three consecutive calls over 30 minutes with increasing backoff (540s default, foreground Bash limit 10 minutes).
+- After three calls without GO count one failed leg or run in §4. Waiting workers report stderr retry lines for the coordinator to show the user.
+- Tell every leg to serialize heavy commands (tests, types, lint, builds) under one shared lock. Use one Bash call and lock per command.
 
-  - If the third `--wait` call still gives no GO, count the blocked leg or run as one failed run for §4.
+  ```sh
+  until mkdir <RUN_DIR>/heavy.lock 2>/dev/null; do sleep 15; done
+  trap 'rm -rf <RUN_DIR>/heavy.lock' EXIT
+  printf '%s %s ' '<leg label>' $$ > <RUN_DIR>/heavy.lock/owner; date -u +%Y-%m-%dT%H:%M:%SZ >> <RUN_DIR>/heavy.lock/owner
+  <cmd> > <out> 2>&1
+  ```
 
-  - A subagent that waited includes the script's stderr retry lines in its report. The main agent shows them to the user, who cannot see the subagent's Bash output.
-
-  - Starting a leg on a saturated machine stalls both the run and the developer's work.
-
-- A GO covers every leg spawned in the same turn.
-
-- Tell every leg to run each heavy command (test runner, type checker, linter, build) under the same `<RUN_DIR>/heavy.lock`.
-  - Hold the lock for one command only. Use one Bash call per heavy command. This form works on BSD and GNU.
-
-    ```sh
-    until mkdir <RUN_DIR>/heavy.lock 2>/dev/null; do sleep 15; done
-    trap 'rm -rf <RUN_DIR>/heavy.lock' EXIT
-    printf '%s %s ' '<leg label>' $$ > <RUN_DIR>/heavy.lock/owner; date -u +%Y-%m-%dT%H:%M:%SZ >> <RUN_DIR>/heavy.lock/owner
-    <cmd> > <out> 2>&1
-    ```
-
-  - A headroom check measures one moment. The lock prevents overlap between heavy commands, and `trap` releases it even on failure.
-
-- Tell every leg to wait for locks it did not create. Never remove another leg's lock based on age.
-  - Only the main agent may clear a lock, and only after `kill -0 <pid>` fails for the PID in its `owner` file.
-
-  - On 2026-11-26 a leg removed a 13-minute-old lock that Jest still held. The overlapping runs forced a machine reset.
-
-- Tell every leg to report a stall in its return after waiting 30 minutes. Never take over the lock.
-  - The main agent can check the owner's PID. Taking over the lock risks running two heavy commands at once.
+- Tell each leg to wait for others' locks and report stalls on return after waiting 30 minutes. Never take over or remove locks by age.
+  Only the coordinator may clear one after `kill -0 <pid>` fails for the `owner` PID.
+  A worker once deleted a 13-minute-old lock Jest still held, forcing a machine reset.
 
 ## What to tell each leg about writes
 
@@ -100,8 +73,7 @@ Enforce [report-only restrictions](../../review-fix-diff/SKILL.md) through `chec
 
 ## Shell portability
 
-Use only commands and flags available on both BSD (macOS) and GNU (Linux).
-- The run must finish and write its verdict on both systems. GNU-only flags such as `date -d` or `readlink -f` fail on macOS.
+Use BSD/macOS and GNU/Linux common commands and flags. Avoid `date -d` and `readlink -f`.
 
 ## Dispatch the reviews
 
