@@ -176,7 +176,7 @@ class TestGateBlocks:
         assert set(paused.decision) == {"systemMessage"}
         assert "tasks" in paused.decision["systemMessage"]
         assert paused.notified == "done"
-        assert guarded.decision == {"decision": "block", "reason": "stub rename guard gate"}
+        assert guarded.decision == {"decision": "block", "reason": "stub rename-guard gate"}
         assert guarded.notified == ""
 
     def test_drops_every_gates_stderr(self, orchestrate, session_id):
