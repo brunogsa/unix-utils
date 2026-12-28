@@ -48,11 +48,11 @@ Count all words when checking density. Keep checking that entity relationship an
 
 - Split at phase or component boundaries when a diagram exceeds the node or edge cap.
 
-- Put the overview first. Give each detailed diagram a named node. Connect those nodes to show the actual handoffs, branches, loops or relationships.
+- Put the overview first. Give each detailed diagram a named node. Connect them to show actual handoffs, branches, loops or relationships.
 
 - Then show one smaller diagram per phase or component group, in overview order.
 
-- Match each detail heading to its overview label so readers can trace the connections between diagrams.
+- Match each detail heading to its overview label so readers can trace connections.
 
 ### Target renderer
 

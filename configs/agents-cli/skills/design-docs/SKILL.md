@@ -6,7 +6,7 @@ user-invocable: false
 
 # Design & Build Docs - ADR / HLD / LLD / spec / plan
 
-Load the companion skills that apply to the document.
+Load applicable companion skills.
 
 - [doc-standards](../doc-standards/SKILL.md) for page limits, prose and formatting checks.
 
@@ -16,9 +16,9 @@ Load the companion skills that apply to the document.
 
 Commit ADRs, HLDs and LLDs in `docs/`. Keep the spec and plan untracked and delete them after the PR.
 
-Use ADRs, HLDs and LLDs to agree on decisions. Use those decisions to write the spec and plan for implementation.
+Agree on decisions in ADRs, HLDs and LLDs. Use them to draft the implementation spec and plan.
 
-Keep the test strategy, task titles and launch dependencies in documents that stay in the repo. Put tasks for each commit, file paths and test titles in the plan.
+Keep test strategy, task titles and launch dependencies in tracked documents. Put per-commit tasks, file paths and test titles in the plan.
 
 Use `brainstorm-why` and `brainstorm-how` to interview, and `to-spec`, `to-plan`, and `task-breakdown` to draft and review. Both drafting skills run [check-spec-and-plan](../check-spec-and-plan/SKILL.md).
 
@@ -40,15 +40,15 @@ Explain each topic in full in the document that owns it. The last column shows w
 | Concrete, testable acceptance criteria | Spec | Summarize the behavior in the HLD and LLD |
 | Test titles, commit-sized tasks, file paths and outline of commits | Plan | - |
 
-Choose the document by the diagram's level of detail. A flow, sequence or state diagram can show the system in an HLD or one component in an LLD.
+Choose the document by diagram detail. A flow, sequence or state diagram can show the system in an HLD or one component in an LLD.
 
 ## Relating docs: recap + link by file, let sections flex
 
-Summarize the relevant point so readers can understand it without opening the other document. For specs and plans, follow [the source rules](../../formats/document-sources.md). Never link to an untracked spec or plan.
+Summarize each relevant point so readers can understand it independently. Follow [the source rules](../../formats/document-sources.md) for specs and plans. Never link untracked specs or plans.
 
 If an OpenAPI or AsyncAPI parameter or field introduces a domain concept, define it in 1-2 sentences in its `description` and link to the LLD.
 
-Link only to **material that already exists**, such as committed documents, merged ADRs, threads and incident tickets. The only exception is the issue that prompted this document.
+Link only to **existing material**, such as committed documents, merged ADRs, threads and incident tickets. Exempt only the issue prompting this document.
 
 Adjust each section to what the related documents already explain.
 
