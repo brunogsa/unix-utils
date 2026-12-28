@@ -255,24 +255,27 @@ def _lock_binding(locks: ExitStack, name: str) -> None:
 def _binding(
     *, scope: dict, session: Session | None, path: Path, action: str, locks: ExitStack | None,
 ) -> tuple[dict, bool]:
-    name = _binding_name(scope["client"], scope["session"], scope["label"])
-    enrolling = action in ("initialize", "legacy")
-    first_enrollment = enrolling and not (ROOT / name).exists()
-    if locks is not None and not first_enrollment:
-        _lock_binding(locks, name)
+    root = ROOT / _binding_name(scope["client"], scope["session"], scope["label"])
+    is_enrolling = action in ("initialize", "legacy")
+    has_binding = root.exists()
+    require(is_enrolling or has_binding, "binding_missing")
+    is_first_enrollment = is_enrolling and not has_binding
+    if locks is not None and has_binding:
+        root_digest = ROOT / f"{root.name}.digest"
+        _lock_binding(locks, root_digest.name if root_digest.exists() else root.name)
     with _private_root(ROOT) as directory:
         fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if enrolling:
-            require(not first_enrollment or not (ROOT / name).exists(), "already_enrolled")
-            record = _new_binding_path(root=ROOT / name, scope=scope, action=action, session=session)
+        if is_enrolling:
+            require(not is_first_enrollment or not root.exists(), "already_enrolled")
+            record = _new_binding_path(root=root, scope=scope, action=action, session=session)
             binding = _expected_binding(scope=scope, session=session, mode=action)
             _enroll(scope=scope, session=session, path=path)
-            freeze(f"{record.name}.digest", digest(binding))
+            saved_digest = freeze(f"{record.name}.digest", digest(binding))
+            if locks is not None and is_first_enrollment:
+                _lock_binding(locks, saved_digest.name)
             freeze(record.name, json.dumps(binding))
-            if locks is not None and first_enrollment:
-                _lock_binding(locks, name)
             return binding, True
-        bindings = list(_history(ROOT / name))
+        bindings = list(_history(root))
         require(bool(bindings), "binding_missing")
         binding, pinned = bindings[-1]
         expected = _expected_binding(scope=scope, session=session, mode=binding["mode"])
