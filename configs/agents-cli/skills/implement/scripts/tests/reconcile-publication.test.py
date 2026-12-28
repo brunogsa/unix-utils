@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from dataclasses import asdict, replace
 from email.utils import formatdate
 from enum import Enum
@@ -1063,6 +1064,86 @@ def test_does_not_turn_missing_live_authority_or_a_claim_in_the_request_into_a_r
     assert_blocked(claimed)
     assert first.get("action") == BEGUN
     assert_reads_only(pub)
+
+
+ENROLLMENT_CLIENT = """
+import fcntl
+import os
+from pathlib import Path
+import runpy
+import socket
+import sys
+
+boundary, root = sys.argv[1:3]
+checkpoints = Path(root)
+sys.argv = sys.argv[3:]
+repository = Path.cwd()
+os.chdir(Path.home())
+channel = socket.socket(socket.AF_UNIX)
+channel.settimeout(8)
+channel.connect("enrollment")
+os.chdir(repository)
+
+def pause_at_binding(operation):
+    def observed(descriptor, *args):
+        operation(descriptor, *args)
+        status = os.fstat(descriptor)
+        if any(os.path.samestat(status, path.stat()) for path in checkpoints.glob("binding-*.record")):
+            channel.sendall(b"B")
+            channel.recv(1)
+    return observed
+
+if boundary == "fsync":
+    os.fsync = pause_at_binding(os.fsync)
+else:
+    fcntl.flock = pause_at_binding(fcntl.flock)
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+def competing_enrollments(pub):
+    request = dict(action=Request.LEGACY) | pub.slot | pub.files
+    with ThreadPoolExecutor(max_workers=2) as workers, ExitStack() as sockets:
+        listener = sockets.enter_context(socket.socket(socket.AF_UNIX))
+        with pytest.MonkeyPatch.context() as patch:
+            patch.chdir(pub.home)
+            listener.bind("enrollment")
+        listener.listen()
+        listener.settimeout(8)
+
+        def enroll(boundary):
+            args = ["-c", ENROLLMENT_CLIENT, boundary, pub.run.store.root, pub.script, pub.run.state]
+            reply = workers.submit(pub.execute, args, request)
+            channel, _ = listener.accept()
+            sockets.enter_context(channel)
+            channel.settimeout(8)
+            return reply, channel
+
+        first, creator = enroll("fsync")
+        assert creator.recv(1) == b"B"
+        second, competitor = enroll("flock")
+        assert competitor.recv(1) in (b"B", b"")
+        assert not first.done()
+        creator.close()
+        adopted = first.result(timeout=10)
+        competitor.close()
+        return adopted, second.result(timeout=10)
+
+
+def test_first_legacy_enrollment_adopts_the_matching_edit_when_another_enrollment_arrives_during_setup(publication):
+    pub = publication
+    pub.edit()
+    pub.finish_gates()
+    pub.respond(pub.pull())
+    adopted, competing = competing_enrollments(pub)
+
+    assert adopted["action"] == ADOPT
+    assert adopted["number"] == NUMBER
+    assert competing["action"] == Action.HOLD
+    assert_blocked(competing)
+    assert pub.read(Request.INSPECT) == adopted
+    assert len(pub.calls()) == 1
+    assert_reads_only(pub, edit=True)
 
 
 @pytest.mark.parametrize("checkout", ["production"], indirect=True)
