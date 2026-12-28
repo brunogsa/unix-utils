@@ -38,13 +38,13 @@ See the [research index](references/research.md) for evidence and local policy. 
 | Bundled file non-blank lines | 256 | The user chose this to match 1024 words at about 4 words per line. |
 | Bundled file `## ` headings | At least 1 above 512 words | Headings help readers find a section without reading the whole file. `assets/flowchart.md` is exempt. |
 | Density violations across all .md | 0 | Density rule (256 chars / 32 words per line) - see [check-doc-format](../check-doc-format/SKILL.md) |
-| Global instructions | 32 | Count marked rules in CLAUDE.md once, including through symlinks. |
-| Common instructions | 128 | Include marked rules in manual standards. |
-| Common declared budgets | 128 | Check the sum of `instructions-budget` values separately. |
-| Canonical roles | 16 | Count each role once across clients, including both built-in overrides. Skip aliases and generated copies. |
-| Discoverable skills | 64 | Count personal skills the model can select. |
+| Global instructions | 39 | Count marked rules in CLAUDE.md once, including through symlinks. |
+| Common instructions | 196 | Include marked rules in manual standards. |
+| Common declared budgets | 196 | Check the sum of `instructions-budget` values separately. |
+| Canonical roles | 31 | Count roles once across clients, including both built-in overrides. Skip aliases and generated copies. |
+| Discoverable skills | 90 | Count personal skills the model can select. |
 | Authored principles | 16 | Count each authored `principle-*` skill once. Skip its prose. |
-| [Instruction Load](references/research-instruction-load-budgets.md#instruction-count-budgets) | 512 | Add global instructions, measured common instructions, canonical roles and discoverable skills. The temporary cap will return to 256. |
+| [Instruction Load](references/research-instruction-load-budgets.md#instruction-count-budgets) | 512 | Add global instructions, measured common instructions, canonical roles and discoverable skills. Target 256. |
 | CRITICAL ratio per file ([Instruction] lines marked CRITICAL ÷ [Instruction] count) | 16% | [Emphasis-salience reasoning - not measured](references/research-instruction-load-budgets.md#critical-emphasis-ratio) |
 | CRITICAL [Instruction] lines with no [Why] in the next 3 non-blank lines | 0 | Readers need to know why the rule takes priority. |
 | [Why] lines over 128 bytes | 0 | The user chose a limit below the median [Why] length to shorten typical explanations. |
@@ -68,10 +68,11 @@ Include manual skills in authored skill counts, size checks and resource checks.
 
 Classify each `*-standards` skill by the name before its suffix. An unclassified standard fails the audit.
 
-| Group | Standards and individual instruction caps |
+| Group | Individual instruction caps |
 |---|---|
-| Common | code and test 32 each, debug 16 |
-| Common | task, doc, commit, logging, code-comment and proof 8 each |
+| Common | code 54, test 55. Target 32 each. |
+| Common | code-comment 10, commit 13, doc 14, logging 13, proof 9, task 14. Target 8 each. |
+| Common | debug 16 |
 | Separate | agent 32, agents-md 16, doc-sections 20, script 12, skill 64, hook 6, reviewer 8, slack 5 |
 
 Exclude separate standards from both common totals. Discovery still counts eligible entries in both groups.

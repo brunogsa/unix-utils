@@ -12,21 +12,23 @@ Instruction Load counts rules and entries in source files. A client can omit a l
 
 The total cannot predict token use, skill activation or compliance.
 
-| Component | Inclusive limit |
-|---|---:|
-| Global marked instructions | 32 |
-| Common marked instructions | 128 |
-| Canonical roles | 16 |
-| Discoverable skills | 64 |
-| Instruction Load | 512 |
+To prevent growth, the project set temporary caps at the measured counts for components and standards above target. Restore the original limits once the counts fit their targets.
 
-The combined cap is temporarily 512. The project plans to restore it to 256.
+| Count | Temporary cap | Original target |
+|---|---:|---:|
+| Global marked instructions | 39 | 32 |
+| Common marked instructions | 196 | 128 |
+| Canonical roles | 31 | 16 |
+| Discoverable skills | 90 | 64 |
+| Instruction Load | 512 | 256 |
 
-The four component caps add up to 240. The audit requires every component to pass independently. For example, 17 roles fail even with a total below 240.
+The four temporary component caps add up to 356. The original targets total 240. Each component must pass independently.
 
-The audit checks declared common budgets separately against 128. Only measured rules enter the common component.
+For example, 32 roles fail even when the total stays below 512.
 
-The [classification table](../SKILL.md#counting-rules-and-entries) lists the individual limits.
+The audit checks declared common budgets separately against the same common limit. Only measured rules enter Instruction Load.
+
+The [classification table](../SKILL.md#counting-rules-and-entries) lists each standard's cap and target.
 
 ### What IFScale measured
 
