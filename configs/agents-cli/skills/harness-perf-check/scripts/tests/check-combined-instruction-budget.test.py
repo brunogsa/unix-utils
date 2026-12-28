@@ -115,15 +115,20 @@ def test_historical_and_current_inventories_fit_the_temporary_component_and_comb
 
 
 @pytest.mark.parametrize(
-    "automatic,expected_total,skill_status,total_status,exit_code",
+    "automatic,expected",
     [
-        (79, 255, "OK", "OK", 0), (80, 256, "OK", "OK", 0), (81, 257, "OK", "OK", 0),
-        (335, 511, "OVER", "OK", 1), (336, 512, "OVER", "OK", 1), (337, 513, "OVER", "OVER", 1),
+        pytest.param(79, (255, "OK", "OK", 0), id="79-255-OK-OK-0"),
+        pytest.param(80, (256, "OK", "OK", 0), id="80-256-OK-OK-0"),
+        pytest.param(81, (257, "OK", "OK", 0), id="81-257-OK-OK-0"),
+        pytest.param(335, (511, "OVER", "OK", 1), id="335-511-OVER-OK-1"),
+        pytest.param(336, (512, "OVER", "OK", 1), id="336-512-OVER-OK-1"),
+        pytest.param(337, (513, "OVER", "OVER", 1), id="337-513-OVER-OVER-1"),
     ],
 )
 def test_combined_load_stays_capped_at_512_while_components_are_checked_separately(
-    tmp_path, fake_home, automatic, expected_total, skill_status, total_status, exit_code,
+    tmp_path, fake_home, automatic, expected,
 ):
+    expected_total, skill_status, total_status, exit_code = expected
     counts = InventoryCounts(
         global_rules=32, common=(32, 32, 16, 8, 8, 8, 8, 8, 8),
         roles=16, automatic=automatic,
