@@ -81,7 +81,7 @@ def _check_registration(owners: Owners) -> None:
         raise _Gap("channel_invalid")
 
 
-def _check_owner(*, owner: Owner, client: Client) -> None:
+def _check_owner(*, owner: Owner | None, client: Client) -> Owner:
     if not isinstance(owner, Owner):
         raise _Gap("owner_unknown")
     if owner.client is not client:
@@ -91,6 +91,7 @@ def _check_owner(*, owner: Owner, client: Client) -> None:
             raise _Gap(f"{field}_unknown")
     if not PurePosixPath(owner.repository).is_absolute():
         raise _Gap("repository_invalid")
+    return owner
 
 
 def _is_reservation(key: object) -> bool:
@@ -161,14 +162,14 @@ def _failed_turn(code: object) -> _Observation:
     return _Observation(EventKind.TURN_FAILURE, cause=cause)
 
 
-def _terminal(*, raw: dict[str, object], owners: Owners) -> _Observation:
+def _terminal(*, raw: dict[str, object], owners: Owners, owner: Owner) -> _Observation:
     if owners.client is not Client.CODEX or "hook_event_name" in raw:
         raise _Gap("unsupported_source")
     if raw.get("method") != "turn/completed":
         raise _Gap("unsupported_event")
     params = _record(value=raw.get("params"), field="params")
     turn = _record(value=params.get("turn"), field="turn")
-    _match(observed=params.get("threadId"), expected=owners.original.session, field="session")
+    _match(observed=params.get("threadId"), expected=owner.session, field="session")
     _match(observed=turn.get("id"), expected=owners.turn_id, field="turn")
     if turn.get("status") == "interrupted":
         return _Observation(EventKind.STOP, is_interrupted=True)
@@ -221,8 +222,7 @@ def _claude_interrupt(raw: dict[str, object]) -> _Observation:
     return _Observation(EventKind.STOP, is_interrupted=True, has_denial=reason == "permission_denied")
 
 
-def _hook(*, raw: dict[str, object], owners: Owners) -> _Observation:
-    name = raw.get("hook_event_name")
+def _hook_owner(*, raw: dict[str, object], owners: Owners, name: object) -> Owner:
     if "method" in raw:
         raise _Gap("unsupported_source")
     if raw.get("agent_id") is not None or raw.get("agent_type") is not None:
@@ -231,9 +231,12 @@ def _hook(*, raw: dict[str, object], owners: Owners) -> _Observation:
         raise _Gap("unsupported_event")
     if name == "StopFailure" and owners.original is None:
         raise _Gap("turn_failure_owner_unknown")
-    _check_owner(owner=owners.original, client=owners.client)
-    _match(observed=raw.get("session_id"), expected=owners.original.session, field="session")
-    _match(observed=raw.get("cwd"), expected=owners.original.repository, field="repository")
+    return _check_owner(owner=owners.original, client=owners.client)
+
+
+def _hook(*, raw: dict[str, object], owners: Owners, owner: Owner, name: object) -> _Observation:
+    _match(observed=raw.get("session_id"), expected=owner.session, field="session")
+    _match(observed=raw.get("cwd"), expected=owner.repository, field="repository")
     if owners.client is Client.CODEX and name != "SessionStart":
         _match(observed=raw.get("turn_id"), expected=owners.turn_id, field="turn")
     match name:
@@ -271,19 +274,21 @@ def parse_event(raw: object, owners: Owners) -> Probe:
         _check_registration(owners)
         payload = _record(value=raw, field="input")
         if owners.source is Source.TERMINAL:
-            _check_owner(owner=owners.original, client=owners.client)
-            observed = _terminal(raw=payload, owners=owners)
+            owner = _check_owner(owner=owners.original, client=owners.client)
+            observed = _terminal(raw=payload, owners=owners, owner=owner)
         else:
-            observed = _hook(raw=payload, owners=owners)
+            name = payload.get("hook_event_name")
+            owner = _hook_owner(raw=payload, owners=owners, name=name)
+            observed = _hook(raw=payload, owners=owners, owner=owner, name=name)
         state = _bound_state(owners)
     except _Gap as gap:
         return Probe(None, None, None, Decision(Action.HOLD, str(gap)))
     if state.is_current is not True:
         reason = "stale_event" if state.is_current is False else "is_current_unknown"
-        event = Event(owners.original, observed.kind, None, state.step)
+        event = Event(owner, observed.kind, None, state.step)
         return Probe(event, state, owners.unit, Decision(Action.HOLD, reason))
     state = _with_observations(state=state, observed=observed)
-    event = Event(owners.original, observed.kind, observed.channel, state.step, cause=observed.cause)
+    event = Event(owner, observed.kind, observed.channel, state.step, cause=observed.cause)
     decision = decide(event, state)
     if decision.action in (Action.CONTINUE, Action.RETRY):
         decision = Decision(Action.HOLD, "probe_only")
