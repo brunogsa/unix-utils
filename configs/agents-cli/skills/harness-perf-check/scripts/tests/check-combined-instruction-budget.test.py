@@ -92,36 +92,37 @@ def inventory(tmp_path, home, counts):
 
 @pytest.mark.parametrize(
     "counts,expected_total",
-    [((36, 196, 30, 88), 350), ((37, 196, 31, 89), 353)],
+    [((36, 196, 30, 88), 350), ((37, 196, 31, 89), 353), ((39, 196, 31, 90), 356)],
 )
-def test_historical_inventories_pass_the_combined_limit_but_exceed_component_limits(
+def test_historical_and_current_inventories_fit_the_temporary_component_and_combined_limits(
     tmp_path, fake_home, counts, expected_total,
 ):
     global_rules, _, roles, automatic = counts
-    historical = InventoryCounts(
+    counts_at_shared_limit = InventoryCounts(
         global_rules=global_rules, common=(54, 55, 14, 14, 14, 13, 13, 10, 9),
         roles=roles, automatic=automatic,
     )
-    fixture = inventory(tmp_path, fake_home, historical)
+    fixture = inventory(tmp_path, fake_home, counts_at_shared_limit)
 
     result = run_check(fixture, fake_home)
 
     assert tuple(measured(result.stdout, label) for label in COMPONENTS) == tuple(map(str, counts))
-    for label in COMPONENTS:
-        assert row_cell(table_row(result.stdout, label), 4) == "OVER"
-    assert result.returncode == 1
+    for label, limit in zip(COMPONENTS, (39, 196, 31, 90), strict=True):
+        assert row_cell(table_row(result.stdout, label), 3) == str(limit)
+        assert row_cell(table_row(result.stdout, label), 4) == "OK"
+    assert result.returncode == 0
     assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | {expected_total} | 512 | OK |"
 
 
 @pytest.mark.parametrize(
-    "automatic,expected_total,status",
+    "automatic,expected_total,skill_status,total_status,exit_code",
     [
-        (79, 255, "OK"), (80, 256, "OK"), (81, 257, "OK"),
-        (335, 511, "OK"), (336, 512, "OK"), (337, 513, "OVER"),
+        (79, 255, "OK", "OK", 0), (80, 256, "OK", "OK", 0), (81, 257, "OK", "OK", 0),
+        (335, 511, "OVER", "OK", 1), (336, 512, "OVER", "OK", 1), (337, 513, "OVER", "OVER", 1),
     ],
 )
-def test_combined_load_allows_up_to_512_even_when_a_component_fails(
-    tmp_path, fake_home, automatic, expected_total, status,
+def test_combined_load_stays_capped_at_512_while_components_are_checked_separately(
+    tmp_path, fake_home, automatic, expected_total, skill_status, total_status, exit_code,
 ):
     counts = InventoryCounts(
         global_rules=32, common=(32, 32, 16, 8, 8, 8, 8, 8, 8),
@@ -131,23 +132,23 @@ def test_combined_load_allows_up_to_512_even_when_a_component_fails(
 
     result = run_check(fixture, fake_home)
 
-    assert table_row(result.stdout, SKILLS) == f"| {SKILLS} | {automatic} | 64 | OVER |"
-    assert result.returncode == 1
-    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | {expected_total} | 512 | {status} |"
+    assert table_row(result.stdout, SKILLS) == f"| {SKILLS} | {automatic} | 90 | {skill_status} |"
+    assert result.returncode == exit_code
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | {expected_total} | 512 | {total_status} |"
 
 
 @pytest.mark.parametrize("offset", [-1, 0, 1])
 @pytest.mark.parametrize(
     "cap",
     [
-        pytest.param((GLOBAL, 32, "global_rules"), id="global"),
-        pytest.param((AGENTS, 16, "roles"), id="agents"),
-        pytest.param((SKILLS, 64, "automatic"), id="automatic"),
+        pytest.param((GLOBAL, 39, "global_rules"), id="global"),
+        pytest.param((AGENTS, 31, "roles"), id="agents"),
+        pytest.param((SKILLS, 90, "automatic"), id="automatic"),
         pytest.param((AUTHORED, 128, "manual"), id="authored"),
         pytest.param((PRINCIPLES, 16, "principles"), id="principles"),
     ],
 )
-def test_each_inventory_cap_applies_even_when_combined_load_is_low(
+def test_inventory_components_report_their_own_temporary_limits_even_below_the_combined_limit(
     tmp_path, fake_home, cap, offset,
 ):
     label, limit, field = cap
@@ -397,14 +398,14 @@ def test_installed_audit_follows_inventory_links_and_requires_every_standard(che
 
 
 @pytest.mark.parametrize("codex_only,expected", [
-    (False, (f"| {AGENTS} | 16 | 16 | OK |", "27", 0)),
-    (True, (f"| {AGENTS} | 17 | 16 | OVER |", "28", 1)),
+    (False, (f"| {AGENTS} | 31 | 31 | OK |", "42", 0)),
+    (True, (f"| {AGENTS} | 32 | 31 | OVER |", "43", 1)),
 ])
 def test_shared_roles_count_once_and_codex_only_roles_can_exceed_the_agent_limit(
     checkout, fake_home, codex_only, expected,
 ):
     expected_row, expected_total, exit_code = expected
-    for number in range(13):
+    for number in range(28):
         agent(checkout, f"reviewer-{number}")
     directory = checkout / "codex" / "agents"
     directory.mkdir(parents=True)
@@ -419,7 +420,7 @@ def test_shared_roles_count_once_and_codex_only_roles_can_exceed_the_agent_limit
 
     assert table_row(result.stdout, AGENTS) == expected_row
     assert measured(result.stdout, TOTAL) == expected_total
-    assert measured(result.stdout, CONTRACT) == "0 of 16"
+    assert measured(result.stdout, CONTRACT) == "0 of 31"
     assert result.returncode == exit_code
 
 
@@ -543,7 +544,7 @@ def test_yaml_errors_identify_the_skill_without_printing_private_metadata(checko
 @pytest.mark.parametrize("declaration,expected_sum,exit_code", [
     ("", "N/A", 1),
     ("instructions-budget: 7\n", "15", 0),
-    ("instructions-budget: 33\n", "41", 1),
+    ("instructions-budget: 55\n", "63", 1),
 ])
 def test_only_a_top_level_budget_counts_when_the_description_quotes_a_budget(
     checkout, fake_home, declaration, expected_sum, exit_code,
@@ -557,9 +558,10 @@ def test_only_a_top_level_budget_counts_when_the_description_quotes_a_budget(
 
     assert measured(result.stdout, DECLARED) == expected_sum
     assert result.returncode == exit_code
-    if exit_code:
-        assert any("code-standards" in line and ("instructions-budget" in line or "declared 33" in line)
-                   for line in result.stdout.splitlines())
+    if not declaration:
+        assert "code-standards has a missing or invalid instructions-budget" in result.stdout
+    elif exit_code:
+        assert "- code-standards declared 55 over cap 54 (+1)" in result.stdout
 
 
 def test_missing_description_withholds_the_sum_without_advising_a_duplicate_budget(checkout, fake_home):
@@ -659,7 +661,7 @@ def test_full_audits_identify_each_unverifiable_input_and_fail(checkout, fake_ho
     elif fault == "malformed":
         standard.write_text(standard.read_text().replace("instructions-budget: 1", "instructions-budget: no"))
     elif fault == "weakened":
-        skill(checkout, "code-standards", 2, "instructions-budget: 33\n")
+        skill(checkout, "code-standards", 2, "instructions-budget: 55\n")
     else:
         skill(checkout, "unknown-standards", 2, "instructions-budget: 2\n")
 
@@ -667,6 +669,8 @@ def test_full_audits_identify_each_unverifiable_input_and_fail(checkout, fake_ho
 
     assert result.returncode == 1
     output = result.stdout + result.stderr
+    if fault == "weakened":
+        assert "- code-standards declared 55 over cap 54 (+1)" in output
     assert any(source in line and any(reason in line.lower() for reason in (
         "missing", "empty", "failed", "invalid", "unclassified", "over", "not found", "required",
     )) for line in output.splitlines())

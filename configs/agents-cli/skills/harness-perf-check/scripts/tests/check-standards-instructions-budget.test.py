@@ -3,7 +3,6 @@ import pytest
 from perf_check_support import (
     MARKED_CLAUDE_MD,
     new_fixture,
-    row_cell,
     run_check_in_process as run_check,
     section_lines,
     table_row,
@@ -36,7 +35,7 @@ def lines_containing(report, needle):
 
 def declared_total_cells(report):
     row = lines_containing(report, "declared instructions-budget total")
-    return f"{row_cell(row, 2)} {row_cell(row, 4)}"
+    return "|" + "|".join(row.split("|")[2:])
 
 
 def measured_total_cells(report):
@@ -81,15 +80,15 @@ def test_an_ordinary_skill_needs_no_declared_budget(fixture, fake_home):
 
 
 COMMON_CAPS = {
-    "code-standards": 32,
-    "test-standards": 32,
+    "code-standards": 54,
+    "test-standards": 55,
     "debug-standards": 16,
-    "task-standards": 8,
-    "doc-standards": 8,
-    "commit-standards": 8,
-    "logging-standards": 8,
-    "code-comment-standards": 8,
-    "proof-standards": 8,
+    "task-standards": 14,
+    "doc-standards": 14,
+    "commit-standards": 13,
+    "logging-standards": 13,
+    "code-comment-standards": 10,
+    "proof-standards": 9,
 }
 SPECIALIZED_CAPS = {
     "skill-standards": 64,
@@ -123,6 +122,7 @@ def test_each_standard_enforces_its_own_cap_with_other_counts_low(fixture, fake_
     assert lines_containing(result.stdout, label) == f"{label} {count} | {limit} | {status} |"
     assert result.returncode == int(offset > 0)
     if offset > 0:
+        assert f"- {name} measured {count} over cap {limit} (+1)" in result.stdout.splitlines()
         assert section_lines(result.stdout, OVER_BUDGET_SECTION) == [
             f"- {name}: {count} [Instruction] (>{limit} budget)"
         ]
@@ -130,22 +130,31 @@ def test_each_standard_enforces_its_own_cap_with_other_counts_low(fixture, fake_
 
 @pytest.mark.parametrize("offset", [-1, 0, 1])
 @pytest.mark.parametrize("field", ["measured", "declared"])
-def test_shared_measurements_and_declarations_each_enforce_128(fixture, fake_home, offset, field):
-    for name, cap in COMMON_CAPS.items():
-        change = offset if name == "proof-standards" else 0
-        count = cap + change if field == "measured" else 1
-        declared = cap + change if field == "declared" else cap
+def test_shared_measurements_and_declarations_each_stop_at_196(fixture, fake_home, offset, field):
+    shared_counts = {**COMMON_CAPS, "debug-standards": 14}
+    for name, shared_count in shared_counts.items():
+        change = offset if name == "debug-standards" else 0
+        count = shared_count + change if field == "measured" else 1
+        declared = shared_count + change if field == "declared" else shared_count
         counted_standard(fixture, name, count, declared)
 
     result = run_check(fixture, fake_home)
 
-    measured = 128 + offset if field == "measured" else 9
-    declared = 128 + offset if field == "declared" else 128
+    measured = 196 + offset if field == "measured" else 9
+    declared = 196 + offset if field == "declared" else 196
     expected_status = "OVER" if offset > 0 else "OK"
     measured_status = expected_status if field == "measured" else "OK"
     declared_status = expected_status if field == "declared" else "OK"
-    assert measured_total_cells(result.stdout) == f"| {measured} | 128 | {measured_status} |"
-    assert declared_total_cells(result.stdout) == f"{declared} {declared_status}"
+    if field == "measured":
+        assert measured_total_cells(result.stdout) == f"| {measured} | 196 | {measured_status} |"
+        assert declared_total_cells(result.stdout) == f"| {declared} | 196 | {declared_status} |"
+    else:
+        assert declared_total_cells(result.stdout) == f"| {declared} | 196 | {declared_status} |"
+        assert measured_total_cells(result.stdout) == f"| {measured} | 196 | {measured_status} |"
+    if offset > 0:
+        label = "Common instruction total" if field == "measured" else "Common declared instructions-budget sum"
+        assert f"- {label} measured 197 over limit 196 (+1)" in result.stdout.splitlines()
+        assert "over cap" not in result.stdout
     assert result.returncode == int(offset > 0)
 
 
@@ -185,10 +194,10 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
     report = run_check(fixture, fake_home).stdout
 
     assert lines_containing(report, "| *-standards declared instructions-budget total (") == (
-        f"| *-standards declared instructions-budget total (excl. {EXCLUDED}) | 32 | 128 | OK |"
+        f"| *-standards declared instructions-budget total (excl. {EXCLUDED}) | 32 | 196 | OK |"
     )
     assert lines_containing(report, "| *-standards [Instruction] total (") == (
-        f"| *-standards [Instruction] total (excl. {EXCLUDED}) | 1 | 128 | OK |"
+        f"| *-standards [Instruction] total (excl. {EXCLUDED}) | 1 | 196 | OK |"
     )
     for name in EXCLUDED.split():
         count, status = (2, "OVER") if name == "agents-md-standards" else (1, "OK")
@@ -211,8 +220,8 @@ def test_excludes_reviewer_guidance_from_shared_measured_and_declared_totals_whi
 
     result = run_check(fixture, fake_home)
 
-    assert measured_total_cells(result.stdout) == "| 1 | 128 | OK |"
-    assert declared_total_cells(result.stdout) == "5 OK"
+    assert measured_total_cells(result.stdout) == "| 1 | 196 | OK |"
+    assert declared_total_cells(result.stdout) == "| 5 | 196 | OK |"
     label = "| reviewer-standards [Instruction] count |"
     assert lines_containing(result.stdout, label) == f"{label} {count} | 1 | {status} |"
     assert result.returncode == expected_exit
@@ -221,16 +230,18 @@ def test_excludes_reviewer_guidance_from_shared_measured_and_declared_totals_whi
 def test_still_reports_an_existing_common_instruction_overage_after_adding_reviewer_guidance(
     fixture, fake_home
 ):
-    counted_standard(fixture, "code-standards", 129, 129)
+    counted_standard(fixture, "code-standards", 197, 197)
     before = run_check(fixture, fake_home)
 
     write_standards(fixture, "reviewer-standards", "instructions-budget: 1")
     after = run_check(fixture, fake_home)
 
     for result in (before, after):
-        assert measured_total_cells(result.stdout) == "| 129 | 128 | OVER |"
+        assert measured_total_cells(result.stdout) == "| 197 | 196 | OVER |"
         declared = table_row(result.stdout, "*-standards declared instructions-budget total")
-        assert declared.endswith("| 129 | 128 | OVER |")
+        assert declared.endswith("| 197 | 196 | OVER |")
+        assert "- code-standards measured 197 over cap 54 (+143)" in result.stdout.splitlines()
+        assert "- code-standards declared 197 over cap 54 (+143)" in result.stdout.splitlines()
         assert result.returncode == 1
 
 
@@ -251,8 +262,8 @@ def test_hook_standards_enforce_their_six_instruction_budget_locally(
 
     result = run_check(fixture, fake_home)
 
-    assert declared_total_cells(result.stdout) == "32 OK"
-    assert measured_total_cells(result.stdout) == "| 1 | 128 | OK |"
+    assert declared_total_cells(result.stdout) == "| 32 | 196 | OK |"
+    assert measured_total_cells(result.stdout) == "| 1 | 196 | OK |"
     assert lines_containing(result.stdout, "| hook-standards [Instruction] count |") == (
         f"| hook-standards [Instruction] count | {instruction_count} | 6 | {expected_status} |"
     )
@@ -268,7 +279,7 @@ def test_a_missing_specialized_budget_fails_only_the_individual_check(
 
     result = run_check(fixture, fake_home)
 
-    assert declared_total_cells(result.stdout) == "32 OK"
+    assert declared_total_cells(result.stdout) == "| 32 | 196 | OK |"
     assert section_lines(result.stdout, MISSING_BUDGET_SECTION) == [f"- {name}"]
     assert result.returncode == 1
 
@@ -286,7 +297,7 @@ def test_an_undeclared_or_invalid_budget_forces_the_declared_total_over(
     write_standards(fixture, "code-standards", "instructions-budget: 5")
     write_standards(fixture, "test-standards", bar_budget_line)
 
-    assert declared_total_cells(run_check(fixture, fake_home).stdout) == "5 OVER"
+    assert declared_total_cells(run_check(fixture, fake_home).stdout) == "| 5 | 196 | OVER |"
 
 
 def test_a_zero_padded_budget_is_read_as_decimal(fixture, fake_home):
@@ -295,7 +306,7 @@ def test_a_zero_padded_budget_is_read_as_decimal(fixture, fake_home):
 
     result = run_check(fixture, fake_home)
 
-    assert declared_total_cells(result.stdout) == "41 OK"
+    assert declared_total_cells(result.stdout) == "| 41 | 196 | OK |"
     assert result.returncode == 0
 
 
@@ -326,7 +337,10 @@ def test_a_larger_declaration_cannot_raise_a_standards_limit(fixture, fake_home,
     result = run_check(fixture, fake_home)
 
     assert result.returncode == 1
-    assert any(name in line and str(cap + 1) in line and str(cap) in line for line in result.stdout.splitlines())
+    assert f"- {name} declared {cap + 1} over cap {cap} (+1)" in result.stdout.splitlines()
+    assert table_row(result.stdout, f"{name} [Instruction] count") == (
+        f"| {name} [Instruction] count | 1 | {cap} | OK |"
+    )
 
 
 def test_a_standard_with_no_marked_rules_fails_even_with_a_positive_declaration(fixture, fake_home):
@@ -338,17 +352,17 @@ def test_a_standard_with_no_marked_rules_fails_even_with_a_positive_declaration(
     assert "- code-standards (0 [Instruction] markers)" in result.stdout
 
 
-def test_existing_declarations_remain_visible_when_both_measurement_and_declaration_exceed_the_cap(
+def test_existing_declarations_remain_visible_when_measurements_exceed_local_budgets(
     fixture, fake_home,
 ):
-    test_skill = counted_standard(fixture, "test-standards", 55, 52)
+    test_skill = counted_standard(fixture, "test-standards", 56, 52)
     proof_skill = counted_standard(fixture, "proof-standards", 9, 7)
     original = {path: path.read_bytes() for path in (test_skill, proof_skill)}
 
     result = run_check(fixture, fake_home)
 
     assert result.returncode == 1
-    assert "- test-standards: 55 [Instruction] (>52 budget)" in result.stdout
+    assert "- test-standards: 56 [Instruction] (>52 budget)" in result.stdout
     assert "- proof-standards: 9 [Instruction] (>7 budget)" in result.stdout
-    assert any("test-standards" in line and "32" in line and "+23" in line for line in result.stdout.splitlines())
+    assert "- test-standards measured 56 over cap 55 (+1)" in result.stdout.splitlines()
     assert {path: path.read_bytes() for path in original} == original
