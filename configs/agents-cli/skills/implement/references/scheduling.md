@@ -161,7 +161,7 @@ Use [git-worktrees](../../git-worktrees/SKILL.md) to reconcile helper slots and 
 
 ## Verify a requested worktree rehearsal
 
-For an isolated rehearsal, run [`check-worktree-rehearsal.py EXPECTED OBSERVED`](../scripts/check-worktree-rehearsal.py) with two local JSON files. It compares expectations pinned to a commit with observations of [worker execution](../scripts/rehearsal_worker.py), [skill discovery](../scripts/rehearsal_discovery.py) and [PR dependencies](../scripts/rehearsal_delivery.py). A match grants no authority to release or dispatch work.
+For an isolated rehearsal, run [`python3 configs/agents-cli/skills/implement/scripts/check-worktree-rehearsal.py EXPECTED OBSERVED`](../scripts/check-worktree-rehearsal.py) from the repository root with two local JSON files. It compares expectations pinned to a commit with observations of [worker execution](../scripts/rehearsal_worker.py), [skill discovery](../scripts/rehearsal_discovery.py) and [PR dependencies](../scripts/rehearsal_delivery.py). A match grants no authority to release or dispatch work.
 
 ## Run heavy commands
 
