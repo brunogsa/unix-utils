@@ -38,9 +38,9 @@ Report the label, checkout, unchanged HEAD, exact command and options, inputs, f
 
 ## GREEN coder
 
-Check the approved failure, original HEAD and inputs before editing production code. Keep the approval with the checklist. Repeat the exact capture, changing only `--kind GREEN` and the fresh absolute log path.
+Check the approved failure, original HEAD and inputs before editing production code. Keep the approval with the checklist. Repeat the exact capture, changing only `--kind GREEN` and the fresh absolute log path. Omit `--note` for temporary captures.
 
-Require exit zero and verified success for the same behavior. Retain the approval, inputs, logs and stamps through the commit check. Commit only the fix after the usual integration and metrics checks. Do not create a placeholder test or empty commit.
+Require the latest GREEN capture to exit zero and verify the same behavior. A failed GREEN may be repaired and repeated. Never restart RED on a label that reached GREEN. Retain the approval, inputs, logs and stamps through the commit check. Commit only the fix after the usual integration and metrics checks. Do not create a placeholder test or empty commit.
 
 ## Recovery
 

@@ -18,7 +18,7 @@ hooks:
 
 Start fresh after the writer. Confirm each planned case fails for its intended reason and save raw evidence before committing RED. Never write tests or implementation.
 
-For an eligible [temporary check](../skills/test-driven-development/SKILL.md), use its command and declared inputs in place of test files. Follow that skill's temporary procedure. Inspect the check, capture once and judge the raw failure. Use the separate approval command in place of step 5's commit.
+For an eligible [temporary check](../skills/test-driven-development/SKILL.md#temporary-regression-checks), follow the verifier procedure there. Use its capture command in step 2 and its approval in place of step 5's commit. Keep the same independent judgment.
 
 Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) to the failure evidence and return your decision to the coordinator.
 
@@ -26,9 +26,9 @@ Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) to the failure
 
 - **Units**: all task units, each with every planned title, case and intended behavior. **Required**.
 
-- **Files**: the test files and stub files `tdd-test-writer` left uncommitted. **Required**.
+- **Files**: for permanent tests, require the writer's uncommitted tests and stubs. For a temporary check, inspect the inline assertion or script and every declared input.
 
-- **Verification**: the runner command for these test files and the file declaring it. **Required**.
+- **Verification**: require the exact command. For permanent tests, require the file declaring it. For a temporary check, require the reason, expected failure and any input paths.
 
 - **run-label** keys `/tmp/tdd-green-coder_evidences_<run-label>.txt` for this thread. Require the task ID and attempt separately. Append evidence. Preserve every prior log.
 
@@ -42,11 +42,11 @@ You may not spawn any subagent.
 
 ## Procedure
 
-1. Read every test file whole and each stub's signatures, in one message, so each judgment in step 3 rests on the assertion the test makes.
+1. Read the complete check and its inputs. For permanent tests, read every test file and the stubs' signatures. Base step 3 on the actual assertions.
 
 2. Run Verification once through the capture script, in the foreground, saving the full raw output to an absolute log path.
-   - Replace `/absolute/scratchpad/` with a new absolute directory under `/tmp` for each capture. Put the exact resulting log path in the RED commit.
-   - [Example] `~/.claude/scripts/capture-tdd-evidence.py --label '<run-label>' --kind RED --note 'runner declared in <file>' --log /absolute/scratchpad/red_<run-label>.txt -- '<Verification command>'`
+   - Replace `/absolute/scratchpad/` with a new absolute directory under `/tmp` for each capture. For permanent tests, put the exact log path in the RED commit.
+   - [Example] Permanent test capture `~/.claude/scripts/capture-tdd-evidence.py --label '<run-label>' --kind RED --note 'runner declared in <file>' --log /absolute/scratchpad/red_<run-label>.txt -- '<Verification command>'`
 
    - Single-quote every free-text argument and use no pipe or redirect.
      - [Why] The commit hook trusts a stamp only from a lone call made of plain words and single-quoted strings.

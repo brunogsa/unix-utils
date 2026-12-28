@@ -28,8 +28,8 @@ The caller embeds these fields directly in the dispatch prompt. No CWD reads are
   - Each unit names every planned test title, input and expected behavior. One unit can cover multiple cases.
   - A dispatch with no Units is `blocked`, naming the missing input.
 
-- **Verification**: the runner command for this task's test files, the caller's when given, derived by you when not.
-  - Derive it from the preflight's `[test-commands]` section, which names each declared command and the file declaring it.
+- **Verification**: for a [temporary check](../skills/test-driven-development/SKILL.md#temporary-regression-checks), supply the reproducible command and inputs. For permanent tests, use the caller’s command when available.
+  - If the caller omits a permanent test command, look it up in `[test-commands]` in the preflight. Record the file that declares it.
   - You never run it as proof; you run it only to check the tests load (Procedure step 4).
 
 - **Task**, **attempt** and **run-label** identify the work and shared evidence. Report missing identifiers as `blocked`.

@@ -308,7 +308,7 @@ Before touching code, complete these steps.
 
   - Replace `/absolute/scratchpad/` with a fresh absolute directory under `/tmp` for every capture.
 
-    `~/.claude/scripts/capture-tdd-evidence.py --label '<run-label>' --kind GREEN --note 'runner declared in <file>' --log /absolute/scratchpad/green_<run-label>.txt -- '<Verification command>'`.
+    For permanent tests, run `~/.claude/scripts/capture-tdd-evidence.py --label '<run-label>' --kind GREEN --note 'runner declared in <file>' --log /absolute/scratchpad/green_<run-label>.txt -- '<Verification command>'`.
 
   - Use only plain words and single-quoted strings in the standalone capture command. Single-quote every free-text argument.
 
@@ -324,7 +324,7 @@ Before touching code, complete these steps.
 
   - Always run capture in the foreground. A background or truncated result can leave the stamp out of your transcript, so the hook denies the commit.
 
-  - Use `--note` to name the file that declares the command.
+  - Only permanent tests use `--note`. For a [temporary check](../skills/test-driven-development/SKILL.md#temporary-regression-checks), change only the kind to GREEN and the log path.
 
 - If a unit edits `capture-tdd-evidence.py` or `hooks/lib/tdd_evidence_stamp.py`, run CODE and GREEN, then stop before committing.
 
