@@ -139,26 +139,35 @@ def capture(repo, run, check=Check(), *, options=None, use_cd=False):
     return Capture(launch, result.stdout + result.stderr, result.returncode, launched, run)
 
 
-def gate(repo, records, *, command, role, agent_id, vendor):
+@dataclass(frozen=True)
+class Agent:
+    role: str
+    agent_id: str
+
+
+VERIFIER = Agent(RED_VERIFIER, AGENT_ID)
+
+
+def gate(repo, records, *, command, agent, vendor):
     if vendor == "codex":
         meta = codex_session_meta_record()
         thread_id = {
             AGENT_ID: meta["payload"]["id"],
             CODER_ID: "01a21823-3890-7671-8d28-0a894db6bab7",
-        }.get(agent_id, agent_id)
+        }.get(agent.agent_id, agent.agent_id)
         meta["payload"]["id"] = thread_id
-        meta["payload"]["source"]["subagent"]["thread_spawn"]["agent_role"] = role
+        meta["payload"]["source"]["subagent"]["thread_spawn"]["agent_role"] = agent.role
         return check_codex_commit(
-            repo.parent, [meta, *records], command, agent_type=role, agent_id=thread_id, cwd=str(repo)
+            repo.parent, [meta, *records], command, agent_type=agent.role, agent_id=thread_id, cwd=str(repo)
         )
     transcript = write_agent_transcript(repo.parent, records)
     source = transcript.with_suffix("") / "subagents" / f"agent-{AGENT_ID}.jsonl"
-    source.rename(source.with_name(f"agent-{agent_id}.jsonl"))
-    fields = payload(command, transcript, agent_type=role, agent_id=agent_id, cwd=str(repo))
+    source.rename(source.with_name(f"agent-{agent.agent_id}.jsonl"))
+    fields = payload(command, transcript, agent_type=agent.role, agent_id=agent.agent_id, cwd=str(repo))
     return deny_reason(run_hook_in_process(json.dumps(fields)))
 
 
-def approve(repo, red, *, vendor="claude", role=RED_VERIFIER, command=APPROVE, agent_id=AGENT_ID, log_path=RED_LOG):
+def approve(repo, red, *, vendor="claude", agent=VERIFIER, command=APPROVE, log_path=RED_LOG):
     records = red.records(vendor)
     if log_path.exists():
         read_log = f"cat {log_path}"
@@ -167,13 +176,13 @@ def approve(repo, red, *, vendor="claude", role=RED_VERIFIER, command=APPROVE, a
             records += codex_exec_records("call_read", script, log_path.read_text())
         else:
             records += bash_run_records("toolu_read", read_log, log_path.read_text())
-    return gate(repo, records, command=command, role=role, agent_id=agent_id, vendor=vendor)
+    return gate(repo, records, command=command, agent=agent, vendor=vendor)
 
 
 def commit_problem(repo, green, *, vendor="claude", agent_id=CODER_ID, command=COMMIT_FIX):
     checklist = codex_checklist_patch_records() if vendor == "codex" else [checklist_write_record()]
     records = [*checklist, *green.records(vendor)]
-    return gate(repo, records, command=command, role=GREEN_CODER, agent_id=agent_id, vendor=vendor)
+    return gate(repo, records, command=command, agent=Agent(GREEN_CODER, agent_id), vendor=vendor)
 
 
 def verified_failure(repo, check=Check(), *, vendor="claude", use_cd=False):
@@ -227,7 +236,7 @@ def test_a_fresh_verifier_cannot_reopen_a_temporary_label_after_a_passing_replay
     second = capture(repo, Run("RED", second_log))
     assert second.status == 1, second.output
     verifier = "01a21823-3890-7671-8d28-0a894db6bab8" if vendor == "codex" else "a3c9e1d4e3f5a6b79"
-    assert approve(repo, second, vendor=vendor, agent_id=verifier, log_path=second_log) is not None
+    assert approve(repo, second, vendor=vendor, agent=Agent(RED_VERIFIER, verifier), log_path=second_log) is not None
 
 
 def test_an_approved_script_and_export_can_be_replayed_from_the_explicit_worktree(repo):
@@ -312,7 +321,7 @@ def test_approval_requires_the_expected_assertion_to_fail(repo, command):
 @pytest.mark.parametrize(
     "request_change",
     [
-        pytest.param({"role": GREEN_CODER}, id="coder"),
+        pytest.param({"agent": Agent(GREEN_CODER, AGENT_ID)}, id="coder"),
         pytest.param({"command": f"{CAPTURE_SCRIPT_CALL} --approve-temporary --label {OTHER_LABEL}"}, id="other-label"),
         pytest.param({"command": APPROVE + " && true"}, id="chained"),
     ],
@@ -329,7 +338,7 @@ def test_the_verifier_needs_its_own_matching_capture_transcript(repo, missing):
     assert red.status == 1, red.output
     records = red.records("claude")
     incomplete = {"launch": records[1:], "stamp": records[:1], "transcript": [prompt_record(red.output)]}
-    reason = gate(repo, incomplete[missing], command=APPROVE, role=RED_VERIFIER, agent_id=AGENT_ID, vendor="claude")
+    reason = gate(repo, incomplete[missing], command=APPROVE, agent=VERIFIER, vendor="claude")
     assert reason is not None
 
 
