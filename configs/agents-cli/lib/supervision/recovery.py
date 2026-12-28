@@ -74,16 +74,13 @@ def reserve_once(*, session: Session, snapshot: Snapshot, initial: Candidate, ob
     return decision
 
 
-def _operation(*, owners: Owners, session: Session, intent: Intent, snapshot: Snapshot) -> Candidate:
+def operation_candidate(*, owners: Owners, session: Session, intent: Intent, snapshot: Snapshot) -> Candidate:
     check_link(session=session, owners=owners)
     state = bound_state(state=owners.state, snapshot=snapshot)
     event = live.read_operation(session.owner, intent)
     require(event is not None and event.kind == EventKind.OPERATION_FAILURE, "operation_unknown")
     require(event.operation == intent.operation, "operation_mismatch")
-    decision = decide(event, state)
-    if decision.action == Action.RETRY:
-        check_workflow(owners=owners)
-    return Candidate(event, decision)
+    return Candidate(event, decide(event, state))
 
 
 def _retry(*, owners: Owners, session: Session, snapshot: Snapshot, intent: Intent) -> dict:
@@ -91,7 +88,10 @@ def _retry(*, owners: Owners, session: Session, snapshot: Snapshot, intent: Inte
     require(all(item.intent != intent for item in snapshot.needs), "readback_required")
 
     def observe(facts: Owners) -> Candidate:
-        return _operation(owners=facts, session=session, intent=intent, snapshot=snapshot)
+        candidate = operation_candidate(owners=facts, session=session, intent=intent, snapshot=snapshot)
+        if candidate.decision.action == Action.RETRY:
+            check_workflow(owners=facts)
+        return candidate
 
     result = reserve_once(session=session, snapshot=snapshot, initial=observe(owners),
                           observe=lambda: observe(current_owners(session.owner)))
@@ -136,6 +136,7 @@ def _change(*, owners: Owners, request: dict) -> dict:
     require(snapshot.version == version, "stale_version")
     require(owners.state.step == snapshot.step, "step_mismatch")
     intent = Intent(**request["intent"])
+    require(not intent.original.startswith("publication-"), "use_reconcile_publication")
     if action == "retry":
         return _retry(owners=owners, session=session, snapshot=snapshot, intent=intent)
     if action == "confirm":

@@ -34,31 +34,53 @@ def installed_revision() -> bytes:
     return _git("rev-parse", "--verify", "HEAD^{commit}")
 
 
-def _matches_blob(*, path: Path, header: bytes) -> bool:
-    if path.resolve() != path or not path.is_file():
-        return False
-    content = path.read_bytes()
+def _matches_blob(*, content: bytes, header: bytes) -> bool:
     blob = f"blob {len(content)}\0".encode() + content
     identifier = header.split()[-1]
     digest = hashlib.sha256 if len(identifier) == 64 else hashlib.sha1
     return digest(blob).hexdigest().encode() == identifier
 
 
-def _sources_match(revision: bytes) -> bool:
-    paths = [_ROOT + name for name in _PATHS]
+def _tree(revision: bytes, paths: list[str]) -> dict[Path, bytes]:
     tree = _git("ls-tree", "-rz", revision.decode().strip(), "--", *paths)
-    tracked = set()
+    tracked = {}
     for entry in tree.rstrip(b"\0").split(b"\0"):
         header, name = entry.split(b"\t", 1)
-        if not name.endswith(b".py"):
-            continue
-        path = INSTALLATION / os.fsdecode(name)
-        if not _matches_blob(path=path, header=header):
+        tracked[INSTALLATION / os.fsdecode(name)] = header
+    return tracked
+
+
+def _matches_regular(path: Path, header: bytes) -> bool:
+    if not header.startswith(b"100") or path.resolve() != path or not path.is_file():
+        return False
+    return _matches_blob(content=path.read_bytes(), header=header)
+
+
+def _matches_source(*, path: Path, header: bytes, revision: bytes) -> bool:
+    if not header.startswith(b"120000 "):
+        return _matches_regular(path, header)
+    if path.parent.resolve() != path.parent or not path.is_symlink():
+        return False
+    link = os.readlink(path)
+    if os.path.isabs(link) or not _matches_blob(content=os.fsencode(link), header=header):
+        return False
+    target = Path(os.path.abspath(path.parent / link))
+    relative = target.relative_to(INSTALLATION)
+    if path.resolve(strict=True) != target:
+        return False
+    pinned = _tree(revision, [str(relative)])
+    return _matches_regular(target, pinned.get(target, b""))
+
+
+def _sources_match(revision: bytes) -> bool:
+    paths = [_ROOT + name for name in _PATHS]
+    tracked = _tree(revision, paths)
+    for path, header in tracked.items():
+        if path.suffix == ".py" and not _matches_source(path=path, header=header, revision=revision):
             return False
-        tracked.add(path)
     for name in paths:
         module = INSTALLATION / name
-        if module.is_symlink():
+        if module.parent.resolve() != module.parent or module.is_symlink():
             return False
         sources = [module] if module.suffix else module.glob("*.py")
         if any(path not in tracked for path in sources):

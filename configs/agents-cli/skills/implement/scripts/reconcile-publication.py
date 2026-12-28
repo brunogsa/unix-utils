@@ -1,11 +1,40 @@
 #!/usr/bin/env python3
 import json
+from pathlib import Path
 import sys
 
 
-def main(args, request):
-    return {}
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
+
+from supervision.checkpoint import CheckpointError, _unique_fields
+from supervision.publication import reconcile
+
+
+def print_help():
+    print("usage: reconcile-publication.py /absolute/path/to/implement_SESSION.json")
+    print("From the workflow repository, provide one JSON request on stdin with client and action.")
+    print("Actions: initialize, inspect, begin, legacy, reconcile. Outputs one JSON decision.")
+    print("Use kind create or edit, target {repository, head, revision, base}, number for edits and layer for stacks.")
+    print("For begin and reconcile echo owner, original and expected_version from the latest inspection.")
+    print("For begin or legacy provide private body_file and title_file (edits use previous_body_file instead).")
+    print("Only the coordinator may authorize writes. This command performs readback and local recording.")
+
+
+def main(args):
+    if args in (["--help"], ["-h"]):
+        print_help()
+        return 0
+    if len(args) != 1:
+        print("Supply one absolute workflow path. See --help.", file=sys.stderr)
+        return 1
+    try:
+        request = json.load(sys.stdin, object_pairs_hook=_unique_fields)
+        result = reconcile(path=Path(args[0]), request=request)
+    except (CheckpointError, ValueError, RecursionError):
+        result = {"action": "hold", "reason": "Check the publication request JSON before proceeding."}
+    print(json.dumps(result))
+    return 0
 
 
 if __name__ == "__main__":
-    print(json.dumps(main(sys.argv[1:], json.load(sys.stdin))))
+    sys.exit(main(sys.argv[1:]))
