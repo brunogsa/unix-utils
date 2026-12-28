@@ -199,57 +199,46 @@ def load_state(state_file: Path) -> dict:
         fail(f"state file is not valid JSON: {state_file}")
 
 
-def verdict_pass(state: dict, current_task: str) -> None:
-    current_status = next(
-        (task["status"] for task in state["tasks"] if task["id"] == current_task),
-        None,
+def emit_reconciliation(task_id: str) -> None:
+    emit_verdict(
+        "reconcile-task", task_id,
+        f"Task {task_id} passed and is still in_progress. Do not dispatch more work. "
+        "Reconcile the accepted evidence with every planned case. Verify required review "
+        "of the complete task and all supervision checks before marking it done. "
+        "Then rerun the verdict.",
     )
-    if current_status == "in_progress":
-        emit_verdict(
-            "reconcile-task", current_task,
-            f"Task {current_task} passed and is still in_progress. Do not dispatch more work. "
-            "Reconcile the accepted evidence with every planned case. Verify required review "
-            "of the complete task and all supervision checks before marking it done. "
-            "Then rerun the verdict.",
-        )
-        return
 
+
+def verdict_pass(state: dict, current_task: str) -> None:
+    running = [task["id"] for task in state["tasks"] if task["status"] == "in_progress"]
+    if current_task in running:
+        return emit_reconciliation(current_task)
     remaining = [
         task for task in state["tasks"]
         if task["id"] != current_task and task["status"] not in ("done", "blocked")
     ]
+    eligible = eligible_tasks(state, current_task)
+    if eligible:
+        next_task = eligible[0]["id"]
+        emit_verdict("next-task", next_task,
+            f"task {current_task} passed; dispatch next DAG-eligible pending task "
+            f"{next_task} (lowest id among tasks whose dependencies are all done)")
+        return
+    for sibling in running:
+        if state["verdicts"][sibling].action == "pass":
+            return emit_reconciliation(sibling)
     if remaining:
-        # DAG-eligible: every declared depends_on id is either
-        # "done" in this unit's own tasks[], or absent from it
-        # (an earlier PR's task, already required done by the
-        # time this unit started).
-        eligible = eligible_tasks(state, current_task)
-        if not eligible:
-            # No pending task is DAG-eligible right now, but
-            # that is not necessarily a dead end: a non-zero
-            # in_progress means one or more dispatched siblings
-            # just haven't reported yet.
-            #
-            # Dispatching more or halting the run would be
-            # premature -- only a true zero in_progress means
-            # this really is a dependency deadlock.
-            running = in_progress_count(state)
-            if running > 0:
-                emit_verdict("wait", "",
-                    f"task {current_task} passed and {len(remaining)} task(s) remain, "
-                    f"but {running} sibling task(s) are still in_progress and haven't "
-                    f"reported yet; dispatch nothing and wait for them before re-verdicting")
-            else:
-                emit_verdict("halted", "",
-                    f"task {current_task} passed and {len(remaining)} task(s) remain, "
-                    f"but none have every declared dependency satisfied (likely blocked "
-                    f"upstream); halting here for the human instead of dispatching an "
-                    f"ineligible task")
+        if running:
+            emit_verdict("wait", "",
+                f"task {current_task} passed and {len(remaining)} task(s) remain, "
+                f"but {len(running)} sibling task(s) are still in_progress and haven't "
+                f"reported yet; dispatch nothing and wait for them before re-verdicting")
         else:
-            next_task = eligible[0]["id"]
-            emit_verdict("next-task", next_task,
-                f"task {current_task} passed; dispatch next DAG-eligible pending task "
-                f"{next_task} (lowest id among tasks whose dependencies are all done)")
+            emit_verdict("halted", "",
+                f"task {current_task} passed and {len(remaining)} task(s) remain, "
+                f"but none have every declared dependency satisfied (likely blocked "
+                f"upstream); halting here for the human instead of dispatching an "
+                f"ineligible task")
         return
 
     # The gates phase is reachable only when every task in the
@@ -463,6 +452,8 @@ def account_for_reviews(task: dict, attempts: list[dict]) -> tuple[list[dict], b
         failures.extend(unmatched)
         if review.action != "pass" or attempts[-1]["result"] == "pass":
             verdict = TaskVerdict(review.action, f"task {task_id} review: {review.reason}")
+    elif attempts and attempts[-1]["result"] == "pass":
+        verdict = TaskVerdict("pass", f"task {task_id} passed")
     return failures, has_review, verdict
 
 
@@ -496,9 +487,7 @@ def dispatch_state(state: dict) -> dict:
     for attempts in attempts_by_task.values():
         charges += sum(attempt["result"] != "pass" for attempt in attempts)
     holds = [v.reason for v in verdicts.values() if v.action not in ("retry", "pass")]
-    reviewed_tasks = {task["id"] for task in state["tasks"] if "review_history" in task}
-    return {**state, "verdicts": verdicts, "ordinary_failures": charges, "holds": holds,
-            "reviewed_tasks": reviewed_tasks}
+    return {**state, "verdicts": verdicts, "ordinary_failures": charges, "holds": holds}
 
 
 def report_next_eligible(state: dict, status: BudgetStatus) -> None:
@@ -565,12 +554,11 @@ def verdict_latest_attempt(state: dict, status: BudgetStatus) -> None:
     last_result = attempts[-1]["result"]
 
     verdict = state["verdicts"].get(current_task)
-    needs_repair = current_task in state["reviewed_tasks"] and verdict.action == "retry"
-    if verdict and (needs_repair or verdict.action not in ("retry", "pass")):
+    if verdict and verdict.action not in ("retry", "pass"):
         emit_verdict(verdict.action, current_task, verdict.reason)
-    elif last_result == "pass":
+    elif last_result == "pass" and (verdict is None or verdict.action == "pass"):
         verdict_pass(state, current_task)
-    elif last_result in ("fail", "timeout"):
+    elif last_result in ("pass", "fail", "timeout"):
         if verdict is None:
             fail(f"missing task {current_task}")
         emit_verdict(verdict.action, current_task, verdict.reason)
