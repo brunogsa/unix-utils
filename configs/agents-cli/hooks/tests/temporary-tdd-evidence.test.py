@@ -98,27 +98,37 @@ def file_check():
 
 
 @dataclass(frozen=True)
+class Run:
+    kind: str
+    log_path: Path | None
+
+
+RED = Run("RED", RED_LOG)
+GREEN = Run("GREEN", GREEN_LOG)
+
+
+@dataclass(frozen=True)
 class Capture:
     command: str
     output: str
     status: int
     launched: str
+    run: Run
 
-    def records(self, kind, vendor):
+    def records(self, vendor):
         if vendor == "codex":
             script = f"text(await tools.exec_command({{cmd:{json.dumps(self.command)}}}));\n"
-            records = codex_exec_records(f"call_{kind}", script, self.output)
+            records = codex_exec_records(f"call_{self.run.kind}", script, self.output)
         else:
-            records = bash_run_records(f"toolu_{kind}", self.command, self.output, is_error=self.status != 0)
+            records = bash_run_records(f"toolu_{self.run.kind}", self.command, self.output, is_error=self.status != 0)
         return [dict(record, timestamp=self.launched) for record in records]
 
 
-def capture(repo, kind, check=Check(), *, options=None, log=True, log_path=None, use_cd=False):
-    arguments = ["--label", RUN_LABEL, "--kind", kind]
+def capture(repo, run, check=Check(), *, options=None, use_cd=False):
+    arguments = ["--label", RUN_LABEL, "--kind", run.kind]
     arguments.extend(check.options() if options is None else options)
-    if log:
-        path = log_path or (RED_LOG if kind == "RED" else GREEN_LOG)
-        arguments.extend(["--log", str(path)])
+    if run.log_path is not None:
+        arguments.extend(["--log", str(run.log_path)])
     arguments.extend(["--", check.command])
     command = f"{CAPTURE_SCRIPT_CALL} {shlex.join(arguments)}"
     launched = datetime.now(timezone.utc).isoformat()
@@ -126,7 +136,7 @@ def capture(repo, kind, check=Check(), *, options=None, log=True, log_path=None,
         [sys.executable, str(CAPTURE_SCRIPT), *arguments], env=GIT_ENV, cwd=repo, capture_output=True, text=True
     )
     launch = f"cd {repo} && {command}" if use_cd else command
-    return Capture(launch, result.stdout + result.stderr, result.returncode, launched)
+    return Capture(launch, result.stdout + result.stderr, result.returncode, launched, run)
 
 
 def gate(repo, records, *, command, role, agent_id, vendor):
@@ -149,7 +159,7 @@ def gate(repo, records, *, command, role, agent_id, vendor):
 
 
 def approve(repo, red, *, vendor="claude", role=RED_VERIFIER, command=APPROVE, agent_id=AGENT_ID, log_path=RED_LOG):
-    records = red.records("RED", vendor)
+    records = red.records(vendor)
     if log_path.exists():
         read_log = f"cat {log_path}"
         if vendor == "codex":
@@ -162,20 +172,20 @@ def approve(repo, red, *, vendor="claude", role=RED_VERIFIER, command=APPROVE, a
 
 def commit_problem(repo, green, *, vendor="claude", agent_id=CODER_ID, command=COMMIT_FIX):
     checklist = codex_checklist_patch_records() if vendor == "codex" else [checklist_write_record()]
-    records = [*checklist, *green.records("GREEN", vendor)]
+    records = [*checklist, *green.records(vendor)]
     return gate(repo, records, command=command, role=GREEN_CODER, agent_id=agent_id, vendor=vendor)
 
 
 def verified_failure(repo, check=Check(), *, vendor="claude", use_cd=False):
-    red = capture(repo, "RED", check, use_cd=use_cd)
+    red = capture(repo, RED, check, use_cd=use_cd)
     assert red.status == 1, red.output
     assert approve(repo, red, vendor=vendor) is None
     return red
 
 
-def passing_replay(repo, check=Check(), **options):
+def passing_replay(repo, check=Check(), *, log_path=GREEN_LOG, options=None, use_cd=False):
     (repo / "amount.py").write_text(FIXED)
-    green = capture(repo, "GREEN", check, **options)
+    green = capture(repo, Run("GREEN", log_path), check, options=options, use_cd=use_cd)
     assert green.status == 0, green.output
     return green
 
@@ -196,7 +206,7 @@ def test_only_the_latest_passing_replay_with_its_own_stamp_can_authorize_the_fix
     assert commit_problem(repo, first, vendor=vendor) is None
 
     (repo / "amount.py").write_text(BROKEN)
-    failed = capture(repo, "GREEN", log_path=RAW_LOG_DIR / "failed-replay.txt")
+    failed = capture(repo, Run("GREEN", RAW_LOG_DIR / "failed-replay.txt"))
     assert failed.status == 1, failed.output
     after_failure = commit_problem(repo, first, vendor=vendor)
 
@@ -214,7 +224,7 @@ def test_a_fresh_verifier_cannot_reopen_a_temporary_label_after_a_passing_replay
 
     (repo / "amount.py").write_text(BROKEN)
     second_log = RAW_LOG_DIR / "second-failure.txt"
-    second = capture(repo, "RED", log_path=second_log)
+    second = capture(repo, Run("RED", second_log))
     assert second.status == 1, second.output
     verifier = "01a21823-3890-7671-8d28-0a894db6bab8" if vendor == "codex" else "a3c9e1d4e3f5a6b79"
     assert approve(repo, second, vendor=vendor, agent_id=verifier, log_path=second_log) is not None
@@ -253,35 +263,35 @@ def test_the_verifier_can_approve_a_pytest_failure_with_the_expected_assertion(r
     ],
 )
 def test_the_capture_refuses_incomplete_or_unsafe_options_before_running_the_check(repo, options):
-    invalid = capture(repo, "RED", Check("touch ran"), options=options)
+    invalid = capture(repo, RED, Check("touch ran"), options=options)
     assert invalid.status == 2
     assert not (repo / "ran").exists()
     assert not EVIDENCE.exists()
-    assert capture(repo, "RED").status == 1
+    assert capture(repo, RED).status == 1
 
 
 @pytest.mark.parametrize("kind", ["RED", "GREEN", "NEVER-RED"])
 def test_both_temporary_runs_need_a_log_and_a_never_red_run_is_ineligible_even_with_one(repo, kind):
-    result = capture(repo, kind, log=kind == "NEVER-RED")
+    result = capture(repo, Run(kind, GREEN_LOG if kind == "NEVER-RED" else None))
     assert result.status == 2
     assert not EVIDENCE.exists()
-    assert capture(repo, "RED").status == 1
+    assert capture(repo, RED).status == 1
 
 
 def test_the_capture_refuses_a_symlinked_input_before_it_runs(repo):
     SCRIPT.symlink_to(repo / "amount.py")
-    result = capture(repo, "RED", Check("touch ran", (SCRIPT,)))
+    result = capture(repo, RED, Check("touch ran", (SCRIPT,)))
     assert result.status == 2
     assert not (repo / "ran").exists()
-    assert capture(repo, "RED").status == 1
+    assert capture(repo, RED).status == 1
 
 
 def test_a_temporary_script_named_in_the_command_must_be_declared(repo):
     check = file_check()
-    red = capture(repo, "RED", replace(check, inputs=(EXPORT,)))
+    red = capture(repo, RED, replace(check, inputs=(EXPORT,)))
     assert red.status == 2
     assert not EVIDENCE.exists()
-    assert capture(repo, "RED", check).status == 1
+    assert capture(repo, RED, check).status == 1
 
 
 @pytest.mark.parametrize(
@@ -294,7 +304,7 @@ def test_a_temporary_script_named_in_the_command_must_be_declared(repo):
     ],
 )
 def test_approval_requires_the_expected_assertion_to_fail(repo, command):
-    red = capture(repo, "RED", Check(command))
+    red = capture(repo, RED, Check(command))
     assert "evidence-stamp: RED" in red.output
     assert approve(repo, red) is not None
 
@@ -308,16 +318,16 @@ def test_approval_requires_the_expected_assertion_to_fail(repo, command):
     ],
 )
 def test_approval_requires_a_standalone_call_by_the_verifier_for_its_label(repo, request_change):
-    red = capture(repo, "RED")
+    red = capture(repo, RED)
     assert red.status == 1, red.output
     assert approve(repo, red, **request_change) is not None
 
 
 @pytest.mark.parametrize("missing", ["launch", "stamp", "transcript"])
 def test_the_verifier_needs_its_own_matching_capture_transcript(repo, missing):
-    red = capture(repo, "RED")
+    red = capture(repo, RED)
     assert red.status == 1, red.output
-    records = red.records("RED", "claude")
+    records = red.records("claude")
     incomplete = {"launch": records[1:], "stamp": records[:1], "transcript": [prompt_record(red.output)]}
     reason = gate(repo, incomplete[missing], command=APPROVE, role=RED_VERIFIER, agent_id=AGENT_ID, vendor="claude")
     assert reason is not None
@@ -325,7 +335,7 @@ def test_the_verifier_needs_its_own_matching_capture_transcript(repo, missing):
 
 @pytest.mark.parametrize("damage", ["remove", "rewrite"])
 def test_approval_requires_the_original_failure_log(repo, damage):
-    red = capture(repo, "RED")
+    red = capture(repo, RED)
     assert red.status == 1, red.output
     if damage == "remove":
         RED_LOG.unlink()
@@ -335,14 +345,14 @@ def test_approval_requires_the_original_failure_log(repo, damage):
 
 
 def test_a_passing_rerun_cannot_authorize_a_fix_without_verifier_approval(repo):
-    red = capture(repo, "RED")
+    red = capture(repo, RED)
     assert red.status == 1, red.output
     green = passing_replay(repo)
     assert commit_problem(repo, green) is not None
 
 
 def test_an_ordinary_failure_pin_alone_cannot_authorize_a_temporary_check(repo):
-    red = capture(repo, "RED")
+    red = capture(repo, RED)
     assert red.status == 1, red.output
     digest = hashlib.sha256(RED_LOG.read_bytes()).hexdigest()
     RED_PIN_DIR.mkdir(mode=0o700, exist_ok=True)
@@ -365,7 +375,7 @@ def test_the_fix_loses_approval_if_the_trusted_proof_disappears(repo):
 
 def test_a_failing_rerun_blocks_the_fix(repo):
     verified_failure(repo)
-    green = capture(repo, "GREEN")
+    green = capture(repo, GREEN)
     assert green.status == 1, green.output
     assert commit_problem(repo, green) is not None
 
@@ -394,7 +404,7 @@ def test_a_passing_run_launched_before_approval_cannot_authorize_a_fix(repo):
 def test_the_rerun_must_repeat_the_approved_check_and_its_reason(repo, change):
     verified_failure(repo)
     (repo / "amount.py").write_text(FIXED)
-    green = capture(repo, "GREEN", Check(**change))
+    green = capture(repo, GREEN, Check(**change))
     assert commit_problem(repo, green) is not None
 
 
@@ -404,7 +414,7 @@ def test_even_a_passing_rerun_cannot_use_edited_inputs(repo, path):
     verified_failure(repo, check)
     path.write_text(path.read_text() + "\n")
     (repo / "amount.py").write_text(FIXED)
-    green = capture(repo, "GREEN", check)
+    green = capture(repo, GREEN, check)
     assert commit_problem(repo, green) is not None
 
 
@@ -412,7 +422,7 @@ def test_the_coder_cannot_drop_an_input_declaration(repo):
     check = file_check()
     verified_failure(repo, check)
     (repo / "amount.py").write_text(FIXED)
-    green = capture(repo, "GREEN", replace(check, inputs=(SCRIPT,)))
+    green = capture(repo, GREEN, replace(check, inputs=(SCRIPT,)))
     assert commit_problem(repo, green) is not None
 
 
@@ -420,9 +430,9 @@ def test_a_script_cannot_rewrite_a_declared_input_during_capture(repo):
     check = file_check()
     EXPORT.write_text("108\n")
     SCRIPT.write_text(SCRIPT.read_text().replace("amount = ", "Path(sys.argv[1]).write_text('107')\namount = "))
-    red = capture(repo, "RED", check)
+    red = capture(repo, RED, check)
     assert "evidence-stamp: RED" not in red.output
-    assert capture(repo, "RED").status == 1
+    assert capture(repo, RED).status == 1
 
 
 def test_the_fix_is_blocked_if_the_export_changes_after_the_passing_run(repo):
@@ -468,7 +478,7 @@ def test_an_edited_justification_loses_the_verifier_approval(repo):
 def test_the_same_failure_output_cannot_authorize_a_different_command(repo):
     verified_failure(repo)
     changed = Check(command=INLINE + " ")
-    second = capture(repo, "RED", changed)
+    second = capture(repo, RED, changed)
     assert second.status == 1, second.output
     green = passing_replay(repo, changed)
     assert commit_problem(repo, green) is not None
