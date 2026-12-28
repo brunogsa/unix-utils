@@ -9,10 +9,14 @@ This diagram is for human readers. [The skill](../SKILL.md) takes precedence if 
 
 ## Glossary
 
-- A sibling runs under the same coordinator as the discovery worker, after that worker releases its slot.
-- A pending round has saved work that the caller can resume under the same index.
-- An ID identifies one defect across repairs and changes in wording.
+- `--check-scope` makes `check-subagent-dispatch-policy.py` check a proposed launch or verify required outcomes. Only exit 0 permits progress.
+  - For launch, set `authorized` from authority and prerequisites and `capacity` from available slots and machine headroom. Compare proposed `writes` with `writes_allowed`.
+  - Set `action` to `work` for ordinary tasks. For `race`, `lateral` or `publish`, list explicit grants in top-level `permissions`.
+  - For acceptance, mark checked evidence `verified`. Other outcomes include `running`, `failed_launch`, `stopped`, `unconfirmed` and `missing_evidence`. Omit unknown observations.
 - Agent-pinned means the role sets the model and effort. Background workers can run in parallel (∥). The coordinator waits for each foreground worker.
+- An ID identifies one assignment attempt in dispatch checks or one defect across repairs in review.
+- A pending round has saved work that the caller can resume under the same index.
+- A sibling runs under the same coordinator as the discovery worker, after that worker releases its slot.
 
 ## Flowchart
 
@@ -21,11 +25,12 @@ This diagram is for human readers. [The skill](../SKILL.md) takes precedence if 
 ```mermaid
 flowchart TD
   n1["1. Read client dispatch rules and verify permissions"]:::start --> n2{"2. Review assignment?"}:::gate
-  n2 -->|"No"| n2a["2a. Assign independent work in parallel with explicit limits"]:::dispatch
-  n2a --> n2b["2b. Verify outputs and reassign smaller tasks after timeout"]
-  n2b --> n2c{"2c. Whole harness request, tasklist task or plan task ready for acceptance?"}:::gate
+  n2 -->|"No"| n2a["2a. Use /swarm for group coordination and pauses, even with one worker"]:::skill
+  n2a --> n2b["2b. Check each launch and replacement, then verify results"]
+  n2b -->|"Held"| n2b1["2b1. Preserve work and report the hold"]
+  n2b -->|"Verified"| n2c{"2c. Whole harness request, tasklist task or plan task ready for acceptance?"}:::gate
   n2c -->|"No"| n2d["2d. Return verified outputs to the caller"]
-  n2c -->|"Yes"| n2e["2e. Select the harness-reviewer role for the complete change"]
+  n2c -->|"Yes"| n2e["2e. Select a fresh harness-reviewer for the complete change"]
   n2e --> n3
   n2 -->|"Yes"| n3["3. Apply /proof-standards masking before storage or dispatch<br/>Load /reviewer-standards and pin assignment and revision"]:::skill
   n3 --> n4["4. Validate saved work with review-state.py"]:::hook
@@ -39,6 +44,37 @@ flowchart TD
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
   classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
   classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### Check each launch and replacement, then verify results
+
+[Swarm coordination and pauses](../../swarm/SKILL.md)
+
+```mermaid
+flowchart TD
+  n1["1. Verify caller, role, scope and prerequisites<br/>Reserve owner and child slots within machine capacity"]:::start
+  n1 --> n2{"2. check-subagent-dispatch-policy.py --check-scope<br/>All prior attempts, observed outcomes, fresh launch ID and applicable grants"}:::hook
+  n2 -->|"Exit 1"| n2a["2a. Preserve work and report the hold"]
+  n2 -->|"Other error"| n2b["2b. Correct inputs or restore the check before retrying"]
+  n2 -->|"Exit 0"| n3["3. Register the ID before launch<br/>Keep every attempt for launch and pause checks"]:::state
+  n3 --> n4["4. Assign specialist scope, evidence and child limits<br/>agent-pinned · serial or ∥ · background"]:::dispatch
+  n4 --> n5{"5. Launch failed, turn cap reached or 16 minutes of silence across the worker and descendants?"}:::gate
+  n5 -->|"Yes"| n5a["5a. Request stops for the worker, descendants and subprocesses"]
+  n5a --> n5b{"5b. Independently confirmed worker, descendants, subprocesses and pending launches inactive, even without handles?"}:::gate
+  n5b -->|"No or uncertain"| n2a
+  n5b -->|"Yes"| n5c["5c. Link retry scope outside JSON<br/>Transfer stopped owner's task and history to one replacement"]:::state
+  n5c -->|"Recheck with fresh ID and full history"| n1
+  n5 -->|"Result"| n6["6. Check claims, evidence and writes against scope<br/>Recheck findings independently"]
+  n6 --> n7["7. Acceptance only: independently verify replacements cover failed scope exactly once<br/>Retain descendants unless separately replaced"]
+  n7 --> n8{"8. --check-scope with paused=false, required assignments including descendants and known observed outcomes<br/>Omit launch and permissions"}:::hook
+  n8 -->|"Exit 1 or missing evidence, permissions violated or reviews outstanding"| n2a
+  n8 -->|"Other error"| n2b
+  n8 -->|"Exit 0 with checked evidence and required approvals"| n9["9. Return verified results to the owner"]
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ```
 
@@ -105,11 +141,13 @@ Function names describe the coordinator's actions. Each phase uses its own diagr
 # Select and validate the assignment
 read_client_rules_and_check_permissions()  # 1
 if not review_requested():  # 2
-    workers = dispatch_independent_tasks_with_limits()  # 2a
-    outputs = verify_or_reassign_smaller_task_after_timeout(workers)  # 2b
+    assignments = coordinate_work_and_pauses_with_swarm()  # 2a
+    outputs = check_launches_replacements_and_results(assignments)  # 2b
+    if held(outputs):
+        return preserve_work_and_report_hold()  # 2b1
     if not whole_harness_request_or_task_ready(outputs):  # 2c
         return outputs  # 2d
-    select_harness_reviewer_role_for_complete_change(outputs)  # 2e
+    select_fresh_harness_reviewer_for_complete_change(outputs)  # 2e
 apply_proof_masking_before_storage_and_dispatch()  # 3
 load_reviewer_standards_and_pin_assignment()  # 3
 decision = validate_history_with_review_state()  # 4
@@ -119,6 +157,32 @@ if decision.result == "pending":
     save_or_resume_pending_round_under_lock()  # 5
     decision = collect_evidence()  # 6
 return act_on_saved_decision(decision)  # 7
+
+def check_launches_replacements_and_results(assignments):
+    for attempt in bounded_attempts(assignments):  # 1
+        verify_caller_role_scope_prerequisites_and_reserve_capacity(attempt)  # 1
+        status = check_scope(paused=False, assignments=all_attempts, observed=known_outcomes,  # 2
+                             launch=fresh_launch(attempt), permissions=applicable_grants)  # 2
+        if status == 1:
+            return preserve_work_and_report_hold()  # 2a
+        if status != 0:
+            return correct_inputs_or_restore_check_before_retry()  # 2b
+        register_id_in_launch_and_pause_history(attempt)  # 3
+        result = launch_and_supervise_specialist_with_limits(attempt)  # 4
+        if launch_failed_or_turn_cap_or_group_silent_for_16_minutes(result):  # 5
+            request_stop_for_worker_descendants_and_subprocesses(attempt)  # 5a
+            if not independently_confirm_inactivity_including_pending_launches_without_handles(attempt):  # 5b
+                return preserve_work_and_report_hold()  # 2a
+            link_smaller_retry_and_transfer_stopped_owner_history_once(attempt)  # 5c
+            continue
+        verify_scope_writes_evidence_and_recheck_findings(result)  # 6
+    required = substitute_independently_verified_scope_once_and_keep_unreplaced_descendants(assignments)  # 7
+    status = check_scope(paused=False, assignments=required, observed=known_outcomes_for(required))  # 8
+    if status == 1 or evidence_missing_or_writes_prohibited_or_reviews_outstanding():
+        return preserve_work_and_report_hold()  # 2a
+    if status != 0:
+        return correct_inputs_or_restore_check_before_retry()  # 2b
+    return verified_results(required)  # 9
 
 def collect_evidence():
     resume_missing_steps()  # 1
@@ -150,7 +214,7 @@ def act_on_saved_decision(decision):
             record_reassessment_and_replay(defect)  # 4a
         if action == "recovery":
             save_open_handoff(defect)  # 4b
-        if action in {"investigate", "reserve_repair"} and not worker_returned_and_approved(defect):
+        if action in {"investigate", "reserve_repair"} and not worker_returned_and_approved(defect):  # 4h
             continue
         if action == "investigate" and claim_investigation(defect) and approval_current():
             evidence = investigate_independently(defect)  # 4d
