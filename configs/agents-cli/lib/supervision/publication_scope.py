@@ -17,10 +17,11 @@ from .decision import Client, Owner, authority_veto
 from .effects import Target
 from .publication_plan import publication_parents
 from .recovery import check_link, current_owners, require
-from .session import Session, decode_owner, linked_session
+from .session import INVALID, Session, decode_owner, linked_session
 
 
 ROOT = STATE_ROOT / "checkpoints"
+COORDINATOR = "coordinator"
 
 
 def digest(value: object) -> str:
@@ -94,7 +95,7 @@ def _scope(*, path: Path, state: dict, client: Client) -> dict:
 
 
 def _coordinator(scope: dict) -> Owner:
-    return Owner(scope["client"], scope["repository"], scope["session"], "coordinator", digest(scope))
+    return Owner(scope["client"], scope["repository"], scope["session"], COORDINATOR, digest(scope))
 
 
 def _enroll(*, scope: dict, session: Session | None, path: Path) -> dict:
@@ -150,25 +151,75 @@ def _binding(*, scope: dict, session: Session | None, path: Path, action: str) -
         return json.loads(read_private(ROOT / name), object_pairs_hook=_unique_fields)
 
 
-def coordinator_snapshots(*, client: Client, session: str, repository: str) -> dict[str, Snapshot]:
+def _bound_coordinator(*, path: Path, client: Client, session: str, repository: str) -> tuple[str, Owner] | None:
+    binding = json.loads(read_private(path), object_pairs_hook=_unique_fields)
+    scope = binding["scope"]
+    identity = (scope["client"], scope["session"], scope["repository"])
+    if identity != (client, session, repository) or binding["linked"] is True:
+        return None
+    require(binding["linked"] is False, "invalid_link")
+    label = scope["label"]
+    require(label == "" or re.fullmatch(r"PR-[1-9][0-9]*", label), "invalid_pr_label")
+    require(path.name == _binding_name(client, session, label), "binding_changed")
+    owner = decode_owner(binding["owner"])
+    require(owner == _coordinator(scope), "coordinator_changed")
+    return label, owner
+
+
+def _coordinator_owners(*, client: Client, session: str, repository: str) -> tuple[dict[str, Owner], bool]:
+    owners = {}
+    has_damaged_binding = False
+    for path in sorted(ROOT.glob("binding-*.record")):
+        try:
+            match = _bound_coordinator(path=path, client=client, session=session, repository=repository)
+        except INVALID:
+            has_damaged_binding = True
+            continue
+        if match is not None:
+            label, owner = match
+            owners[label] = owner
+    return owners, has_damaged_binding
+
+
+def _has_unbound_coordinator(*, client: Client, session: str, repository: str, known_runs: set[str]) -> bool:
+    for path in ROOT.glob("*.json"):
+        if path.stem in known_runs or not re.fullmatch(r"[0-9a-f]{64}", path.stem):
+            continue
+        owner = Owner(client, repository, session, COORDINATOR, path.stem)
+        try:
+            Checkpoint(ROOT, owner).read()
+        except INVALID:
+            continue
+        return True
+    return False
+
+
+@dataclass(frozen=True)
+class CoordinatorReport:
+    records: dict[str, Snapshot]
+    needs_verification: bool
+
+
+def coordinator_snapshots(*, client: Client, session: str, repository: str) -> CoordinatorReport:
     records = {}
+    needs_verification = False
     with _private_root(ROOT) as directory:
         fcntl.flock(directory, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        for path in sorted(ROOT.glob("binding-*.record")):
-            binding = json.loads(read_private(path), object_pairs_hook=_unique_fields)
-            scope = binding["scope"]
-            identity = (scope["client"], scope["session"], scope["repository"])
-            if identity != (client, session, repository) or binding["linked"] is not False:
+        owners, has_damaged_binding = _coordinator_owners(client=client, session=session, repository=repository)
+        for label, owner in owners.items():
+            try:
+                snapshot = Checkpoint(ROOT, owner).read()
+            except INVALID:
+                needs_verification = True
                 continue
-            label = scope["label"]
-            require(label == "" or re.fullmatch(r"PR-[1-9][0-9]*", label), "invalid_pr_label")
-            require(path.name == _binding_name(client, session, label), "binding_changed")
-            owner = decode_owner(binding["owner"])
-            require(owner == _coordinator(scope), "coordinator_changed")
-            snapshot = Checkpoint(ROOT, owner).read()
             if snapshot.pending or snapshot.outcomes:
                 records[label] = snapshot
-    return records
+        if has_damaged_binding and not needs_verification:
+            known_runs = {owner.run for owner in owners.values()}
+            needs_verification = _has_unbound_coordinator(
+                client=client, session=session, repository=repository, known_runs=known_runs,
+            )
+    return CoordinatorReport(records, needs_verification)
 
 
 def _parent_branches(scope: dict, state: dict) -> tuple[str, ...]:

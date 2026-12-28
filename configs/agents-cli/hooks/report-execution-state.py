@@ -155,18 +155,20 @@ def delivered(folder: Path, snapshot: Snapshot, message: str) -> bool:
 
 def coordinator_warning(*, event: dict, client: Client, folder: Path) -> str:
     identity = dict(client=client, session=folder.name, repository=event["cwd"])
-    records = coordinator_snapshots(**identity)
-    if not records:
+    report = coordinator_snapshots(**identity)
+    if not report.records and not report.needs_verification:
         if event["source"] == STARTUP and not folder.exists():
             return ""
         return HOLD
     messages = []
-    for label, snapshot in records.items():
+    for label, snapshot in report.records.items():
         heading = label or "Publication"
         messages.append(" ".join(filter(None, [heading, progress(snapshot), pending_work(snapshot)])))
+    if report.needs_verification:
+        messages.append(HOLD)
     message = "\n".join(messages)
-    acknowledged = any(delivered(folder, snapshot, message) for snapshot in records.values())
-    if coordinator_snapshots(**identity) != records or (folder / Record.CURRENT.value).exists():
+    acknowledged = any(delivered(folder, snapshot, message) for snapshot in report.records.values())
+    if coordinator_snapshots(**identity) != report or (folder / Record.CURRENT.value).exists():
         return HOLD
     return "" if acknowledged else message
 
