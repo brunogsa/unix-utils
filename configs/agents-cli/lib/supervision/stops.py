@@ -1,5 +1,10 @@
+import json
+import os
+import re
+import stat
+
 from . import live
-from .checkpoint import CheckpointError, Snapshot
+from .checkpoint import CheckpointError, Snapshot, _MAX_RECORD_BYTES, _private_file, _unique_fields
 from .decision import Action, Client, Decision, GoalStatus, decide
 from .events import parse_event
 from .recovery import Candidate, bound_state, check_link, check_workflow, require, reserve_once
@@ -7,6 +12,44 @@ from .session import INVALID, Session, linked_session
 
 
 SILENT = ("stop_reentry", "completed", "goal_completed")
+MID_FLIGHT_PHASES = ("tasks", "gates", "tails")
+
+
+def _is_unfinished(path: str) -> bool:
+    try:
+        with _private_file(directory=None, name=path) as descriptor:
+            if stat.S_IMODE(os.fstat(descriptor).st_mode) != 0o600:
+                return False
+            with os.fdopen(descriptor, "rb", closefd=False) as stream:
+                raw = stream.read(_MAX_RECORD_BYTES + 1)
+        if len(raw) > _MAX_RECORD_BYTES:
+            return False
+        state = json.loads(raw.decode(), object_pairs_hook=_unique_fields)
+        return isinstance(state, dict) and state.get("phase") in MID_FLIGHT_PHASES
+    except INVALID:
+        return False
+
+
+def _has_unfinished_work(session: str) -> bool:
+    unit = re.compile(rf"implement_{re.escape(session)}(?:_pr[1-9][0-9]*)?\.json")
+    with os.scandir("/tmp") as entries:
+        return any(
+            _is_unfinished(entry.path)
+            for entry in entries
+            if unit.fullmatch(entry.name) and entry.is_file(follow_symlinks=False)
+        )
+
+
+def _unlinked_notice(*, client: Client, payload: dict) -> dict:
+    if payload.get("hook_event_name") != "Stop" or payload.get("stop_hook_active") is not False:
+        return {}
+    if payload.get("agent_id") is not None or payload.get("agent_type") is not None:
+        return {}
+    if not payload.get("session_id"):
+        return {"systemMessage": "The session ID is missing. Check the current session before resuming."}
+    if client == Client.CODEX and _has_unfinished_work(payload["session_id"]):
+        return {"systemMessage": "Implement work is unfinished. Check the session owner before resuming."}
+    return {}
 
 
 def _observe(*, session: Session, payload: dict, snapshot: Snapshot, version: str) -> Candidate:
@@ -44,9 +87,10 @@ def _reply(decision: Decision) -> dict:
 
 def stop(*, client: Client, version: str, payload: dict) -> dict:
     try:
-        session = linked_session(client, payload["session_id"])
+        session_id = payload.get("session_id")
+        session = linked_session(client, session_id) if session_id else None
         if session is None:
-            return {}
+            return _unlinked_notice(client=client, payload=payload)
         snapshot = session.read()
 
         def observe() -> Candidate:

@@ -28,8 +28,9 @@ def check_workflow(*, owners: Owners, expected: Path | None = None) -> None:
     loop = module_from_spec(spec)
     spec.loader.exec_module(loop)
     state = loop.dispatch_state(loop.parse_json(path.read_text()))
+    require(state.get("session_id") == owners.original.session, "workflow_mismatch")
     tasks = [task for task in state["tasks"] if task["id"] == owners.unit]
-    require(len(tasks) == 1 and not state["holds"], "unit_unavailable")
+    require(len(tasks) == 1 and state["verdicts"][owners.unit].action in ("retry", "pass"), "unit_unavailable")
     loop.reservations.require_dispatch_authority(
         task=tasks[0], dispatch=state, exhausted=loop.compute_budget_status(state).exhausted,
     )

@@ -26,7 +26,7 @@ def main(args):
     try:
         from supervision.checkpoint import CheckpointError, _unique_fields
         payload = json.load(sys.stdin, object_pairs_hook=_unique_fields)
-        if not isinstance(payload, dict) or not payload.get("session_id"):
+        if not isinstance(payload, dict):
             return {}
         return stop(client=Client(args[1]), version=args[3], payload=payload)
     except (CheckpointError, ValueError, RecursionError):
