@@ -1001,3 +1001,44 @@ class TestReleaseConditions:
         assert reason in result.stderr.lower()
         assert result.returncode == 1 and result.stdout == ""
         assert "Traceback" not in result.stderr
+
+
+@pytest.fixture
+def linux_worker(candidate):
+    worker = candidate.observed["worker"]
+    for event in worker["audit"]:
+        if event["event"] == "open" and event["mode"] == "r":
+            event["flags"] = 524288
+    delivery_dir = Path(worker["cwd"]) / ".git" / f"delivery-{RUN}"
+    worker["audit"].append({"event": "os.mkdir", "path": str(delivery_dir)})
+
+    def with_lock(lock_flags):
+        worker["audit"].append({
+            "event": "open", "path": str(delivery_dir / "coordinator.lock"), "mode": None, "flags": lock_flags,
+        })
+        return candidate
+
+    return with_lock
+
+
+def assert_clean_linux_worker(candidate):
+    result = candidate.check()
+    with candidate.match(result) as report:
+        assert report.get("worker", {}).get("helper") == candidate.expected["worker"]["helper"], result.stderr
+        assert report["worker"]["run"] == RUN
+        assert report["worker"]["commit"] == candidate.expected["commit"]
+
+
+class TestPortableWorkerLock:
+    def test_accepts_a_clean_worker_using_the_linux_arm64_coordinator_lock(self, linux_worker):
+        assert_clean_linux_worker(linux_worker(lock_flags=557121))
+
+    def test_accepts_a_clean_worker_using_the_linux_generic_coordinator_lock(self, linux_worker):
+        assert_clean_linux_worker(linux_worker(lock_flags=655425))
+
+    def test_rejects_truncation_without_no_follow(self, linux_worker):
+        result = linux_worker(lock_flags=524865).check()
+        assert result.returncode == 1, result.stdout
+        assert "lock" in result.stderr.lower()
+        assert "Traceback" not in result.stderr
+        assert result.stdout == ""
