@@ -39,7 +39,7 @@ The diagrams and pseudocode below assume GitHub access. When access alone fails,
 
 - **Stacked delivery** - Each task in a unit opens a PR based on the previous task. For PR-label runs, a separate plan setting controls stacking across units.
 
-- **State phases** - `tasks`, `gates`, and `tails` keep the Stop hook closed. `watching`, `presented`, and `halted` allow it to release.
+- **State phases** - `tasks`, `gates` and `tails` identify unfinished work. Only the supervisor can authorize one continuation. `watching`, `presented` and `halted` do not qualify.
 
 - **TDD** - Test-driven development. RED is a failing test. GREEN is the passing test after the fix.
 
@@ -613,11 +613,11 @@ A push failure goes to **Halt or close the invocation** without printing a packa
 ~~~mermaid
 flowchart TD
   n37{"37. Pull request requested on the remote route?"}
-  n37a["37a. Load pull request rules"]:::skill
+  n37a["37a. Load PR rules. Before repeating a dispatch, run reconcile-publication.py for that PR"]:::skill
   n37b{"37b. Is the unit stacked?"}
-  n37b1["37b1. Open and record pull requests bottom-up via pr-creator (agent-pinned · background · serial)"]:::dispatch
+  n37b1["37b1. Ask pr-creator for drafts in order. Coordinator records intent, publishes and verifies each layer"]:::dispatch
   n37b2a["37b2a. Register the unit's PR stack from its top branch"]:::hook
-  n37b3["37b3. Open and record the unit pull request via pr-creator (agent-pinned · background · serial)"]:::dispatch
+  n37b3["37b3. Ask pr-creator for a draft. Coordinator records intent, publishes and verifies the unit PR"]:::dispatch
   n38{"38. Native cross-unit stack at its final pull request?"}:::skill
   n39["39. Link cross-unit stack, falling back to merge mode if linking fails"]:::hook
   n50a["50a. Verify the authored description has the guide for final HEAD"]:::skill
@@ -668,13 +668,13 @@ flowchart TD
   n55["55. Step 5.5 · Record blockers, preserve worktrees, and leave reminders pending"]:::gate
   n55a["55a. Call /watch-pr with already-opened eligible PRs and watch policy"]:::skill
   n56(["56. Invocation ends"])
-  n56a["56a. Stop hook blocks release during tasks, gates, or tails"]:::hook
+  n56a["56a. Check whether Stop can continue verified work once"]:::hook
 
   n54 --> n55
   n55 -->|"Eligible watch"| n55a
   n55a --> n56
   n55 -->|"No watch"| n56
-  n56 -.->|"Checks phase"| n56a
+  n56 -.->|"Check active work and permission"| n56a
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -806,7 +806,7 @@ def implement(invocation):
             halt(blocker, units)
             break
     # 56 · Invocation ends.
-    # 56a · Stop hook blocks while phase is tasks, gates, or tails.
+    # 56a · Check whether Stop can continue verified work once.
     return
 
 
@@ -1031,13 +1031,13 @@ def publish_and_gate(unit):
     if wants_pr:                                                                  # 37 ·
         load("batch-end-pr")                                                      # 37a ·
         if state.stack.wanted:                                                     # 37b ·
-            prs = create_and_record_task_prs_serially_bottom_up(unit)              # 37b1 ·
+            prs = reconcile_then_publish_tasks_bottom_up(unit)              # 37b1 ·
             if not all_task_prs_opened(prs):
                 raise HaltRequired(unit)
             link_unit_stack_or_note_failure(prs)                                    # 37b2a ·
         else:
             # One PR per split branch when the split moved commits.
-            prs = dispatch_pr_creator_and_record_unit_prs(unit, split)              # 37b3 ·
+            prs = reconcile_then_publish_or_record_prs(unit, split)              # 37b3 ·
             if not all(pr.opened for pr in prs):
                 raise HaltRequired(unit)
         if is_last_label_in_native_mode(unit):                                      # 38 ·

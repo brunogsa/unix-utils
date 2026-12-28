@@ -21,6 +21,8 @@ Load `proof-standards` before choosing evidence sources. Use `pr-proof-section` 
 
 ## Process
 
+When [implement](../implement/SKILL.md) supplies the final title, file and check results, the coordinator creates the draft in step 4 or makes a separately approved edit in step 5. If the input or checks are stale, return to `implement` before sending anything or calling another writer.
+
 **Before step 1, use [tasklist](../tasklist/SKILL.md) to add one `[Reminder]` for each of steps 1 through 4.**
 
 - Skip the reminder for step 5. That step runs only under specific conditions, so its reminder would usually remain open.
@@ -200,14 +202,14 @@ Follow [`references/template-merge.md`](references/template-merge.md) to fill th
 
   - The user reviews the rendered body on GitHub. Chat approval would cover a different rendering.
 
-  - If `gh pr create` reports an existing open PR for this branch, use its number and continue to step 5.
-    - This preserves the work of both drafting agents on a rerun.
+  - If `gh pr create` reports an existing PR during `implement`, return the number for reconciliation. Creating a draft never authorizes editing one.
+  - For a standalone request, take the existing PR number to step 5.
 
 - Return the PR URL. The authored description already contains the guide.
 
 ### 5. Apply post-push changes
 
-Run step 5 if the user requests a change after the push, step 4 finds an open PR, or a later change affects scope or a documented decision.
+For `implement`, run this step only for a separately approved edit to the named PR. Otherwise, run it when the user requests a change after the push, step 4 finds an open PR, or a later change affects scope or a documented decision.
 
 Read [`references/post-push-changes.md`](references/post-push-changes.md) for the editing rules, which file to change and how to avoid losing edits on GitHub.
 

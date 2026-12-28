@@ -2,6 +2,37 @@
 
 Load before harness review or on failure, timeout, block or halt.
 
+## Supervise a run
+
+Activate only the reviewed revision after its checks pass. Check that no retired sender or reservation remains. Run `python3 ~/unix-utils/configs/agents-cli/hooks/supervise-execution.py --activate <full-commit>` and verify `active` is true. Roll back with `--rollback <approved-commit>` and verify it is false. Drain in-flight work before reverting. Preserve spent allowances. Never restore delayed typing.
+
+Without current approval, report the gap and skip automatic recovery. Keep independent work moving.
+
+For a new unit that will publish a PR, enter its verified checkout. Initialize its checkpoint in §2.3 before dispatch, with every task pending. Use the original path through delivery.
+
+Run [reconcile-publication.py](../scripts/reconcile-publication.py) with the absolute state file path. Send JSON `{"action":"initialize","client":"codex"}` or its `claude` equivalent on stdin. Expect `initialized` once per fresh unit.
+
+On `hold`, defer that publication. On resume, inspect the saved run. Missing history never grants another attempt.
+
+When the live client can prove ownership, call [implement-loop-state.py](../scripts/implement-loop-state.py) with `--supervise <state-file>` and the absolute path to this unit’s state. Send JSON on stdin with `owner` (client, repository, session, instance, run), `expected_version` and `action`. Use the version returned after each change. Reread the checkpoint if a reply lacks a version.
+
+- Use `start` with version zero for a proven new run only. Reuse an existing record after initialization or resume.
+- `begin` saves `intent` with an operation ID (`original`), `target` and `effect` before acting.
+- Pass the same `intent` to `confirm`. Advance the step only on matching independent evidence.
+- Pass that `intent` to `retry` after a confirmed temporary failure. Send once only if the response grants that retry.
+
+Hold the affected recovery on stale versions, unreadable output or missing ownership. Keep the reason and the last verified step. A checkpoint cannot grant a permission the caller lacks.
+
+Leave active goals to the client, including a goal that runs `implement`. Never send a delayed prompt to a terminal. On return, show the last verified step, recoveries, pending actions and evidence. Keep a warning pending until the client confirms that the user saw it.
+
+For a standalone run, verify authority and ownership again at dispatch. A normal Stop can request one continuation per verified step. A confirmed temporary failure can earn one retry of the same operation after checking its effect. Neither compaction nor a different worker restores a spent attempt.
+
+The installed Claude Code and Codex hooks cannot confirm the current owner and every pending wait. [Live checks](../../../lib/supervision/live.py) therefore withhold automatic continuation and retries. Report the missing signal. Continue authorized first attempts and let native goals keep control.
+
+Respect pauses, policy stops, permissions, pending questions and work already in progress. If evidence or a reply channel is missing, report the reason and hold the affected operation. Continue independent authorized work.
+
+Before repeating a PR dispatch, follow [pending publication](#pending-publication).
+
 ## §5.2 - Record the attempt and obey the verdict
 
 ### Save a task review
@@ -115,7 +146,38 @@ Run the leak check and both enabled gates locally. Pin the final checked commits
 
 For branch selection and ancestry only, give `need-git-checkout.py`, branch lookup and the dependency guard a scratch plan copy. Add missing `Branch:` fields there only for finished local units with tips verified against checked commits. Preserve original push records. Never replace required remote checks with local tips.
 
-On reconnection, reconcile remote refs and existing PRs before retrying in dependency order. Rerun affected checks on changed inputs. Verify each remote result before advancing delivery. If all work is blocked, apply §5.5 and preserve the queue for a fresh run.
+Before the first PR write, record the approved action, repository, branches, head commit and exact final body. Keep the finalizer’s title with the draft. For an edit, include the approved PR number and previous body. Preserve this intent through compaction and resume. A changed target or body needs a new decision.
+
+Check remote refs in dependency order. Rerun affected checks on changed inputs. Before any repeat `pr-creator` dispatch, including resume after a normal Stop, run [reconcile-publication.py](../scripts/reconcile-publication.py) against the original operation.
+
+In `tails`, run the command below from the workflow checkout. Pass JSON on stdin.
+
+```sh
+python3 ~/unix-utils/configs/agents-cli/skills/implement/scripts/reconcile-publication.py <absolute-state-path>
+```
+
+Each request identifies one write. Include `client`, `kind` (`create` or `edit`) and `target` (`repository`, `head`, `revision`, `base`). Add `number` only for edits and the task ID as `layer` only for stacked tasks.
+
+Verify the gates and authorization for this revision. Use absolute paths to private files with mode `0600`. Before tightening permissions on an older state file, check its owner, contents and single regular file identity. Hold on uncertainty.
+
+1. **Inspect**. Run `action: inspect` before drafting or resuming. Only `fresh` permits drafting. For `pending`, skip to step 3.
+2. **Begin**. Run `action: begin` with `body_file` and either `title_file` for a create or `previous_body_file` for an edit.
+3. **Reconcile**. After a send or a lost response, run `action: reconcile`. On interruption, inspect again. Never rebuild the draft or infer an edit from a failed create.
+
+For steps 2 and 3, pass the returned `owner`, `original` operation ID and latest `version` as `expected_version`. A stale response cannot authorize a write.
+
+For units that predate supervision, check dispatch history and GitHub independently. Adopt a verified match. Hold uncertain sends or incomplete history for human review. Missing state alone cannot establish that the unit predates supervision.
+
+If the older unit has never sent this write, reuse its checked draft or request its first draft. Use `action: legacy` with the target fields and step 2 files. Omit `owner`, `original` and `expected_version`. Resume a recorded operation with step 1.
+
+- `begun` reserves the first send. Recheck permission and use only the returned files.
+- `adopt` confirms a match. Verify the PR and record it without sending.
+- `hold` or `defer` requires reporting the reason and continuing independent work.
+- Only the coordinator receiving `create` or `edit` after reservation may retry once with the returned files.
+  - A create requires verified absence.
+  - An edit needs separate authorization for that PR and its previous body.
+
+Read the result back before advancing delivery. A lost reservation stays spent. If all work is blocked, apply §5.5 and preserve the queue for a fresh run.
 
 ## §5.5 - Halt: stop where you stand and wait for the human
 
@@ -126,13 +188,13 @@ Halt when any condition applies.
 - [the implementation workflow](../SKILL.md), §8.3 repo-green gate exhausting its fix attempts with a batch-caused failure still red.
 - A push or PR failure outside [pending publication](#pending-publication).
 
-- Set `phase: "halted"` for every unfinished unit, including earlier units awaiting publication. The Stop hook checks the whole session.
+- Set `phase: "halted"` for every unfinished unit, including earlier units awaiting publication. Do not resume a halted unit.
 
 - Record each blocked task's required human action in `<scratchpad>/notes.md`.
 
 - Keep outstanding batch-end `[Reminder]` entries `pending`. Gates, push, package and PR require a finished batch.
 
 - Leave remaining PR labels untouched. Forbid branch creation and task dispatch for them.
-- Report only blocked tasks and required actions briefly. Then run only `watch-pr` for existing PRs per `watch-after-push.md`. The Stop hook releases on `phase: "halted"`.
+- Report only blocked tasks and required actions briefly. Then run only `watch-pr` for existing PRs per `watch-after-push.md`.
 
 After clearance, archive the state and start a fresh `/implement`. Carry forward spending, assignments, original evidence and unresolved reviews. Never restart the halted loop.

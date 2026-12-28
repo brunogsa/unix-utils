@@ -47,9 +47,11 @@ Only when `pr.wanted: true` (§1.2). Skip this section otherwise.
 
 **When `stack.wanted` is true, open one PR per task** as described in [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md). Apply each requirement below to every PR.
 
-**Dispatch `agent(subAgent=pr-creator, title=Open the batch PR)` once.**
+Follow [pending publication](failure-and-halt.md#pending-publication) before drafting for each PR. Dispatch `agent(subAgent=pr-creator, title=Draft the batch PR)` in **draft-only mode** only for `fresh` or a verified first draft in a unit that predates supervision.
 
-The agent writes the body and creates or updates the PR. The orchestrator never writes the body.
+Before any repeat `pr-creator` dispatch, including resume after a normal Stop, run [reconcile-publication.py](../scripts/reconcile-publication.py) for that PR. Reuse the saved draft for a retry.
+
+The agent returns the checked body path and final title. The coordinator owns the checkpoint and publication. Never rewrite the agent’s draft.
 
 - **CRITICAL: Use `pr-creator`, never `core:pr-creator`.** Both appear in the agent list. The generic GitHub agent `core:pr-creator` ignores `create-pr` and all requirements below.
 
@@ -77,11 +79,7 @@ The push runs even when the developer wants no PR.
 
   - Prefix manual deployment prerequisites such as new secrets or Parameter-Store values with `WARNING:`. Use the same prefix for other operational risks requiring human coordination.
   - Omit references to untracked session docs per [create-pr](../../create-pr/SKILL.md).
-  - **State that the branch is already pushed, so [create-pr](../../create-pr/SKILL.md) skips its push and only creates the draft PR.** Never auto-merge.
-
-    Command: `gh pr create --draft --title "<title>" --body-file <file> --base <base-branch>`.
-
-    - Without this instruction, the agent pushes by default.
+  - Tell the agent the branch is already pushed. Request the final title, checked `.final.md` path and check results. Forbid remote writes.
 
     - **`<base-branch>` is the literal parent PR branch for a dependent PR.**
 
@@ -102,26 +100,30 @@ The push runs even when the developer wants no PR.
     - Every PR-label run needs this `--base`, dependent or not.
 
       Without it, `gh pr create` falls back to `branch.<name>.gh-merge-base` or the repo's default branch, never a parent's branch.
-    - **Branch already has an open PR**. Continue if `gh pr create` reports an existing PR.
 
-      Update that PR's body by number using the REST API below so reruns update their own open PR.
+    - **Branch already has an open PR**. Verify the repository, head, base, revision and body. Record an exact match without another write.
 
-      State in the dispatch prompt that the body update is approved, so [create-pr](../../create-pr/SKILL.md) skips its confirmation.
-    - **Update existing PR bodies with the REST API. Never use `gh pr edit --body-file`.** Follow `gh-cli-usage` for the command and mandatory read-back.
-      - Name the skill in the prompt without pasting the command.
+      A different body needs its own approved edit by PR number. A create request cannot authorize an edit. Follow [pending publication](failure-and-halt.md#pending-publication) before another dispatch.
+    - Return the approved update to the coordinator for the [REST edit and read-back](../../gh-cli-usage/SKILL.md). Never run `gh pr edit --body-file`.
 
-  - On a refresh of an existing PR, update the shared evidence and preserve the completed-review SHA as `create-pr` requires.
+  - For a separately approved refresh, update the shared evidence and preserve the completed-review SHA as `create-pr` requires. Never refresh as part of retrying a create.
 
   - The same refresh replaces checker output only with a finished CI badge for its execution SHA, per `post-push-changes.md`.
 
   - Put completed Scout / repo-green fix-loop (§8.3) commits under an **"Unexpected extras"** section in the PR body.
   - Pass §1.2's ticket ID or "none" ([create-pr](../../create-pr/SKILL.md)). The subagent cannot ask.
 
-  - Pass `<this-PR-label>` explicitly so the subagent selects the correct spec and plan in CWD and opens one PR without asking.
+  - Pass `<this-PR-label>` so the agent chooses the right spec and plan for one PR.
   - Specify the body file's output path.
     - For nonempty `pr_label`, use `./pr_<slug>_<this-PR-label-lowercase>.final.md`, as in `pr_multi-pr-implement_pr2.final.md`.
     - On a plain `<task-ids>` run with `pr_label` set to `""`, use `./pr_<slug>.final.md` per create-pr's single-PR-plan convention.
     - Send GitHub only `.final.md`. Never push create-pr's intermediate `.ideal.md`.
+
+## Publish the checked draft
+
+Before the first PR write and each retry, follow [pending publication](failure-and-halt.md#pending-publication). Stop that write if the remote target changed. Check it again before proceeding.
+
+The coordinator uses [create-pr](../../create-pr/SKILL.md) with the checked draft, recorded head and exact base branch. Read back the repository, branch pair, revision and submitted content. The authorization covers one action on one target. Never enable auto-merge.
 
 ## Record the PR for the watch
 

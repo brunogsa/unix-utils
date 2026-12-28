@@ -227,7 +227,7 @@ Omit run-specific values like `BATCH_BASE_SHA` from subjects so you can create e
 
 Create both artifacts **immediately after adding §2.2's reminders**.
 
-- **One JSON state file per unit** for scripts and hooks to read.
+- **One private JSON state file per unit** for scripts and hooks to read. Create it with mode `0600`. Preserve that mode on every update.
   - `/tmp/implement_<session_id>.json` on a plain `<task-ids>` run.
   - On a PR-label run, create `/tmp/implement_<session_id>_pr<n>.json` for **every label now** (`_pr1`, `_pr2`, …).
 
@@ -299,6 +299,8 @@ Start each unit with this state.
 - Copy §1.6's **Suite inventory** verbatim into `baseline.inventory` for comparison at §8.3. Leave it empty when `repo_green_gate.wanted` is `false`.
 
 Persist every change to both artifacts. For interrupted `watching`, [report interruption](references/watch-after-push.md), set `presented` and stop.
+
+[Start or resume supervision](references/failure-and-halt.md#supervise-a-run) for this unit. Save intent before an effect and confirm its result before advancing. A pending effect survives compaction.
 
 ## 3. Start a unit (once per PR, or once for a `<task-ids>` run)
 
@@ -642,7 +644,7 @@ Run the batch-end steps over `<BATCH_BASE_SHA>..HEAD`, then present the batch fo
 - **§8.3. Run the repo-green gate** once per unit unless disabled in §1.2. Run full lint and tests across the repo and repeat fixes until green.
   - [commit-standards](../commit-standards/SKILL.md) does not require a green suite on every commit.
 
-- **§8.4. Re-push gate fixes, write the delivery report, open the PR via the pr-creator agent, package and finalize.** Every delivery requires a report. Only the PR is opt-in.
+- **§8.4. Re-push gate fixes, write the delivery report, get the draft from `pr-creator`, publish, package and finalize.** Every delivery requires a report. Only the PR is opt-in.
 
 **After §8.4 prints the last unit's package**, if §1.2 calls for a watch, set `phase` to `watching` and run `watch-pr` as a nested watch.
 
@@ -677,7 +679,7 @@ Push before later steps can stall. Two audited batches went about 40 hours witho
 
 Wait until Finalize to open the PR so its description includes evidence from both gates.
 
-Keep `phase` at `gates`. The `hooks/check-unfinished-implement-units.py` hook blocks on `gates` so an early push cannot end the run.
+Keep `phase` at `gates` until the checks finish. A push alone cannot finish the batch or authorize another turn.
 
 ### Optional gates (§8.2 and §8.3)
 
@@ -791,10 +793,10 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
 7. **Finalize the phase.**
    - Set `phase: "presented"`, then dispose of the state file with `trash <state-file>`, never `rm`.
    - `check-file-removal-recoverability.py` blocks `rm` because Git cannot recover the file in `/tmp`.
-   - When removing the last state file, also run `trash /tmp/implement_<session_id>.expected` if present. Leaving that marker blocks Stop.
-   - The Stop hook releases at this phase. Never resume a presented batch.
+   - When removing the last state file, also run `trash /tmp/implement_<session_id>.expected` if present. A leftover marker can make a later run look unfinished.
+   - Never resume a presented batch.
    - **Write `presented` only here.**
-   - An earlier write could let the run stop after §8.1's push without running the gates.
+   - Marking a batch as presented after the push would hide its outstanding checks.
 
 ## Supporting tools
 

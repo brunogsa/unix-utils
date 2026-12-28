@@ -20,7 +20,7 @@ Read this when §1.2 enables a watch for eligible PRs or when §2.3 finds a stat
   - `watch-pr`'s own first message says that closing the session ends the watch.
 
 - Set the last unit's `phase` to `watching` before the first poll.
-  - The Stop hook releases on any phase other than `tasks`, `gates` and `tails`, and a watch ends with its session anyway.
+  - A watch ends with its session. The supervisor cannot restart it.
 
 - Write `presented` (or `halted`, on a halted run) only after `watch-pr` prints its CI outcome block.
   - Then dispose of the state file as §8.4 step 7 does.

@@ -11,7 +11,7 @@ See [`stacked-by-task.md`](stacked-by-task.md) for §1.2's delivery choice and t
 
 1. **Push every task branch** with one guarded push per branch, in stack order.
 
-2. **Open one PR per task, bottom-up**, one `pr-creator` dispatch each, so every parent PR exists before its child targets it.
+2. **Open one PR per task, bottom-up.** Follow [pending publication](failure-and-halt.md#pending-publication) for each task, including on resume. Verify the parent before publishing its child.
    - Use the **previous task's branch** as `--base`. For the first task, set `--base` to the unit base from `batch-end-pr.md`.
    - Write each body to `./pr_<slug>_t<task-id>.final.md` to keep the drafts separate.
    - Limit each body to that task's plan section and acceptance criteria.
