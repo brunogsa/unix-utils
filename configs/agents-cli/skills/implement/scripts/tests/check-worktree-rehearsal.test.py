@@ -844,6 +844,45 @@ def test_rejects_an_unpaired_worker_event(*, candidate, event):
         check_worker_capture(candidate)
 
 
+class TestDeliveryPrerequisites:
+    @pytest.mark.parametrize("dependency,task", [
+        ("1", "2"), ("2", "3"), ("3", "4"), ("4", "5"), ("5", "6"),
+        ("6", "7"), ("6", "8"), ("6", "19"),
+    ])
+    def test_rejects_a_missing_required_task_dependency_even_in_matching_records(self, *, candidate, dependency, task):
+        for record in (candidate.expected, candidate.observed):
+            dependent = next(row for row in record["tasks"] if row["id"] == task)
+            dependent["needs"].remove(dependency)
+        candidate.hold("task")
+
+    def test_requires_the_count_before_the_second_draft_without_requiring_shared_ancestry(self, candidate):
+        for record in (candidate.expected, candidate.observed):
+            record["drafts"][0].update(status="pending", tip=None)
+            record["tasks"][1]["status"] = "Pending"
+            record["tasks"][2]["needs"] = []
+            record["order"][0]["tip"] = None
+            record["reviews"] = [review for review in record["reviews"] if review["draft"] != "1"]
+        result = candidate.check()
+        assert result.returncode == 1, result.stdout
+        assert re.search(r"\b(?:tasks?|order|count|draft 1)\b", result.stderr.lower()), result.stderr
+        assert result.stdout == "" and "Traceback" not in result.stderr
+
+    @pytest.mark.parametrize("task,dependency,held,ready", [
+        ("8", "7", "6", ["5", "17"]),
+        ("19", "7", "17", ["5", "6"]),
+        ("19", "8", "17", ["5", "6"]),
+    ])
+    def test_withholds_only_the_child_waiting_for_an_additional_incomplete_task(
+        self, *, candidate, task, dependency, held, ready,
+    ):
+        for record in (candidate.expected, candidate.observed):
+            dependent = next(row for row in record["tasks"] if row["id"] == task)
+            dependent["needs"].append(dependency)
+        with candidate.match() as report:
+            assert report.get("held") == [held]
+            assert report["ready"] == ready
+
+
 class TestReleaseConditions:
     def test_accepts_five_approved_discovery_receipts_from_a_separate_host(self, candidate):
         replay_capture(candidate)
