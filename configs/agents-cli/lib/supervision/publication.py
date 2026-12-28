@@ -142,7 +142,9 @@ def _inspect(slot: Slot, snapshot: Snapshot, intent: Intent | None) -> dict:
     return slot.reply("adopt", snapshot, number=number)
 
 
-def _adopt(*, slot: Slot, intent: Intent, snapshot: Snapshot, number: int) -> dict:
+def _adopt(*, slot: Slot, intent: Intent, snapshot: Snapshot, number: int | None) -> dict:
+    if number is None:
+        raise CheckpointError("verify_the_original_pull_request")
     receipt = dict(operation=intent.operation, number=number)
     evidence = preserve(digest([slot.original, receipt]) + ".receipt", json.dumps(receipt))
     require(is_active(), "approval_changed")
@@ -199,7 +201,8 @@ def _process(run: Run, request: dict) -> dict:
     if action in ("begin", "legacy"):
         require(intent is None, "inspect_existing_publication")
         return _record(slot=slot, snapshot=snapshot, request=request)
-    require(intent is not None, "intent_missing")
+    if intent is None:
+        raise CheckpointError("intent_missing")
     return _reconcile(slot=slot, snapshot=snapshot, intent=intent)
 
 
