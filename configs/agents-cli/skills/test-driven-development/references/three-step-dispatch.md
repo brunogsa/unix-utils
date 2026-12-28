@@ -26,7 +26,9 @@ Choose a globally unique label after checking both the checklist and evidence pa
 
 After each step, report the task, checkout, HEAD, coordinator and specialist IDs, attempt, label, commit SHAs and proof paths to the root. Keep the [RED report](../../../agents/tdd-red-verifier.md#report-format) and GREEN report with the checklist. Pin each evidence path, entry header, stamp, exact command, raw log path and digest.
 
-Check the actual commit history, checkout and reports against the task's cases and evidence. Verify that RED pins the reported log digest and that GREEN follows that RED and covers every accepted case. Only the independent verifier judges failure intent. The coordinator must never open test output or the raw RED log.
+Check the commit history, checkout and reports against the task's cases and evidence. Verify that RED pins the reported log digest and that GREEN follows that RED and covers every accepted case.
+
+Only the independent verifier judges why a test failed. The coordinator must never open the raw RED log. The root, including in serial fallback, may read the verifier-confirmed entry and mask its output for the delivery record.
 
 On resume, reconcile those records with the checklist, log hashes and actual SHAs. Hold on uncertain ownership, mismatched inputs or missing proof. Resume at the first unfinished step. Never repeat a verified step or send completed GREEN back to the verifier.
 

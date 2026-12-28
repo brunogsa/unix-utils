@@ -217,10 +217,6 @@ def verdict_pass(state: dict, current_task: str) -> None:
         task for task in state["tasks"]
         if task["id"] != current_task and task["status"] not in ("done", "blocked")
     ]
-    # DAG-eligible: every declared depends_on id is either
-    # "done" in this unit's own tasks[], or absent from it
-    # (an earlier PR's task, already required done by the
-    # time this unit started).
     eligible = eligible_tasks(state, current_task)
     if eligible:
         next_task = eligible[0]["id"]
@@ -232,14 +228,6 @@ def verdict_pass(state: dict, current_task: str) -> None:
         if state["verdicts"][sibling].action == "pass":
             return emit_reconciliation(sibling)
     if remaining:
-        # No pending task is DAG-eligible right now, but
-        # that is not necessarily a dead end: a non-zero
-        # in_progress means one or more dispatched siblings
-        # just haven't reported yet.
-        #
-        # Dispatching more or halting the run would be
-        # premature -- only a true zero in_progress means
-        # this really is a dependency deadlock.
         if running:
             emit_verdict("wait", "",
                 f"task {current_task} passed and {len(remaining)} task(s) remain, "
