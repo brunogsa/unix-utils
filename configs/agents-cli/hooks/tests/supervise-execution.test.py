@@ -6,6 +6,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+from uuid import uuid4
 
 import pytest
 
@@ -109,9 +110,11 @@ class Run:
         assert result.returncode == 0, result.stderr
         return json.loads(result.stdout or "{}")
 
-    def stop(self, *, name=STOP, **changes):
+    def stop(self, *, name=STOP, omit_session=False, **changes):
         payload = dict(hook_event_name=name, session_id=self.owner.session, cwd=self.owner.repository,
                        stop_hook_active=False, background_tasks=[], session_crons=[], turn_id="turn-5")
+        if omit_session:
+            payload.pop("session_id")
         commands = registered(self.owner.client, name)
         fallback = f"python3 ~/unix-utils/configs/agents-cli/hooks/{HOOK} --client {self.owner.client} --version {VERSIONS[self.owner.client]}"
         command = commands[0] if commands else fallback
@@ -159,7 +162,8 @@ def run(tmp_path, client, installation):
     folder = private(private(sessions / client) / owner.session)
     store = Checkpoint(private(root / "checkpoints"), owner)
     state = home / f"implement_{SESSION}.json"
-    save(state, dict(phase="tasks", tasks=[dict(id=TASK, status="pending", depends_on=[])],
+    save(state, dict(version=4, session_id=owner.session, phase="tasks",
+                     tasks=[dict(id=TASK, status="pending", depends_on=[])],
                      attempts=[dict(task=TASK, result="fail", signature="interrupted")]))
     replay = Run(home, store, folder, state, installed)
     replay.observe()
@@ -182,6 +186,140 @@ def assert_one_prompt(replies):
     assert [item.get("decision") for item in replies] == [BLOCK, None]
     assert replies[0]["reason"].strip()
     assert_hold(replies[1], "continuation_spent")
+
+
+@pytest.fixture
+def unlinked(run):
+    run.approve()
+    return run, str(uuid4())
+
+
+@pytest.fixture
+def unit_file(unlinked):
+    _, session = unlinked
+    created = []
+
+    def create(suffix, phase):
+        path = Path(f"/tmp/implement_{session}{suffix}.json")
+        with open(path, "x", opener=lambda name, flags: os.open(name, flags, 0o600)) as stream:
+            created.append(path)
+            json.dump(dict(phase=phase, pr_label="private-label"), stream)
+        return path
+
+    yield create
+    for path in created:
+        path.unlink(missing_ok=True)
+
+
+def supervision_files(run):
+    root = run.store.root.parent
+    return {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
+
+
+@pytest.mark.parametrize("client", [Client.CODEX])
+@pytest.mark.parametrize("phase", ["tasks", "gates", "tails"])
+@pytest.mark.parametrize("suffix", ["", "_pr12"], ids=["plain", "pull-request"])
+def test_reports_an_unfinished_unlinked_codex_implementation_without_continuing(unlinked, unit_file, phase, suffix):
+    run, session = unlinked
+    path = unit_file(suffix, phase)
+    original = path.read_bytes()
+    before = supervision_files(run)
+
+    reply = run.stop(session_id=session)
+
+    assert set(reply) == {MESSAGE}
+    assert "implement" in reply[MESSAGE].lower()
+    assert all(value not in reply[MESSAGE] for value in (session, "private-label", str(run.home)))
+    assert path.read_bytes() == original
+    assert supervision_files(run) == before
+    assert not (run.home / "observed").exists()
+    assert len(registered(Client.CODEX, STOP)) == 1
+
+
+@pytest.mark.parametrize("client", [Client.CODEX])
+@pytest.mark.parametrize(("suffix", "phase"), [
+    ("", "presented"), ("-other", "tasks"), ("_pr2-other", "gates"), ("_pr", "tails"),
+    ("_pr3", "presented"),
+])
+def test_codex_ignores_completed_units_and_similar_session_names(unlinked, unit_file, suffix, phase):
+    run, session = unlinked
+    unit_file(suffix, phase)
+
+    assert run.stop(session_id=session) == {}
+
+
+@pytest.mark.parametrize("client", [Client.CODEX])
+@pytest.mark.parametrize("unsafe", ["symlink", "public", "invalid-json"])
+def test_codex_never_uses_untrusted_files_as_evidence_of_unfinished_work(unlinked, unit_file, unsafe):
+    run, session = unlinked
+    path = unit_file("", "tasks")
+    if unsafe == "symlink":
+        path.unlink()
+        path.symlink_to(run.state)
+    elif unsafe == "public":
+        path.chmod(0o666)
+    else:
+        path.write_text("{")
+
+    reply = run.stop(session_id=session)
+
+    assert reply == {}
+
+
+@pytest.mark.parametrize("client", [Client.CODEX])
+def test_codex_never_expands_wildcards_in_a_session_name(unlinked, unit_file):
+    run, session = unlinked
+    unit_file("", "tasks")
+
+    reply = run.stop(session_id=session[:-1] + "*")
+
+    assert "decision" not in reply
+    assert "implement" not in reply.get(MESSAGE, "").lower()
+    assert session not in str(reply)
+
+
+@pytest.mark.parametrize("client", [Client.CLAUDE])
+def test_claude_reports_unlinked_work_once_through_its_existing_stop_gate(unlinked, unit_file):
+    run, session = unlinked
+    unit_file("", "tasks")
+
+    reply = run.stop(session_id=session)
+
+    assert set(reply) == {MESSAGE}
+    assert reply[MESSAGE].count(session) == 1
+    assert len(registered(Client.CLAUDE, STOP)) == 1
+
+
+def test_reports_a_missing_stop_session_without_reading_another_session(ready):
+    before = supervision_files(ready)
+
+    reply = ready.stop(omit_session=True)
+
+    assert set(reply) == {MESSAGE}
+    assert "session" in reply[MESSAGE].lower()
+    assert all(value not in reply[MESSAGE] for value in (SESSION, ready.owner.run, str(ready.home)))
+    assert not (ready.home / "observed").exists()
+    assert supervision_files(ready) == before
+    assert len(registered(ready.owner.client, STOP)) == 1
+
+
+@pytest.mark.parametrize("change", [{"stop_hook_active": True}, {"agent_id": "worker-7"}])
+def test_keeps_child_and_reentered_stops_silent_even_without_a_session(ready, change):
+    assert ready.stop(omit_session=True, **change) == {}
+    assert not (ready.home / "observed").exists()
+
+
+@pytest.mark.parametrize("client", [Client.CODEX])
+@pytest.mark.parametrize("change", [{"stop_hook_active": True}, {"agent_id": "worker-7"}])
+def test_keeps_unlinked_codex_work_silent_during_child_and_reentered_stops(unlinked, unit_file, change):
+    run, session = unlinked
+    unit_file("", "tasks")
+
+    assert run.stop(session_id=session, **change) == {}
+
+
+def test_keeps_missing_session_stops_silent_before_approval(run):
+    assert run.stop(omit_session=True) == {}
 
 
 def test_continues_eligible_standalone_work_once_per_verified_step_across_resume(ready):
@@ -260,6 +398,91 @@ def test_checks_the_current_task_and_dispatch_budget_even_with_a_ready_owner(rea
     assert reply.get(MESSAGE)
     assert "decision" not in reply
     assert ready.store.read() == before
+
+
+def assert_workflow_held(ready, boundary):
+    before = supervision_files(ready)
+    workflow = ready.state.read_bytes()
+
+    if boundary == STOP:
+        reply = ready.stop()
+        assert set(reply) == {MESSAGE}
+        assert reply[MESSAGE].strip()
+    else:
+        reply = ready.loop("begin", WRITE)
+        assert reply.get("action") in (Action.HOLD, Action.REPORT)
+        assert reply["reason"].strip()
+    assert supervision_files(ready) == before
+    assert ready.state.read_bytes() == workflow
+
+
+@pytest.mark.parametrize("boundary", [STOP, "begin"])
+@pytest.mark.parametrize("session", ["another-window", None, ""], ids=["foreign", "null", "missing"])
+def test_holds_when_the_workflow_session_is_absent_or_different_from_its_owner(ready, boundary, session):
+    state = json.loads(ready.state.read_text())
+    if session == "":
+        del state["session_id"]
+    else:
+        state["session_id"] = session
+    save(ready.state, state)
+
+    assert_workflow_held(ready, boundary)
+
+
+@pytest.fixture
+def siblings(ready):
+    state = json.loads(ready.state.read_text())
+    state["tasks"] = [
+        dict(id=TASK, status="blocked", depends_on=[]),
+        dict(id="6", status="pending", depends_on=[TASK]),
+        dict(id="7", status="pending", depends_on=[]),
+    ]
+    save(ready.state, state)
+    return ready
+
+
+def test_lets_an_eligible_independent_task_continue_once_while_a_sibling_is_blocked(siblings):
+    siblings.publish(unit="7")
+    siblings.observe(unit="7")
+
+    replies = [siblings.stop(), siblings.stop()]
+
+    assert_one_prompt(replies)
+    assert siblings.store.read().spent_steps == {(siblings.owner.run, STEP)}
+
+
+def test_records_intent_for_an_independent_task_while_a_sibling_is_blocked(siblings):
+    siblings.publish(unit="7")
+    siblings.observe(unit="7")
+    intent = Intent("publish-inventory", "inventory/7", "publish")
+
+    reply = siblings.loop("begin", intent)
+
+    assert reply["action"] == "begun"
+    assert siblings.store.read().pending == {intent}
+
+
+@pytest.mark.parametrize("boundary", [STOP, "begin"])
+@pytest.mark.parametrize("unit", [TASK, "6"], ids=["blocked", "dependent"])
+def test_holds_the_blocked_task_and_its_dependent_even_when_other_work_is_ready(siblings, unit, boundary):
+    siblings.publish(unit=unit)
+    siblings.observe(unit=unit)
+
+    assert_workflow_held(siblings, boundary)
+
+
+@pytest.mark.parametrize("boundary", [STOP, "begin"])
+@pytest.mark.parametrize("change", [
+    pytest.param({"phase": "gates"}, id="outside-task-phase"),
+    pytest.param({"gate_dispatches": 14}, id="budget-spent"),
+    pytest.param({"tasks": [dict(id=TASK, status="in_progress")]}, id="running"),
+    pytest.param({"tasks": [dict(id=TASK, status="pending")] * 2}, id="duplicate"),
+    pytest.param({"attempts": [dict(task=TASK, result="blocked")]}, id="human-hold"),
+])
+def test_rejects_recovery_when_the_selected_task_lacks_dispatch_authority(ready, boundary, change):
+    save(ready.state, json.loads(ready.state.read_text()) | change)
+
+    assert_workflow_held(ready, boundary)
 
 
 @pytest.mark.parametrize("goal_only", [True, False], ids=["goal-only", "goal-and-implementation"])
