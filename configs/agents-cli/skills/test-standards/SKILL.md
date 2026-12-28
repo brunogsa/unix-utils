@@ -55,8 +55,7 @@ Use `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py` for the 
 - [Instruction] **Before writing tests, list the steps and results you would check by hand.** Automate those checks and any others you perform manually unless the cost is prohibitive.
   - [Why] A person checking a payment would look for the resulting balance. Executing the payment code alone proves little.
 
-- [Instruction] Use manual tests only when automation would cost too much, as with rare UI flows or third-party integrations without a sandbox.
-  - [Why] Maintaining a test environment for a rare case can cost more than checking it by hand.
+  - [Example] Manual testing can be the only affordable option for rare UI flows or third-party integrations without a sandbox.
 
 - [Instruction] Use the shared checklist to find common gaps. Trace the change's own inputs, dependencies and state transitions for additional cases.
   - [Why] A general list cannot anticipate every way a specific workflow can fail.
@@ -124,8 +123,19 @@ Use `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py` for the 
 
   - [Example] For "returns both rows", have the mock return two rows and assert both.
 
-- [Instruction] Check only the behavior the title describes. Use as many assertions as that behavior needs. Give each independent behavior its own test.
-  - [Why] Extra checks slow the suite and can fail for reasons the title never mentions.
+### Assertion review
+
+During RED verification and after GREEN, review the assertions as you read the test. Which assertion catches a plausible regression? Would a behavior-preserving refactor still pass? What does each assertion prove?
+
+An assertion defect needs a concrete counterexample. The test and its inputs can show a missed regression, a valid change that would fail or a check that adds no evidence.
+
+- [Instruction] Give each independent behavior its own test. Keep every assertion needed to prove the behavior in its title. Omit checks that add no evidence.
+  - [Why] A count can miss a wrong item. An unrelated field can fail for reasons the title never mentions.
+
+  - [Example] For "returns only the unpaid invoice", checking both count and identity catches extra invoices and substitution. Checking the internal query builder adds no evidence about the result.
+
+  - [Example] Returning the paid invoice fails the identity check. An equivalent index lookup preserves the result and should still pass.
+
   - [Example] For the initial page load, use one test for the tabs and another for the active tab's table. A failure then identifies which part is missing.
 
   - [Example] Test filtering agreements by ID separately from filtering products by SKU. Give tab badges and brand selector options their own tests.
@@ -301,6 +311,17 @@ it('shows the expired badge after the deadline', () => {
   - [Why] The same test can reveal when the rewrite changes behavior.
 
   - [Example] For a shell script, `~/unix-utils/configs/agents-cli/scripts/capture-script-behavior.py` records each row's stdout, stderr, exit code and fixture state, then replays it against the rewrite.
+
+## Fast feedback
+
+[DORA's continuous integration guidance](https://dora.dev/capabilities/continuous-integration/) explains why quick feedback matters.
+
+- [Instruction] Run the project's fast deterministic checks early, after relevant edits and before expensive verification. Fix blockers and repeat affected checks before proceeding.
+  - [Why] A broken import, stale generated file or invalid helper can prevent a whole suite from reaching its assertions.
+
+  - [Example] Verify imports, generated files and shared helpers. Run applicable lint, structural checks, instruction budgets and test collection before starting services or a broad run.
+
+  - [Example] During RED preparation, type-check tests and stubs with Pyright or the project's checker. During GREEN, include production changes. A type error never qualifies as RED.
 
 ## Local runs, CI and quality checks
 

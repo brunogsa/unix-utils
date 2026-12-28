@@ -16,7 +16,7 @@ Give each task one coordinator. Follow [three-step dispatch](references/three-st
 
 ## Green baseline first
 
-Before writing any new test, confirm the existing suite and lint already pass.
+Apply [fast checks](../test-standards/SKILL.md#fast-feedback) before the baseline. Confirm the existing suite and lint pass before writing tests.
 
 If you start with a failing suite, you can mistake an existing failure for a regression.
 
@@ -30,9 +30,11 @@ A task can span several components and contain any number of units. A unit descr
 
 1. **Plan** the integration test titles. Use the approved plan or the caller's authorized automatic review. Otherwise review the titles with the user before coding. Include known helper behavior and regression cases.
 
-2. **RED**. Write all planned tests together. The independent verifier confirms each intended failure, rules out typos, missing imports and setup errors, then commits the tests once.
+2. **RED**. Write all planned tests together. Run affected fast checks, including applicable type checks on tests and stubs, before the load check. Type errors never count as RED.
 
-3. **GREEN**. Implement only the behavior those tests require. Verify the same cases together and commit the implementation once they all pass.
+   The independent verifier [reviews assertions](../test-standards/SKILL.md#assertion-review), rules out typos, missing imports and setup errors, then confirms each intended mismatch before committing once.
+
+3. **GREEN**. Implement only the required behavior. Repeat applicable fast checks, including production type checks. Verify the same cases together and commit once they all pass.
    - Load `code-standards` before editing production code to check for magic values, premature abstractions and missing constants.
    - Load `code-comment-standards` when adding a comment or docstring.
    - Load `logging-standards` when adding a log statement.

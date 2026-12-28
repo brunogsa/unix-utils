@@ -24,7 +24,7 @@ Write `delivery-report_<slug>.md` in CWD only after completion or explicit reque
 
 The root controls setup, tasklist, state, worktrees, integration, approvals, publication, commit verification and human review handoff. Use asynchronous [shared dispatch](../dispatch-and-verify-agents/SKILL.md), stronger root than Sonnet coders and configured reviewer models.
 
-Retain one owner through retries and repairs. Supply the plan, optional spec and base for history. Dispatch eligible file-disjoint tasks together (§5.4).
+Keep one owner through retries and repairs. Supply plan, optional spec and history base. Verify shared tooling before dependent work. Parallelize eligible file-disjoint tasks (§5.4).
 
 ### Two delivery shapes, chosen at §1.2 - never by the plan
 
@@ -60,7 +60,7 @@ ls -1 plan_*.md spec_*.md 2>/dev/null
 
 Use one pair and print both paths. Match by `<slug>`. Defer ambiguity or absence to §1.2. Proceed with plan alone when spec is absent.
 
-Before every task load [test standards](../test-standards/SKILL.md). Record deviations afterwards and sync plan and tasklist via [task status markers](../task-status-markers/SKILL.md).
+Load [test standards](../test-standards/SKILL.md#fast-feedback) before each task. Record deviations and sync plan and tasklist via [status markers](../task-status-markers/SKILL.md).
 
 Only §3.4 assigns the PR issue to the user and sets In Progress automatically. Leave other writes to `plan-to-issue-tracker`. Skip tracker comparison.
 

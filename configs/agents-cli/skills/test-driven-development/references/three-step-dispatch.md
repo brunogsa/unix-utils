@@ -18,11 +18,11 @@ Give all three specialists the same task ID, attempt, `run-label` and `Context`/
 
 Choose a globally unique label after checking both the checklist and evidence paths are unused. Use a fresh absolute log path per capture. Reuse the label except during [rejected RED recovery](#rejected-red-recovery).
 
-1. Dispatch **`tdd-test-writer`** to write all tests and empty stubs together. It leaves them unstaged and reports the paths and load check.
+1. Dispatch **`tdd-test-writer`** to write all tests and empty stubs together. It applies [fast checks](../../test-standards/SKILL.md#fast-feedback) before the load check, leaves files unstaged and reports the paths and load check.
 
-2. Start **`tdd-red-verifier`** fresh with those paths. It runs Verification and checks each failure against the raw log. It commits tests and stubs together only if every case qualifies.
+2. Start **`tdd-red-verifier`** fresh with those paths. It [reviews assertions](../../test-standards/SKILL.md#assertion-review), runs Verification and matches each failure to the raw log. It commits tests and stubs together only if every case qualifies.
 
-3. Give **`tdd-green-coder`** the verified `red-commit:` and `red-log:`. It implements the task, proves those cases pass and checks integration and metrics before one GREEN commit. Respect caller-owned commits.
+3. Give **`tdd-green-coder`** the verified `red-commit:` and `red-log:`. It implements the task, repeats fast checks, proves those cases pass and checks integration and metrics before one GREEN commit. Respect caller-owned commits.
 
 ## Check reports and resume
 

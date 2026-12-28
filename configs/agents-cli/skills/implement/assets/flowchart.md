@@ -308,6 +308,8 @@ flowchart TD
 
 Run [the readiness check](../scripts/check-pr-dependencies-ready.py) with `--tasks` on a fresh public plan copy for every unit, including resumes. Require `[Done]` for outside dependencies such as clarifications and for linked PR gates.
 
+Verify shared tools before dispatching dependent work, including repairs. Run [fast checks](../../test-standards/SKILL.md#fast-feedback) after relevant changes and before expensive runs.
+
 Ask once for a PR-label checkout in an interactive run. With `--auto`, follow the checkout script. Only new branches with parents need ancestry and stray-commit checks. Halt on failure.
 
 Capture a baseline before the unit's first dispatch. Save the suite inventory, log path, and failure signatures. A timed-out or failed capture leaves those fields empty.
@@ -426,7 +428,9 @@ The root checks commits and harness approval. On resume, reconcile IDs, checkout
 
 A timeout, blocked or partial report, or failed commit check goes to **Record failures and advance**. An accepted report enters at the advancement step.
 
-Task agents commit their work. For each TDD task, `tdd-red-verifier` judges RED and commits tests or approves a temporary check. Then `tdd-green-coder` writes and commits only GREEN. Commit refactors separately. Wait until the gates for batch-wide reviews.
+Task agents commit their work. `tdd-red-verifier` reviews assertions and matches each intended failure before committing tests or approving a temporary check. `tdd-green-coder` writes and commits only GREEN.
+
+Commit refactors separately. Wait until the gates for batch-wide reviews.
 
 ### Record failures and advance
 

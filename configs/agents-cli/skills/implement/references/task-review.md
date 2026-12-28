@@ -63,6 +63,8 @@ After reassessment or handoff, replay the task's saved decision without spending
 
 On review `retry`, require `fail` with `can_review` and current evidence. Dispatch only independently confirmed blockers marked `repair` and authorized by §4. Batch them even when other IDs remain held. Hold retries without eligible repairs.
 
+Within each authorized repair batch, fix and verify shared tooling before dependent repairs. Hold only repairs that need a blocked prerequisite. Repeat the affected [fast checks](../../test-standards/SKILL.md#fast-feedback) after each relevant edit.
+
 Run [focused checks](../../proof-review/SKILL.md) first. Send full diff, history, current results and [repair scope](../../reviewer-standards/SKILL.md). Require verified closures, passing checks, fresh full-task harness PASS and `pass` for §5.4.
 
 Honor ordinary stops and review limits. On `stuck` use §5.3. Without independent or resumable work, report missing evidence and halt (§5.5).

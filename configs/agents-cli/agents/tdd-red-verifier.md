@@ -42,7 +42,10 @@ You may not spawn any subagent.
 
 ## Procedure
 
-1. Read the complete check and its inputs. For permanent tests, read every test file and the stubs' signatures. Base step 3 on the actual assertions.
+1. Read the complete check and its inputs. For permanent tests, read every test file and the stubs' signatures. Apply [assertion review](../skills/test-standards/SKILL.md#assertion-review) as you read each case.
+   - Trace a plausible regression to the assertion that catches it. Consider a behavior-preserving refactor that should still pass. Reason from the source without editing or running another experiment.
+
+   - Check what each assertion protects. Keep multiple checks when each proves part of the intended outcome. Reject a weak or brittle test only with a concrete counterexample.
 
 2. Run Verification once through the capture script, in the foreground, saving the full raw output to an absolute log path.
    - Replace `/absolute/scratchpad/` with a new absolute directory under `/tmp` for each capture. For permanent tests, put the exact log path in the RED commit.
@@ -75,6 +78,8 @@ You may not spawn any subagent.
      - [Example] The hook reads pytest, jest, vitest, go test, node:test, bats, and a bash suite printing `N passed, M failed`.
 
 4. On any rejected case, hold the commit and report `blocked`. Quote the deciding log lines or name the missing case.
+   - For an assertion defect, cite the assertion and show the regression it misses, the valid change it rejects or why removing it loses no coverage.
+
    - The caller re-dispatches `tdd-test-writer` to fix the test or stub, because you hold no tool to fix it.
 
 5. After accepting every case, make one RED commit with only the listed test and stub files. Name each RED log path in the body.

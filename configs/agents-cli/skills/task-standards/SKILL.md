@@ -43,8 +43,10 @@ Small tasks help agents do good work without the original conversation. Agents c
 
 ## Ordering and dependencies
 
-- [Instruction] Order tasks by what they unblock, regardless of the order in the feature description.
-  - [Why] Following the description in order can delay work that has no dependencies.
+- [Instruction] Order tasks by what they unblock, including shared verification tools as prerequisites for every task that needs them.
+  - [Why] A broken checker can block several workers even when their edits touch separate files.
+
+  - [Example] Repair the shared Pyright configuration before dispatching tasks whose tests need it. Independent tasks can start immediately.
 
 - [Instruction] Start with the task that unblocks the most other tasks. Count every task that depends on it, directly or indirectly.
   - [Why] Delaying that task delays every task that depends on it.
