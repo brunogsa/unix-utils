@@ -50,7 +50,7 @@ flowchart TD
   resolve["Resolve inputs"]:::start
   prepare["Prepare the run"]
   dispatch["Dispatch review legs"]
-  collect["Collect results"]
+  collect["Confirm each result as it arrives"]
   merge["Merge verdicts"]
   select["Select fixes"]
   apply["Apply and report"]
@@ -59,10 +59,10 @@ flowchart TD
   resolve -->|"Inputs and fix policy resolved"| prepare
   resolve -->|"Invalid or unresolved inputs"| stop
   prepare -->|"Full review or new diff"| dispatch
-  prepare -->|"New context finding only"| merge
+  prepare -->|"New context finding only"| collect
   prepare -->|"Completed checkpoint without open work"| stop
-  dispatch -->|"Parallel leg results and failed runs"| collect
-  collect -->|"Usable verdicts and recorded failures"| merge
+  dispatch -->|"Each completed run"| collect
+  collect -->|"All runs and confirmations accounted for"| merge
   merge -->|"Verified verdict, merge fallback, or no source verdict"| select
   merge -->|"Pending judgment, missing evidence or blocked"| stop
   apply -->|"Authorized batch under shared history"| focus["Check repairs and callers within /address-verdicts"]:::added
@@ -194,7 +194,7 @@ flowchart TD
   n13m -->|"GO · parallel"| n13i[["13i. /metrics-review · judge"]]:::skill
   n13m -->|"GO · parallel"| n13j[["13j. /docs-review"]]:::skill
   n13m -->|"GO · parallel"| n13k[["13k. /agents-md-review"]]:::skill
-  n13b & n13c & n13d & n13e & n13f & n13g --> n13l["13l. Collect results"]
+  n13b & n13c & n13d & n13e & n13f & n13g --> n13l["13l. Collect each result on arrival"]
   n13h & n13i & n13j & n13k & n13n --> n13l
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -208,18 +208,22 @@ flowchart TD
 ~~~mermaid
 flowchart TD
   n14(["14. Dispatched review runs"]):::start --> n15{"15. Step 4 · Run finished with usable output?"}
-  n15 -->|"Yes"| n15a["15a. Keep verdict file"]
+  n15 -->|"Yes"| n15a["15a. Save evidence and release this worker"]
   n15 -->|"No"| n15h{"15h. Machine headroom gives GO for retry?"}
   n15h -->|"Waits exhausted"| n15d
-  n15h -->|"GO"| n15b["15b. Retry that run once"]
+  n15h -->|"GO"| n15b["15b. Retry that run once alongside other runs"]
   n15b --> n15c{"15c. Retry succeeded?"}
   n15c -->|"Yes"| n15a
   n15c -->|"No"| n15d["15d. Record run failure"]
   n15d --> n15e{"15e. Leg has any finished run?"}
   n15e -->|"No"| n15e1["15e1. Add an Important finding for missing review"]
-  n15e -->|"Yes"| n16["16. Send available files and failures to merge"]
+  n15e -->|"Yes"| n16["16. Await every run, failure and confirmation"]
   n15e1 --> n16
-  n15a --> n16
+  n15a --> n15f{"15f. Outstanding IDs at reviewed SHA?"}
+  n15f -->|"Empty or exactly covered"| n15g["15g. Record coverage and retain run identity"]
+  n15f -->|"Yes, as slots open"| n15i["15i. /dispatch-and-verify-agents · fresh confirmation reviewer · agent-pinned · ∥ background"]:::skill
+  n15i --> n15g
+  n15g --> n16
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -237,11 +241,11 @@ flowchart TD
 
 ~~~mermaid
 flowchart TD
-  n17(["17. Available leg results"]):::start --> n18{"18. Any verdict file?"}
+  n17(["17. All runs and independent results"]):::start --> n18{"18. Any verdict file?"}
   n18 -->|"No"| n18b
-  n18 -->|"Yes"| n18a["18a. Release workers and confirm outstanding IDs via /dispatch-and-verify-agents"]:::skill
+  n18 -->|"Yes"| n18a["18a. Reconcile aliases, disagreements and evidence across runs"]
   n18a --> n18b{"18b. Complete checks, rulings and specialist dispositions?"}
-  n18b -->|"Yes, sources"| n19["19. Count findings in each source"]
+  n18b -->|"Yes, sources"| n19["19. Count findings before deduplication"]
   n18b -->|"Yes, empty"| n22
   n18b -->|"Gap"| n18c{"18c. Outstanding IDs resolved within retry limits?"}
   n18c -->|"Yes, recheck coverage"| n18b
@@ -276,7 +280,7 @@ flowchart TD
   n24 -->|"Colleague, /pr-review or edits held"| n29
   n24 -->|"Yes"| n25{"25. Preflight found eligible candidates?"}
   n25 -->|"Empty or failed"| n28
-  n25 -->|"Yes"| n26["26. Judge reads verdict · reviewer · agent-pinned · serial background"]:::dispatch
+  n25 -->|"Yes"| n26["26. Step 4.2 · One triage · reviewer · agent-pinned · serial background"]:::dispatch
   n26 --> n27{"27. Proposals match each eligible heading exactly once?"}
   n27 -->|"Yes"| n27a["27a. Add validated AI markers to verdict headings"]:::state
   n27 -->|"No"| n27b["27b. Retry the read-only judge once"]
@@ -284,7 +288,7 @@ flowchart TD
   n27c -->|"Yes"| n27a
   n27c -->|"No"| n27d["27d. Report judge failure, keep planned-test selection"] --> n28
   n27a --> n28
-  n28 --> n29["29. Pin authorized IDs or leave selection empty"]
+  n28 --> n29["29. Verify batch permissions and optional limits of 1/3/5 by tier"]
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -305,9 +309,9 @@ Check the local commit, PR state, and the latest review stamp before pushing. Re
 ~~~mermaid
 flowchart TD
   n30(["30. Selection ready"]):::start --> n31{"31. Any findings to apply?"}
-  n31 -->|"Yes"| n31a["31a. /address-verdicts · check each batch under the saved decision"]:::skill
+  n31 -->|"Yes"| n31a["31a. /address-verdicts · group proven common causes under the saved decision"]:::skill
   n31 -->|"No"| n31b
-  n31a -->|"Fix outcomes and focused verification"| n31b[["31b. /proof-review · validate the final commit"]]:::skill
+  n31a -->|"Per-ID outcomes and independent verification"| n31b[["31b. /proof-review · validate the integrated final commit once"]]:::skill
   n31b --> n31c{"31c. Review passes with complete verification and final proof?"}
   n31c -->|"Yes"| n32["32. Step 6.2 · Record unreviewed commits in verdict"]:::state
   n31c -->|"No"| n31d["31d. Hold publication and report unresolved work"]
@@ -377,7 +381,7 @@ def quality_gate(args):
         context = call_review_common_prepare(run_dir, base_ref, review, intent)  # 11 ·
     no_code_review = shortcut_allowed_for_complete_checkpoint(review, context) # 11a ·
     if no_code_review and context_finding and context_finding.is_new:
-        verdicts = context_finding_source(context_finding)            # 9c ·
+        verdicts = collect_verdicts([], run_dir, context_finding)       # 9c ·
     elif no_code_review and review.already_reviewed:
         return print_already_reviewed(reviewed_commit)                # 9a ·
     elif no_code_review and not context.has_changes:
@@ -411,6 +415,8 @@ def quality_gate(args):
     planned = confirmed_authorized_missing_tests(policy, merged or planned_test_source(verdicts), decision)
     # 29 ·
     selection = permitted_repairs_only(policy, decision, merged if triage_ok else None, planned)
+    verify_optional_batch_authority_and_shared_limit(selection, tier=review.tier)
+    group_selected_ids_by_proven_common_repair_preserving_evidence(selection)
     # 30 ·
     apply_ledger = None
     final_head = reviewed_commit
@@ -495,36 +501,29 @@ def dispatch_review_legs(inputs):
 # 14 ·
 def collect_verdicts(runs, run_dir, context_finding):
     verdicts = context_finding_source(context_finding)
-    for leg in runs.legs:
-        finished_runs = []
-        for run in finish_runs(leg):
-            # 15 · Step 4
-            if not run.has_usable_verdict and machine_headroom_gives_go(): # 15h ·
-                # 15b ·
-                run = retry_once(run)
-            # 15c ·
-            if run.has_usable_verdict:
-                # 15a ·
-                finished_runs.append(run)
-            else:
-                # 15d ·
-                record_failed_run(run_dir, run)
-
-        # 15e ·
-        if finished_runs:
-            verdicts.append(combine_finished_runs(leg, finished_runs))
-        else:
-            # 15e1 ·
-            record_missing_leg_finding(run_dir, leg)
-
-    # 16 ·
-    return group_verdicts_by_lens(verdicts)
+    for run in as_completed_with_supplemental_sources(runs, verdicts):
+        # 15 · Step 4
+        if run.failed_first_attempt and machine_headroom_gives_go():  # 15h ·
+            runs.schedule_retry_once(run)                             # 15b ·
+            continue
+        if not run.has_usable_verdict:                                # 15c ·
+            record_failed_run(run_dir, run)                           # 15d ·
+            if leg_finished_without_usable_runs(run):                 # 15e ·
+                record_missing_leg_finding(run_dir, run.leg)          # 15e1 ·
+            continue
+        save_source_and_release_worker(verdicts, run)                 # 15a ·
+        outstanding = ids_without_identical_independent_rulings(run)  # 15f ·
+        if outstanding:
+            queue_fresh_confirmation_in_released_slots(outstanding)   # 15i ·
+        record_run_coverage_including_empty_batches(run)              # 15g ·
+    wait_for_all_confirmations_and_record_outcomes(verdicts)           # 16 ·
+    return verdicts
 
 
 # 17 ·
 def merge_verdicts_or_keep_sources(verdicts, run_dir, review_scope):
     # 18 ·
-    confirmations = reuse_or_confirm_outstanding_ids_with_shared_dispatch(verdicts)  # 18a ·
+    confirmations = reconcile_all_results_and_disputes(verdicts)      # 18a ·
     if not all_confirmations_usable(confirmations):                    # 18b ·
         confirmations = retry_and_diagnose(confirmations)              # 18c ·
         if not all_confirmations_usable(confirmations):
@@ -545,7 +544,7 @@ def merge_verdicts_or_keep_sources(verdicts, run_dir, review_scope):
 
     move_refactor_and_auto_review_sources_into_run_directory(verdicts, run_dir)
     # 21a ·
-    settle_confirmations_and_tasklist_items(merged, run_dir)
+    settle_eligible_items_and_retain_pending_scouts(merged, run_dir)
     return merged
 
 

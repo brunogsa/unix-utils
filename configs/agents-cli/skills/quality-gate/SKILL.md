@@ -11,15 +11,15 @@ cap-harness-minutes-runs: 7
 
 §3 runs parallel reviews called legs. §4.1 writes `review_quality-gate_<branch>_<ts>.md` locally, metrics first.
 
-Time each §3 leg, §4.1, §4.2 and each dispatch to apply fixes in §6 using `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end`.
-Use distinct labels such as `3-refactor` and `6-apply-1`. Pair each end with its start or the command exits 2.
+Pair `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end` marks for each leg, confirmation, consolidation, selection and fix dispatch. Use [distinct labels](references/phase-timing-rationale.md).
 
-Target 30 minutes for §3. Finish all legs. Exclude triage and application. Leave §7 untimed.
+Target 30 minutes for §3. Finish all legs. Leave §7 untimed.
 
 ## Render a review stamp
 
 For `/quality-gate render-review-stamp <body-file> [--reviewed <full SHA>]`, run `python3 scripts/pr-review-stamp.py render <body-file>` with the optional reviewed SHA and return stdout.
-This operation reads the local body without running a review or writing to GitHub.
+
+Read only the local body. Skip review and GitHub writes.
 
 ## Usage
 
@@ -48,7 +48,7 @@ This operation reads the local body without running a review or writing to GitHu
   Each worker and lens receives the path and checks claims against source and proof.
 
   Keep the caller's risk file.
-- Pass `--runs` only on explicit developer requests for repeats. Default to 1 at every tier. Accept integers 1-3 only, without clamping.
+- Use `--runs` only on explicit developer requests for repeats. Default to 1. Accept integers 1-3 only, without clamping.
 - Before starting legs, exit nonzero for unknown flags or invalid counts (`-1`, `0`, `4`, `2.5`, `two`). Name the error and allowed range for counts.
 
 ### Risk tier
@@ -153,9 +153,9 @@ Check headroom, then dispatch [independent report-only legs](references/prepare-
 
 ## 4. Collect the reports
 
-Verify every path contains its verdict or explicit no-findings result. Collect [additional artifacts](references/prepare-and-dispatch.md#collect-the-artifacts).
+As each run finishes, verify its verdict or explicit empty result and start [independent confirmation](references/confirmation-pass.md) alongside unfinished legs at `<REVIEWED>`.
 
-Keep partial reports. Ignore worker messages for reporting.
+Collect [artifacts](references/prepare-and-dispatch.md#collect-the-artifacts) and partial files. Ignore worker messages for reporting.
 
 Retry each failed run alone once including missing or empty files. Count failures once, flag still-missing files and record losses in `<RUN_DIR>/leg-failures.md`.
 
@@ -167,17 +167,17 @@ For [base merges alone](references/re-review.md#3-the-new-diff) without new inte
 
 Write empty `## Findings` and continue to §6.2 and §7.
 
-For leg files, intent findings or failures [merge and verify](references/merge-and-verify-verdict.md).
+Require [confirmation](references/confirmation-pass.md) including repeats and empty batches. Resolve disagreements before [merge and verification](references/merge-and-verify-verdict.md).
 
-Require [confirmation](references/confirmation-pass.md) and replay decisions even for empty batches.
+Replay decisions. Hold incomplete reviews before triage, edits or publication.
 
-Hold incomplete reviews before triage, edits or publication.
-
-On Pass follow [locking, offload and deletion](references/item-lifecycle.md). Convert this run's Scout, Side and Harness TaskList items to findings or `SKIPPED (<reason>)` lines.
+On Pass follow [item handling](references/item-lifecycle.md) for Scouts, Side and Harness tasks. Retain inherited and uncertain Scouts until resolved.
 
 ### 4.2. Triage the verdict in auto-solve
 
-Validate [fix proposals](references/fix-judge.md) only for authorized local auto-solve after verified merge and confirmation. Skip fallback, colleagues and `/pr-review`.
+After verified merge, run [one triage](references/fix-judge.md) only for authorized local auto-solve. Skip fallback, colleagues and `/pr-review`.
+
+Cap optional fixes at 1 Low, 3 Medium or 5 High. Count separately authorized goal-related inherited patches against that same limit. Exempt mandatory repairs. Verify batch authorization before edits.
 
 ## 5. Select required planned tests
 
@@ -212,7 +212,7 @@ Only direct developer runs with open PRs can [confirm publication and refresh de
 
 Lead with [merged-or-closed warning](references/unreviewed-commits-and-refresh.md#report-publication) if applicable, then timing. Otherwise lead with timing.
 
-Mark the last open phase's `end`. Paste `scripts/quality-gate-clock.py report <RUN_DIR> --repo <repo name> --branch <branch>` output verbatim or `timing: not measured` on failure.
+End open phases. Paste `scripts/quality-gate-clock.py report <RUN_DIR> --repo <repo name> --branch <branch>` output verbatim or `timing: not measured` on failure.
 
 Point to `scripts/quality-gate-clock.py history`.
 
@@ -256,7 +256,7 @@ Report-only groups non-planned-test findings under `Not judged` for selection. E
 
 Tell the developer they can mark findings `[AI!]` for a later `/address-verdicts` run or rerun `/quality-gate --auto`.
 
-Link triage judge's soft-target overrun reasons and file. Count dismissals or print `dismissed: not counted (no judge file)`.
+Report optional fixes against hard limits of 1/3/5 by tier. Separate inherited work and exempt mandatory repairs. Link decisions. Count dismissals or print `dismissed: not counted (no judge file)`.
 
 Use `judge: not run (no eligible findings)` for empty success, `judge: FAIL (<reason>)` for errors or `judge: not run (merge fell back)`.
 
@@ -284,9 +284,9 @@ List only TaskList IDs for Scouts from triage, application, fix review or correc
 
 ## Tools and background
 
-The [phase clock](scripts/quality-gate-clock.py) records timings. The [stamp tool](scripts/pr-review-stamp.py) reads and renders PR checkpoints. See the [tests](scripts/tests/) when maintaining these tools.
+See the [phase clock](scripts/quality-gate-clock.py), [PR stamp tool](scripts/pr-review-stamp.py) and [tests](scripts/tests/) for maintenance.
 
-For design background see [phase timing](references/phase-timing-rationale.md) and [review dispatch and fixes](references/dispatch-and-apply-rationale.md).
+For design background see [review dispatch and fixes](references/dispatch-and-apply-rationale.md).
 
 ## Flowchart (human-facing)
 

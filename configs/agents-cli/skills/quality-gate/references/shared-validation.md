@@ -8,6 +8,8 @@ For [focused checks and delivery](../../proof-review/SKILL.md), share the run di
 
 ## Final commit
 
+Run the required full command once on the integrated repairs at the final SHA. Keep focused verification per ID. A corrective commit needs fresh final proof. Grouping repairs never extends receipt validity.
+
 For §6, pass `quality-gate-run-dir: <RUN_DIR>` as context in this session. The main agent handles the final `--test-cmd` and named integration proofs accepted from `/address-verdicts`.
 Give workers the exact commands and scopes for any lint or type checks the gate accepts for final validation.
 

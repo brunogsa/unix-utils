@@ -83,6 +83,8 @@ Use BSD/macOS and GNU/Linux common commands and flags. Avoid `date -d` and `read
 
 ## Dispatch the reviews
 
+Keep discovery running while [confirmation](confirmation-pass.md) uses released slots. Track each run and retry by leg, run number, path and reviewed SHA in the same round. Serialize history updates and respect the shared worker limit.
+
 After GO, start fresh parallel workers under [shared dispatch](../../dispatch-and-verify-agents/SKILL.md). Override nested reviewer instructions explicitly in every prompt. Include required outcomes for prior IDs. Use focused [repair scope](re-review.md).
 
 For PR review and colleague runs, disable tooling and repository repairs before preparing inputs. Preserve the caller’s trusted execution limits.
@@ -111,4 +113,5 @@ The Scout worker uses the established Scout verdict and classification paths. As
 - Collect each proof verdict and evidence section. Write the proof once to the local `proof_<branch-slug>.md`, naming the commit and preserving other sections.
 
   For every prepared `pr-review` invocation, keep proof in the verdict and leave local evidence files untouched.
-- A `[Pre-Existing]` finding stays outside the apply list regardless of its source. A proof finding remains report-only.
+
+- Keep inherited and uncertain findings outside the ordinary apply list. Follow [separate authorization](fix-judge.md) for inherited work. Proof findings remain report-only.

@@ -4,7 +4,7 @@ Use only the stamp for empty comparisons without new findings or unfinished revi
 
 ## Merge and assemble
 
-Require [confirmation](confirmation-pass.md). Track IDs through exclusions, merge and renumbering. Keep counts and source paths in CWD.
+Finish [confirmation](confirmation-pass.md) before deduplication. Reconcile the source inventory with every run, retry, empty result, failure and supplemental finding. Track IDs through exclusions, merge and renumbering. Keep counts and source paths in CWD.
 
 Include every dispatched path (specialists, proof, Scout, metrics judge) and any `<RUN_DIR>/detector-edits.md`.
 
@@ -104,7 +104,8 @@ Then append two sections after `## Dropped`, in this order, each as its own `##`
   - Examples include live-service behavior a payment call needs or a review leg that failed.
   - Write the single line `none` when every check ran.
 
-Follow [Scout settlement](../../scout-review/SKILL.md). Queue in-goal items for deletion only after completing the required offload and verifying each exact outcome.
-Complete each already-fixed item, keep the rest and write `<RUN_DIR>/scout-outcomes.md`.
+Follow [Scout settlement](../../scout-review/SKILL.md) and [item handling](item-lifecycle.md). Keep inherited, uncertain and off-goal items pending. Queue only eligible in-goal items for deletion after required offload and exact outcome checks.
+
+Complete eligible already-fixed items, keep the rest and write `<RUN_DIR>/scout-outcomes.md`.
 
 **On Fail**, follow [`merge-check-failure.md`](merge-check-failure.md) to restore the sources and leave Scout tasks pending.

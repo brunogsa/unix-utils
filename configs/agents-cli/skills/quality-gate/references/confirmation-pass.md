@@ -1,16 +1,32 @@
 # Confirm each leg's verdict file
 
-In §4.1 the coordinator follows [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) in both clients. Include every leg and supplemental source regardless of patch size. Require all assigned results even on empty input.
+In §4 the coordinator follows [shared dispatch](../../dispatch-and-verify-agents/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) in both clients. Include every leg, repeat and supplemental source regardless of patch size.
 
 ## Run the confirmation
 
-Match source numbers to stable IDs by evidence. Save aliases and counterevidence. Release discovery workers. Reuse only equivalent independent rulings with complete evidence, including metrics.
+As each source arrives, save its path, leg, run, evidence and explicit empty outcome or finding IDs. Release each finished worker, including failed attempts. Reclaim the slot after confirmed release.
 
-Send outstanding IDs to a fresh sibling `reviewer` in confirmation mode with the [report rubric](../../write-review-report/SKILL.md), pinned evidence and applicable instructions. Include exact PR target, default branch and parent merge status for base claims. Record unknowns and whether readers would take the wrong action.
+Continue collecting results during confirmation. Include findings from intent-only reviews and failed legs as soon as their evidence is ready.
+
+Match source numbers to stable IDs by evidence. Save aliases, earlier rulings, repairs and counterevidence. Reuse an independent ruling once only for identical ID, round, reviewed SHA, criteria and evidence, including metrics.
+
+Start each ready batch as headroom and slots allow. Queue excess work. Keep discovery and judgment independent. Keep the same pending round and pinned SHA throughout.
+
+Send each nonempty batch of outstanding IDs to a fresh sibling `reviewer` in confirmation mode with the [report rubric](../../write-review-report/SKILL.md), pinned evidence and applicable instructions.
+
+Include exact PR target, default branch and parent merge status for base claims. Record unknowns and whether readers would take the wrong action.
 
 Require evidence, reasons and confidence from 0.0 to 1.0 per ID. Drop supported rejections and sub-80% claims with reasons. Never turn them into questions. Hold unsupported or conflicting rulings.
 
-Use chunks of 32 findings, or 20 without measurements. Validate exact coverage across chunks before merging.
+Use chunks of 32 findings, or 20 without measurements. Track each assignment separately. Record a valid empty batch without dispatching a judge. Require checks and approvals even then.
+
+## Reconcile before merging
+
+Wait for every run, retry, supplemental source and confirmation. Reconcile aliases across legs with the original IDs. Send disputed matches and changed evidence for independent resolution within the retry rules. Never vote by run count.
+
+Require one supported ruling per outstanding ID and all assigned confirmation results, including specialist dispositions. Recheck coverage against pinned assignments and measured revision. Hold confirmation gaps or unresolved conflicts before deduplication, merge, triage or edits.
+
+Keep discovery failures in the [failure report](failed-runs-and-multi-run-merge.md). A failed leg cannot supply an empty result or clear a required check.
 
 ## Count a confirmation as failed
 

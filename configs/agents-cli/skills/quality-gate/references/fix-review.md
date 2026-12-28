@@ -4,6 +4,12 @@ Pass `quality-gate-run-dir: <RUN_DIR>` to `/address-verdicts` with `review.json`
 
 Validate expected inputs and measured revision independently at each [handoff](../../dispatch-and-verify-agents/SKILL.md).
 
+Group selected IDs into one `/address-verdicts` assignment only when evidence proves a common cause and one repair covers all sites under compatible routing and permissions.
+
+Keep distinct causes separate even in one file. Keep separately authorized inherited patches apart from branch repairs.
+
+Carry each ID's aliases, prior evidence, ruling, authorization, expected result and checks. Require independent verification and ledger outcomes per ID, including partial failures. Close each ID only on its own proof.
+
 Resume focused checks on repairs and affected callers with the same history. Require explicit closure evidence and current approvals. Return corrective commits, actions, open IDs and checks in the ledger. Reconcile missing or contradictory results before proceeding.
 
 Report `failed` for unresolved fixes, `passed` or `corrected` for verified batches and `fix verification: not applicable` without commits. Preserve original and corrective SHAs and reasons. Missing verification of commits fails.
