@@ -2,7 +2,7 @@
 name: logging-standards
 description: Use when adding, changing or reviewing logs, progress updates or traces. Covers what to log, which level to use and how to protect sensitive data.
 user-invocable: false
-instructions-budget: 15
+instructions-budget: 13
 ---
 
 # Logging standards

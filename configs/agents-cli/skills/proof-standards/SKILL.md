@@ -2,7 +2,7 @@
 name: proof-standards
 description: "Use when choosing, collecting or reviewing evidence for a claim. Defines the seven proof levels, category minimums and how to tell whether a result still applies."
 user-invocable: false
-instructions-budget: 7
+instructions-budget: 9
 ---
 
 # Proof standards

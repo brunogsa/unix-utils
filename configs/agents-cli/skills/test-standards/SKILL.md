@@ -3,7 +3,7 @@ name: test-standards
 description: "Use when writing or reviewing tests, choosing what to run locally or in CI, or investigating flaky tests and regressions."
 user-invocable: false
 words-budget: 4096
-instructions-budget: 52
+instructions-budget: 55
 ---
 
 # Test standards

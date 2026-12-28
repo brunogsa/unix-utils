@@ -2,7 +2,7 @@
 name: code-comment-standards
 description: Use before writing, editing, reviewing or formatting source comments, JSDoc or docstrings. Decide what to keep and how to express the rest in code.
 user-invocable: false
-instructions-budget: 15
+instructions-budget: 10
 ---
 
 # Code comment standards

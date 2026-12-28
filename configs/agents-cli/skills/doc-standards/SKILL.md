@@ -2,7 +2,7 @@
 name: doc-standards
 description: Use before writing, editing or reviewing documents, including Markdown, design docs, ADRs, README files and agent instructions. Use for page limits, counting pages and citing sources.
 user-invocable: false
-instructions-budget: 15
+instructions-budget: 14
 ---
 
 # Documentation standards

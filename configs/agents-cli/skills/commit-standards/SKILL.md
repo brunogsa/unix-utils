@@ -2,7 +2,7 @@
 name: commit-standards
 description: "Use when a change passes checks and is ready to commit, when planning or drafting commits, running Git commit, push or checkout, or responding to a Git guard rejection."
 user-invocable: false
-instructions-budget: 14
+instructions-budget: 13
 ---
 
 # Commit standards
