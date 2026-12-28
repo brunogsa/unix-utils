@@ -667,7 +667,14 @@ def save_review(*, path: Path, update_path: Path) -> None:
         fail(f"cannot save review for {path}: {error}")
 
 
+def supervise(state_file: Path, request: dict) -> dict:
+    return {}
+
+
 def main(argv: list) -> int:
+    if len(argv) == 2 and argv[0] == "--supervise":
+        print(json.dumps(supervise(Path(argv[1]), json.load(sys.stdin))))
+        return 0
     if len(argv) == 2 and argv[0] == SAVE_REVIEW and argv[1] in HELP_FLAGS:
         print_save_review_help()
         return 0

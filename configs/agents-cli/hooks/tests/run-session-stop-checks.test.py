@@ -158,13 +158,26 @@ class TestGateBlocks:
 
         assert run.result.stdout == '{"decision": "block", "reason": "stub agent-contract gate"}\n'
 
-    def test_lets_the_implement_gate_block_before_the_coverage_and_rename_gates(self, orchestrate, session_id):
+    def test_preserves_the_coverage_gate_when_implementation_has_only_a_working_phase(self, orchestrate, session_id):
         write_state(session_id, "tasks")
 
         run = orchestrate(stop(session_id), blocking=["STUB_SDD_BLOCKS", "STUB_RENAME_GUARD_BLOCKS"])
 
-        assert "is still in phase 'tasks'" in run.decision["reason"]
-        assert run.notified == ""
+        assert_blocked_quietly(run, "stub sdd gate")
+
+    def test_lets_a_paused_run_stop_while_preserving_unrelated_checks(self, orchestrate, session_id):
+        write_state(session_id, "tasks")
+        payload = stop(session_id, hook_event_name="Stop", last_assistant_message="Waiting for permission.")
+
+        guarded = orchestrate(payload, blocking=["STUB_RENAME_GUARD_BLOCKS"])
+        paused = orchestrate(payload)
+
+        assert paused.result.returncode == 0
+        assert set(paused.decision) == {"systemMessage"}
+        assert "tasks" in paused.decision["systemMessage"]
+        assert paused.notified == "done"
+        assert guarded.decision == {"decision": "block", "reason": "stub rename guard gate"}
+        assert guarded.notified == ""
 
     def test_drops_every_gates_stderr(self, orchestrate, session_id):
         run = orchestrate(stop(session_id), blocking=["STUB_RENAME_GUARD_BLOCKS"], in_subprocess=True)
