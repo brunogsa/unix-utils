@@ -7,8 +7,12 @@ import subprocess
 import sys
 from importlib import import_module
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from session_reinjection_test_support import pretend_notes_owned_by_another_user
 
 
 HOOKS = Path(__file__).resolve().parents[1]
@@ -347,12 +351,55 @@ def test_holds_activation_when_a_state_directory_link_mimics_a_clean_home(home, 
 
 def test_holds_activation_when_another_user_owns_the_empty_state_directory(home, retire, monkeypatch):
     directory = reservation(home).parent
-    other_uid = directory.stat().st_uid + 1
     jobs = TerminalJobs()
-    with monkeypatch.context() as scope:
-        scope.setattr(os, "getuid", lambda: other_uid)
-        blockers = retire(home, jobs)
+    pretend_notes_owned_by_another_user(monkeypatch, directory)
+
+    blockers = retire(home, jobs)
 
     assert blockers
     assert directory.is_dir()
     assert jobs.cancelled == []
+
+
+@pytest.mark.parametrize(
+    "risk,reason",
+    [
+        pytest.param(0o777, "writable", id="world-and-group-write"),
+        pytest.param(0o775, "writable", id="group-write"),
+        pytest.param(0o757, "writable", id="world-write"),
+        ("symlink", "link"),
+        ("foreign-owner", "own"),
+    ],
+)
+def test_holds_retirement_before_inspection_or_state_creation_in_an_untrusted_home(
+    home, retire, monkeypatch, risk, reason,
+):
+    directory = reservation(home).parent
+    directory.rmdir()
+    jobs = Mock(wraps=TerminalJobs())
+    target = home.with_name("real-home")
+    with monkeypatch.context() as scope:
+        if risk == "symlink":
+            home.rename(target)
+            home.symlink_to(target)
+        elif risk == "foreign-owner":
+            pretend_notes_owned_by_another_user(scope, home)
+        else:
+            home.chmod(risk)
+
+        with patch.object(Path, "open", autospec=True, side_effect=Path.open) as opened:
+            blockers = retire(home, jobs)
+
+    assert any("home" in message.lower() and reason in message.lower() for message in blockers), blockers
+    opened.assert_not_called()
+    assert jobs.mock_calls == []
+    assert not os.path.lexists(directory)
+
+    if risk == "symlink":
+        assert home.is_symlink()
+        home.unlink()
+        target.rename(home)
+    home.chmod(0o755)
+    assert retire(home, jobs) == ()
+    jobs.snapshot.assert_called()
+    assert directory.is_dir()
