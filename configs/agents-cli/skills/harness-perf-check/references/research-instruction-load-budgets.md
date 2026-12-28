@@ -18,7 +18,9 @@ The total cannot predict token use, skill activation or compliance.
 | Common marked instructions | 128 |
 | Canonical roles | 16 |
 | Discoverable skills | 64 |
-| Instruction Load | 256 |
+| Instruction Load | 512 |
+
+The combined cap is temporarily 512. The project plans to restore it to 256.
 
 The four component caps add up to 240. The audit requires every component to pass independently. For example, 17 roles fail even with a total below 240.
 

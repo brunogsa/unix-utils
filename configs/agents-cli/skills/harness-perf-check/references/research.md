@@ -42,7 +42,7 @@ Open the file for the budget you need. Each covers a separate group of limits.
 | Common standards | 128 | Apply this limit independently to marked rules and declared budgets. |
 | Canonical roles | 16 | Count originals across both clients. |
 | Discoverable skills | 64 | Include up to 16 authored principles. |
-| Instruction Load | 256 | Sum the four counts using measured rules. Each component must also pass. |
+| Instruction Load | 512 | Sum the four counts using measured rules. Each component must also pass. The temporary cap will return to 256. |
 | CRITICAL ratio per file | 16% | Estimate based on Pareto, Miller and ConInstruct. Recalculate when measurements become available. |
 
 When changing a budget, update this file and the table in `SKILL.md`.

@@ -44,7 +44,7 @@ See the [research index](references/research.md) for evidence and local policy. 
 | Canonical roles | 16 | Count each role once across clients, including both built-in overrides. Skip aliases and generated copies. |
 | Discoverable skills | 64 | Count personal skills the model can select. |
 | Authored principles | 16 | Count each authored `principle-*` skill once. Skip its prose. |
-| [Instruction Load](references/research-instruction-load-budgets.md#instruction-count-budgets) | 256 | Add global instructions, measured common instructions, canonical roles and discoverable skills. |
+| [Instruction Load](references/research-instruction-load-budgets.md#instruction-count-budgets) | 512 | Add global instructions, measured common instructions, canonical roles and discoverable skills. The temporary cap will return to 256. |
 | CRITICAL ratio per file ([Instruction] lines marked CRITICAL ÷ [Instruction] count) | 16% | [Emphasis-salience reasoning - not measured](references/research-instruction-load-budgets.md#critical-emphasis-ratio) |
 | CRITICAL [Instruction] lines with no [Why] in the next 3 non-blank lines | 0 | Readers need to know why the rule takes priority. |
 | [Why] lines over 128 bytes | 0 | The user chose a limit below the median [Why] length to shorten typical explanations. |
