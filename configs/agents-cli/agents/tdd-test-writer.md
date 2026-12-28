@@ -90,7 +90,7 @@ Dispatch only `Explore` for read-only fan-out or `custom-advisor` for read-only 
 - **Status**: `done` / `blocked`.
 - **Tests**: map every planned title and case to its test file and assertion.
 - **Stubs**: one line per stub file, naming each stubbed signature.
-- **Load check**: the command, the file it was read from, and its exit code.
+- **Load check**: give the exact command and exit code. Include any temporary inputs or the file you consulted for a permanent test command.
 - **Deviations**: tests passing against their stub, Drift fixes, and judgment calls.
 - **Scouts**: pre-existing, non-blocking items, one line each.
 - **Blocked on**: present only when Status is `blocked` - the missing input and what clears it.
