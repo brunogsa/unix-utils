@@ -2,7 +2,6 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, replace
 import fcntl
 import json
-import os
 from pathlib import Path
 import re
 import runpy
@@ -75,6 +74,12 @@ def home(tmp_path, installation):
     installed = directory / "unix-utils"
     shutil.copytree(checkout, installed)
     shutil.copytree(workspace, directory / "orders")
+    tools = private_directory(directory / "clients")
+    (tools / "python3").symlink_to(sys.executable)
+    for client in Client:
+        stub = tools / client.value
+        stub.write_text('#!/bin/sh\nprintf "%s\\n" "$0" >> "$HOME/client-launches"\n')
+        stub.chmod(0o700)
     claude = private_directory(directory / ".claude")
     (claude / "hooks").symlink_to(installed / "configs/agents-cli/hooks", target_is_directory=True)
     return directory
@@ -150,7 +155,7 @@ def invoke(session, source=RESUME, **changes):
     fallback = f"python3 ~/unix-utils/configs/agents-cli/hooks/{HOOK} --client {owner.client} --version {VERSIONS[owner.client]}"
     command = commands[0] if commands else fallback
     argv = [item.replace("~/", f"{session.home}/") for item in shlex.split(command)]
-    env = {"HOME": str(session.home), "PATH": os.environ["PATH"], "PYTHONDONTWRITEBYTECODE": "1"}
+    env = {"HOME": str(session.home), "PATH": str(session.home / "clients"), "PYTHONDONTWRITEBYTECODE": "1"}
     result = subprocess.run(argv, input=json.dumps(event | changes), env=env, cwd=owner.repository,
                             capture_output=True, text=True, timeout=5)
     assert result.returncode == 0, result.stderr
@@ -464,13 +469,15 @@ def test_only_the_unresolved_operation_is_held_while_independent_work_can_contin
 
 
 @pytest.mark.parametrize("change", [{}, {"version": 1}, {"instance": "laptop-1"}, {"run": "old-orders"}])
-def test_distinguishes_confirmed_crashes_from_unknown_interruptions_without_restarting(session, approval, change):
+@pytest.mark.parametrize("source", [OPEN, RESUME])
+def test_distinguishes_confirmed_crashes_from_unknown_interruptions_without_restarting(session, approval, change, source):
     before = session.store.read()
-    unknown = warning(session, event="abnormal_exit", crashed=True).lower()
+    unknown = warning(session, source, event="abnormal_exit", crashed=True).lower()
     crash = session.record(event="abnormal_exit")
     owner = replace(before.owner, **{key: value for key, value in change.items() if key != "version"})
     save(session.folder / CRASH, dict(crash, owner=asdict(owner), version=change.get("version", before.version)))
-    report = warning(session).lower()
+    report = warning(session, source).lower()
+    assert not (session.home / "client-launches").exists()
     assert ("interrupt" in unknown, "crash" in unknown, "crash" in report) == (True, False, not change)
     assert "crash" in report or "interrupt" in report
     assert session.store.read() == before

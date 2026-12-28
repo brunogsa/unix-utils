@@ -290,6 +290,54 @@ def test_claude_reports_unlinked_work_once_through_its_existing_stop_gate(unlink
     assert len(registered(Client.CLAUDE, STOP)) == 1
 
 
+def open_claude_session(replay, session):
+    settings = json.loads((ROOT / REGISTRATIONS[Client.CLAUDE]).read_text())
+    command, = [
+        hook["command"] for group in settings["hooks"]["SessionStart"]
+        for hook in group["hooks"] if "report-execution-state.py" in hook.get("command", "")
+    ]
+    argv = [part.replace("~/", f"{replay.home}/") for part in shlex.split(command)]
+    payload = dict(hook_event_name="SessionStart", source="startup", cwd=replay.owner.repository, session_id=session)
+    return replay.execute(argv, payload)
+
+
+@pytest.mark.parametrize("client", [Client.CLAUDE])
+def test_unlinked_unfinished_main_claude_work_retains_a_bounded_failure_notice_on_startup(unlinked, unit_file):
+    replay, session = unlinked
+    path = unit_file("", "tasks")
+    save(path, json.loads(replay.state.read_text()) | {"session_id": session, "pr_label": "private-label"})
+    prior = path.read_bytes()
+    detail = "private-invoice-details" * 200
+    ignored = replay.stop(name="StopFailure", session_id=session, error="rate_limit", error_details=detail)
+    assert "decision" not in ignored and "reason" not in ignored
+    assert open_claude_session(replay, str(uuid4())) == {}
+    reply = open_claude_session(replay, session)
+    message = reply.get(MESSAGE, "")
+    assert "rate_limit" in message.lower().replace(" ", "_")
+    assert len(message) <= 1024
+    assert message in reply["hookSpecificOutput"]["additionalContext"]
+    assert all(value not in str(reply) for value in ("private-invoice", "private-label", session, str(path)))
+    assert path.read_bytes() == prior
+    assert not (replay.home / "observed").exists()
+    assert len(registered(Client.CLAUDE, "StopFailure")) == 1
+
+
+@pytest.mark.parametrize("client", [Client.CLAUDE])
+@pytest.mark.parametrize("case", ["child", "other-chat", "finished", "wrong-owner"])
+def test_child_and_unrelated_claude_failures_leave_no_startup_notice(unlinked, unit_file, case):
+    replay, session = unlinked
+    path = unit_file("", "presented" if case == "finished" else "tasks")
+    owner = str(uuid4()) if case == "wrong-owner" else session
+    save(path, json.loads(path.read_text()) | {"session_id": owner})
+    recipient = str(uuid4()) if case == "other-chat" else session
+    attributes = {"agent_id": "worker-7"} if case == "child" else {}
+    before = supervision_files(replay)
+    assert replay.stop(name="StopFailure", session_id=recipient, error="rate_limit", **attributes) == {}
+    assert open_claude_session(replay, session) == {}
+    assert supervision_files(replay) == before
+    assert not (replay.home / "observed").exists()
+
+
 def test_reports_a_missing_stop_session_without_reading_another_session(ready):
     before = supervision_files(ready)
 

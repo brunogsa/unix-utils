@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/tests"))
 from quality_metrics_support import commit_all, git, head_of, make_repo
 from supervision.activation import APPROVAL, STATE_ROOT
-from supervision.checkpoint import Checkpoint, Intent
+from supervision.checkpoint import Checkpoint, Intent, Need, PendingNeed, Unresolved
 from supervision.decision import Action, Cause, Client, GoalStatus, Owner
 from supervision.effects import Target
 
@@ -476,6 +476,101 @@ def test_a_linked_session_adopts_an_exact_first_read_match_once_and_keeps_the_re
     assert pub.run.store.read() == confirmed
 
 
+def prepare_batch(pub, unit, label):
+    pub.workflow = workflow(pub.target.revision, slug=f"orders-{unit}")
+    task = pub.workflow["tasks"][0] | {"id": unit}
+    if label:
+        plan = pub.home / f"plan_orders-{unit}.md"
+        plan.write_text(
+            f"## Task Breakdown\n\n### {unit}. Orders\n\n"
+            f"## PR Breakdown\n\n1. **PR-1** - Orders. Tasks: {unit}. Depends on: none.\n"
+        )
+        plan.chmod(0o600)
+        pub.label(1, publication_plan=str(plan), tasks=[task])
+    else:
+        pub.write(tasks=[task])
+
+
+@pytest.mark.parametrize("label", ["", "PR-1"], ids=["plain", "PR-1"])
+def test_a_completed_publication_permits_a_distinct_new_unit_with_the_same_label(publication, label):
+    pub = publication
+    prepare_batch(pub, "1", label)
+    pub.respond([pub.pull()])
+    adopted = pub.enroll()
+    assert adopted["action"] == ADOPT
+    prior = publication_store(pub, adopted)
+    confirmed = prior.read()
+    pub.run.state.unlink()
+    prepare_batch(pub, "2", label)
+    git(pub.run.owner.repository, "branch", PARENT)
+    pub.target = replace(pub.target, head=PARENT)
+    pub.slot.update(target=asdict(pub.target))
+    pub.respond([])
+    begun = pub.enroll()
+
+    assert pub.initial.get("action") == INITIALIZED, pub.initial
+    assert begun.get("action") == BEGUN
+    assert begun["owner"] != adopted["owner"]
+    assert begun["original"] != adopted["original"]
+    assert_blocked(pub.read(Request.BEGIN, **cursor(adopted), **pub.files))
+    assert prior.read() == confirmed
+    assert confirmed.outcomes[-1].evidence.is_file()
+
+
+@pytest.mark.parametrize("state", ["completed", "pending", "held"])
+def test_a_replayed_or_unfinished_publication_keeps_its_reservation(publication, state):
+    pub = publication
+    prepare_batch(pub, "1", "")
+    if state == "completed":
+        pub.respond([pub.pull()])
+    begun = pub.enroll()
+    assert begun["action"] == (ADOPT if state == "completed" else BEGUN)
+    prior = publication_store(pub, begun)
+    if state == "held":
+        intent, = prior.read().pending
+        prior.hold(intent=intent, expected_version=prior.read().version,
+                   outcome=Unresolved.AMBIGUOUS, need=Need.READBACK)
+    saved = prior.read()
+    prepare_batch(pub, "1" if state == "completed" else "2", "")
+    assert_blocked(pub.read(Request.INITIALIZE))
+    prepare_batch(pub, "1", "")
+    pub.finish_gates()
+    assert pub.read(Request.INSPECT)["original"] == begun["original"]
+    assert prior.read() == saved
+
+
+@pytest.mark.parametrize("change,number", [
+    pytest.param(Change.EDIT, NUMBER + 1, id="other-edit"),
+    pytest.param(Change.EDIT, None, id="null"),
+    pytest.param(Change.EDIT, 0, id="zero"),
+    pytest.param(Change.EDIT, -1, id="negative"),
+    pytest.param(Change.EDIT, False, id="boolean"),
+    pytest.param(Change.CREATE, NUMBER + 1, id="other-create"),
+])
+def test_a_damaged_adoption_receipt_cannot_confirm_a_different_or_missing_pull_request(publication, change, number):
+    pub = publication
+    if change == Change.EDIT:
+        pub.edit()
+    begun = pub.enroll()
+    assert begun["action"] == BEGUN
+    pub.respond(pub.pull() if change == Change.EDIT else [pub.pull()])
+    adopted = pub.reconcile()
+    assert adopted["action"] == ADOPT and adopted["number"] == NUMBER
+    store = publication_store(pub, adopted)
+    confirmed = store.read()
+    receipt = confirmed.outcomes[-1].evidence
+    original = receipt.read_bytes()
+    save(receipt, json.loads(original) | {"number": number})
+    pub.respond([], status=503)
+    assert_blocked(pub.read(Request.INSPECT))
+    assert_blocked(pub.read(Request.BEGIN, **cursor(adopted), **pub.files))
+    assert store.read() == confirmed
+    receipt.write_bytes(original)
+    pub.respond(pub.pull() if change == Change.EDIT else [pub.pull()])
+    assert pub.read(Request.INSPECT) == adopted
+    assert_reads_only(pub, edit=change == Change.EDIT)
+
+
 def interrupt_read(pub, enrollment, change):
     if change == Change.EDIT:
         pub.edit()
@@ -639,6 +734,39 @@ def test_preserves_read_only_adoption_with_a_native_goal_or_after_a_spent_retry(
 
 
 @pytest.mark.parametrize("checkout", ["controlled"], indirect=True)
+@pytest.mark.parametrize("outcome,need", [
+    (Unresolved.AMBIGUOUS, Need.READBACK), (Unresolved.EXHAUSTED, Need.USER_INPUT),
+])
+def test_an_uncertain_or_exhausted_publication_saves_its_hold_until_a_verified_match(publication, outcome, need):
+    pub = publication
+    pub.enroll()
+    intent = pub.observe_failure()
+    if outcome == Unresolved.EXHAUSTED:
+        retry = pub.reconcile()
+        assert retry["action"] == Change.CREATE
+        pub.bound = cursor(retry)
+    else:
+        pub.respond([], status=503)
+    before = pub.run.store.read()
+    assert not before.needs
+    assert_blocked(pub.reconcile())
+    held = pub.run.store.read()
+    assert held.needs == (PendingNeed(intent, outcome, need),)
+    assert held.pending == {intent}
+    assert held.spent_operations == before.spent_operations
+    assert held.version > before.version
+    assert json.loads((pub.run.folder / "current.json").read_text())["version"] == held.version
+    pub.respond([pub.pull()])
+    adopted = pub.reconcile(**cursor(pub.read(Request.INSPECT)))
+    assert adopted["action"] == ADOPT and adopted["number"] == NUMBER
+    confirmed = pub.run.store.read()
+    assert not confirmed.pending and not confirmed.needs
+    assert confirmed.spent_operations == before.spent_operations
+    assert confirmed.outcomes[-1].intent == intent
+    assert_reads_only(pub)
+
+
+@pytest.mark.parametrize("checkout", ["controlled"], indirect=True)
 def test_requests_one_safe_authorized_create_retry_after_temporary_failure_and_confirmed_absence(publication):
     pub = publication
     pub.enroll()
@@ -647,11 +775,12 @@ def test_requests_one_safe_authorized_create_retry_after_temporary_failure_and_c
     pub.body.unlink()
     with ThreadPoolExecutor(max_workers=2) as pool:
         first, second = list(pool.map(lambda _: pub.reconcile(), range(2)))
+    dispatches = [result for result in (first, second) if result.get("action") == Change.CREATE]
+    assert len(dispatches) == 1
+    assert_blocked(second if first == dispatches[0] else first)
+
     inspected = pub.read(Request.INSPECT)
     replay = pub.reconcile(**cursor(inspected))
-
-    dispatches = [result for result in (first, second, replay) if result.get("action") == Change.CREATE]
-    assert len(dispatches) == 1
     assert_blocked(replay)
     assert_private_copy(dispatches[0], "title_file", TITLE, pub.home)
     assert_private_copy(dispatches[0], "body_file", BODY, pub.home)

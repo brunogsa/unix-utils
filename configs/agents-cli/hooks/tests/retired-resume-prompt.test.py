@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import runpy
 import shlex
 import shutil
 import subprocess
@@ -18,6 +19,11 @@ from session_reinjection_test_support import pretend_notes_owned_by_another_user
 
 
 HOOKS = Path(__file__).resolve().parents[1]
+REPLAY = runpy.run_path(str(HOOKS / "tests/supervise-execution.test.py"))
+installations = REPLAY["installations"]
+installation = REPLAY["installation"]
+run = REPLAY["run"]
+ready = REPLAY["ready"]
 RETIREMENT = HOOKS / "lib" / "retired_resume_prompt.py"
 SENDER = "post-resume-prompt-after-api-error.py"
 SCHEDULE = f"python3 ~/.claude/hooks/{SENDER}"
@@ -96,6 +102,10 @@ class TerminalJobs:
 
 @pytest.fixture
 def terminal(home):
+    return recording_terminal(home)
+
+
+def recording_terminal(home):
     binary = home / "tmux"
     binary.write_text(
         '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOME/calls"\n'
@@ -104,6 +114,31 @@ def terminal(home):
     )
     binary.chmod(0o700)
     return {"HOME": str(home), "PATH": str(home), "TMUX": f"{home}/socket,1,0", "TMUX_PANE": PANE}
+
+
+@pytest.mark.parametrize("client", [REPLAY["Client"].CLAUDE])
+def test_active_linked_failure_holds_without_terminal_writes_or_scheduling(ready):
+    directory = ready.home
+    environment = recording_terminal(directory)
+    (directory / "python3").symlink_to(sys.executable)
+    unrelated = directory / ".claude-stopfailure-resume/invoice.count"
+    unrelated.parent.mkdir(mode=0o700)
+    unrelated.write_text(PENDING)
+    before = ready.store.read()
+
+    command, = REPLAY["registered"](ready.owner.client, "StopFailure")
+    argv = [word.replace("~/", f"{directory}/") for word in shlex.split(command)]
+    event = dict(session_id=ready.owner.session, cwd=ready.owner.repository, turn_id="turn-5",
+                 hook_event_name="StopFailure", error="server_error")
+    result = subprocess.run(argv, cwd=ready.owner.repository, env=environment, input=json.dumps(event),
+                            text=True, capture_output=True, check=True, timeout=8)
+
+    REPLAY["assert_hold"](json.loads(result.stdout), "turn_failure")
+    assert ready.store.read() == before
+    assert not (directory / "calls").exists()
+    assert not (directory / "pane-owner").exists()
+    assert list(unrelated.parent.iterdir()) == [unrelated]
+    assert unrelated.read_text() == PENDING
 
 
 @pytest.mark.parametrize("session", ["ordinary", "goal", "implementation"])

@@ -853,6 +853,28 @@ def test_a_first_review_can_authorize_repair_of_a_confirmed_unrelated_defect(tmp
     assert result["actions"] == {ENVIRONMENT: "repair"}
 
 
+def cite_environment_failure(current):
+    current["checks"][0].update(
+        outcome=FAILED, evidence="The installer resolved the sibling environment", finding_ids=[ENVIRONMENT],
+    )
+
+
+@pytest.mark.parametrize("repeat", [False, True], ids=["first", "after-repair"])
+def test_a_failed_check_can_cite_a_confirmed_unrelated_blocker_on_first_review(tmp_path, repeat):
+    current = review(1, discovered=(ENVIRONMENT,), remaining=(ENVIRONMENT,))
+    current["candidates"][0]["category"] = "unrelated"
+    cite_environment_failure(current)
+    rounds = [current]
+    if repeat:
+        following = review(2, attempted=(ENVIRONMENT,), remaining=(ENVIRONMENT,))
+        cite_environment_failure(following)
+        rounds.append(following)
+    result = decision(tmp_path, record_for(*rounds))
+    assert result["round"] == len(rounds)
+    assert result["actions"] == {ENVIRONMENT: "repair"}
+    assert result["stalls"] == {ENVIRONMENT: int(repeat)}
+
+
 def after_legacy_repairs(*, remaining: tuple[str, ...] = ()) -> dict:
     repaired = (MERGE, PACKAGES)
     current = review(1, discovered=(ENVIRONMENT,), attempted=repaired, closed=repaired, remaining=remaining)
@@ -875,6 +897,15 @@ def test_a_follow_up_can_pass_after_verified_legacy_repairs_despite_an_unrelated
 
 def test_a_follow_up_cannot_authorize_an_unrelated_repair_after_a_legacy_failure(tmp_path):
     record = after_legacy_repairs(remaining=(ENVIRONMENT,))
+    assert_refused(run_cli(tmp_path, record), ENVIRONMENT)
+
+
+@pytest.mark.parametrize("legacy", [False, True], ids=["follow-up", "legacy"])
+def test_a_new_unrelated_finding_cannot_explain_a_failed_check_after_prior_reviews(tmp_path, legacy):
+    record = after_legacy_repairs(remaining=(ENVIRONMENT,)) if legacy else with_finding("unrelated")
+    current = record["rounds"][-1]
+    current.update(remaining=[ENVIRONMENT], verdict=FAILED)
+    cite_environment_failure(current)
     assert_refused(run_cli(tmp_path, record), ENVIRONMENT)
 
 
