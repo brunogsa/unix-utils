@@ -123,12 +123,6 @@ Use `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py` for the 
 
   - [Example] For "returns both rows", have the mock return two rows and assert both.
 
-### Assertion review
-
-During RED verification and after GREEN, review the assertions as you read the test. Which assertion catches a plausible regression? Would a behavior-preserving refactor still pass? What does each assertion prove?
-
-An assertion defect needs a concrete counterexample. The test and its inputs can show a missed regression, a valid change that would fail or a check that adds no evidence.
-
 - [Instruction] Give each independent behavior its own test. Keep every assertion needed to prove the behavior in its title. Omit checks that add no evidence.
   - [Why] A count can miss a wrong item. An unrelated field can fail for reasons the title never mentions.
 
@@ -312,7 +306,7 @@ it('shows the expired badge after the deadline', () => {
 
   - [Example] For a shell script, `~/unix-utils/configs/agents-cli/scripts/capture-script-behavior.py` records each row's stdout, stderr, exit code and fixture state, then replays it against the rewrite.
 
-## Fast feedback
+## Local runs, CI and quality checks
 
 [DORA's continuous integration guidance](https://dora.dev/capabilities/continuous-integration/) explains why quick feedback matters.
 
@@ -321,9 +315,7 @@ it('shows the expired badge after the deadline', () => {
 
   - [Example] Verify imports, generated files and shared helpers. Run applicable lint, structural checks, instruction budgets and test collection before starting services or a broad run.
 
-  - [Example] During RED preparation, type-check tests and stubs with Pyright or the project's checker. During GREEN, include production changes. A type error never qualifies as RED.
-
-## Local runs, CI and quality checks
+  - [Example] Pyright can catch a test that calls a stub with the wrong arguments or a production function that returns the wrong type.
 
 - [Instruction] Run focused tests locally. Prefer CI or cloud runners for the full suite at PR completion. Get permission before opening a draft PR.
   - [Why] A long run can tie up the machine while you work. Follow project limits and explicit requests for local runs.

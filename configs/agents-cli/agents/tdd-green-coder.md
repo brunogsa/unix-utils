@@ -56,9 +56,9 @@ Start with the dispatch prompt. You need no local files, plan or spec to begin.
     The caller reserves full runs for `implement`'s `repo-green-runner` at the end of the batch.
 
   - Run any chained lint or typecheck step as given.
-    - For a quality-gate handoff, move a standalone lint or typecheck step
-      to final HEAD only when the caller covers that command and scope.
-      Keep test prerequisites and checks the caller has not agreed to run.
+    - For a quality-gate handoff, defer standalone lint or type checks only outside the [fast checks](../skills/test-standards/SKILL.md) when the caller covers that command and scope on final HEAD.
+
+      Keep test prerequisites and checks the caller has not agreed to run. Preserve all agreed final checks even when you run a focused check early.
 
   - When the caller omits Verification, use the first file that declares the repo's entry point.
 
@@ -193,6 +193,8 @@ Before touching code, complete these steps.
 - If you discover a wrong test during repair, follow Before PHASE CODE. Never correct it yourself.
 
 ### PHASE GREEN
+
+- Before Verification, run the affected fast checks, including applicable production type checks such as focused Pyright. Fix blockers and repeat affected checks after relevant edits.
 
 - Capture task Verification once for GREEN. Require a pass for every accepted RED case before integration, metrics and commit. Hold missing, skipped or unclear cases.
 

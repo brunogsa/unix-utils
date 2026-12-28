@@ -267,6 +267,7 @@ Then [start the unit and choose a dispatch lane](#start-the-unit-and-choose-a-di
 flowchart TD
   n18{"18. Step 3.1 · Are outside task prerequisites and PR gates done?"}:::hook
   n18a(["18a. Halt before checkout or dispatch"]):::gate
+  n18e{"18e. Verify shared tools. Can any task proceed?"}:::gate
   n18b{"18b. Does this PR need a checkout?"}:::hook
   n18c["18c. Load PR branch rules"]:::skill
   n18d["18d. Resume or create the branch. Check the base for new branches with parents."]:::gate
@@ -276,14 +277,15 @@ flowchart TD
   n19c["19c. Step 1.6 · Run repo-green-runner baseline (agent-pinned · background · serial)"]:::dispatch
   n20["20. Step 3.3 · Match exact task IDs, stopping on any ambiguous heading"]
   n21{"21. Step 5.4 · Is this unit stacked?"}
-  n21a["21a. Use the next task from the stored PR order"]
-  n21b{"21b. Is this the first task in the stack?"}
+  n21a{"21a. Is the next eligible task in stored PR order first in the stack?"}
   n21c["21c. Create or adopt the branch from the preceding task and record it"]:::state
   n22{"22. How many tasks are eligible for a worktree wave?"}:::hook
   n23["23. Step 3.4 · Mark task active, give breadcrumb, and claim eligible tracker issue"]:::state
 
   n18 -->|"No or check failed"| n18a
-  n18 -->|"Yes"| n18b
+  n18 -->|"Yes"| n18e
+  n18e -->|"All tasks need a failed tool"| n18a
+  n18e -->|"Hold only tasks needing a failed tool. Continue independent work"| n18b
   n18b -->|"Yes"| n18c --> n18d --> n19
   n18b -->|"No, or task-ID run. Stay on the current branch"| n19
   n19 --> n19a
@@ -291,10 +293,9 @@ flowchart TD
   n19a -->|"No"| n20
   n20 --> n21
   n21 -->|"Yes"| n21a
-  n21a --> n21b
-  n21b -->|"Later task"| n21c
+  n21a -->|"Later task"| n21c
   n21c --> n23
-  n21b -->|"First task"| n23
+  n21a -->|"First task"| n23
   n21 -->|"No"| n22
   n22 -->|"One"| n23
 
@@ -819,6 +820,10 @@ def implement(invocation):
 def run_unit(unit):
     if not tasks_ready(public_document_copy(unit.plan), unit.task_ids):   # 18 · Step 3.1
         raise HaltRequired(unit)                                         # 18a ·
+    failures = verify_shared_tools(unit)                                 # 18e ·
+    hold_only_tasks_requiring_failed_tools(unit, failures)
+    if not unit.has_independent_or_ready_work():
+        raise HaltRequired(unit)
     if unit.is_pr and should_checkout_for_label(unit):                    # 18b ·
         load("pr-branch-creation")                                       # 18c ·
         resume_or_create_and_check_new_branch_base_or_halt(unit)           # 18d ·
@@ -833,8 +838,8 @@ def run_unit(unit):
         match verdict.kind:
             case "next-task":
                 if state.stack.wanted:                                   # 21 · Step 5.4
-                    task = require_next_eligible_task_in_stack()                   # 21a ·
-                    if not task.first_in_stack:                              # 21b ·
+                    task = require_next_eligible_task_in_stack()          # 21a ·
+                    if not task.first_in_stack:
                         adopt_or_create_task_branch_from_previous(task)   # 21c ·
                     run_task(task)
                 else:
