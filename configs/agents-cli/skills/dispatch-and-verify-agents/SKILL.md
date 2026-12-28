@@ -58,7 +58,7 @@ Start fresh reviewers and judges separately for every assessment. Never reuse ta
 
 ## Changes to the personal harness
 
-The orchestrator opens one review with a fresh [harness-reviewer](../../agents/harness-reviewer.md) when the standalone request or whole plan task is ready for acceptance. Even a quick edit qualifies. Intermediate tests, edits, commits and specialist handoffs never trigger separate harness reviews.
+The orchestrator opens one review with a fresh [harness-reviewer](../../agents/harness-reviewer.md) when a standalone request or a whole task from the tasklist or plan is ready for acceptance. Even a quick edit qualifies. Intermediate tests, edits, commits and specialist handoffs never trigger separate harness reviews.
 
 Include instructions, skills, agents, formats, hooks, settings, tests, tools and their installation wherever they live. Supply the original request, source roots, full diff including new files and verification results.
 

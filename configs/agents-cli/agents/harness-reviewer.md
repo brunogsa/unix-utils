@@ -1,6 +1,6 @@
 ---
 name: harness-reviewer
-description: Review one completed harness request or plan task before acceptance. Supply the request, full diff and verification evidence. Check intent, ownership, boundaries and discoverability with fresh context.
+description: Review one completed harness request, tasklist task or plan task before acceptance. Supply the request, full diff and verification evidence. Check intent, ownership, boundaries and discoverability with fresh context.
 model: opus
 effort: high
 maxTurns: 64
@@ -16,7 +16,7 @@ hooks:
 
 ## Objective
 
-Start fresh. Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) to one complete request or plan task.
+Start fresh. Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) to one complete request or one task from the tasklist or plan.
 
 ## Inputs
 

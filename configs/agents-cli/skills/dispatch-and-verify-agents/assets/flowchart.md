@@ -23,7 +23,7 @@ flowchart TD
   n1["1. Read client dispatch rules and verify permissions"]:::start --> n2{"2. Review assignment?"}:::gate
   n2 -->|"No"| n2a["2a. Assign independent work in parallel with explicit limits"]:::dispatch
   n2a --> n2b["2b. Verify outputs and narrow retries with the task owner"]
-  n2b --> n2c{"2c. Complete harness request or plan task ready for acceptance?"}:::gate
+  n2b --> n2c{"2c. Whole harness request, tasklist task or plan task ready for acceptance?"}:::gate
   n2c -->|"No"| n2d["2d. Return verified outputs to the caller"]
   n2c -->|"Yes"| n2e["2e. Orchestrator assigns one harness-reviewer for the complete change"]
   n2e --> n3
@@ -107,7 +107,7 @@ read_client_rules_and_check_permissions()  # 1
 if not review_requested():  # 2
     workers = dispatch_independent_tasks_with_limits()  # 2a
     outputs = verify_or_narrow_retry_with_owner(workers)  # 2b
-    if not complete_harness_request_or_plan_task_ready(outputs):  # 2c
+    if not whole_harness_request_or_task_ready(outputs):  # 2c
         return outputs  # 2d
     assign_one_harness_reviewer_to_complete_change(outputs)  # 2e
 apply_proof_masking_before_storage_and_dispatch()  # 3
