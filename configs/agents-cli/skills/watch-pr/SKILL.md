@@ -58,6 +58,7 @@ Pass branch result, thread completion (`opted out` if disabled) and current-head
 
 - Pending branch or thread work overrides green CI. Preserve final branch or call failure reasons for stop rules.
 - After fix review, immediately before success, recheck configured head checks and required checks. Have `address-pr-comments` recheck enabled threads, then reread live head, base and mergeability.
+
 - Any head or base change throughout requires fresh branch verification. Changed threads require repeating `address-pr-comments`, CI and final snapshot verification. Carry work over on schedule within deadline.
 
 ### Judging a poll's checks
@@ -65,6 +66,7 @@ Pass branch result, thread completion (`opted out` if disabled) and current-head
 Call `classify_pr` per current head with configured check runs and commit statuses. Allow 45 minutes for absent checks. Supply missing REST fields first to prevent `KeyError`.
 
 - Set each check run's `workflow_path` to the workflow run's `path` from `GET /repos/{owner}/{repo}/actions/runs?head_sha=<sha>` matching `check_suite_id` to `check_suite.id`. Use an empty string without a workflow, e.g. third-party checks.
+
 - For the head's `pushed_at`, use watch push time or first recorded observation of externally pushed SHAs. Commit dates can predate pushes.
 - Pass `rerun_keys`, `known_cause_keys` and `earlier_heads_had_checks` as `history`. Rerun every check in `rerun`, adding its key to `rerun_keys`.
 - Preserve both key lists across heads unless the caller clears them. Keys are `(app id, workflow path, check name)`.

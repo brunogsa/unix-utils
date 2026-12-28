@@ -15,6 +15,7 @@ The [flowchart](assets/flowchart.md) is for human readers. Never load it into mo
 Answer these questions from the codebase. Ask the user only about missing choices. With `--auto`, accept setup defaults, report a setup error when a required default is missing and let an AI judge resolve remaining choices within the authorized scope.
 
 - **Surface.** Which interface do users touch? Check for web, terminal, desktop, API, mobile or library use. Honor the requested scope. Otherwise choose the primary interface and note the rest.
+
 - **Run.** How does the app start locally? Prefer the repo's documented command. Identify ports, environment variables, seed data and authentication requirements.
 - **Drive.** How can an agent interact with it? Look for existing browser tests, terminal helpers, HTTP clients or a debug port before choosing new tools.
 - **Observe.** What evidence can you capture? Consider screenshots, terminal transcripts, responses, logs, exit codes and database state.
@@ -30,10 +31,12 @@ Write `verify-<app>/SKILL.md` with a matching `name` and a `description` that na
 
 - **Launch.** Give the exact command, migrations, seed data and a readiness check for a fresh instance. A database can respond before initialization finishes.
   - Build or install a short-lived CLI once, then isolate every run. Start interactive tools in a fresh terminal session.
+
 - **Doctor.** Give one read-only check that identifies the expected build, instance, data directory and authentication state as applicable. Run it first when anything looks wrong.
 - **Drive.** Give real commands or selectors. Prefer stable handles such as accessible names, data attributes, prompt strings and routes over coordinates and tab order.
 - **Evidence.** Follow [proof standards](../proof-standards/SKILL.md). For each path, name the observable effects, artifacts and where to save them outside disposable state.
   - Mock external systems only at existing production boundaries. Keep the recipe usable without this personal harness.
+
 - **Cleanup.** Explain how to remove only the instances and temporary data this run created. Keep the proof artifacts.
 - **Helpers.** Make any bundled scripts executable and show their exact invocations so agents can run them without reading their source.
 

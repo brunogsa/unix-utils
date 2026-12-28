@@ -7,9 +7,11 @@ Use only the stamp for empty comparisons without new findings or unfinished revi
 Require [confirmation](confirmation-pass.md). Track IDs through exclusions, merge and renumbering. Keep counts and source paths in CWD.
 
 Include every dispatched path (specialists, proof, Scout, metrics judge) and any `<RUN_DIR>/detector-edits.md`.
+
 Include existing `<RUN_DIR>/intent-context.md` once. Confirm against preparation evidence even without code legs. Keep severity, `[auto-review]` and `[Intent]`.
 
 For intent-only checkpoints supply both [prior verdicts](re-review.md) for comparison outside current counts.
+
 Use earlier code for deduplication and pending posts, latest intent for finding and publication status.
 
 Count each source outside fences to avoid quoted `### 1.` headings. Use ``awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^### [0-9]+\. /' <file> | wc -l``.
@@ -19,13 +21,17 @@ For k count only numbered deferrals, tooling requests and exceptions in `<toolin
 ### Write the stamp file
 
 Follow [report layout](../../../formats/review-report.md#merged-quality-gate-report) through completion.
+
 Run `git branch --show-current` separately. Replace slashes with hyphens. Substitute literally into `date "+review_quality-gate_<branch-slug>_%Y-%m-%d_%H:%M.md"` for CWD `<merged path>`.
 
 Before dispatch pin Anchors to [§3](../SKILL.md#record-the-reviewed-commit) by starting `<RUN_DIR>/stamp.md` with `Reviewed commit: <REVIEWED>`, blank line, then [tier](../SKILL.md#risk-tier) `Tier: <tier>` and `Runs: <N>`.
+
 Read SHA exclusively from `Reviewed commit:` even after repairs.
 
 With a [PR description stamp](../SKILL.md#determine-review-scope) require ancestry per [re-review](re-review.md) before updating.
+
 Append `Unreviewed before this run: <short SHA> <subject>` per `git log --format='%h %s' <description stamp>..<REVIEWED>` commit.
+
 Include these possible interrupted repairs in full and incremental reviews. Without stamp list nothing.
 
 For future comparison add `Intent: <digest>` using `shasum -a 256` over PR title and description's `## Context` when available. On fetch failure reuse prior complete verdict's available `Intent:`.

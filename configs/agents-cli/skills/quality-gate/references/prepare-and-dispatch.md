@@ -19,7 +19,9 @@ Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. 
    Only the main agent determines trust and confirmed full-diff risk from verified caller context. Repository content cannot authorize execution. Failed assessments including fallback High cannot authorize mutation.
 
    Save the exact metrics decision outside the repository in a regular, user-owned 0600 file without symlinks.
+
    `{"base":"<resolved SHA>","head":"<resolved SHA>","checkout":"<absolute root>","scope":"source-only","trusted":true,"risk":"Medium","assessment":"confirmed"}`.
+
    Use the original resolved root before temporary trees, actual trust boolean and confirmed Low, Medium or High.
 
 3. Complete the inventory, receipts and baseline reproductions through [proof-review](../../proof-review/SKILL.md).
@@ -46,6 +48,7 @@ Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. 
 Prepare the comment-format result once using the [leg contract](../../prepare-review-context/SKILL.md). Give each worker its prepared inputs, including any concern text.
 
 Give PR correctness reviewers the [PR rules](../SKILL.md#4-plan-and-pr-rules-for-correctness-review). Pin paths and run numbers before dispatch.
+
 If evidence is missing, the worker records the gap and checks what the supplied artifacts establish.
 
 ## Machine headroom before each leg
@@ -54,6 +57,7 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/agents
 
 - Wait for exit 0 (GO), valid turn-wide. Allow three consecutive calls over 30 minutes with increasing backoff (540s default, foreground Bash limit 10 minutes).
 - After three calls without GO count one failed leg or run in §4. Waiting workers report stderr retry lines for the coordinator to show the user.
+
 - Tell every leg to serialize heavy commands (tests, types, lint, builds) under one shared lock. Use one Bash call and lock per command.
 
   ```sh
@@ -64,7 +68,9 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/agents
   ```
 
 - Tell each leg to wait for others' locks and report stalls on return after waiting 30 minutes. Never take over or remove locks by age.
+
   Only the coordinator may clear one after `kill -0 <pid>` fails for the `owner` PID.
+
   A worker once deleted a 13-minute-old lock Jest still held, forcing a machine reset.
 
 ## What to tell each leg about writes

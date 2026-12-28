@@ -47,6 +47,7 @@ For multiple PRs, including independent ones, follow the [PR dependency diagram 
 Present facts before design choices so readers can check the proposed solution against constraints.
 
 - **AS-IS** states facts only. Describe existing systems, constraints and contracts.
+
   Support each fact with a [verified source or appendix entry](../../document-sources.md).
 
 - **TO-BE** presents **Architecture**, **Interfaces & Boundaries**, then **General Flow**.

@@ -18,7 +18,7 @@
   - Omit references to untracked session docs per [create-pr](../../create-pr/SKILL.md).
   - Tell the agent the branch is already pushed. Request the final title, checked `.final.md` path and check results. Forbid remote writes.
 
-    - Give the composer the [selected target](pending-publication.md#pending-publication). Use the unit's `base.ref` for an independent unit and `refs/remotes/origin/<parent-branch>` for a dependent unit. Wait for the parent's verified push and branch record.
+    - Give the composer the [selected target](pending-publication.md#pending-publication). Use `base.ref` for an independent unit and `refs/remotes/origin/<parent-branch>` for a dependent unit. Wait for the parent's verified push and branch record.
 
     - For multiple parents, explain that GitHub shows one base. Other parents' commits remain in the diff until merged. After GitHub retargets a child, verify and sync per [stacked PRs](stacked-prs.md).
 
