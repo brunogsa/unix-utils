@@ -285,3 +285,56 @@ class TestStayingSilent:
         write_state(unit_state(DRAINED_TASKS, pr_label="pr2"), suffix="_pr2")
 
         assert "has PR 'pr2' mid-flight" in directive_of(hook(compact(session_id)))
+
+
+PUBLICATION_CHECK = "reconcile-publication.py"
+CREATOR = "pr-creator agent"
+GATE_OWNER = "batch-end-review.md"
+
+
+@pytest.mark.parametrize("registration", ["settings.json", "codex/hooks.json"])
+def test_checks_for_a_lost_publication_before_asking_for_a_draft_even_after_a_normal_stop(
+        hook, session_id, write_state, registration):
+    settings = json.loads((HOOK.parent.parent / registration).read_text())
+    commands = [entry["command"] for group in settings["hooks"]["SessionStart"]
+                for entry in group["hooks"] if HOOK.name in entry.get("command", "")]
+    write_state(unit_state(DRAINED_TASKS, phase="tails"))
+
+    reminder = directive_of(hook(compact(session_id, hook_event_name="SessionStart")))
+
+    assert len(commands) == 1
+    assert PUBLICATION_CHECK in reminder
+    assert reminder.index(PUBLICATION_CHECK) < reminder.index(CREATOR)
+    assert "normal Stop" in reminder
+    assert "draft only" in reminder.lower()
+    assert "coordinator" in reminder.lower()
+    assert "create only" not in reminder
+    assert "open the draft PR via" not in reminder
+
+
+@pytest.mark.parametrize("auto_fix", [False, True], ids=["report only", "fix authorized"])
+def test_resumes_only_incomplete_steps_with_the_saved_fix_choice_and_safe_branch_route(
+        hook, session_id, write_state, auto_fix):
+    write_state(unit_state(DRAINED_TASKS, phase="tails", quality_gate={"wanted": True, "auto_fix": auto_fix}))
+
+    reminder = directive_of(hook(compact(session_id)))
+
+    assert "get-push-route.py" in reminder
+    assert reminder.index("by-hand") < reminder.index(PUSH_STEP)
+    assert all(branch in reminder for branch in ("main", "master"))
+    assert "skip" in reminder.lower()
+    assert "completed" in reminder.lower()
+    assert "ALWAYS, no toggle" not in reminder
+    assert GATE_OWNER in reminder and "§8" in reminder
+    assert ("--report-only" in reminder) is (not auto_fix)
+    assert reminder.index(PUSH_STEP) < reminder.index("§8.3 repo-green gate") < reminder.index(PUBLICATION_CHECK)
+
+
+def test_skips_publication_prompts_when_the_unit_wants_no_pull_request(hook, session_id, write_state):
+    write_state(unit_state(DRAINED_TASKS, phase="tails", pr={"wanted": False}))
+
+    reminder = directive_of(hook(compact(session_id)))
+
+    assert "get-push-route.py" in reminder
+    assert GATE_OWNER in reminder
+    assert all(prompt not in reminder for prompt in (PUBLICATION_CHECK, CREATOR, "open the draft PR"))

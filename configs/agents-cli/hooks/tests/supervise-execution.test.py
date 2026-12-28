@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "lib"))
 sys.path.insert(0, str(ROOT / "scripts/tests"))
-from quality_metrics_support import head_of, make_repo
+from quality_metrics_support import head_of, make_changed_repo, make_repo
 from supervision.activation import APPROVAL
 from supervision.checkpoint import Checkpoint, Intent, Key, Need, Outcome, Unresolved
 from supervision.decision import Action, Cause, Client, GoalStatus, Owner
@@ -580,3 +580,97 @@ def test_reentry_cannot_convert_an_unresolved_effect_into_another_prompt(pending
     assert "decision" not in reply
     assert reply.get(MESSAGE)
     assert pending.store.read() == before
+
+
+LINK_PATHS = (
+    "hooks/lib/eslint_flat_config.py",
+    "lib/review/scripts/codex_pricing.py",
+    "lib/review/scripts/codex_subagents.py",
+    "lib/review/scripts/learning_store.py",
+)
+
+
+@pytest.fixture(scope="module")
+def linked_checkout(installations, tmp_path_factory, request):
+    controlled = installations[1]
+    prefix = ROOT.parents[1]
+    links = [(str((ROOT / name).relative_to(prefix)), str((ROOT / name).readlink())) for name in LINK_PATHS]
+    files = {str(path.relative_to(controlled)): path.read_text()
+             for path in (controlled / ROOT.relative_to(prefix)).rglob("*.py")}
+    files.update({str(path.relative_to(prefix)): path.read_text()
+                  for path in (ROOT / "lib/review").rglob("*.py") if not path.is_symlink()})
+    for name, _ in links:
+        files.pop(name, None)
+        target = (prefix / name).resolve().relative_to(prefix)
+        files[str(target)] = (prefix / target).read_text()
+    if request.param in ("outside", "untracked"):
+        name, _ = links[-1]
+        target = (prefix / name).resolve().relative_to(prefix)
+        del files[str(target)]
+    tree, _ = make_changed_repo(tmp_path_factory.mktemp("linked-install"), files, {},
+                                "Install reviewed Python links", links=links)
+    return tree, request.param
+
+
+def change_installation(run, change):
+    root = run.installed / ROOT.relative_to(ROOT.parents[1])
+    link = root / LINK_PATHS[-1]
+    target = link.resolve()
+    if change == "untracked":
+        target.write_bytes((ROOT / LINK_PATHS[-1]).read_bytes())
+    elif change == "outside":
+        external = run.home / "external.py"
+        external.write_bytes((ROOT / LINK_PATHS[-1]).read_bytes())
+        target.symlink_to(external)
+    elif change == "target":
+        target.write_bytes(target.read_bytes() + b"\n")
+    elif change == "missing target":
+        target.unlink()
+    elif change == "target replacement":
+        copy = run.installed / "untracked.py"
+        target.rename(copy)
+        target.symlink_to(copy)
+    else:
+        old = link.readlink()
+        link.unlink()
+        if change == "blob":
+            link.symlink_to("./" + str(old))
+        elif change == "regular":
+            link.write_bytes(target.read_bytes())
+
+
+@pytest.mark.parametrize("linked_checkout", [
+    "intact", "target", "blob", "regular", "missing link", "missing target",
+    "untracked", "outside", "target replacement",
+], indirect=True)
+def test_activates_the_committed_supervision_symlinks_and_holds_on_drift_substitution_missing_links_or_escapes(
+        run, linked_checkout):
+    tree, change = linked_checkout
+    run.installed.rename(run.home / "flat")
+    shutil.copytree(tree, run.installed, symlinks=True)
+    run.store.start(is_new_run=True)
+    run.confirm(FIRST, STEP)
+    script = run.installed / "configs/agents-cli/hooks" / HOOK
+    revision = head_of(run.installed)
+    command = [sys.executable, str(script)]
+    approval = run.store.root.parent / APPROVAL
+    if change in ("outside", "untracked"):
+        change_installation(run, change)
+    activated = run.execute([*command, "--activate", revision], {})
+    if change == "intact":
+        assert activated.get("active") is True
+        assert run.stop().get("decision") == BLOCK
+        assert run.store.read().spent_steps == {(run.owner.run, STEP)}
+    else:
+        if change not in ("outside", "untracked"):
+            change_installation(run, change)
+        before = run.store.read()
+        assert run.stop() == {}
+        assert run.store.read() == before
+        if approval.exists():
+            run.execute([*command, "--rollback", revision], {})
+        assert run.execute([*command, "--activate", revision], {}).get("active") is False
+        assert not approval.exists()
+    assert run.execute([*command, "--rollback", revision], {}).get("active") is False
+    assert not approval.exists()
+    assert run.stop() == {}
