@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 
 from . import live
@@ -14,6 +15,7 @@ from .checkpoint import (
 )
 from .decision import Client, Owner, authority_veto
 from .effects import Target
+from .publication_plan import publication_parents
 from .recovery import check_link, current_owners, require
 from .session import Session, decode_owner, linked_session
 
@@ -25,9 +27,11 @@ def digest(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def read_private(path: Path) -> str:
+def read_private(path: Path, *, plan: bool = False) -> str:
     require(path.is_absolute() and ".." not in path.parts, "absolute_path_required")
     with _private_file(directory=None, name=str(path)) as descriptor:
+        if plan:
+            require(stat.S_IMODE(os.fstat(descriptor).st_mode) == 0o600, "private_plan_required")
         with os.fdopen(descriptor, "rb", closefd=False) as stream:
             content = stream.read(_MAX_RECORD_BYTES + 1)
     require(len(content) <= _MAX_RECORD_BYTES, "file_too_large")
@@ -56,10 +60,7 @@ def git(*args: str) -> str:
 
 def _revision(head: str) -> str:
     git("check-ref-format", f"refs/heads/{head}")
-    try:
-        return git("rev-parse", "--verify", f"refs/heads/{head}^{{commit}}")
-    except subprocess.CalledProcessError:
-        return git("rev-parse", "--verify", "HEAD^{commit}")
+    return git("show-ref", "--verify", "--hash", f"refs/heads/{head}")
 
 
 def _task_keys(tasks: list) -> list[str]:
@@ -83,13 +84,17 @@ def _scope(*, path: Path, state: dict, client: Client) -> dict:
     require(bool(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", state["start_sha"])), "invalid_start_revision")
     session = _identifier(state["session_id"])
     label = state["pr_label"]
-    require(not label or re.fullmatch(r"PR-[1-9][0-9]*", label), "invalid_pr_label")
+    require(label == "" or re.fullmatch(r"PR-[1-9][0-9]*", label), "invalid_pr_label")
     suffix = "_pr" + label[3:] if label else ""
     require(path.name == f"implement_{session}{suffix}.json", "workflow_filename_mismatch")
     require(git("rev-parse", "--show-toplevel") == str(Path.cwd()), "enter_workflow_repository")
     return dict(client=client, session=session, repository=str(Path.cwd()), path=str(path),
                 slug=state["slug"], label=label, start=state["start_sha"], base=state["base"],
                 tasks=_task_keys(state["tasks"]), stack=state["stack"])
+
+
+def _coordinator(scope: dict) -> Owner:
+    return Owner(scope["client"], scope["repository"], scope["session"], "coordinator", digest(scope))
 
 
 def _enroll(*, scope: dict, session: Session | None, path: Path) -> dict:
@@ -101,7 +106,7 @@ def _enroll(*, scope: dict, session: Session | None, path: Path) -> dict:
         require(session.owner.repository == scope["repository"], "repository_mismatch")
         require(authority_veto(owner=session.owner, state=owners.state) is None, "owner_unavailable")
         return dict(owner=asdict(session.owner), linked=True, unit=owners.unit)
-    owner = Owner(scope["client"], scope["repository"], scope["session"], "coordinator", digest(scope))
+    owner = _coordinator(scope)
     Checkpoint(ROOT, owner).start(is_new_run=True)
     return dict(owner=asdict(owner), linked=False, unit=scope["tasks"][0])
 
@@ -113,6 +118,7 @@ class Run:
     path: Path
     store: Checkpoint
     session: Session | None
+    parents: tuple[str, ...]
 
     @property
     def owner(self) -> Owner:
@@ -127,9 +133,13 @@ class Run:
         require(is_active() and self.store.read() == snapshot, "approval_or_record_changed")
 
 
+def _binding_name(client: Client, session: str, label: str) -> str:
+    identity = digest([client, session, label])
+    return f"binding-{identity}.record"
+
+
 def _binding(*, scope: dict, session: Session | None, path: Path, action: str) -> dict:
-    identity = digest([scope["client"], scope["session"], scope["label"]])
-    name = f"binding-{identity}.record"
+    name = _binding_name(scope["client"], scope["session"], scope["label"])
     with _private_root(ROOT) as directory:
         fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if action in ("initialize", "legacy"):
@@ -140,10 +150,41 @@ def _binding(*, scope: dict, session: Session | None, path: Path, action: str) -
         return json.loads(read_private(ROOT / name), object_pairs_hook=_unique_fields)
 
 
+def coordinator_snapshots(*, client: Client, session: str, repository: str) -> dict[str, Snapshot]:
+    records = {}
+    with _private_root(ROOT) as directory:
+        fcntl.flock(directory, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        for path in sorted(ROOT.glob("binding-*.record")):
+            binding = json.loads(read_private(path), object_pairs_hook=_unique_fields)
+            scope = binding["scope"]
+            identity = (scope["client"], scope["session"], scope["repository"])
+            if identity != (client, session, repository) or binding["linked"] is not False:
+                continue
+            label = scope["label"]
+            require(label == "" or re.fullmatch(r"PR-[1-9][0-9]*", label), "invalid_pr_label")
+            require(path.name == _binding_name(client, session, label), "binding_changed")
+            owner = decode_owner(binding["owner"])
+            require(owner == _coordinator(scope), "coordinator_changed")
+            snapshot = Checkpoint(ROOT, owner).read()
+            if snapshot.pending or snapshot.outcomes:
+                records[label] = snapshot
+    return records
+
+
+def _parent_branches(scope: dict, state: dict) -> tuple[str, ...]:
+    if not scope["label"]:
+        return ()
+    path = Path(state["publication_plan"])
+    parents = publication_parents(content=read_private(path, plan=True), label=scope["label"], tasks=scope["tasks"])
+    scope.update(publication_plan=str(path), parents=list(parents))
+    return tuple(parents.values())
+
+
 def open_run(*, path: Path, client: Client, action: str) -> Run:
     require(is_active(), "approval_required")
     state = json.loads(read_private(path), object_pairs_hook=_unique_fields)
     scope = _scope(path=path, state=state, client=client)
+    parents = _parent_branches(scope, state)
     if action == "initialize":
         _require_pristine(state)
     else:
@@ -155,7 +196,7 @@ def open_run(*, path: Path, client: Client, action: str) -> Run:
     owner = decode_owner(binding["owner"])
     require(session is None or owner == session.owner, "owner_changed")
     store = Checkpoint(ROOT, owner)
-    return Run(state, binding, path, store, session)
+    return Run(state, binding, path, store, session, parents)
 
 
 def _base_branch(base: dict) -> str:
@@ -169,11 +210,23 @@ def _base_branch(base: dict) -> str:
     return ref.removeprefix("refs/remotes/origin/").removeprefix("refs/heads/")
 
 
+def _verified_base(run: Run, target: Target) -> str:
+    if not run.parents:
+        return _base_branch(run.state["base"])
+    for branch in run.parents:
+        local = _revision(branch)
+        remote = git("show-ref", "--verify", "--hash", f"refs/remotes/origin/{branch}")
+        require(local == remote, "parent_branch_changed")
+        git("merge-base", "--is-ancestor", local, target.revision)
+    return run.parents[0]
+
+
 def select_unit(*, run: Run, target: Target, layer: str | None) -> str:
     state = run.state
     gate = state["quality_gate"]
     require(gate.get("publication_gate", "clear") == "clear", "verify_publication_gate")
-    base = _base_branch(state["base"])
+    require(_revision(target.head) == target.revision, "verify_branch_and_revision")
+    base = _verified_base(run, target)
     unit = state["pr_label"] or run.binding["unit"]
     if state["stack"]["wanted"] is True:
         branches = {task["id"]: task["branch"] for task in state["tasks"]}
@@ -186,5 +239,5 @@ def select_unit(*, run: Run, target: Target, layer: str | None) -> str:
     else:
         require(layer is None, "unexpected_layer")
         require(state["worktree"]["branch"] in ("", target.head), "branch_changed")
-    require(target.base == base and _revision(target.head) == target.revision, "verify_branch_and_revision")
+    require(target.base == base, "verify_base_branch")
     return unit

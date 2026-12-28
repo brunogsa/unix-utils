@@ -15,6 +15,7 @@ from supervision.checkpoint import (
 )
 from supervision.decision import Client, GoalStatus, Owner
 from supervision.events import _VERSIONS
+from supervision.publication_scope import coordinator_snapshots
 
 
 class Record(str, Enum):
@@ -152,18 +153,35 @@ def delivered(folder: Path, snapshot: Snapshot, message: str) -> bool:
     return confirmed and reply.get("role") == "assistant" and isinstance(text, str) and message in text
 
 
+def coordinator_warning(*, event: dict, client: Client, folder: Path) -> str:
+    identity = dict(client=client, session=folder.name, repository=event["cwd"])
+    records = coordinator_snapshots(**identity)
+    if not records:
+        if event["source"] == STARTUP and not folder.exists():
+            return ""
+        return HOLD
+    messages = []
+    for label, snapshot in records.items():
+        heading = label or "Publication"
+        messages.append(" ".join(filter(None, [heading, progress(snapshot), pending_work(snapshot)])))
+    message = "\n".join(messages)
+    acknowledged = any(delivered(folder, snapshot, message) for snapshot in records.values())
+    if coordinator_snapshots(**identity) != records or (folder / Record.CURRENT.value).exists():
+        return HOLD
+    return "" if acknowledged else message
+
+
 def warning(event: dict, client: Client) -> str:
     if event.get("agent_id") is not None or event.get("agent_type") is not None:
         return "" if event["source"] == STARTUP else HOLD
     session = _identifier(event.get("session_id"))
     folder = STATE_ROOT / "sessions" / client.value / session
-    if event["source"] == STARTUP:
-        try:
-            with _private_root(folder):
-                pass
-        except FileNotFoundError:
-            return ""
-    status = current_snapshot(folder, event, client)
+    try:
+        status = current_snapshot(folder, event, client)
+    except FileNotFoundError:
+        if (folder / Record.CURRENT.value).is_symlink() or (folder / Record.CURRENT.value).exists():
+            return HOLD
+        return coordinator_warning(event=event, client=client, folder=folder)
     crash = observation(folder, Record.CRASH, status.snapshot)
     message = summary(status=status, confirmed_crash=crash.get("event") == "abnormal_exit")
     acknowledged = delivered(folder, status.snapshot, message)

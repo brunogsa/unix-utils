@@ -14,9 +14,12 @@ def print_help():
     print("usage: reconcile-publication.py /absolute/path/to/implement_SESSION.json")
     print("From the workflow repository, provide one JSON request on stdin with client and action.")
     print("Actions: initialize, inspect, begin, legacy, reconcile. Outputs one JSON decision.")
+    print("PR-labelled workflows require publication_plan with the absolute path of the private 0600 plan.")
     print("Use kind create or edit, target {repository, head, revision, base}, number for edits and layer for stacks.")
     print("For begin and reconcile echo owner, original and expected_version from the latest inspection.")
     print("For begin or legacy provide private body_file and title_file (edits use previous_body_file instead).")
+    print("After prepared, use begin with the latest cursor and identical inputs for another readback.")
+    print("For begun, create or edit use the returned target and private draft paths verbatim.")
     print("Only the coordinator may authorize writes. This command performs readback and local recording.")
 
 

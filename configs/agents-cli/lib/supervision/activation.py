@@ -72,8 +72,10 @@ def _matches_source(*, path: Path, header: bytes, revision: bytes) -> bool:
     return _matches_regular(target, pinned.get(target, b""))
 
 
-def _sources_match(revision: bytes) -> bool:
+def _sources_match(revision: bytes, *, publication_plan: bool = False) -> bool:
     paths = [_ROOT + name for name in _PATHS]
+    if publication_plan:
+        paths.extend((_ROOT + "scripts/parse-fences.py", _ROOT + "scripts/plan_tasks"))
     tracked = _tree(revision, paths)
     for path, header in tracked.items():
         if path.suffix == ".py" and not _matches_source(path=path, header=header, revision=revision):
@@ -88,18 +90,18 @@ def _sources_match(revision: bytes) -> bool:
     return bool(tracked)
 
 
-def _matches_installation(revision: bytes) -> bool:
+def _matches_installation(revision: bytes, *, publication_plan: bool = False) -> bool:
     if INSTALLATION != Path.home() / "unix-utils" or revision != installed_revision():
         return False
-    return _sources_match(revision)
+    return _sources_match(revision, publication_plan=publication_plan)
 
 
-def is_active() -> bool:
+def is_active(*, publication_plan: bool = False) -> bool:
     try:
         with _private_root(STATE_ROOT) as directory:
             with _private_file(directory=directory, name=APPROVAL) as descriptor:
                 approved = os.read(descriptor, 66)
-        return _matches_installation(approved)
+        return _matches_installation(approved, publication_plan=publication_plan)
     except _ERRORS:
         return False
 

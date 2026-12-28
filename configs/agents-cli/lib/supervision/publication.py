@@ -5,7 +5,7 @@ import secrets
 import subprocess
 
 from .activation import is_active
-from .checkpoint import CheckpointError, Intent, Snapshot
+from .checkpoint import CheckpointError, Intent, Snapshot, _unique_fields
 from .decision import Action, Client
 from .effects import Create, Edit, Outcome, Target
 from .publication_readback import Draft, observe, validate_target
@@ -76,11 +76,37 @@ def _draft(slot: Slot, files: dict) -> Draft:
     return Draft(Create(slot.target, body), title)
 
 
+def _prepared(slot: Slot) -> Intent | None:
+    try:
+        raw = read_private(ROOT / f"{slot.original}.prepared")
+    except FileNotFoundError:
+        for suffix in ("body_file", "title_file", "previous_body_file"):
+            path = ROOT / f"{slot.original}.{suffix}"
+            require(not path.exists() and not path.is_symlink(), "unverified_saved_draft")
+        return None
+    record = json.loads(raw, object_pairs_hook=_unique_fields)
+    require(record["target"] == asdict(slot.target), "prepared_target_changed")
+    intent = Intent(**record["intent"])
+    require(intent.original == slot.original and intent.target == slot.target.repository, "prepared_slot_changed")
+    return intent
+
+
 def _freeze(*, slot: Slot, request: dict) -> Intent:
     contents = _inputs(slot=slot, request=request)
     intent = slot.intent_for(_draft(slot, contents))
+    prepared = _prepared(slot)
+    if prepared is None:
+        require(slot.run.binding["mode"] == "initialize" or request["action"] == "legacy", "review_legacy_history")
+        record = dict(intent=asdict(intent), target=asdict(slot.target))
+        freeze(f"{slot.original}.prepared", json.dumps(record))
+    else:
+        require(prepared == intent and request["action"] == "begin", "prepared_intent_changed")
     for name, content in contents.items():
-        freeze(f"{slot.original}.{name}", content)
+        filename = f"{slot.original}.{name}"
+        try:
+            freeze(filename, content)
+        except FileExistsError:
+            require(prepared == intent and read_private(ROOT / filename) == content, "saved_draft_changed")
     return intent
 
 
@@ -101,6 +127,8 @@ def _existing(slot: Slot, snapshot: Snapshot) -> Intent | None:
 
 def _inspect(slot: Slot, snapshot: Snapshot, intent: Intent | None) -> dict:
     if intent is None:
+        if _prepared(slot) is not None:
+            return slot.reply("prepared", snapshot)
         require(slot.run.binding["mode"] == "initialize", "review_legacy_history")
         return slot.reply("fresh", snapshot)
     _frozen(slot, intent)
@@ -128,7 +156,7 @@ def _deliver(*, slot: Slot, intent: Intent, snapshot: Snapshot, action: str) -> 
     if slot.number:
         files["number"] = slot.number
     require(slot.run.store.read() == snapshot and is_active(), "checkpoint_or_approval_changed")
-    return slot.reply(action, snapshot, **files)
+    return slot.reply(action, snapshot, target=asdict(slot.target), **files)
 
 
 def _record(*, slot: Slot, snapshot: Snapshot, request: dict) -> dict:
@@ -136,7 +164,8 @@ def _record(*, slot: Slot, snapshot: Snapshot, request: dict) -> dict:
     draft, _ = _frozen(slot, intent)
     evidence = observe(draft)
     require(evidence.outcome in (Outcome.MATCH, Outcome.ABSENT), "verify_the_original_pull_request")
-    require(is_active(), "approval_changed")
+    current = open_run(path=slot.run.path, client=slot.run.owner.client, action="inspect")
+    require(_slot(current, request) == slot, "publication_changed")
     begun = slot.run.store.begin(intent=intent, expected_version=snapshot.version)
     slot.run.publish(begun)
     if evidence.outcome == Outcome.MATCH:
