@@ -32,7 +32,7 @@ python3 ~/unix-utils/configs/agents-cli/scripts/export-open-scouts.py \
 
 For a standalone run, dispatch one fresh `reviewer` to review the prepared snapshot. In quality-gate, the assigned reviewer performs this step directly.
 
-Use the prepared snapshot to judge which pending `[Scout]` tasks serve the reviewed change and turn those into findings.
+Check pending Scouts for regressions before judging whether inherited work serves the reviewed change.
 
 The caller supplies the run directory, reviewed revision and diff, intent sources, and `<RUN_DIR>/open-scouts.md`. The snapshot holds one `## #<id> <subject>` section per pending Scout.
 
@@ -47,31 +47,15 @@ The caller supplies the run directory, reviewed revision and diff, intent source
 
 - Read the whole export file, never a summary of it.
 
-### The binding rule
+### Check origin before goal
 
-Apply the [scout routing rules](../task-standards/SKILL.md).
-
-- **In-goal** Scouts serve the branch's goal. Verify origin before proposing a fix. A goal match alone grants no repair permission.
-
-- **Off-goal** Scouts stay in the tasklist. Never include them in a findings report. The human judges them unless they ask otherwise.
-
-### Classify each scout
-
-Read the prepared review diff and supplied intent. Mark each exported Scout in-goal or off-goal.
-
-- Mark a Scout **in-goal** if fixing it serves the branch's stated goal in the spec, plan or PR description.
-  - A fix in a file the branch changes supports this classification but cannot justify it alone.
-
-- Mark every other Scout **off-goal**.
-
-- **When in doubt, off-goal.**
-  - A wrong classification could put unrelated work into the verdict.
-
-### Verify each in-goal scout
+Apply [Scout routing](../task-standards/SKILL.md). Leave other repos' and branches' tasks untouched. Compare every relevant Scout in this repo and branch, including older off-goal Scouts without a run ID. A prior classification can hide a new regression.
 
 Compare the exact reviewed revision with the pinned base under identical conditions. Use the immediate PR parent for a stack. Record both revisions, inputs and results in the classification reason.
 
-- For a new or worsened defect, write a finding limited to the regression.
+- Mark new or worsened behavior in-goal. Report only the regression. Identify the inherited portion in the reason so settlement keeps its task pending.
+
+- Classify unchanged defects by the spec, plan or PR goal. File overlap alone cannot establish relevance. Keep unrelated or doubtful cases off-goal and pending outside the verdict.
 
 - For an unchanged in-goal defect, keep the task pending. Write a `[Pre-Existing][scout]` finding for separate consideration under the gate's shared optional limit.
 
@@ -85,7 +69,7 @@ Compare the exact reviewed revision with the pinned base under identical conditi
 
 The main agent merges this file. Use `date +%Y-%m-%d_%H:%M` for `<ts>`.
 
-Start with `## Findings`. For each verified in-goal defect with known origin, write one finding using the [finding format](../../formats/finding/FORMAT.md). For code findings, include the `**Anchor**` line before the four body parts so the merged verdict retains the reviewed location.
+Start with `## Findings`. Write one [finding](../../formats/finding/FORMAT.md) per regression or verified in-goal inherited defect. For code findings, put the `**Anchor**` line before the four body parts to preserve the reviewed location.
 
 - Use `[Recommended][scout]` for a regression or `[Recommended][Pre-Existing][scout]` for inherited behavior, substituting the assigned severity.
 
@@ -105,7 +89,7 @@ Start with `## Findings`. For each verified in-goal defect with known origin, wr
 
 #### `<RUN_DIR>/scout-classification.md`
 
-Write one line for every exported Scout ID using `#<id> - in-goal|off-goal - <one-line reason>`.
+Write one line per exported Scout ID using `#<id> - in-goal|off-goal - <one-line reason>`. Mark other reviews' tasks off-goal with only the scope exclusion as the reason.
 
 For an already-fixed Scout, write `#<id> - in-goal, already fixed - <path:line at the reviewed revision that shows the fix>` and omit the finding.
 

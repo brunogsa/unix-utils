@@ -8,15 +8,15 @@ Run `~/unix-utils/configs/agents-cli/scripts/prune-runtime.py skills/quality-gat
 
 ## The drain scope
 
-Check [goal and origin](../../scout-review/SKILL.md) even with a review run ID. Process Scout, Side and Harness items together if they meet either condition.
+Limit the drain to this repo and branch. Before filtering by goal, [check origin](../../scout-review/SKILL.md) for every relevant pending Scout, including older off-goal Scouts without a run ID. Process Scout, Side and Harness items together if either condition holds.
 
-- The TaskList metadata includes a review run ID, the item predates this drain and it belongs to this run's repo and branch.
+- The item predates this drain and carries a review run ID.
 
-- The item is an older in-goal item without a run ID.
+- An older item without a run ID serves the goal or records a confirmed regression.
 
 Exclude Harness items whose metadata records the kind as `confirmation-path`.
 
-Keep unrelated inherited defects as pending Scouts outside the verdict and drain, regardless of severity or run ID. Hold uncertain origin pending and ineligible. Record missing evidence in the run ledger. Leave other excluded items untouched. Report other repos' or branches' items only as `left: <n> items from other reviews`.
+Report only the regression. Keep any unrelated inherited portion pending as a Scout outside the verdict and drain. Hold uncertain origin pending and record missing evidence in the ledger. Leave other excluded items untouched. Report other repos' or branches' items only as `left: <n> items from other reviews`.
 
 List other items filed after the drain starts by ID in the verdict file. The next gate identifies them by run ID.
 

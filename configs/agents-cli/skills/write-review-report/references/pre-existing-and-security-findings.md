@@ -1,6 +1,14 @@
 # Pre-Existing and security findings
 
-## Pre-Existing findings - defects the change did not introduce
+## Automatic quality gates
+
+Apply [task standards](../../task-standards/SKILL.md) before filtering by goal or reach. Compare identical inputs on the pinned base and reviewed revision. Use the immediate PR parent for a stack. Report only the new or worsened behavior as a regression under the [anchoring rule](#anchor-regressions) below.
+
+For unchanged in-goal defects, preserve `[Pre-Existing]` for separate selection. Keep unrelated inherited defects and uncertain origins outside the verdict. Include the off-diff count for unrelated discoveries. A count alone loses the evidence.
+
+Return discovery evidence separately to the coordinator, including discoveries after the snapshot. Give both revisions, inputs, results, location, impact, goal and any missing evidence. The coordinator files or updates pending Scouts, preserving unrelated inherited behavior even when the change worsens it. Reviewers stay read-only within their output contract. Preserve all publication restrictions.
+
+## Other callers
 
 A defect already on the default branch gets the tag `[<severity>][Pre-Existing][<lens>]`, such as `[Recommended][Pre-Existing][auto-review]`.
 
@@ -21,9 +29,11 @@ A defect already on the default branch gets the tag `[<severity>][Pre-Existing][
 - Count each unrelated defect a reviewer finds on the Dropped section's off-diff count line, such as `1 off-diff issues not raised`. File no Scout.
   - The count shows the review looked, and a Scout would pull unrelated work into this change's TaskList.
 
-- Report a normal finding without `[Pre-Existing]` if the change worsens an old defect or makes it affect more users, inputs or code paths, for example by passing in newly untrusted input.
-  - Anchor it at the added line that passes the input in, and name the old code's `path:line` in the body's first sentence.
-  - The change introduces risk, so the finding must block as usual and pass Wave 4's line filter.
+## Anchor regressions
+
+For every caller, report a normal finding without `[Pre-Existing]` if the change worsens an old defect or exposes more users, inputs or code paths. For example, it may pass newly untrusted input.
+
+Anchor the finding at the added line that passes the input in, and name the old code's `path:line` in the body's first sentence. Apply the usual blocking rules and Wave 4's line filter.
 
 ## Security findings and native exclusions
 

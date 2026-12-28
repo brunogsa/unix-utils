@@ -9,7 +9,7 @@ Scout review evaluates pending Scouts against the reviewed change. The [owning s
 
 ## Glossary
 
-- **In-goal Scout** records an issue whose fix advances the goal of the reviewed change.
+- **In-goal Scout** records a regression or an inherited defect whose fix advances the goal of the reviewed change.
 
 - **Scout snapshot** copies pending Scouts from the active session's tasklist.
 
@@ -27,7 +27,8 @@ flowchart TD
   n2b["2b. Export pending Scouts from the current CLI's tasklist"]:::hook
   n3{"3. Is the Scout snapshot ready and nonempty?"}:::gate
   n3a["3a. Report the empty or missing tasklist, or the export failure"]
-  n4["4. Classify each Scout against intent and verify in-goal issues at the reviewed revision"]:::dispatch
+  n4["4. Compare each relevant Scout against the pinned base before filtering by goal"]:::dispatch
+  n4a["4a. Report regressions and in-goal inherited defects separately. Keep inherited tasks pending"]:::state
   n5{"5. Did the reviewer write both output files?"}:::gate
   n5a["5a. Report the missing output as a failed Scout review"]
   n6["6. Return the verdict, classification, and counts"]:::state
@@ -36,7 +37,7 @@ flowchart TD
   n2 -->|"Already prepared"| n3
   n2 -->|"Standalone"| n2a --> n2b --> n3
   n3 -->|"Empty, missing, or failed"| n3a
-  n3 -->|"Ready"| n4 --> n5
+  n3 -->|"Ready"| n4 --> n4a --> n5
   n5 -->|"Output missing"| n5a
   n5 -->|"Both files ready"| n6
 
@@ -61,7 +62,8 @@ def scout_review(request):  # 1
         snapshot = export_pending_scouts(request.vendor, request.session_id)  # 2b
     if not snapshot.ready_and_nonempty:  # 3
         return report_snapshot_outcome(snapshot)  # 3a
-    results = classify_and_verify_scouts(review, snapshot)  # 4
+    evidence = compare_relevant_scouts_with_base(review, snapshot)  # 4
+    results = report_deltas_and_classify_inherited(evidence, review.intent)  # 4a
     if not results.has_both_output_files:  # 5
         return report_missing_output(results)  # 5a
     return report_verdict_and_counts(results)  # 6
