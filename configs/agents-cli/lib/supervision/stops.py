@@ -104,10 +104,11 @@ def _unlinked_notice(*, client: Client, payload: dict) -> dict:
 def _observe(*, session: Session, payload: dict, snapshot: Snapshot, version: str) -> Candidate:
     owner = session.owner
     owners = live.read_owners(owner.client, owner.session)
-    require(owners is not None, "owner_unknown")
+    if owners is None:
+        raise CheckpointError("owner_unknown")
     require(owners.client == owner.client and owners.version == version, "registration_mismatch")
     probe = parse_event(payload, owners)
-    if probe.event is None:
+    if probe.event is None or probe.state is None:
         return Candidate(probe.event, probe.decision)
     if probe.decision.reason == "completed" and session.current["goal"] == GoalStatus.COMPLETED:
         require(owners.original == owner and owners.unit == session.current["unit"], "owner_or_unit_mismatch")
