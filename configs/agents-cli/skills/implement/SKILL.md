@@ -378,7 +378,8 @@ Run [implement-loop-state.py](scripts/implement-loop-state.py) with `<state-file
 
 - `reconcile-task`. For passes still `in_progress`, [reconcile without recounting](references/failure-and-halt.md#reconcile-a-recorded-pass).
 - `next-task`. Repeat only §3.4 for `task`. If `stack.wanted`, dispatch only next eligible `stack.order` ID respecting holds.
-  - Otherwise [swarm](../swarm/SKILL.md) coordinates multiple `--eligible-set` IDs via [git-worktrees](../git-worktrees/SKILL.md) with four inputs. Use unit branch HEAD at wave start, never `batch_base_sha`. Record `in_progress`, `branch` and `worktree_path` before spawning.
+  - Otherwise [swarm](../swarm/SKILL.md) coordinates multiple `--eligible-set` IDs via [git-worktrees](../git-worktrees/SKILL.md) with four inputs.
+  - Start waves from unit branch HEAD, never `batch_base_sha`. Record `in_progress`, `branch` and `worktree_path` before dispatch.
 
 - `wait`. Wait for siblings, resume unfinished reviews in place (§5.2), rerun verdict after delivery.
 - `gates`. Recheck approvals and reconcile legacy history (§5.2). Once all `done`, set `phase: "gates"` and enter §8.
