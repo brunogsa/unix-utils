@@ -867,14 +867,15 @@ class TestDeliveryPrerequisites:
         assert re.search(r"\b(?:tasks?|order|count|draft 1)\b", result.stderr.lower()), result.stderr
         assert result.stdout == "" and "Traceback" not in result.stderr
 
-    @pytest.mark.parametrize("task,dependency,held,ready", [
-        ("8", "7", "6", ["5", "17"]),
-        ("19", "7", "17", ["5", "6"]),
-        ("19", "8", "17", ["5", "6"]),
+    @pytest.mark.parametrize("task,dependency,expected", [
+        ("8", "7", ("6", ["5", "17"])),
+        ("19", "7", ("17", ["5", "6"])),
+        ("19", "8", ("17", ["5", "6"])),
     ])
     def test_withholds_only_the_child_waiting_for_an_additional_incomplete_task(
-        self, *, candidate, task, dependency, held, ready,
+        self, *, candidate, task, dependency, expected,
     ):
+        held, ready = expected
         for record in (candidate.expected, candidate.observed):
             dependent = next(row for row in record["tasks"] if row["id"] == task)
             dependent["needs"].append(dependency)
