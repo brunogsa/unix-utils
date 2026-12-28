@@ -304,7 +304,7 @@ Before touching code, complete these steps.
 - Share `/tmp/tdd-green-coder_evidences_<run-label>.txt` with `tdd-red-verifier`. Preserve its RED entry. Require confirmed GREEN evidence for every case before committing.
 
 - Run intermediate debugging checks and resume checks without capture. Never append those results.
-- Use `~/.claude/scripts/capture-tdd-evidence.py` for every entry. Never type an entry with Write, Edit or Bash. The script records the actual time, verbatim command, exit code and output tail.
+- Use `capture-tdd-evidence.py` for every entry. Never type an entry with Write, Edit or Bash. The script records the actual time, verbatim command, exit code and output tail.
 
   - Replace `/absolute/scratchpad/` with a fresh absolute directory under `/tmp` for every capture.
 

@@ -19,7 +19,7 @@ Inspect the command and all inputs. Confirm the exception fits the task and no r
 Run from the assigned checkout root. Replace the placeholders with single-line values. Repeat `--input` for each script and fixture. Omit it only for an inline check without files.
 
 ```sh
-~/.claude/scripts/capture-tdd-evidence.py --label LABEL --kind RED --temporary --reason 'REASON' --expect 'FAILURE' --input /absolute/script --log /tmp/UNIQUE-RED.log -- 'COMMAND'
+~/unix-utils/configs/agents-cli/scripts/capture-tdd-evidence.py --label LABEL --kind RED --temporary --reason 'REASON' --expect 'FAILURE' --input /absolute/script --log /tmp/UNIQUE-RED.log -- 'COMMAND'
 ```
 
 Read the full log. Confirm the intended assertion failed. Reject a pass, an unrelated error, missing evidence or ambiguous output. A matching string alone cannot establish the cause.
@@ -27,7 +27,7 @@ Read the full log. Confirm the intended assertion failed. Reject a pass, an unre
 Only after that judgment, request approval in a separate call.
 
 ```sh
-~/.claude/scripts/capture-tdd-evidence.py --approve-temporary --label LABEL
+~/unix-utils/configs/agents-cli/scripts/capture-tdd-evidence.py --approve-temporary --label LABEL
 ```
 
 The verifier hook records the approval. The command checks it against the latest RED. Hold if either step fails.
