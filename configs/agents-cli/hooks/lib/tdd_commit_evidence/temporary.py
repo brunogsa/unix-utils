@@ -36,15 +36,21 @@ def get_approval_label(command: str) -> str:
     return words[-1]
 
 
+def is_temporary_entry(body: str) -> bool:
+    lines, _ = evidence_entries.get_entry_parts(body.lstrip("\n"))
+    return len(lines) > 1 and lines[1].startswith(stamp_lib.TEMPORARY_PREFIX)
+
+
 def get_temporary_attempt(entries: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
-    proof = evidence_entries.get_latest_attempt(entries)
-    closing = evidence_entries.get_closing_green(entries)
-    attempt = [*proof, *([closing] if closing else [])]
-    for _, _, body in attempt:
-        lines, _ = evidence_entries.get_entry_parts(body.lstrip("\n"))
-        if len(lines) > 1 and lines[1].startswith(stamp_lib.TEMPORARY_PREFIX):
-            return attempt
-    return []
+    temporary_entries = [entry for entry in entries if is_temporary_entry(entry[2])]
+    if not temporary_entries:
+        return []
+    if len(temporary_entries) != len(entries):
+        raise ValueError("a temporary label requires temporary evidence for every run")
+    red, *replays = entries
+    if red[0] != "RED" or any(kind != "GREEN" for kind, _, _ in replays):
+        raise ValueError("a temporary label requires one initial RED followed only by GREEN replays")
+    return [red, replays[-1]] if replays else [red]
 
 
 def get_temporary_run(entry: tuple[str, str, str], directory: Path, label: str) -> Run:
