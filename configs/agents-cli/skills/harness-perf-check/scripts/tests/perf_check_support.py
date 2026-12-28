@@ -1,12 +1,3 @@
-"""Shared helpers for the check.py suites in this directory.
-
-check.py always audits $HOME/.claude/agents, so a bare
-checkout with no installed ~/.claude, or an unrelated edit in
-the live agents dir, would flip these suites' assertions for
-reasons unrelated to the gate under test. `build_fake_home`
-gives each test a private HOME instead.
-"""
-
 import importlib
 import os
 import re
@@ -58,7 +49,7 @@ def build_fake_home(root):
     return home
 
 
-def new_fixture(root, claude_md):
+def new_fixture(root, claude_md=MARKED_CLAUDE_MD):
     """A repo tree with an empty skills/ dir and a CLAUDE.md
     holding `claude_md`."""
     fixture = Path(root) / "fixture"

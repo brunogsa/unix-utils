@@ -13,10 +13,14 @@ AGENTS_CLI_SCRIPTS = Path(__file__).resolve().parents[4] / "scripts"
 BUNDLED_PATTERNS = ("*/references/*.md", "*/assets/*.md")
 
 
-def without_ignored(paths):
+def shared_script(name):
     if str(AGENTS_CLI_SCRIPTS) not in sys.path:
         sys.path.insert(0, str(AGENTS_CLI_SCRIPTS))
-    return importlib.import_module("git_ignored").drop_ignored(paths)
+    return importlib.import_module(name)
+
+
+def without_ignored(paths):
+    return shared_script("git_ignored").drop_ignored(paths)
 
 
 def skill_dirs(skills_dir):
@@ -33,6 +37,7 @@ def top_level_skill_files(skills_dir):
     """Each skills/<name>/SKILL.md, hidden dirs left out like a
     shell glob does."""
     paths = sorted(glob.glob(f"{glob.escape(skills_dir)}/*/SKILL.md"))
+    paths = [path for path in paths if Path(path).parent.name != "synced"]
     return without_ignored([path for path in paths if os.path.isfile(path)])
 
 
@@ -60,18 +65,10 @@ def format_files(formats_dir):
 
 
 def agent_files(agents_dir):
-    """The regular *.md files directly inside `agents_dir`,
-    symlinks left out."""
-    entries = os.scandir(agents_dir)
-    return sorted(
-        entry.path
-        for entry in entries
-        if entry.is_file(follow_symlinks=False) and fnmatchcase(entry.name, "*.md")
-    )
-
-
-def agent_entry_count(agents_dir):
-    return sum(1 for entry in os.scandir(agents_dir) if fnmatchcase(entry.name, "*.md"))
+    if agents_dir is None:
+        return []
+    checker = shared_script("check-agent-contract")
+    return [str(path) for path in checker.get_agent_paths(Path(agents_dir))]
 
 
 def _is_bundled(path):

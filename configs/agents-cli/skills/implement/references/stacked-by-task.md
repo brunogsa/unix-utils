@@ -88,7 +88,7 @@ Check for existing branches first per `pr-branch-creation.md`. A halted run may 
 
 ## Stacked mode is strictly sequential
 
-Disable §5.4's parallel dispatch for the whole unit. Never load `run-tasks-in-worktrees`. If `--eligible-set` returns multiple IDs, use only the first in layer order.
+Disable §5.4's parallel dispatch for the whole unit. Never load `git-worktrees`. If `--eligible-set` returns multiple IDs, use only the first in layer order.
 
 Each layer's branch is cut from the previous layer's tip, so a task cannot start until the one before it has committed.
 
