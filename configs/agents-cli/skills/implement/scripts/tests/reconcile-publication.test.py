@@ -15,9 +15,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 
-ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(ROOT / "lib"))
-sys.path.insert(0, str(ROOT / "scripts/tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/tests"))
 from quality_metrics_support import commit_all, git, head_of, make_repo
 from supervision.activation import APPROVAL, STATE_ROOT
 from supervision.checkpoint import Checkpoint, Intent
@@ -25,6 +24,7 @@ from supervision.decision import Action, Cause, Client, GoalStatus, Owner
 from supervision.effects import Target
 
 
+ROOT = Path(__file__).resolve().parents[4]
 REPLAY = runpy.run_path(str(ROOT / "hooks/tests/supervise-execution.test.py"))
 SESSION = REPLAY["SESSION"]
 UNIT = REPLAY["TASK"]

@@ -13,14 +13,14 @@ import sys
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "lib"))
-sys.path.insert(0, str(ROOT / "scripts/tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/tests"))
 from quality_metrics_support import git, head_of, make_repo
 from supervision.checkpoint import Checkpoint, Intent, Key, Need, Unresolved
 from supervision.decision import Action, Client, GoalStatus, Owner
 
 
+ROOT = Path(__file__).resolve().parents[2]
 HOOK = "report-execution-state.py"
 START = "SessionStart"
 OPEN = "startup"

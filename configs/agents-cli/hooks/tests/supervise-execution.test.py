@@ -10,15 +10,15 @@ from uuid import uuid4
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "lib"))
-sys.path.insert(0, str(ROOT / "scripts/tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/tests"))
 from quality_metrics_support import head_of, make_changed_repo, make_repo
 from supervision.activation import APPROVAL
 from supervision.checkpoint import Checkpoint, Intent, Key, Need, Outcome, Unresolved
 from supervision.decision import Action, Cause, Client, GoalStatus, Owner
 
 
+ROOT = Path(__file__).resolve().parents[2]
 HOOK = "supervise-execution.py"
 CLAUDE_STOP = "run-session-stop-checks.py"
 LOOP = "skills/implement/scripts/implement-loop-state.py"

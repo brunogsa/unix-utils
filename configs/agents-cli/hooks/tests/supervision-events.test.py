@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 from supervision.decision import (
     Action, Cause, Channel, Client, Decision, EventKind, GoalStatus, Owner, State, decide,
 )
 from supervision.events import Owners, Source, parse_event
 
 
+ROOT = Path(__file__).resolve().parents[2]
 HOOK = ROOT / "hooks/supervision-events.py"
 LOOP = ROOT / "skills/implement/scripts/implement-loop-state.py"
 SESSION = "019b5b98-72b4-7a42-8bb0-86158b4e4d17"

@@ -5,10 +5,12 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parent.parent / "implement-loop-state.py"
-sys.path.insert(0, str(SCRIPT.parents[3] / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "lib"))
 from review.tests.test_decisions import PACKAGES, review
 from review.tests.test_history import assignment
+
+
+SCRIPT = Path(__file__).resolve().parent.parent / "implement-loop-state.py"
 
 
 @pytest.mark.parametrize("passes", [pytest.param(1, id="single pass"), pytest.param(2, id="legacy repeated passes")])
