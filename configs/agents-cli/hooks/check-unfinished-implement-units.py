@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, get_field_text, read_payload_or_empty
-from lib.stop_hook_contract import count_waking_background_tasks, is_reentered_stop, print_block
+from lib.stop_hook_contract import count_waking_background_tasks, is_reentered_stop
 
 MID_FLIGHT_PHASES = ("tasks", "gates", "tails")
 CHECK_FLAG = "--check"
@@ -19,13 +19,8 @@ def get_missing_state_reason(session_id):
     return (
         f"Implement run (session {session_id}): /implement was invoked in this "
         f"session, but no state file exists at /tmp/implement_{session_id}.json (nor any "
-        f"/tmp/implement_{session_id}_pr<N>.json). The implement skill's §2.3 was "
-        "skipped, so implement-loop-state.py, this Stop gate and the compact reminder "
-        "are all blind and the batch can run to the end unrecorded. Write the §2.3 state "
-        "file now - its version-4 shape is in the implement skill - before doing anything "
-        "else. If /implement is NOT running here (pre-flight aborted at §1.1 or §1.3, or "
-        "the invocation never started the skill), clear the guard instead with: trash "
-        f"/tmp/implement_{session_id}.expected"
+        f"/tmp/implement_{session_id}_pr<N>.json). The marker /tmp/implement_{session_id}.expected "
+        "cannot verify that the run is eligible to continue."
     )
 
 
@@ -34,10 +29,7 @@ def get_mid_flight_reason(session_id, units):
     remaining_note = f" ({len(units) - 1} more unit(s) still mid-flight)" if len(units) > 1 else ""
     return (
         f"Implement run (session {session_id}): {first_unit} is still in phase "
-        f"'{first_phase}'{remaining_note} - the batch isn't done yet. Keep working the task "
-        "loop (see the implement skill and implement-loop-state.py) instead of stopping; "
-        "each unit finishes on its own once its phase reaches presented, or halts for the "
-        "human (halted/blocked)."
+        f"'{first_phase}'{remaining_note}. The phase alone cannot verify permission to continue."
     )
 
 
@@ -78,7 +70,7 @@ def get_state_files(session_id):
     return [Path(path) for path in sorted(glob.glob(f"/tmp/implement_{glob.escape(session_id)}*.json"))]
 
 
-def get_block_reason_or_none(session_id, payload):
+def get_hold_reason_or_none(session_id, payload):
     state_files = get_state_files(session_id)
     marker = Path(f"/tmp/implement_{session_id}.expected")
     if not state_files:
@@ -106,9 +98,9 @@ def main(args, stdin=sys.stdin.buffer):
     session_id = get_field_text(payload.get("session_id"))
     if is_reentered_stop(payload) or not session_id:
         return ALLOWED
-    reason = get_block_reason_or_none(session_id, payload)
+    reason = get_hold_reason_or_none(session_id, payload)
     if reason is not None:
-        print_block(reason)
+        print(json.dumps({"systemMessage": reason}, indent=2))
     return ALLOWED
 
 
