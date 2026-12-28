@@ -1,4 +1,6 @@
+import importlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -14,10 +16,33 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import implement_cli_support as support
 
 SCRIPT = support.SCRIPTS_DIR / "check-worktree-rehearsal.py"
+sys.path.insert(0, str(SCRIPT.parent))
+delivery_checks = importlib.import_module("rehearsal_delivery")
+discovery_checks = importlib.import_module("rehearsal_discovery")
+worker_checks = importlib.import_module("rehearsal_worker")
 SKILLS = ("implement", "git-worktrees", "swarm", "dispatch-and-verify-agent")
 HELPERS = (
     "skills/implement/scripts/schedule-ready-work.py",
+    "skills/implement/scripts/assignment_checkout.py",
+    "skills/implement/scripts/delivery_plan.py",
     "skills/implement/scripts/check-pr-dependencies-ready.py",
+    "scripts/plan_tasks/parse-pr-breakdown.py",
+    "scripts/plan_tasks/plan-section.py",
+    "scripts/parse-fences.py",
+    "scripts/plan_tasks/parse-task-dependencies.py",
+    "scripts/plan_tasks/plan-section.py",
+    "scripts/parse-fences.py",
+    "scripts/reserved_checkout.py",
+    "scripts/quality_metrics/__init__.py",
+    "scripts/quality_metrics/tools.py",
+    "skills/implement/scripts/delivery_checkpoint.py",
+    "skills/implement/scripts/draft_publication.py",
+    "skills/implement/scripts/task_integration.py",
+    "scripts/checkout_inventory.py",
+    "scripts/worktree_capacity.py",
+    "scripts/quality_metrics/atomic_write.py",
+    "skills/implement/scripts/worker_recovery.py",
+    "skills/implement/scripts/machine_headroom.py",
 )
 ROOT = "configs/agents-cli"
 CODEX = "codex-all"
@@ -50,9 +75,9 @@ def seed_checkout(repo):
                 skill = repo / ROOT / "skills" / name / "SKILL.md"
                 skill.parent.mkdir(parents=True)
                 skill.write_text(f"---\nname: {name}\n---\nRun {name} in isolation.\n")
-            for relative in HELPERS:
+            for relative in dict.fromkeys(HELPERS):
                 helper = repo / ROOT / relative
-                helper.parent.mkdir(exist_ok=True)
+                helper.parent.mkdir(exist_ok=True, parents=True)
                 helper.write_text(f'print("{helper.stem}")\n')
         git("add", ".", repo=repo)
         git("commit", "-qm", branch, repo=repo)
@@ -81,8 +106,9 @@ def worker_record(*, repo, commit, files, cwd):
         audit.append({"event": "open", "path": path, "mode": "r", "flags": 16777216})
     for relative in HELPERS:
         path = str(repo / ROOT / relative)
+        for _ in range(3 if "-" in Path(relative).name else 1):
+            audit.append({"event": "open", "path": path, "mode": "r", "flags": 16777216})
         audit.extend([
-            {"event": "open", "path": path, "mode": "r", "flags": 16777216},
             {"event": "compile", "path": path, "bytes": files[path]["bytes"], "sha256": files[path]["sha256"]},
             {"event": "exec", "path": path},
         ])
@@ -135,6 +161,18 @@ def claude_probe(request):
                                                       "response": reply}}]
 
 
+def managed_source(root):
+    return str(root / "policy" / "skills")
+
+
+def sandbox_command(*, home, command):
+    binary = command[0]
+    return [
+        "/usr/bin/sandbox-exec", "-D", f"BOX={home.parent}", "-D", f"BIN={binary}", "-p",
+        '(version 1) (deny default) (allow process-exec (literal (param "BIN")))', *command,
+    ]
+
+
 def discovery_records(*, tmp_path, worker, versions):
     probes = {}
     for label, names in [(CODEX, SKILLS), ("claude-none", []), ("claude-swarm", ["swarm"]),
@@ -149,13 +187,14 @@ def discovery_records(*, tmp_path, worker, versions):
         request = {"client": client, "version": versions[client], "versionStderr": "", "selected": selected,
                    "environment": {"HOME": str(home), config_key: str(root)}, "cwd": str(home.parent / "work")}
         response = codex_probe(request) if client == "codex" else claude_probe(request)
+        request["command"] = sandbox_command(home=home, command=request["command"])
         pid = 78345 + len(probes)
         probe = {"input": request, "exit": {"pid": pid, "exit": 0}, "stdout": response, "stderr": ""}
         if client == "claude":
             response[0]["response"]["response"]["pid"] = pid
             count = len(names)
             probe["debug"] = (
-                f"[DEBUG] Loading skills from: managed=/Library/Application Support/ClaudeCode/.claude/skills, "
+                f"[DEBUG] Loading skills from: managed={managed_source(tmp_path)}, "
                 f"user={root}/skills, project=[]\n"
                 f"[DEBUG] Loaded {count} unique skills ({count} unconditional, 0 conditional, managed: 0, "
                 f"user: {count}, project: 0, additional: 0, legacy commands: 0)\n"
@@ -164,6 +203,19 @@ def discovery_records(*, tmp_path, worker, versions):
             )
         probes[label] = probe
     return probes
+
+
+def discovery_approvals(*, root, plan, probes):
+    approvals = {}
+    for label, probe in probes.items():
+        raw = json.dumps(probe, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        approvals[label] = {
+            "run": plan["run"], "stage": plan["stage"], "commit": plan["commit"],
+            "sha256": sha256(raw.encode("utf-8")).hexdigest(),
+            "command": list(probe["input"]["command"]),
+            "managed": managed_source(root) if label.startswith("claude-") else None,
+        }
+    return approvals
 
 
 def delivery(repo):
@@ -215,6 +267,8 @@ def records(tmp_path, *, seed=None) -> tuple[dict[str, Any], dict[str, Any]]:
         "settings": {"files": {}, "absent": ["/etc/codex/hooks.json"]},
     }
     observed = deepcopy(expected)
+    approved = discovery_records(tmp_path=tmp_path, worker=worker, versions=versions)
+    expected["discovery"] = discovery_approvals(root=tmp_path, plan=expected, probes=approved)
     observed["worker"] = worker
     observed["discovery"] = discovery_records(tmp_path=tmp_path, worker=worker, versions=versions)
     for platform in observed["platforms"]:
@@ -251,9 +305,12 @@ class Comparison:
         observed = self.root / "observed.json"
         expected.write_text(json.dumps(self.expected))
         observed.write_text(json.dumps(self.observed) if raw is None else raw)
+        return self.invoke(expected, observed)
+
+    def invoke(self, *args):
         before = snapshot(self.root)
         result = subprocess.run(
-            [sys.executable, SCRIPT, expected, observed], capture_output=True, text=True,
+            [sys.executable, SCRIPT, *args], capture_output=True, text=True,
             cwd=self.root, env=self.env, stdin=subprocess.DEVNULL, timeout=15,
         )
         assert snapshot(self.root) == before
@@ -291,12 +348,13 @@ def replay_capture(candidate):
     for record in (expected, observed):
         record["capture_checkout"] = host
         record["worker"] = json.loads(json.dumps(record["worker"]).replace(str(candidate.repo), host))
-    discovery = json.dumps(observed["discovery"]).replace(str(candidate.repo), host)
-    observed["discovery"] = json.loads(discovery)
-    observed["discovery"][CODEX]["stdout"].insert(1, {
+    approved = discovery_records(tmp_path=candidate.root, worker=observed["worker"], versions=expected["versions"])
+    approved[CODEX]["stdout"].insert(1, {
         "method": "remoteControl/status/changed", "emittedAtMs": 1798482086262,
         "params": {"status": "disabled", "serverName": "fixture", "installationId": "local", "environmentId": None},
     })
+    expected["discovery"] = discovery_approvals(root=candidate.root, plan=expected, probes=approved)
+    observed["discovery"] = deepcopy(approved)
     worker = observed["worker"]
     delivery_dir = Path(worker["cwd"]) / ".git" / f"delivery-{RUN}"
     worker["audit"].extend([
@@ -312,6 +370,8 @@ def test_reports_a_rehearsal_without_releasing_work_or_changing_the_queue(*, can
         record["authority"]["scope"] = "rehearse"
         record["platforms"].pop()
         record["tasks"][5]["status"] = "Pending"
+    for receipt in candidate.expected["discovery"].values():
+        receipt["stage"] = "rehearsal"
     if source == "host-capture":
         replay_capture(candidate)
         for record in (candidate.expected, candidate.observed):
@@ -550,7 +610,7 @@ def test_holds_without_queue_writes_when_discovery_succeeds_but_the_worker_recor
 
 
 def test_holds_without_queue_writes_when_the_worker_uses_an_installed_helper_instead_of_the_pinned_copy(candidate):
-    pinned = candidate.repo / ROOT / HELPERS[1]
+    pinned = candidate.repo / ROOT / "skills/implement/scripts/check-pr-dependencies-ready.py"
     installed = candidate.root / "home" / ".claude" / "skills" / "implement" / "scripts" / pinned.name
     installed.parent.mkdir(parents=True)
     shutil.copyfile(pinned, installed)
@@ -577,9 +637,9 @@ def corrupt_worker(*, candidate, defect):
     elif defect == "result":
         worker["helper"]["stdout"] = '{"status":"ok","started":["7"],"held":[],"prs":{}}'
     elif defect == "compile":
-        worker["audit"][5]["sha256"] = "0" * 64
+        next(event for event in worker["audit"] if event["event"] == "compile")["sha256"] = "0" * 64
     elif defect == "exec":
-        worker["audit"].pop(6)
+        worker["audit"].remove(next(event for event in worker["audit"] if event["event"] == "exec"))
     elif defect == "interval":
         worker["stop_ns"] = worker["start_ns"]
     elif defect == "request":
@@ -720,3 +780,184 @@ def test_resumes_on_the_verified_original_base_without_replaying_merges(*, candi
         field = {"base": "original", "diff": "tree", "ancestry": "head"}[change]
         candidate.observed["resume"][field] = candidate.observed["drafts"][0]["tip"]
         candidate.hold("resume")
+
+
+def hold_discovery(*, candidate, label, field):
+    with pytest.raises(ValueError, match=label) as failure:
+        discovery_checks.compare_approvals(plan=candidate.expected, probes=candidate.observed["discovery"])
+    diagnostic = str(failure.value).lower()
+    assert "discovery" in diagnostic and field in diagnostic, (label, field, diagnostic)
+    result = candidate.check()
+    reason = result.stderr.lower()
+    assert label in reason and field in reason and "discovery" in reason, (label, field, reason)
+    assert result.returncode == 1 and result.stdout == ""
+    assert "traceback" not in reason
+
+
+def remove_middle_drafts(*, plan, missing):
+    plan["drafts"] = [draft for draft in plan["drafts"] if draft["id"] not in missing]
+    plan["reviews"] = [review for review in plan["reviews"] if review["draft"] not in missing]
+    for draft in plan["drafts"]:
+        if missing.intersection(draft["parents"]):
+            draft.update(parents=[], base="master", base_tip=plan["master"])
+
+
+def invalid_delivery(*, plan, defect):
+    if defect == "pending-cycle":
+        plan["tasks"][6]["needs"].append("8")
+        plan["tasks"][7]["needs"].append("7")
+    elif defect == "unknown-task":
+        plan["drafts"][4]["tasks"] = ["999"]
+    elif defect.startswith("missing-"):
+        remove_middle_drafts(plan=plan, missing=set(defect.split("-")[1:]))
+    else:
+        number, status = defect.split("-")
+        plan["tasks"][5]["status"] = status
+        child = next(draft for draft in plan["drafts"] if draft["id"] == number)
+        child["gates"] = []
+
+
+def check_worker_capture(candidate):
+    plan = candidate.expected
+    return worker_checks.compare_worker(plan=plan, worker=candidate.observed["worker"], pins=worker_checks.pinned_files(plan))
+
+
+def change_helper_loads(*, audit, change):
+    first = next(index for index, event in enumerate(audit) if event["event"] == "compile")
+    if change == "replay":
+        audit[first + 2:first + 2] = deepcopy(audit[first:first + 2])
+    elif change == "repeat-with-reads":
+        audit[first + 2:first + 2] = deepcopy(audit[len(SKILLS):first + 2])
+    elif change in ("compile", "exec"):
+        audit.insert(first + 2, deepcopy(audit[first if change == "compile" else first + 1]))
+    else:
+        last = max(index for index, event in enumerate(audit) if event["event"] == "compile"
+                   and Path(event["path"]).name == change)
+        del audit[last:last + 2]
+
+
+@pytest.mark.parametrize("event", ["compile", "exec"])
+def test_rejects_an_unpaired_worker_event(*, candidate, event):
+    replay_capture(candidate)
+    change_helper_loads(audit=candidate.observed["worker"]["audit"], change=event)
+    with pytest.raises(ValueError, match="worker"):
+        check_worker_capture(candidate)
+
+
+class TestReleaseConditions:
+    def test_accepts_five_approved_discovery_receipts_from_a_separate_host(self, candidate):
+        replay_capture(candidate)
+        discovery_checks.compare_approvals(plan=candidate.expected, probes=candidate.observed["discovery"])
+        with candidate.match() as report:
+            assert report.get("run") == RUN
+            assert set(report["codex"]) == set(SKILLS)
+            assert report["claude"]["counts"][CLAUDE] == 4
+
+    @pytest.mark.parametrize("label", [CODEX, "claude-none", "claude-swarm", "claude-dispatch", CLAUDE])
+    def test_binds_each_discovery_record_to_the_approved_run_stage_and_revision(self, *, candidate, label):
+        probe = candidate.observed["discovery"][label]
+        probe["exit"]["pid"] += 1000
+        if label != CODEX:
+            probe["stdout"][0]["response"]["response"]["pid"] = probe["exit"]["pid"]
+        hold_discovery(candidate=candidate, label=label, field="sha256")
+
+    @pytest.mark.parametrize("field", ["run", "stage", "commit", "sha256"])
+    @pytest.mark.parametrize("change", ["missing", "stale"])
+    def test_requires_every_discovery_identity_field(self, *, candidate, field, change):
+        receipt = candidate.expected["discovery"]["claude-swarm"]
+        if change == "missing":
+            del receipt[field]
+        else:
+            receipt[field] = {"run": "worker-other", "stage": "rehearsal",
+                              "commit": candidate.expected["master"], "sha256": "a" * 64}[field]
+        hold_discovery(candidate=candidate, label="claude-swarm", field=field)
+
+    def test_requires_independent_discovery_approvals(self, candidate):
+        del candidate.expected["discovery"]
+        candidate.hold("discovery")
+
+    def test_rejects_a_missing_probe_approval(self, candidate):
+        del candidate.expected["discovery"]["claude-dispatch"]
+        hold_discovery(candidate=candidate, label="claude-dispatch", field="discovery")
+
+    @pytest.mark.parametrize("defect,reason", [
+        ("pending-cycle", "task"), ("unknown-task", "task"),
+        ("missing-2", "draft"), ("missing-3", "draft"), ("missing-2-3", "draft"),
+        ("5-Pending", "gate"), ("6-Pending", "gate"), ("17-Pending", "gate"),
+        ("5-Done", "gate"), ("6-Done", "gate"), ("17-Done", "gate"),
+    ])
+    def test_holds_incomplete_delivery_graphs_and_pending_cycles_before_reporting_ready_children(
+        self, *, candidate, defect, reason,
+    ):
+        for plan in (candidate.expected, candidate.observed):
+            invalid_delivery(plan=plan, defect=defect)
+        with pytest.raises(ValueError, match=reason):
+            delivery_checks.compare_delivery(candidate.expected)
+
+    @pytest.mark.parametrize("label,source", [
+        (CODEX, "executable"), (CLAUDE, "executable"), (CODEX, "sandbox"), (CLAUDE, "sandbox"),
+        (CLAUDE, "managed"), ("claude-none", "managed"),
+    ])
+    def test_checks_approved_executable_wrapper_and_managed_discovery_sources_against_independent_expectations(
+        self, *, candidate, label, source,
+    ):
+        receipt = candidate.expected["discovery"][label]
+        if source == "managed":
+            receipt["managed"] = str(candidate.root / "approved" / "skills")
+        elif source == "executable":
+            binary = str(candidate.root / label.split("-")[0] / "approved")
+            receipt["command"][4] = "BIN=" + binary
+            receipt["command"][7] = binary
+        else:
+            receipt["command"][1] = "--unexpected"
+        hold_discovery(candidate=candidate, label=label, field="managed" if source == "managed" else "command")
+
+    @pytest.mark.parametrize("change", ["replay", "repeat-with-reads", "plan-section.py", "parse-fences.py"])
+    def test_preserves_required_repeated_helper_loads_and_rejects_extra_compile_and_execution_events(
+        self, *, candidate, change,
+    ):
+        replay_capture(candidate)
+        change_helper_loads(audit=candidate.observed["worker"]["audit"], change=change)
+        with pytest.raises(ValueError, match="worker"):
+            check_worker_capture(candidate)
+
+    def test_help_explains_the_three_exit_codes(self, candidate):
+        result = candidate.invoke("--help")
+        help_text = result.stdout.lower()
+        assert {"0", "1", "2"} <= set(re.findall(r"\b[012]\b", help_text)), result.stdout
+        assert "usage" in help_text
+        assert "EXPECTED" in result.stdout and "OBSERVED" in result.stdout
+        assert result.returncode == 0 and result.stderr == ""
+
+    @pytest.mark.parametrize("args", [(), ("expected.json",), ("--unknown",), ("a", "b", "c")])
+    def test_distinguishes_usage_errors_from_identified_verification_holds(self, *, candidate, args):
+        result = candidate.invoke(*args)
+        assert result.returncode == 2, result.stderr
+        assert result.stdout == "" and "usage" in result.stderr.lower()
+        assert "Traceback" not in result.stderr
+
+    @pytest.mark.parametrize("stage,reason", [("final", "worker"), ("rehearsal", "worker"), ("final", "json")])
+    def test_identifies_the_failed_check_stage_and_revision_on_hold(self, *, candidate, stage, reason):
+        if stage == "rehearsal":
+            for record in (candidate.expected, candidate.observed):
+                record["stage"] = stage
+                record["authority"]["scope"] = "rehearse"
+            for receipt in candidate.expected["discovery"].values():
+                receipt["stage"] = stage
+        if reason == "worker":
+            del candidate.observed["worker"]
+            contract = candidate.expected.pop("worker")
+            receipts = candidate.expected.pop("discovery")
+            incomplete = candidate.check()
+            assert "worker" in incomplete.stderr.lower(), incomplete.stderr
+            assert stage in incomplete.stderr and candidate.expected["commit"] in incomplete.stderr, incomplete.stderr
+            assert incomplete.returncode == 1 and incomplete.stdout == ""
+            assert "Traceback" not in incomplete.stderr
+            candidate.expected.update(worker=contract, discovery=receipts)
+            result = candidate.check()
+        else:
+            result = candidate.check(raw='{"worker":')
+        assert stage in result.stderr and candidate.expected["commit"] in result.stderr, result.stderr
+        assert reason in result.stderr.lower()
+        assert result.returncode == 1 and result.stdout == ""
+        assert "Traceback" not in result.stderr

@@ -192,6 +192,10 @@ def compare_claude(*, probe, home, names):
     return claude_commands(commands=commands, names=names)
 
 
+def compare_approvals(*, plan, probes):
+    return None
+
+
 def compare_discovery(*, probes, versions, skills):
     match(field="discovery inventory", actual=sorted(probes), expected=sorted(SELECTIONS))
     homes, pids, counts = set(), set(), {}
