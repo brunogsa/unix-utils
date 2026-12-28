@@ -159,6 +159,10 @@ After a global stop, reverify all PRs and workers. Refresh every confirmed draft
 
 Use [git-worktrees](../../git-worktrees/SKILL.md) to reconcile helper slots and clean up each inactive checkout after acceptance. Verify task containment or exact local and published PR tips first. Retain PR branches. Report retained paths, branches and reasons.
 
+## Verify a requested worktree rehearsal
+
+For an isolated rehearsal, run [`check-worktree-rehearsal.py EXPECTED OBSERVED`](../scripts/check-worktree-rehearsal.py) with two local JSON files. It compares expectations pinned to a commit with observations of [worker execution](../scripts/rehearsal_worker.py), [skill discovery](../scripts/rehearsal_discovery.py) and [PR dependencies](../scripts/rehearsal_delivery.py). A match grants no authority to release or dispatch work.
+
 ## Run heavy commands
 
 For unix-utils, verify eligibility, scope, checkout, tip and environment and pass the launch check. Run [`./run-tests.py <suite-file>`](../../../../../run-tests.py) directly in that checkout. It checks headroom and [pytest reserves its own slots](../../../../../conftest.py). Never wrap it in `cpu`. Set `UNIX_UTILS_AWAY=1` per command only when Bruno explicitly says he is away.
