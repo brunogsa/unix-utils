@@ -768,7 +768,9 @@ PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owne
 
 Before Finalize and on resume, [revalidate approval](references/failure-and-halt.md#after-approval) for each affected harness task's full diff (§5.1) with current evidence. Halt at §5.5 without current PASS.
 
-When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` before any Finalize step, including on resume. If held or missing, halt at §5.5 before splitting branches, re-pushing, or opening the PR.
+Before any Finalize step, including on resume, check each gate enabled in §1.2 against current HEAD. Require `.quality_gate.publication_gate` to be `clear` for §8.2 and `GREEN` or `GREEN-WITH-EXCEPTIONS` for §8.3. Halt at §5.5 if any required result is missing or fails to clear publication.
+
+Once approvals and all enabled gates clear, set `phase: "tails"` before step 1. Do this even when §1.2 disabled both gates.
 
 1. **Split forced refactors off the feature PR - only when `pr.wanted: true`.** Follow [`forced-refactor-split.md`](references/forced-refactor-split.md), which also says why it runs first.
 

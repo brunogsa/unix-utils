@@ -36,7 +36,7 @@ Use the main session for the `compare-plan-and-tests` permission prompt and metr
 
 - Require `clear` after verified repairs and final validation, including on resume. Hold publication without approval. Link verdict and missing or failed proof, list local SHAs and halt (§5.5). Preserve commits.
 
-After clearance set `phase: "tails"`. Finalize still has work to do. Update only §2.2's `Batch-end` reminder. The gate owns per-finding entries.
+After clearance, update only §2.2's `Batch-end` reminder. The gate owns per-finding entries.
 
 ## Repo-green GATE, run by the repo-green-runner agent (§8.3)
 

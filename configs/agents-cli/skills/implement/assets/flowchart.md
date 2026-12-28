@@ -511,7 +511,6 @@ flowchart TD
   n41a["41a. Preserve reviewed SHA, review.json, authorization, evidence, verdict paths and publication result"]:::state
   n41b{"41b. Did quality-gate clear publication?"}
   n41b1["41b1. Report the hold and local commits, then halt"]
-  n41c["41c. Mark phase tails"]:::state
   n42{"42. Local full-suite gate enabled for this unit?"}
   n42a{"42a. Does the baseline have all three required fields?"}:::hook
   n42b["42b. Report missing baseline fields and halt"]
@@ -525,14 +524,16 @@ flowchart TD
   n40a --> n42
   n40 -->|"Yes"| n41
   n41 --> n41a --> n41b
-  n41b -->|"Clear"| n41c --> n42
-  n41b -->|"Held or missing"| n41b1
+  n41b -->|"Clear"| n42
+  n41b -->|"Any other or missing result"| n41b1
+  n42 -->|"No"| finalize["Continue to Finalize"]
   n42 -->|"Yes"| n42a
   n42a -->|"Yes"| n42c --> n43
   n42a -->|"No"| n42b
   n43 --> n43a
-  n43a -->|"GREEN-WITH-EXCEPTIONS"| n43b
-  n43a -->|"HALT or timeout"| n43c
+  n43a -->|"GREEN"| finalize
+  n43a -->|"GREEN-WITH-EXCEPTIONS"| n43b --> finalize
+  n43a -->|"HALT, timeout or unknown result"| n43c
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -546,8 +547,9 @@ Pass spec or `none`, plan, task IDs, base and risk tier to `/quality-gate`. Use 
 
 Pass baseline failures, inventory and log path. The runner compares failures with baseline even with complete receipts. Dispatch it serially in the background with its pinned model. Count the lint, test and repair run against the budget.
 
-After GREEN, GREEN-WITH-EXCEPTIONS or a disabled suite, check approvals and gates before splitting.
-For a publication hold, missing baseline, remaining batch failures or timeout, follow **Halt or close the invocation**.
+At Finalize, check approvals and enabled gates before setting the phase to `tails`, even if both gates were disabled.
+
+For a publication hold, missing baseline, unknown verdict, remaining batch failures or timeout, follow **Halt or close the invocation**.
 
 ### Split refactors, re-push, and write proof
 
@@ -555,9 +557,9 @@ For a publication hold, missing baseline, remaining batch failures or timeout, f
 flowchart TD
   n43d{"43d. Any harness edits since the last PASS?"}
   n43e["43e. Recheck affected changes through step 5.1"]:::dispatch
-  n43f(["43f. Halt without a current PASS"])
-  n43g{"43g. Did the runner commit fixes that lack approvals or enabled gate checks at HEAD?"}
-  n43h(["43h. Hold delivery and preserve budgets and history"]):::gate
+  n43f(["43f. Halt delivery and preserve budgets and history"]):::gate
+  n43g{"43g. Do approvals and all enabled gates clear current HEAD?"}
+  n43h["43h. Set phase to tails"]:::state
   n44["44. Step 8.4 · Split forced refactors when a pull request is wanted"]:::hook
   n44a(["44a. Pause publication for manual milestone numbering or a failed check"]):::gate
   n44b["44b. Update both breakdown diagrams and revalidate the plan"]:::hook
@@ -574,8 +576,8 @@ flowchart TD
   n43d -->|"Yes"| n43e
   n43e -->|"PASS"| n43g
   n43e -->|"Failed or missing"| n43f
-  n43g -->|"No"| n44
-  n43g -->|"Yes"| n43h
+  n43g -->|"No"| n43f
+  n43g -->|"Yes"| n43h --> n44
   n44 -->|"Milestone needs a split"| n44a
   n44 -->|"Split changed the plan"| n44b
   n44b -->|"Failed"| n44a
@@ -979,7 +981,6 @@ def publish_and_gate(unit):
         retain_gate_record_authority_evidence_and_publication(gate)               # 41a ·
         if gate.publication != "clear":                                         # 41b ·
             raise HaltRequired(report_hold_and_local_commits(gate))             # 41b1 ·
-        mark_phase_tails()                                                      # 41c ·
     else:
         note_hard_metrics_skipped_by_request()                                   # 40a ·
     if unit.full_suite:                                                         # 42 ·
@@ -1002,8 +1003,9 @@ def publish_and_gate(unit):
     for change in unit.harness_changes_since_review():                             # 43d
         if not recheck_full_task_with_history(change).accepted:                    # 43e
             raise HaltRequired(unit)                                               # 43f
-    if unit.has_runner_commits and not approvals_and_enabled_gates_cover(head()):  # 43g
-        raise HaltRequired(hold_delivery_preserving_budgets_and_history(unit))     # 43h
+    if not approvals_and_enabled_gates_cover(head()):                              # 43g
+        raise HaltRequired(hold_delivery_preserving_budgets_and_history(unit))     # 43f
+    mark_phase_tails()                                                            # 43h
     split = skip_split_for_no_pr()
     wants_pr = options.pr and route != "by-hand"
     if wants_pr:                                                                # 44 · Step 8.4
