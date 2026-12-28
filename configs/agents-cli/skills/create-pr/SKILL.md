@@ -21,7 +21,7 @@ Load `proof-standards` before choosing evidence sources. Use `pr-proof-section` 
 
 ## Process
 
-When [implement](../implement/SKILL.md) supplies the final title, file and check results, the coordinator creates the draft in step 4 or makes a separately approved edit in step 5. If the input or checks are stale, return to `implement` before sending anything or calling another writer.
+For [implement](../implement/SKILL.md), the writer stops after the checks in step 4. Return the checked `.final.md`, exact title and results. Only the authorized coordinator sends the reserved draft or separately approved edit. Return stale inputs or failed checks to that coordinator before any redispatch.
 
 **Before step 1, use [tasklist](../tasklist/SKILL.md) to add one `[Reminder]` for each of steps 1 through 4.**
 
@@ -164,13 +164,15 @@ Dispatch `agent(subAgent=pr-finalizer, title=Compose repo PR description)` in th
 - **Never copy the file yourself.** A direct `cp` would bypass the finalizer's checks on `.final.md`.
 
 - The finalizer also returns the PR title. It prefixes the title with `[<ID>] ` when a ticket resolves.
-  - Pass that line to step 4 as `--title`. Pass only the title and the body file.
+  - Use this exact title in step 4.
 
 Follow [`references/template-merge.md`](references/template-merge.md) to fill the repository template from the ideal description and place content with no matching section.
 
 **Never apply the one-page check to the final body.** Repository templates vary, so the checker cannot assign each line to the correct section.
 
 ### 4. Create the draft PR
+
+For `implement`, substitute the caller's named file for `pr_<slug>_pr<N>.final.md` in every check. Return any failure to the coordinator before redispatch. The remaining push and creation commands apply only to standalone requests.
 
 - Apply the [GitHub Markdown submission checks](../gh-cli-usage/SKILL.md) to the final body before the push, comparing against the untouched repo template when present.
 
@@ -186,13 +188,14 @@ Follow [`references/template-merge.md`](references/template-merge.md) to fill th
   - Exit 2 means the checker failed. Report the error and stop before publishing.
   - The checker inspects the exact body GitHub receives, so it catches template sections lost during the merge.
 
-- **Push the branch here, never earlier, unless the caller says it already pushed the branch.** Use the [feature-branch push form](../commit-standards/SKILL.md), with `-u` when it has no upstream. Never force-push.
+- **For `implement`, return after validation.** The coordinator submits only the returned frozen body and title with explicit repository, head and base under [implement](../implement/SKILL.md).
+  - A checkout can point at a different layer. Route existing PRs back for reconciliation.
 
-  - Pushing publishes the branch and starts CI. An earlier push would leave a remote branch behind if drafting or checks failed.
+- **For standalone requests, push the branch here** unless the caller already pushed it. Use the [feature-branch push form](../commit-standards/SKILL.md), with `-u` when it has no upstream. Never force-push.
 
-  - If the caller already pushed, as `implement` does at batch end, leave the push to that caller.
+  - Pushing publishes the branch and starts CI. Delaying the push avoids leaving a remote branch if a check fails.
 
-- **Create a draft without pausing for chat approval.** Run `gh pr create --draft --title "<title>" --body-file pr_<slug>_pr<N>.final.md --base <base-branch>`.
+- **For standalone requests, create a draft without pausing for chat approval.** Run `gh pr create --draft --title "<title>" --body-file pr_<slug>_pr<N>.final.md --base <base-branch>`.
 
   - Use the title the step 3 agent returned for `<title>`. Never write a replacement or omit the flag.
     - Without the flag, `gh` prompts for a title and this session has no interactive terminal.
@@ -202,16 +205,17 @@ Follow [`references/template-merge.md`](references/template-merge.md) to fill th
 
   - The user reviews the rendered body on GitHub. Chat approval would cover a different rendering.
 
-  - If `gh pr create` reports an existing PR during `implement`, return the number for reconciliation. Creating a draft never authorizes editing one.
-  - For a standalone request, take the existing PR number to step 5.
+  - Take an existing PR number to step 5.
 
 - Return the PR URL. The authored description already contains the guide.
 
 ### 5. Apply post-push changes
 
-For `implement`, run this step only for a separately approved edit to the named PR. Otherwise, run it when the user requests a change after the push, step 4 finds an open PR, or a later change affects scope or a documented decision.
+For `implement`, prepare only a separately approved body change for the named PR. Return the checked body and exact previous body to the coordinator for reservation and submission. Stop on a changed target or live body.
 
-Read [`references/post-push-changes.md`](references/post-push-changes.md) for the editing rules, which file to change and how to avoid losing edits on GitHub.
+For standalone requests, run this step when the user asks for a post-push change, step 4 finds an open PR or scope or a documented decision changes.
+
+Read [post-push changes](references/post-push-changes.md) for body preparation. Its push instructions apply only to standalone requests.
 
 ## Ticket selection
 

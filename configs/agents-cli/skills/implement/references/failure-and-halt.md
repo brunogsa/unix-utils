@@ -4,15 +4,21 @@ Load before harness review or on failure, timeout, block or halt.
 
 ## Supervise a run
 
-Activate only the reviewed revision after its checks pass. Check that no retired sender or reservation remains. Run `python3 ~/unix-utils/configs/agents-cli/hooks/supervise-execution.py --activate <full-commit>` and verify `active` is true. Roll back with `--rollback <approved-commit>` and verify it is false. Drain in-flight work before reverting. Preserve spent allowances. Never restore delayed typing.
+Recovery starts disabled. Only the installation operator may [enable or roll back supervision](#installation-handoff). Workers never approve their own revision. Missing or stale approval blocks automatic recovery and supervised PR writes. Report the reason and continue independent authorized work.
 
-Without current approval, report the gap and skip automatic recovery. Keep independent work moving.
+At §2.3 for each new `pr.wanted: true` unit, enter the verified workflow checkout. Keep it and the absolute state file path `$state` through delivery. Run [reconcile-publication.py](../scripts/reconcile-publication.py) with one JSON object on stdin.
 
-For a new unit that will publish a PR, enter its verified checkout. Initialize its checkpoint in §2.3 before dispatch, with every task pending. Use the original path through delivery.
+```sh
+python3 ~/unix-utils/configs/agents-cli/skills/implement/scripts/reconcile-publication.py "$state"
+```
 
-Run [reconcile-publication.py](../scripts/reconcile-publication.py) with the absolute state file path. Send JSON `{"action":"initialize","client":"codex"}` or its `claude` equivalent on stdin. Expect `initialized` once per fresh unit.
+Before branch changes or dispatch, with all tasks pending, send `{"action":"initialize","client":"codex"}` or `{"action":"initialize","client":"claude"}`. Require `initialized` once.
 
-On `hold`, defer that publication. On resume, inspect the saved run. Missing history never grants another attempt.
+For PR labels, initialization pins the [private plan](../SKILL.md#field-meanings) path, label and ordered parents. Parent branches can await push verification. Omit `publication_plan` for plain tasks.
+
+Use mode `0600` for state, plan copy and PR inputs. Before tightening older permissions, verify ownership, contents and single regular file identity. Hold on doubt.
+
+Report `hold` and defer publication. On return [inspect](#pending-publication) saved work. Never reinitialize.
 
 When the live client can prove ownership, call [implement-loop-state.py](../scripts/implement-loop-state.py) with `--supervise <state-file>` and the absolute path to this unit’s state. Send JSON on stdin with `owner` (client, repository, session, instance, run), `expected_version` and `action`. Use the version returned after each change. Reread the checkpoint if a reply lacks a version.
 
@@ -23,15 +29,32 @@ When the live client can prove ownership, call [implement-loop-state.py](../scri
 
 Hold the affected recovery on stale versions, unreadable output or missing ownership. Keep the reason and the last verified step. A checkpoint cannot grant a permission the caller lacks.
 
-Leave active goals to the client, including a goal that runs `implement`. Never send a delayed prompt to a terminal. On return, show the last verified step, recoveries, pending actions and evidence. Keep a warning pending until the client confirms that the user saw it.
+On startup or resume without a trusted owner, report verified progress and pending PR work for the matching session, client and checkout. Include the unit label, recoveries and evidence. Keep warnings until the user sees them. A reporting match grants no dispatch, retry or continuation.
 
 For a standalone run, verify authority and ownership again at dispatch. A normal Stop can request one continuation per verified step. A confirmed temporary failure can earn one retry of the same operation after checking its effect. Neither compaction nor a different worker restores a spent attempt.
 
-The installed Claude Code and Codex hooks cannot confirm the current owner and every pending wait. [Live checks](../../../lib/supervision/live.py) therefore withhold automatic continuation and retries. Report the missing signal. Continue authorized first attempts and let native goals keep control.
+The installed Claude Code and Codex hooks lack proof of current ownership and waits. [Live checks](../../../lib/supervision/live.py) block automatic continuation and retries. Report the gap. Leave active goals to the client and never type into a terminal on a delay.
 
 Respect pauses, policy stops, permissions, pending questions and work already in progress. If evidence or a reply channel is missing, report the reason and hold the affected operation. Continue independent authorized work.
 
 Before repeating a PR dispatch, follow [pending publication](#pending-publication).
+
+## Installation handoff
+
+Require explicit user handoff, completed review convergence and fresh independent approval of the combined revision. Verify both clients, interruption, publication and rollback in isolated homes. Pin the full reviewed commit at `~/unix-utils`.
+
+1. For upgrades and rollback, disable scheduling and reset. Remove the delayed sender. Immediately before changing approval, run [the retirement check](../../../hooks/lib/retired_resume_prompt.py).
+
+   ```sh
+   python3 ~/unix-utils/configs/agents-cli/hooks/lib/retired_resume_prompt.py
+   ```
+
+   Require exit zero and proof every sender stopped, including jobs past reservation. Hold on uncertainty. Never test in a real pane or cancel unrelated jobs.
+
+2. Activate once with `python3 ~/unix-utils/configs/agents-cli/hooks/supervise-execution.py --activate <full-commit>`. Verify `active` is true and private `~/.local/state/agent-cli/supervision/approved-revision` matches the commit.
+
+3. For rollback, stop dispatch. Repeat step 1. Run the same supervisor with `--rollback <approved-commit>`. Confirm `active` is false and approval absent.
+   - Drain in-flight work before reverting. Preserve spent allowances. Keep delayed typing disabled.
 
 ## §5.2 - Record the attempt and obey the verdict
 
@@ -146,38 +169,43 @@ Run the leak check and both enabled gates locally. Pin the final checked commits
 
 For branch selection and ancestry only, give `need-git-checkout.py`, branch lookup and the dependency guard a scratch plan copy. Add missing `Branch:` fields there only for finished local units with tips verified against checked commits. Preserve original push records. Never replace required remote checks with local tips.
 
-Before the first PR write, record the approved action, repository, branches, head commit and exact final body. Keep the finalizer’s title with the draft. For an edit, include the approved PR number and previous body. Preserve this intent through compaction and resume. A changed target or body needs a new decision.
+In `tails`, confirm completed tasks, gates and remote refs in order. Rerun affected checks. Refresh the pinned plan only from verified parent pushes.
 
-Check remote refs in dependency order. Rerun affected checks on changed inputs. Before any repeat `pr-creator` dispatch, including resume after a normal Stop, run [reconcile-publication.py](../scripts/reconcile-publication.py) against the original operation.
+Preserve permission, target, final bytes and operation across compaction. Changed inputs require new approval. Before any repeat `pr-creator` dispatch, even after normal Stop, run [reconcile-publication.py](../scripts/reconcile-publication.py) per [setup](#supervise-a-run).
 
-In `tails`, run the command below from the workflow checkout. Pass JSON on stdin.
+For a plain create use the original client, state and checkout. Replace the sample target with verified values.
 
-```sh
-python3 ~/unix-utils/configs/agents-cli/skills/implement/scripts/reconcile-publication.py <absolute-state-path>
+```json
+{"action":"inspect","client":"codex","kind":"create","target":{"repository":"shop/orders","head":"feature","revision":"0123456789abcdef0123456789abcdef01234567","base":"main"}}
 ```
 
-Each request identifies one write. Include `client`, `kind` (`create` or `edit`) and `target` (`repository`, `head`, `revision`, `base`). Add `number` only for edits and the task ID as `layer` only for stacked tasks.
+Use literal GitHub branches. Require both `refs/heads/<head>` and the remote head to match `revision` even when another branch is current. For plain tasks and parentless PRs use `base.branch_override` or the [resolved branch](../../create-pr/SKILL.md) when null.
 
-Verify the gates and authorization for this revision. Use absolute paths to private files with mode `0600`. Before tightening permissions on an older state file, check its owner, contents and single regular file identity. Hold on uncertainty.
+For a dependent PR or its first stack layer, use the first listed parent's literal `Branch` from the PR Breakdown. For every parent require matching `refs/heads/<parent>` and `refs/remotes/origin/<parent>` tips ancestral to the head.
 
-1. **Inspect**. Run `action: inspect` before drafting or resuming. Only `fresh` permits drafting. For `pending`, skip to step 3.
-2. **Begin**. Run `action: begin` with `body_file` and either `title_file` for a create or `previous_body_file` for an edit.
-3. **Reconcile**. After a send or a lost response, run `action: reconcile`. On interruption, inspect again. Never rebuild the draft or infer an edit from a failed create.
+If PR-2 depends on PR-1 with branch `feature`, pass `"base":"feature"` even when setup chose `main`.
 
-For steps 2 and 3, pass the returned `owner`, `original` operation ID and latest `version` as `expected_version`. A stale response cannot authorize a write.
+For each stacked task add `layer` with its string task ID and use its branch as `head`. Later layers target the preceding task's branch. For an approved edit use `kind: edit` and add the integer PR `number`. A create never permits an edit.
 
-For units that predate supervision, check dispatch history and GitHub independently. Adopt a verified match. Hold uncertain sends or incomplete history for human review. Missing state alone cannot establish that the unit predates supervision.
+1. **Inspect**. Run `action: inspect`. Only `fresh` permits a first draft. Reuse a checked draft when available.
+   - For `prepared`, repeat step 2 with identical inputs after verifying permission and dispatch history. For `pending`, go to step 3.
 
-If the older unit has never sent this write, reuse its checked draft or request its first draft. Use `action: legacy` with the target fields and step 2 files. Omit `owner`, `original` and `expected_version`. Resume a recorded operation with step 1.
+2. **Begin**. Use `action: begin` with absolute private file paths. Pass the exact validated `.final.md` as `body_file` and finalizer's title as `title_file`.
+   - For edits replace `title_file` with the verified prior body in `previous_body_file`.
 
-- `begun` reserves the first send. Recheck permission and use only the returned files.
-- `adopt` confirms a match. Verify the PR and record it without sending.
-- `hold` or `defer` requires reporting the reason and continuing independent work.
-- Only the coordinator receiving `create` or `edit` after reservation may retry once with the returned files.
-  - A create requires verified absence.
-  - An edit needs separate authorization for that PR and its previous body.
+3. **Reconcile**. After sending or losing a reply, pass `action: reconcile` with the same operation fields and no files.
+   - Inspect after interruption. A failed initial read can leave a prepared draft without a send.
 
-Read the result back before advancing delivery. A lost reservation stays spent. If all work is blocked, apply §5.5 and preserve the queue for a fresh run.
+For steps 2 and 3, echo the latest `owner` and `original`. Pass `version` as `expected_version`. Hold on stale or incomplete results.
+
+For units proven to predate supervision, verify dispatch history and GitHub independently. Adopt matches. Hold uncertainty for human review. For a verified unsent write reuse the checked draft or request its first draft.
+
+Enroll once with `action: legacy`, the same operation and step 2 files. Omit `owner`, `original` and `expected_version`. Inspect on interruption. Hold missing intent or unenrolled layers. Never repeat enrollment.
+
+- `begun` reserves the first send. Only the coordinator receiving `create` or `edit` may retry once after confirmed absence and a verified temporary failure.
+- For either reservation, [send the frozen files](batch-end-pr.md#publish-the-checked-draft) once, then reconcile. A lost reservation stays spent.
+- `adopt` confirms a match. Verify and record the PR without sending.
+- On `hold` or `defer`, report the reason and continue independent work. When all work is blocked, apply §5.5 and preserve the queue.
 
 ## §5.5 - Halt: stop where you stand and wait for the human
 

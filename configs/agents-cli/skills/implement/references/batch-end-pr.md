@@ -47,11 +47,9 @@ Only when `pr.wanted: true` (§1.2). Skip this section otherwise.
 
 **When `stack.wanted` is true, open one PR per task** as described in [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md). Apply each requirement below to every PR.
 
-Follow [pending publication](failure-and-halt.md#pending-publication) before drafting for each PR. Dispatch `agent(subAgent=pr-creator, title=Draft the batch PR)` in **draft-only mode** only for `fresh` or a verified first draft in a unit that predates supervision.
+Before drafting or repeating a `pr-creator` dispatch, including resume after a normal Stop, follow [pending publication](failure-and-halt.md#pending-publication). Run [reconcile-publication.py](../scripts/reconcile-publication.py) for this PR. Reuse checked files for prepared or pending work.
 
-Before any repeat `pr-creator` dispatch, including resume after a normal Stop, run [reconcile-publication.py](../scripts/reconcile-publication.py) for that PR. Reuse the saved draft for a retry.
-
-The agent returns the checked body path and final title. The coordinator owns the checkpoint and publication. Never rewrite the agent’s draft.
+Dispatch `agent(subAgent=pr-creator, title=Draft the batch PR)` in **draft-only mode** only for `fresh` or a proven first draft before supervision. The coordinator keeps the checked body, final title and check results. Only the coordinator can publish.
 
 - **CRITICAL: Use `pr-creator`, never `core:pr-creator`.** Both appear in the agent list. The generic GitHub agent `core:pr-creator` ignores `create-pr` and all requirements below.
 
@@ -81,30 +79,11 @@ The push runs even when the developer wants no PR.
   - Omit references to untracked session docs per [create-pr](../../create-pr/SKILL.md).
   - Tell the agent the branch is already pushed. Request the final title, checked `.final.md` path and check results. Forbid remote writes.
 
-    - **`<base-branch>` is the literal parent PR branch for a dependent PR.**
+    - Give the composer the [selected target](failure-and-halt.md#pending-publication). Use the unit's `base.ref` for an independent unit and `refs/remotes/origin/<parent-branch>` for a dependent unit. Wait for the parent's verified push and branch record.
 
-      Copy `Branch:` verbatim from the parent's PR Breakdown entry. Wait for the verified parent push and branch record before composing the child PR. Give the composer `refs/remotes/origin/<parent-branch>` as its Git base ref.
+    - For multiple parents, explain that GitHub shows one base. Other parents' commits remain in the diff until merged. After GitHub retargets a child, verify and sync per [stacked PRs](stacked-prs.md).
 
-      - Targeting the base selected during setup would include the parent's commits in this PR's diff until the parent merges.
-
-    - For zero-parent and plain-task runs, pass the unit state's `base.ref` to the composer for Git.
-
-      Use `base.branch_override` verbatim for GitHub. When it is null, apply the automatic-ref rule in [create-pr](../../create-pr/SKILL.md).
-
-    - A diamond PR (2+ parents) targets its **first-listed** parent's branch.
-
-      Explain in the body that GitHub displays one base per PR. Other parents' commits remain in the diff until merged.
-
-    - GitHub retargets this PR after the parent merges and its branch is deleted. Verify and sync per [`stacked-prs.md`](stacked-prs.md).
-
-    - Every PR-label run needs this `--base`, dependent or not.
-
-      Without it, `gh pr create` falls back to `branch.<name>.gh-merge-base` or the repo's default branch, never a parent's branch.
-
-    - **Branch already has an open PR**. Verify the repository, head, base, revision and body. Record an exact match without another write.
-
-      A different body needs its own approved edit by PR number. A create request cannot authorize an edit. Follow [pending publication](failure-and-halt.md#pending-publication) before another dispatch.
-    - Return the approved update to the coordinator for the [REST edit and read-back](../../gh-cli-usage/SKILL.md). Never run `gh pr edit --body-file`.
+    - Return a separately approved body update to the coordinator. Never use `gh pr edit --body-file`.
 
   - For a separately approved refresh, update the shared evidence and preserve the completed-review SHA as `create-pr` requires. Never refresh as part of retrying a create.
 
@@ -117,13 +96,27 @@ The push runs even when the developer wants no PR.
   - Specify the body file's output path.
     - For nonempty `pr_label`, use `./pr_<slug>_<this-PR-label-lowercase>.final.md`, as in `pr_multi-pr-implement_pr2.final.md`.
     - On a plain `<task-ids>` run with `pr_label` set to `""`, use `./pr_<slug>.final.md` per create-pr's single-PR-plan convention.
-    - Send GitHub only `.final.md`. Never push create-pr's intermediate `.ideal.md`.
+    - Use the checked `.final.md` as the body input. Exclude the intermediate `.ideal.md`.
 
 ## Publish the checked draft
 
-Before the first PR write and each retry, follow [pending publication](failure-and-halt.md#pending-publication). Stop that write if the remote target changed. Check it again before proceeding.
+Only the coordinator with a current [reservation](failure-and-halt.md#pending-publication) may send. Immediately recheck permission, gates, repository, remote head SHA and base. Hold on drift or uncertainty.
 
-The coordinator uses [create-pr](../../create-pr/SKILL.md) with the checked draft, recorded head and exact base branch. Read back the repository, branch pair, revision and submitted content. The authorization covers one action on one target. Never enable auto-merge.
+Match returned `target` against authorization. Use its `repository`, `head` and `base`. Check frozen files against the validated bytes. Use only returned paths, even on retries.
+
+For creates read `title` exactly from the returned `title_file`. Use the frozen `body_file` regardless of suffix or current checkout.
+
+```sh
+gh pr create --draft --repo "github.com/$repository" --head "$head" --base "$base" --title "$title" --body-file "$body_file"
+```
+
+For approved edits verify the returned `number`, head, base and revision. Match the live body exactly against frozen `previous_body_file`. Submit only the new body via [REST](../../gh-cli-usage/SKILL.md).
+
+```sh
+gh api --hostname github.com --method PATCH "repos/$repository/pulls/$number" -F "body=@$body_file"
+```
+
+Reconcile even on an existing PR or a lost reply. Require read-back of the exact target and content before recording success. Never enable auto-merge.
 
 ## Record the PR for the watch
 

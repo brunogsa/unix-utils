@@ -12,7 +12,9 @@ See [`stacked-by-task.md`](stacked-by-task.md) for §1.2's delivery choice and t
 1. **Push every task branch** with one guarded push per branch, in stack order.
 
 2. **Open one PR per task, bottom-up.** Follow [pending publication](failure-and-halt.md#pending-publication) for each task, including on resume. Verify the parent before publishing its child.
-   - Use the **previous task's branch** as `--base`. For the first task, set `--base` to the unit base from `batch-end-pr.md`.
+   - Use the [checked draft procedure](batch-end-pr.md#publish-the-checked-draft) for each layer. Send its explicit task head even when the last task is checked out.
+     - The first layer uses the unit's parent when present. Each later layer targets the previous task.
+
    - Write each body to `./pr_<slug>_t<task-id>.final.md` to keep the drafts separate.
    - Limit each body to that task's plan section and acceptance criteria.
    - Cross-link the chain in every body (`Stack: #10 ← #11 ← #12 (this PR)`), per [`stacked-prs.md`](stacked-prs.md).
@@ -42,5 +44,3 @@ Write both records here.
   A plain `<task-ids>` run has no PR Breakdown entry to write, so record only the branch for each task.
 
 Recording the final branch lets a dependent unit branch from its parent's tip.
-
-This works without changes to the parent check in `check-pr-dependencies-ready.py`, parent resolution in `pr-branch-creation.md` or `--base` in `batch-end-pr.md`.

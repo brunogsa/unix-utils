@@ -287,7 +287,9 @@ Start each unit with this state.
 
 - `stack.refused` names the check that forced `wanted: false` despite a request for stacked delivery (`""` if no check did), so the batch-end report can explain why.
 
-- `pr_label` is `""` on a plain run, else the `PR-N` that file belongs to.
+- Set `pr_label` to `""` for plain tasks or the unit’s `PR-N`.
+  - For a requested PR with a label, set top-level `publication_plan` to the absolute path of a private copy of the validated plan.
+
 - Use `task`, `n`, `result`, `signature` and `at` for ordinary `attempts[]`. The [review writer](references/failure-and-halt.md#save-a-task-review) records review attempts.
 
   Keep each reviewed task's `review_assignment`, `head` and `review_history` across restarts. Retain the same state file on interruption. Revalidate before dispatch, advancement and gates.
@@ -300,7 +302,7 @@ Start each unit with this state.
 
 Persist every change to both artifacts. For interrupted `watching`, [report interruption](references/watch-after-push.md), set `presented` and stop.
 
-[Start or resume supervision](references/failure-and-halt.md#supervise-a-run) for this unit. Save intent before an effect and confirm its result before advancing. A pending effect survives compaction.
+[Supervise each unit](references/failure-and-halt.md#supervise-a-run) before dispatch and on resume. Save intent before each effect and verify it before advancing. Preserve pending work across compaction.
 
 ## 3. Start a unit (once per PR, or once for a `<task-ids>` run)
 
