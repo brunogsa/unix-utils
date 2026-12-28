@@ -21,12 +21,6 @@
   - Its Scout list of failures left unfixed because the batch didn't cause them.
   - List Unclassifiable failures separately when the suite inventory changed since baseline. Counting these as pre-existing could conceal a regression.
 
-## When skipping §8.3
-
-  - When §8.3 was skipped, state plainly that no repo-green pass ran this batch.
-
-- **Dropped full-suite checks** (only when §8.3 was skipped) - each full-suite or repo-wide command from the plan that §4.1 removed from a task's instructions because the gate would normally run it.
-
 ## Scout notes
 
 - **Every recorded `[Scout]` note** for pre-existing issues (§4.3, §8.3). Mark off-goal findings open. For in-goal findings, include the gate's recorded decision.

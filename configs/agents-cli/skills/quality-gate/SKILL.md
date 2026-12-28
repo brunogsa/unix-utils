@@ -254,7 +254,7 @@ Include confirmation results and unresolved IDs with reasons.
 
 Report-only groups non-planned-test findings under `Not judged` for selection. Explain unannotated findings stay untouched.
 
-Mark `[AI!]` for later `/address-verdicts` or rerun `/quality-gate --auto`.
+Tell the developer they can mark findings `[AI!]` for a later `/address-verdicts` run or rerun `/quality-gate --auto`.
 
 Link triage judge's soft-target overrun reasons and file. Count dismissals or print `dismissed: not counted (no judge file)`.
 

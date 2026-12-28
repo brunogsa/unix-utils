@@ -437,14 +437,15 @@ Follow [enabled gates](references/batch-end-review.md) once per unit in order.
 
 - If §8.2 is disabled, continue to §8.3. Include "hard metrics not run (quality gate skipped by request)" verbatim in the package. A later run requires a manual `/quality-gate` invocation.
 
-- §8.3 runs full repo lint and tests, fixing until green. If disabled continue to §8.4 recording policy or developer opt-out.
+- §8.3 runs full repo lint and tests, fixing until green.
+  - If disabled, continue to §8.4. Report no repo-green pass, the policy or developer opt-out and every planned full-suite or repo-wide command §4.1 dropped.
 
 ### The review package (§8.4)
 
 Require all tasks `[Done]` or halt (§5.5). Include:
 
 - **Delivery report** linking changelog and verified proofs. List all tasks as `done` with commit SHAs.
-- [Gate outcomes](references/gate-outcomes.md) for enabled gates, [omitted checks](references/gate-outcomes.md#when-skipping-83) if §8.3 skipped.
+- [Results for enabled gates](references/gate-outcomes.md).
 - For pre-existing issues [report all Scout decisions](references/gate-outcomes.md#scout-notes).
 - Print `git diff BATCH_BASE_SHA..HEAD` with SHA substituted.
 - Only with worktree include state path and branch plus "nothing was merged or deleted - merge back and remove it yourself".
