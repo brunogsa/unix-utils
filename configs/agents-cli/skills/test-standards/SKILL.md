@@ -288,7 +288,7 @@ it('shows the expired badge after the deadline', () => {
 
 ### Regression coverage
 
-- [Instruction] **CRITICAL: Write a failing regression test that reproduces the bug before the fix, and keep it.**
+- [Instruction] **CRITICAL: Reproduce each bug before fixing it. Keep a permanent regression test unless the [TDD temporary check exception](../test-driven-development/SKILL.md) applies.**
   - [Why] The initial failure confirms the reproduction. Keeping the test catches the same bug if it returns.
 
 - [Instruction] Move any existing tests with the code. Adapt them to the new path and preserve their coverage.

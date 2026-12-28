@@ -31,7 +31,7 @@ See [commit message arguments](references/guarded-git-forms.md#commit-message-ar
 - [Instruction] Outside test-driven development (TDD), commit related code, tests, documentation and infrastructure as code (IaC) together.
   - [Why] Reviewers need the tests and documentation alongside the code to verify the change.
 
-- [Instruction] For TDD, commit the failing tests and evidence of the expected failure (RED). Then commit the implementation that passes them, documentation and IaC (GREEN).
+- [Instruction] For TDD, commit failing tests with RED evidence, then the passing implementation, documentation and IaC. Only the [temporary regression check](../test-driven-development/SKILL.md) can replace a test commit with independent approval.
   - [Why] The RED commit shows that the test detected the missing behavior.
 
 ### Refactors and overlapping edits

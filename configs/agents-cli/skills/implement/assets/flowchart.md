@@ -426,7 +426,7 @@ The root checks commits and harness approval. On resume, reconcile IDs, checkout
 
 A timeout, blocked or partial report, or failed commit check goes to **Record failures and advance**. An accepted report enters at the advancement step.
 
-Task agents commit their work. For each TDD task, `tdd-red-verifier` judges and commits RED and `tdd-green-coder` writes and commits only GREEN. Commit refactors separately. Wait until the gates for batch-wide reviews.
+Task agents commit their work. For each TDD task, `tdd-red-verifier` judges RED and commits tests or approves a temporary check. Then `tdd-green-coder` writes and commits only GREEN. Commit refactors separately. Wait until the gates for batch-wide reviews.
 
 ### Record failures and advance
 

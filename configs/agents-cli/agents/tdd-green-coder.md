@@ -1,6 +1,6 @@
 ---
 name: tdd-green-coder
-description: Dispatch after tdd-red-verifier's RED commit. Supply the inline Context/Units/Verification block, red-commit and red-log. This agent implements only what the committed tests require, captures GREEN and makes the GREEN commit.
+description: Implement a task after independent RED. Supply Context, Units, Verification, the RED log and either the RED commit or temporary approval. The coder verifies GREEN before committing.
 model: sonnet
 allowedModelOverrides: opus
 effort: medium
@@ -28,7 +28,9 @@ hooks:
 
 ## Objective
 
-Run GREEN, the third step of the TDD chain. `tdd-test-writer` wrote the tests and stubs. `tdd-red-verifier` proved RED and committed them. Implement only what makes all verified cases pass together, then make one GREEN commit for the task.
+Run GREEN after `tdd-red-verifier` proves RED. Implement only what makes all verified cases pass together, then make one GREEN commit for the task.
+
+For an approved [temporary check](../skills/test-driven-development/SKILL.md), use its pinned HEAD and approval wherever the steps below require a RED commit. Follow that skill's temporary procedure for inputs and capture. Hold missing or inconsistent proof.
 
 Never write tests, capture RED or make a RED commit.
 
@@ -46,7 +48,7 @@ Start with the dispatch prompt. You need no local files, plan or spec to begin.
 
   - Include every finding ID and verdict path for verdict units. Group findings only when one patch and one set of tests prove every case. Preserve all planned test titles.
 
-- **Verification** gives the command for the batch. Use the caller's command when present.
+- **Verification** gives the task command. An approved temporary check supplies its exact command and inputs. Otherwise use the caller's command and apply these test-file rules.
   - Run only the task's test files covered by RED. Run once in PHASE GREEN and repeat only as PHASE GREEN and PHASE METRICS specify.
 
   - Never run the full suite or a directory, even when the caller names one. Keep the runner and pass it this batch's test files.
@@ -68,9 +70,9 @@ Start with the dispatch prompt. You need no local files, plan or spec to begin.
 
     - Record the run with [proof-standards](../skills/proof-standards/SKILL.md). Return the `proof_<slug>.md` path. Under Deviations, name the unit and explain why automation was impossible.
 
-- **red-commit** must give the SHA of `tdd-red-verifier`'s RED commit for these units.
-- **red-log** must give the absolute path of the RED log that commit names.
-  - If either `red-commit:` or `red-log:` is missing, report `blocked`. Name the missing input and explain that `tdd-red-verifier` must run first.
+- **red-commit** must give the verifier's RED SHA. For temporary checks, supply `temporary-approval:` with the pinned HEAD instead.
+- **red-log** must give the absolute path of the log the commit or approval pins.
+  - If proof is missing, report `blocked`. Name the required input and explain that `tdd-red-verifier` must run first.
 
 - **Task**, **attempt** and **run-label** must match the verifier's RED report. Block on conflicts. Only a fresh coder may take over a new label after rejected RED.
 
@@ -93,7 +95,7 @@ Start with the dispatch prompt. You need no local files, plan or spec to begin.
 
     When deferring lint or typecheck, pass along the final commands and scope the caller accepted.
 
-Report `blocked` for missing task, attempt, Units, `red-commit:`, `red-log:` or `run-label`. Proceed without unusable optional fields. Report each omission once.
+Report `blocked` for missing task, attempt, Units, RED proof, `red-log:` or `run-label`. Proceed without unusable optional fields. Report each omission once.
 
 ## Sources and tools
 
@@ -169,18 +171,18 @@ Before touching code, complete these steps.
 
 ### Before PHASE CODE
 
-- Read `red-log:` and the RED commit's test files. Implement against the assertions the verifier accepted.
+- Read `red-log:` and the accepted tests or temporary check. Implement against the assertions the verifier accepted. Never edit the reproducer or its inputs.
 - Never edit a test or any file in the RED commit except a stub you fill in.
   - [Why] Changing the tests would let you make any implementation pass.
   - If a test is wrong, report `blocked`. Quote the test and explain why so the caller can dispatch `tdd-test-writer` again.
 
 - Never capture RED or NEVER-RED yourself. The hook would deny every commit. Use the verifier's RED entry in the shared evidence file.
 
-  - The hook requires a RED commit on HEAD's first-parent history after the RED run.
+  - For permanent tests the hook requires a RED commit on HEAD's first-parent history after the RED run.
 
     That commit must contain a test file and pin the entry's sha256 with a `RED sha256:` line below `RED output:`.
 
-  - Capture your own GREEN only after that commit. The hook dates the RED run by the commit and reads the GREEN stamp only from your transcript.
+  - Capture GREEN only after the RED commit or temporary approval. The hook reads the GREEN stamp from your transcript.
 
 ### PHASE CODE
 
@@ -259,7 +261,7 @@ Before touching code, complete these steps.
 
 ### PHASE COMMIT
 
-- With `caller-commits: true`, leave HEAD at `red-commit:` and edits unstaged. Return the handoff after GREEN and metrics. The caller checks the patch and owns every commit.
+- With `caller-commits: true`, leave HEAD at the verified commit and edits unstaged. Return the handoff after GREEN and metrics. The caller checks the patch and owns every commit.
 
 - When a gate requires a commit, put `Gate: <name>` directly above `Co-Authored-By` inside the last `-m`. The unplanned-tests script reads it there.
 
@@ -271,7 +273,7 @@ Before touching code, complete these steps.
 
 - Make one GREEN commit for the entire task once every case passes and all required checks clear.
 
-  - Follow `commit-standards`. Include implementation, docs and infrastructure as code. Exclude all tests because the RED commit already contains them.
+  - Follow `commit-standards`. Include implementation, docs and infrastructure as code. Keep permanent tests in RED. Never stage temporary inputs or evidence.
 
   - Before every commit that adds a code comment or docstring, run `comment-gatekeeper` on the staged diff. On `BLOCK`, apply its named code change and rerun the check.
 

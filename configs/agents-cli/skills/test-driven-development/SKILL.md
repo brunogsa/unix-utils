@@ -10,9 +10,7 @@ Give each task one coordinator. Follow [three-step dispatch](references/three-st
 
 **Load `test-standards` before writing the first test**. It covers titles, mock data, parametrized suites and anti-patterns. Use it to choose integration, unit, e2e or manual tests.
 
-**Bug fixes follow the same discipline.** Start with a RED regression test that reproduces the bug.
-
-Confirm it fails for the right reason, then fix until it goes GREEN. Load `debug-standards` for the full rule.
+**Reproduce bugs before fixing them.** Apply [debug standards](../debug-standards/SKILL.md). Keep a permanent regression test unless the [temporary check exception](#temporary-regression-checks) applies.
 
 ---
 
@@ -44,6 +42,14 @@ A task can span several components and contain any number of units. A unit descr
 Keep both commits, all test titles, the raw failure log and the RED and GREEN results for every case.
 
 Correct rejected tests before proceeding. Start another RED for newly discovered behavior or a confirmed repair that needs new coverage. Repair implementation failures against the accepted tests in GREEN.
+
+---
+
+## Temporary regression checks
+
+For a bug that needs disproportionate setup to test permanently, follow [temporary regression checks](references/temporary-regression-checks.md). A repeatable check and independent approval replace the test commit. All planned permanent tests remain mandatory.
+
+Keep the same three roles. Require the intended failure before implementation and the identical check passing before commit. If the failure cannot be demonstrated, hold the affected fix.
 
 ---
 

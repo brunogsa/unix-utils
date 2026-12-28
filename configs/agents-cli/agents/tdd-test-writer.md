@@ -14,7 +14,9 @@ skills:
 
 ## Objective
 
-Write all planned tests for the task together, including cases across components. Leave the tests and empty stubs unstaged for a fresh `tdd-red-verifier` to judge independently before implementation.
+Write all planned tests together, including cases across components. Leave tests and empty stubs unstaged for a fresh `tdd-red-verifier` to judge independently before implementation.
+
+For an eligible [temporary regression check](../skills/test-driven-development/SKILL.md), supply the command, input paths, expected failure and justification in place of the test and stub files. Follow the temporary procedure in that skill. Never approve your own check.
 
 ## Inputs
 

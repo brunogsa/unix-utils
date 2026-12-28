@@ -13,7 +13,7 @@ If you find no single cause or suspect timing, the environment or an external sy
 
 ## Reproduce the failure
 
-- [Instruction] **CRITICAL: Reproduce the failure before considering causes. Prefer a regression test that fails for the expected reason. Otherwise use the fastest reliable check you can repeat.**
+- [Instruction] **CRITICAL: Reproduce the failure before considering causes. Prefer a failing regression test. Otherwise use the fastest reliable repeatable check. For bug fixes follow [TDD](../test-driven-development/SKILL.md).**
   - [Why] Running the same check after each change shows whether the failure persists.
 
   - [Example] This test catches a login function that silently trims passwords.

@@ -12,6 +12,8 @@ Use each specialist's pinned model and effort. Override a model only when the ca
 
 ## Dispatch the task once
 
+For an eligible [temporary check](temporary-regression-checks.md), the writer supplies the reproducer, the verifier approves its failure and the coder repeats it. Substitute the approval and original HEAD for the RED commit in each handoff and resume check below.
+
 Give all three specialists the same task ID, attempt, `run-label` and `Context`/`Units`/`Verification`/`Optional` block. Include all planned cases across components. Preserve each case's title, input and expected result.
 
 Choose a globally unique label after checking both the checklist and evidence paths are unused. Use a fresh absolute log path per capture. Reuse the label except during [rejected RED recovery](#rejected-red-recovery).

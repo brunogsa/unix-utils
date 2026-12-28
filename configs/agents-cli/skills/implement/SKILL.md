@@ -613,7 +613,7 @@ On a stacked run, write each task's `**Branch**:` field at §8.1 per [`reference
 
 The subagent makes **at least one commit per task**.
 
-For a TDD task, `tdd-red-verifier` commits RED for all planned cases. `tdd-green-coder` verifies and commits GREEN. Commit refactors separately per `commit-standards`.
+For TDD, `tdd-red-verifier` commits planned tests or approves a [temporary regression check](../test-driven-development/SKILL.md). `tdd-green-coder` verifies and commits GREEN. Commit refactors separately per `commit-standards`.
 
 In the direct-coder lane, make one commit per logical change per `direct-coder.md`.
 

@@ -2,7 +2,7 @@
 
 ## Routes
 
-The [test-driven-development skill](../../test-driven-development/SKILL.md) runs three agents in order. The TDD chain starts with `tdd-test-writer`, followed by `tdd-red-verifier` (RED commit) and `tdd-green-coder` (GREEN commit).
+The [test-driven-development skill](../../test-driven-development/SKILL.md) runs three agents in order. The TDD chain starts with `tdd-test-writer`, followed by `tdd-red-verifier` (RED proof) and `tdd-green-coder` (GREEN commit).
 
 - **`test-sdd`** → the TDD chain.
   - Dispatch only findings from `~/unix-utils/configs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>`. Leave the omitted unplanned-tests finding unannotated.
@@ -45,7 +45,7 @@ The [test-driven-development skill](../../test-driven-development/SKILL.md) runs
 - Keep `refactor` and `direct-coder` dispatches on their own routes, with one commit per finding. Give refactor workers the baseline receipt inputs from [`validation-receipts.md`](validation-receipts.md).
 
 - For TDD, give the task coordinator all its cases together with the shared command. Follow [the task cycle](../../test-driven-development/SKILL.md).
-  - Ask for every finding's status, RED and GREEN SHAs, covering test and evidence path.
+  - Record each finding's status, covering check, evidence path and GREEN SHA. Include the RED SHA or the independent temporary approval and its pinned HEAD.
 
   - A proved duplicate shares the unit's SHAs and proof.
 
