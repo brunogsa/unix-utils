@@ -167,9 +167,10 @@ def gate(repo, records, *, command, agent, vendor):
     return deny_reason(run_hook_in_process(json.dumps(fields)))
 
 
-def approve(repo, red, *, vendor="claude", agent=VERIFIER, command=APPROVE, log_path=RED_LOG):
+def approve(repo, red, *, vendor="claude", agent=VERIFIER, command=APPROVE):
     records = red.records(vendor)
-    if log_path.exists():
+    log_path = red.run.log_path
+    if log_path is not None and log_path.exists():
         read_log = f"cat {log_path}"
         if vendor == "codex":
             script = f"text(await tools.exec_command({{cmd:{json.dumps(read_log)}}}));\n"
@@ -236,7 +237,7 @@ def test_a_fresh_verifier_cannot_reopen_a_temporary_label_after_a_passing_replay
     second = capture(repo, Run("RED", second_log))
     assert second.status == 1, second.output
     verifier = "01a21823-3890-7671-8d28-0a894db6bab8" if vendor == "codex" else "a3c9e1d4e3f5a6b79"
-    assert approve(repo, second, vendor=vendor, agent=Agent(RED_VERIFIER, verifier), log_path=second_log) is not None
+    assert approve(repo, second, vendor=vendor, agent=Agent(RED_VERIFIER, verifier)) is not None
 
 
 def test_an_approved_script_and_export_can_be_replayed_from_the_explicit_worktree(repo):
