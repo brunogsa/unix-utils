@@ -41,7 +41,7 @@ STUCK_CONSECUTIVE = 3
 BATCH_CAP_MULT = 4
 GATE_FIX_ALLOWANCE = 2
 
-USAGE = 'usage: implement-loop-state.py <state-file>\n       implement-loop-state.py --budget <state-file>\n       implement-loop-state.py --next-eligible <state-file>\n       implement-loop-state.py --eligible-set <state-file>\n\nWith no flag, reads a /implement run\'s JSON state file at phase "tasks" and\nprints one JSON verdict:\n  {"action": "retry|stuck|next-task|next-chunk|wait|gates|halted|halt-budget", "task": "...", "reason": "..."}\n\n--budget: is the batch\'s dispatch budget exhausted? Works at any phase.\n  {"exhausted": true|false, "non_pass_dispatches": N, "budget_threshold": N, "reason": "..."}\n\n--next-eligible: which pending task is DAG-eligible to dispatch next? Works\nat any phase, and does not depend on attempts[-1].result. Checks the same\nbatch dispatch budget --budget and --eligible-set check; once it\'s\nexhausted this answers "none" regardless of eligibility (reason names the\nbudget). Otherwise "none" with a non-zero in_progress means wait for a live\nsibling, not halt.\n  {"task": "<id or the literal string \\"none\\">", "in_progress": N, "reason": "..."}\n\n--eligible-set: every task dispatchable right now, for a parallel wave. Works\nat any phase. Empty tasks[] with in_progress > 0 means wait; empty with\nin_progress 0 means the wave drained. exhausted true forces tasks[] empty.\n  {"tasks": ["<id>", ...], "in_progress": N, "exhausted": true|false, "reason": "..."}\n\nExamples:\n  implement-loop-state.py /tmp/implement_abc123.json\n  implement-loop-state.py --budget /tmp/implement_abc123.json\n  implement-loop-state.py --next-eligible /tmp/implement_abc123.json\n  implement-loop-state.py --eligible-set /tmp/implement_abc123.json\n'
+USAGE = 'usage: implement-loop-state.py <state-file>\n       implement-loop-state.py --budget <state-file>\n       implement-loop-state.py --next-eligible <state-file>\n       implement-loop-state.py --eligible-set <state-file>\n\nWith no flag, reads a /implement run\'s JSON state file at phase "tasks" and\nprints one JSON verdict:\n  {"action": "retry|stuck|next-task|reconcile-task|wait|gates|halted|halt-budget", "task": "...", "reason": "..."}\n\n--budget: is the batch\'s dispatch budget exhausted? Works at any phase.\n  {"exhausted": true|false, "non_pass_dispatches": N, "budget_threshold": N, "reason": "..."}\n\n--next-eligible: which pending task is DAG-eligible to dispatch next? Works\nat any phase, and does not depend on attempts[-1].result. Checks the same\nbatch dispatch budget --budget and --eligible-set check; once it\'s\nexhausted this answers "none" regardless of eligibility (reason names the\nbudget). Otherwise "none" with a non-zero in_progress means wait for a live\nsibling, not halt.\n  {"task": "<id or the literal string \\"none\\">", "in_progress": N, "reason": "..."}\n\n--eligible-set: every task dispatchable right now, for a parallel wave. Works\nat any phase. Empty tasks[] with in_progress > 0 means wait; empty with\nin_progress 0 means the wave drained. exhausted true forces tasks[] empty.\n  {"tasks": ["<id>", ...], "in_progress": N, "exhausted": true|false, "reason": "..."}\n\nExamples:\n  implement-loop-state.py /tmp/implement_abc123.json\n  implement-loop-state.py --budget /tmp/implement_abc123.json\n  implement-loop-state.py --next-eligible /tmp/implement_abc123.json\n  implement-loop-state.py --eligible-set /tmp/implement_abc123.json\n'
 
 
 SAVE_REVIEW = "--save-review"
@@ -200,18 +200,18 @@ def load_state(state_file: Path) -> dict:
 
 
 def verdict_pass(state: dict, current_task: str) -> None:
-    # /implement keeps a chunked task in_progress until its last
-    # chunk lands, so a pass on a still-in_progress task means
-    # more chunks follow - not a sibling to wait on, nor done.
     current_status = next(
         (task["status"] for task in state["tasks"] if task["id"] == current_task),
         None,
     )
     if current_status == "in_progress":
-        emit_verdict("next-chunk", current_task,
-            f"task {current_task} passed a chunk and is still in_progress; "
-            f"dispatch its next chunk (if that was its last chunk, flip it "
-            f"to done and re-run this verdict instead)")
+        emit_verdict(
+            "reconcile-task", current_task,
+            f"Task {current_task} passed and is still in_progress. Do not dispatch more work. "
+            "Reconcile the accepted evidence with every planned case. Verify required review "
+            "of the complete task and all supervision checks before marking it done. "
+            "Then rerun the verdict.",
+        )
         return
 
     remaining = [
@@ -550,12 +550,6 @@ def verdict_latest_attempt(state: dict, status: BudgetStatus) -> None:
             "; halting the run here and waiting for the human")
         return
 
-    # This no-flag mode only verdicts phase "tasks"
-    # (retry/stuck/next-task/next-chunk/wait/gates/halted/
-    # halt-budget).
-    #
-    # Any other phase is a caller misuse it fails loud on
-    # rather than guess a verdict for.
     phase = state.get("phase")
     if phase != "tasks":
         fail(f"no verdict defined for phase '{phase}' (this script only verdicts phase 'tasks')")
