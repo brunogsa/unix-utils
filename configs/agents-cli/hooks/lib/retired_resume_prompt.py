@@ -16,7 +16,21 @@ COUNT = re.compile(r"[a-f0-9]{64}\.count")
 RESERVATION = re.compile(rb"([123])(?: ([a-f0-9]{32}))?\n")
 
 
+def check_home(home):
+    try:
+        directory = os.open(home, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError as error:
+        raise ValueError(f"Home must be a directory without a symbolic link at {home}: {error}") from error
+    try:
+        reason = untrusted_reason(os.fstat(directory))
+        if reason:
+            raise ValueError(f"Cannot trust home {home}: {reason}")
+    finally:
+        os.close(directory)
+
+
 def check_installation(home):
+    check_home(home)
     client = home / ".claude"
     settings = json.loads((client / "settings.json").read_text(encoding="utf-8"))
     if not isinstance(settings, dict) or not isinstance(settings.get("hooks"), dict):
