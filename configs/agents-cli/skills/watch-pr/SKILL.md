@@ -5,205 +5,112 @@ description: "Watch PRs. Push base updates and CI fixes, and address trusted rev
 
 # Watch PR
 
-First verify that the branch can merge. Then address trusted review threads and fix the configured GitHub checks, in that order. Print the CI outcome block when the watch stops.
-
 ## Usage
 
 `/watch-pr [PR...] [--no-auto-solve] [--deploy-workflow <workflow>] [--resume]`
 
-- If you name no PR, watch the current branch's PR and its entire stack, if any.
-
-- Auto-solve defaults to on. Pass `--no-auto-solve` to disable it.
-  - `address-pr-comments` and `implement` pass their existing auto-solve choice.
-
-- `--resume` re-enters a running watch, as [resuming a watch](#resuming-a-watch) describes.
-
-- `--deploy-workflow` names the default branch's GitHub Actions deploy workflow. Supply one target PR or use the current branch's PR.
-
-- If you omit the flag or deploy outside GitHub Actions, resume implement's after-deploy steps when the user says “merged” or “deployed”.
+- With no PR, watch the current branch's PR and its entire stack. Standalone watches also include every layer of any explicitly selected PR's stack.
+- Use [resuming a watch](#resuming-a-watch) with `--resume` to re-enter a running watch.
+- Auto-solve defaults on. `--no-auto-solve` disables it. `address-pr-comments` and `implement` pass their existing choice.
+- With `--deploy-workflow`, name the default branch's GitHub Actions deploy workflow and target one PR (default current). Otherwise, including external deployments, resume implement's after-deploy steps on "merged" or "deployed".
 
 ## Start statement
 
-- Tell the user in the first message of every watch that closing the session ends the watch.
-  - The session runs every poll. None can run after it closes.
+Warn in every watch's first message that closing the session ends polling.
 
 ## Scripts
 
-- [The check classifier](scripts/classify-checks.py) judges mergeability, head checks and the combined watch result.
-  - `classify_pr` reports the CI state. It distinguishes no checks, all checks skipped and no successful checks.
-  - `stop_rule_met` is true once no watched PR is pending.
-  - `is_poll_due` requires at least 4 minutes after the last push or the end of the last poll, whichever came later.
-
-    If the head has no checks, still allow 45 minutes for them to appear.
-
-- [The state module](scripts/watch_state.py) stores watch state for each PR. Follow [saving review progress](references/review-threads.md#saving-review-progress) for every write.
-
-The [timing helper](scripts/watch_timing.py) sets the polling intervals. See the [watch tests](scripts/tests/) for expected behavior.
+Use the [classifier](scripts/classify-checks.py), [timing helper](scripts/watch_timing.py) and [per-PR state](scripts/watch_state.py). Follow [saving review progress](references/review-threads.md#saving-review-progress) on every write. See [watch tests](scripts/tests/) for expected behavior.
 
 ## Polling, clones and call failures
 
-Read this before the first poll, after each turn ends and after each compaction.
+Reread before polling, after each turn and after compaction.
 
 ### Waiting between polls
 
-- Save watch state before waiting, including the last push, previous poll end, and any rate-limit pause.
-
-- Use `is_poll_due` in `scripts/classify-checks.py` to check both timestamps against `POLL_MIN_AGE` (4 minutes).
-
-- Before each poll, check the due time, any rate-limit reset, and the original four-hour deadline.
-
-  - If no poll can run by the deadline, wait only until the deadline and apply the stop rules.
-
-  - Make no GitHub calls if you wake after the deadline.
-
-- In Codex, keep the turn active and wait silently with `clock.sleep` or foreground shell `sleep`.
-
-  - Wait at most 60 seconds per call and recheck the clock after each wakeup.
-
-  - Run the next poll as soon as it is due and calls are allowed.
-
-- In Claude Code, round the next allowed poll time up to the next whole minute in local time for cron.
-
-  - When that minute is before the deadline, schedule the exact prompt `/watch-pr --resume` as a one-shot `CronCreate`.
-
-  - On confirmed scheduling, end the turn with exactly `(_')> Next watch-pr poll scheduled.` so the Stop hook skips the alert.
-
-  - If you cannot schedule the poll or it would start at or after the deadline, wait in the current turn as Codex does.
-
-  - If a scheduled resume wakes early, finish the wait in that turn before calling GitHub.
-
-- Closing the session ends the watch.
+- Before waiting or ending a turn, `write_state` with last push, previous poll end and any rate-limit pause.
+- Before each poll use `is_poll_due`. Wait `POLL_MIN_AGE` (4 minutes) from the later timestamp and honor rate-limit resets. Keep the original four-hour deadline.
+- If no poll fits, wait only until the deadline and apply stop rules. Never call GitHub past it.
+- When waiting, follow [Codex foreground waits](references/codex.md) in Codex or [Claude Code scheduling](references/claude-code.md) in Claude Code.
 
 ### Resuming a watch
 
-After a wakeup or compaction, `--resume` restores state with `read_state` in `scripts/watch_state.py` before rechecking the due time.
+After wakeup or compaction, restore watch state using `read_state` before checking due time.
 
 ### Starting a watch
 
-- Run `configs/agents-cli/scripts/prune-runtime.py` on `skills/watch-pr/watch-state/` and `skills/watch-pr/clones/`, then sweep the watch's own clones.
-  - Old state and clone files accumulate past the retention period. A stale clone can still contain an old branch.
-
-- Validate requested PRs with `start_watch` in `scripts/watch_state.py` before creating their state. The `pr_exists` lookup returns `False` only when GitHub confirms the PR is missing.
-
-- Build the new watch's state with `start_new_watch` in `scripts/watch_state.py`, passing the earlier watch's state when one exists.
-  - It resets watch limits, reviewed SHAs and start time. Preserve review progress, open fix PRs, propagation and assigned reasons.
-
-- When `/watch-pr` runs standalone on one layer of a stack, watch every layer of that stack.
-
-- Remove a merged or closed PR from the watched set immediately and report its state and URL in the outcome block.
+- Run `configs/agents-cli/scripts/prune-runtime.py` on `skills/watch-pr/watch-state/` and `skills/watch-pr/clones/`, then sweep this watch's clones to avoid stale branches.
+- Validate requested PRs with `start_watch` before state creation. Only confirmed absence makes `pr_exists` return `False`.
+- Pass prior state when available to `start_new_watch`. Reset limits, reviewed SHAs and start time. Preserve review progress, open fix PRs, propagation and assigned reasons.
+- Immediately remove merged or closed PRs. Include state and URL in the outcome.
 
 ### Merges left in progress
 
-- At the start of every poll, abort any merge or cherry-pick left in progress in each of the watch's clones, with `git merge --abort` or `git cherry-pick --abort`.
-  - A turn ending, compaction or a crash can interrupt conflict resolution. The next poll needs a clean clone.
+Start every poll by cleaning interrupted operations in each watch clone with `git merge --abort` or `git cherry-pick --abort` as applicable.
 
-- If a teammate force-pushes while the watch has no pending local commit, move the anchor to origin's new head at the next poll. Do not count this as a rewrite.
+After a teammate force-push with no pending local commit, move the anchor to origin's new head next poll without counting a rewrite.
 
 ### Poll order and final verification
 
-- For each open PR, verify [branch mergeability](#verify-and-update-the-pr-branch), complete [review threads](references/review-threads.md) when enabled, then evaluate configured GitHub checks. Wait until each step is ready before starting the next.
+For each open PR, finish [branch verification](#verify-and-update-the-pr-branch), enabled trusted [threads](#review-threads) and configured GitHub checks in order. Wait for each before proceeding.
 
-- Work from the lowest watched stack layer upward. Every push invalidates earlier results for that PR.
+Pass branch result, thread completion (`opted out` if disabled) and current-head CI to `classify_watch_result`.
 
-- Give `classify_watch_result` the branch result, thread completion status (`opted out` when disabled) and CI results for the current head.
-
-- Keep the poll pending while branch or thread work remains, even with green CI. Pass final branch or call failures to the stop rules with their own reasons.
-
-- After reviewing fix commits and immediately before declaring success, recheck the configured checks on the head and the status of required checks.
-
-- Have `address-pr-comments` recheck enabled threads after CI, then re-read the live PR head, base, and mergeability.
-
-- Require the same head and base throughout the final checks. If either SHA changes, repeat branch verification.
-
-- If the thread snapshot changed, repeat `address-pr-comments`, then recheck CI and the final snapshot.
-
-- Use the normal schedule and deadline if work carries over.
+- Pending branch or thread work overrides green CI. Preserve final branch or call failure reasons for stop rules.
+- After fix review, immediately before success, recheck configured head checks and required checks. Have `address-pr-comments` recheck enabled threads, then reread live head, base and mergeability.
+- Any head or base change throughout requires fresh branch verification. Changed threads require repeating `address-pr-comments`, CI and final snapshot verification. Carry work over on schedule within deadline.
 
 ### Judging a poll's checks
 
-- Judge each PR with `classify_pr` in `scripts/classify-checks.py` using configured check runs and commit statuses on the current head. Fix actionable failures.
-  - Pass the PR's `rerun_keys`, `known_cause_keys` and `earlier_heads_had_checks` as `history`.
-  - Rerun the check for each key in `rerun` and add the key to `rerun_keys`. For a red result with `fix: true`, follow [CI fix routing](references/fix-routing.md).
+Call `classify_pr` per current head with configured check runs and commit statuses. Allow 45 minutes for absent checks. Supply missing REST fields first to prevent `KeyError`.
 
-  - Save the state with `write_state` before waiting or ending the turn.
-  - Both key lists persist across heads unless the caller clears them. The key is `(app id, workflow path, check name)`.
+- Set each check run's `workflow_path` to the workflow run's `path` from `GET /repos/{owner}/{repo}/actions/runs?head_sha=<sha>` matching `check_suite_id` to `check_suite.id`. Use an empty string without a workflow, e.g. third-party checks.
+- For the head's `pushed_at`, use watch push time or first recorded observation of externally pushed SHAs. Commit dates can predate pushes.
+- Pass `rerun_keys`, `known_cause_keys` and `earlier_heads_had_checks` as `history`. Rerun every check in `rerun`, adding its key to `rerun_keys`.
+- Preserve both key lists across heads unless the caller clears them. Keys are `(app id, workflow path, check name)`.
+- For red `fix: true`, follow [fix routing](#fix-routing).
 
-- GitHub's REST check-run items omit `workflow_path` and `pushed_at`. Add both before calling `classify_pr` to avoid a `KeyError`.
-  - Set each check run's `workflow_path` to the `path` of the workflow run (`GET /repos/{owner}/{repo}/actions/runs?head_sha=<sha>`) whose `check_suite_id` matches the check run's `check_suite.id`.
+Read `gh pr checks <pr> --repo <base-repo> --required --json name,state,bucket,link`. Expected or running checks stay pending. Require [passing head evidence](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) even on empty results or 404.
 
-  - Use an empty string for `workflow_path` if no workflow produced the check, as with a third-party app.
+When required failures block green heads, inspect current runs. Verify test-merge commits against pinned head and base before reproduction.
 
-  - Set the head's `pushed_at` to the time the watch pushed the commit. If the watch didn't push it, use the first time the watch recorded that SHA.
-    - The commit date may precede the push, making a new head look old enough to count as "no checks".
-
-- Read `gh pr checks <pr> --repo <base-repo> --required --json name,state,bucket,link` for required check status. Keep expected or running checks pending.
-
-- When a failed required check blocks a green head, inspect its current run. Before reproducing a test-merge failure, verify its commit corresponds to the pinned head and base.
-
-- Send actionable failures to [CI fix routing](references/fix-routing.md). Otherwise, report `required check failed` with the check name and URL.
-
-- Require passing evidence on the head even if the required list is empty or returns 404. See [GitHub required check troubleshooting](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks).
+Route actionable failures through [CI fix routing](references/fix-routing.md). Otherwise report `required check failed` with name and URL.
 
 ### Clones and the developer's working tree
 
-Do every fetch, fix, merge, commit and push in the watch's own clone under `skills/watch-pr/clones/` to preserve the developer's branch and uncommitted edits.
+Keep every fetch, fix, merge, commit and push in the watch clone under `skills/watch-pr/clones/` to protect local edits.
 
 ### Call failures
 
-If a call fails, follow [the retry rules](references/poll-call-failures.md) before retrying or assigning the PR its final status.
+Follow [retry rules](references/poll-call-failures.md) before retrying failed calls or assigning final status.
 
 ### Verify and update the PR branch
 
+Work bottom-up, advancing only after finishing each unmerged layer or leaving solely human action. After pushing to a lower layer, fetch its current head before inspecting children.
+
 Treat the watched repo as the base. Before threads or CI, read `headRepository`, `headRepositoryOwner`, `headRefName`, `headRefOid`, `baseRefName`, `baseRefOid`, `state`, `mergeable` and `mergeStateStatus` with `gh pr view --repo <base-repo> --json`.
 
-Start each stack at the lowest watched layer. After a push to a lower layer, fetch its current head before inspecting a child.
+Read [merge states](https://docs.github.com/en/graphql/reference/pulls) and [update rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches). Use `classify_mergeability`. Unknown stays pending. `BEHIND` requires a base update. `CONFLICTING` or `DIRTY` means conflict.
 
-Finish work on the lowest unmerged layer before starting the next. Move on when only human action remains.
-
-Use `classify_mergeability` in `scripts/classify-checks.py`. Treat an unknown result as pending. GitHub's `BEHIND` requires a base update. Either `CONFLICTING` or `DIRTY` means there is a conflict.
-
-Read [merge state definitions](https://docs.github.com/en/graphql/reference/pulls) and [branch-update rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
-
-Even when branches can merge, draft status, missing approvals or unresolved conversations may block the PR. Report confirmed actions for humans separately from branch mergeability.
+Report confirmed human actions separately. Drafts, missing approvals and unresolved conversations can block mergeable branches.
 
 ### Updating the branch
 
-1. In the watch clone, fetch the exact PR head and base from their respective repositories. Verify their SHAs against the live PR before merging.
-
-   If the live base is already an ancestor locally but GitHub still requires an update, wait for GitHub to refresh the merge status.
-
-2. Merge the pinned base into the checked-out PR head without rewriting history. Resolve conflicts and verify the resolution with focused checks.
-
-   Apply the [test guard](references/push-and-conflicts.md#the-test-guard) to changes the watch made. Confirm that both pinned SHAs are ancestors of the result.
-
-   Abort if you cannot resolve or verify the merge safely. Report `conflicts with base` for an unresolved initial base conflict. Follow the [call-failure rules](references/poll-call-failures.md) for other failures.
-
-3. Before pushing, check that the live head and base still match. If either changed, discard the unpublished attempt and repeat the checks with the new refs.
-
-   Mark the merge commit as a watch commit. Use the guarded plain [push](references/push-and-conflicts.md) to the PR’s original head repository and ref. Read back the published head.
-
-   Record the merge for the final review of fix commits. This update uses no fix round and has the same deadline as other watch pushes.
-
-After a push, discard all earlier thread and check results for that PR. Confirm the branch is mergeable on the new head before proceeding.
+For required updates or conflicts, follow [branch update checks](references/branch-update.md). Every push invalidates prior thread and check results for that PR. Verify mergeability again before proceeding.
 
 ## Fix routing
 
-- Read [CI fix routing](references/fix-routing.md) when a poll finds a failing check, before attempting any fix.
-  - It explains which branch needs the fix, when to skip a fix, how to propagate it up a stack and how to handle failures caused by a lower layer.
+On any check failure read [CI fix routing](references/fix-routing.md) before fixing. Repair actionable failures.
 
 ## Pushes, conflicts and the test guard
 
-- Read [push and conflict handling](references/push-and-conflicts.md) before the first fix, commit, push or merge. After compaction, reread it before the next such action.
-  - It covers the marker on every watch commit, a rejected push, conflict merges and the test guard.
+Read [push and conflict handling](references/push-and-conflicts.md) before the first fix, commit, push or merge and again before the next such action after compaction.
 
 ## Review threads
 
-- With auto-solve on, read [review thread handling](references/review-threads.md) at each poll start and after every compaction.
-  - Require a fresh [claim for each reply](references/review-threads.md#tracking-replies) before `address-pr-comments --auto --in-watch` sends or retries. Keep the final completion check read-only.
+With auto-solve, read [thread handling](references/review-threads.md) each poll start and after compaction. Require a fresh [claim](references/review-threads.md#tracking-replies) per send or retry by `address-pr-comments --auto --in-watch`. Keep final completion checks read-only.
 
-  - A standalone `/watch-pr` has auto-solve on by default.
-
-- Without auto-solve, skip threads. Save commit reviews.
+Otherwise skip threads and report each open thread count on green. Still review branch and CI commits.
 
 ## Fix rounds
 
@@ -268,51 +175,7 @@ Never start another poll after a stop. Print the outcome block when the watch st
 
 ## After-merge deploy watch
 
-With `--deploy-workflow`, save the workflow and target PR in watch state so `--resume` can use them.
-
-Keep the original four-hour deadline while waiting for the merge, finding the run and watching it.
-
-1. Check the target PR's merge status before applying the stop rules on every poll. If it merged, go to step 2 even if it has left the watched set.
-
-   - At the all-green stop with the target still open, wait for its merge using the usual poll schedule.
-
-   - If the target closes without merging or the window ends before merge, stop and report that the merge was never observed.
-
-2. When the target merges, stop polling the PR head and inspect the merge in the base repository.
-
-   ```sh
-   gh pr view "$pr" --repo "$repo" --json state,mergeCommit,baseRefName
-   gh repo view "$repo" --json defaultBranchRef --jq '.defaultBranchRef.name'
-   ```
-
-   - For a `MERGED` PR targeting the default branch, use `mergeCommit.oid` as `sha` and `baseRefName` as `branch`.
-
-   - If the PR merged into another branch, stop the deploy watch and report its base. The manual fallback applies to the eventual default-branch deploy.
-
-   ```sh
-   gh run list --repo "$repo" --workflow "$workflow" --branch "$branch" --commit "$sha" \
-     --json databaseId,headBranch,headSha,status,conclusion,url
-   ```
-
-   - If the merge SHA or a matching run is missing, retry within the window. If multiple runs match, ask which run ID belongs to this deploy.
-
-   - Confirm the run's exact `headSha` and `headBranch` before passing its `databaseId` to the watch.
-
-3. Check the merge commit's CI with `gh run list --commit "$sha" --branch "$branch" --repo "$repo"` and inspect its CI runs with `gh run view`.
-
-   - If CI fails, report the failing run link and go to the decision below.
-
-4. Run `gh run watch "$run_id" --repo "$repo" --exit-status` using Python's `subprocess.run` timeout for the remaining window.
-
-   - Read the same run's status and conclusion with `gh run view`. Recheck merge CI before reporting success to implement.
-
-   - On completed `success` with no red merge CI, pass the PR, SHA and verified run links to [implement's after-deploy resume](../implement/SKILL.md).
-
-   - A completed deploy with any other conclusion failed. Report an unconfirmed result at the deadline as unfinished, with any lookup or watch error.
-
-5. On a failed or unfinished deploy, add the [deployment failure line](../../formats/delivery-report.md#open-items) to the delivery report.
-
-   - For red CI, a failed deploy or an unfinished deploy, keep the checks open. Present a hotfix or revert proposal and wait for the user's decision.
+With `--deploy-workflow`, follow [deployment tracking](references/deploy.md) from initialization through every poll, including after merge or removal. At the all-green stop, keep polling an open target until merge or deadline.
 
 ## Red reasons
 
