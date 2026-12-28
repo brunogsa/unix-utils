@@ -10,7 +10,10 @@ from unittest.mock import patch
 
 TESTS_DIR = Path(__file__).resolve().parent
 CHECK_SCRIPT = TESTS_DIR.parent / "check.py"
-AGENTS_CLI_DIR = TESTS_DIR.parents[3]
+SCRIPTS = TESTS_DIR.parent if TESTS_DIR.parent.name == "scripts" else TESTS_DIR.parents[1]
+if SCRIPTS.parts[-5:] != ("configs", "agents-cli", "skills", "harness-perf-check", "scripts"):
+    raise ImportError(f"Unexpected performance scripts directory: {SCRIPTS}")
+AGENTS_CLI_DIR = SCRIPTS.parents[2]
 sys.path.insert(0, str(AGENTS_CLI_DIR / "scripts" / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
 ORIGINAL_PATH = os.environ.get("PATH")

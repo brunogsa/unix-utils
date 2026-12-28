@@ -19,7 +19,10 @@ from threading import Barrier
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "watch_state.py"
-sys.path.insert(0, str(SCRIPT.parents[3] / "lib"))
+SCRIPTS = SCRIPT.parent if SCRIPT.parent.name == "scripts" else SCRIPT.parent.parent
+if SCRIPTS.parts[-5:] != ("configs", "agents-cli", "skills", "watch-pr", "scripts"):
+    raise ImportError(f"Unexpected watch scripts directory: {SCRIPTS}")
+sys.path.insert(0, str(SCRIPTS.parents[2] / "lib"))
 from review.tests.test_decisions import PACKAGES, review
 from review.tests.test_history import assignment, challenge, recovery
 

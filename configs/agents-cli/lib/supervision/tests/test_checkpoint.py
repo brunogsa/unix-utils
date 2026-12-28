@@ -685,7 +685,7 @@ def test_an_unresolved_confirmation_cannot_fund_a_continuation_after_process_res
     check = """
 import sys
 from pathlib import Path
-from test_checkpoint import Action, Checkpoint, CheckpointError, Key, OWNER
+from supervision.tests.test_checkpoint import Action, Checkpoint, CheckpointError, Key, OWNER
 store = Checkpoint(Path(sys.argv[1]), OWNER)
 try:
     state = store.start(is_new_run=False)
@@ -696,7 +696,7 @@ else:
     print("continued")
 """
     result = subprocess.run(
-        [sys.executable, "-c", check, str(store.root)], cwd=Path(__file__).parent,
+        [sys.executable, "-c", check, str(store.root)], cwd=Path(__file__).resolve().parents[2],
         capture_output=True, text=True, check=True, timeout=5,
     )
     assert result.stdout.strip() == "held"

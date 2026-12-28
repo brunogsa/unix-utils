@@ -173,7 +173,8 @@ def test_perf_check_applies_runtime_verdict_in_user_and_unix_utils_repo_modes(
 ):
     from perf_check import report
 
-    baselines = CHECK_SCRIPT.parent.parent / "suite-baselines.json"
+    baselines = AGENTS_CLI_DIR / "skills" / "harness-perf-check" / "suite-baselines.json"
+    assert baselines.is_file()
     calls = []
 
     def check_runtime(actual_repo, actual_baselines):
