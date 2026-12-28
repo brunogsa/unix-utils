@@ -22,10 +22,10 @@ This diagram is for human readers. [The skill](../SKILL.md) takes precedence if 
 flowchart TD
   n1["1. Read client dispatch rules and verify permissions"]:::start --> n2{"2. Review assignment?"}:::gate
   n2 -->|"No"| n2a["2a. Assign independent work in parallel with explicit limits"]:::dispatch
-  n2a --> n2b["2b. Verify outputs and narrow retries with the task owner"]
+  n2a --> n2b["2b. Verify outputs and reassign smaller tasks after timeout"]
   n2b --> n2c{"2c. Whole harness request, tasklist task or plan task ready for acceptance?"}:::gate
   n2c -->|"No"| n2d["2d. Return verified outputs to the caller"]
-  n2c -->|"Yes"| n2e["2e. Orchestrator assigns one harness-reviewer for the complete change"]
+  n2c -->|"Yes"| n2e["2e. Select the harness-reviewer role for the complete change"]
   n2e --> n3
   n2 -->|"Yes"| n3["3. Apply /proof-standards masking before storage or dispatch<br/>Load /reviewer-standards and pin assignment and revision"]:::skill
   n3 --> n4["4. Validate saved work with review-state.py"]:::hook
@@ -106,10 +106,10 @@ Function names describe the coordinator's actions. Each phase uses its own diagr
 read_client_rules_and_check_permissions()  # 1
 if not review_requested():  # 2
     workers = dispatch_independent_tasks_with_limits()  # 2a
-    outputs = verify_or_narrow_retry_with_owner(workers)  # 2b
+    outputs = verify_or_reassign_smaller_task_after_timeout(workers)  # 2b
     if not whole_harness_request_or_task_ready(outputs):  # 2c
         return outputs  # 2d
-    assign_one_harness_reviewer_to_complete_change(outputs)  # 2e
+    select_harness_reviewer_role_for_complete_change(outputs)  # 2e
 apply_proof_masking_before_storage_and_dispatch()  # 3
 load_reviewer_standards_and_pin_assignment()  # 3
 decision = validate_history_with_review_state()  # 4

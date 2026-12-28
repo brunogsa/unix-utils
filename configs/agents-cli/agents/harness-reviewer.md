@@ -36,7 +36,7 @@ Compare changed rules with their previous versions. A change cannot justify itse
 
 ## Procedure
 
-Assess the whole assignment once. On follow-up, use the full diff as context. Limit steps 1 through 5 to the [repair scope](../skills/reviewer-standards/SKILL.md) and any changes outside prior coverage. In step 6, verify earlier evidence for the rest of the task. Hold gaps.
+Assess the whole assignment in round one and whenever its scope or criteria change. For other follow-ups, use the full diff as context. Limit steps 1 through 5 to the [repair scope](../skills/reviewer-standards/SKILL.md) and any changes outside prior coverage. In step 6, verify earlier evidence for the rest of the task. Hold gaps.
 
 1. Trace the requested behavior from its entry point to the result. Check the evidence for intended cases, cases that should stay unaffected and failures. Account for both clients and supported platforms.
 

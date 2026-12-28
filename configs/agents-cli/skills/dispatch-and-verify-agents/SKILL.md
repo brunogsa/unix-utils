@@ -27,10 +27,10 @@ Before each call, follow the dispatch format for [Claude Code](references/claude
 - Keep each agent assignment well below 64 turns. Group mechanical edits into batches of 4 to 6 files. Specify when each loop that collects or checks results must stop.
   - Five sessions lost all work on a task when an agent reached the cap or went silent for 45 minutes.
 
-- Stop the worker at the turn cap or after 16 minutes of silence from it and its children. If the owner stops, transfer the task and its history to one replacement.
-  - In 99% of healthy runs, the longest silence lasts under 10.2 minutes. Waiting past 16 wastes time.
+- Stop the worker at the turn cap or after 16 minutes of silence from it and its children. Have the owner reassign a smaller task.
+  - If the owner stops, transfer the task and its history to one replacement. In 99% of healthy runs, the longest silence lasts under 10.2 minutes.
 
-- Treat 32 minutes as a soft limit. When an agent exceeds it, decide whether to narrow its next assignment or treat it as stuck.
+- Treat 32 minutes as a soft limit. When an agent exceeds it, decide whether to split the work under the same owner or treat it as stuck.
   - Half of all subagents finish within 3.3 minutes. After 32, the task is too large or the agent is stuck.
 
 - Check the caller's identity and the named child's permissions on every handoff. Delegate only authorized roles within the task's scope.

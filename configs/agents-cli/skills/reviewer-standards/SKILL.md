@@ -9,10 +9,10 @@ instructions-budget: 8
 
 ## Review scope
 
-- [Instruction] Review the whole assignment in round one. When scope or criteria change, compare the full assignment against prior coverage under [review history](../../formats/review-history.md).
+- [Instruction] Review the full assignment in round one and whenever scope or criteria change. Preserve [review history](../../formats/review-history.md) and limits.
   - [Why] Earlier coverage depends on the original assignment.
 
-- [Instruction] On follow-up, use the full diff and cumulative record to verify selected, independently confirmed repairs and their direct effects. Review uncovered changes and hold unexplained edits.
+- [Instruction] For the same scope and criteria, use the full diff and cumulative record to verify only independently confirmed repairs and their direct effects. Review uncovered changes and hold unexplained edits.
   - [Why] Repeating discovery invites unrelated work. Checking only edited lines can miss a broken caller.
 
 - [Instruction] Within that follow-up scope, admit a new blocker only for a repair regression, a missed explicit requirement or a serious safety risk.
