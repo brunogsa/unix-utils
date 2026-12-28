@@ -9,10 +9,10 @@ instructions-budget: 8
 
 ## Review scope
 
-- [Instruction] Review the full assignment in round one and whenever scope or criteria change. Preserve [review history](../../formats/review-history.md) and limits.
+- [Instruction] Review the whole assignment in round one. When scope or criteria change, compare the full assignment against prior coverage under [review history](../../formats/review-history.md).
   - [Why] Earlier coverage depends on the original assignment.
 
-- [Instruction] On follow-up, review and verify only selected, independently confirmed repairs, affected callers and resulting regressions. Match prior coverage to the full diff and cumulative record. Hold gaps and unexplained edits.
+- [Instruction] On follow-up, use the full diff and cumulative record to verify selected, independently confirmed repairs and their direct effects. Review uncovered changes and hold unexplained edits.
   - [Why] Repeating discovery invites unrelated work. Checking only edited lines can miss a broken caller.
 
 - [Instruction] Within that follow-up scope, admit a new blocker only for a repair regression, a missed explicit requirement or a serious safety risk.
@@ -35,7 +35,7 @@ instructions-budget: 8
 - [Instruction] As the caller, require every mandatory check and specialist approval for the current revision even with zero findings.
   - [Why] An empty list can mean a reviewer never finished. Earlier approvals cover an older revision.
 
-Harness changes require a fresh `harness-reviewer` PASS covering the entire assignment, final diff, cumulative decisions and current checks. For follow-ups, combine verified earlier coverage with the focused assessment.
+For personal harness changes, use [shared dispatch](../dispatch-and-verify-agents/SKILL.md) to verify coverage through integration.
 
 ## Research
 

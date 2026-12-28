@@ -22,7 +22,11 @@ This diagram is for human readers. [The skill](../SKILL.md) takes precedence if 
 flowchart TD
   n1["1. Read client dispatch rules and verify permissions"]:::start --> n2{"2. Review assignment?"}:::gate
   n2 -->|"No"| n2a["2a. Assign independent work in parallel with explicit limits"]:::dispatch
-  n2a --> n2b["2b. Verify outputs and reassign smaller tasks on timeout"]
+  n2a --> n2b["2b. Verify outputs and narrow retries with the task owner"]
+  n2b --> n2c{"2c. Complete harness request or plan task ready for acceptance?"}:::gate
+  n2c -->|"No"| n2d["2d. Return verified outputs to the caller"]
+  n2c -->|"Yes"| n2e["2e. Orchestrator assigns one harness-reviewer for the complete change"]
+  n2e --> n3
   n2 -->|"Yes"| n3["3. Apply /proof-standards masking before storage or dispatch<br/>Load /reviewer-standards and pin assignment and revision"]:::skill
   n3 --> n4["4. Validate saved work with review-state.py"]:::hook
   n4 -->|"Invalid or uncertain"| n4a["4a. Stop for reconciliation"]
@@ -50,7 +54,7 @@ flowchart TD
   n4b -->|"Incomplete"| n4b1["4b1. Hold pending evidence"]:::state
   n4b -->|"Complete"| n5{"5. Missing specialist sign-off?"}:::gate
   n4 -->|"No"| n5
-  n5 -->|"Yes"| n5a["5a. Fresh specialist · agent-pinned · serial · foreground<br/>Give harness-reviewer full diff and checks"]:::dispatch
+  n5 -->|"Yes"| n5a["5a. Fresh specialist · agent-pinned · serial · foreground<br/>Use full diff as context on follow-up"]:::dispatch
   n5a --> n6["6. Link failed checks to confirmed findings<br/>Save current results with review-state.py"]:::state
   n5 -->|"No"| n6
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -66,7 +70,8 @@ flowchart TD
 ```mermaid
 flowchart TD
   n1["1. Read saved review-state.py decision"]:::start --> n2{"2. Result?"}:::gate
-  n2 -->|"Pass"| n2a["2a. Return approval with current evidence"]
+  n2 -->|"Pass"| n2a["2a. Carry approval through integration for unchanged scope, patch and valid evidence"]
+  n2a -->|"Coverage gap"| n2a1["2a1. Rerun invalidated checks and review uncovered changes, including conflict resolutions"]
   n2 -->|"Blocked or report only"| n2b["2b. Report reasons and outstanding work"]
   n2 -->|"Pending"| n2c["2c. Resume missing evidence in place"]
   n2 -->|"Fail"| n3{"3. Can review again?"}:::gate
@@ -101,7 +106,10 @@ Function names describe the coordinator's actions. Each phase uses its own diagr
 read_client_rules_and_check_permissions()  # 1
 if not review_requested():  # 2
     workers = dispatch_independent_tasks_with_limits()  # 2a
-    return verify_or_reassign_on_timeout(workers)  # 2b
+    outputs = verify_or_narrow_retry_with_owner(workers)  # 2b
+    if not complete_harness_request_or_plan_task_ready(outputs):  # 2c
+        return outputs  # 2d
+    assign_one_harness_reviewer_to_complete_change(outputs)  # 2e
 apply_proof_masking_before_storage_and_dispatch()  # 3
 load_reviewer_standards_and_pin_assignment()  # 3
 decision = validate_history_with_review_state()  # 4
@@ -121,14 +129,16 @@ def collect_evidence():
         if not validate_rulings_and_release_judge(batch):  # 4b
             return hold_pending_evidence()  # 4b1
     if missing_sign_off():  # 5
-        request_current_sign_off_with_complete_harness_evidence()  # 5a
+        request_sign_off_with_full_diff_as_context_for_focused_follow_ups()  # 5a
     return save_checks_with_confirmed_findings()  # 6
 
 def act_on_saved_decision(decision):
     read_saved_decision(decision)  # 1
     match decision.result:  # 2
         case "pass":
-            return approval_with_current_evidence()  # 2a
+            if same_scope_patch_and_valid_evidence_at_integration():
+                return carry_approval_forward()  # 2a
+            return rerun_invalidated_checks_and_review_uncovered_changes()  # 2a1
         case "blocked":
             return report_remaining_work()  # 2b
         case "pending":

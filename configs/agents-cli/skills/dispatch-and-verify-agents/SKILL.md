@@ -10,7 +10,7 @@ Before each call, follow the dispatch format for [Claude Code](references/claude
 
 ## Subagents
 
-- Start independent tasks together within the [session budget](#session-budget). Give each task one persistent owner with fresh context. Reuse it for that task's chunks, retries and repairs.
+- Start independent tasks together within the [session budget](#session-budget). Give each task one owner with fresh context. Keep that owner across attempts and repairs.
   - Parallelize tasks with disjoint files and satisfied dependencies.
 
 - Delegate TaskList items outside the main goal, including `[Side]` and `[Scout]`, to a subagent. Use `lateral-session` only on request for a new session, window or tmux.
@@ -27,10 +27,10 @@ Before each call, follow the dispatch format for [Claude Code](references/claude
 - Keep each agent assignment well below 64 turns. Group mechanical edits into batches of 4 to 6 files. Specify when each loop that collects or checks results must stop.
   - Five sessions lost all work on a task when an agent reached the cap or went silent for 45 minutes.
 
-- Stop the agent and reassign a smaller task if it hits the turn cap or if neither it nor its children write to the transcript for 16 minutes.
+- Stop the worker at the turn cap or after 16 minutes of silence from it and its children. If the owner stops, transfer the task and its history to one replacement.
   - In 99% of healthy runs, the longest silence lasts under 10.2 minutes. Waiting past 16 wastes time.
 
-- Treat 32 minutes as a soft limit. When an agent exceeds it, decide whether to split its task or treat it as stuck.
+- Treat 32 minutes as a soft limit. When an agent exceeds it, decide whether to narrow its next assignment or treat it as stuck.
   - Half of all subagents finish within 3.3 minutes. After 32, the task is too large or the agent is stuck.
 
 - Check the caller's identity and the named child's permissions on every handoff. Delegate only authorized roles within the task's scope.
@@ -58,19 +58,21 @@ Start fresh reviewers and judges separately for every assessment. Never reuse ta
 
 ## Changes to the personal harness
 
-The orchestrator sends one complete request or plan task to a fresh [harness-reviewer](../../agents/harness-reviewer.md). Include changes to instructions, skills, agents, formats, hooks, settings, tests, tools and their installation, wherever they live.
+The orchestrator opens one review with a fresh [harness-reviewer](../../agents/harness-reviewer.md) when the standalone request or whole plan task is ready for acceptance. Even a quick edit qualifies. Intermediate tests, edits, commits and specialist handoffs never trigger separate harness reviews.
 
-Supply the original request, source roots, full diff including new files, and verification results.
+Include instructions, skills, agents, formats, hooks, settings, tests, tools and their installation wherever they live. Supply the original request, source roots, full diff including new files and verification results.
 
 Include applicable checks from [skill standards](../skill-standards/SKILL.md), [agent standards](../agent-standards/SKILL.md) and the link and resource checks in [harness consistency](../harness-consistency-check/SKILL.md).
 
-Give the specialist cumulative rulings and current checks with every follow-up. Keep separately mandated specialist reviews.
+Keep all required [quality gates](../quality-gate/SKILL.md) and independent checks. For follow-ups, send cumulative rulings, selected repairs and current checks. Use the full diff as context for the [focused review](../reviewer-standards/SKILL.md).
 
 If the client has yet to load the role, give a fresh `reviewer` the full definition and inputs. Its permissions can be broader.
 
 Accept that fallback only if its tool history confirms fresh context, no writes and no child calls. Without that evidence, keep the task open until the dedicated role is available.
 
-Only a PASS covering the final change permits completion or merge. Keep missing reviews and unresolved findings open. Send the full task diff on every harness review.
+Require PASS covering the final change before completion or merge. At integration, carry PASS forward only after verifying the same scope, patch and still-valid evidence.
+
+Rerun invalidated checks and review uncovered changes, including conflict resolutions. Hold acceptance until coverage is complete.
 
 ## Coordinate a review
 
@@ -106,7 +108,7 @@ Recover missing or corrupt history from trustworthy records. Retain originals an
 
 2. Send fresh specialists the review ID, cumulative round, scope, criteria, base, revision, comparison and checks. Include prior revision and verdict, original IDs, repairs and evidence.
 
-   Within each specialist's authorized scope, supply all attempts, the full artifact and the delta since the last assessment. Require an outcome for each assigned open ID. Keep harness coverage complete as specified above.
+   Within each specialist's authorized scope, supply all attempts, the full artifact and the delta since the last assessment. Require an outcome for each assigned open ID.
 
 3. Save candidate IDs and evidence, then release discovery workers and their slots. Match repeated behavior by evidence. Retain the original ID and add verified aliases. Send disputed matches for judgment.
 

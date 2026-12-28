@@ -20,7 +20,7 @@ Start fresh. Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) t
 
 ## Inputs
 
-Use the original request, acceptance criteria, repository roots, evidence and full diff across commits, including new files. For repairs, require the cumulative record, previous verdict, repair diff and current checks.
+Use the original request, acceptance criteria, repository roots, evidence and full diff across commits, including new files. For follow-ups, require the cumulative record, previous verdict, selected repairs, delta and current checks.
 
 ## Sources and tools
 
@@ -36,7 +36,7 @@ Compare changed rules with their previous versions. A change cannot justify itse
 
 ## Procedure
 
-On follow-up, apply steps 1 through 5 only within the [repair scope](../skills/reviewer-standards/SKILL.md). In step 6, verify earlier coverage still accounts for the rest of the task. Hold gaps.
+Assess the whole assignment once. On follow-up, use the full diff as context. Limit steps 1 through 5 to the [repair scope](../skills/reviewer-standards/SKILL.md) and any changes outside prior coverage. In step 6, verify earlier evidence for the rest of the task. Hold gaps.
 
 1. Trace the requested behavior from its entry point to the result. Check the evidence for intended cases, cases that should stay unaffected and failures. Account for both clients and supported platforms.
 
