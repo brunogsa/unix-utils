@@ -91,12 +91,15 @@ print(content, end="")
 """
 
 
+def pending_task(unit):
+    return dict(id=unit, status="pending", depends_on=[], branch="", worktree_path="")
+
+
 def workflow(revision, **changes):
-    task = dict(id=UNIT, status="pending", depends_on=[], branch="", worktree_path="")
     return dict(
         version=4, session_id=SESSION, slug="verify-orders", pr_label="", phase="tasks",
         start_sha=revision, batch_base_sha="", base=dict(ref=BASE, branch_override=None),
-        tasks=[task], attempts=[], gate_dispatches=0, review_gate_dispatches=0,
+        tasks=[pending_task(UNIT)], attempts=[], gate_dispatches=0, review_gate_dispatches=0,
         baseline=dict(log_path="", failures=[], inventory=[]),
         repo_green_gate=dict(wanted=True), quality_gate=dict(wanted=True, auto_fix=True, reports=[]),
         worktree=dict(created=False, path="", branch=""), pr=dict(wanted=True, ticket=""),
@@ -478,7 +481,7 @@ def test_a_linked_session_adopts_an_exact_first_read_match_once_and_keeps_the_re
 
 def prepare_batch(pub, unit, label):
     pub.workflow = workflow(pub.target.revision, slug=f"orders-{unit}")
-    task = pub.workflow["tasks"][0] | {"id": unit}
+    task = pending_task(unit)
     if label:
         plan = pub.home / f"plan_orders-{unit}.md"
         plan.write_text(

@@ -18,11 +18,12 @@ import sys
 from copy import deepcopy
 from pathlib import Path
 
-LOCAL_DIR = Path(__file__).resolve().parent
-SCRIPTS = LOCAL_DIR.parent if LOCAL_DIR.parent.name == "scripts" else LOCAL_DIR
-AGENTS_CLI = SCRIPTS.parents[2]
-sys.path.insert(0, str(AGENTS_CLI / "scripts"))
-sys.path.insert(0, str(AGENTS_CLI / "lib"))
+sys.path.insert(0, str(next(
+    folder for folder in Path(__file__).resolve().parents if folder.name == "scripts"
+).parents[2] / "scripts"))
+sys.path.insert(0, str(next(
+    folder for folder in Path(__file__).resolve().parents if folder.name == "scripts"
+).parents[2] / "lib"))
 
 from quality_metrics.atomic_write import write_text_atomically
 from review.decisions import decide
