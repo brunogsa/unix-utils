@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shlex
 import shutil
 import subprocess
@@ -15,7 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "lib"))
 sys.path.insert(0, str(ROOT / "scripts/tests"))
-from quality_metrics_support import head_of, make_repo
+from quality_metrics_support import git, head_of, make_repo
 from supervision.checkpoint import Checkpoint, Intent, Key, Need, Unresolved
 from supervision.decision import Action, Client, GoalStatus, Owner
 
@@ -38,6 +39,7 @@ REPLY = "reply.json"
 APPROVAL = "approved-revision"
 VERSIONS = {Client.CLAUDE: "2.1.353", Client.CODEX: "0.180.0"}
 REGISTRATIONS = {Client.CLAUDE: "settings.json", Client.CODEX: "codex/hooks.json"}
+PUBLISH = runpy.run_path(str(ROOT / "skills/implement/scripts/tests/reconcile-publication.test.py"))
 
 
 def save(path, value):
@@ -54,7 +56,8 @@ def private_directory(path):
 def installation(tmp_path_factory):
     template = tmp_path_factory.mktemp("supervision")
     loop = ROOT / "skills/implement/scripts/implement-loop-state.py"
-    sources = [loop, ROOT / "hooks" / HOOK, ROOT / "hooks/supervise-execution.py",
+    sources = [loop, ROOT / PUBLISH["COMMAND"], ROOT / "hooks" / HOOK, ROOT / "hooks/supervise-execution.py",
+               ROOT / "scripts/parse-fences.py", *(ROOT / "scripts/plan_tasks").glob("*.py"),
                ROOT / "hooks/run-session-stop-checks.py", ROOT / "hooks/check-unfinished-implement-units.py",
                *(ROOT / "hooks/lib").glob("*.py"), *(ROOT / "lib/supervision").glob("*.py"),
                *(ROOT / "lib/review").glob("*.py"), *(ROOT / "scripts/quality_metrics").glob("*.py"),
@@ -167,6 +170,94 @@ def warning(session, source=RESUME, **changes):
 def delivery_text(session, message):
     seeded = f"Interruption. Verified {STEP} ({session.evidence}). Recovered. Pending ambiguous write needs readback."
     return message or seeded
+
+
+def coordinator(home, client):
+    PUBLISH["route"](home)
+    workspace = home / "orders"
+    git(workspace, "branch", PUBLISH["HEAD"])
+    owner = Owner(client, str(workspace), PUBLISH["SESSION"], "desktop-2", "orders-run")
+    root = private_directory(home / PUBLISH["PRIVATE_STATE"])
+    folder = root / "sessions" / client / owner.session
+    store = Checkpoint(private_directory(root / "checkpoints"), owner)
+    run = PUBLISH["REPLAY"]["Run"](home, store, folder, home / f"implement_{owner.session}.json", home / "unix-utils")
+    run.approve()
+    return PUBLISH["Publication"](run, head_of(workspace))
+
+
+def coordinator_session(pub, reply):
+    record = reply["owner"]
+    owner = Owner(**(record | {"client": Client(record["client"])}))
+    store = Checkpoint(pub.run.store.root, owner)
+    state = store.read()
+    evidence = state.outcomes[-1].evidence if state.outcomes else None
+    return Session(pub.home, store, pub.run.folder, evidence)
+
+
+def assert_private_report(pub, session, source):
+    client = session.store.owner.client
+    other = Client.CODEX if client == Client.CLAUDE else Client.CLAUDE
+    outsider = Owner(other, session.store.owner.repository, session.store.owner.session, "desktop-2", "other-run")
+    foreign = Session(pub.home, Checkpoint(session.store.root, outsider), session.folder, session.evidence)
+    for response in (invoke(foreign, source), invoke(session, source, cwd=str(pub.home)),
+                     invoke(session, source, session_id=OTHER_SESSION), invoke(session, source, agent_id="helper")):
+        assert session.store.owner.run not in str(response)
+        assert str(session.evidence) not in str(response)
+        assert "pending" not in response.get(VISIBLE, "").lower()
+
+
+@pytest.mark.parametrize("source", [OPEN, RESUME])
+@pytest.mark.parametrize("labels", [False, True], ids=["plain", "multiple-prs"])
+def test_reports_pending_and_verified_coordinator_work_on_return_without_granting_recovery(home, client, source, labels):
+    pub = coordinator(home, client)
+    if labels:
+        plan = PUBLISH["plan_for"](pub)
+        pub.label(1, tasks=[pub.workflow["tasks"][0] | {"id": "1"}])
+    pub.respond([pub.pull()])
+    finished = pub.enroll()
+    assert finished["action"] == PUBLISH["ADOPT"]
+    verified = coordinator_session(pub, finished)
+    if labels:
+        git(pub.run.owner.repository, "branch", PUBLISH["PARENT"])
+        pub.target = replace(pub.target, head=PUBLISH["PARENT"])
+        pub.slot["target"] = asdict(pub.target)
+        pub.workflow = PUBLISH["workflow"](pub.target.revision, publication_plan=str(plan))
+        pub.label(2, tasks=[pub.workflow["tasks"][0] | {"id": "2"}])
+        pub.respond([])
+    else:
+        pub.edit()
+    pending = pub.enroll() if labels else pub.begin()
+    assert pending["action"] == PUBLISH["BEGUN"]
+    waiting = coordinator_session(pub, pending)
+    before = waiting.store.read()
+    assert not (waiting.folder / CURRENT).exists()
+    assert len(registered_commands(client, source)) == 1
+    assert_private_report(pub, verified, source)
+    reply = invoke(waiting, source)
+    message = reply.get(VISIBLE, "")
+
+    assert finished["original"] in message
+    assert str(verified.evidence) in message
+    assert "pending write" in message.lower() and "read back" in message.lower()
+    assert "crash" not in message.lower()
+    assert message in reply["hookSpecificOutput"]["additionalContext"]
+    assert warning(waiting, RESUME) == message
+    for secret in (PUBLISH["TITLE"], PUBLISH["BODY"].strip(), PUBLISH["PREVIOUS"].strip(), PUBLISH["REPOSITORY"]):
+        assert secret not in str(reply)
+    assert not (waiting.folder / CURRENT).exists()
+    assert waiting.store.read() == before
+    assert pub.run.stop().get("decision") != PUBLISH["REPLAY"]["BLOCK"]
+    PUBLISH["assert_blocked"](pub.reconcile())
+    assert waiting.store.read() == before
+    private_directory(waiting.folder)
+    save(waiting.folder / DISPLAY, waiting.record(warning=message, visible=True))
+    assert invoke(waiting, RESUME) == {}
+    request = pub.pull()
+    request["head"]["ref"] = pub.target.head
+    pub.respond([request] if labels else request)
+    assert pub.reconcile()["action"] == PUBLISH["ADOPT"]
+    updated = warning(waiting, RESUME)
+    assert pending["original"] in updated and "pending write" not in updated.lower()
 
 
 @pytest.mark.parametrize("source", [OPEN, RESUME])

@@ -18,7 +18,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "lib"))
 sys.path.insert(0, str(ROOT / "scripts/tests"))
-from quality_metrics_support import head_of, make_repo
+from quality_metrics_support import commit_all, git, head_of, make_repo
 from supervision.activation import APPROVAL, STATE_ROOT
 from supervision.checkpoint import Checkpoint, Intent
 from supervision.decision import Action, Cause, Client, GoalStatus, Owner
@@ -36,6 +36,9 @@ COMMAND = "skills/implement/scripts/reconcile-publication.py"
 REPOSITORY = "shop/orders"
 HEAD = "feature/orders"
 BASE = "main"
+PARENT = "feature/taxes"
+SIBLING = "feature/discounts"
+PARENTS = "PR-2, PR-1"
 NUMBER = 41
 TITLE = "Check the order total"
 BODY = "Résumé of private order evidence\n\nValidated the revised amount.\n"
@@ -44,6 +47,7 @@ FOREIGN = Intent("publication-other", REPOSITORY, "create")
 INITIALIZED = "initialized"
 FRESH = "fresh"
 BEGUN = "begun"
+PREPARED = "prepared"
 PENDING = "pending"
 ADOPT = "adopt"
 HELD = {Action.HOLD, Action.DEFER}
@@ -108,7 +112,8 @@ def checkout(tmp_path_factory, request):
                ROOT / "hooks" / REPLAY["CLAUDE_STOP"], ROOT / "hooks/report-execution-state.py",
                ROOT / "hooks/check-unfinished-implement-units.py", *scripts.glob("_*.py"),
                *(ROOT / "hooks/lib").glob("*.py"), *(ROOT / "lib/supervision").glob("*.py"),
-               *(ROOT / "lib/review").glob("*.py"), *(ROOT / "scripts/quality_metrics").glob("*.py")]
+               *(ROOT / "lib/review").glob("*.py"), *(ROOT / "scripts/quality_metrics").glob("*.py"),
+               ROOT / "scripts/parse-fences.py", *(ROOT / "scripts/plan_tasks").glob("*.py")]
     files = {str(source.relative_to(ROOT.parents[1])): source.read_text() for source in sources}
     if mode == "controlled":
         adapter = ROOT / "hooks/tests/supervision_replay.py"
@@ -146,6 +151,11 @@ class Publication:
     def write(self, **changes):
         self.workflow.update(changes)
         save(self.run.state, self.workflow)
+
+    def label(self, index, **changes):
+        name = f"implement_{SESSION}_pr{index}.json"
+        self.run = replace(self.run, state=self.home / name)
+        self.write(pr_label=f"PR-{index}", **changes)
 
     def finish_gates(self):
         self.write(phase="tails", tasks=[self.workflow["tasks"][0] | {"status": "done"}],
@@ -226,6 +236,7 @@ def publication(tmp_path, checkout, request):
     installed = home / "unix-utils"
     shutil.copytree(tree, installed)
     workspace = make_repo(home, {"orders.py": "total = 13\n"})
+    git(workspace, "branch", HEAD)
     client = getattr(request, "param", Client.CODEX)
     owner = Owner(client, str(workspace), SESSION, "desktop-1", "orders-run")
     root = private(home / PRIVATE_STATE)
@@ -271,6 +282,265 @@ def assert_reads_only(pub, *, edit=False):
             query = parse_qs(url.query)
             assert query == {"state": ["all"], "head": [f"{REPOSITORY.split('/')[0]}:{HEAD}"],
                              "per_page": [str(READ_LIMIT)]}
+
+
+@pytest.mark.parametrize("change", list(Change))
+def test_rejects_a_missing_publication_branch_even_when_head_has_the_requested_revision(publication, change):
+    pub = publication
+    if change == Change.EDIT:
+        pub.edit()
+    git(pub.run.owner.repository, "branch", "-m", HEAD, "feature/other")
+    pub.read(Request.INITIALIZE)
+    pub.finish_gates()
+    refused = pub.begin()
+
+    assert_blocked(refused)
+    assert pub.calls() == []
+    git(pub.run.owner.repository, "branch", HEAD)
+    assert pub.begin()["action"] == BEGUN
+
+
+@pytest.mark.parametrize("checkout", ["controlled"], indirect=True)
+@pytest.mark.parametrize("change", list(Change))
+def test_withholds_a_retry_after_the_reserved_branch_disappears(publication, change):
+    pub = publication
+    if change == Change.EDIT:
+        pub.edit()
+    pub.enroll()
+    intent = pub.observe_failure()
+    git(pub.run.owner.repository, "branch", "-m", HEAD, "feature/other")
+    refused = pub.reconcile()
+
+    assert_blocked(refused)
+    assert pub.run.store.read().pending == {intent}
+    assert not pub.run.store.read().spent_operations
+
+
+def plan_for(pub, parents=PARENTS, *, tasks=UNIT):
+    plan = pub.home / "plan_verify-orders.md"
+    plan.write_text(
+        "## Task Breakdown\n\n### 1. [Done] Discounts\n### 2. [Done] Taxes\n### 5. Orders\n\n"
+        "## PR Breakdown\n\n"
+        "1. **[Done] PR-1** - Discounts. Tasks: 1. Depends on: none.\n"
+        "2. **[Done] PR-2** - Taxes. Tasks: 2. Depends on: none.\n"
+        f"3. **PR-3** - Orders. Tasks: {tasks}. Depends on: {parents}.\n"
+    )
+    plan.chmod(0o600)
+    pub.label(3, publication_plan=str(plan))
+    return plan
+
+
+def record_parents(pub, plan):
+    text = plan.read_text()
+    for title, name in (("Discounts", SIBLING), ("Taxes", PARENT)):
+        clause = f"Depends on: none. Branch: `{name}`."
+        row = next(line for line in text.splitlines() if f" - {title}." in line)
+        text = text.replace(row, row.replace("Depends on: none.", clause))
+        git(pub.run.owner.repository, "branch", name)
+        git(pub.run.owner.repository, "update-ref", f"refs/remotes/origin/{name}", "HEAD")
+    plan.write_text(text)
+
+
+def finish_layers(pub):
+    first = pub.workflow["tasks"][0] | {"branch": HEAD}
+    second = first | {"id": "6", "branch": "feature/invoices", "depends_on": [UNIT]}
+    git(pub.run.owner.repository, "branch", second["branch"])
+    pub.write(tasks=[first, second], stack=dict(wanted=True, order=[UNIT, "6"], refused=""))
+    initial = pub.read(Request.INITIALIZE)
+    pub.write(phase="tails", tasks=[task | {"status": "done"} for task in (first, second)],
+              batch_base_sha=pub.workflow["start_sha"])
+    pub.slot["layer"] = UNIT
+    return initial
+
+
+@pytest.mark.parametrize("parents,stack", [("PR-2", False), (PARENTS, False), (PARENTS, True)])
+def test_uses_the_verified_first_parent_for_a_dependent_pr_and_its_first_stack_layer(publication, parents, stack):
+    pub = publication
+    plan = plan_for(pub, parents, tasks=f"{UNIT}, 6" if stack else UNIT)
+    if stack:
+        initial = finish_layers(pub)
+    else:
+        initial = pub.read(Request.INITIALIZE)
+        pub.finish_gates()
+    record_parents(pub, plan)
+    setup = pub.read(Request.INSPECT)
+    other = pub.read(Request.INSPECT, target=asdict(replace(pub.target, base=SIBLING)))
+    pub.slot.update(target=asdict(replace(pub.target, base=PARENT)))
+    first = pub.begin()
+
+    assert initial["action"] == INITIALIZED
+    assert first["action"] == BEGUN
+    assert_blocked(setup)
+    assert_blocked(other)
+    assert first["target"]["base"] == PARENT
+    if stack:
+        pub.slot.update(layer="6", target=asdict(replace(pub.target, head="feature/invoices", base=HEAD)))
+        assert pub.begin()["action"] == BEGUN
+
+
+@pytest.mark.parametrize("fault", ["missing plan", "other path", "new parents", "other label",
+                                  "missing branch", "no remote", "no local", "different tips", "not ancestor"])
+def test_rejects_incomplete_or_changed_parent_evidence_before_binding_a_dependent_draft(publication, fault):
+    pub = publication
+    plan = plan_for(pub)
+    initial = pub.read(Request.INITIALIZE)
+    pub.finish_gates()
+    record_parents(pub, plan)
+    baseline = plan.read_text()
+    pub.slot.update(target=asdict(replace(pub.target, base=PARENT)))
+    repo = Path(pub.run.owner.repository)
+    remote = f"refs/remotes/origin/{SIBLING}"
+    if fault == "missing plan":
+        plan.unlink()
+    elif fault == "other path":
+        pub.write(publication_plan=str(plan.rename(pub.home / "another.md")))
+    elif fault == "new parents":
+        plan.write_text(baseline.replace(PARENTS, "PR-2"))
+    elif fault == "other label":
+        plan.write_text(baseline.replace("PR-3", "PR-4"))
+    elif fault == "missing branch":
+        plan.write_text(baseline.replace(f" Branch: `{SIBLING}`.", ""))
+    elif fault == "no remote":
+        git(repo, "update-ref", "-d", remote)
+    elif fault == "no local":
+        git(repo, "update-ref", "-d", f"refs/heads/{SIBLING}")
+    else:
+        (repo / "later").write_text("new sibling work")
+        commit_all(repo, "Advance sibling beyond the child")
+        git(repo, "update-ref", remote, "HEAD")
+        if fault == "not ancestor":
+            git(repo, "update-ref", f"refs/heads/{SIBLING}", "HEAD")
+    refused = pub.begin()
+
+    assert initial["action"] == INITIALIZED
+    assert_blocked(refused)
+    assert not pub.calls()
+    assert_blocked(pub.read(Request.INSPECT, target=asdict(pub.target)))
+
+
+@pytest.mark.parametrize("override", [None, "release"])
+def test_preserves_the_selected_root_base_while_requiring_a_verified_plan_for_a_label(publication, override):
+    pub = publication
+    task = pub.workflow["tasks"][0] | {"id": "1"}
+    pub.label(1, base=dict(ref=BASE, branch_override=override), tasks=[task])
+    missing = pub.read(Request.INITIALIZE)
+    assert_blocked(missing)
+    path = plan_for(pub)
+    pub.label(1)
+    pub.slot.update(target=asdict(replace(pub.target, base=override or BASE)))
+    path.chmod(0o644)
+    assert_blocked(pub.read(Request.INITIALIZE))
+    path.chmod(0o600)
+    assert pub.enroll()["action"] == BEGUN
+
+
+def interrupt_read(pub, enrollment, change):
+    if change == Change.EDIT:
+        pub.edit()
+    if enrollment == Request.INITIALIZE:
+        pub.read(Request.INITIALIZE)
+    pub.finish_gates()
+    pub.respond([], status=503)
+    failed = pub.read(Request.LEGACY, **pub.files) if enrollment == Request.LEGACY else pub.begin()
+    assert_blocked(failed)
+    assert len(pub.calls()) == 1
+
+
+@pytest.mark.parametrize("enrollment", [Request.INITIALIZE, Request.LEGACY])
+@pytest.mark.parametrize("change", list(Change))
+@pytest.mark.parametrize("match", [False, True], ids=["absent", "match"])
+def test_resumes_an_interrupted_initial_read_only_for_the_exact_unsent_draft(publication, enrollment, change, match):
+    pub = publication
+    interrupt_read(pub, enrollment, change)
+    prepared = pub.read(Request.INSPECT)
+    retry = cursor(prepared) | pub.files
+    assert_blocked(pub.read(Request.LEGACY, **pub.files))
+    assert_blocked(pub.read(Request.RECONCILE, **cursor(prepared)))
+    assert_blocked(pub.read(Request.BEGIN, **(retry | {"expected_version": 0})))
+    assert_blocked(pub.read(Request.BEGIN, **(retry | {"target": asdict(replace(pub.target, repository="org/cart"))})))
+    pub.body.write_text("Different amount")
+    assert_blocked(pub.read(Request.BEGIN, **retry))
+    pub.body.write_text(BODY)
+    pub.body.chmod(0o644)
+    assert_blocked(pub.read(Request.BEGIN, **retry))
+    pub.body.chmod(0o600)
+    companion = pub.previous if change == Change.EDIT else pub.title
+    companion.write_text("Changed companion")
+    assert_blocked(pub.read(Request.BEGIN, **retry))
+    companion.write_text(PREVIOUS if change == Change.EDIT else TITLE)
+    assert len(pub.calls()) == 1
+    pub.respond(pub.pull(body="Conflicting draft") if change == Change.EDIT else [pub.pull(body="Conflicting draft")])
+    assert_blocked(pub.read(Request.BEGIN, **retry))
+    conflicted = pub.read(Request.INSPECT)
+    if change == Change.EDIT:
+        pub.respond(pub.pull(body=BODY if match else PREVIOUS))
+    else:
+        pub.respond([pub.pull()] if match else [])
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        results = list(workers.map(lambda _: pub.read(Request.BEGIN, **retry), range(2)))
+    actions = [reply["action"] for reply in results if reply["action"] not in HELD]
+    assert actions == [ADOPT if match else BEGUN]
+    assert prepared["action"] == conflicted["action"] == PREPARED
+    assert not {"body_file", "title_file", "previous_body_file"}.intersection(prepared)
+    current = pub.read(Request.INSPECT)
+    assert current["original"] == prepared["original"]
+    assert current["action"] == (ADOPT if match else PENDING)
+    assert_blocked(pub.read(Request.BEGIN, **(cursor(current) | pub.files)))
+    assert_blocked(pub.read(Request.LEGACY, **pub.files))
+    assert_blocked(pub.read(Request.RECONCILE, **cursor(current)))
+    assert_reads_only(pub, edit=change == Change.EDIT)
+
+
+@pytest.mark.parametrize("change", list(Change))
+def test_completes_a_partial_private_copy_only_when_the_exact_unsent_intent_survives(publication, change):
+    pub = publication
+    interrupt_read(pub, Request.INITIALIZE, change)
+    companion = PREVIOUS if change == Change.EDIT else TITLE
+    saved = next(path for path in pub.run.store.root.iterdir() if path.is_file() and path.read_bytes() == companion.encode())
+    saved.unlink()
+    prepared = pub.read(Request.INSPECT)
+    retry = cursor(prepared) | pub.files
+    if change == Change.EDIT:
+        pub.respond(pub.pull(body=PREVIOUS))
+    else:
+        pub.respond([])
+    pub.body.write_text("Replacement")
+    assert_blocked(pub.read(Request.BEGIN, **retry))
+    pub.body.write_text(BODY)
+    result = pub.read(Request.BEGIN, **retry)
+
+    assert result["action"] == BEGUN
+    assert prepared["action"] == PREPARED
+    assert_private_copy(result, "body_file", BODY, pub.home)
+    assert_private_copy(result, "previous_body_file" if change == Change.EDIT else "title_file", companion, pub.home)
+    assert len(pub.calls()) == 2
+
+
+@pytest.mark.parametrize("checkout", ["controlled"], indirect=True)
+@pytest.mark.parametrize("change", list(Change))
+def test_returns_the_exact_reserved_target_and_frozen_draft_to_the_coordinator(publication, change):
+    pub = publication
+    if change == Change.EDIT:
+        pub.edit()
+    first = pub.enroll()
+    intent = pub.observe_failure()
+    pub.body.write_text("Replaced working draft")
+    pub.title.write_text("Replaced title")
+    pub.previous.write_text("Different history")
+    retry = pub.reconcile()
+
+    assert first["action"] == BEGUN and retry["action"] == change
+    assert pub.run.store.read().spent_operations == {(pub.run.owner.run, intent.operation)}
+    targets = {"initial": first.get("target"), "retry": retry.get("target")}
+    assert targets == {"initial": asdict(pub.target), "retry": asdict(pub.target)}
+    for dispatch in (first, retry):
+        assert_private_copy(dispatch, "body_file", BODY, pub.home)
+        if change == Change.EDIT:
+            assert dispatch["number"] == NUMBER
+            assert_private_copy(dispatch, "previous_body_file", PREVIOUS, pub.home)
+        else:
+            assert_private_copy(dispatch, "title_file", TITLE, pub.home)
+    assert_blocked(pub.reconcile(**cursor(retry)))
 
 
 @pytest.mark.parametrize("publication", list(Client), indirect=True)
@@ -668,6 +938,7 @@ def test_preserves_a_pending_layer_and_allows_a_distinct_authorized_stack_layer(
     other = "6"
     first = pub.workflow["tasks"][0] | {"branch": HEAD}
     second = first | {"id": other, "branch": "feature/invoices", "depends_on": [UNIT]}
+    git(pub.run.owner.repository, "branch", second["branch"])
     pub.write(tasks=[first, second], stack=dict(wanted=True, order=[UNIT, other], refused=""))
     pub.read(Request.INITIALIZE)
     pub.write(phase="tails", tasks=[task | {"status": "done"} for task in (first, second)],
