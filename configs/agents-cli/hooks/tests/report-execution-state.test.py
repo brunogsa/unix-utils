@@ -9,14 +9,20 @@ import shlex
 import shutil
 import subprocess
 import sys
+from typing import TYPE_CHECKING
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/tests"))
-from quality_metrics_support import git, head_of, make_repo
-from supervision.checkpoint import Checkpoint, Intent, Key, Need, Unresolved
-from supervision.decision import Action, Client, GoalStatus, Owner
+if TYPE_CHECKING:
+    from ...scripts.tests.quality_metrics_support import git, head_of, make_repo
+    from ...lib.supervision.checkpoint import Checkpoint, Intent, Key, Need, Unresolved
+    from ...lib.supervision.decision import Action, Client, GoalStatus, Owner
+else:
+    from quality_metrics_support import git, head_of, make_repo
+    from supervision.checkpoint import Checkpoint, Intent, Key, Need, Unresolved
+    from supervision.decision import Action, Client, GoalStatus, Owner
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -95,7 +101,7 @@ class Session:
     home: Path
     store: Checkpoint
     folder: Path
-    evidence: Path
+    evidence: Path | None
 
     def record(self, **fields):
         return {"owner": asdict(self.store.owner), "version": self.store.read().version, **fields}
@@ -213,8 +219,8 @@ def assert_private_report(pub, session, source):
 
 def publication_pair(home, client, labels):
     pub = coordinator(home, client)
+    plan = PUBLISH["plan_for"](pub) if labels else None
     if labels:
-        plan = PUBLISH["plan_for"](pub)
         pub.label(1, tasks=[pub.workflow["tasks"][0] | {"id": "1"}])
     pub.respond([pub.pull()])
     finished = pub.enroll()
@@ -629,12 +635,13 @@ def test_withholds_stale_and_foreign_records_despite_the_event_claiming_ownershi
     owner = session.store.owner
     original = warning(session)
     other = Client.CODEX if owner.client is Client.CLAUDE else Client.CLAUDE
-    wrong = dict(session.record(), owner=asdict(owner))
+    version = session.store.read().version
+    fields = asdict(owner)
     if field == "version":
-        wrong[field] -= 1
+        version -= 1
     else:
-        wrong["owner"][field] = other if field == "client" else "foreign"
-    session.publish(**wrong)
+        fields[field] = other if field == "client" else "foreign"
+    session.publish(owner=fields, version=version)
     result = invoke(session, **session.record(), authorized=True, current=True)
     assert (STEP in original, "verify" in result.get(VISIBLE, "").lower()) == (True, True)
     assert STEP not in json.dumps(result)
