@@ -140,12 +140,12 @@ _REQUIREMENTS = (
 )
 
 
-def _authority_veto(event: Event, state: State) -> Decision | None:
+def authority_veto(*, owner: Owner, state: State) -> Decision | None:
     if state.goal != GoalStatus.ABSENT:
         return _GOAL_DECISIONS.get(state.goal, Decision(Action.HOLD, "goal_unknown"))
     if state.owner is None:
         return Decision(Action.HOLD, "owner_unknown")
-    if event.owner != state.owner:
+    if owner != state.owner:
         return Decision(Action.HOLD, "owner_mismatch")
     for field, expected, veto in _REQUIREMENTS:
         actual = getattr(state, field)
@@ -189,7 +189,7 @@ def _continuation_decision(
 
 
 def decide(event: Event, state: State) -> Decision:
-    veto = _authority_veto(event=event, state=state)
+    veto = authority_veto(owner=event.owner, state=state)
     if veto:
         return veto
     if event.kind == EventKind.TURN_FAILURE:

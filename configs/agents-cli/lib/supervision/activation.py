@@ -1,3 +1,5 @@
+import fcntl
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -10,12 +12,64 @@ INSTALLATION = Path(__file__).resolve().parents[4]
 APPROVAL = "approved-revision"
 
 
-def installed_revision() -> bytes:
+_ROOT = "configs/agents-cli/"
+_PATHS = (
+    "hooks/supervise-execution.py", "hooks/run-session-stop-checks.py",
+    "hooks/check-unfinished-implement-units.py", "hooks/report-execution-state.py",
+    "hooks/lib", "lib/supervision", "lib/review", "scripts/quality_metrics",
+    "skills/implement/scripts/implement-loop-state.py", "skills/implement/scripts",
+)
+_ERRORS = (CheckpointError, OSError, subprocess.SubprocessError, ValueError)
+
+
+def _git(*args: str) -> bytes:
     result = subprocess.run(
-        ["/usr/bin/git", "--git-dir=.git", "rev-parse", "--verify", "HEAD^{commit}"],
+        ["/usr/bin/git", "--no-replace-objects", "--git-dir=.git", *args],
         cwd=INSTALLATION, env={}, capture_output=True, check=True, timeout=1,
     )
     return result.stdout
+
+
+def installed_revision() -> bytes:
+    return _git("rev-parse", "--verify", "HEAD^{commit}")
+
+
+def _matches_blob(*, path: Path, header: bytes) -> bool:
+    if path.resolve() != path or not path.is_file():
+        return False
+    content = path.read_bytes()
+    blob = f"blob {len(content)}\0".encode() + content
+    identifier = header.split()[-1]
+    digest = hashlib.sha256 if len(identifier) == 64 else hashlib.sha1
+    return digest(blob).hexdigest().encode() == identifier
+
+
+def _sources_match(revision: bytes) -> bool:
+    paths = [_ROOT + name for name in _PATHS]
+    tree = _git("ls-tree", "-rz", revision.decode().strip(), "--", *paths)
+    tracked = set()
+    for entry in tree.rstrip(b"\0").split(b"\0"):
+        header, name = entry.split(b"\t", 1)
+        if not name.endswith(b".py"):
+            continue
+        path = INSTALLATION / os.fsdecode(name)
+        if not _matches_blob(path=path, header=header):
+            return False
+        tracked.add(path)
+    for name in paths:
+        module = INSTALLATION / name
+        if module.is_symlink():
+            return False
+        sources = [module] if module.suffix else module.glob("*.py")
+        if any(path not in tracked for path in sources):
+            return False
+    return bool(tracked)
+
+
+def _matches_installation(revision: bytes) -> bool:
+    if INSTALLATION != Path.home() / "unix-utils" or revision != installed_revision():
+        return False
+    return _sources_match(revision)
 
 
 def is_active() -> bool:
@@ -23,6 +77,41 @@ def is_active() -> bool:
         with _private_root(STATE_ROOT) as directory:
             with _private_file(directory=directory, name=APPROVAL) as descriptor:
                 approved = os.read(descriptor, 66)
-        return INSTALLATION == Path.home() / "unix-utils" and approved == installed_revision()
-    except (CheckpointError, OSError, subprocess.SubprocessError):
+        return _matches_installation(approved)
+    except _ERRORS:
         return False
+
+
+def _approve(directory: int, pin: bytes) -> None:
+    (STATE_ROOT / "checkpoints").mkdir(mode=0o700, exist_ok=True)
+    if not _matches_installation(pin):
+        return
+    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW
+    with _private_file(directory=directory, name=APPROVAL, flags=flags) as descriptor:
+        os.write(descriptor, pin)
+        os.fsync(descriptor)
+
+
+def _revoke(directory: int, pin: bytes) -> None:
+    with _private_file(directory=directory, name=APPROVAL) as descriptor:
+        if os.read(descriptor, 66) == pin:
+            os.unlink(APPROVAL, dir_fd=directory)
+
+
+def set_approval(*, revision: str, activate: bool) -> bool:
+    pin = (revision + "\n").encode()
+    try:
+        if activate:
+            if not _matches_installation(pin):
+                return is_active()
+            STATE_ROOT.mkdir(parents=True, mode=0o700, exist_ok=True)
+        with _private_root(STATE_ROOT) as directory:
+            fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if activate:
+                _approve(directory, pin)
+            else:
+                _revoke(directory, pin)
+            os.fsync(directory)
+    except _ERRORS:
+        pass
+    return is_active()
