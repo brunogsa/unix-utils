@@ -12,50 +12,29 @@ words-budget: 4096
 
 Use [after-deploy resume](references/after-deploy-resume.md) when a delivery message says "merged" or "deployed" or `watch-pr` hands off a deployment.
 
-See §1.2 for watch flags and defaults.
+`--auto` uses answers or defaults (§1.2), stopping to name missing decisions.
+`<task-ids>` selects plan headings by unique numeric prefix. Separate IDs with comma-space. `<PR-label(s)>` selects PR Breakdown tasks (`PR-1, PR-2`).
 
-During task execution, `--auto` uses supplied answers or defaults. If neither exists, it stops and names the missing decision.
+`validate-delivery-report <arguments>` runs only `scripts/check-delivery-report.py` with those arguments. Return diagnostics and exit status.
 
-`<task-ids>` selects plan headings by unique numeric prefix. Separate IDs with comma-space.
-
-`<PR-label(s)>` selects tasks from the plan's PR Breakdown, e.g. `PR-1, PR-2`. Load [PR selection](references/pr-awareness.md) for these arguments.
-
-For `validate-delivery-report <arguments>`, run `scripts/check-delivery-report.py` with the supplied arguments. Return the diagnostics and exit status. This standalone validation does not start plan execution.
-
-Write `delivery-report_<slug>.md` in the working directory only after `/implement` finishes or the user explicitly requests a report. Report routine checks in chat.
+Write `delivery-report_<slug>.md` in CWD only after completion or explicit request. Report routine checks in chat.
 
 ## Execution model
 
-The root orchestrator runs setup, assigns independent tasks under [shared dispatch](../dispatch-and-verify-agents/SKILL.md), verifies commits and hands them to the human for batch review. It controls the tasklist, shared state, worktrees, integration, approvals and publication.
-
-Keep one owner per task through retries and repairs. Supply the plan, optional spec and base so it can check local history. Start eligible tasks with disjoint files together under §5.4.
-
-Keep the root stronger than the Sonnet coders. Use each reviewer's configured model. Run asynchronously.
+The root controls setup, tasklist, state, worktrees, integration, approvals, publication, commit verification and human review handoff. Use asynchronous [shared dispatch](../dispatch-and-verify-agents/SKILL.md), stronger root than Sonnet coders and configured reviewer models.
+Retain one owner through retries and repairs. Supply the plan, optional spec and base for history. Dispatch eligible file-disjoint tasks together (§5.4).
 
 ### Two delivery shapes, chosen at §1.2 - never by the plan
 
-A **unit** is one `PR-N` entry, or the `<task-ids>` run when the plan has no PR Breakdown.
-
-**Not stacked** is the default. Each unit gets one PR with commits for its tasks.
-
-**Stacked** delivery requires an explicit request. Each task gets a PR in the same stack. Run tasks sequentially and disable §5.4's parallel dispatch.
-
-Both modes use the same plan. See [`references/stacked-by-task.md`](references/stacked-by-task.md) for the selection rules.
+Default to one PR per unit (one `PR-N` or the whole `<task-ids>` run without PR Breakdown). Explicit stacks use sequential task PRs.
 
 ### A PR-label run is the same batch flow, repeated once per PR
 
-`/implement PR-1, PR-2` resolves each label to its own task-id list, then runs **§3 through §8** once per PR, strictly in order.
-
-Run §1 and §2 once for the entire batch.
-
-Only for PR-label runs, load [`references/pr-awareness.md`](references/pr-awareness.md). It defines PR order, when to stop, label resolution, branch creation and recording, and each PR's gate, quality-gate and diff scope.
+For PR labels like `/implement PR-1, PR-2`, use [`references/pr-awareness.md`](references/pr-awareness.md) for order, stops, branches and per-PR gates and diff scope. Run §1-2 once, then §3-8 per PR in order.
 
 ### Chain-abort, with no human gate
 
-- **Blocked on human action**. Record any blocker only the human can resolve, such as missing access, an upstream API outage or an open decision. Never guess.
-  - Continue until no independent tasks remain (§5.5).
-
-- **Failed verification**. Follow §5.2 to retry the failed step. Report persistent failures.
+Record human blockers (access, upstream outages, decisions). Never guess. Finish independent tasks (§5.5). Retry failed verification per §5.2 and report persistent failures.
 
 ## Skills to load
 
@@ -65,145 +44,75 @@ Only for PR-label runs, load [`references/pr-awareness.md`](references/pr-awaren
 
 Keep §1.2's worktree for the human. `git-worktrees` manages the worktrees it creates.
 
-**Run §1 and §2 once** before execution. §3 starts each unit.
-
-**Before each slow step in §1.4-§1.6, create a tasklist entry** for worktree creation, dependency installation or build, or baseline capture. Mark it `in_progress` at the start and `completed` at the end.
+Create tasklist entries before each slow §1.4-1.6 step (worktree, dependency install/build, baseline). Mark `in_progress` on start and `completed` on finish.
 
 ### 1.1. Locate the plan (and spec)
 
-For a plan approved in chat, record the approved tasks with [tasklist](../tasklist/SKILL.md). Use [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) to dispatch them in dependency order.
+For chat approval, [tasklist](../tasklist/SKILL.md) records approved tasks. [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) in dependency order. Preserve scope and verification, then report results.
 
-Keep the approved scope and verification, then report the results.
-
-Use an explicit plan path when supplied. Otherwise search only the current directory's top level.
+Use an explicit plan path or search only the working directory.
 
 ```bash
 ls -1 plan_*.md spec_*.md 2>/dev/null
 ```
 
-Resolve candidates without prompting. Defer any ambiguity to §1.2's plan-pick question, which has no default.
+Use one pair and print both paths. Match by `<slug>`. Defer ambiguity or absence to §1.2. Proceed with plan alone when spec is absent.
 
-- **One plan and one spec**. Use both and print the resolved paths.
-- **Multiple plans or specs**. Number the matches in the plan-pick question. Pair each plan with the spec sharing its `<slug>`.
-- **No plan**. Request the path in §1.2. If none is provided, **stop before execution** and name `to-plan` as the way to create a plan.
-- **Plan without a spec**. Proceed with the plan alone.
+Before every task load [test standards](../test-standards/SKILL.md). Record deviations afterwards and sync plan and tasklist via [task status markers](../task-status-markers/SKILL.md).
 
-  Load [test standards](../test-standards/SKILL.md) before each task. Record deviations after each task and keep the plan and tasklist aligned using [task status markers](../task-status-markers/SKILL.md).
-
-When a task starts, §3.4 assigns its PR issue to the user and sets it In Progress without asking. This is `implement`'s only tracker write.
-
-`plan-to-issue-tracker` handles all other writes. `implement` does not check for differences between the plan and tracker.
+Only §3.4 assigns the PR issue to the user and sets In Progress automatically. Leave other writes to `plan-to-issue-tracker`. Skip tracker comparison.
 
 ### 1.2. Pre-flight defaults, stated - never asked
 
-Before dispatch, state all chosen options in one chat block so the developer can correct assumptions without a pre-flight interview.
+Honor prior choices. State all settings together before dispatch and record for §2.3. Copy needed `.env` from original checkout without asking.
 
-Use the listed defaults unless the developer already chose otherwise in the invocation or conversation. Copy any needed `.env` mid-run from the original checkout without asking.
+- Create worktrees only on request from HEAD with symlinks (§1.4).
+- Open a PR after gates by default unless CLAUDE.md requires direct default-branch commits. This affects opening only. Resolve ticket silently via [create-pr](../create-pr/SKILL.md). On failure omit ID and announce omission.
+- Stack only by request, subject to [order and both vetoes](references/stacked-by-task.md).
+- Above 4 PRs (tasks if stacked), [warn and recommend a smaller batch](references/multi-pr-options.md), even under `--auto`. Continue unless narrowed.
+- §8.2 defaults to `/quality-gate` with [authorized fixes](references/batch-end-review.md). Pass `--auto`. With auto-fix off add `--report-only` allowing only authorized missing planned tests.
+- Enable §1.6 and §8.3 together per PR independently of §8.2 unless declined or [local policy](../test-standards/SKILL.md) forbids full runs. When ineligible, run focused tests locally and use full PR CI where available.
+- Watch CI and auto-solve threads by default, even under `--auto` or disabled gate repairs. `--watch` or `--no-watch` controls watching. Apply `--watch-auto-solve` or `--no-watch-auto-solve` only when watching.
+  - Exclude `pr.wanted: false` even with CI. With watching off, `by-hand` or no eligible PR, skip watch and CI block. Otherwise follow [watch procedure](references/watch-after-push.md) after final push and package or after halt for opened PRs.
+- Resolve default base via `~/unix-utils/configs/agents-cli/scripts/resolve-base-ref.py`. Validate explicit literal via `git check-ref-format "refs/heads/<branch>"`. Try `refs/heads/<branch>` then `refs/remotes/origin/<branch>`. Stop if neither exists. Save exact ref and literal.
 
-- **Worktree**. Only on explicit request, create it from HEAD and symlink files into it (§1.4).
-- **PR at batch end**. Open one after the gates by default. This setting affects only the PR.
-  - Skip the PR when the repo's CLAUDE.md calls for direct commits to the default branch without a PR, as in a sole-maintainer repo.
-  - Resolve the ticket ID per [create-pr](../create-pr/SKILL.md) without asking. If unresolved, omit it and say so in the block.
-
-- **Stacked delivery**. Default to one PR per unit. See "Two delivery shapes" above.
-  - Load [`references/stacked-by-task.md`](references/stacked-by-task.md) only on explicit developer request. It defines PR order and two gates that can override the request.
-
-- **PR count over 4**. Warn in the block without asking or stopping, even under `--auto`.
-  - Count the `PR-N` entries in scope, or the tasks in scope for stacked delivery.
-
-  - Recommend running the first 4 PRs with `/implement PR-1, PR-2, PR-3, PR-4`, merging them, then planning the rest.
-
-  - The run proceeds with every PR unless the developer narrows it.
-
-  - Each PR past 4 adds a branch to sync whenever a lower PR changes. A 12-PR stack cost hours per sync round.
-
-- **Quality-gate batch-end tail**. Run `/quality-gate` in §8.2 with auto-fix by default.
-  - Pass `--auto`. Follow the [gate's repair permissions](references/batch-end-review.md). When auto-fix is off, add `--report-only` to limit edits to authorized missing planned tests.
-
-- **Repo-green gate at batch end**. Enable it by default for each PR only if the [local full-suite policy](../test-standards/SKILL.md) permits a local run. Decide independently of the quality gate.
-  - When ineligible, run focused tests locally and use PR CI for the full suite when available.
-  - When eligible, run both §1.6's baseline and §8.3's gate unless the developer opts out. The gate needs the baseline to classify pre-existing failures.
-
-- **Watch CI after the last push**. Default to watching and auto-solving review threads, including under `--auto`. Use `--watch` or `--no-watch` to override watching.
-  - Only when watching, apply `--watch-auto-solve` or `--no-watch-auto-solve`. Disabling quality-gate auto-fix leaves watch auto-solve enabled.
-  - The `by-hand` push route starts no remote CI. Exclude units with `pr.wanted: false` even if their branch push starts CI.
-  - With watching off, a `by-hand` push or no eligible PR, skip the watch and CI outcome block. Write `presented` at §8.4 step 7.
-  - Otherwise follow the [watch procedure](references/watch-after-push.md) after the last push and package, or after a halt for PRs already opened.
-
-- **Base ref**. Default to the output of `~/unix-utils/configs/agents-cli/scripts/resolve-base-ref.py`.
-
-  For an explicit branch override, validate the literal with `git check-ref-format "refs/heads/<branch>"`.
-
-  Check `refs/heads/<branch>` first. If it is missing, check `refs/remotes/origin/<branch>`.
-
-  Stop if neither exists. Save the exact Git ref and the literal override in the state file for batch-end PR dispatch.
-
-Group and record clarifications without defaults via [interview-for-decisions](../interview-for-decisions/SKILL.md). See [client question tools](../personal-environment/SKILL.md).
-
-- **Plan pick**, only when §1.1 found multiple candidates.
-- **Plan path**, only when §1.1 found no plan. Stop if the path is still missing (§1.1).
-
-Under `--auto`, skip both questions. If a decision is missing, stop before dispatch with an error naming `plan pick` or `plan path`.
-
-Record all choices for §2.3 to save in the state file.
+Group and record via [interview-for-decisions](../interview-for-decisions/SKILL.md) and [client question tools](../personal-environment/SKILL.md) only for multiple candidates (number matches, `plan pick`) or none (`plan path`). Neither defaults. Under `--auto` skip questions and name missing decision in pre-dispatch error. Stop if unresolved. Name `to-plan` for absent plans.
 
 ### 1.3. Re-validate all three dependency checks - once, before any execution
 
 For a `Milestone:` plan, verify `Entry requirements` against the collection's local index, even for a single task. Stop if either is missing. Hold each affected item until its outside dependencies are satisfied.
 
-Run all three checkers on the resolved plan before §2 creates any entries.
+Validate before §2 once per invocation regardless of labels. Never repeat on retry or per PR/task.
 
 ```bash
 ~/unix-utils/configs/agents-cli/scripts/read-plan-tasks.py validate <plan-file>
 ```
 
-The first two checks validate the task and PR graphs separately. The projection check catches missing PR dependencies.
-
-**Run all three once per invocation**, with or without PR labels. Never repeat them per task, per PR or on retry.
-
-The last two pass when the plan omits the PR Breakdown or uses the literal "Single PR." marker.
-
-A later manual edit can introduce circular dependencies, dependencies on missing tasks or PRs, or duplicate IDs again.
-
-On a non-zero exit, stop and report the stderr diagnostic. Fix the plan before running again.
+Check task graph, PR graph and missing projected PR dependencies. Last two pass without PR Breakdown or with literal "Single PR." On nonzero stop, report stderr and fix before rerunning.
 
 ### 1.4. Worktree setup (only when the developer explicitly asked for a worktree, §1.2)
 
-Follow [`references/worktree-setup.md`](references/worktree-setup.md) to create the worktree and symlink files. Without a worktree, omit the merge-back reminder from the batch-end package.
+On request, follow [`references/worktree-setup.md`](references/worktree-setup.md) to create and symlink. Otherwise omit merge-back reminder.
 
 ### 1.5. Resolve the PR-labels (only when the arg is a PR-label)
 
-Load [`references/pr-awareness.md`](references/pr-awareness.md) for label resolution and per-PR branch creation. Resolve every `PR-N` argument to its task IDs before §2 creates any entries.
+Resolve every label to task IDs via [`references/pr-awareness.md`](references/pr-awareness.md) before §2.
 
 ### 1.6. Capture the full-suite baseline (only when §1.2's repo-green gate is on)
 
-Load [`references/full-suite-baseline.md`](references/full-suite-baseline.md) for the commands, their order and how to handle results.
+Follow [`references/full-suite-baseline.md`](references/full-suite-baseline.md) in order including result handling.
 
 ## 2. Seed the whole tasklist upfront, in execution order
 
-Before dispatching anything, use [tasklist](../tasklist/SKILL.md) to create all the tasklist entries in execution order, even for a one-task plan.
-
-List **tasks first, then batch-end reminders** for each batch. Reminders apply after the last task finishes.
-
-Include **every** PR in a PR-label list. List PR-1's tasks and reminders, then PR-2's tasks and reminders, and so on.
-
-The per-PR loop never repeats this step.
+Before dispatch create [tasklist](../tasklist/SKILL.md) entries once, even for one task. For every PR list tasks, then reminders after its last task.
 
 ### 2.1. One entry per task
 
-Create one entry per resolved task ID. Mark the first `in_progress` and all others `pending`.
-
-On a PR-label run, start each subject with its label, as in `PR-2 · 5. <task title>`.
-
-Track **only status** in the tasklist. Store attempt counts, gate outcomes and fix SHAs in the JSON state file (§2.3) for the verdict script and Stop hook.
+One per resolved ID. First `in_progress`, others `pending`. Prefix labeled subjects like `PR-2 · 5. <task title>`. Track only status here. Keep attempts, gate results and repair SHAs in §2.3 JSON for script and Stop hook.
 
 ### 2.2. One reminder per batch-end step this run will perform (they survive compaction)
 
-After listing each batch's tasks, add a **separate** `[Reminder]` for each enabled batch-end step per [tasklist](../tasklist/SKILL.md).
-
-A shared `completed` flag would hide skipped or failed steps.
-
-**Omit steps disabled in §1.2**. Record the skip only in the §8.4 package.
+Append separate `[Reminder]` entries per enabled step. Record skips only at §8.4.
 
 ```
 §8.1 (push, record the branch) - always seed
@@ -213,25 +122,14 @@ A shared `completed` flag would hide skipped or failed steps.
 §8.4 (re-push, open the PR, package) - always seed
 ```
 
-Number the entries `Batch-end <i>/<N>` in the order above.
-
-`N` counts the applicable steps (3, 4 or 5). `i` gives the step's position in that sequence.
-
-Prefix each with the owning `PR-N ·` on a PR-label run.
-
-Mark each entry `in_progress` when its step starts and `completed` when it finishes. Complete the push reminder as skipped only when `get-push-route.py` prints `by-hand`.
-
-Omit run-specific values like `BATCH_BASE_SHA` from subjects so you can create entries upfront.
+Number `Batch-end <i>/<N>` in order (3-5 steps), prefix labeled entries with `PR-N ·`. Exclude run values like `BATCH_BASE_SHA`. Mark `in_progress` then `completed` around each step. Complete push as skipped only for `get-push-route.py` output `by-hand`.
 
 ### 2.3. Write the state files and notes.md - now, then keep them current
 
-Create both artifacts **immediately after adding §2.2's reminders**.
+Immediately create `<scratchpad>/notes.md` for §5.5 per [scratchpad](../scratchpad/SKILL.md) and private JSON per unit (always `0600`).
 
-- **One private JSON state file per unit** for scripts and hooks to read. Create it with mode `0600`. Preserve that mode on every update.
   - `/tmp/implement_<session_id>.json` on a plain `<task-ids>` run.
   - On a PR-label run, create `/tmp/implement_<session_id>_pr<n>.json` for **every label now** (`_pr1`, `_pr2`, …).
-
-- **`<scratchpad>/notes.md`** for blocked-task notes (§5.5), per [scratchpad](../scratchpad/SKILL.md).
 
 #### State file schema
 
@@ -263,50 +161,36 @@ Start each unit with this state.
 
 #### Field meanings
 
-- Set `start_sha` to the result of `git rev-parse HEAD` at run start. Use the same value for every unit.
-- Leave `batch_base_sha` at `""` until the unit starts (§3.2). A dependent PR's base does not exist until its parent is ready.
+- All units share run-start `start_sha` from `git rev-parse HEAD`. Leave `batch_base_sha` empty until §3.2.
+- Copy §1.2 settings including `worktree`, `pr`, `quality_gate.wanted` and `repo_green_gate.wanted`. `base.ref` holds exact ref, `base.branch_override` literal override or `null`. Recover missing `base` from original pre-flight on resume.
+- Set `quality_gate.auto_fix`, `watch.wanted` and `watch.auto_solve` per §1.2 (default true). Read each child flag only if `wanted`.
+- One `tasks[]` row per ID, `"in_progress"` at dispatch. Set `branch` for stack or task worktree, `worktree_path` only for task worktree.
+- Call `task-dependencies PLAN` via [read-plan-tasks](../read-plan-tasks/SKILL.md) once per validated plan. Stop on parser failure. Require one row per selected task. Convert `Task N<TAB>Task A,Task B` to `depends_on` now, keeping every ID (`["3", "5"]` or `[]`). Scheduler checks internal IDs, §3.1 checks external IDs.
+- For requested stacks [record order or refusal](references/multi-pr-options.md#stack-state).
+- `pr_label` is `""` or `PR-N`. For requested labeled PR set top-level `publication_plan` to private validated copy's absolute path.
+- Use `task`, `n`, `result`, `signature` and `at` for ordinary `attempts[]`. The [review writer](references/task-review.md#save-a-task-review) records review attempts.
+  Reuse interrupted state across restarts with `review_assignment`, `head` and `review_history`. Revalidate before dispatch, advancement and gates.
+- Copy §1.6 log path, failures and exact Suite inventory to `baseline.log_path`, `baseline.failures` and `baseline.inventory` respectively. Leave empty if disabled.
 
-- Seed `base.ref` with the Git ref chosen in §1.2 and `base.branch_override` with the exact explicit branch name, or `null` for resolver output.
+Persist both artifacts after every change. For interrupted `watching`, [report interruption](references/watch-after-push.md), set `presented` and stop.
 
-  On resume, recover both choices from the original pre-flight record if the state file lacks `base`.
+Supervise every unit before dispatch and on resume. Preserve pending work across compaction. Record intent before each effect and verify before advancing.
 
-- Create one `tasks[]` entry per resolved task ID in the unit. Set its status to `"in_progress"` at dispatch.
-  - Set `branch` for a stacked PR or per-task worktree. Set `worktree_path` only for a per-task worktree.
-  - Copy `worktree`, `pr`, `repo_green_gate.wanted` and `quality_gate.wanted` from §1.2.
-  - `quality_gate.auto_fix` is §1.2's auto-fix choice, default true, read only when `wanted` is true.
+Only installation operators may [enable recovery](references/supervision.md#installation-handoff), initially disabled. Workers cannot approve their revision. Missing or stale approval blocks automatic recovery and supervised PR writes. Report why and continue authorized independent work.
 
-- Request `task-dependencies PLAN` from [read-plan-tasks](../read-plan-tasks/SKILL.md) once per validated plan. Require one row per selected task and stop on parser failure.
+For new `pr.wanted: true` units initialize [before checkout or dispatch](references/supervision.md#supervise-a-run) at §2.3. With verified ownership [checkpoint every effect](references/supervision.md#supervise-a-run), including standalone runs.
 
-  - Each row is `Task N<TAB>Task A,Task B`. Convert the second field to bare ids such as `["3", "5"]`, or `[]` for an empty field.
-  - Set `depends_on` now. Without it, `implement-loop-state.py` selects the lowest ID first and cannot check dependencies.
+On startup or resume without a trusted owner, report verified progress and pending PR work for the matching session, client and checkout. Include the unit label, recoveries and evidence. Keep warnings until the user sees them. A reporting match grants no dispatch, retry or continuation.
 
-  - Keep every dependency ID. The scheduler checks tasks inside the unit. §3.1 verifies outside prerequisites before dispatch.
+Standalone runs recheck authority and ownership at dispatch. Normal Stop permits one continuation request per verified step. Check the effect before allowing one same-operation retry for a verified temporary failure. Compaction and worker changes never renew attempts.
 
-- `stack.order` is this unit's confirmed PR order (§1.2). When `stack.wanted` is true, §3.4 follows this order, overriding the script's ordering based solely on dependencies.
-  - Keeps its default unless the developer explicitly asked for stacked delivery (§1.2).
+Claude Code and Codex hooks lack ownership and wait evidence. [Live checks](../../lib/supervision/live.py) block automatic continuation and retries. Report the gap. Leave active goals to the client and never type into a terminal on a delay.
 
-- `stack.refused` names the check that forced `wanted: false` despite a request for stacked delivery (`""` if no check did), so the batch-end report can explain why.
-
-- Set `pr_label` to `""` for plain tasks or the unit’s `PR-N`.
-  - For a requested PR with a label, set top-level `publication_plan` to the absolute path of a private copy of the validated plan.
-
-- Use `task`, `n`, `result`, `signature` and `at` for ordinary `attempts[]`. The [review writer](references/failure-and-halt.md#save-a-task-review) records review attempts.
-
-  Keep each reviewed task's `review_assignment`, `head` and `review_history` across restarts. Retain the same state file on interruption. Revalidate before dispatch, advancement and gates.
-
-- `watch.wanted` and `watch.auto_solve` store §1.2's watch choices. Both default to true. Read `auto_solve` only when `wanted` is true.
-  - Use phase `watching` for the last unit's nested watch after printing the package and before writing `presented`. See `watch-after-push.md`.
-
-- `baseline.log_path` and `baseline.failures` come from §1.6, empty when `repo_green_gate.wanted` is `false`.
-- Copy §1.6's **Suite inventory** verbatim into `baseline.inventory` for comparison at §8.3. Leave it empty when `repo_green_gate.wanted` is `false`.
-
-Persist every change to both artifacts. For interrupted `watching`, [report interruption](references/watch-after-push.md), set `presented` and stop.
-
-[Supervise each unit](references/failure-and-halt.md#supervise-a-run) before dispatch and on resume. Save intent before each effect and verify it before advancing. Preserve pending work across compaction.
+Respect pauses, policy stops, permissions, pending questions and work already in progress. If evidence or a reply channel is missing, report the reason and hold the affected operation. Continue independent authorized work.
 
 ## 3. Start a unit (once per PR, or once for a `<task-ids>` run)
 
-Run §3 once before each unit's first dispatch. Never repeat it mid-loop.
+Run §3 once before each unit's first dispatch. Never repeat mid-loop.
 
 ### 3.1. Check out this unit's branch - once, here, by the orchestrator
 
@@ -316,7 +200,7 @@ Before checkout or dispatch, including on resume, check this unit's comma-separa
 ~/.claude/skills/implement/scripts/check-pr-dependencies-ready.py --tasks <plan-file> <task-ids>
 ```
 
-Stop on failure. Outside prerequisites, including clarify tasks and PR gates, require `[Done]`. For plain task IDs, stay on the current branch after this check.
+Require `[Done]` for external clarify tasks, PR gates and other prerequisites. Stop on failure. Plain IDs keep current branch.
 
 On a PR-label run, ask once. Under `--auto`, run the script and follow its answer without asking.
 
@@ -324,41 +208,26 @@ On a PR-label run, ask once. Under `--auto`, run the script and follow its answe
 ~/.claude/skills/implement/scripts/need-git-checkout.py <plan-file> <PR-N>
 ```
 
-For `no`, stay on the current branch. For `yes`, only the orchestrator may [create or resume the PR branch](references/pr-branch-creation.md). Continue to §3.2 in both cases.
+`no` keeps current branch. On `yes` only the orchestrator may [create or resume the PR branch](references/pr-branch-creation.md). Continue either way.
 
 ### 3.2. Capture `BATCH_BASE_SHA`, then recap what it sits on
 
-Capture HEAD as `BATCH_BASE_SHA` **after** §3.1's checkout so the batch uses that branch as its baseline.
-
-Save it as `batch_base_sha` in this unit's state file for §5 and §8.
-
-Recap the work this unit builds on, in 3-5 lines, from `git log <base-branch>..HEAD`.
-
-**Read the commit messages**. Open the diff only when the message omits the reason for a change.
-
-Don't dump the log into chat.
+After checkout record HEAD as `BATCH_BASE_SHA` in `batch_base_sha` (§5, §8). Recap `git log <base-branch>..HEAD` in 3-5 lines from messages. Check diffs only for missing rationale. Omit raw log.
 
 ### 3.3. Match this unit's task-ids
 
-Match each task ID exactly against the numeric prefixes of the plan's task headings.
-
-If a prefix matches multiple headings, stop and report the plan change. §1.3's `/read-plan-tasks validate-tasks` already ruled out duplicate IDs. Never guess the heading.
+Match numeric heading prefixes exactly. On duplicates stop and report plan drift since `/read-plan-tasks validate-tasks`. Never guess.
 
 ### 3.4. Activate a task
 
-For a plan without a spec, each worker tracks its own substeps. If you implement a task yourself, track its substeps in the live tasklist too.
+Without a spec, workers track substeps. Log your own on the live tasklist too. Between dispatches the orchestrator only performs these steps.
 
-As each task becomes active, the orchestrator performs only these actions between dispatches.
-
-- Use `tasklist_update` to mark the task `in_progress`. Keep sub-steps out of the tasklist.
-- Add a **breadcrumb** that lists the task's sub-steps, such as the plan's acceptance-criteria titles.
+- Use `tasklist_update` to mark the task `in_progress` with substeps in breadcrumb (e.g. acceptance titles).
 - **Claim its tracker issue** per [`references/issue-start.md`](references/issue-start.md). Continue even if the tracker fails.
   - Only when the plan's tracker passes that file's access gate.
   - Only when the task's `### PR-N.` entry has a non-empty `**Issue**:` field, or a legacy `**Linear**:` field until 2027-03-19, with no outcome recorded in `notes.md` yet.
 
-The root records each attempt, its label and any previous labels. Follow [TDD dispatch](../test-driven-development/SKILL.md) for rejected RED recovery. [The GREEN coder](../../agents/tdd-green-coder.md) keeps one checklist per label.
-
-`direct-coder.md` has no cycle to log and uses no checklist.
+For TDD the root logs attempts with current and previous labels. Use [TDD dispatch](../test-driven-development/SKILL.md) for rejected RED. [The GREEN coder](../../agents/tdd-green-coder.md) keeps one checklist per label. `direct-coder.md` skips both cycle and checklist.
 
 ### 3.5. Mid-flight sub-steps
 
@@ -368,57 +237,35 @@ Record any new behavior and its planned check before implementation. A helper th
 
 ### 4.0. Pick the lane, per task
 
-Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch. Non-empty stdout selects the TDD team (§4.1). Empty stdout selects [`direct-coder`](references/direct-coder-dispatch.md).
+Before dispatch run `/read-plan-tasks planned-tests <plan-path> <task-N>`. Check every eligible ID. Exit 1 stops (§1.3). Empty stdout assigns [`direct-coder`](references/direct-coder-dispatch.md) direct edits.
 
-Exit 1 means malformed input. Stop under §1.3.
+Nonempty stdout or transfer to TDD assigns one `general-purpose` owner solely to [coordination](../test-driven-development/SKILL.md) (§4.1). Pass task ID, checkout, all planned cases and reserved slots.
 
-For §5.4, check every eligible ID. Let `direct-coder` own direct edits. For planned tests or a transfer to TDD, give one `general-purpose` coordinator the [TDD cycle](../test-driven-development/SKILL.md). Pass the task ID, checkout, all planned cases and reserved slots.
-
-Limit that owner to coordination. Allow only `direct-coder`, `tdd-test-writer`, `tdd-red-verifier` and `tdd-green-coder` as assigned. Relay each specialist's report to the root.
+Allow only `direct-coder`, `tdd-test-writer`, `tdd-red-verifier` and `tdd-green-coder` as assigned. Relay each specialist's report to the root.
 
 Use [client dispatch](../dispatch-and-verify-agents/SKILL.md) with Sonnet or its mapped equivalent for the unpinned owner. Honor specialist pins. In Claude Code, use background dispatch and `Monitor` with `timeout_ms: 1800000`. In Codex, wait within the same 30-minute limit.
 
 On expiry, stop the affected subtree. Record `timeout` and handle it like a `fail` (§5.2).
 
-Both coders run `measure-quality-metrics.py --per-unit`. Before the first dispatch, prepare the tools and relay any `ask` records.
+Both coders run `measure-quality-metrics.py --per-unit`. Prepare before first dispatch and relay `ask` records.
 
 #### 1. Coder metrics tool map
 
-Coders cannot spawn the inspector, so the orchestrator builds the per-session tool map before the first dispatch that needs it.
+The root reads and prepares the map once per run. Coders cannot dispatch the inspector. Follow [measure-code-changes](../measure-code-changes/SKILL.md) for inspector verification and detector changes. Dispatch inspector only if `/tmp/quality-metrics_<session id>.json` lacks repo/base.
 
-Follow [measure-code-changes](../measure-code-changes/SKILL.md) to dispatch the inspector only if `/tmp/quality-metrics_<session id>.json` lacks an entry for this repo and base ref.
-
-Include `session-id: <your own session id>` in the Optional block of every coder dispatch in either lane.
-
-- The orchestrator owns the map. A coder using its own id would fall back to global tools.
-
-Use the directory name immediately above `scratchpad` in the main session's scratchpad path for the coders' session ID, the implement state file's `session_id` and `<SESSION_ID>`.
-
-Read the map once per run, never per task. Follow that skill's instructions for verifying the inspector's report and editing the tool detector.
+Use directory name above main session's `scratchpad` for `session_id`, `<SESSION_ID>` and both lanes' Optional `session-id: <your own session id>` on every coder dispatch.
 
 #### 2. Asks
 
-The coder reports each tooling problem as an `ask` record in its Ask field. It never asks the human.
-
-Follow [measure-code-changes](../measure-code-changes/SKILL.md) for repair and deferral. The main session fixes tools in every mode unless the user explicitly requests `defer`.
-
-Never re-dispatch the same task. The coder committed its change to HEAD before sending the `ask`.
-
-Fix the tool without asking. Create a follow-up task to rerun `--per-unit --files <those files>` on the committed task's files. Include the fix in its Context.
-
-For explicit `defer`, run `detect-repo-metric-tools.py --repo <repo> --base <base> --session-id <id> --defer <tool>`. Use the `ask` record's exact `tool` value because the map matches strings literally.
-
-A deferred metric receives a pessimistic score without blocking commits. Do not re-dispatch anything on `defer`.
+Coders report each tooling failure via `ask` without prompting. [Repair automatically unless user explicitly requests `defer`](references/metrics-recovery.md). Never redispatch on `ask`.
 
 #### 3. Claimed exceptions
 
-A coder that claims an exception names the file, function, metric, saved split diff path, and split value under its report's Exceptions claimed field and in its commit body.
+Include each [claimed exception](references/metrics-recovery.md#3-claimed-exceptions) in §8.2.
 
-The coder saves the diff in CWD. Include each claim in the `/quality-gate` prompt for batch-end assessment per [metrics-review](../metrics-review/SKILL.md).
+Both coders run `comment-gatekeeper` before committing any comment. See [`references/comment-gate.md`](references/comment-gate.md) for acceptance rules.
 
-Both coders run `comment-gatekeeper` before every commit that adds a comment. See [`references/comment-gate.md`](references/comment-gate.md) for acceptance rules.
-
-`tdd-green-coder.md` and `direct-coder.md` define each lane's workflow. Supply only the task data below in the prompt.
+`tdd-green-coder.md` and `direct-coder.md` define each lane's workflow. Supply only task data below in the prompt.
 
 ### 4.1. Context contract - tdd-green-coder lane
 
@@ -426,13 +273,11 @@ For a TDD dispatch, follow [the TDD inputs](references/tdd-dispatch-inputs.md).
 
 ### 4.2. Mid-execution design forks - the subagent never spawns a reviewer
 
-`tdd-green-coder.md` defines how to resolve design forks the plan left open. The subagent reports only the outcome (§4.4), a Deviation for **soft** forks or `blocked` for rare **hard** forks.
+`tdd-green-coder.md` resolves open forks. Report soft forks as Deviation and hard forks as `blocked` (§4.4).
 
 ### 4.3. Routing mid-execution discoveries
 
-For work outside the task, `tdd-green-coder.md` defines **Drift** (fix in place), **abstract-in-place** (express in code) and **Scout** (report without fixing).
-
-`direct-coder.md` uses only Drift and Scout.
+`tdd-green-coder.md` defines Drift (fix), abstract-in-place (express in code) and Scout (report only). `direct-coder.md` uses Drift and Scout only.
 
 Route **only Scouts and Deviations** by kind per [`references/unplanned-addition-routing.md`](references/unplanned-addition-routing.md).
 
@@ -448,7 +293,7 @@ The agent file (§4.0) defines the report fields.
 - **Scouts** lists the `[Scout]` items to file per §4.3.
 - **Blocked on** appears only for a `blocked` `Status` and names what clears the block (§5.2).
 
-At task acceptance, record elapsed time, specialist turns, test time, review time and repair time in the session notes. Include cases covered, defects caught and any missing measurements. Keep concurrent intervals separate from the elapsed total.
+At acceptance log elapsed time, specialist turns, test/review/repair times, cases, defects and missing measurements in session notes. Separate concurrent intervals from elapsed.
 
 #### Delivery evidence
 
@@ -456,86 +301,35 @@ Keep proof at the delivery checkout root so it survives cleanup and later sessio
 
 ##### Preserve returned manual evidence
 
-When a worker returns, resolve each reported `proof_<slug>.md` relative to its checkout.
-
-Until 2027-03-18, also resolve the legacy names `evidence_<slug>.md`, `manual-tests-evidences.md` and `evidences/` in older checkouts.
-
-If the worker used a separate checkout, copy the report to the delivery checkout before cleanup or retry.
-
-Use `proof_<unit>-<task>-<attempt>.md` for legacy names or names already used for different content. Reuse identical copies on retry.
-
-Copy linked proof files into the delivery checkout and update the copied links to resolve there. Preserve the original execution SHA, date and outcome.
-
-Record the destination in the delivery report. If you cannot verify a source or link, keep the worker checkout and report the proof gap.
-
-A worker using the delivery checkout can return its existing path directly.
+On manual returns, [preserve reports and links](references/returned-proof.md#preserve-returned-manual-evidence) immediately.
 
 ##### Preserve RED on return
 
-- Whenever `tdd-green-coder` reports back, including retries, parallel tasks, work transferred from direct-coder and batch-end fixes, open the report's **Evidence** file immediately.
-
-  - Read the current attempt's confirmed `=== RED ... ===` entry in `/tmp/tdd-green-coder_evidences_<run-label>.txt`.
-
-- Capture the command, `exit:` line and failing test output as described below. Keep the RED run date and cite the corresponding GREEN commit from **Commits** once available.
-
-  - The copy's commit stamp identifies the checkout when you copied the evidence. The entry describes the earlier failing run.
-
-- If the confirmed entry was lost before copy, record `NOT PROVEN: RED entry - actual <N>/7 or unassessed, required <M>/7 - lost before copy`.
-
-  - Preserve the agreed Required Score and any Actual Evidence Score that `proof-review` has independently established from surviving evidence. Pass surviving evidence for assessment if necessary.
-
-  - For `NEVER-RED`, record why no failing run was available.
-
-- Record each capture path or proof gap in the unit's scratchpad notes for §8.4. Keep the captured content in `proofs/`.
+Immediately [capture RED](references/returned-proof.md#preserve-red-on-return) on every `tdd-green-coder` return including retries, transfers, parallel tasks and batch-end fixes.
 
 ##### Run the agreed checks
 
-Attempt each agreed pre-merge check. For service or infrastructure changes, run the affected components locally against remote production-like environments or mocks. Apply [proof standards](../proof-standards/SKILL.md) before using production variables.
+Attempt all agreed pre-merge checks. Run affected services/infrastructure locally against production-like remotes or mocks. Apply [proof standards](../proof-standards/SKILL.md) before production variables.
 
-If a missing capability prevents a check, file a task first. In work repositories, use `[Side][Recommended]` and a separate PR. Reserve `[Harness]` for unix-utils.
-
-Then try the next-best proof. Record the shortfall as a nonblocking Important `NOT PROVEN` finding in the [delivery report](../../formats/delivery-report.md#open-items). Keep checks possible only after deployment pending.
+When a capability blocks checks, [file a task before fallback](references/returned-proof.md#when-a-capability-is-missing).
 
 ##### Store captures
 
-- Read `git rev-parse --short=7 HEAD` and use the first seven hex characters.
+Stamp capture checkout before cleanup with first seven hex digits from `git rev-parse --short=7 HEAD`. Append `-dirty` on nonempty `git status --porcelain --untracked-files=no`.
 
-  - Append `-dirty` if `git status --porcelain --untracked-files=no` is non-empty in the checkout where the proof was captured.
+Keep `proofs/<slug>/<commit7>[-dirty]-<what>-<session8>.<ext>` untracked in delivery checkout throughout. Use first eight characters of writing session ID and distinct filesystem-safe names per attempt and proof, including parallel copies.
 
-- Write to `proofs/<slug>/<commit7>[-dirty]-<what>-<session8>.<ext>` in the delivery checkout.
-
-  - Use the first eight characters of the writing session ID and a distinct filesystem-safe `what` per proof and attempt.
-
-  - In a parallel wave, stamp the worker checkout before cleanup and save the copy in the delivery checkout.
-
-  - Keep the directory untracked for the lifetime of the worktree.
-
-- Before writing any bytes, mask tokens, authorization and cookie headers, secrets and PII in the stream or in memory.
-
-  - Inspect the masked content before saving it. Keep commands, exit codes and test names so the sanitized entry still shows what ran.
+Mask tokens, authorization/cookie headers, secrets and PII in memory or stream. Inspect before writing any bytes. Preserve commands, exit codes and test names.
 
 ##### Write the delivery report
 
-- At §8.4, write the [delivery report](../../formats/delivery-report.md) for final HEAD. Give each PR a distinct delivery slug. Keep the report untracked at the delivery checkout root.
+At §8.4 write untracked [delivery report](../../formats/delivery-report.md) at delivery root per PR (unique slug, final HEAD). Send runnable items and proof to `proof-review`. Copy independent Actual Evidence Scores. Leave merge/deployment checks pending until runnable.
 
-- Pass each runnable item and its collected evidence to `proof-review`. Copy its independently assessed Actual Evidence Score. Keep checks that depend on the merge or deployment pending until runnable.
+From delivery checkout run `python3 <implement-skill-dir>/scripts/check-delivery-report.py delivery-report_<slug>.md`.
 
-- From the delivery checkout, run `python3 <implement-skill-dir>/scripts/check-delivery-report.py delivery-report_<slug>.md`.
+For RED, stale proof or unavailable reruns, [recheck or document the gap](references/returned-proof.md#red-stale-or-missing-links). Resolve or record other findings before publishing.
 
-  - Re-capture every `stale` item, replace its report links with the new stamp and re-check.
-
-  - For RED proof, match the independent verifier's original failure to its pinned evidence. Verify the same case passes at final HEAD. Record both contexts and stamp the final verification.
-
-  - If a re-run is unavailable, use `NOT PROVEN: <item> - actual <N>/7 or unassessed, required <M>/7 - stale, ran against <commit>` and state why.
-    - Use only an independently assessed score supported by surviving current evidence.
-
-  - Resolve or record other checker findings before publishing the report.
-
-- Clean up only verification worktrees and processes this run created, keeping `proofs/` and the report available.
-
-  - Run the checker again after cleanup. Replace every occurrence of each dead link, including its changelog entry.
-
-  - Use `NOT PROVEN: <item> - actual <N>/7 or unassessed, required <M>/7 - evidence link dead after cleanup`. Use only an independently assessed score supported by surviving current evidence.
+Clean only this run's verification processes and worktrees, keeping report and `proofs/`. Recheck and [replace dead links](references/returned-proof.md#red-stale-or-missing-links).
 
 ## 5. Accept, retry & advance (orchestrator)
 
@@ -547,14 +341,11 @@ Use the agent's verification evidence. Check each **Commits** SHA (§4.4).
 git cat-file -e <sha>^{commit}
 ```
 
-Exit 0 confirms existence only. Compare the artifact or diff with the assignment.
+Exit 0 confirms existence. Compare artifact or diff with assignment. Missing or unresolved commits, blocks and timeouts require §5.2.
 
-- Missing or unresolved commits go to §5.2.
-- Once the harness task is ready for acceptance, [save the review](references/failure-and-halt.md#save-a-task-review) and [coordinate](../dispatch-and-verify-agents/SKILL.md) a fresh `harness-reviewer` on the complete task.
+For harness acceptance [save the review](references/task-review.md#save-a-task-review) and [coordinate](../dispatch-and-verify-agents/SKILL.md) fresh `harness-reviewer` on full task including all prior evidence and findings.
 
-  Require current PASS before acceptance or worktree merge. Include all prior findings and evidence. Resume unfinished reviews (§5.2). For repeat checks or edits after PASS, [verify the approved artifact](references/failure-and-halt.md#after-approval).
-
-- Advance accepted attempts at §5.4. Route blocks and timeouts to §5.2.
+Require current PASS before acceptance or worktree merge. Resume unfinished reviews (§5.2). On recheck or post-PASS edits [verify the approved artifact](references/task-review.md#after-approval). Advance at §5.4.
 
 ### 5.2. On failure or a block
 
@@ -562,9 +353,7 @@ Follow [failure and halt](references/failure-and-halt.md) for ordinary attempts,
 
 ### 5.3. On `stuck` - mark terminal, chain-abort dependents, advance
 
-When `implement-loop-state.py` returns `stuck` (§5.2), follow [`references/failure-and-halt.md`](references/failure-and-halt.md).
-
-Mark the task terminal, chain-abort all transitive dependents, mark the plan `[Blocked]` and choose the next task if available.
+On `stuck`, follow [`references/failure-and-halt.md`](references/failure-and-halt.md). Mark terminal and block transitive dependents. Mark plan `[Blocked]` and select next available task.
 
 ### 5.4. On an accepted `done` - advance
 
@@ -574,233 +363,116 @@ After accepting the entire task, set `status: "done"` and `reason: "done"` in th
 
 Run [implement-loop-state.py](scripts/implement-loop-state.py) with `<state-file>`. Resolve review holds via §5.2 before advancing the affected task or its dependents.
 
-- **`reconcile-task`**. A pass was recorded while the task still shows `in_progress`. Match the checkout, commits and evidence to every planned case. Check required approvals and supervision holds before marking it done.
-  - Resume only the first unverified step. Hold uncertain work. Never repeat a verified step or count the pass again. Rerun the verdict after reconciliation.
-
-- **`next-task`**. Repeat §3.4 for the ID in `task`. Skip §1, §2 and §3.1-§3.3.
-  - **If `stack.wanted`, dispatch only the next eligible ID in `stack.order`**. Respect holds and stack order. See "Stacked mode is strictly sequential" in `stacked-by-task.md`.
-
-  - When `--eligible-set` returns several IDs, load `git-worktrees` and dispatch them together.
-    - The skill defines its four inputs. Use the unit branch's HEAD when that group of tasks starts as its base. Never use `batch_base_sha`.
-
-    - Before each spawn it writes `in_progress`, `branch` and `worktree_path` to this state file.
-
-- **`wait`**. Wait for live siblings. Resume unfinished review work in place (§5.2). Rerun the verdict after delivery.
-
-- **`gates`**. Confirm each reviewed task still has valid approval and reconcile legacy history (§5.2). Once all tasks are `done`, set `phase: "gates"` and enter §8.
-
-- **`halted`**. Every task is terminal (blocked or stuck), or a dependency deadlock within the unit leaves pending tasks with unsatisfied `depends_on`. Go to §5.5.
-
-- **`halt-budget`**. The unit exhausted its dispatch budget. Go to §5.5.
+- `reconcile-task`. For passes still `in_progress`, [reconcile without recounting](references/failure-and-halt.md#reconcile-a-recorded-pass).
+- `next-task`. Repeat only §3.4 for `task`. If `stack.wanted`, dispatch only next eligible `stack.order` ID respecting holds.
+  - Otherwise dispatch multiple `--eligible-set` IDs together via `git-worktrees` with its four inputs. Base on unit branch HEAD at wave start, never `batch_base_sha`. Before spawning record `in_progress`, `branch` and `worktree_path` in state.
+- `wait`. Wait for siblings, resume unfinished reviews in place (§5.2), rerun verdict after delivery.
+- `gates`. Recheck approvals and reconcile legacy history (§5.2). Once all `done`, set `phase: "gates"` and enter §8.
+- `halted` (all terminal or dependency deadlock) or `halt-budget` (dispatch budget exhausted) requires §5.5.
 
 **Only the script decides `wait`, `halted` or `gates`**. Never infer a verdict from "the queue looks empty."
 
 ### 5.5. Halt - stop where you stand and wait for the human
 
-Follow [`references/failure-and-halt.md`](references/failure-and-halt.md) for halt conditions, the state file phase, blocked-task entries in notes.md, steps to skip and when to lift the halt.
+Follow [`references/failure-and-halt.md`](references/failure-and-halt.md) for conditions, phase, blocked-task notes, skipped steps and clearance.
 
 ## 6. Status markers (plan task title)
 
-**Only the orchestrator edits these markers.**
-
-Before editing status, load [`task-status-markers`](../task-status-markers/SKILL.md) for marker names, placement and meaning.
+Only the orchestrator edits markers after loading [`task-status-markers`](../task-status-markers/SKILL.md).
 
 ### PR-level status markers (PR Breakdown heading, PR-label runs only)
 
-At each PR's §8.1, add the `[<status>]` prefix to its PR Breakdown heading. Use only `[Done]` and edit inline, never by script.
-
-Follow "Branch record & PR-level status marker" in [the branch record](references/batch-end-pr-branch-record.md) for format and timing.
-
-On a stacked run, write each task's `**Branch**:` field at §8.1 per [`references/stacked-by-task-batch-end.md`](references/stacked-by-task-batch-end.md#where-the-branch-gets-recorded).
+At §8.1 prefix PR Breakdown heading with `[<status>]` inline by hand using `[Done]` only per [the branch record](references/batch-end-pr-branch-record.md). For stacks write each `**Branch**:` per [`references/stacked-by-task-batch-end.md`](references/stacked-by-task-batch-end.md#where-the-branch-gets-recorded).
 
 ## 7. Commit model
 
-The subagent makes **at least one commit per task**.
+Subagents commit at least once per task. For TDD, `tdd-red-verifier` commits planned tests or approves a [temporary regression check](../test-driven-development/SKILL.md). `tdd-green-coder` verifies and commits GREEN. Commit refactors separately per `commit-standards`.
 
-For TDD, `tdd-red-verifier` commits planned tests or approves a [temporary regression check](../test-driven-development/SKILL.md). `tdd-green-coder` verifies and commits GREEN. Commit refactors separately per `commit-standards`.
-
-In the direct-coder lane, make one commit per logical change per `direct-coder.md`.
-
-The subagent sends Scouts to the orchestrator (§4.3) without committing them.
+`direct-coder.md` commits once per logical change. Send Scouts uncommitted to root.
 
 Never invoke `/refactor-check`, `/compare-plan-and-tests` or `/quality-gate` automatically **mid-task**. Leave those calls to the user or §8.2's batch-end quality-gate tail.
 
 ## 8. Batch end - push, PR, quality gate, repo-green gate & package
 
-Start only when §5.4's `gates` verdict sets `phase` to `gates`.
+Reread §8 on entry after compaction.
 
-Run the batch-end steps over `<BATCH_BASE_SHA>..HEAD`, then present the batch for asynchronous review.
+Enter only on §5.4 `gates`. Keep `phase` at `gates` through checks. A push cannot complete delivery or authorize continuation.
 
-- After the §8.1 push attempt and before either gate, run `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>`. Commit and re-push fixes until clean. Queue any push awaiting GitHub access.
+Run §8.1-8.4 in order over `<BATCH_BASE_SHA>..HEAD` for asynchronous review. For [pending publication](references/failure-and-halt.md#pending-publication) defer only GitHub steps.
+
+### Push & branch record (§8.1)
+
+1. Push first even without PR via [commit-standards](../commit-standards/SKILL.md) with `-u` and literal `git branch --show-current` output. [Stacks replace this step](references/stacked-by-task-batch-end.md).
+   - If `~/.claude/skills/implement/scripts/get-push-route.py` prints `by-hand` (main/master), skip all §8 pushes. Package `git rev-list --count @{u}..HEAD` (`<BATCH_BASE_SHA>..HEAD` if `@{u}` fails) and `git push -u origin HEAD`.
+   - On push failure, [check what can still proceed](references/failure-and-halt.md#pending-publication) before applying §5.5.
+
+1a. Immediately run `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>`. Commit and re-push fixes until exit 0 before either gate. Queue pushes awaiting GitHub.
+
   - Reviewers cannot decode `UTAC-<n>`, `DTAC-<n>` or `T<n>` IDs from an uncommitted plan.
 
   - Example. Bad: `// UTAC-9 T4`. Good: the rule in plain language, or a committed doc cited as `// UTAC-4 - docs/designs/<doc>.md#utac-4`.
 
-**Run §8.1 through §8.4 in order.** For [pending publication](references/failure-and-halt.md#pending-publication), defer only the steps that require GitHub.
-
-- **§8.1. Push the branch and record it.** Always push unless `~/.claude/skills/implement/scripts/get-push-route.py` prints `by-hand` (main/master). No PR exists yet.
-
-- **§8.2. Run the quality-gate tail** unless disabled in §1.2. Run `/quality-gate` once with this unit's task IDs and §1.2's auto-fix flag.
-  - The human handles unapplied findings via `/address-verdicts`.
-
-- **§8.3. Run the repo-green gate** once per unit unless disabled in §1.2. Run full lint and tests across the repo and repeat fixes until green.
-  - [commit-standards](../commit-standards/SKILL.md) does not require a green suite on every commit.
-
-- **§8.4. Re-push gate fixes, write the delivery report, get the draft from `pr-creator`, publish, package and finalize.** Every delivery requires a report. Only the PR is opt-in.
-
-**After §8.4 prints the last unit's package**, if §1.2 calls for a watch, set `phase` to `watching` and run `watch-pr` as a nested watch.
-
-When watching, write `presented` only after the CI outcome block per [`references/watch-after-push.md`](references/watch-after-push.md).
-
-Open the PR last so you write its description once using the final diff and gate evidence. Never refresh it. Keep this order for each stacked PR.
-
-Only `/quality-gate`'s `compare-plan-and-tests` step checks planned tests against the batch's final state and writes missing tests.
-
-Reread §8 on entry after compaction.
-
-### Push & branch record (§8.1)
-
-**Start every batch end here, before either gate.**
-
-Push before later steps can stall. Two audited batches went about 40 hours without a push.
-
-1. **Push the branch on every batch end, regardless of `pr.wanted`.**
-   - Use the [commit-standards](../commit-standards/SKILL.md) with `-u` and the literal name printed by `git branch --show-current`.
-   - **If `~/.claude/skills/implement/scripts/get-push-route.py` prints `by-hand`, skip every §8 push and continue.** `hooks/check-git-commands.py` blocks pushes to main/master.
-     - The package prints `git rev-list --count @{u}..HEAD` (`<BATCH_BASE_SHA>..HEAD` when `@{u}` does not resolve) and `git push -u origin HEAD`.
-
-   - A pushed branch with no PR is an ordinary outcome.
-   - **On a stacked run**, [`stacked-by-task-batch-end.md`](references/stacked-by-task-batch-end.md) replaces this step.
-   - On push failure, [check what can still proceed](references/failure-and-halt.md#pending-publication) before applying §5.5.
-
-1a. **Run §8's leak check until it exits 0** before either gate.
-
-2. **After a confirmed push or the `by-hand` skip, record the branch for PR-label runs** per [`batch-end-pr-branch-record.md`](references/batch-end-pr-branch-record.md).
-   - On PR-label runs, write the `Branch:` clause and PR-level `[Done]` marker.
-   - **Halt at §5.5 on any failure here.**
-
-Wait until Finalize to open the PR so its description includes evidence from both gates.
-
-Keep `phase` at `gates` until the checks finish. A push alone cannot finish the batch or authorize another turn.
+2. After confirmed push or `by-hand` skip, [record labeled branches](references/batch-end-pr-branch-record.md) with `Branch:` and PR `[Done]`. Halt (§5.5) on record failure.
 
 ### Optional gates (§8.2 and §8.3)
 
-For each enabled gate, follow the [gate procedure](references/batch-end-review.md) in order.
+Follow [enabled gates](references/batch-end-review.md) once per unit in order.
 
+- §8.2 runs `/quality-gate` with unit task IDs and §1.2 auto-fix flag. Only `/quality-gate`'s `compare-plan-and-tests` checks planned tests at final state and writes missing tests. The human handles outstanding findings via `/address-verdicts`.
 - If §8.2 is disabled, continue to §8.3. Include "hard metrics not run (quality gate skipped by request)" verbatim in the package. A later run requires a manual `/quality-gate` invocation.
-
-- If §8.3 is disabled, proceed to Finalize (§8.4). Record whether local full-suite policy or the developer's choice prevented the run.
+- §8.3 runs full repo lint and tests, fixing until green. If disabled continue to §8.4 recording policy or developer opt-out.
 
 ### The review package (§8.4)
 
-The human reviews this package once every task is `[Done]`. Unfinished units halt at §5.5.
+Require all tasks `[Done]` or halt (§5.5). Include:
 
-- **Delivery report** - link to the changelog and checked proofs.
-
-- **Per-task outcomes** - every task, all `done`, with its commit SHAs.
-- **Dropped full-suite checks** (only when §8.3 was skipped) - each full-suite or repo-wide command from the plan that §4.1 removed from a task's instructions because the gate would normally run it.
-
-- **Every verdict file path** `/quality-gate` produced (the merged `review_quality-gate_<branch>_<ts>.md`, carrying the metrics and planned-test entries, or the separate leg files when its merge failed).
-  - Plus any leg it flagged as failed.
-
-- **The quality-gate outcome** - one line per finding, never a bare id or count, plus its outcome and a one-line recap.
-  - A merged finding reads `quality-gate#N [<lens>] (<file>:<lines>)`.
-
-  - A finding on the fallback path reads `<lens>#N (<file>:<lines>)`.
-
-  - Include the outcome, the commit SHA if any, and the reason or proof needed to retry if skipped, invalid or unresolved.
-
-- **Missing planned tests**. On each run, list tests `compare-plan-and-tests` found missing on a separate line outside the finding list.
-
-- **Every recorded `[Scout]` note** for pre-existing issues (§4.3, §8.3). Mark off-goal findings open. For in-goal findings, include the gate's recorded decision.
-  - Leave items outside the goal in the tasklist for the human. The gate converts each item within the goal to a `[scout]` finding.
-  - Locate the finding by `**Scout task**: #<id>` in the merged verdict. The gate may apply it and delete the task.
-
-- **The literal diff range** - print `git diff BATCH_BASE_SHA..HEAD` with the SHA substituted.
-- **"Unexpected extras"** - §8.3's runner's Fixed list: each commit it produced to reach green, with the failure that commit closed.
-- **Repo-green result** - carries §8.3's verdict, its log path, and final pass/fail counts into the package.
-  - Its Scout list of failures left unfixed because the batch didn't cause them.
-  - List Unclassifiable failures separately when the suite inventory changed since baseline. Counting these as pre-existing could conceal a regression.
-
-  - When §8.3 was skipped, state plainly that no repo-green pass ran this batch.
-
-- **Worktree merge-back reminder** - only when a worktree exists (read its path + branch from the state file); omit when no worktree was requested.
-  - Its path, its branch, and "nothing was merged or deleted - merge back and remove it yourself".
-
-- **Tracker issues** - only when `notes.md` records a tracker outcome: each issue's URL and outcome, per [`issue-start.md`](references/issue-start.md)'s "Reporting".
+- **Delivery report** linking changelog and verified proofs. List all tasks as `done` with commit SHAs.
+- [Gate outcomes](references/gate-outcomes.md) for enabled gates, [omitted checks](references/gate-outcomes.md#when-skipping-83) if §8.3 skipped.
+- For pre-existing issues [report all Scout decisions](references/gate-outcomes.md#scout-notes).
+- Print `git diff BATCH_BASE_SHA..HEAD` with SHA substituted.
+- Only with worktree include state path and branch plus "nothing was merged or deleted - merge back and remove it yourself".
+- Only for tracker outcomes logged in `notes.md` include each URL and outcome per [`issue-start.md`](references/issue-start.md) Reporting.
 
 ### Degraded - modules that vanished mid-run
 
-`implement` calls a module directly only to claim tracker issues (§3.4). Collect the remaining module failures from task subagent reports.
-
-When an opt-in module fails mid-task, the subagent follows the user's fallback procedure and reports the failure.
-
-For each report, include these details in the package's **Degraded** section.
-
-- Name the failed module.
-- Identify the affected task.
-- Describe the fallback procedure used without the module.
-
-When no subagent reported a degradation, the section reads `N/A - no module was in play`.
+Only §3.4 claims issues directly. Collect opt-in failures from subagents. They use the user's fallback. Under **Degraded** give module, task and fallback per failure or `N/A - no module was in play` if none reported.
 
 ### The review notification - the package's closing block
 
-Print this last to direct the reader to the work. Omit findings and all counts except the commit count.
+Print last, without findings or counts except commits.
 
-Print, in this order:
-
-- **Review starts at `<BATCH_BASE_SHA>`** - its short SHA plus that commit's subject line.
-  - On a multi-PR run each unit prints its own base, the previous unit's tip, so each notification covers only its own unit.
-  - On a single-unit run the base is where the invocation started.
-
-- **One line for the unit just finished**, carrying its label, its pushed branch, its commit count, and the PR URL when there is one:
+- **Review starts at `<BATCH_BASE_SHA>`**. Short SHA and subject per unit (previous tip for multiple PRs, invocation start for single unit).
+- One line with `<this-PR-label>` or `this batch`, pushed branch, commit count from `git rev-list --count <BATCH_BASE_SHA>..HEAD` and URL only if opened in Finalize. Otherwise end at count.
 
 ```
 PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owner>/<repo>/pull/17
 ```
 
-- The label is this unit's `<this-PR-label>`, or `this batch` on a plain `<task-ids>` run that has none.
-- Run `git rev-list --count <BATCH_BASE_SHA>..HEAD` for the count. Never estimate it from task outcomes.
-- The URL appears only when Finalize's opt-in PR step opened a PR.
-  - A run with no PR ends the line at the commit count.
-
 ### Finalize - the step order inside §8.4
 
-Before Finalize and on resume, [revalidate approval](references/failure-and-halt.md#after-approval) for each affected harness task's full diff (§5.1) with current evidence. Halt at §5.5 without current PASS.
+Before Finalize and on resume [revalidate approval](references/task-review.md#after-approval) for complete affected harness diffs with current proof. Halt (§5.5) without current PASS.
 
 Before any Finalize step, including on resume, check each gate enabled in §1.2 against current HEAD. Require `.quality_gate.publication_gate` to be `clear` for §8.2 and `GREEN` or `GREEN-WITH-EXCEPTIONS` for §8.3. Halt at §5.5 if any required result is missing or fails to clear publication.
 
-Once approvals and all enabled gates clear, set `phase: "tails"` before step 1. Do this even when §1.2 disabled both gates.
+After clearance set `phase: "tails"` before step 1 even with both disabled.
 
-1. **Split forced refactors off the feature PR - only when `pr.wanted: true`.** Follow [`forced-refactor-split.md`](references/forced-refactor-split.md), which also says why it runs first.
-
+1. Only for `pr.wanted: true` follow [`forced-refactor-split.md`](references/forced-refactor-split.md) first.
    A milestone split exits 2 before moving commits. Pause publication and allocate a unique PR number in the index before splitting manually. After any split, update both breakdown diagrams and revalidate the plan before publishing.
 
-2. **Re-push gate fixes.** If `git rev-list --count '@{u}..HEAD'` is positive, push again with the same explicit refspec.
+2. If `git rev-list --count '@{u}..HEAD'` positive, re-push gate fixes with same explicit refspec (§8.1 failures and manual skips).
 
-   - Handle push failures as in §8.1. The `by-hand` route skips the push.
-
-3. For a requested PR, [rate the branch and reconcile after-deploy rows](references/batch-end-pr.md#rate-the-tier-first) first.
-
-   [Run any outstanding agreed checks](#run-the-agreed-checks) for final HEAD. Write and check the [delivery report](#write-the-delivery-report) even without a PR or gate commits.
+3. Requested PRs first [rate the branch and reconcile after-deploy rows](references/batch-end-pr.md#rate-the-tier-first). Always [run outstanding agreed checks](#run-the-agreed-checks) for final HEAD and write and check [delivery report](#write-the-delivery-report) even without PR or gate commits.
 
    For a requested PR, if scoring, recapture or cleanup changes the proof, [reconcile the after-deploy rows again](references/batch-end-pr.md#prepare-pr-evidence-before-the-report). Update and recheck the report before opening the PR.
 
-4. **Open the PR - only when `pr.wanted: true`.** Follow [`batch-end-pr.md`](references/batch-end-pr.md), which lists gate commits under **"Unexpected extras"**.
-   - Follow that file's failure procedure before continuing.
-   - For `pr.wanted: false`, report no PR in the package and continue.
+4. Only for `pr.wanted: true` follow [`batch-end-pr.md`](references/batch-end-pr.md) including failure handling and **"Unexpected extras"** for gate commits. Otherwise report no PR and continue.
+   Draft once from final diff and gate evidence. Never refresh. Repeat order per stacked PR.
 
-5. **Check the authored PR evidence when step 4 opened a PR.** Confirm the shared evidence section in the description reflects the final snapshot.
+5. If opened, verify shared PR proof against final snapshot.
 
-6. **Print the package**, closing with the review notification. On the last unit, finish any [eligible watch](references/watch-after-push.md) before step 7.
+6. Print package ending with review notification. After final package for [eligible watches](references/watch-after-push.md), set `phase` to `watching` and nest `watch-pr`. Finish CI outcome block before step 7.
 
-7. **Finalize the phase.**
-   - Set `phase: "presented"`, then dispose of the state file with `trash <state-file>`, never `rm`.
-   - `check-file-removal-recoverability.py` blocks `rm` because Git cannot recover the file in `/tmp`.
-   - When removing the last state file, also run `trash /tmp/implement_<session_id>.expected` if present. A leftover marker can make a later run look unfinished.
-   - Never resume a presented batch.
-   - **Write `presented` only here.**
-   - Marking a batch as presented after the push would hide its outstanding checks.
+7. Only here set `phase: "presented"`, then `trash <state-file>`, never `rm`. With last file also run `trash /tmp/implement_<session_id>.expected` if present. Never resume presented batches.
 
 ## Supporting tools
 
