@@ -4,75 +4,46 @@ Read this for every RED-GREEN dispatch to subagents, including `implement`, `add
 
 ## One team per task
 
-Apply the [session budget](../../dispatch-and-verify-agents/SKILL.md). Start each role fresh once per task. Keep three distinct IDs keyed by task and role. Reuse only the matching thread across layers, chunks and retries.
+Give each task one coordinator with fresh context. Apply the [session budget and client dispatch rules](../../dispatch-and-verify-agents/SKILL.md). Check permissions and reserved slots before each dispatch. Keep the task's checkout, role IDs and allowed children within the root's assignment.
 
-In Claude Code use `Agent` then `SendMessage` to the returned ID. In Codex use `spawn_agent` with `fork_turns="none"` then `followup_task`. Use the client's equivalent where available. Verify the recipient's role before each handoff.
+Start each role fresh. In Claude Code, use `Agent` and return to the same role with `SendMessage`. In Codex, use `spawn_agent` with `fork_turns="none"` and return with `followup_task`. If nesting or reuse is unavailable, follow the [serial fallback](../../dispatch-and-verify-agents/SKILL.md).
 
-After each step, report task, checkout, HEAD, owner and role IDs, label, chunk, layer, attempt, SHAs and proof paths to the root. On resume, reconcile these against the checklist, log hashes and history before advancing.
+Use each specialist's pinned model and effort. Override a model only when the caller authorizes it and that specific agent lists it in `allowedModelOverrides`. The verifier has a fixed pin.
 
-Stop the previous worker before replacing only a missing role in fresh context. Pass verified inputs for the first unfinished step. Hold on uncertain ownership, state or proof. Never repeat a verified commit.
+## Dispatch the task once
 
-## What the caller supplies
+Give all three specialists the same task ID, attempt, `run-label` and `Context`/`Units`/`Verification`/`Optional` block. Include all planned cases across components. Preserve each case's title, input and expected result.
 
-- A `Context`/`Units`/`Verification`/`Optional` block covering only the units in the current layer.
+Choose a globally unique label after checking both the checklist and evidence paths are unused. Use a fresh absolute log path per capture. Reuse the label except during [rejected RED recovery](#rejected-red-recovery).
 
-- Reuse the task's globally unique `run-label` except for [rejected RED recovery](#rejected-red-recovery). Check both files are unused before assigning a fresh label.
+1. Dispatch **`tdd-test-writer`** to write all tests and empty stubs together. It leaves them unstaged and reports the paths and load check.
 
-- Pass chunk, layer and attempt separately. Use a new absolute log path per capture and reversal. Preserve old logs and append evidence.
+2. Start **`tdd-red-verifier`** fresh with those paths. It runs Verification and checks each failure against the raw log. It commits tests and stubs together only if every case qualifies.
 
-- An optional model override, such as `opus` for a `[Harness]` task. Apply it to all three dispatches. Each agent permits `opus` through `allowedModelOverrides`.
+3. Give **`tdd-green-coder`** the verified `red-commit:` and `red-log:`. It implements the task, proves those cases pass and checks integration and metrics before one GREEN commit. Respect caller-owned commits.
 
-## Layers
+## Check reports and resume
 
-The caller groups units by layer and lists the layers innermost first. Work with no layer grouping runs as one layer.
+After each step, report the task, checkout, HEAD, coordinator and specialist IDs, attempt, label, commit SHAs and proof paths to the root. Keep the [RED report](../../../agents/tdd-red-verifier.md#report-format) and GREEN report with the checklist. Pin each evidence path, entry header, stamp, exact command, raw log path and digest.
 
-Finish RED, GREEN and reversal before advancing. Verify the prior SHAs and saved reversal verdict against this task and attempt. Route new behavior back through the writer.
+Check the actual commit history, checkout and reports against the task's cases and evidence. Verify that RED pins the reported log digest and that GREEN follows that RED and covers every accepted case. Only the independent verifier judges failure intent. The coordinator must never open test output or the raw RED log.
 
-## The three roles, one layer at a time
+On resume, reconcile those records with the checklist, log hashes and actual SHAs. Hold on uncertain ownership, mismatched inputs or missing proof. Resume at the first unfinished step. Never repeat a verified step or send completed GREEN back to the verifier.
 
-1. **`tdd-test-writer`** - pass the layer's `Context`/`Units`/`Verification`/`Optional` block and the `run-label`.
-   - It writes the tests plus empty stubs and commits nothing.
+## When work fails
 
-2. **`tdd-red-verifier`** judges RED independently of both authors.
-   - Pass the same Units, Verification and `run-label`, plus the test and stub paths the writer reported.
-   - It runs the tests, judges the failure, saves the raw RED log, and makes the RED commit.
+Keep each role's distinct ID for the task. Verify the recipient's role before each handoff. Stop a lost worker and confirm release before replacing only that role in fresh context. Pass the verified inputs and preserve attempt limits.
 
-3. **`tdd-green-coder`** - pass the same block for this layer with the current `run-label` and required `red-commit:` and `red-log:`, copied from the verifier's report.
-   - If either is missing, the agent returns `blocked`.
-   - It writes the implementation only and makes the GREEN commit.
+- On a blocked report, follow the caller's failure rules. Quote the verifier's reason before an authorized writer retry. Follow [rejected RED recovery](#rejected-red-recovery) for a rejected capture.
 
-## What the orchestrator checks
+- Return newly discovered behavior or a confirmed repair needing new assertions to the writer. Preserve completed cases and evidence. Require independent RED for the new cases before implementation.
 
-As coordinator, only assign work and pass on reports. Never read test output, open the RED log or judge whether the failure was expected.
-
-The verifier makes that judgment. The commit hook enforces it.
-
-- To accept each report, check only that its commit SHA resolves. Check the verifier’s RED commit after step 2 and the coder’s GREEN commit after step 3.
-
-- If the writer or verifier reports `blocked`, follow the caller’s usual steps for a failed task.
-  - Before an authorized writer retry, quote the verifier's reason and check [rejected RED recovery](#rejected-red-recovery). The verifier cannot fix a test.
-
-- Save the [RED report](../../../agents/tdd-red-verifier.md#report-format) and both SHAs with the root. Pin the matching entry by evidence path, header and stamp. Preserve the exact command, raw log path and digest.
-
-- After GREEN or on resume, send the same verifier a reversal request. Include repository, test and stub paths, both SHAs and the saved RED report. A replacement needs the same inputs.
-
-  - Verify the entry, command, stamp, log hash and RED commit agree.
-
-  - Run [check-green-revert.py](../../../scripts/check-green-revert.py) with `--repo`, `--red`, `--green` and the recorded command as one argument after `--`.
-
-  - Require the verifier's result and saved log before accepting the layer. Hold missing or mismatched evidence.
-
-  - It checks that the tests pass at GREEN and that undoing GREEN makes an assertion fail.
-
-  - The check fails if the run exceeds `--timeout`, which defaults to 300 s.
-    It refuses commands with absolute paths inside the real repo because they would run outside the temporary worktree.
-
-  - If the command exits with a nonzero code, follow the caller’s usual steps for a failed task.
+- Return implementation failures to the coder with the accepted RED evidence. Resume GREEN within its repair limits and check each fix and its effects.
 
 ## Rejected RED recovery
 
 When a rejected RED capture persists in the open attempt, the [hook](../../../hooks/lib/tdd_commit_evidence/evidence_entries.py) checks it alongside the next RED. A passing RED would still block the corrected commit.
 
-Keep the task, owner, writer, attempt history and limits. Before an authorized retry, preserve the rejected entry, raw log, reason, prior checklist and verification history. Record the old and new labels together under the same task.
+Keep the task, coordinator, writer, attempt history and limits. Before an authorized retry, preserve the rejected entry, raw log, reason, prior checklist and verification history. Record the old and new labels together under the same task.
 
 Stop only the verifier and coder bound to the old label. Confirm release before replacing each in fresh context on first use. Give all three roles the new unique label. Have the writer correct the tests and the verifier recapture RED before GREEN. Keep this label thereafter.

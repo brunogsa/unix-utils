@@ -14,7 +14,7 @@ One run left 95 finding tasks open. The human had to search them for the few tha
 | A small fix the next PR touching that file can make in place | Drift - no task |
 | An unplanned test that works | Append one learning-store record for it, as described below the table |
 | An item already fixed | Dropped |
-| A process slip, such as a hand-set RED timestamp or two units in one commit | Dropped |
+| Missing or altered RED evidence | Hold the affected task and reconcile its evidence before acceptance |
 
 For a working unplanned test, pipe this JSON object on stdin to `~/unix-utils/configs/agents-cli/scripts/append-learning-record.py`:
 
@@ -27,7 +27,7 @@ Omit severity and the developer note. Batch learning reads only the stored test 
 
 On append failure (exit 1 or 2), report the error in the run summary and continue.
 
-Include other additions from each chunk in that PR's batch-end package. The human can resolve them in one review without updating separate tasks.
+Include other additions from each task in that PR's batch-end package. The human can resolve them in one review without updating separate tasks.
 
 ## What stays with the coder
 

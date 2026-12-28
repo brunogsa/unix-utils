@@ -6,7 +6,7 @@ user-invocable: false
 
 # Test-Driven Development
 
-Use this TDD/BDD cycle for plan-driven work.
+Give each task one coordinator. Follow [three-step dispatch](references/three-step-dispatch.md) to keep test writing, independent RED verification and implementation separate.
 
 **Load `test-standards` before writing the first test**. It covers titles, mock data, parametrized suites and anti-patterns. Use it to choose integration, unit, e2e or manual tests.
 
@@ -22,34 +22,28 @@ Before writing any new test, confirm the existing suite and lint already pass.
 
 If you start with a failing suite, you can mistake an existing failure for a regression.
 
-If the existing checks fail, follow `debug-standards` to stash the suspect files and rerun the checks. Isolate that failure before adding your own failing test.
+If the existing checks fail, use [debug standards](../debug-standards/SKILL.md) to isolate the failure without disturbing unrelated edits. Record existing failures before adding your own failing test.
 
 ---
 
-## The cycle: RED → GREEN → REFACTOR, most forcing case first
+## One RED and one GREEN per task
 
-1. **Design integration test titles** and review them with the user before coding.
-   - You can also design tests for pure helpers you already know you need, such as normalizers, parsers and validators.
-   - Design tests for other helpers when you need them. Designing them earlier forces you to choose signatures too soon.
+A task can span several components and contain any number of units. A unit describes a behavior with one or more cases. Keep a separate expected result for each case so one failure cannot hide a missing check.
 
-2. **Start with the case that requires the most real logic.** Starting with trivial cases encourages an implementation that handles only those cases.
+1. **Plan** the integration test titles. Use the approved plan or the caller's authorized automatic review. Otherwise review the titles with the user before coding. Include known helper behavior and regression cases.
 
-3. **RED**. Write the test and run it. Confirm that missing behavior caused the failure. Rule out typos, missing imports and setup errors.
+2. **RED**. Write all planned tests together. The independent verifier confirms each intended failure, rules out typos, missing imports and setup errors, then commits the tests once.
 
-4. **GREEN**. Implement just enough to pass. If you need a helper, write its failing test first (RED), then implement the helper (GREEN).
+3. **GREEN**. Implement only the behavior those tests require. Verify the same cases together and commit the implementation once they all pass.
    - Load `code-standards` before editing production code to check for magic values, premature abstractions and missing constants.
    - Load `code-comment-standards` when adding a comment or docstring.
    - Load `logging-standards` when adding a log statement.
 
-5. **Repeat** for the next case, building on what exists.
+4. **REFACTOR** in a separate commit when cleanup is needed. Load `commit-standards` for the message and commit boundaries, and `code-standards` for the cleanup.
 
-6. **Write the integration test bodies** once the core logic works.
+Keep both commits, all test titles, the raw failure log and the RED and GREEN results for every case.
 
-7. **REFACTOR** in a separate commit. Load `commit-standards` for the message and commit boundaries, and `code-standards` for the cleanup.
-
-For delegated tests, keep the verifier's RED commit and raw failure log with the GREEN commit. For tests you run yourself, record both commits, both test titles and why the RED run failed.
-
-For delegated work, keep three separate worker threads per task. Follow [three-step dispatch](references/three-step-dispatch.md) for each layer and retry.
+Correct rejected tests before proceeding. Start another RED for newly discovered behavior or a confirmed repair that needs new coverage. Repair implementation failures against the accepted tests in GREEN.
 
 ---
 

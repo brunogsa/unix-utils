@@ -36,7 +36,7 @@ The [test-driven-development skill](../../test-driven-development/SKILL.md) runs
   - Lenses can identify one defect. Sharing a file, symptom or runner alone does not prove both fixes.
 
 - Batch ready units across lenses when one focused command can run all their tests with the same setup. Aim for about 10 units per batch.
-  - Sharing RED and GREEN saves runner startups while keeping each independent patch in its own commit.
+  - Keep each independent task separate. A shared run saves runner startups for findings that need the same change.
 
 - If a test needs an earlier fix to fail for the intended reason during RED, schedule its unit in a later batch.
 
@@ -44,7 +44,7 @@ The [test-driven-development skill](../../test-driven-development/SKILL.md) runs
 
 - Keep `refactor` and `direct-coder` dispatches on their own routes, with one commit per finding. Give refactor workers the baseline receipt inputs from [`validation-receipts.md`](validation-receipts.md).
 
-- For TDD, dispatch the ordered units through the chain, one layer at a time, with the shared command.
+- For TDD, give the task coordinator all its cases together with the shared command. Follow [the task cycle](../../test-driven-development/SKILL.md).
   - Ask for every finding's status, RED and GREEN SHAs, covering test and evidence path.
 
   - A proved duplicate shares the unit's SHAs and proof.

@@ -339,8 +339,6 @@ Describe the work.
 
 **Files (logical order)**:
 
-**Layers (innermost first, optional)**:
-
 **Commits (sketch, minimum)**:
 
 </details>
@@ -367,8 +365,6 @@ Describe the work.
 - Specify a check and its expected result.
 
 **Files (logical order)**:
-
-**Layers (innermost first, optional)**:
 
 **Commits (sketch, minimum)**:
 

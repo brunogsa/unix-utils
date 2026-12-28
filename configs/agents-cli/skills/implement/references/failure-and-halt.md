@@ -89,9 +89,9 @@ After each attempt, run [implement-loop-state.py](../scripts/implement-loop-stat
 | Review `retry`, `pending`, `challenge`, `recovery` | Follow [review decisions](#review-decisions). |
 | `stuck` | Apply §5.3 for human blocks, repeated signatures, exhausted attempts or unresolved review stops. |
 | `halt-budget` | Ordinary failures plus `gate_dispatches` reached the batch limit. Halt immediately (§5.5), even after a pass. |
-| `next-chunk`, `next-task`, `wait`, `gates`, `halted` | Follow [§5.4](../SKILL.md#54-on-an-accepted-done---advance) after a pass. |
+| `reconcile-task`, `next-task`, `wait`, `gates`, `halted` | Follow [§5.4](../SKILL.md#54-on-an-accepted-done---advance) after a pass. |
 
-Load `debug-standards` before retrying repeated failures. Passing chunks consume no retries.
+Load `debug-standards` before retrying repeated failures. Reconciling a recorded pass consumes no retry.
 
 Check `--budget` before dispatch. Honor holds in `--next-eligible` for single claims and `--eligible-set` for parallel claims. Empty results may indicate pending work. Eligibility grants no approval.
 

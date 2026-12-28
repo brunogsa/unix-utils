@@ -1,6 +1,6 @@
 # Stacked-by-task delivery - one PR per task
 
-Read this only when the developer explicitly requests stacked delivery. It defines the two gates that can override the request, layer order and changes to branch handling.
+Read this only when the developer explicitly requests stacked delivery. It defines the two gates that can override the request, PR order and changes to branch handling.
 
 Once the stack exists, follow [`stacked-prs.md`](stacked-prs.md) for propagation, bottom-up merges, retargeting and native mode.
 
@@ -10,14 +10,14 @@ Both modes use the same Task Breakdown and PR Breakdown. Only the §1.2 choice d
 
 | | What one PR is | What one task is |
 |---|---|---|
-| **Stacked** | one **task** | a layer of the stack |
-| **Not stacked** | one **unit** - a `PR-N` entry, or the whole `<task-ids>` run | a commit inside that PR |
+| **Stacked** | one **task** | a PR in the stack |
+| **Not stacked** | one **unit** - a `PR-N` entry, or the whole `<task-ids>` run | one or more commits inside that PR |
 
 In stacked delivery, each unit forms one stack.
 
 A plan whose PR Breakdown reads `Single PR.` with four tasks delivers **one** stack of four PRs.
 
-A plan with `PR-1` and `PR-2` creates **two** separately registered stacks. Describe the `PR-1 → PR-2` dependency in `PR-2`'s first-layer body.
+A plan with `PR-1` and `PR-2` creates **two** separately registered stacks. Describe the `PR-1 → PR-2` dependency in the first PR body for `PR-2`.
 
 ## §1.2's stacked choice, and the two gates that can overrule it
 
@@ -25,7 +25,7 @@ A plan with `PR-1` and `PR-2` creates **two** separately registered stacks. Desc
 
 Stacking forces sequential execution for the entire unit. The developer must choose that trade-off. See "Stacked mode is strictly sequential" below.
 
-Run both gates immediately after the §1.2 request, **before** composing the follow-up ask-me call. Ask about layer order only after an explicit request passes both gates.
+Run both gates immediately after the §1.2 request, **before** composing the follow-up ask-me call. Ask about PR order only after an explicit request passes both gates.
 
 If either gate rejects stacking, report which one and proceed with ordinary delivery.
 
@@ -40,12 +40,12 @@ If either gate rejects stacking, report which one and proceed with ordinary deli
 
 **Neither gate allows overrides.** Even a `yes` answer requires ordinary delivery after a rejection. Report the downgrade and its cause.
 
-The policy rejects joins because a linear chain would make the joining layer appear to depend on whichever parent came second.
+The policy rejects joins because a linear chain would make the joining PR appear to depend on whichever parent came second.
 Reviewers could not distinguish that apparent dependency from a real one.
 
 Forks and disconnected tasks are not joins and never block.
 
-## The layer order is the user's to set
+## The PR order is the user's to set
 
 Exit 0 prints an order that places dependencies first and chooses the lowest ID when several tasks are eligible. In interactive mode, show the order and let the user reorder tasks.
 Under `--auto`, use a verified supplied order or default to the resolver's order.
@@ -68,38 +68,38 @@ Only this step accepts a delivery-order preference. Task numbers in the plan do 
 
 A plan that numbered the library change before the contract change still ships contract-first if the user says so here.
 
-## Layer branches
+## Branches for each task
 
-**Layer 1 uses the branch checked out in §3.1.** This is the current branch for `<task-ids>` or `<feat_branch>-pr<N>` for a PR label.
+**The first task uses the branch checked out in §3.1.** This is the current branch for `<task-ids>` or `<feat_branch>-pr<N>` for a PR label.
 
 Every rule in [`pr-branch-creation.md`](pr-branch-creation.md) about resolving a unit's starting point still applies unchanged, diamond PR-level dependencies included.
 
-**Layers 2..M** each get a branch cut from the previous layer's tip, immediately before that task is dispatched:
+**Later tasks** each get a branch cut from the previous task's tip, immediately before that task is dispatched:
 
 ```bash
-git checkout -b <layer-1-branch>-t<task-id>     # from the previous layer's tip, i.e. current HEAD
+git checkout -b <first-task-branch>-t<task-id>     # from the previous task's tip, i.e. current HEAD
 ```
 
-Use a hyphen in `-t<id>`. Git cannot create `<layer-1-branch>/t<id>` because `refs/heads/<layer-1-branch>` already exists as a file.
+Use a hyphen in `-t<id>`. Git cannot create `<first-task-branch>/t<id>` because `refs/heads/<first-task-branch>` already exists as a file.
 
-Record each layer's branch in that task's `tasks[]` entry in the state file, as `branch`.
+Record each task's branch in that task's `tasks[]` entry in the state file, as `branch`.
 
 Check for existing branches first per `pr-branch-creation.md`. A halted run may have left a branch behind. A fresh invocation must adopt it using `git checkout` without `-b`.
 
 ## Stacked mode is strictly sequential
 
-Disable §5.4's parallel dispatch for the whole unit. Never load `git-worktrees`. If `--eligible-set` returns multiple IDs, use only the first in layer order.
+Disable §5.4's parallel dispatch for the whole unit. Never load `git-worktrees`. If `--eligible-set` returns multiple IDs, use only the first in PR order.
 
-Each layer's branch is cut from the previous layer's tip, so a task cannot start until the one before it has committed.
+Each task's branch is cut from the previous task's tip, so a task cannot start until the one before it has committed.
 
-Two tasks running in parallel worktrees have no single tip to stack the next layer on.
+Parallel worktrees would leave two different starting points for the next task.
 
 That loss of parallelism for independent tasks is why §1.2 requires explicit opt-in.
 
 ## Batch end
 
-Follow [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md) for pushing, opening a PR per layer, running `gh stack link` and recording branches per layer and per unit.
+Follow [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md) for pushing, opening a PR per task, running `gh stack link` and recording branches per task and per unit.
 
-Every layer's PR joins the run's watched set, so one watch covers the whole stack, per [`watch-after-push.md`](watch-after-push.md).
+Every PR in the stack joins the run's watched set, so one watch covers the whole stack, per [`watch-after-push.md`](watch-after-push.md).
 
 Wait until §8.1 to load the batch-end instructions. Compaction during task execution may discard an earlier read.

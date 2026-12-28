@@ -7,7 +7,7 @@ Read this when §1.2 enables a watch for eligible PRs or when §2.3 finds a stat
 - Start one watch per run, after the run's last push and after the last unit's review package prints.
   - The developer can read the package while checks run. Watching between units would delay the next unit.
 
-- Watch every PR the run opened or updated, including each stacked layer and earlier units in PR-label runs.
+- Watch every PR the run opened or updated, including every PR in a stack and earlier units in PR-label runs.
   - Record each PR number under `## Artifacts` in `notes.md` as §8.4 opens it. Earlier units' state files are gone by the end of the last unit.
 
 - Apply this rule even if the run halts.

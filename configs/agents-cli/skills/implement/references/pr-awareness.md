@@ -33,8 +33,7 @@ Check the graph first, then the extension. Both must support `native`.
 - Choose `merge` if any PR lists two or more parent PRs under `Dependencies` (legacy `Depends on`). Native stacks require a linear chain.
 - For a linear chain, choose `native` if `gh stack --help` exits 0, confirming the `gh-stack` extension is installed. Otherwise choose `merge`.
 
-**This decision uses the dependencies between PRs.** §1.2's gates in [`stacked-by-task.md`](stacked-by-task.md) separately check the dependencies between tasks within each PR.
-A `Mode: merge` plan can deliver each PR as a linear stack of per-task layers. A native stack can omit per-task layers.
+**Choose the mode from the dependencies between PRs.** [Section 1.2](stacked-by-task.md) checks dependencies between tasks within each PR. A `Mode: merge` plan can deliver a unit as a linear stack of task PRs. Native stacks can keep each unit in one PR.
 
 Write `Mode: <merge|native>` under `## PR Breakdown` in the plan. Edit inline as for `Branch:` and avoid duplicate lines on reruns.
 

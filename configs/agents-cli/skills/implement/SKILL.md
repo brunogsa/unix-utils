@@ -28,7 +28,7 @@ Write `delivery-report_<slug>.md` in the working directory only after `/implemen
 
 The root orchestrator runs setup, assigns independent tasks under [shared dispatch](../dispatch-and-verify-agents/SKILL.md), verifies commits and hands them to the human for batch review. It controls the tasklist, shared state, worktrees, integration, approvals and publication.
 
-Keep one owner through retries and chunks. Supply the plan, optional spec and base so it can check local history. Start eligible tasks with disjoint files together under §5.4.
+Keep one owner per task through retries and repairs. Supply the plan, optional spec and base so it can check local history. Start eligible tasks with disjoint files together under §5.4.
 
 Keep the root stronger than the Sonnet coders. Use each reviewer's configured model. Run asynchronously.
 
@@ -106,7 +106,7 @@ Use the listed defaults unless the developer already chose otherwise in the invo
   - Resolve the ticket ID per [create-pr](../create-pr/SKILL.md) without asking. If unresolved, omit it and say so in the block.
 
 - **Stacked delivery**. Default to one PR per unit. See "Two delivery shapes" above.
-  - Load [`references/stacked-by-task.md`](references/stacked-by-task.md) only on explicit developer request. It defines layer order and two gates that can override the request.
+  - Load [`references/stacked-by-task.md`](references/stacked-by-task.md) only on explicit developer request. It defines PR order and two gates that can override the request.
 
 - **PR count over 4**. Warn in the block without asking or stopping, even under `--auto`.
   - Count the `PR-N` entries in scope, or the tasks in scope for stacked delivery.
@@ -271,7 +271,7 @@ Start each unit with this state.
   On resume, recover both choices from the original pre-flight record if the state file lacks `base`.
 
 - Create one `tasks[]` entry per resolved task ID in the unit. Set its status to `"in_progress"` at dispatch.
-  - Set `branch` for a stack layer or per-task worktree. Set `worktree_path` only for a per-task worktree.
+  - Set `branch` for a stacked PR or per-task worktree. Set `worktree_path` only for a per-task worktree.
   - Copy `worktree`, `pr`, `repo_green_gate.wanted` and `quality_gate.wanted` from §1.2.
   - `quality_gate.auto_fix` is §1.2's auto-fix choice, default true, read only when `wanted` is true.
 
@@ -282,7 +282,7 @@ Start each unit with this state.
 
   - Keep every dependency ID. The scheduler checks tasks inside the unit. §3.1 verifies outside prerequisites before dispatch.
 
-- `stack.order` is this unit's confirmed layer order (§1.2). When `stack.wanted` is true, §3.4 follows this order, overriding the script's ordering based solely on dependencies.
+- `stack.order` is this unit's confirmed PR order (§1.2). When `stack.wanted` is true, §3.4 follows this order, overriding the script's ordering based solely on dependencies.
   - Keeps its default unless the developer explicitly asked for stacked delivery (§1.2).
 
 - `stack.refused` names the check that forced `wanted: false` despite a request for stacked delivery (`""` if no check did), so the batch-end report can explain why.
@@ -352,27 +352,25 @@ As each task becomes active, the orchestrator performs only these actions betwee
   - Only when the plan's tracker passes that file's access gate.
   - Only when the task's `### PR-N.` entry has a non-empty `**Issue**:` field, or a legacy `**Linear**:` field until 2027-03-19, with no outcome recorded in `notes.md` yet.
 
-The root tracks the task's current `<run-label>` and all prior labels. Follow [TDD dispatch](../test-driven-development/SKILL.md) for rejected RED recovery. Pass chunk, layer and attempt separately. [The GREEN coder](../../agents/tdd-green-coder.md) keeps one checklist per label.
-
-Edit that file and this section together.
+The root records each attempt, its label and any previous labels. Follow [TDD dispatch](../test-driven-development/SKILL.md) for rejected RED recovery. [The GREEN coder](../../agents/tdd-green-coder.md) keeps one checklist per label.
 
 `direct-coder.md` has no cycle to log and uses no checklist.
 
 ### 3.5. Mid-flight sub-steps
 
-If the subagent identifies a helper or drift mid-task, it adds RED-GREEN lines after the current checklist step and reports the deviation (§4.4).
+Record any new behavior and its planned check before implementation. A helper that only supports an existing case needs no separate cycle. Report deviations under §4.4.
 
 ## 4. Dispatch the task subagent
 
 ### 4.0. Pick the lane, per task
 
-Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch. Non-empty stdout selects `tdd-green-coder` (§4.1). Empty stdout selects [`direct-coder`](references/direct-coder-dispatch.md).
+Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch. Non-empty stdout selects the TDD team (§4.1). Empty stdout selects [`direct-coder`](references/direct-coder-dispatch.md).
 
 Exit 1 means malformed input. Stop under §1.3.
 
-For §5.4, check every eligible ID. Let `direct-coder` own direct edits. For planned tests or a transfer to TDD, assign one `general-purpose` owner the [TDD chain](../test-driven-development/SKILL.md). Pass the task ID, checkout, layer inputs and reserved slots.
+For §5.4, check every eligible ID. Let `direct-coder` own direct edits. For planned tests or a transfer to TDD, give one `general-purpose` coordinator the [TDD cycle](../test-driven-development/SKILL.md). Pass the task ID, checkout, all planned cases and reserved slots.
 
-Limit the owner to coordination. Allow only `direct-coder`, `tdd-test-writer`, `tdd-red-verifier` and `tdd-green-coder` as assigned. Relay reports to the root after every chunk.
+Limit that owner to coordination. Allow only `direct-coder`, `tdd-test-writer`, `tdd-red-verifier` and `tdd-green-coder` as assigned. Relay each specialist's report to the root.
 
 Use [client dispatch](../dispatch-and-verify-agents/SKILL.md) with Sonnet or its mapped equivalent for the unpinned owner. Honor specialist pins. In Claude Code, use background dispatch and `Monitor` with `timeout_ms: 1800000`. In Codex, wait within the same 30-minute limit.
 
@@ -445,6 +443,8 @@ The agent file (§4.0) defines the report fields.
 - **Commits** lists the SHAs §5.1 resolves.
 - **Scouts** lists the `[Scout]` items to file per §4.3.
 - **Blocked on** appears only for a `blocked` `Status` and names what clears the block (§5.2).
+
+At task acceptance, record elapsed time, specialist turns, test time, review time and repair time in the session notes. Include cases covered, defects caught and any missing measurements. Keep concurrent intervals separate from the elapsed total.
 
 #### Delivery evidence
 
@@ -520,7 +520,7 @@ Then try the next-best proof. Record the shortfall as a nonblocking Important `N
 
   - Re-capture every `stale` item, replace its report links with the new stamp and re-check.
 
-  - For RED proof, reproduce the failure before the fix in isolation and verify the test passes at final HEAD. Record both contexts and stamp the final verification.
+  - For RED proof, match the independent verifier's original failure to its pinned evidence. Verify the same case passes at final HEAD. Record both contexts and stamp the final verification.
 
   - If a re-run is unavailable, use `NOT PROVEN: <item> - actual <N>/7 or unassessed, required <M>/7 - stale, ran against <commit>` and state why.
     - Use only an independently assessed score supported by surviving current evidence.
@@ -546,7 +546,7 @@ git cat-file -e <sha>^{commit}
 Exit 0 confirms existence only. Compare the artifact or diff with the assignment.
 
 - Missing or unresolved commits go to §5.2.
-- For the last harness chunk, [save the review](references/failure-and-halt.md#save-a-task-review) and [coordinate](../dispatch-and-verify-agents/SKILL.md) a fresh `harness-reviewer` on the full task diff.
+- Once the harness task is ready for acceptance, [save the review](references/failure-and-halt.md#save-a-task-review) and [coordinate](../dispatch-and-verify-agents/SKILL.md) a fresh `harness-reviewer` on the complete task.
 
   Require current PASS before acceptance or worktree merge. Include all prior findings and evidence. Resume unfinished reviews (§5.2). For repeat checks or edits after PASS, [verify the approved artifact](references/failure-and-halt.md#after-approval).
 
@@ -566,16 +566,12 @@ Mark the task terminal, chain-abort all transitive dependents, mark the plan `[B
 
 Count the saved review pass once. Otherwise record `result: "pass"`, `signature: "n/a"`. A bare pass cannot close prior findings.
 
-Before calling the verdict script, set `status: "done"` and `reason: "done"` in the state file. Keep the task `in_progress` if more chunks remain (§4.1).
-
-The script selects by `status` and would dispatch a passed task again if left `pending`.
-
-Only after accepting the final chunk, mark the plan `[Done]` (§6), file the subagent's `[Scout]` items (§4.3) and use `tasklist_update` to mark the task `completed`.
+After accepting the entire task, set `status: "done"` and `reason: "done"` in the state file. Mark the plan `[Done]` (§6), file the subagent's `[Scout]` items (§4.3) and use `tasklist_update` to mark the task `completed`.
 
 Run [implement-loop-state.py](scripts/implement-loop-state.py) with `<state-file>`. Resolve review holds via §5.2 before advancing the affected task or its dependents.
 
-- **`next-chunk`**. The `task` field names an `in_progress` task that passed a chunk. Dispatch its next chunk (§4.1).
-  - If that was its last chunk, mark it `done` and rerun the verdict instead.
+- **`reconcile-task`**. A pass was recorded while the task still shows `in_progress`. Match the checkout, commits and evidence to every planned case. Check required approvals and supervision holds before marking it done.
+  - Resume only the first unverified step. Hold uncertain work. Never repeat a verified step or count the pass again. Rerun the verdict after reconciliation.
 
 - **`next-task`**. Repeat §3.4 for the ID in `task`. Skip §1, §2 and §3.1-§3.3.
   - **If `stack.wanted`, dispatch only the next eligible ID in `stack.order`**. Respect holds and stack order. See "Stacked mode is strictly sequential" in `stacked-by-task.md`.
@@ -586,7 +582,9 @@ Run [implement-loop-state.py](scripts/implement-loop-state.py) with `<state-file
     - Before each spawn it writes `in_progress`, `branch` and `worktree_path` to this state file.
 
 - **`wait`**. Wait for live siblings. Resume unfinished review work in place (§5.2). Rerun the verdict after delivery.
-- **`gates`**. Require fresh approval on each reviewed task and reconcile legacy history (§5.2). Once all tasks are `done`, set `phase: "gates"` and enter §8.
+
+- **`gates`**. Confirm each reviewed task still has valid approval and reconcile legacy history (§5.2). Once all tasks are `done`, set `phase: "gates"` and enter §8.
+
 - **`halted`**. Every task is terminal (blocked or stuck), or a dependency deadlock within the unit leaves pending tasks with unsatisfied `depends_on`. Go to §5.5.
 
 - **`halt-budget`**. The unit exhausted its dispatch budget. Go to §5.5.
@@ -609,13 +607,13 @@ At each PR's §8.1, add the `[<status>]` prefix to its PR Breakdown heading. Use
 
 Follow "Branch record & PR-level status marker" in [the branch record](references/batch-end-pr-branch-record.md) for format and timing.
 
-On a stacked run, also write each task heading's layer `**Branch**:` field at §8.1 per [`references/stacked-by-task-batch-end.md`](references/stacked-by-task-batch-end.md#where-the-branch-gets-recorded).
+On a stacked run, write each task's `**Branch**:` field at §8.1 per [`references/stacked-by-task-batch-end.md`](references/stacked-by-task-batch-end.md#where-the-branch-gets-recorded).
 
 ## 7. Commit model
 
 The subagent makes **at least one commit per task**.
 
-In the TDD lane, `tdd-red-verifier` commits RED and `tdd-green-coder` commits GREEN for each layer. Commit refactors separately per `commit-standards`.
+For a TDD task, `tdd-red-verifier` commits RED for all planned cases. `tdd-green-coder` verifies and commits GREEN. Commit refactors separately per `commit-standards`.
 
 In the direct-coder lane, make one commit per logical change per `direct-coder.md`.
 

@@ -42,7 +42,7 @@ See [commit message arguments](references/guarded-git-forms.md#commit-message-ar
 - [Instruction] **Use `git-hunk` to stage overlapping changes separately. Never edit code to split commits. Preserve the reviewed content byte for byte.**
   - [Why] Editing to stage selectively risks altering the code under review and breaks the audit trail.
 
-  - [Example] Deleting and restoring tests between commits leaves an untested file. When TDD units share a hunk, include `git-hunk stage <id> -l <lines>` in each unit's commit chain.
+  - [Example] When separate tasks share a hunk, use `git-hunk stage <id> -l <lines>` to select the lines for the current task without editing tested files.
 
 - [Example]
 ```bash

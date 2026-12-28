@@ -12,7 +12,7 @@ On `yes`, resolve `<pr_branch>` before dispatch.
 
 - It prints `<feat_branch>-pr<N>`, where `<feat_branch>` is the current branch stripped of a trailing `-t<digits>`, then of a trailing `-pr<digits>` or `/pr<digits>`.
 
-  - Removing `-t<digits>` handles stacked runs where HEAD points to the previous PR's topmost layer per [`stacked-by-task.md`](stacked-by-task.md).
+  - Removing `-t<digits>` handles stacked runs where HEAD points to the previous unit's last task branch per [`stacked-by-task.md`](stacked-by-task.md).
 
 - The `-` separator, never `/`, keeps a later PR's branch from nesting under `<feat_branch>`.
 
