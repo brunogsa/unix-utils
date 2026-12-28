@@ -99,9 +99,11 @@ def test_admits_one_winner_across_concurrent_repeated_and_reordered_requests(sto
     args = [sys.executable, __file__, str(store.root), str(pending.version)]
     with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as first, \
             subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as second:
-        assert first.stdout.readline().strip() == "ready"
-        assert second.stdout.readline().strip() == "ready"
         for child in (first, second):
+            assert child.stdout is not None
+            assert child.stdout.readline().strip() == "ready"
+        for child in (first, second):
+            assert child.stdin is not None
             child.stdin.write("go\n")
             child.stdin.flush()
         results = [child.communicate(timeout=10)[0].strip() for child in (first, second)]
@@ -670,7 +672,9 @@ def failed_confirmation(*, store, spent, monkeypatch):
         fail_publication_sync(patch=patch, record=record, previous=previous)
         with pytest.raises(CheckpointError) as error:
             store.confirm(intent=EDIT, expected_version=spent.version, step="updated", evidence=receipt)
-    assert error.value.__cause__.errno == errno.EIO
+    cause = error.value.__cause__
+    assert isinstance(cause, OSError)
+    assert cause.errno == errno.EIO
     return previous
 
 
@@ -715,7 +719,9 @@ def test_an_uncertain_retry_publication_cannot_restore_the_allowance(*, store, e
         fail_publication_sync(patch=patch, record=record, previous=previous)
         with pytest.raises(CheckpointError) as error:
             store.reserve(key=RETRY_EDIT, expected_version=pending.version)
-    assert error.value.__cause__.errno == errno.EIO
+    cause = error.value.__cause__
+    assert isinstance(cause, OSError)
+    assert cause.errno == errno.EIO
     resumed = Checkpoint(store.root, OWNER)
     with pytest.raises(CheckpointError):
         resumed.start(is_new_run=False)
