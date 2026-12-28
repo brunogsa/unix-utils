@@ -104,6 +104,8 @@ def decode_owner(data: dict) -> Owner:
 
 def start_session(owners: Owners) -> Snapshot:
     owner = owners.original
+    if owner is None:
+        raise AttributeError("Cannot start a session without its original owner", name="client", obj=owner)
     folder = session_folder(owner.client, owner.session)
     with _private_root(STATE_ROOT):
         for parent in (folder.parent.parent, folder.parent, folder):
@@ -111,8 +113,11 @@ def start_session(owners: Owners) -> Snapshot:
             with _private_root(parent):
                 pass
     store = Checkpoint(STATE_ROOT / "checkpoints", owner)
-    record = dict(owner=asdict(owner), goal=owners.state.goal, unit=owners.unit,
-                  is_cancelled=owners.state.is_cancelled)
+    state = owners.state
+    if state is None:
+        raise AttributeError("Cannot start a session without workflow state", name="goal", obj=state)
+    record = dict(owner=asdict(owner), goal=state.goal, unit=owners.unit,
+                  is_cancelled=state.is_cancelled)
     with _private_root(folder) as directory:
         fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if _previous(directory) is not None or not is_active():
