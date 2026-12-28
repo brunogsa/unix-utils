@@ -434,6 +434,48 @@ def test_preserves_the_selected_root_base_while_requiring_a_verified_plan_for_a_
     assert pub.enroll()["action"] == BEGUN
 
 
+@pytest.mark.parametrize("checkout", ["controlled"], indirect=True)
+@pytest.mark.parametrize("publication", list(Client), indirect=True)
+@pytest.mark.parametrize("enrollment", [Request.INITIALIZE, Request.LEGACY])
+@pytest.mark.parametrize("change", list(Change))
+def test_a_linked_session_adopts_an_exact_first_read_match_once_and_keeps_the_result_readable(
+    publication, enrollment, change,
+):
+    pub = publication
+    if enrollment == Request.INITIALIZE:
+        assert pub.read(Request.INITIALIZE)["action"] == INITIALIZED
+    pub.finish_gates()
+    if change == Change.EDIT:
+        pub.edit()
+    pub.respond(pub.pull() if change == Change.EDIT else [pub.pull()])
+    link = pub.run.folder / "current.json"
+    session = json.loads(link.read_text())
+    before = pub.run.store.read()
+    adopted = pub.begin() if enrollment == Request.INITIALIZE else pub.read(Request.LEGACY, **pub.files)
+
+    assert adopted.get("action") == ADOPT, adopted
+    confirmed = pub.run.store.read()
+    assert adopted == dict(action=ADOPT, number=NUMBER, owner=asdict(pub.run.owner),
+                           original=confirmed.step, version=confirmed.version)
+    assert confirmed.outcomes[:-1] == before.outcomes
+    assert confirmed.outcomes[-1].intent.original == confirmed.step
+    assert not confirmed.pending
+    assert confirmed.spent_operations == before.spent_operations
+    assert json.loads(link.read_text()) == session | {"version": confirmed.version}
+    assert pub.read(Request.INSPECT) == adopted
+    assert_blocked(pub.read(Request.BEGIN, **cursor(adopted), **pub.files))
+    assert_blocked(pub.read(Request.LEGACY, **pub.files))
+    assert pub.read(Request.INSPECT) == adopted
+    assert len(pub.calls()) == 1
+    assert_reads_only(pub, edit=change == Change.EDIT)
+    assert pub.run.store.read() == confirmed
+
+    save(link, session)
+    assert_blocked(pub.read(Request.INSPECT))
+    assert json.loads(link.read_text()) == session
+    assert pub.run.store.read() == confirmed
+
+
 def interrupt_read(pub, enrollment, change):
     if change == Change.EDIT:
         pub.edit()
