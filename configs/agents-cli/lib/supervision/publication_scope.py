@@ -1,3 +1,4 @@
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass, replace
 import fcntl
 import hashlib
@@ -245,16 +246,31 @@ def _new_binding_path(*, root: Path, scope: dict, action: str, session: Session 
     return path
 
 
-def _binding(*, scope: dict, session: Session | None, path: Path, action: str) -> tuple[dict, bool]:
+def _lock_binding(locks: ExitStack, name: str) -> None:
+    directory = locks.enter_context(_private_root(ROOT))
+    descriptor = locks.enter_context(_private_file(directory=directory, name=name))
+    fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _binding(
+    *, scope: dict, session: Session | None, path: Path, action: str, locks: ExitStack | None,
+) -> tuple[dict, bool]:
     name = _binding_name(scope["client"], scope["session"], scope["label"])
+    enrolling = action in ("initialize", "legacy")
+    first_enrollment = enrolling and not (ROOT / name).exists()
+    if locks is not None and not first_enrollment:
+        _lock_binding(locks, name)
     with _private_root(ROOT) as directory:
         fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if action in ("initialize", "legacy"):
+        if enrolling:
+            require(not first_enrollment or not (ROOT / name).exists(), "already_enrolled")
             record = _new_binding_path(root=ROOT / name, scope=scope, action=action, session=session)
             binding = _expected_binding(scope=scope, session=session, mode=action)
             _enroll(scope=scope, session=session, path=path)
             freeze(f"{record.name}.digest", digest(binding))
             freeze(record.name, json.dumps(binding))
+            if locks is not None and first_enrollment:
+                _lock_binding(locks, name)
             return binding, True
         bindings = list(_history(ROOT / name))
         require(bool(bindings), "binding_missing")
@@ -350,7 +366,7 @@ def _parent_branches(scope: dict, state: dict) -> tuple[str, ...]:
     return tuple(parents.values())
 
 
-def open_run(*, path: Path, client: Client, action: str) -> Run:
+def open_run(*, path: Path, client: Client, action: str, locks: ExitStack | None = None) -> Run:
     require(is_active(), "approval_required")
     state = json.loads(read_private(path), object_pairs_hook=_unique_fields)
     scope = _scope(path=path, state=state, client=client)
@@ -361,7 +377,7 @@ def open_run(*, path: Path, client: Client, action: str) -> Run:
         require(state["phase"] == "tails" and state["batch_base_sha"], "finish_gates")
         require(all(task["status"] == "done" for task in state["tasks"]), "unfinished_tasks")
     session = linked_session(client, scope["session"])
-    binding, pinned = _binding(scope=scope, session=session, path=path, action=action)
+    binding, pinned = _binding(scope=scope, session=session, path=path, action=action, locks=locks)
     store = Checkpoint(ROOT, decode_owner(binding["owner"]))
     allows_new_drafts = pinned and binding["mode"] == "initialize"
     return Run(state, binding, allows_new_drafts, path, store, session, parents)

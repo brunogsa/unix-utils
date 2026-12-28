@@ -1,3 +1,4 @@
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass, replace
 import json
 from pathlib import Path
@@ -221,8 +222,9 @@ def _validate_request(request: dict) -> None:
 def reconcile(*, path: Path, request: dict) -> dict:
     try:
         _validate_request(request)
-        run = open_run(path=path, client=Client(request["client"]), action=request["action"])
-        return _process(run, request)
+        with ExitStack() as locks:
+            run = open_run(path=path, client=Client(request["client"]), action=request["action"], locks=locks)
+            return _process(run, request)
     except CheckpointError as error:
         return dict(action=Action.HOLD, reason=f"{error}. Verify the saved publication before proceeding.")
     except INVALID + (IndexError, OverflowError, subprocess.SubprocessError):
