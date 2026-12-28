@@ -16,7 +16,7 @@ def print_help():
     print("Actions: initialize, inspect, begin, legacy, reconcile. Outputs one JSON decision.")
     print("PR-labelled workflows require publication_plan with the absolute path of the private 0600 plan.")
     print("Use kind create or edit, target {repository, head, revision, base}, number for edits and layer for stacks.")
-    print("For begin and reconcile echo owner, original and expected_version from the latest inspection.")
+    print("For begin and reconcile, copy owner and original from the latest inspection and send its version as expected_version.")
     print("For begin or legacy provide private body_file and title_file (edits use previous_body_file instead).")
     print("After prepared, use begin with the latest cursor and identical inputs for another readback.")
     print("For begun, create or edit use the returned target and private draft paths verbatim.")
