@@ -45,9 +45,12 @@ Each entry in a round's `challenges` or `recoveries` list contains a known `id`,
 For one investigation after the third stall, bind the open record to the current `revision`. A record without that binding stays on hold. Save each transition against the exact previous record.
 
 1. Add `investigator` to reserve the investigation.
-2. Record the new `cause`, `causal_evidence` and `approach`. The independent `confirmation` identifies the verifier by `name` and matches the same `revision`, `cause` and `evidence` for that cause.
 
-3. Record the current permission in `authorized`. Change `repair_reserved` from false to true once to claim the repair. Both fields are booleans.
+2. Wait for repair authorization and independent confirmation. Save the new `cause`, `causal_evidence` and `approach` together with `confirmation`, `authorized: true` and `repair_reserved: false`.
+
+   Check that the verifier's `confirmation` includes their `name` and matches the record's `revision` and `cause`. Its `evidence` must match `causal_evidence` exactly.
+
+3. While permission still holds, claim the repair once in a separate save. Change only `repair_reserved` to `true`.
 
 The defect stays open until independent verification closes it on the new revision.
 
