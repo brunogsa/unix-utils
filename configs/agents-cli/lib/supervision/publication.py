@@ -96,7 +96,7 @@ def _freeze(*, slot: Slot, request: dict) -> Intent:
     intent = slot.intent_for(_draft(slot, contents))
     prepared = _prepared(slot)
     if prepared is None:
-        require(slot.run.binding["mode"] == "initialize" or request["action"] == "legacy", "review_legacy_history")
+        require(slot.run.allows_new_drafts or request["action"] == "legacy", "review_legacy_history")
         record = dict(intent=asdict(intent), target=asdict(slot.target))
         freeze(f"{slot.original}.prepared", json.dumps(record))
     else:
@@ -129,7 +129,7 @@ def _inspect(slot: Slot, snapshot: Snapshot, intent: Intent | None) -> dict:
     if intent is None:
         if _prepared(slot) is not None:
             return slot.reply("prepared", snapshot)
-        require(slot.run.binding["mode"] == "initialize", "review_legacy_history")
+        require(slot.run.allows_new_drafts, "review_legacy_history")
         return slot.reply("fresh", snapshot)
     _frozen(slot, intent)
     if intent in snapshot.pending:

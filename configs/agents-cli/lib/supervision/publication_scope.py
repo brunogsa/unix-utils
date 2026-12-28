@@ -98,24 +98,30 @@ def _coordinator(scope: dict) -> Owner:
     return Owner(scope["client"], scope["repository"], scope["session"], COORDINATOR, digest(scope))
 
 
-def _enroll(*, scope: dict, session: Session | None, path: Path) -> dict:
-    if session is not None:
-        session.read()
-        owners = current_owners(session.owner)
-        check_link(session=session, owners=owners)
-        require(live.workflow_path(session.owner) == path, "workflow_mismatch")
-        require(session.owner.repository == scope["repository"], "repository_mismatch")
-        require(authority_veto(owner=session.owner, state=owners.state) is None, "owner_unavailable")
-        return dict(owner=asdict(session.owner), linked=True, unit=owners.unit)
-    owner = _coordinator(scope)
-    Checkpoint(ROOT, owner).start(is_new_run=True)
-    return dict(owner=asdict(owner), linked=False, unit=scope["tasks"][0])
+def _expected_binding(*, scope: dict, session: Session | None, mode: str) -> dict:
+    require(mode in ("initialize", "legacy"), "invalid_enrollment")
+    owner = session.owner if session else _coordinator(scope)
+    unit = session.current["unit"] if session else scope["tasks"][0]
+    return dict(owner=asdict(owner), linked=session is not None, unit=unit, scope=scope, mode=mode)
+
+
+def _enroll(*, scope: dict, session: Session | None, path: Path) -> None:
+    if session is None:
+        Checkpoint(ROOT, _coordinator(scope)).start(is_new_run=True)
+        return
+    session.read()
+    owners = current_owners(session.owner)
+    check_link(session=session, owners=owners)
+    require(live.workflow_path(session.owner) == path, "workflow_mismatch")
+    require(session.owner.repository == scope["repository"], "repository_mismatch")
+    require(authority_veto(owner=session.owner, state=owners.state) is None, "owner_unavailable")
 
 
 @dataclass(frozen=True)
 class Run:
     state: dict
     binding: dict
+    allows_new_drafts: bool
     path: Path
     store: Checkpoint
     session: Session | None
@@ -139,20 +145,35 @@ def _binding_name(client: Client, session: str, label: str) -> str:
     return f"binding-{identity}.record"
 
 
-def _binding(*, scope: dict, session: Session | None, path: Path, action: str) -> dict:
+def _read_binding(path: Path) -> tuple[dict, bool]:
+    binding = json.loads(read_private(path), object_pairs_hook=_unique_fields)
+    try:
+        enrolled = read_private(ROOT / f"{path.name}.digest")
+    except FileNotFoundError:
+        return binding, False
+    require(enrolled == digest(binding), "binding_changed")
+    return binding, True
+
+
+def _binding(*, scope: dict, session: Session | None, path: Path, action: str) -> tuple[dict, bool]:
     name = _binding_name(scope["client"], scope["session"], scope["label"])
     with _private_root(ROOT) as directory:
         fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if action in ("initialize", "legacy"):
             require(not (ROOT / name).exists(), "already_enrolled")
-            binding = _enroll(scope=scope, session=session, path=path) | {"scope": scope, "mode": action}
+            binding = _expected_binding(scope=scope, session=session, mode=action)
+            _enroll(scope=scope, session=session, path=path)
+            freeze(f"{name}.digest", digest(binding))
             freeze(name, json.dumps(binding))
-            return binding
-        return json.loads(read_private(ROOT / name), object_pairs_hook=_unique_fields)
+            return binding, True
+        binding, pinned = _read_binding(ROOT / name)
+        expected = _expected_binding(scope=scope, session=session, mode=binding["mode"])
+        require(digest(binding) == digest(expected), "workflow_changed")
+        return expected, pinned
 
 
 def _bound_coordinator(*, path: Path, client: Client, session: str, repository: str) -> tuple[str, Owner] | None:
-    binding = json.loads(read_private(path), object_pairs_hook=_unique_fields)
+    binding, _ = _read_binding(path)
     scope = binding["scope"]
     identity = (scope["client"], scope["session"], scope["repository"])
     if identity != (client, session, repository) or binding["linked"] is True:
@@ -166,19 +187,17 @@ def _bound_coordinator(*, path: Path, client: Client, session: str, repository: 
     return label, owner
 
 
-def _coordinator_owners(*, client: Client, session: str, repository: str) -> tuple[dict[str, Owner], bool]:
+def _coordinator_owners(*, client: Client, session: str, repository: str) -> dict[str, Owner]:
     owners = {}
-    has_damaged_binding = False
     for path in sorted(ROOT.glob("binding-*.record")):
         try:
             match = _bound_coordinator(path=path, client=client, session=session, repository=repository)
         except INVALID:
-            has_damaged_binding = True
             continue
         if match is not None:
             label, owner = match
             owners[label] = owner
-    return owners, has_damaged_binding
+    return owners
 
 
 def _has_unbound_coordinator(*, client: Client, session: str, repository: str, known_runs: set[str]) -> bool:
@@ -205,7 +224,7 @@ def coordinator_snapshots(*, client: Client, session: str, repository: str) -> C
     needs_verification = False
     with _private_root(ROOT) as directory:
         fcntl.flock(directory, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        owners, has_damaged_binding = _coordinator_owners(client=client, session=session, repository=repository)
+        owners = _coordinator_owners(client=client, session=session, repository=repository)
         for label, owner in owners.items():
             try:
                 snapshot = Checkpoint(ROOT, owner).read()
@@ -214,7 +233,7 @@ def coordinator_snapshots(*, client: Client, session: str, repository: str) -> C
                 continue
             if snapshot.pending or snapshot.outcomes:
                 records[label] = snapshot
-        if has_damaged_binding and not needs_verification:
+        if not needs_verification:
             known_runs = {owner.run for owner in owners.values()}
             needs_verification = _has_unbound_coordinator(
                 client=client, session=session, repository=repository, known_runs=known_runs,
@@ -242,12 +261,10 @@ def open_run(*, path: Path, client: Client, action: str) -> Run:
         require(state["phase"] == "tails" and state["batch_base_sha"], "finish_gates")
         require(all(task["status"] == "done" for task in state["tasks"]), "unfinished_tasks")
     session = linked_session(client, scope["session"])
-    binding = _binding(scope=scope, session=session, path=path, action=action)
-    require(binding["scope"] == scope and binding["linked"] == (session is not None), "workflow_changed")
-    owner = decode_owner(binding["owner"])
-    require(session is None or owner == session.owner, "owner_changed")
-    store = Checkpoint(ROOT, owner)
-    return Run(state, binding, path, store, session, parents)
+    binding, pinned = _binding(scope=scope, session=session, path=path, action=action)
+    store = Checkpoint(ROOT, decode_owner(binding["owner"]))
+    allows_new_drafts = pinned and binding["mode"] == "initialize"
+    return Run(state, binding, allows_new_drafts, path, store, session, parents)
 
 
 def _base_branch(base: dict) -> str:
