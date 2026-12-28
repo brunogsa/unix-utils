@@ -64,7 +64,6 @@ Prod check after deploy: no
 
 See the [Extended Glossary](#extended-glossary) for additional definitions.
 
----
 ## AS-IS
 
 ```mermaid

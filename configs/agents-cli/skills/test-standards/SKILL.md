@@ -43,7 +43,7 @@ Use `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py` for the 
   - [Why] Integration tests survive internal refactors and exercise the path the caller takes.
 
 - [Instruction] Default to lightweight mocks or fakes for external I/O. Use an emulator or real test service when the behavior depends on details the double cannot reproduce.
-  - [Why] Heavy services slow local runs, consume memory and can interfere with parallel workers. A mock alone cannot verify a provider's behavior.
+  - [Why] Services slow runs, use memory and can disrupt other workers. Mocks cannot verify provider behavior.
 
 - [Instruction] Use `#!/bin/sh` for fake executables that receive prompts or other long arguments. Never use a Python shebang for these stubs.
   - [Why] On macOS, a Python stub received SIGKILL with a 2,000-byte argument. A `/bin/sh` stub accepted the same argument.
@@ -194,7 +194,7 @@ describe('school agreements and products', () => {
   - [Why] A saved input lets anyone reproduce a failure after the generator or its local cache changes.
 
 - [Instruction] When the result depends on time, pass a fixed timestamp or clock. For scheduled work, advance fake timers, wait for the work they trigger and restore real timers during cleanup.
-  - [Why] A deadline can pass between runs. A timer can fire before its work finishes, and a fake clock left running can affect the next test.
+  - [Why] Deadlines shift between runs. Timers can fire before work ends. A fake clock can leak into the next test.
 
 ### Collection order
 
@@ -214,7 +214,7 @@ expect(result).toEqual(expect.arrayContaining([
 ## Fixtures and test data
 
 - [Instruction] Use realistic, invented names, emails, IDs and dates in fixtures.
-  - [Why] A name like "Ana Gonçalves" can expose encoding bugs that "x" hides. Realistic values also make local and production output easier to compare.
+  - [Why] "Ana Gonçalves" exposes encoding bugs "x" hides and makes local output easier to compare with production.
 
 - [Instruction] **CRITICAL: Use production enums and constants in assertions, mock factories and fixture defaults.**
   - [Why] A hardcoded value can drift from the one the application uses.

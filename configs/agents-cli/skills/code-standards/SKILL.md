@@ -172,7 +172,7 @@ async function saveLine({ client, itemId }: SaveLineInputs) {
   - [Example] If tracing is optional, supply a tracer that does nothing when the caller omits it.
 
 - [Instruction] Split operations that need different inputs so each requires exactly what it uses.
-  - [Why] If a payment client is optional for both preview and payment, callers can request a charge without a way to collect it.
+  - [Why] A preview needs no payment client. A caller requesting a charge without one has no way to collect it.
   - [Example] `previewCharge` needs the order. `charge` also requires a payment client.
 
 ### Performance and cost
