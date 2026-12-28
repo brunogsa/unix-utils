@@ -53,7 +53,12 @@ def private_directory(path):
 @pytest.fixture(scope="module")
 def installation(tmp_path_factory):
     template = tmp_path_factory.mktemp("supervision")
-    sources = [ROOT / "hooks" / HOOK, *(ROOT / "lib/supervision").glob("*.py")]
+    loop = ROOT / "skills/implement/scripts/implement-loop-state.py"
+    sources = [loop, ROOT / "hooks" / HOOK, ROOT / "hooks/supervise-execution.py",
+               ROOT / "hooks/run-session-stop-checks.py", ROOT / "hooks/check-unfinished-implement-units.py",
+               *(ROOT / "hooks/lib").glob("*.py"), *(ROOT / "lib/supervision").glob("*.py"),
+               *(ROOT / "lib/review").glob("*.py"), *(ROOT / "scripts/quality_metrics").glob("*.py"),
+               *loop.parent.glob("_*.py")]
     files = {str(path.relative_to(ROOT.parents[1])): path.read_text() for path in sources}
     checkout = make_repo(template, files)
     workspace = make_repo(template / "orders", {"orders.txt": "May orders"})

@@ -48,6 +48,7 @@ def save(path, value):
 def installations(tmp_path_factory):
     directory = tmp_path_factory.mktemp("execution")
     sources = [ROOT / LOOP, ROOT / "hooks" / HOOK, ROOT / "hooks" / CLAUDE_STOP,
+               ROOT / "hooks/report-execution-state.py",
                ROOT / "hooks/check-unfinished-implement-units.py",
                *(ROOT / "hooks/lib").glob("*.py"), *(ROOT / "lib/supervision").glob("*.py"),
                *(ROOT / "lib/review").glob("*.py"), *(ROOT / "scripts/quality_metrics").glob("*.py"),
@@ -147,7 +148,7 @@ def client(request):
 @pytest.fixture
 def run(tmp_path, client, installation):
     home = tmp_path.resolve()
-    installed = home / ROOT.parents[1].name
+    installed = home / "unix-utils"
     shutil.copytree(installation, installed)
     claude = private(home / ".claude")
     (claude / "hooks").symlink_to(installed / "configs/agents-cli/hooks", target_is_directory=True)
