@@ -576,11 +576,22 @@ def test_save_review_reports_malformed_update_json_and_preserves_saved_state(tmp
     assert path.read_bytes() == before
 
 
-def save_review(path, previous, history, *, delivery="update", barrier=None, **fields):
-    update = path.with_name(f"{delivery}.json")
-    update.write_text(json.dumps({"task": "4", "previous": previous, "review_history": history, **fields}))
-    if barrier:
-        barrier.wait(timeout=10)
+class ReviewDelivery(NamedTuple):
+    name: str = "update"
+    barrier: Barrier | None = None
+
+
+MISSING_SIGNAL = object()
+
+
+def save_review(path, previous, history, *, delivery=ReviewDelivery(), worker_returned=MISSING_SIGNAL):
+    update = path.with_name(f"{delivery.name}.json")
+    record = {"task": "4", "previous": previous, "review_history": history}
+    if worker_returned is not MISSING_SIGNAL:
+        record["worker_returned"] = worker_returned
+    update.write_text(json.dumps(record))
+    if delivery.barrier:
+        delivery.barrier.wait(timeout=10)
     return subprocess.run(
         [sys.executable, SCRIPT, "--save-review", path, update], capture_output=True, text=True,
     )
@@ -637,7 +648,7 @@ def test_saves_only_one_of_two_competing_results_for_the_same_prior_implementati
     barrier = Barrier(2)
     with path.open() as prior, ThreadPoolExecutor(max_workers=2) as pool:
         writes = [
-            pool.submit(save_review, path, pending, record, delivery=f"result-{index}", barrier=barrier)
+            pool.submit(save_review, path, pending, record, delivery=ReviewDelivery(f"result-{index}", barrier))
             for index, record in enumerate(records)
         ]
         results = [write.result() for write in writes]
@@ -1086,7 +1097,7 @@ def test_admits_one_competing_repair_while_withholding_approval_until_independen
     original = json.loads(path.read_text())
     barrier = Barrier(2)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        saves = [pool.submit(save_review, path, previous, proposed, delivery=name, barrier=barrier)
+        saves = [pool.submit(save_review, path, previous, proposed, delivery=ReviewDelivery(name, barrier))
                  for name in ("first", "second")]
         results = [save.result(timeout=25) for save in saves]
     receipts = [json.loads(result.stdout) for result in results if result.stdout.strip()]
