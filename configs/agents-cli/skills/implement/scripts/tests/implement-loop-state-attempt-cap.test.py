@@ -1,14 +1,3 @@
-# Hand-written companion to the generated golden table in
-# implement-loop-state.test.py.
-#
-# /implement records one attempt per chunk dispatch, so a big
-# task split into many passing chunks must not read as a task
-# that keeps failing.
-#
-# Kept in its own file because the golden file is regenerated
-# wholesale by capture-script-behavior.py, which would drop any
-# test added to it by hand.
-
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 import json
@@ -82,7 +71,7 @@ SIG_TIMEOUT = "jest timed out after 600000 ms"
 SIG_IMPORT = "Cannot find module '@integrator-lib/shared'"
 
 
-def test_retries_a_task_whose_passing_chunks_outnumber_its_failures(tmp_path):
+def test_retries_a_task_whose_recorded_passes_outnumber_its_failures(tmp_path):
     verdict = verdict_for(tmp_path, [
         attempt("pass", "n/a"),
         attempt("fail", SIG_DB),
@@ -100,7 +89,7 @@ def test_retries_a_task_whose_passing_chunks_outnumber_its_failures(tmp_path):
     }
 
 
-def test_still_stops_a_task_after_four_distinct_failures_interleaved_with_passing_chunks(tmp_path):
+def test_still_stops_a_task_after_four_distinct_failures_interleaved_with_passes(tmp_path):
     verdict = verdict_for(tmp_path, [
         attempt("fail", SIG_DB),
         attempt("pass", "n/a"),
@@ -117,7 +106,7 @@ def test_still_stops_a_task_after_four_distinct_failures_interleaved_with_passin
     }
 
 
-def test_detects_a_repeating_failure_even_when_a_passing_chunk_sits_between_the_repeats(tmp_path):
+def test_detects_a_repeating_failure_even_when_a_pass_sits_between_the_repeats(tmp_path):
     verdict = verdict_for(tmp_path, [
         attempt("fail", SIG_DB),
         attempt("pass", "n/a"),
@@ -132,7 +121,7 @@ def test_detects_a_repeating_failure_even_when_a_passing_chunk_sits_between_the_
     }
 
 
-def test_does_not_count_a_passing_chunk_as_a_repeat_of_unsigned_timeouts(tmp_path):
+def test_does_not_count_a_pass_as_a_repeat_of_unsigned_timeouts(tmp_path):
     verdict = verdict_for(tmp_path, [
         attempt("timeout", ""),
         attempt("pass", ""),
@@ -177,7 +166,7 @@ def test_retries_after_review_confirms_every_previous_finding_fixed_on_a_new_rev
 
 def test_compares_reviews_only_with_the_same_tasks_previous_failure(tmp_path, reviews):
     sibling = {**failed_review("d", findings=["empty-input"], resolved=[]), "task": "3"}
-    attempts = [*reviews[:3], sibling, attempt("pass", "chunk complete"), reviews[3]]
+    attempts = [*reviews[:3], sibling, attempt("pass", "task complete"), reviews[3]]
 
     verdict = verdict_for(tmp_path, attempts)
 
@@ -777,7 +766,7 @@ def completed_legacy_task(tmp_path):
             attempt("fail", SIG_DB),
             failed_review("a", findings=["unlocked-read"], resolved=[]),
             failed_review("b", findings=[DEFECT], resolved=["unlocked-read"]),
-            attempt("pass", "Chunk completed"),
+            attempt("pass", "Task completed"),
         ],
         "gate_dispatches": 0,
     }
@@ -790,7 +779,7 @@ def completed_legacy_task(tmp_path):
     (("--next-eligible",), "task", "6"),
     (("--eligible-set",), "tasks", ["6"]),
 ])
-def test_open_legacy_findings_hold_a_completed_task_after_a_chunk_pass_and_restart(
+def test_open_legacy_findings_hold_a_completed_task_after_a_pass_and_restart(
     completed_legacy_task, flags, key, expected,
 ):
     path = completed_legacy_task
@@ -1742,7 +1731,7 @@ def test_the_last_parallel_success_halts_when_a_completed_sibling_lacks_verified
     assert report(path, "--eligible-set")["tasks"] == []
 
 
-def test_retries_a_timeout_after_approval_of_an_earlier_chunk(tmp_path):
+def test_retries_a_timeout_after_approval_of_an_earlier_attempt(tmp_path):
     history = approved_history()
     path = saved_run(tmp_path, history, previous=history, status="in_progress")
     state = json.loads(path.read_text())
@@ -1766,7 +1755,7 @@ def test_a_delayed_result_cannot_restart_work_after_a_human_stop(tmp_path, statu
         "tasks": [{"id": "4", "status": status, "depends_on": []}],
         "attempts": [
             attempt("blocked", "Awaiting permission to update orders"),
-            attempt(late_result, "Delayed chunk report"),
+            attempt(late_result, "Delayed task report"),
         ],
         "gate_dispatches": 0,
     }
@@ -1783,7 +1772,7 @@ def test_a_delayed_result_cannot_restart_work_after_a_human_stop(tmp_path, statu
     ("in_progress", "pass", 1),
     ("done", "pass", 1),
 ])
-def test_a_delayed_chunk_and_approval_preserve_the_human_stop_and_only_allow_independent_work(
+def test_a_delayed_result_and_approval_preserve_the_human_stop_and_only_allow_independent_work(
     tmp_path, status, late_result, charges,
 ):
     approved = approved_history()
@@ -1796,7 +1785,7 @@ def test_a_delayed_chunk_and_approval_preserve_the_human_stop_and_only_allow_ind
     ])
     state["attempts"].extend([
         attempt("blocked", "Awaiting permission to update orders"),
-        attempt(late_result, "Delayed chunk report"),
+        attempt(late_result, "Delayed task report"),
     ])
     path.write_text(json.dumps(state))
 
@@ -1817,7 +1806,7 @@ def test_a_saved_human_block_without_the_original_report_prevents_retry_and_appr
     previous = review_history(1)
     path = saved_run(tmp_path, approved, previous=previous, status="blocked")
     state = json.loads(path.read_text())
-    state["attempts"].append(attempt(late_result, "Delayed chunk report"))
+    state["attempts"].append(attempt(late_result, "Delayed task report"))
     path.write_text(json.dumps(state))
 
     result = save_review(path, previous, approved)
@@ -1834,7 +1823,7 @@ def test_blocked_status_alone_holds_an_ordinary_task_after_its_report_arrives(tm
     state = {
         "phase": "tasks",
         "tasks": [{"id": "4", "status": "blocked", "depends_on": []}],
-        "attempts": [attempt(late_result, "Delayed chunk report")],
+        "attempts": [attempt(late_result, "Delayed task report")],
         "gate_dispatches": 0,
     }
     path.write_text(json.dumps(state))
@@ -1842,7 +1831,7 @@ def test_blocked_status_alone_holds_an_ordinary_task_after_its_report_arrives(tm
     assert report(path)["action"] == "stuck"
 
 
-def test_a_final_sibling_pass_cannot_open_gates_after_a_delayed_chunk_masks_a_human_stop(tmp_path):
+def test_a_final_sibling_pass_cannot_open_gates_after_a_delayed_result_masks_a_human_stop(tmp_path):
     path = tmp_path / "run.json"
     state = {
         "phase": "tasks",
@@ -1852,7 +1841,7 @@ def test_a_final_sibling_pass_cannot_open_gates_after_a_delayed_chunk_masks_a_hu
         ],
         "attempts": [
             attempt("blocked", "Awaiting permission to update orders"),
-            attempt("pass", "Delayed chunk report"),
+            attempt("pass", "Delayed task report"),
             {"task": "5", "result": "pass", "signature": ""},
         ],
         "gate_dispatches": 0,
@@ -1956,7 +1945,7 @@ def test_changing_revision_preserves_charges_for_unverified_review_work(tmp_path
     assert report(path)["action"] == "stuck"
 
 
-@pytest.mark.parametrize("outcome,action", [("fail", "retry"), ("pass", "next-chunk"), ("blocked", "stuck")])
+@pytest.mark.parametrize("outcome,action", [("fail", "retry"), ("pass", "reconcile-task"), ("blocked", "stuck")])
 def test_completing_a_pending_review_after_a_sibling_finishes_returns_the_reviewed_tasks_action(
     tmp_path, outcome, action,
 ):
@@ -2008,7 +1997,7 @@ def test_pinning_before_the_first_save_holds_the_task_and_preserves_legacy_revie
     state = json.loads(path.read_text())
     state["attempts"] = [attempt("fail", signature) for signature in (SIG_DB, SIG_LINT, SIG_IMPORT)[:ordinary]]
     state["attempts"].extend(reviews)
-    state["attempts"].append(attempt("pass", "Chunk completed"))
+    state["attempts"].append(attempt("pass", "Task completed"))
     path.write_text(json.dumps(state))
     before = path.read_bytes()
 
