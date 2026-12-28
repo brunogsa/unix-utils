@@ -93,7 +93,7 @@ def inventory(tmp_path, home, counts):
     "counts,expected_total",
     [((36, 196, 30, 88), 350), ((37, 196, 31, 89), 353)],
 )
-def test_historical_inventories_show_all_four_counts_and_fail_the_combined_limit(
+def test_historical_inventories_pass_the_combined_limit_but_exceed_component_limits(
     tmp_path, fake_home, counts, expected_total,
 ):
     global_rules, _, roles, automatic = counts
@@ -106,15 +106,20 @@ def test_historical_inventories_show_all_four_counts_and_fail_the_combined_limit
     result = run_check(fixture, fake_home)
 
     assert tuple(measured(result.stdout, label) for label in COMPONENTS) == tuple(map(str, counts))
-    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | {expected_total} | 256 | OVER |"
+    for label in COMPONENTS:
+        assert row_cell(table_row(result.stdout, label), 4) == "OVER"
     assert result.returncode == 1
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | {expected_total} | 512 | OK |"
 
 
 @pytest.mark.parametrize(
     "automatic,expected_total,status",
-    [(79, 255, "OK"), (80, 256, "OK"), (81, 257, "OVER")],
+    [
+        (79, 255, "OK"), (80, 256, "OK"), (81, 257, "OK"),
+        (335, 511, "OK"), (336, 512, "OK"), (337, 513, "OVER"),
+    ],
 )
-def test_combined_load_allows_up_to_256_even_when_a_component_fails(
+def test_combined_load_allows_up_to_512_even_when_a_component_fails(
     tmp_path, fake_home, automatic, expected_total, status,
 ):
     counts = InventoryCounts(
@@ -125,8 +130,9 @@ def test_combined_load_allows_up_to_256_even_when_a_component_fails(
 
     result = run_check(fixture, fake_home)
 
-    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | {expected_total} | 256 | {status} |"
+    assert table_row(result.stdout, SKILLS) == f"| {SKILLS} | {automatic} | 64 | OVER |"
     assert result.returncode == 1
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | {expected_total} | 512 | {status} |"
 
 
 @pytest.mark.parametrize("offset", [-1, 0, 1])
@@ -172,8 +178,8 @@ def test_counts_one_discoverable_reviewer_skill_without_adding_its_instructions_
     assert measured(before.stdout, SKILLS) == "1"
     assert measured(after.stdout, SKILLS) == "2"
     assert measured(before.stdout, STANDARDS) == measured(after.stdout, STANDARDS) == "2"
-    assert table_row(before.stdout, TOTAL) == f"| {TOTAL} | 4 | 256 | OK |"
-    assert table_row(after.stdout, TOTAL) == f"| {TOTAL} | 5 | 256 | OK |"
+    assert table_row(before.stdout, TOTAL) == f"| {TOTAL} | 4 | 512 | OK |"
+    assert table_row(after.stdout, TOTAL) == f"| {TOTAL} | 5 | 512 | OK |"
     assert before.returncode == after.returncode == 0
 
 
@@ -197,7 +203,7 @@ def test_shared_standards_count_instructions_with_existing_specialized_exclusion
     result = run_check(fixture, fake_home)
 
     assert measured(result.stdout, STANDARDS) == "5"
-    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 6 | 256 | OK |"
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 6 | 512 | OK |"
     assert result.returncode == 0
 
 
@@ -216,7 +222,7 @@ def test_only_explicit_model_invocation_disable_in_frontmatter_excludes_authored
     result = run_check(fixture, fake_home)
 
     assert measured(result.stdout, SKILLS) == "7"
-    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 9 | 256 | OK |"
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 9 | 512 | OK |"
     assert result.returncode == 0
 
 
@@ -229,7 +235,7 @@ def test_agent_aliases_and_other_files_leave_the_canonical_agent_count_unchanged
     result = run_check(fixture, fake_home)
 
     assert measured(result.stdout, AGENTS) == "1"
-    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 2 | 256 | OK |"
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 2 | 512 | OK |"
 
 def test_manual_and_automatic_common_rules_count_once_alongside_one_shared_role(tmp_path, fake_home):
     fixture = new_fixture(tmp_path, instructions(1))
@@ -249,7 +255,7 @@ def test_manual_and_automatic_common_rules_count_once_alongside_one_shared_role(
 
     assert [measured(result.stdout, label) for label in COMPONENTS] == ["1", "5", "1", "2"]
     assert measured(result.stdout, PRINCIPLES) == "2"
-    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 9 | 256 | OK |"
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | 9 | 512 | OK |"
     assert result.returncode == 0
 
 
