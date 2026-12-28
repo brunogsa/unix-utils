@@ -140,19 +140,19 @@ def test_shared_measurements_and_declarations_each_stop_at_196(fixture, fake_hom
 
     result = run_check(fixture, fake_home)
 
-    measured = 196 + offset if field == "measured" else 9
-    declared = 196 + offset if field == "declared" else 196
     expected_status = "OVER" if offset > 0 else "OK"
-    measured_status = expected_status if field == "measured" else "OK"
-    declared_status = expected_status if field == "declared" else "OK"
+    varied_total = f"| {196 + offset} | 196 | {expected_status} |"
     if field == "measured":
-        assert measured_total_cells(result.stdout) == f"| {measured} | 196 | {measured_status} |"
-        assert declared_total_cells(result.stdout) == f"| {declared} | 196 | {declared_status} |"
+        expected_measured = varied_total
+        expected_declared = "| 196 | 196 | OK |"
+        label = "Common instruction total"
     else:
-        assert declared_total_cells(result.stdout) == f"| {declared} | 196 | {declared_status} |"
-        assert measured_total_cells(result.stdout) == f"| {measured} | 196 | {measured_status} |"
+        expected_measured = "| 9 | 196 | OK |"
+        expected_declared = varied_total
+        label = "Common declared instructions-budget sum"
+    assert measured_total_cells(result.stdout) == expected_measured
+    assert declared_total_cells(result.stdout) == expected_declared
     if offset > 0:
-        label = "Common instruction total" if field == "measured" else "Common declared instructions-budget sum"
         assert f"- {label} measured 197 over limit 196 (+1)" in result.stdout.splitlines()
         assert "over cap" not in result.stdout
     assert result.returncode == int(offset > 0)
