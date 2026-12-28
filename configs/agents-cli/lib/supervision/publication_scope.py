@@ -11,8 +11,8 @@ import subprocess
 from . import live
 from .activation import STATE_ROOT, is_active
 from .checkpoint import (
-    Checkpoint, Outcome, Snapshot, _CREATE_FLAGS, _MAX_RECORD_BYTES, _identifier, _private_file, _private_root,
-    _unique_fields,
+    Checkpoint, CheckpointError, Outcome, Snapshot, _CREATE_FLAGS, _MAX_RECORD_BYTES, _identifier, _private_file,
+    _private_root, _unique_fields,
 )
 from .decision import Client, Owner, authority_veto
 from .effects import Target
@@ -95,7 +95,7 @@ def _scope(*, path: Path, state: dict, client: Client) -> dict:
     require(bool(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", state["start_sha"])), "invalid_start_revision")
     session = _identifier(state["session_id"])
     label = state["pr_label"]
-    require(label == "" or re.fullmatch(r"PR-[1-9][0-9]*", label), "invalid_pr_label")
+    require(label == "" or re.fullmatch(r"PR-[1-9][0-9]*", label) is not None, "invalid_pr_label")
     suffix = "_pr" + label[3:] if label else ""
     require(path.name == f"implement_{session}{suffix}.json", "workflow_filename_mismatch")
     require(git("rev-parse", "--show-toplevel") == str(Path.cwd()), "enter_workflow_repository")
@@ -124,7 +124,8 @@ def _enroll(*, scope: dict, session: Session | None, path: Path) -> None:
     check_link(session=session, owners=owners)
     require(live.workflow_path(session.owner) == path, "workflow_mismatch")
     require(session.owner.repository == scope["repository"], "repository_mismatch")
-    require(authority_veto(owner=session.owner, state=owners.state) is None, "owner_unavailable")
+    state = owners.state
+    require(state is not None and authority_veto(owner=session.owner, state=state) is None, "owner_unavailable")
 
 
 @dataclass(frozen=True)
@@ -270,7 +271,7 @@ def _bound_coordinator(*, binding: dict, client: Client, session: str, repositor
         return None
     require(binding["linked"] is False, "invalid_link")
     label = scope["label"]
-    require(label == "" or re.fullmatch(r"PR-[1-9][0-9]*", label), "invalid_pr_label")
+    require(label == "" or re.fullmatch(r"PR-[1-9][0-9]*", label) is not None, "invalid_pr_label")
     owner = decode_owner(binding["owner"])
     require(owner == _coordinator(scope), "coordinator_changed")
     return label, owner
@@ -399,7 +400,9 @@ def select_unit(*, run: Run, target: Target, layer: str | None) -> str:
         branches = {task["id"]: task["branch"] for task in state["tasks"]}
         order = state["stack"]["order"]
         require(set(order) == set(branches) and len(order) == len(branches), "stack_order_invalid")
-        require(layer in order and target.head == branches[layer], "stack_layer_mismatch")
+        if layer is None or layer not in order:
+            raise CheckpointError("stack_layer_mismatch")
+        require(target.head == branches[layer], "stack_layer_mismatch")
         index = order.index(layer)
         base = branches[order[index - 1]] if index else base
         unit = layer

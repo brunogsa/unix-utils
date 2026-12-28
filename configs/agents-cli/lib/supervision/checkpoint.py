@@ -249,7 +249,7 @@ def _private_root(root: Path) -> Iterator[int]:
 
 
 @contextmanager
-def _private_file(*, directory: int, name: str, flags: int = _READ_FLAGS) -> Iterator[int]:
+def _private_file(*, directory: int | None, name: str, flags: int = _READ_FLAGS) -> Iterator[int]:
     descriptor = os.open(name, flags, 0o600, dir_fd=directory)
     try:
         status = os.fstat(descriptor)
