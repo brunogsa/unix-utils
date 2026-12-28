@@ -21,197 +21,119 @@ Load `proof-standards` before choosing evidence sources. Use `pr-proof-section` 
 
 ## Process
 
-For [implement](../implement/SKILL.md), the writer stops after the checks in step 4. Return the checked `.final.md`, exact title and results. Only the authorized coordinator sends the reserved draft or separately approved edit. Return stale inputs or failed checks to that coordinator before any redispatch.
+For [implement](../implement/SKILL.md), stop after step 4 validation. Only the authorized coordinator submits reserved drafts or separately approved edits. Return stale inputs or failures to the coordinator before redispatch.
 
-**Before step 1, use [tasklist](../tasklist/SKILL.md) to add one `[Reminder]` for each of steps 1 through 4.**
-
-- Skip the reminder for step 5. That step runs only under specific conditions, so its reminder would usually remain open.
+Before step 1 add one [tasklist](../tasklist/SKILL.md) `[Reminder]` for each of steps 1 through 4 only.
 
 ### 1. Gather context
 
-**CRITICAL: In steps 1 through 4, ask the user questions only during this interview.** Complete the remaining work without waiting for chat replies.
+**CRITICAL: In steps 1 through 4 ask users only during this interview.** Continue afterward without waiting. Resolve uncertainty or missing proof conservatively. Leave boxes unchecked or record caveats.
 
-If evidence is missing or a rule leaves room for doubt, choose the most conservative interpretation. Leave the box unchecked or record a caveat, then continue.
+Accept caller answers, including ticket and existing body approval, without reconfirming. Skip approved edits' step 5 confirmation. Dispatched agents cannot ask, so callers supply answers.
 
-**CRITICAL: Start `changes-gatherer` as soon as you know the final base ref.** Gather the remaining information below while it runs.
+- Only stack with explicit `<parent>`. Follow [parent resolution](references/parent-arg.md) to isolate this PR's digest and inform the writer. Use the parent's head branch, never the default.
 
-- Use the default base unless the caller supplies a `<parent>` override.
+- Otherwise resolve the default via `~/unix-utils/configs/agents-cli/scripts/resolve-base-ref.py`. For shortened refs run `git rev-parse --symbolic-full-name --verify "<base-ref>"`. Strip `refs/remotes/origin/` or `refs/heads/` for GitHub.
+  - If unresolved, stop and ask for the base before gathering changes.
 
-  - Never use the default base for a stacked PR. The digest would include the parent's commits.
+- **CRITICAL: Immediately dispatch `agent(subAgent=changes-gatherer, title=Gather PR changes digest)` in the background when the base resolves.** Supply base ref, origin branch name and absolute `<scratchpad>/pr-changes.txt`.
+  - It saves the full log and diff there, returning only the [changes digest](references/changes-digest.md). Continue interviewing concurrently.
 
-- Find top-level `spec_*.md` and `plan_*.md`. Use unique matches. Number multiple candidates for **(A) Spec/plan choice**. Without either, use the digest alone.
+- Find top-level `spec_*.md` and `plan_*.md`. First run the [public extractor](../../scripts/extract-public-document.py) on each. Stop on failure or exposed [private records](../../formats/document-sources.md#local-interview-record).
+  - Save stdout separately in the scratchpad. Use only public copies for selection, summaries, sections, diagrams, checks and agent inputs. Never include interviews in PR fields.
 
-- Run the [public document extractor](../../scripts/extract-public-document.py) on each spec and plan first. Stop on failure or an exposed [private record](../../formats/document-sources.md#local-interview-record).
+- **(A) Spec/plan choice**. Use unique matches, number multiple candidates. Without either use the digest alone.
+  - Derive `<slug>` from selected filenames, shared when both resolve. If neither resolves use the current branch name, replacing `/` with `-`.
 
-  Save stdout to separate scratchpad copies. Use only those copies for selection, summaries, sections, diagrams, checks and agent inputs. Exclude interviews from every PR field.
+- **(B) Which PR-N**. Count `/read-plan-tasks pr-breakdown <plan>` lines, one per `PR-N`. Ask only for multiple PRs. Use the answer for `<N>`. Without multiple PRs omit `_pr<N>` throughout.
 
-- **Find evidence in the current working directory.** Request the manual proof file list from [proof-standards](../proof-standards/SKILL.md). Look for delivery reports separately with the top-level glob `delivery-report_*.md`.
-  - Use all manual evidence files for this change. For ambiguous candidates, list them under **(C) Evidence artifacts** and accept multiple selections. Zero means "none".
+- **(C) Evidence artifacts**. Request [manual proof paths](../proof-standards/SKILL.md) in the working directory. Include all applicable files. Allow multiple ambiguous selections, zero for none.
 
-  - Choose the delivery report separately. Use the only report if there is one. If there are several, ask **(E) Delivery report**.
-  - Follow [the evidence rules](#verification-evidence) to present the evidence and handle missing reports.
+- Resolve **(D) Ticket ID** by [ticket selection](#ticket-selection).
 
-- **Resolve `<slug>` and `<N>` for the output filename in step 2.** Take `<slug>` from the selected spec or plan filenames. Use their shared slug when both resolve.
-  - If neither resolves, use the current branch name and replace each `/` with `-`.
-  - If the plan covers a single PR or no plan resolves, omit `_pr<N>` without asking.
-  - Count the lines from `/read-plan-tasks pr-breakdown <plan>`, one per `PR-N`. If there are at least two, ask **(B) Which PR-N** and set `<N>` to the answer.
+- **(E) Delivery report**. Check top-level `delivery-report_*.md` separately. Use a unique report. Ask only for multiple matches.
 
-- **Identify the base ref and GitHub base branch.** Get the default ref from `~/unix-utils/configs/agents-cli/scripts/resolve-base-ref.py`.
-  - For a shortened ref, run `git rev-parse --symbolic-full-name --verify "<base-ref>"` and strip `refs/remotes/origin/` or `refs/heads/` to get the GitHub branch name.
+Ask unresolved questions A through E separately in one [interview](../interview-for-decisions/SKILL.md). Skip if resolved.
 
-  - If you cannot identify the comparison base, stop before collecting the digest and ask for the intended base ref.
+Start `./pr_<slug>_pr<N>.ideal.md` with an HTML comment listing only public input paths, PR-N, base, selected evidence paths, delivery report and ticket.
 
-- **Resolve the Jira/Linear ticket ID** for the PR title prefix and `## Jira link` bullet. Follow [ticket selection](#ticket-selection) for the rule and question **(D) Ticket ID**.
-  - If the caller supplies an ID or "none", never ask again.
+Choose appendix sections from the spec and plan without asking. Always retain the appendix. Write `### References` separately for follow-ups. Omit links used elsewhere.
 
-- **Accept the caller's answers without asking again.** This includes the ticket ID and approval to update an existing PR body. If approved, skip step 5's confirmation.
-  - A dispatched agent cannot ask the user, so the caller answers in its prompt instead.
+- **CRITICAL: Repeat topics only for body summaries with full appendix detail.** Drop interchangeable text, Background/Context, Goals, User Stories and plan task breakdown from the appendix.
 
-- **Stack a PR only when the caller supplies `<parent>`.** Use the parent's head branch as the base.
-  - Follow [`references/parent-arg.md`](references/parent-arg.md) to identify the parent, limit the digest to this PR and tell the writer about the parent.
+- Include Non-Functional/Technical Requirements and missing sections. With a spec, give the criteria count and decision summaries in the body.
+  - Append Testable Acceptance Criteria with Automated tests trees and Given/When/Then, plus complete Functional and Technical Decisions catalogs. Omit criteria and decisions without a spec.
 
-- Dispatch `agent(subAgent=changes-gatherer, title=Gather PR changes digest)` in the background as soon as the base is final. Continue the interview while it runs.
-  - Give it the base ref, the branch name on origin, and an absolute artifact path (`<scratchpad>/pr-changes.txt`).
+- **CRITICAL: Have the writer extract selected spec and plan [sections](scripts/extract-md-sections.py) and [diagrams](scripts/extract-mermaid-blocks.py) verbatim.** Put every fenced `mermaid` block expanded in Architecture only.
 
-  - It writes the full commit log and diff there and returns only the [changes digest](references/changes-digest.md).
-
-  - Step 2 uses the digest. Keep the raw diff out of the main session.
-
-- Ask only unresolved questions A through E separately in one [interview](../interview-for-decisions/SKILL.md). Skip the call when all answers are known.
-
-- Start `./pr_<slug>_pr<N>.ideal.md` with an HTML comment listing only the public input paths, PR-N, base, selected evidence paths, delivery report and ticket. Never include interview text.
-
-- **Choose the appendix sections without asking the user.** Use the spec and plan you found. Keep the appendix even when neither exists. Write `### References` separately.
-
-- **Use the appendix for additional detail.** Remove anything that repeats the body at the same level of detail.
-  - Keep diagrams expanded in Architecture. Remove them from the appendix.
-  - Leave Background/Context, Goals, User Stories and the plan’s task breakdown out of the appendix. The body already covers them.
-  - Include Testable Acceptance Criteria with their Automated tests trees, Functional Decisions, Technical Decisions, Non-Functional/Technical Requirements and any section the body lacks.
-  - If you find no spec, omit the acceptance criteria and decision sections. The code contains that information.
-
-- **CRITICAL: Cover the same subject in both places ONLY if the body summarizes it and the appendix gives the full detail.**
-  - If the summary and full text are interchangeable, remove the duplicate.
-  - Count acceptance criteria in the body. Put Given/When/Then in the appendix.
-  - Summarize decisions in the body. Copy the full catalog verbatim into the appendix.
-
-- Reserve References for follow-ups. Omit links that already appear elsewhere.
-
-- **CRITICAL: Use scripts to extract both parts of the spec and plan verbatim.** The main session derives the section list. The step 2 agent runs the extractors.
-  - Use [the section extractor](scripts/extract-md-sections.py) for sections.
-  - Put every fenced `mermaid` block from [the diagram extractor](scripts/extract-mermaid-blocks.py) in Architecture only.
-  - Summarizing a section or redrawing a diagram can change what reviewers approved. No later check detects that change.
-
-- Finish by collecting the `changes-gatherer` digest. Wait for it before starting step 2.
+Wait for the digest before step 2.
 
 ### 2. Compose the ideal description - density, page fit, and evidence
 
-**CRITICAL: The main session coordinates the work. Only the agent writes the prose and returns the finished file.**
+**CRITICAL: The main session coordinates. Only the writer composes prose.** Dispatch `agent(subAgent=pr-writer, title=Compose ideal PR description)` in the background. Wait for its checked file before step 3.
 
-- Dispatch `agent(subAgent=pr-writer, title=Compose ideal PR description)` in the background. Wait for its file before starting step 3.
-  - Pass the digest, spec/plan paths, selected evidence paths, delivery report, ticket, appendix sections, output path and any `<parent>`. Use "none" for absent inputs.
+- Pass digest, public spec/plan paths, proof paths, delivery report, ticket, appendix sections, output path, parent, exact base and head commits and risk-tier file. Mark missing inputs "none".
 
-  - Tell it to read the resolved proof sources and apply [the rendering rules](#verification-evidence), including when manual evidence is "none".
+- Require reading resolved proof sources and applying [rendering rules](#verification-evidence) even without manual evidence. Use render-only mode. Omit source loading, extraction and checking procedures from the prompt.
 
-  - Give the writer the exact base and head commits, selected proof sources and risk-tier file. It uses the shared workflow in render-only mode.
+- Preserve the initial file and comment. If the digest lacks details, read only `git diff <base> -- <path>` for relevant files. Never read the full diff in the main session.
 
-  - The agent knows how to load its sources, run the extractors and perform the checks. Leave those instructions out of the prompt.
+- Leave all four checks to the writer. Never repeat them, edit returned prose or file a `[Scout]` for unsplittable lines.
 
-**The agent runs all four checks.** Never repeat them here, edit its prose by hand or file a `[Scout]` for lines it says it cannot split.
-
-**CRITICAL: Use this skill's format for the IDEAL description.** Ignore the repository template until step 3.
-- `check-pr-page-fit.py` can enforce a section's budget only if it recognizes the section.
-
-Preserve the file from step 1 and its comment with the resolved answers.
-
-If the digest lacks details for a section, read only the relevant file's diff with `git diff <base> -- <path>`. Never read the full diff.
+**CRITICAL: Use this skill's ideal format until step 3** so page checks recognize sections.
 
 #### Revert steps and stack position
 
-Include revert steps and stack position in every description. Use the plan entry when available. Otherwise derive them from the diff and open PRs.
-
-Each time `pr-writer` runs, it reads [`references/revert-and-stack.md`](references/revert-and-stack.md) for the rules, including how to handle unknown positions and disagreements with the plan.
+Every dispatch reads [revert and stack rules](references/revert-and-stack.md) including unknown positions and plan conflicts. Always include both, using the plan entry or deriving them from the diff and open PRs.
 
 #### Default Template
 
-See `references/pr-template.md` for the full template.
-
-See [`references/pr-description-example.md`](references/pr-description-example.md) for a complete example with the appendix derived in step 1.
+Follow [the template](references/pr-template.md). See [an appendix example](references/pr-description-example.md) when needed.
 
 #### Writing Style
 
-**Give reviewers the context they need.**
-
-Assume reviewers haven't read the spec, plan, ticket or commits. Briefly explain each reference or link to it.
-
-Keep descriptions short for small PRs. Treat this as a guideline.
-
-Read [`references/writing-style.md`](references/writing-style.md) before drafting any section. It covers content, evidence and formatting. `pr-writer` loads it on every dispatch.
+Every writer dispatch reads [writing style](references/writing-style.md) before drafting. Briefly explain or link each reference for reviewers unfamiliar with the spec, plan, ticket and commits. Prefer short descriptions for small changes.
 
 ### 3. Compose the repo description - density, body size and mermaid
 
-**Never pause for user review here.** Continue as soon as the agent returns the checked file.
+Continue immediately without chat review. Check `.github/` for `pull_request_template.md` or `PULL_REQUEST_TEMPLATE.md`.
 
-**Check `.github/` for a PR template** (`pull_request_template.md`, `PULL_REQUEST_TEMPLATE.md`).
+With or without a template, dispatch a fresh background `agent(subAgent=pr-finalizer, title=Compose repo PR description)`. Wait for the file and exact title before step 4. The finalizer prefixes resolved tickets with `[<ID>] `.
 
-Dispatch `agent(subAgent=pr-finalizer, title=Compose repo PR description)` in the background whether or not a template exists. Wait for its output before step 4.
+- Supply `pr_<slug>_pr<N>.ideal.md`, template path or explicit absence, `./pr_<slug>_pr<N>.final.md`, ticket ID and resolved risk tier.
 
-- Use a fresh agent so it can merge the ideal body and template independently. If a step 4 check fails, rerun only this agent.
+- Follow [template merge](references/template-merge.md) including unmatched content. Without a template the finalizer copies verbatim. Never copy it yourself because that bypasses final checks.
 
-- Pass the step 2 file `pr_<slug>_pr<N>.ideal.md`, the repository template path and the output path `./pr_<slug>_pr<N>.final.md`. Include the ticket ID and resolved risk tier.
-
-- If there is no template, tell the agent. It copies the ideal description verbatim into the final body.
-
-- **Never copy the file yourself.** A direct `cp` would bypass the finalizer's checks on `.final.md`.
-
-- The finalizer also returns the PR title. It prefixes the title with `[<ID>] ` when a ticket resolves.
-  - Use this exact title in step 4.
-
-Follow [`references/template-merge.md`](references/template-merge.md) to fill the repository template from the ideal description and place content with no matching section.
-
-**Never apply the one-page check to the final body.** Repository templates vary, so the checker cannot assign each line to the correct section.
+- Never apply the one-page check to the final body. Repository templates change section boundaries.
 
 ### 4. Create the draft PR
 
-For `implement`, substitute the caller's named file for `pr_<slug>_pr<N>.final.md` in every check. Return any failure to the coordinator before redispatch. The remaining push and creation commands apply only to standalone requests.
+For `implement`, substitute the caller's named file for `pr_<slug>_pr<N>.final.md` in every check. Return failures to the coordinator before redispatch. For step 4 failures rerun only the finalizer.
 
-- Apply the [GitHub Markdown submission checks](../gh-cli-usage/SKILL.md) to the final body before the push, comparing against the untouched repo template when present.
+Require all checks before publication.
 
-- Before pushing, confirm `pr_<slug>_pr<N>.final.md` exists and contains text. Require the finalizer to report that all required checks passed.
+- Require finalizer confirmation of passed checks and a nonempty final file. Redispatch the finalizer for missing or empty output. Never write a replacement.
 
-  - If the file is missing or empty, dispatch the step 3 agent again. Never compose a replacement here.
+- Apply [GitHub Markdown submission checks](../gh-cli-usage/SKILL.md) to the final body. Compare against the untouched template when present.
 
-- **With a spec and a plan, run `scripts/check-pr-criteria.py check-body pr_<slug>_pr<N>.final.md <spec> <plan> <PR-N>` before pushing.** On exit 1, redispatch step 3's agent with every reported issue.
-  - It fails if Evidências omits or misquotes this PR's criteria or lists another PR's. It also checks for missing stack position or out-of-scope sections.
-  - No other gate compares the body with the plan.
+- With spec and plan run `scripts/check-pr-criteria.py check-body pr_<slug>_pr<N>.final.md <spec> <plan> <PR-N>`. Exit 1 requires redispatch with every issue including missing, misquoted or unrelated criteria, stack omissions and out-of-scope sections.
 
-- **With a repo template, run `scripts/check-pr-template-headings.py pr_<slug>_pr<N>.final.md <template>` before pushing.** On exit 1, redispatch step 3's agent with every missing or misplaced heading.
-  - Exit 2 means the checker failed. Report the error and stop before publishing.
-  - The checker inspects the exact body GitHub receives, so it catches template sections lost during the merge.
+- With template run `scripts/check-pr-template-headings.py pr_<slug>_pr<N>.final.md <template>`. On exit 1 redispatch with every missing or misplaced heading. On exit 2 report checker failure and stop before publishing.
 
-- **For `implement`, return after validation.** The coordinator submits only the returned frozen body and title with explicit repository, head and base under [implement](../implement/SKILL.md).
-  - A checkout can point at a different layer. Route existing PRs back for reconciliation.
+**For `implement` return the checked frozen body, exact title and results here.** Route existing PRs back for reconciliation. Only the coordinator submits that output with explicit repository, head and base.
 
-- **For standalone requests, push the branch here** unless the caller already pushed it. Use the [feature-branch push form](../commit-standards/SKILL.md), with `-u` when it has no upstream. Never force-push.
+For standalone requests only, publish after validation.
 
-  - Pushing publishes the branch and starts CI. Delaying the push avoids leaving a remote branch if a check fails.
+- Unless already pushed, use the [feature-branch push form](../commit-standards/SKILL.md) with `-u` if upstream is missing. Never force-push.
 
-- **For standalone requests, create a draft without pausing for chat approval.** Run `gh pr create --draft --title "<title>" --body-file pr_<slug>_pr<N>.final.md --base <base-branch>`.
+- Create the draft without chat approval. Run `gh pr create --draft --title "<title>" --body-file pr_<slug>_pr<N>.final.md --base <base-branch>`.
+  - Always supply the exact finalizer title to avoid interactive prompts. Use the resolved GitHub branch. Omit `--base` if empty. For stacks preserve the parent's head verbatim including any `origin/`.
 
-  - Use the title the step 3 agent returned for `<title>`. Never write a replacement or omit the flag.
-    - Without the flag, `gh` prompts for a title and this session has no interactive terminal.
-
-  - `<base-branch>` is the GitHub branch name from step 1. Omit the flag when empty.
-    - For a `<parent>` run, pass the parent's head branch verbatim, including any `origin/` in its name.
-
-  - The user reviews the rendered body on GitHub. Chat approval would cover a different rendering.
-
-  - Take an existing PR number to step 5.
-
-- Return the PR URL. The authored description already contains the guide.
+- Take existing PR numbers to step 5. Return the PR URL for review on GitHub.
 
 ### 5. Apply post-push changes
 
-For `implement`, prepare only a separately approved body change for the named PR. Return the checked body and exact previous body to the coordinator for reservation and submission. Stop on a changed target or live body.
+For `implement`, prepare only a separately approved body change for the named PR. Return checked and exact previous bodies for coordinator reservation and submission. Stop on a changed target or live body.
 
 For standalone requests, run this step when the user asks for a post-push change, step 4 finds an open PR or scope or a documented decision changes.
 
