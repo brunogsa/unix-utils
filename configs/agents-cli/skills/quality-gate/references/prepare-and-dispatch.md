@@ -107,11 +107,11 @@ The Scout worker uses the established Scout verdict and classification paths. As
 
 ## Collect the artifacts
 
-- Collect the metrics and judgment file paths, full PR file count and coupling status. Exclude advisory coupling entries from the list of fixes to apply.
+- Collect metrics and judgment file paths, full PR file count and coupling status. Exclude advisory coupling entries from repairs.
 
 - Collect the Scout verdict and classification. Update its tasks only after the merged verdict passes verification.
 - Collect each proof verdict and evidence section. Write the proof once to the local `proof_<branch-slug>.md`, naming the commit and preserving other sections.
 
-  For every prepared `pr-review` invocation, keep proof in the verdict and leave local evidence files untouched.
+  For every prepared `pr-review`, keep proof in the verdict and leave local evidence files untouched.
 
-- Keep inherited and uncertain findings outside the ordinary apply list. Follow [separate authorization](fix-judge.md) for inherited work. Proof findings remain report-only.
+- Exclude inherited and uncertain findings from ordinary fix selection. Require [separate authorization](fix-judge.md) for inherited work. Proof findings remain report-only.
