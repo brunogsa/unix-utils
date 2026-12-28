@@ -7,7 +7,7 @@ import subprocess
 import time
 from urllib.parse import urlencode
 
-from .checkpoint import _unique_fields
+from .checkpoint import CheckpointError, _unique_fields
 from .decision import Action, Decision
 from .effects import Create, Edit, Outcome, PullRequest, ReadStatus, Readback, Target, assess
 from .recovery import require
@@ -74,9 +74,11 @@ def observe(draft: Draft) -> Observation:
     change = draft.change
     payload = _get(draft.endpoint)
     if isinstance(change, Edit):
-        require(isinstance(payload, dict), "pull_request_unknown")
+        if not isinstance(payload, dict):
+            raise CheckpointError("pull_request_unknown")
         payload = [payload]
-    require(isinstance(payload, list) and len(payload) <= 1, "ambiguous_readback")
+    if not isinstance(payload, list) or len(payload) > 1:
+        raise CheckpointError("ambiguous_readback")
     requests = tuple(_pull_request(draft=draft, record=item) for item in payload)
     status = ReadStatus.FOUND if requests else ReadStatus.CONFIRMED_ABSENT
     readback = Readback(target=change.target, status=status, requests=requests, number=change.number)
