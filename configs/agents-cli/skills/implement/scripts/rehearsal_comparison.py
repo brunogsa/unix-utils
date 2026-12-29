@@ -83,6 +83,10 @@ def compare_outcomes(*, mode, run):
     return [f"{mode} {field} expected {value}" for field, value in expected.items() if run.get(field) != value]
 
 
+def common_git_directory(repo):
+    return Path(git_read(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+
+
 def compare_runs(runs):
     differences = []
     try:
@@ -95,7 +99,9 @@ def compare_runs(runs):
             except (ValueError, TypeError, IndexError, KeyError, OSError) as failure:
                 differences.append(f"{mode} {failure}")
         left, right = runs["serial"], runs["parallel"]
-        require(condition=not Path(left["repo"]).samefile(right["repo"]), rule="Fixtures require separate checkouts")
+        serial_dir = common_git_directory(left["repo"])
+        parallel_dir = common_git_directory(right["repo"])
+        require(condition=not serial_dir.samefile(parallel_dir), rule="Fixtures require separate Git repositories")
         require(condition=left["costs"]["stop_ns"] <= right["costs"]["start_ns"], rule="Run overlap")
         for field in ("initial", "drafts"):
             require(condition=left[field] == right[field], rule=f"Runs disagree on {field}")
