@@ -45,8 +45,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from machine_capacity import available_memory
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from machine.machine_capacity import available_memory
 
 DEFAULT_WAIT_SECONDS = 540
 FIRST_WAIT_SECONDS = 8

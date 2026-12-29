@@ -191,7 +191,7 @@ Run cheap checks first. Use the [task estimate](../../../formats/plan/references
 
 Add `"slot": "payments-db"` only for a check that needs exclusive access to that database. Use one [slot name](../scripts/heavy_capacity.py) across the repository’s worktrees. Unrelated checks can run together.
 
-Keep estimates separate from `tasks` so a revised estimate leaves the assignment intact. Leave the memory floor free after accounting for other reservations. The scheduler checks [host and Linux container limits](../../../scripts/machine_capacity.py).
+Keep estimates separate from `tasks` so a revised estimate leaves the assignment intact. Leave the memory floor free after accounting for other reservations. The scheduler checks [host and Linux container limits](../../../lib/machine/machine_capacity.py).
 
 For scheduled unix-utils work, verify the assignment and [run the project tests](../../../../../run-tests.py) through `xdist` with an explicit worker count. The scheduler reserves slots before launch. The runner checks headroom and [pytest verifies and reuses the same slots](../../../../../conftest.py). Standalone runs and older snapshots without estimates let pytest claim its own slots. Set `UNIX_UTILS_AWAY=1` per command only when Bruno explicitly says he is away.
 

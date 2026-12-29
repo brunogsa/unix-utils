@@ -1,13 +1,16 @@
 import fcntl
 import os
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
 from delivery_plan import Hold
-from machine_capacity import worker_budget
 from worktree_capacity import capacity_path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
+from machine.machine_capacity import worker_budget
 
 
 @dataclass(frozen=True)

@@ -134,8 +134,8 @@ def worker_descriptors():
     from importlib import import_module
 
     root = os.path.dirname(os.path.realpath(__file__))
-    sys.path.insert(0, os.path.join(root, os.path.dirname(HEADROOM_GATE_RELATIVE_PATH)))
-    return import_module("machine_capacity").inherited_slots(claims)
+    sys.path.insert(0, os.path.join(root, "configs/agents-cli/lib"))
+    return import_module("machine.machine_capacity").inherited_slots(claims)
 
 
 def wait_for_pytest(process, stop_request):

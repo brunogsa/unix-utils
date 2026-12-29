@@ -896,7 +896,7 @@ def parallel_runner(estimated, tmp_path):
     checkout = Path(estimated.workers[1]["path"])
     for relative in (
         "conftest.py", "run-tests.py", "configs/agents-cli/scripts/git_ignored.py",
-        "configs/agents-cli/scripts/machine_capacity.py",
+        "configs/agents-cli/lib/machine/machine_capacity.py",
     ):
         destination = checkout / relative
         destination.parent.mkdir(parents=True, exist_ok=True)

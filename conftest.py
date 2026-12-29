@@ -84,9 +84,9 @@ WORKER_SLOT_WAIT_SECONDS = 300
 
 
 def worker_budget():
-    if (SHARED_SCRIPTS_DIR / "machine_capacity.py").is_file():
-        sys.path.insert(0, str(SHARED_SCRIPTS_DIR))
-        return import_module("machine_capacity").worker_budget()
+    if (SHARED_LIB_DIR / "machine/machine_capacity.py").is_file():
+        sys.path.insert(0, str(SHARED_LIB_DIR))
+        return import_module("machine.machine_capacity").worker_budget()
     count = getattr(os, "process_cpu_count", os.cpu_count)
     cores = count() or 1
     affinity = getattr(os, "sched_getaffinity", None)
@@ -121,7 +121,7 @@ def lock_worker_slot(path):
 def reserve_workers(*, count, budget, locks):
     claims = os.environ.pop("UNIX_UTILS_WORKER_SLOTS", "")
     if claims:
-        slots = import_module("machine_capacity").inherited_slots(claims)
+        slots = import_module("machine.machine_capacity").inherited_slots(claims)
         return min(count, len(slots))
     directory = Path.home() / ".unix-utils-pytest-slots"
     directory.mkdir(mode=0o700, exist_ok=True)
@@ -158,6 +158,7 @@ def pytest_cmdline_main(config):
         return (yield)
 
 SHARED_SCRIPTS_DIR = Path(__file__).resolve().parent / "configs/agents-cli/scripts"
+SHARED_LIB_DIR = SHARED_SCRIPTS_DIR.with_name("lib")
 SHARED_TEST_SUPPORT_DIR = Path(__file__).resolve().parent / "tests/support"
 sys.path.insert(0, str(SHARED_TEST_SUPPORT_DIR))
 IGNORED_DIRECTORIES = pytest.StashKey[dict[Path, bool]]()

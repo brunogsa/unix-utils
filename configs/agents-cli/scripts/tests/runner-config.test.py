@@ -64,8 +64,8 @@ def prepare_worker_probe(checkout):
     (checkout / "pytest.ini").write_text(PYTEST_INI.read_text())
     (checkout / "conftest.py").write_text((REPO_ROOT / "conftest.py").read_text())
     helper = Path("configs/agents-cli/scripts/git_ignored.py")
-    (checkout / helper).parent.mkdir(parents=True)
-    for source in (helper, helper.with_name("machine_capacity.py")):
+    for source in (helper, Path("configs/agents-cli/lib/machine/machine_capacity.py")):
+        (checkout / source).parent.mkdir(parents=True)
         (checkout / source).write_text((REPO_ROOT / source).read_text())
     (checkout / "sample-check.test.py").write_text(FIXTURE_PY_BODY)
     (checkout / "worker_probe.py").write_text(
