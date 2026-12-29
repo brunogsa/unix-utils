@@ -11,11 +11,15 @@ COORDINATOR = "skills/implement/scripts/schedule-ready-work.py"
 READINESS = "skills/implement/scripts/check-pr-dependencies-ready.py"
 REPEATED_LOADS = ("scripts/plan_tasks/plan-section.py", "scripts/parse-fences.py")
 GIT_QUERY = ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"]
-READ_FLAGS = {16777216, 524288}
+DARWIN_READ_FLAGS = 16777216
+LINUX_READ_FLAGS = 524288
 DARWIN_LOCK_FLAGS = 16777985
 LINUX_ARM64_LOCK_FLAGS = 557121
 LINUX_GENERIC_LOCK_FLAGS = 655425
-LOCK_FLAGS = {DARWIN_LOCK_FLAGS, LINUX_ARM64_LOCK_FLAGS, LINUX_GENERIC_LOCK_FLAGS}
+LOCK_FLAGS_BY_READ = {
+    DARWIN_READ_FLAGS: {DARWIN_LOCK_FLAGS},
+    LINUX_READ_FLAGS: {LINUX_ARM64_LOCK_FLAGS, LINUX_GENERIC_LOCK_FLAGS},
+}
 
 
 def pinned_files(plan):
@@ -53,22 +57,22 @@ def verify_call(*, worker, root):
     match(field="worker result", actual=json.loads(helper["stdout"]), expected={"status": "ok", "started": [], "held": [], "prs": {}})
 
 
-def verify_lock(*, events, cwd, run):
+def verify_lock(*, events, cwd, run, allowed_flags):
     area = cwd / ".git" / f"delivery-{run}"
     match(field="worker lock directory", actual=events[0], expected={"event": "os.mkdir", "path": str(area)})
     flags = events[1]["flags"]
-    require(condition=type(flags) is int and flags in LOCK_FLAGS, rule="worker requires the coordinator lock flags")
+    require(condition=type(flags) is int and flags in allowed_flags, rule="worker lock flags must match the read platform")
     match(field="worker lock", actual=events[1:], expected=[{"event": "open", "path": str(area / "coordinator.lock"),
                                        "mode": None, "flags": flags}])
 
 
-def verify_git_query(*, events, cwd, run):
+def verify_git_query(*, events, cwd, run, lock_flags):
     executable = Path(events[0]["resolved"])
     require(condition=executable.is_absolute() and executable.name == "git", rule="worker requires resolved Git")
     match(field="worker Git query", actual=events[0], expected={"event": "subprocess.Popen", "argv": GIT_QUERY,
                                           "cwd": str(cwd), "resolved": str(executable)})
     if events[1:]:
-        verify_lock(events=events[1:], cwd=cwd, run=run)
+        verify_lock(events=events[1:], cwd=cwd, run=run, allowed_flags=lock_flags)
 
 
 def verify_program(*, events, pins):
@@ -79,14 +83,13 @@ def verify_program(*, events, pins):
     return path
 
 
-def verify_reads(*, events, pins):
+def verify_reads(*, events, pins, read_flags):
     opened = set()
     executed = []
     for offset, event in enumerate(events):
         path = event["path"]
         if event["event"] == "open":
-            require(condition=type(event["flags"]) is int and event["flags"] in READ_FLAGS, rule="worker requires a read")
-            match(field="worker read", actual=event, expected={"event": "open", "path": path, "mode": "r", "flags": event["flags"]})
+            match(field="worker read", actual=event, expected={"event": "open", "path": path, "mode": "r", "flags": read_flags})
             require(condition=path in pins, rule=f"worker opened an unpinned file {path}")
             opened.add(path)
         elif event["event"] == "compile":
@@ -104,8 +107,11 @@ def verify_audit(*, worker, pins, root, reads):
     subprocesses = [i for i, event in enumerate(events) if event["event"] == "subprocess.Popen"]
     require(condition=len(subprocesses) == 1, rule="worker requires a single Git query")
     boundary = subprocesses[0]
-    verify_git_query(events=events[boundary:], cwd=Path(worker["cwd"]), run=worker["run"])
-    executed = verify_reads(events=events[:boundary], pins=pins)
+    read_flags = events[0]["flags"]
+    require(condition=type(read_flags) is int and read_flags in LOCK_FLAGS_BY_READ, rule="worker requires approved read flags")
+    lock_flags = LOCK_FLAGS_BY_READ[read_flags]
+    verify_git_query(events=events[boundary:], cwd=Path(worker["cwd"]), run=worker["run"], lock_flags=lock_flags)
+    executed = verify_reads(events=events[:boundary], pins=pins, read_flags=read_flags)
     match(field="worker instructions", actual=[event["path"] for event in events[:len(reads)]], expected=reads)
     helpers = list(pins.keys() - set(reads))
     helpers.extend(str(root / relative) for relative in REPEATED_LOADS)
