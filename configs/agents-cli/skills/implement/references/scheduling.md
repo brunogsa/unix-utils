@@ -161,7 +161,13 @@ Use [git-worktrees](../../git-worktrees/SKILL.md) to reconcile helper slots and 
 
 ## Verify a requested worktree rehearsal
 
-For an isolated rehearsal, run [`python3 configs/agents-cli/skills/implement/scripts/check-worktree-rehearsal.py EXPECTED OBSERVED`](../scripts/check-worktree-rehearsal.py) from the repository root with two local JSON files. It compares expectations pinned to a commit with observations of [worker execution](../scripts/rehearsal_worker.py), [skill discovery](../scripts/rehearsal_discovery.py) and [PR dependencies](../scripts/rehearsal_delivery.py). A match grants no authority to release or dispatch work.
+To [run a local rehearsal](../scripts/rehearse-worktrees.py), use a Python interpreter with pytest installed. From the repository root, run `python3 configs/agents-cli/skills/implement/scripts/rehearse-worktrees.py SANDBOX RUN CHECKOUT COMMIT`. Choose a new `SANDBOX` path outside the checkout and a unique `RUN` name using letters, digits, underscores or hyphens. Supply the absolute path to a clean `CHECKOUT` and its full commit SHA as `COMMIT`.
+
+The rehearsal [isolates disposable repositories](../scripts/rehearsal_fixture.py), [records a worker run](../scripts/rehearsal_capture.py) and [simulates publication](../scripts/rehearsal_publication.py). It [runs tasks serially and in parallel](../scripts/rehearsal_runs.py) and [compares the results](../scripts/rehearsal_comparison.py).
+
+The JSON report also covers [cleanup and recovery](../scripts/rehearsal_cleanup.py), [test collection and file isolation across checkouts](../scripts/rehearsal_inventory.py) and [worker capacity limits](../scripts/rehearsal_capacity.py).
+
+To check two local JSON files, run [`python3 configs/agents-cli/skills/implement/scripts/check-worktree-rehearsal.py EXPECTED OBSERVED`](../scripts/check-worktree-rehearsal.py) from the repository root. It compares expectations pinned to a commit with observations of [worker execution](../scripts/rehearsal_worker.py), [skill discovery](../scripts/rehearsal_discovery.py) and [PR dependencies](../scripts/rehearsal_delivery.py). A match grants no authority to release or dispatch work.
 
 ## Run heavy commands
 

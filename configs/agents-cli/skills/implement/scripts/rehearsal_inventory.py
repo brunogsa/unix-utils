@@ -22,7 +22,7 @@ def plant(repo, name):
 
 def collect(repo):
     command = [sys.executable, "-B", "-m", "pytest", "-c", "/dev/null", "--rootdir", str(repo),
-               "--collect-only", "-q", "-p", "no:cacheprovider", "."]
+               "--confcutdir", str(repo), "--collect-only", "-q", "-p", "no:cacheprovider", "."]
     result = subprocess.run(command, cwd=repo, text=True, capture_output=True, timeout=25, check=True)
     return [line for line in result.stdout.splitlines() if "::" in line]
 
