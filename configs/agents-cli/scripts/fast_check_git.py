@@ -8,6 +8,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import fast_check_hook
 from quality_metrics.atomic_write import write_text_atomically
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -19,6 +20,8 @@ STAGED_BYTES = 16 * 1024 * 1024
 
 def git(*args, data=b"", deadline, env=None):
     command = ["git", "--no-replace-objects", *args]
+    if fast_check_hook.failure_fd is not None:
+        return fast_check_hook.staged_command(command, deadline=deadline, input=data, env=env, check=True).stdout
     with subprocess.Popen(
         command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         env=env, start_new_session=True,
@@ -128,6 +131,8 @@ def read_blobs(blobs, deadline, staged):
 def frozen_sources():
     yield SCRIPTS / RUNNER
     yield Path(__file__)
+    yield SCRIPTS / "fast_check_hook.py"
+    yield SCRIPTS / "python_diagnostics.py"
     for module in (
         "__init__", "atomic_write", "deadline", "declaration", "describe_callbacks",
         "functions", "repo_paths", "size", "tools", "touched",

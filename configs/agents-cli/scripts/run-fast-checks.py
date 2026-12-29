@@ -16,13 +16,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fast_check_git import DOCS, changed_files, frozen_sources, git_path, install, review_pair, staged_pair
+import fast_check_hook
+from python_diagnostics import corresponding_lines
 from quality_metrics.atomic_write import write_text_atomically
 from quality_metrics.deadline import run_until
 from quality_metrics.declaration import is_test_file
 from quality_metrics.size import FILE_LINES_LIMIT, LIZARD_FILE_NCSS, TEST_FILE_LINES_LIMIT
 from quality_metrics.tools import ToolError
 
-DEADLINE = START + 3.7
 CHECKS = ("python", "size", "ruff", "bash", "density", "bullet-structure")
 SUFFIXES = {
     "python": {".py", ".pyi"},
@@ -44,6 +45,7 @@ def arguments():
     modes.add_argument("--staged", action="store_true", help="Compare the index with HEAD")
     modes.add_argument("--review", nargs=2, metavar=("BASE", "HEAD"), help="Compare two commits")
     parser.add_argument("--single-core", action="store_true", help="Serialize checks")
+    parser.add_argument("--hook-worker", nargs=2, help=argparse.SUPPRESS)
     return parser.parse_args()
 
 
@@ -76,10 +78,14 @@ def command_for(name, path):
 def execute(name, path, deadline):
     if time.monotonic() >= deadline:
         raise TimeoutError
-    result = run_until(
-        command_for(name, path), deadline, path.parent,
-        {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "RAYON_NUM_THREADS": "1"},
-    )
+    env = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "RAYON_NUM_THREADS": "1"}
+    command = command_for(name, path)
+    if fast_check_hook.failure_fd is not None:
+        return fast_check_hook.staged_command(
+            command, deadline=deadline, cwd=path.parent, env=env,
+            text=True, encoding="utf-8", errors="replace",
+        )
+    result = run_until(command, deadline, path.parent, env)
     if result.killed:
         raise TimeoutError
     return result
@@ -96,9 +102,6 @@ def findings(name, path, deadline):
         raise ToolError(result.stderr or f"{name} exited {result.returncode}")
     if name == "python":
         return []
-    if name == "ruff":
-        findings = json.loads(result.stdout)
-        return [f"{item['code']} {item['message']}" for item in findings]
     return markdown_findings(name, path, result.stdout)
 
 
@@ -137,10 +140,38 @@ def growth(change, deadline):
 def introduced(name, change, deadline):
     if name == "size":
         return growth(change, deadline)
+    if name == "ruff":
+        return new_ruff_issues(change, deadline=deadline)
     current = Counter(findings(name, change.new, deadline))
     if current and change.old:
         current -= Counter(findings(name, change.old, deadline))
     return list(current.elements())
+
+
+def ruff_locations(path, *, deadline):
+    result = execute("ruff", path, deadline)
+    if result.returncode not in (0, 1) or not result.stdout:
+        raise ToolError(result.stderr or f"ruff exited {result.returncode}")
+    return [
+        (item["location"]["row"], item["location"]["column"], item["code"], item["message"])
+        for item in json.loads(result.stdout)
+    ]
+
+
+def new_ruff_issues(change, *, deadline):
+    current = ruff_locations(change.new, deadline=deadline)
+    previous = Counter()
+    rows = {}
+    if current and change.old:
+        previous.update(ruff_locations(change.old, deadline=deadline))
+        if previous:
+            rows = corresponding_lines(before=change.old.read_bytes(), after=change.new.read_bytes())
+    for row, column, code, message in current:
+        key = (rows.get(row), column, code, message)
+        if previous[key]:
+            previous[key] -= 1
+        else:
+            yield f"{code} {message}"
 
 
 def check(name, changes, deadline):
@@ -152,6 +183,7 @@ def check(name, changes, deadline):
             if time.monotonic() >= deadline:
                 raise TimeoutError
             for message in introduced(name, change, deadline):
+                fast_check_hook.record_first_failure(issues)
                 issues.append(f"{change.path}: {message}")
         except TimeoutError:
             status = "deferred"
@@ -198,7 +230,7 @@ def tool_identity(name):
 
 
 def verify(options):
-    deadline = START + 60 if options.review else DEADLINE
+    deadline = START + 60 if options.review else START + 3.2
     receipt = None
     base = tree = None
     policy = hashlib.sha256()
@@ -223,16 +255,24 @@ def verify(options):
     output = json.dumps(report)
     if receipt:
         write_text_atomically(receipt, output, ".receipt-")
+    if receipt and len(output) > 4096:
+        output = json.dumps({"receipt": str(receipt), "deferred": report["deferred"]})
     print(output)
     return exit_code(checks, options.review)
 
 
 def main() -> int:
+    global START
     options = arguments()
     try:
         if options.install:
             install()
             return 0
+        if options.staged:
+            if not options.hook_worker:
+                return fast_check_hook.supervise(START)
+            fast_check_hook.failure_fd = int(options.hook_worker[0])
+            START = float(options.hook_worker[1])
         return verify(options)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(getattr(error, "stderr", None) or str(error), file=sys.stderr)

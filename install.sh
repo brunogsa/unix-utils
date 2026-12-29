@@ -409,7 +409,6 @@ npm install -g ccburn
 # floor is the one this repo's cognitive-complexity run uses.
 pipx install 'lizard>=1.26.0'
 command -v ruff >/dev/null || pipx install ruff
-(cd ~/unix-utils && python3 -I configs/agents-cli/scripts/run-fast-checks.py --install) || exit 1
 
 # import-linter: Python dependency direction. The line patterns
 # of the dependency check read its output, so a release that
@@ -542,4 +541,5 @@ echo "[MANUAL] Run :Lazy sync in neovim to install claudecode.nvim"
 rm -fr ~/.claude/hooks
 ln -sf ~/unix-utils/configs/agents-cli/hooks ~/.claude/
 
+(cd ~/unix-utils && python3 -I configs/agents-cli/scripts/run-fast-checks.py --install) || exit 1
 echo "Installation complete for $OS!"
