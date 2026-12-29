@@ -62,6 +62,8 @@ def claim_cpus(directory, count, leases):
             slots[index] = leases.enter_context(slot).fileno()
         if len(slots) == count:
             return slots
+    if count == 1:
+        raise Hold("No free CPU slot")
     raise Hold(f"Need {count} free CPU slots")
 
 
