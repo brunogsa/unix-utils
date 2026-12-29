@@ -180,6 +180,29 @@ def run(capsys):
     return trace
 
 
+class TestCheckoutIsolation:
+    def test_criteria_count_only_tests_in_the_selected_checkout(self, tmp_path, run, selected_checkouts):
+        selected, _, roots = selected_checkouts
+        repo = roots[selected]
+        sibling = roots["shipping" if selected == "invoice" else "invoice"]
+        spec = tmp_path / "spec_widget.md"
+        spec.write_text(SPEC)
+        plan = write_plan(tmp_path, pr_breakdown=STACKED_BREAKDOWN)
+        write_file(repo, "tests/local.test.ts", 'it("UTAC-1 exports local rows", () => {});\n')
+        write_file(repo, "tests/suite.ts", 'it("UTAC-1 exports totals", () => {});\n')
+        (repo / "tests/alias.test.ts").symlink_to("suite.ts")
+        write_file(sibling, "tests/other.test.ts", 'it("UTAC-1 exports other rows", () => {});\n')
+        (repo / "tests/foreign.test.ts").symlink_to(sibling / "tests/other.test.ts")
+
+        result = run(spec, plan, "--repo", repo, "--tac", "UTAC-1")
+
+        criterion, = json.loads(result.stdout)
+        assert criterion["tests"] == [
+            {"file": "tests/alias.test.ts", "line": 1, "name": "UTAC-1 exports totals"},
+            {"file": "tests/local.test.ts", "line": 1, "name": "UTAC-1 exports local rows"},
+        ]
+
+
 def test_trace_criteria_to_the_selected_checkouts_tests_from_each_root_without_counting_sibling_tests(
     tmp_path, run, selected_checkouts
 ):

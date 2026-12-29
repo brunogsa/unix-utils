@@ -340,6 +340,20 @@ def make_node_test_repo(tmp_path, test_names=("a.test.js",)):
     return repo
 
 
+class TestCheckoutIsolation:
+    def test_node_coverage_lists_only_tests_in_the_selected_checkout(self, selected_checkouts):
+        selected, _, roots = selected_checkouts
+        repo = roots[selected]
+        sibling = roots["shipping" if selected == "invoice" else "invoice"]
+        (repo / "local.test.js").write_text("require('node:test')('local', () => {});\n")
+        (repo / "suite.js").write_text("require('node:test')('alias', () => {});\n")
+        (repo / "alias.test.js").symlink_to("suite.js")
+        (sibling / "other.test.js").write_text("require('node:test')('other', () => {});\n")
+        (repo / "foreign.test.js").symlink_to(sibling / "other.test.js")
+
+        assert find_node_test_files(repo) == ["alias.test.js", "local.test.js"]
+
+
 def test_collect_the_same_javascript_tests_and_coverage_from_each_root_with_and_without_sibling_worktrees(
     selected_checkouts
 ):

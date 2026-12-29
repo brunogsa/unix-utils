@@ -13,15 +13,16 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from quality_metrics_support import SCRIPTS_DIR, commit_all, git, head_of, make_repo
+from quality_metrics_support import SCRIPTS_DIR, commit_all, git, head_of, make_repo, measure_report
 from worktree_test_support import lifecycle, reserve
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from quality_metrics import checked_trees, touched
+from quality_metrics import checked_trees, collection, dependency_trees, touched
 from quality_metrics.checked_trees import checked_tree
 from quality_metrics.dependency_trees import is_clean_checkout_of
 from quality_metrics.python_test_selection import MUTANTS_FOLDER, checkout_scripts_dir, copy_into_mutants
+from quality_metrics.static_run import StaticRun
 from quality_metrics.tools import ToolError
 from quality_metrics.touched import GitError, file_text_at, symbolic_links_at
 from quality_metrics.type_check import NODE_TOOLS_BIN
@@ -89,8 +90,8 @@ def test_metrics_omit_an_unverified_provisioned_dependency(tmp_path, revision, c
             dependency.lstat()
 
 
-def provisioned_task(tmp_path):
-    primary = make_repo(tmp_path, {".gitignore": "node_modules/\n"})
+def provisioned_task(tmp_path, *, files=None):
+    primary = make_repo(tmp_path, {".gitignore": "node_modules/\n", **(files or {})})
     package = primary / "node_modules/invoices"
     package.mkdir(parents=True)
     (package / "version").write_text("primary")
@@ -100,6 +101,127 @@ def provisioned_task(tmp_path):
         "--require", "node_modules",
     )
     return primary, Path(task["path"])
+
+
+@pytest.fixture
+def invoice_batch(tmp_path):
+    primary, checkout = provisioned_task(tmp_path, files={
+        "tools/package.json": '{"private":true}\n',
+        "tsconfig.json": '{"compilerOptions": {"strict": true, "noEmit": true, "lib": ["ES5"]}}\n',
+    })
+    package = primary / "node_modules/invoices"
+    (package / "index.d.ts").write_text("export declare const label: string;\n")
+    base = head_of(checkout)
+    (checkout / "total.ts").write_text('import { label } from "invoices";\nexport const total: number = label;\n')
+    git(checkout, "add", "--", "total.ts")
+    git(checkout, "commit", "-m", "Read invoice label")
+    return primary, checkout, base
+
+
+def batch_report(*, tmp_path, invoice_batch, metric):
+    primary, checkout, base = invoice_batch
+    declaration = tmp_path / "metrics.yaml"
+    declaration.write_text(
+        "excluded_paths: []\nignored_extensions: [.json]\nper_unit: []\nlanguages:\n"
+        f"  ts:\n    extensions: [.ts]\n    metrics: [{metric}]\n"
+    )
+    before = set((primary / ".worktrees").iterdir())
+    source = (checkout / "node_modules").readlink()
+    report = measure_report(checkout, declaration, "--diff", f"{base}...HEAD")
+    assert set((primary / ".worktrees").iterdir()) == before
+    assert (checkout / "node_modules").readlink() == source
+    assert (primary / "node_modules/invoices/version").read_text() == "primary"
+    return report
+
+
+class TestCheckoutIsolation:
+    def test_batch_metrics_resolve_a_tasks_provisioned_package_in_the_clean_helper_checkout(
+        self, tmp_path, invoice_batch
+    ):
+        report = batch_report(tmp_path=tmp_path, invoice_batch=invoice_batch, metric="type_errors")
+
+        record, = [item for item in report["measurements"] if item["metric"] == "type_errors"]
+        assert [(error["line"], error["rule"]) for error in record["errors"]] == [(2, "TS2322")]
+
+    def test_batch_coverage_reads_the_provisioned_package_in_the_helper_and_preserves_installed_tools(
+        self, tmp_path, invoice_batch, monkeypatch
+    ):
+        primary, checkout, _ = invoice_batch
+        draft = checkout / "draft.ts"
+        draft.write_text("export const draft = true;\n")
+        tool = Path("tools/node_modules/compiler/index.js")
+        (checkout / tool).parent.mkdir(parents=True)
+        (checkout / tool).write_text("module.exports = 42;\n")
+        monkeypatch.setattr(dependency_trees, "NODE_MODULES_DIR", checkout / "tools/node_modules")
+        calls = []
+
+        def collect(run_dir):
+            root = Path(run_dir)
+            marker = root / "node_modules/invoices/version"
+            calls.append((
+                root, marker.read_text() if marker.is_file() else None,
+                (root / tool).is_file(), (root / draft.name).exists(),
+            ))
+            return collection.CoverageResult({"total.ts": {2: 1}}, has_failed_tests=False)
+
+        monkeypatch.setitem(collection.COLLECTORS, "ts", collect)
+        batch_report(tmp_path=tmp_path, invoice_batch=invoice_batch, metric="coverage")
+
+        (helper, package, tool_present, draft_present), = calls
+        assert helper not in (primary, checkout)
+        assert not helper.exists()
+        assert not draft_present
+        assert draft.read_text() == "export const draft = true;\n"
+        assert (checkout / tool).read_text() == "module.exports = 42;\n"
+        assert (package, tool_present) == ("primary", True)
+
+    def test_static_checks_skip_a_virtual_environment_redirected_to_another_checkout(self, selected_checkouts):
+        selected, _, roots = selected_checkouts
+        repo = roots[selected]
+        sibling = roots["shipping" if selected == "invoice" else "invoice"]
+        (repo / "invoice.py").write_text("total = 42\n")
+        git(repo, "add", "--", "invoice.py")
+        git(repo, "commit", "-m", "Track the invoice total")
+        (sibling / ".venv").mkdir()
+        (repo / ".venv").symlink_to(sibling / ".venv")
+
+        run = StaticRun(repo, "HEAD", "HEAD", {})
+        try:
+            assert ".venv" not in {path.name for path in run.tree().iterdir()}
+        finally:
+            run.close()
+
+
+@pytest.mark.parametrize("change", ["replaced-link", "sibling"])
+def test_batch_metrics_omit_a_replaced_or_redirected_package_link(tmp_path, invoice_batch, change):
+    primary, checkout, _ = invoice_batch
+    link = checkout / "node_modules"
+    link.rename(checkout / "original")
+    source = primary / "node_modules"
+    if change == "sibling":
+        sibling = primary / ".worktrees/shipping"
+        git(primary, "worktree", "add", "--quiet", "--detach", str(sibling))
+        source = sibling / "node_modules"
+        shutil.copytree(primary / "node_modules", source)
+    link.symlink_to(source)
+
+    report = batch_report(tmp_path=tmp_path, invoice_batch=invoice_batch, metric="type_errors")
+
+    record, = [item for item in report["measurements"] if item["metric"] == "type_errors"]
+    assert [error["rule"] for error in record["errors"]] == ["TS2307"]
+
+
+def test_static_checks_keep_a_local_virtual_environment_with_a_linked_interpreter(tmp_path):
+    repo = make_repo(tmp_path, {".gitignore": ".venv/\n"})
+    interpreter = repo / ".venv/bin/python"
+    interpreter.parent.mkdir(parents=True)
+    interpreter.symlink_to(sys.executable)
+
+    run = StaticRun(repo, "HEAD", "HEAD", {})
+    try:
+        assert (run.tree() / ".venv/bin/python").samefile(sys.executable)
+    finally:
+        run.close()
 
 
 @pytest.mark.parametrize("exclusion", ["/.worktrees/", "/.worktrees/*\n!/.worktrees/keep"])
