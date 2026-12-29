@@ -373,7 +373,7 @@ Preserve each report’s proof before another dispatch. Integrate in task order 
 ~~~mermaid
 flowchart TD
   n27["27. Step 5.1 · Check /dispatch-and-verify-agent evidence, assigned diff and reported commits with git cat-file"]:::skill
-  n27 --> n28{"28. Verified result with commits that resolve?"}
+  n27 --> n28{"28. Verified result with at least one commit and all commits resolved?"}
   n28 -->|"No"| n28v["28v. Record failure"]
   n28 -->|"Yes"| n28r{"28r. Final chunk?"}
   n28r -->|"No"| n28u["28u. Accept the chunk"]
