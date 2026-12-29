@@ -79,7 +79,9 @@ Every agent that defines behavior uses these sections.
 
 ## Dispatch and handoff
 
-- [Instruction] Use [dispatch and verify agents](../dispatch-and-verify-agents/SKILL.md) for dispatch. Specify a model when the agent has no definition or no model pin. Otherwise omit it to use the pin.
+Use [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) for one assignment and [swarm](../swarm/SKILL.md) to coordinate multiple workers.
+
+- [Instruction] Specify a model when the agent has no definition or no model pin. Otherwise omit it to use the pin.
   - [Why] An implicit choice can inherit a costlier model. Repeating a pin can leave calls out of date.
 
 - [Instruction] Override a pin only when the call needs a tier listed in `allowedModelOverrides`.

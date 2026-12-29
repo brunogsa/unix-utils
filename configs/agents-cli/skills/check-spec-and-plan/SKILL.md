@@ -88,7 +88,7 @@ Omit disabled checks and passes. Report which ones you skipped and whether the r
 - **Formal-check recovery loop**. Fix each blocking failure and rerun only the failed check.
   - Route missing or misplaced diagrams to their document editor (spec or plan). Route render failures to the mermaid fixer.
   - Avoid restarting the whole sequence. The other checks already passed on unchanged text.
-  - Send all failures from one run to the editor together. Stop at the caller's round limit and report remaining failures. Follow the Review loops rules in [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
+  - Send all failures from one run to the editor together. Stop at the caller's round limit and report remaining failures. Follow the Review loops rules in [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md).
 
 - **Resolving spec/plan drift**. Show the user each conflict between the plan and spec before editing either document.
   - Load [`references/resolving-drift.md`](references/resolving-drift.md) as soon as any qualitative or formal check reveals a conflict.

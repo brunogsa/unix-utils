@@ -180,7 +180,7 @@ def _transcript_with_rounds(subagent_type, prompt, rounds):
 @pytest.fixture
 def hook_module(monkeypatch):
     monkeypatch.syspath_prepend(str(SCRIPT.parent))
-    spec = importlib.util.spec_from_file_location("check-review-round-cap", SCRIPT)
+    spec = importlib.util.spec_from_file_location("hooks.check-review-round-cap", SCRIPT)
     assert spec is not None and spec.loader is not None
     hook = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(hook)
@@ -231,7 +231,7 @@ def test_uses_the_total_round_count_and_points_to_the_review_loop_rule_when_deny
     reason = _deny_reason(result)
     assert f"already reviewed {SPEC_NAME} 3 times" in reason
     assert "report the open findings to the user and let them decide whether another review round is worth it." in reason
-    assert reason.rsplit(". ", 1)[-1] == "Rule: dispatch-and-verify-agents skill, section Review loops."
+    assert reason.rsplit(". ", 1)[-1] == "Rule: dispatch-and-verify-agent skill, section Review loops."
 
 
 @pytest.mark.parametrize("prefix", ["{", '{"type":"assistant","message":"incomplete assistant message"}'])
