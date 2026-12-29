@@ -213,6 +213,22 @@ def test_repair_ruff_matches_corresponding_scope_despite_ordinary_line_shifts(re
     assert "F821" in str(moved["issues"])
 
 
+@pytest.mark.parametrize("mode", ["staged", "review"])
+def test_reordering_functions_preserves_inherited_ruff_finding(repo, mode):
+    first = "def first():\n    return missing\n"
+    second = "def second():\n    subtotal = 1\n    return subtotal\n"
+    stage(repo, "orders.py", first + "\n\n" + second)
+    git(repo, "commit", "-m", "Import order calculations")
+    stage(repo, "orders.py", second + "\n\n" + first)
+    options = ("--staged",)
+    if mode == "review":
+        git(repo, "commit", "-m", "Reorder order calculations")
+        options = ("--review", "HEAD^", "HEAD")
+    report = receipt(run_checks(repo, *options, expected=0))
+    assert report["checks"]["ruff"]["status"] == "passed"
+    assert report["checks"]["ruff"]["issues"] == []
+
+
 @pytest.mark.parametrize(
     "source, expected, status", [(VALID, 0, "passed"), (INVALID, 1, "failed")],
     ids=["allow-deferred", "block-known-error"],
