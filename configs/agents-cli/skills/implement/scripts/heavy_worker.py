@@ -6,9 +6,9 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from assignment_checkout import verified_directory
-from delivery_checkpoint import locked_run, pause_checkpoint, read_records
+from delivery_checkpoint import pause_checkpoint, read_records, run_directory
 from delivery_plan import Hold, git, read_plan, ready_base
-from heavy_capacity import claim_resources, task_estimate
+from heavy_capacity import claim_resources, task_estimate, try_lock
 from machine_headroom import probe_headroom
 from worker_recovery import held_changes, worker_attempt
 
@@ -17,8 +17,6 @@ def parallel_count(options):
     options = iter(options)
     count = ""
     for arg in options:
-        if arg == "--":
-            break
         if arg in ("-n", "--numprocesses"):
             count = next(options, "")
         elif arg.startswith("--numprocesses="):
@@ -27,20 +25,53 @@ def parallel_count(options):
             count = arg[2:]
     if count in ("logical", "auto"):
         return count
-    if count.isdecimal() and int(count) > 0:
+    if count.isdecimal():
         return int(count)
-    return None
+    raise Hold("Specify -n0 for serial pytest or an explicit xdist worker count")
 
 
-def pytest_workers(command, path):
+def worker_limit(*, options, reserved):
+    options = iter(options)
+    for arg in options:
+        if arg == "--maxprocesses":
+            limit = next(options, "")
+        elif arg.startswith("--maxprocesses="):
+            limit = arg.partition("=")[2]
+        else:
+            continue
+        maximum = int(limit)
+        if maximum <= 0:
+            raise Hold("Expected a positive pytest worker limit")
+        reserved = min(reserved, maximum)
+    return reserved
+
+
+def pytest_options_start(*, command, path):
     if command[:3] == [sys.executable, "-m", "pytest"]:
-        return parallel_count(command[3:])
+        return 3
     root = Path(__file__).resolve().parents[5]
     relative = (Path(__file__).resolve().parents[3] / "run-tests.py").relative_to(root)
     runner = relative if (root / relative).is_file() else Path("run-tests.py")
-    if command[0] in (f"./{runner}", str(path / runner)) and "--" in command:
-        return parallel_count(command[command.index("--") + 1:])
+    if command[0] in (f"./{runner}", str(path / runner)):
+        if "--" not in command:
+            raise Hold("Specify pytest worker options after the runner's -- separator")
+        return command.index("--") + 1
     return None
+
+
+def pytest_invocation(*, command, path, estimate):
+    start = pytest_options_start(command=command, path=path)
+    if start is None:
+        return None, command
+    options = command[start:]
+    if "--" in options:
+        options = options[:options.index("--")]
+    workers = parallel_count(options)
+    if workers and estimate:
+        maximum = worker_limit(options=options, reserved=estimate.cpu)
+        end = start + len(options)
+        command = [*command[:end], f"--maxprocesses={maximum}", *command[end:]]
+    return workers, command
 
 
 def requested_assignment(request, task):
@@ -92,7 +123,7 @@ def start_worker(request, task, kind, command, leases):
     worker = requested_assignment(request, task)
     estimate = task_estimate(request, task)
     path = verified_directory(worker)
-    workers = pytest_workers(command, path)
+    workers, command = pytest_invocation(command=command, path=path, estimate=estimate)
     if kind != ("xdist" if workers else "cpu"):
         raise Hold("Worker kind must match the CPU or parallel pytest invocation")
     verdict = probe_headroom(request.get("timeout_seconds", 30))
@@ -100,7 +131,11 @@ def start_worker(request, task, kind, command, leases):
     environment = worker_environment(worker)
     if workers and slots:
         environment["UNIX_UTILS_WORKER_SLOTS"] = ",".join(f"{index}:{fd}" for index, fd in slots.items())
-    with locked_run(request["run"]) as directory:
+    directory = run_directory(request["run"])
+    coordinator = try_lock(directory / "coordinator.lock")
+    if coordinator is None:
+        raise Hold("Run coordinator busy, retry with fresh headroom")
+    with coordinator:
         plan = read_plan(request)
         verify_assignment(request, worker, plan)
         verify_launch(worker, plan, directory)

@@ -28,11 +28,22 @@ def _optional_text(path):
         return None
 
 
-def _cgroup_directories(proc_root):
+def _unified_group(membership, *, controllers):
+    group = None
+    for line in membership.splitlines():
+        hierarchy, names, path = line.split(":", 2)
+        if controllers.intersection(names.split(",")):
+            raise ValueError(f"Cannot measure legacy cgroup controllers {names}")
+        if hierarchy == "0" and not names:
+            group = path
+    return group
+
+
+def _cgroup_directories(proc_root, *, controllers):
     membership = _optional_text(proc_root / "self/cgroup")
     if not membership:
         return
-    group = next((line[3:] for line in membership.splitlines() if line.startswith("0::/")), None)
+    group = _unified_group(membership, controllers=controllers)
     if group is None:
         return
     for line in (proc_root / "self/mountinfo").read_text().splitlines():
@@ -40,15 +51,18 @@ def _cgroup_directories(proc_root):
             continue
         root, mount = [re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), part)
                        for part in line.split()[3:5]]
+        if not Path(group).is_relative_to(root):
+            continue
         relative = Path(group).relative_to(root)
-        if ".." in relative.parts:
-            raise ValueError("Cannot locate the current cgroup")
         directory = Path(mount) / relative
+        if ".." in relative.parts or not directory.is_dir():
+            continue
         while directory != Path(mount):
             yield directory
             directory = directory.parent
         yield directory
         return
+    raise ValueError("Cannot locate the current cgroup")
 
 
 def _nonnegative(text):
@@ -58,7 +72,7 @@ def _nonnegative(text):
 
 
 def available_memory(host_bytes: int, proc_root: Path) -> int:
-    for directory in _cgroup_directories(proc_root):
+    for directory in _cgroup_directories(proc_root, controllers={"memory"}):
         maximum = _optional_text(directory / "memory.max")
         if maximum is None or maximum == "max":
             continue
@@ -83,7 +97,7 @@ def _placement_count(placement):
 
 
 def _linux_cpus(cores):
-    for directory in _cgroup_directories(Path("/proc")):
+    for directory in _cgroup_directories(Path("/proc"), controllers={"cpu", "cpuset"}):
         quota = _optional_text(directory / "cpu.max")
         if quota is not None:
             limit, period = quota.split()
