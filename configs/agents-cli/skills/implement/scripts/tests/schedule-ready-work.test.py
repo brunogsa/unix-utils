@@ -1206,7 +1206,7 @@ def test_count_detached_verification_and_stack_helpers_before_starting_the_child
     assert delivery.coordinate("status")["prs"] == {}
 
 
-def interrupted_child_with_ignored_draft(delivery):
+def interrupted_child_before_second_parent_merge(delivery):
     first = delivery.publish(2)
     delivery.publish(1)
     reservation = run_lifecycle(delivery, "reserve", "PR-3-task-3", "--helpers", "1", "--integration", "PR-3")
@@ -1214,7 +1214,11 @@ def interrupted_child_with_ignored_draft(delivery):
         delivery, "create", "PR-3", "--slot", reservation["integration"][0], "--branch", "feature-3",
         "--base", first, "--kind", "pr", "--destination", "origin/feature-3",
     )
-    path = Path(child["path"])
+    return Path(child["path"])
+
+
+def interrupted_child_with_ignored_draft(delivery):
+    path = interrupted_child_before_second_parent_merge(delivery)
     with (delivery.repo / ".git/info/exclude").open("a") as exclude:
         exclude.write("\nfeature-1.py\n")
     return write_hidden_draft(path)
@@ -1248,6 +1252,23 @@ def test_hold_only_the_interrupted_child_with_an_ignored_draft_and_start_indepen
     assert git(draft.parent, "rev-parse", "HEAD", "refs/heads/feature-3") == refs
     assert task_ids(reply) == [4], reply
     assert_held(reply, 3, draft.name)
+    assert set(delivery.coordinate("status")["prs"]) == {"PR-4"}
+
+
+def test_hold_only_the_interrupted_child_with_a_deleted_tracked_first_parent_file_and_start_independent_work(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3], 4: [4]}, parents={3: [2, 1]})
+    path = interrupted_child_before_second_parent_merge(delivery)
+    deleted = path / "feature-2.py"
+    deleted.unlink()
+    refs = git(path, "rev-parse", "HEAD", "refs/heads/feature-3")
+
+    reply = delivery.start({"PR-3": [3], "PR-4": [4]})
+
+    assert git(path, "diff", "--name-status") == f"D\t{deleted.name}"
+    assert git(path, "diff", "--cached", "--name-only") == ""
+    assert git(path, "rev-parse", "HEAD", "refs/heads/feature-3") == refs
+    assert task_ids(reply) == [4], reply
+    assert_held(reply, 3, deleted.name)
     assert set(delivery.coordinate("status")["prs"]) == {"PR-4"}
 
 
