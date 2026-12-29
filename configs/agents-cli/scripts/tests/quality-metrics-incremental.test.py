@@ -316,6 +316,7 @@ STRYKER = """#!/bin/sh
 echo 'Instrumented 1 source file(s) with 2 mutants'
 if grep -q 'dryRunOnly' "$2"; then exit 0; fi
 echo ran >> "$STRYKER_CALLS"
+if [ -n "$NODE_VERSIONS" ]; then node --version >> "$NODE_VERSIONS"; fi
 cp "$OUTCOME" "$(dirname "$2")/report.json"
 """
 
@@ -382,7 +383,44 @@ def test_completed_stryker_results_are_reused_only_with_the_same_jest_runner(
     assert evidence(repaired, "reused", "mutation") == expected
 
 
-@pytest.mark.parametrize("statuses", [[], ["Killed", "Pending"]], ids=["missing-file", "partially-classified"])
+@pytest.mark.parametrize(("node_dir", "test_script"), [
+    pytest.param(".bin", "jest", id="repository-node"),
+    pytest.param("alternate", "PATH=./node_modules/alternate:./node_modules/.bin:/usr/bin:/bin jest",
+                 id="test-script-node"),
+])
+def test_stryker_safety_changing_the_node_runtime_used_by_stryker_reruns_the_batch(
+    stryker_review, tmp_path, monkeypatch, node_dir, test_script,
+):
+    repo, measure, calls = stryker_review
+    install_stub_tool(tmp_path, monkeypatch, "node", "#!/bin/sh\necho v20.0.0\n")
+    (repo / "package.json").write_text(json.dumps({"scripts": {"test": test_script}}))
+    commit_all(repo, "configure Jest")
+    versions = tmp_path / "node-versions"
+    monkeypatch.setenv("NODE_VERSIONS", str(versions))
+    node = repo / "node_modules" / node_dir / "node"
+    node.parent.mkdir(exist_ok=True)
+    write_shell_stub(node, "#!/bin/sh\necho v22.0.0\n")
+    original = measure(["Killed", "Killed"])
+    assert versions.read_text().splitlines() == ["v22.0.0"]
+    assert original["mutation_summary"]["killed"] == 2
+    previous = private_json(tmp_path / "previous.json", original)
+    same_tree_repair(repo)
+    node.unlink()
+    write_shell_stub(node, "#!/bin/bash\necho v24.0.0\n")
+
+    repaired = measure(["Killed", "Survived"], "--reuse-report", previous)
+
+    assert calls.read_text().splitlines() == ["ran", "ran"]
+    assert versions.read_text().splitlines() == ["v22.0.0", "v24.0.0"]
+    assert repaired["mutation_summary"] == {"killed": 1, "survived": 1, "not_run_ranges": 0}
+    assert evidence(repaired, "reused", "mutation") == []
+
+
+@pytest.mark.parametrize("statuses", [
+    pytest.param([], id="missing-file"),
+    pytest.param(["Killed", "Pending"], id="partially-classified"),
+    pytest.param(["Killed"], id="stryker_safety-fewer-results-than-mutants-in-the-dry-run"),
+])
 def test_repair_safety_a_stryker_estimate_without_classified_results_cannot_supply_reusable_evidence(
     stryker_review, tmp_path, monkeypatch, statuses,
 ):
@@ -391,6 +429,7 @@ def test_repair_safety_a_stryker_estimate_without_classified_results_cannot_supp
     original = measure(statuses)
     assert calls.read_text().splitlines() == ["ran"]
     assert original["mutation_estimates"][0]["mutants"] == 2
+    assert original["mutation_estimates"][0]["mutant_source"] == "stryker dry run"
     previous = private_json(tmp_path / "previous.json", original)
     same_tree_repair(repo)
 
