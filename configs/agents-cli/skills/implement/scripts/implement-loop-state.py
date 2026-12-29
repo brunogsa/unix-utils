@@ -1,21 +1,4 @@
 #!/usr/bin/env python3
-# implement-loop-state.py - Pure verdict script for the
-# /implement task loop.
-#
-# Usage:
-#   implement-loop-state.py <state-file>
-#   implement-loop-state.py --budget <state-file>
-#
-#   implement-loop-state.py --next-eligible <state-file>
-#   implement-loop-state.py --eligible-set <state-file>.
-#
-# stdin: none.
-# stdout: one JSON verdict/answer object (shape depends on the
-# flag).
-#
-# exit: 0 on success, 1 on usage error, missing/invalid state
-# file, or (no-flag mode) a phase this script has no verdict
-# for.
 
 from __future__ import annotations
 
