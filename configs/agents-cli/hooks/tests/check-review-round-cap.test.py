@@ -180,7 +180,7 @@ def _transcript_with_rounds(subagent_type, prompt, rounds):
 @pytest.fixture
 def hook_module(monkeypatch):
     monkeypatch.syspath_prepend(str(SCRIPT.parent))
-    spec = importlib.util.spec_from_file_location("check-review-round-cap", SCRIPT)
+    spec = importlib.util.spec_from_file_location("hooks.check-review-round-cap", SCRIPT)
     assert spec is not None and spec.loader is not None
     hook = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(hook)

@@ -1,4 +1,5 @@
 import importlib.util
+import io
 import json
 import sys
 from pathlib import Path
@@ -108,13 +109,17 @@ def test_a_missing_assignment_blocks_integration_even_when_its_parent_is_verifie
     assert "missing" in result.stderr.lower()
 
 
-def test_a_missing_child_holds_integration_even_when_the_last_assignment_is_verified(monkeypatch):
+@pytest.fixture
+def policy(monkeypatch):
     monkeypatch.syspath_prepend(str(SCRIPT.parent))
     spec = importlib.util.spec_from_file_location("hooks.check-subagent-dispatch-policy", SCRIPT)
     assert spec is not None and spec.loader is not None
     policy = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(policy)
+    return policy
 
+
+def test_a_missing_child_holds_integration_even_when_the_last_assignment_is_verified(policy):
     holds = policy.scope_holds({
         "paused": False,
         "assignments": ["editor/tests", "editor"],
@@ -140,14 +145,30 @@ def test_the_cli_reports_an_unresolved_child_before_a_verified_parent(observed, 
 
 
 @pytest.mark.parametrize("assignments", [["editor"], ["editor", "editor/tests"]])
-def test_accepts_verified_work_when_active(assignments):
-    result = check_scope({
+def test_accepts_verified_work_when_active(assignments, policy, monkeypatch):
+    scope = {
         "paused": False,
         "assignments": assignments,
         "observed": dict.fromkeys(reversed(assignments), "verified"),
+    }
+
+    result = check_scope(scope)
+    assert result.returncode == 0
+
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(scope)))
+    assert policy.check_scope() == 0
+
+
+def test_active_verification_rejects_race_permission_without_a_launch():
+    result = check_scope({
+        "paused": False,
+        "assignments": ["editor"],
+        "observed": {"editor": "verified"},
+        "permissions": ["race"],
     })
 
-    assert result.returncode == 0
+    assert result.returncode == 2
+    assert "launch for permission checks" in result.stderr
 
 
 @pytest.mark.parametrize("source", ["", "{", "null", "[]", "{}"])
@@ -292,6 +313,17 @@ def test_rejects_a_malformed_launch(first_launch, changes):
 
     assert result.returncode == 2
     assert result.stderr.strip()
+
+
+@pytest.mark.parametrize("field", ["authorized", "writes", "writes_allowed"])
+def test_rejects_incomplete_launch_authority(first_launch, field):
+    first_launch["launch"].update(writes=True, writes_allowed=True)
+    del first_launch["launch"][field]
+
+    result = check_scope(first_launch)
+
+    assert result.returncode == 2
+    assert field in result.stderr.split()
 
 
 def test_a_launch_cannot_reuse_an_existing_assignment_id(first_launch):
