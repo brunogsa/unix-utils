@@ -35,6 +35,7 @@ from quality_metrics.vitest_workspace import (
 )
 
 STRYKER = NODE_TOOLS_BIN / "stryker"
+STRYKER_DRY_RUN = "stryker dry run"
 
 # Two workers leave the machine headroom for the human's work.
 STRYKER_CONCURRENCY = 2
@@ -324,7 +325,7 @@ def estimate_javascript_file(tree, path, ranges, deadline, tools=StrykerTools())
         raise ToolError(f"Stryker dry run failed on {path}: {output}")
     counted = STRYKER_INSTRUMENTED_LINE.search(result.stdout + result.stderr)
     if counted:
-        mutants, mutant_source = int(counted.group(1)), "stryker dry run"
+        mutants, mutant_source = int(counted.group(1)), STRYKER_DRY_RUN
     else:
         text = (Path(tree) / path).read_text()
         mutants, mutant_source = line_estimate(text, ranges, JS_COMMENT_PREFIXES, "Stryker printed no mutant count")

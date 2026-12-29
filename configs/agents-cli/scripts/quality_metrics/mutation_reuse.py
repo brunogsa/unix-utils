@@ -1,13 +1,15 @@
 import os
 import re
+import shutil
 from collections import defaultdict
 from pathlib import Path
 
-from quality_metrics.mutation import STRYKER
+from quality_metrics.mutation import STRYKER, STRYKER_DRY_RUN
 from quality_metrics.mutation_python import _declares_mutmut
 from quality_metrics.mutation_python_groups import test_imports
 from quality_metrics.mutation_workload import MUTMUT_VERSION
 from quality_metrics.python_test_selection import SKIPPED_FOLDER_NAMES, imported_file
+from quality_metrics.sourcing import jest_env
 from quality_metrics.touched import file_text_at, GitError
 from quality_metrics.vitest_workspace import REPO_VITEST, is_vitest_workspace, runner_workspace_of
 
@@ -59,6 +61,13 @@ def _affected_python(tree, candidates, changes, old_head):
     return _transitive_dependents(changes | dynamic | old_targets, imports, texts)
 
 
+def _stryker_node(*, tree, workspace):
+    directories = os.get_exec_path(jest_env(tree, workspace))
+    search_path = os.pathsep.join(str(workspace / directory) for directory in directories)
+    node = shutil.which("node", path=search_path)
+    return Path(node).resolve() if node else None
+
+
 def _mutation_tools(metrics, tree, group, is_python):
     if is_python:
         runner = metrics.engine("mutation_python", "mutation_workload", "mutmut_forecast", "mutmut_readback",
@@ -68,7 +77,8 @@ def _mutation_tools(metrics, tree, group, is_python):
     runner_path = REPO_VITEST if is_vitest_workspace(workspace) else REPO_VITEST.with_name("jest")
     runner = metrics.tool((tree / runner_path).resolve())
     engine = metrics.engine("mutation", "sourcing", "vitest_workspace", "mutation_budget", "jest_specs")
-    return [metrics.tool("node"), metrics.tool(STRYKER), runner, engine]
+    node = _stryker_node(tree=tree, workspace=workspace)
+    return [metrics.tool(node) if node else None, metrics.tool(STRYKER), runner, engine]
 
 
 def _mutation_keys(metrics, group, tools):
@@ -88,7 +98,10 @@ def _completed(path, result):
     killed = result.get("killed_by_path", {}).get(path)
     if killed is None or any(row.get("pessimistic") for row in survivors):
         return None
-    return {"killed": killed, "survivors": survivors, "estimate": estimates[0]}
+    estimate = estimates[0]
+    if estimate.get("mutant_source") == STRYKER_DRY_RUN and killed + len(survivors) != estimate["mutants"]:
+        return None
+    return {"killed": killed, "survivors": survivors, "estimate": estimate}
 
 
 def _merge_completed(group, saved, result):
