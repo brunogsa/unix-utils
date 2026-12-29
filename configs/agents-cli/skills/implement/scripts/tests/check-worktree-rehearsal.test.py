@@ -1042,3 +1042,38 @@ class TestPortableWorkerLock:
         assert "lock" in result.stderr.lower()
         assert "Traceback" not in result.stderr
         assert result.stdout == ""
+
+
+def assert_worker_flag_hold(candidate):
+    result = candidate.check()
+    assert result.returncode == 1, result.stdout
+    diagnostic = result.stderr.lower()
+    assert "worker" in diagnostic
+    assert any(term in diagnostic for term in ("read", "lock", "flag", "platform")), result.stderr
+    assert "Traceback" not in result.stderr
+    assert result.stdout == ""
+
+
+class TestWorkerFlagFamily:
+    @pytest.mark.parametrize("initial_flags,last_flags", [
+        pytest.param(16777216, 524288, id="darwin-then-linux"),
+        pytest.param(524288, 16777216, id="linux-then-darwin"),
+    ])
+    def test_rejects_mixed_worker_reads_even_when_only_the_last_read_differs(
+        self, *, candidate, initial_flags, last_flags,
+    ):
+        audit = candidate.observed["worker"]["audit"]
+        reads = [event for event in audit if event["event"] == "open" and event["mode"] == "r"]
+        for read in reads[:-1]:
+            read["flags"] = initial_flags
+        reads[-1]["flags"] = last_flags
+        assert_worker_flag_hold(candidate)
+
+    @pytest.mark.parametrize("lock_flags", [pytest.param(557121, id="arm64"), pytest.param(655425, id="generic")])
+    def test_rejects_linux_coordinator_lock_flags_with_darwin_reads(self, *, candidate, lock_flags):
+        replay_capture(candidate)
+        candidate.observed["worker"]["audit"][-1]["flags"] = lock_flags
+        assert_worker_flag_hold(candidate)
+
+    def test_rejects_darwin_coordinator_lock_flags_with_linux_reads(self, linux_worker):
+        assert_worker_flag_hold(linux_worker(lock_flags=16777985))
