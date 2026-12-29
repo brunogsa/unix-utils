@@ -11,8 +11,6 @@ from unittest.mock import Mock
 
 import pytest
 
-from checkout_roots import selected_checkouts
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import SCRIPTS_DIR, commit_all, git, head_of, make_repo
@@ -27,6 +25,8 @@ from quality_metrics.python_test_selection import MUTANTS_FOLDER, checkout_scrip
 from quality_metrics.tools import ToolError
 from quality_metrics.touched import GitError, file_text_at, symbolic_links_at
 from quality_metrics.type_check import NODE_TOOLS_BIN
+
+pytest_plugins = ["checkout_roots"]
 
 TSC = NODE_TOOLS_BIN / "tsc"
 CHECKOUT_SCRIPTS = checkout_scripts_dir()

@@ -9,15 +9,15 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-TESTS = Path(__file__).resolve().parent
-sys.path.insert(0, str(TESTS))
-sys.path.insert(0, str(TESTS.parent))
 from rehearsal_comparison import compare_runs
 from rehearsal_observations import pinned_checkout, record_observation, reserve_output
 from delivery_plan import Hold
 from rehearsal_publication import simulate, validate_order
 
+TESTS = Path(__file__).resolve().parent
 CHECKS = runpy.run_path(str(TESTS / "check-worktree-rehearsal.test.py"))
 DRAFTS = tuple(CHECKS["BASES"])
 OPERATIONS = ("create", "update")

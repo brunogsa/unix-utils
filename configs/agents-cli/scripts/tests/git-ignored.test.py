@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from checkout_roots import selected_checkouts
+pytest_plugins = ["checkout_roots"]
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS_DIR))

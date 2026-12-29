@@ -4,8 +4,6 @@ from pathlib import Path
 
 import pytest
 
-from checkout_roots import selected_checkouts
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import install_stub_tool
@@ -23,6 +21,8 @@ from quality_metrics_crap_coverage_support import (
 )
 from quality_metrics.javascript_coverage import find_node_test_files
 from quality_metrics.sourcing import run_repo_jest
+
+pytest_plugins = ["checkout_roots"]
 
 
 class TestDeferredCoverage:

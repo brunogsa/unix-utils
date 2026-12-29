@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from checkout_roots import selected_checkouts
+pytest_plugins = ["checkout_roots"]
 
 SCRIPT = Path(__file__).resolve().parent.parent / "trace-tac.py"
 CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT

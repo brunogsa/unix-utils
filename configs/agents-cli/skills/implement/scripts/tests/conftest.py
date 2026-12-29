@@ -8,9 +8,9 @@ from unittest.mock import patch
 
 import pytest
 
-TESTS = Path(__file__).resolve().parent
-sys.path.insert(0, str(TESTS))
-sys.path.insert(0, str(TESTS.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 import rehearsal_capacity
 import rehearsal_cleanup
 import rehearsal_comparison as checks
