@@ -149,18 +149,22 @@ class Delivery:
             for tasks in groups.values() for task in tasks
         }
 
+    def task_lines(self, task):
+        status = "[Done] " if task in self.done else ""
+        lines = [f"### {task}. {status}Update feature {task}", ""]
+        if task in self.needs:
+            lines.append("**Depends on**:")
+            lines.extend(f"- Task {parent}" for parent in self.needs[task])
+        else:
+            lines.append("**Depends on**: none")
+        lines.append("")
+        return lines
+
     def write_plan(self):
         lines = ["## Task Breakdown", ""]
         for tasks in self.groups.values():
             for task in tasks:
-                status = "[Done] " if task in self.done else ""
-                lines.extend([f"### {task}. {status}Update feature {task}", ""])
-                if task in self.needs:
-                    lines.append("**Depends on**:")
-                    lines.extend(f"- Task {parent}" for parent in self.needs[task])
-                else:
-                    lines.append("**Depends on**: none")
-                lines.append("")
+                lines.extend(self.task_lines(task))
         lines.extend(["## PR Breakdown", ""])
         if self.request["mode"] != "auto":
             lines.extend(["Mode: " + self.request["mode"], ""])
