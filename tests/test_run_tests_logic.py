@@ -126,14 +126,18 @@ def test_main_reports_the_gate_and_suite_outcomes(
     make_executable(fake_pytest)
     calls = []
 
-    def launch(command, *, stdin, stdout, stderr=None):
+    monkeypatch.setattr(runner, "worker_descriptors", lambda: (7, 8))
+
+    def launch(command, *, stdin, stdout, stderr=None, pass_fds=None):
         calls.append(command)
         assert stdin == subprocess.DEVNULL
         if command[0] == str(gate):
+            assert pass_fds is None
             assert stdout == subprocess.PIPE
             if outcome.parent_signal is not None:
                 signal.raise_signal(outcome.parent_signal)
             return FinishedChild(outcome.gate_status, b"HEADROOM=NO-GO\n")
+        assert pass_fds == (7, 8)
         assert stderr == subprocess.STDOUT
         stdout.write(b"sandbox pytest log\n")
         return FinishedChild(outcome.pytest_status)
@@ -209,9 +213,13 @@ def timed_main(runner, monkeypatch, tmp_path, capsys):
                     signal.raise_signal(stop_signal)
                 return super().wait(timeout=timeout)
 
-        def launch(command, *, stdin, stdout, stderr=None):
+        monkeypatch.setattr(runner, "worker_descriptors", lambda: (9,))
+
+        def launch(command, *, stdin, stdout, stderr=None, pass_fds=None):
             if command[0] == str(gate):
+                assert pass_fds is None
                 return TimedChild(0)
+            assert pass_fds == (9,)
             if pytest_status == pytest.ExitCode.USAGE_ERROR:
                 stdout.write(b"ERROR: usage error: argument -k: expected one argument\n")
             elif pytest_status:
@@ -519,7 +527,10 @@ def test_stop_during_pytest_wait_reaps_child_and_discards_partial_log(runner, mo
     child = InterruptingPytest(request)
     monkeypatch.setattr(runner.shutil, "which", lambda command: command)
 
-    def launch(command, *, stdin, stdout, stderr):
+    monkeypatch.setattr(runner, "worker_descriptors", lambda: (10,))
+
+    def launch(command, *, stdin, stdout, stderr, pass_fds):
+        assert pass_fds == (10,)
         stdout.write(b"partial pytest output")
         return child
 

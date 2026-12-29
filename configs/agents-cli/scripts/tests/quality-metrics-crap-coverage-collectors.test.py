@@ -23,6 +23,7 @@ from quality_metrics_crap_coverage_support import (
     load_declaration,
     python_target,
 )
+from quality_metrics.coverage_result import read_produced_lcov, report_start_ns
 from quality_metrics.javascript_coverage import find_node_test_files
 from quality_metrics.sourcing import run_repo_jest
 
@@ -78,9 +79,10 @@ class TestGoModulePathLcovNames:
         if go_mod is not None:
             (tmp_path / "go.mod").write_text(go_mod)
         lcov_file = tmp_path / "report.lcov"
+        started_ns = report_start_ns(lcov_file)
         lcov_file.write_text(lcov_report(source_name, {1: 1, 2: 0}))
 
-        result = collection.read_fresh_lcov(lcov_file, tmp_path, run_started=0)
+        result = read_produced_lcov(lcov_file=lcov_file, repo_dir=tmp_path, started_ns=started_ns)
 
         assert result.hits_by_file == {expected: {1: 1, 2: 0}}
 
@@ -93,10 +95,11 @@ class TestLcovPathForms:
         # changed file repo-relative.
         absolute_source = tmp_path / SOURCE_FILE
         lcov_file = tmp_path / "report.lcov"
+        started_ns = report_start_ns(lcov_file)
         lcov_file.write_text(
             lcov_report(absolute_source, {1: 1, 2: 1, 3: 0, 4: 1})
         )
-        result = collection.read_fresh_lcov(lcov_file, tmp_path, run_started=0)
+        result = read_produced_lcov(lcov_file=lcov_file, repo_dir=tmp_path, started_ns=started_ns)
 
         records = crap_coverage.measure(
             python_target({1, 2, 3, 4}, repo_path=SOURCE_FILE), ["coverage"],

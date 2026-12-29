@@ -102,14 +102,6 @@ def no_fresh_coverage(repo_dir):
     return NoFreshCoverageError(f"the passing coverage run wrote no coverage data under {repo_dir}")
 
 
-def read_fresh_lcov(lcov_file, repo_dir, run_started):
-    """Hits from the lcov file, or no data when it is missing or
-    predates the run; names are made relative to `repo_dir`."""
-    if not lcov_file.exists() or lcov_file.stat().st_mtime < run_started:
-        raise no_fresh_coverage(repo_dir)
-    return _read_lcov(lcov_file=lcov_file, repo_dir=repo_dir)
-
-
 def _read_lcov(*, lcov_file, repo_dir):
     hits_by_file = parse_lcov(lcov_file.read_text())
     return CoverageResult(
