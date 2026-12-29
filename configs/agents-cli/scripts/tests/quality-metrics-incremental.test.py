@@ -384,9 +384,10 @@ def test_completed_stryker_results_are_reused_only_with_the_same_jest_runner(
 
 
 @pytest.mark.parametrize(("node_dir", "test_script"), [
-    pytest.param(".bin", "jest", id="repository-node"),
-    pytest.param("alternate", "PATH=./node_modules/alternate:./node_modules/.bin:/usr/bin:/bin jest",
+    pytest.param("node_modules/.bin", "jest", id="repository-node"),
+    pytest.param("node_modules/alternate", "PATH=./node_modules/alternate:./node_modules/.bin:/usr/bin:/bin jest",
                  id="test-script-node"),
+    pytest.param(".tools", "PATH=./.tools:./node_modules/.bin:/usr/bin:/bin jest", id="ignored_runtime"),
 ])
 def test_stryker_safety_changing_the_node_runtime_used_by_stryker_reruns_the_batch(
     stryker_review, tmp_path, monkeypatch, node_dir, test_script,
@@ -394,10 +395,13 @@ def test_stryker_safety_changing_the_node_runtime_used_by_stryker_reruns_the_bat
     repo, measure, calls = stryker_review
     install_stub_tool(tmp_path, monkeypatch, "node", "#!/bin/sh\necho v20.0.0\n")
     (repo / "package.json").write_text(json.dumps({"scripts": {"test": test_script}}))
+    if node_dir == ".tools":
+        (repo / ".gitignore").write_text("node_modules/\n.tools/\n")
+        write_shell_stub(repo / "node_modules/.bin/node", "#!/bin/sh\necho v20.0.0\n")
     commit_all(repo, "configure Jest")
     versions = tmp_path / "node-versions"
     monkeypatch.setenv("NODE_VERSIONS", str(versions))
-    node = repo / "node_modules" / node_dir / "node"
+    node = repo / node_dir / "node"
     node.parent.mkdir(exist_ok=True)
     write_shell_stub(node, "#!/bin/sh\necho v22.0.0\n")
     original = measure(["Killed", "Killed"])
