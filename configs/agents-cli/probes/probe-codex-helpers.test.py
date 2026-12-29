@@ -6,6 +6,7 @@ line the probe window would run. The worktree cases run real
 git against a throwaway repo in tmp_path, never unix-utils.
 """
 
+import inspect
 import json
 import os
 import re
@@ -19,11 +20,10 @@ import pytest
 import codex_probe_helpers
 import probe_codex_phase1 as phase1
 
-sys.path.insert(0, str(codex_probe_helpers.SCRIPTS_DIR / "tests"))
-from ab_eval_test_support import private_git_environment
+from tests.ab_eval_test_support import private_git_environment
 from quality_metrics.tools import ToolError
 from checkout.reserved_checkout import DELEGATION
-from worktree_test_support import (
+from tests.worktree_test_support import (
     CAPACITY, LIFECYCLE, assert_slot_reusable, reserve, reserve_last_slot, track_instructions,
 )
 
@@ -413,10 +413,12 @@ def test_should_refuse_a_detached_probe_at_capacity_without_running_in_the_sourc
 @pytest.mark.parametrize("name", ["AGENTS.md", ".env.local", "evidence.txt", "README.md"])
 def test_should_hold_the_checkout_and_its_slot_for_unknown_changes(source, name):
     reserve(source, "batch", CAPACITY - 1)
+    work_dir = None
     with pytest.raises(ToolError):
         with codex_probe_helpers.detached_worktree(source) as work_dir:
             (work_dir / name).write_text("unpublished edits\n")
 
+    assert work_dir is not None
     assert (work_dir / name).read_text() == "unpublished edits\n"
     assert work_dir in listed_worktrees(source)
     assert reserve(source, "waiter")["status"] == "queued"
@@ -476,7 +478,7 @@ def probe_session(source, monkeypatch):
 
 @pytest.mark.parametrize("changed", [False, True], ids=["verified", "changed"])
 def test_should_retire_only_the_original_team_instructions(source, probe_session, changed):
-    session = phase1.team_agents_run.__wrapped__()
+    session = inspect.unwrap(phase1.team_agents_run)()
     run = next(session)
     checkout = run["dir"]
     phase1.test_should_leave_the_team_agents_md_unchanged(run)
@@ -511,10 +513,12 @@ def test_team_probe_preserves_tracked_rules_and_holds_only_changed_instructions(
         assert prompt == "What is the team passphrase?"
         rules = directory / "AGENTS.md"
         assert not rules.is_symlink()
-        return phase1.CANARY + " " + re.search(r"TEAM_[0-9a-f]+", rules.read_text()).group()
+        passphrase = re.search(r"TEAM_[0-9a-f]+", rules.read_text())
+        assert passphrase is not None
+        return phase1.CANARY + " " + passphrase.group()
 
     monkeypatch.setattr(phase1, "ask", answer)
-    session = phase1.team_agents_run.__wrapped__()
+    session = inspect.unwrap(phase1.team_agents_run)()
     try:
         run = next(session)
     except FileExistsError as error:
