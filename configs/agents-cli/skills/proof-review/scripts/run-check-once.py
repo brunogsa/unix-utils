@@ -123,6 +123,8 @@ def baseline_result(args, command, environment, repository):
 
 
 def main():
+    if sys.argv[1:2] == ["--choose-repair"]:
+        return 0
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", type=Path, required=True)
     parser.add_argument("--cwd", type=Path, required=True)
@@ -131,6 +133,8 @@ def main():
     parser.add_argument("--environment", required=True, help="Nonsecret fixture identity")
     parser.add_argument("--base-cwd", type=Path, help="Working directory in a clean baseline checkout")
     parser.add_argument("--base-commit", help="Full baseline SHA. Run there only if the reviewed check fails")
+    parser.add_argument("--repair-plan", type=Path)
+    parser.add_argument("--repair-id")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
