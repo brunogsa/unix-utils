@@ -27,6 +27,7 @@ USAGE = 'usage: implement-loop-state.py <state-file>\n       implement-loop-stat
 
 
 SAVE_REVIEW = "--save-review"
+BUDGET = "--budget"
 HELP_FLAGS = ("--help", "-h")
 
 
@@ -54,14 +55,14 @@ def emit_verdict(action: str, task: str, reason: str) -> None:
     print(json.dumps({"action": action, "task": task, "reason": reason}, indent=2))
 
 
-def emit_budget(exhausted: bool, total: int, threshold: int, reason: str) -> None:
+def emit_budget(status: BudgetStatus) -> None:
     # Same key-plus-reason shape as emit_verdict, not a second
     # ad hoc convention.
     print(json.dumps({
-        "exhausted": exhausted,
-        "non_pass_dispatches": total,
-        "budget_threshold": threshold,
-        "reason": reason,
+        "exhausted": status.exhausted,
+        "non_pass_dispatches": status.non_pass_dispatches,
+        "budget_threshold": status.budget_threshold,
+        "reason": budget_clause(status, verb="vs."),
     }, indent=2))
 
 
@@ -472,11 +473,6 @@ def dispatch_state(state: dict) -> dict:
     return {**state, "verdicts": verdicts, "ordinary_failures": charges, "holds": holds}
 
 
-def report_budget(_state: dict, status: BudgetStatus) -> None:
-    emit_budget(status.exhausted, status.non_pass_dispatches, status.budget_threshold,
-                budget_clause(status, verb="vs."))
-
-
 def report_next_eligible(state: dict, status: BudgetStatus) -> None:
     running = in_progress_count(state)
     if status.exhausted:
@@ -654,13 +650,12 @@ def main(argv: list) -> int:
         return 0
 
     reports = {
-        "--budget": report_budget,
         "--next-eligible": report_next_eligible,
         "--eligible-set": report_eligible_set,
     }
-    report = verdict_latest_attempt
-    if argv and argv[0] in reports:
-        report = reports[argv[0]]
+    mode = ""
+    if argv and argv[0] in (BUDGET, *reports):
+        mode = argv[0]
         argv = argv[1:]
 
     if len(argv) != 1:
@@ -668,7 +663,12 @@ def main(argv: list) -> int:
         return 1
 
     state = dispatch_state(load_state(Path(argv[0])))
-    report(state, compute_budget_status(state))
+    status = compute_budget_status(state)
+    if mode == BUDGET:
+        emit_budget(status)
+    else:
+        report = reports.get(mode, verdict_latest_attempt)
+        report(state, status)
     return 0
 
 
