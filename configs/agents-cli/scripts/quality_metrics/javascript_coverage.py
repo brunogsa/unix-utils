@@ -6,6 +6,7 @@ import os
 import tempfile
 from pathlib import Path
 
+from quality_metrics.checkout_sources import is_checkout_path
 from quality_metrics.coverage_result import NO_COVERAGE_DATA, RED_BUILD, read_produced_lcov, report_start_ns
 from quality_metrics.tools import run_command, ToolError
 
@@ -48,11 +49,10 @@ def find_node_test_files(repo_dir):
     found = []
     for directory, subdirs, names in os.walk(repo_dir):
         subdirs[:] = [d for d in subdirs if d not in NODE_TEST_SKIPPED_DIRS]
-        found.extend(
-            os.path.relpath(os.path.join(directory, name), repo_dir)
-            for name in names
-            if name.endswith(NODE_TEST_FILE_SUFFIX)
-        )
+        for name in names:
+            path = Path(directory) / name
+            if name.endswith(NODE_TEST_FILE_SUFFIX) and is_checkout_path(repo=repo_dir, source=path):
+                found.append(os.path.relpath(path, repo_dir))
     return sorted(found)
 
 

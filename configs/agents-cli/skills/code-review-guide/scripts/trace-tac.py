@@ -10,7 +10,7 @@ from typing import TypedDict
 SCRIPT_DIR = Path(__file__).resolve().parent
 PLAN_TASKS_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"
 
-sys.path.insert(0, str(PLAN_TASKS_SCRIPTS))
+sys.path[:0] = [str(PLAN_TASKS_SCRIPTS), str(PLAN_TASKS_SCRIPTS.parent)]
 from plan_criteria import read_task_details
 from pr_criteria import (
     CRITERION_HEADINGS_HELP,
@@ -154,12 +154,15 @@ def read_planned_titles_by_criterion(plan):
 
 
 def read_repo_test_titles(repo) -> list[TestTitle]:
+    from quality_metrics.checkout_sources import is_checkout_path
+
     tests = []
     for directory, subdirectories, files in os.walk(repo):
         subdirectories[:] = sorted(name for name in subdirectories if name not in SKIPPED_DIRS)
         for name in sorted(files):
-            if TEST_FILE.search(name):
-                tests += read_file_tests(Path(directory) / name, repo=repo)
+            path = Path(directory) / name
+            if TEST_FILE.search(name) and is_checkout_path(repo=repo, source=path):
+                tests += read_file_tests(path, repo=repo)
     return tests
 
 

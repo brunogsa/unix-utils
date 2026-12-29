@@ -10,7 +10,7 @@ from pathlib import Path
 from quality_metrics.checkout_sources import is_safe_source
 from quality_metrics.tools import ToolError, run_command, run_tool
 from quality_metrics.touched import FULL_COMMIT_ID
-from reserved_checkout import WorktreeQueued, reserved_checkout
+from reserved_checkout import WorktreeQueued, provisioned_dependency, reserved_checkout
 
 # The node tools `install.sh` installs into a gitignored folder
 # beside this package, which no export or fresh worktree holds.
@@ -18,6 +18,14 @@ NODE_MODULES_DIR = Path(__file__).resolve().parent / "node_tools" / "node_module
 
 # `git status` given no path reports the whole tree.
 WHOLE_CHECKOUT = ()
+DEPENDENCY_DIRECTORY = "node_modules"
+
+
+def _has_provisioned_packages(repo_dir):
+    repo = Path(repo_dir).resolve()
+    if repo.parent.name != ".worktrees" or not (repo / DEPENDENCY_DIRECTORY).is_symlink():
+        return False
+    return provisioned_dependency(repo, DEPENDENCY_DIRECTORY) is not None
 
 
 @contextmanager
@@ -35,11 +43,13 @@ def head_tree(repo_dir, head_ref):
         yield Path(head_dir)
 
 
-def is_clean_checkout_of(repo_dir, head_ref, paths):
+def is_clean_checkout_of(repo_dir, head_ref, paths, *, allow_provisioned_packages=False):
     """Whether the checkout sits on the head ref's commit with
     no uncommitted edit to any of the paths, so it holds the
     same files an export of the ref would."""
-    is_clean = _pinned_checkout_is_clean(repo_dir, head_ref, paths)
+    is_clean = _pinned_checkout_is_clean(
+        repo_dir, head_ref, paths, allow_provisioned_packages=allow_provisioned_packages,
+    )
     if is_clean is not None:
         return is_clean
     checkout_sha = _commit_sha(repo_dir=repo_dir, ref="HEAD")
@@ -56,7 +66,7 @@ def _commit_sha(*, repo_dir, ref) -> str | None:
     return commit.stdout.strip() if commit.returncode == 0 else None
 
 
-def _pinned_checkout_is_clean(repo_dir, head_ref, paths) -> bool | None:
+def _pinned_checkout_is_clean(repo_dir, head_ref, paths, *, allow_provisioned_packages) -> bool | None:
     if not head_ref or not FULL_COMMIT_ID.fullmatch(head_ref):
         return None
     status = run_command([
@@ -73,7 +83,11 @@ def _pinned_checkout_is_clean(repo_dir, head_ref, paths) -> bool | None:
         r"(?:# branch\.ab (?:\+[0-9]+ -[0-9]+|\+\? -\?)\x00)?)?"
         r"(?:# stash [1-9][0-9]*\x00)?"
     )
-    return re.fullmatch(clean_status, remaining_status) is not None
+    untracked_packages = f"? {DEPENDENCY_DIRECTORY}\x00"
+    if re.fullmatch(clean_status, remaining_status):
+        return True
+    has_only_packages = re.fullmatch(clean_status + re.escape(untracked_packages), remaining_status)
+    return allow_provisioned_packages and has_only_packages is not None and _has_provisioned_packages(repo_dir)
 
 
 @contextmanager
@@ -85,7 +99,8 @@ def clean_checkout_of(repo_dir, head_ref):
     if not revision:
         raise ToolError(f"Cannot resolve {head_ref} in {repo_dir}")
     try:
-        with reserved_checkout(repo_dir, revision, "metrics") as worktree:
+        required = [DEPENDENCY_DIRECTORY] if _has_provisioned_packages(repo_dir) else []
+        with reserved_checkout(repo_dir, revision, "metrics", required=required) as worktree:
             with _installed_tools(repo_dir, worktree):
                 yield worktree
     except WorktreeQueued:

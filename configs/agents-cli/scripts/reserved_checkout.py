@@ -74,11 +74,12 @@ def _reservation(repo, item):
 
 
 @contextmanager
-def reserved_checkout(repo, revision, item):
+def reserved_checkout(repo, revision, item, *, required=()):
     repo = Path(repo).resolve()
+    requirements = [argument for name in required for argument in ("--require", name)]
     owner, reuse = _reservation(repo, item)
     try:
-        created = _lifecycle(repo, "create", *owner, "--base", revision, "--detach")
+        created = _lifecycle(repo, "create", *owner, "--base", revision, "--detach", *requirements)
     except ToolError:
         if not reuse:
             _lifecycle(repo, "reconcile", *owner)

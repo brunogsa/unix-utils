@@ -272,7 +272,9 @@ class CoverageRun:
         """
         if not self.head_ref:
             return tree
-        if not is_clean_checkout_of(self.repo_dir, self.head_ref, paths):
+        if not is_clean_checkout_of(
+            self.repo_dir, self.head_ref, paths, allow_provisioned_packages=paths == EVERY_PATH,
+        ):
             return tree
         return self.repo_dir
 

@@ -3,6 +3,17 @@ import stat
 from pathlib import Path
 
 
+def _in_checkout(*, root, target):
+    return ".worktrees" not in target.relative_to(root).parts
+
+
+def is_checkout_path(*, repo, source):
+    try:
+        return _in_checkout(root=Path(repo).resolve(strict=True), target=source.resolve(strict=True))
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
 def is_safe_source(repo, source):
     try:
         root = repo.resolve(strict=True)
@@ -10,7 +21,7 @@ def is_safe_source(repo, source):
         visited = set()
         while pending:
             target = pending.pop()
-            if ".worktrees" in target.relative_to(root).parts:
+            if not _in_checkout(root=root, target=target):
                 return False
             if target in visited or not stat.S_ISDIR(target.stat().st_mode):
                 continue
