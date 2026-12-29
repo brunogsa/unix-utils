@@ -4,10 +4,9 @@ writes the lcov report."""
 import json
 import os
 import tempfile
-import time
 from pathlib import Path
 
-from quality_metrics.coverage_result import NO_COVERAGE_DATA, RED_BUILD, read_fresh_lcov
+from quality_metrics.coverage_result import NO_COVERAGE_DATA, RED_BUILD, read_produced_lcov, report_start_ns
 from quality_metrics.tools import run_command, ToolError
 
 C8_LCOV_COMMAND = ["c8", "--reporter=lcov"]
@@ -35,13 +34,12 @@ def collect_javascript(repo_dir):
         test_command = [
             *C8_LCOV_COMMAND, f"--reports-dir={reports_dir}", *wrapped_command,
         ]
-        run_started = time.time()
+        lcov_file = Path(reports_dir) / "lcov.info"
+        started_ns = report_start_ns(lcov_file)
         test_run = run_command(test_command, cwd=repo_dir)
         if test_run.returncode != 0:
             return RED_BUILD
-        return read_fresh_lcov(
-            Path(reports_dir) / "lcov.info", repo_dir, run_started
-        )
+        return read_produced_lcov(lcov_file=lcov_file, repo_dir=repo_dir, started_ns=started_ns)
 
 
 def find_node_test_files(repo_dir):
