@@ -54,6 +54,8 @@ BASES = {"1": "master", "2": "master", "3": "draft-2", "4": "draft-3",
 
 
 def git(*args, repo):
+    if args[0] in {"ls-tree", "status"}:
+        return delivery_checks.git_read(repo, *args)
     return subprocess.check_output(
         ["git", "-C", repo, "-c", "user.name=Casey", "-c", "user.email=casey@example.org",
          "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", *args],

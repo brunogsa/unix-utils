@@ -57,7 +57,9 @@ def capture_window(capture_start):
 
 @pytest.fixture(scope="module")
 def worker_capture(rehearsal, capture_start):
-    with sandbox(Path(rehearsal["output"]) / rehearsal["run"]) as root:
+    workers = Path(rehearsal["output"]) / "workers"
+    workers.mkdir(mode=0o700)
+    with sandbox(workers / rehearsal["run"]) as root:
         observed = clean_worker(root, rehearsal["run"], Path(rehearsal["checkout"]), rehearsal["commit"])
     record_observation(**rehearsal, scenario="worker", observed=observed)
     checks.check_controls(observed["worker_controls"])
