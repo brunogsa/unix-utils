@@ -472,6 +472,11 @@ def dispatch_state(state: dict) -> dict:
     return {**state, "verdicts": verdicts, "ordinary_failures": charges, "holds": holds}
 
 
+def report_budget(_state: dict, status: BudgetStatus) -> None:
+    emit_budget(status.exhausted, status.non_pass_dispatches, status.budget_threshold,
+                budget_clause(status, verb="vs."))
+
+
 def report_next_eligible(state: dict, status: BudgetStatus) -> None:
     running = in_progress_count(state)
     if status.exhausted:
@@ -648,28 +653,22 @@ def main(argv: list) -> int:
         sys.stdout.write(USAGE)
         return 0
 
-    mode = "verdict"
-    if argv and argv[0] in ("--budget", "--next-eligible", "--eligible-set"):
-        mode = argv[0].lstrip("-")
+    reports = {
+        "--budget": report_budget,
+        "--next-eligible": report_next_eligible,
+        "--eligible-set": report_eligible_set,
+    }
+    report = verdict_latest_attempt
+    if argv and argv[0] in reports:
+        report = reports[argv[0]]
         argv = argv[1:]
 
     if len(argv) != 1:
         sys.stderr.write(USAGE)
         return 1
 
-    state_file = Path(argv[0])
-    state = dispatch_state(load_state(state_file))
-    status = compute_budget_status(state)
-
-    if mode == "budget":
-        emit_budget(status.exhausted, status.non_pass_dispatches, status.budget_threshold,
-                    budget_clause(status, verb="vs."))
-    elif mode == "next-eligible":
-        report_next_eligible(state, status)
-    elif mode == "eligible-set":
-        report_eligible_set(state, status)
-    else:
-        verdict_latest_attempt(state, status)
+    state = dispatch_state(load_state(Path(argv[0])))
+    report(state, compute_budget_status(state))
     return 0
 
 
