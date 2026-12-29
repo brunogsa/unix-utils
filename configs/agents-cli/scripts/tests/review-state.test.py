@@ -320,6 +320,67 @@ def test_delta_dispatch_sends_only_new_regressions_changed_evidence_and_material
     assert sorted(dispatch["judge_ids"]) == sorted([ENVIRONMENT, "install-output", "package-order"])
 
 
+def test_judgment_repair_reads_a_legacy_recommendation_but_refuses_it_as_a_new_confirmed_regression():
+    from review.history import InvalidHistory, require_continuity, validate_record
+
+    record = with_finding("regression")
+    initial, current = record["rounds"]
+    current["candidates"][0]["severity"] = "Recommended"
+    previous = record_for(deepcopy(initial))
+    expected = record["assignment"]
+    saved = validate_record(previous, expected_assignment=previous["assignment"], actual_revision=initial["revision"])
+    proposed = validate_record(record, expected_assignment=expected, actual_revision=current["revision"])
+    with pytest.raises(InvalidHistory, match="severity"):
+        require_continuity(previous=previous, history=record, saved=saved, proposed=proposed)
+
+
+def pending_regression(key: str, evidence: str) -> dict:
+    return dict(id=key, category="regression", severity="Important", aliases=[], evidence=evidence)
+
+
+def previously_rejected(previous: dict, claim: dict) -> dict:
+    return dict(claim, ruling="rejected", reason="Matches the baseline", ruling_id=claim["id"],
+                ruling_revision=previous["revision"], ruling_round=1)
+
+
+def test_judgment_repair_filters_unchanged_aliases_and_recommendations_even_without_focus(tmp_path):
+    record = pending_follow_up()
+    previous, current = record["rounds"]
+    del current["focus"]
+    link = pending_regression("install-link", "The installer uses a relative link")
+    output = pending_regression("install-output", "Batch mode suppresses progress messages")
+    previous["candidates"].extend([
+        previously_rejected(previous, dict(link, aliases=["symlink-target"])),
+        previously_rejected(previous, output),
+    ])
+    current["candidates"] = [
+        dict(link, id="symlink-target"),
+        dict(pending_regression("prompt", "Batch mode asks for confirmation"), severity="Recommended"),
+        dict(output, evidence="Batch output now omits failed packages"),
+        pending_regression(ENVIRONMENT, "The virtual environment resolves to a sibling checkout"),
+        dict(pending_regression("rollback", "The installer omits the required rollback"), category="requirement"),
+    ]
+    dispatch = pending_dispatch(tmp_path, record)
+    assert dispatch["changed_paths"] is None
+    assert sorted(dispatch["judge_ids"]) == sorted(["install-output", ENVIRONMENT, "rollback"])
+
+
+@pytest.mark.parametrize("evidence", ["The installer uses a relative link ", "The installer  uses a relative link"])
+def test_judgment_repair_skips_whitespace_only_changes_but_keeps_new_and_changed_regressions(tmp_path, evidence):
+    record = pending_follow_up()
+    previous, current = record["rounds"]
+    link = pending_regression("install-link", "The installer uses a relative link")
+    output = pending_regression("install-output", "Batch mode suppresses progress messages")
+    previous["candidates"].extend([previously_rejected(previous, link), previously_rejected(previous, output)])
+    current["candidates"] = [
+        dict(link, evidence=evidence),
+        dict(output, evidence="Batch output now omits failed packages"),
+        pending_regression(ENVIRONMENT, "The virtual environment resolves to a sibling checkout"),
+    ]
+    dispatch = pending_dispatch(tmp_path, record)
+    assert sorted(dispatch["judge_ids"]) == sorted(["install-output", ENVIRONMENT])
+
+
 @pytest.mark.parametrize(("field", "value"), [
     pytest.param("affected_reviewers", ["unknown-reviewer"], id="unknown-reviewer"),
     pytest.param("applied_advisories", ["unknown-suggestion"], id="unknown-advisory"),
