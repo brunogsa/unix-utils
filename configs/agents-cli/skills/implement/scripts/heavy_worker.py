@@ -46,16 +46,6 @@ def worker_limit(*, options, reserved):
     return reserved
 
 
-def scheduled_workers(*, workers, maximum):
-    if isinstance(workers, int):
-        return min(workers, maximum)
-    try:
-        configured = int(os.environ.get("PYTEST_XDIST_AUTO_NUM_WORKERS", ""))
-    except ValueError:
-        return maximum
-    return min(configured, maximum) if configured > 0 else maximum
-
-
 def pytest_options_start(*, command, path):
     if command[:3] == [sys.executable, "-m", "pytest"]:
         return 3
@@ -79,9 +69,9 @@ def pytest_invocation(*, command, path, estimate):
     workers = parallel_count(options)
     if workers and estimate:
         maximum = worker_limit(options=options, reserved=estimate.cpu)
-        count = scheduled_workers(workers=workers, maximum=maximum)
-        end = start + len(options)
-        command = [*command[:end], "-n", str(count), *command[end:]]
+        if command[0] == sys.executable:
+            runner = Path(__file__).with_name("reserved_pytest.py")
+            command = [sys.executable, str(runner), str(maximum), *command[start:]]
     return workers, command
 
 
