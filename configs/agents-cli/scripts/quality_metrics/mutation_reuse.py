@@ -76,7 +76,7 @@ def _mutation_tools(metrics, tree, group, is_python):
     workspace = tree / runner_workspace_of(tree, next(iter(group)))
     runner_path = REPO_VITEST if is_vitest_workspace(workspace) else REPO_VITEST.with_name("jest")
     runner = metrics.tool((tree / runner_path).resolve())
-    engine = metrics.engine("mutation", "sourcing", "vitest_workspace", "mutation_budget", "jest_specs")
+    engine = metrics.engine("mutation", "mutation_reuse", "sourcing", "vitest_workspace", "mutation_budget", "jest_specs")
     node = _stryker_node(tree=tree, workspace=workspace)
     return [metrics.tool(node) if node else None, metrics.tool(STRYKER), runner, engine]
 
