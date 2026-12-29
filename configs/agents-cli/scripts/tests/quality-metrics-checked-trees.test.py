@@ -691,6 +691,7 @@ def test_runs_the_checkout_headroom_probe_from_a_mutation_checkout(tmp_path, mon
     shutil.copy2(CHECKOUT_SCRIPTS.parent / helper, scripts.parent / helper)
     probe_name = "check-machine-headroom.py"
     shutil.copy2(CHECKOUT_SCRIPTS / probe_name, scripts / probe_name)
+    shutil.copy2(CHECKOUT_SCRIPTS / "machine_capacity.py", scripts)
     copy_into_mutants(scripts, ["quality_metrics/failures.py", probe_name])
     mirror = scripts / MUTANTS_FOLDER
     (mirror / probe_name).write_text("#!/usr/bin/env python3\nraise SystemExit(1)\n")
