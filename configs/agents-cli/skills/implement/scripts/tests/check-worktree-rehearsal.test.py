@@ -969,6 +969,17 @@ class TestLandedThirdDraft:
         land_third_draft(candidate)
         candidate.hold("draft ancestry")
 
+    def test_rejects_resuming_when_a_later_master_commit_changes_the_fourth_drafts_patch(self, tmp_path, seed):
+        candidate = merged_candidate(tmp_path=tmp_path, seed=seed)
+        land_third_draft(candidate)
+        tree = git("rev-parse", "draft-4^{tree}", repo=candidate.repo)
+        master = git("commit-tree", tree, "-p", candidate.expected["master"], "-m", "Apply fourth draft changes", repo=candidate.repo)
+        git("update-ref", "refs/remotes/origin/master", master, repo=candidate.repo)
+        for record in (candidate.expected, candidate.observed):
+            record["master"] = master
+            record["drafts"][3]["base_tip"] = master
+        candidate.hold("resume changes")
+
 
 @pytest.mark.parametrize("change", ["none", "base", "diff", "ancestry"])
 def test_resumes_on_the_verified_original_base_without_replaying_merges(*, candidate, change):
