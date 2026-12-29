@@ -11,7 +11,10 @@ def scoped_lines(source):
             name = (type(node).__name__, node.name)
             for index in range(node.lineno - 1, node.end_lineno):
                 scopes[index] += (name,)
-    return list(zip(scopes, lines))
+    by_scope = {}
+    for row, (scope, line) in enumerate(zip(scopes, lines), start=1):
+        by_scope.setdefault(scope, {})[row] = line
+    return by_scope
 
 
 def corresponding_lines(*, before: bytes, after: bytes) -> dict[int, int]:
@@ -20,9 +23,12 @@ def corresponding_lines(*, before: bytes, after: bytes) -> dict[int, int]:
         current = scoped_lines(after)
     except (SyntaxError, ValueError, RecursionError):
         return {}
-    blocks = SequenceMatcher(None, previous, current, autojunk=False).get_matching_blocks()
-    return {
-        block.b + offset: block.a + offset
-        for block in blocks
-        for offset in range(1, block.size + 1)
-    }
+    matches = {}
+    for scope in previous.keys() & current.keys():
+        old_rows, old_lines = zip(*previous[scope].items())
+        new_rows, new_lines = zip(*current[scope].items())
+        matcher = SequenceMatcher(None, old_lines, new_lines, autojunk=False)
+        for block in matcher.get_matching_blocks():
+            for offset in range(block.size):
+                matches[new_rows[block.b + offset]] = old_rows[block.a + offset]
+    return matches
