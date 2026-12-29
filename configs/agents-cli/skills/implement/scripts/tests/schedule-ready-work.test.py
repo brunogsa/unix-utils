@@ -890,6 +890,25 @@ class TestCapacityRepairs:
             assert marker.read_text() == "1"
             marker.unlink()
 
+    @pytest.mark.parametrize("source", ["PYTEST_ADDOPTS", "pytest.ini"])
+    @pytest.mark.parametrize("workers", ["auto", "8"])
+    def test_preserve_stricter_configured_worker_limits(self, estimated, source, workers):
+        checkout = Path(estimated.workers[1]["path"])
+        (checkout / "test_workers.py").write_text(
+            "import os, pathlib\n"
+            "def test_workers():\n"
+            "    (pathlib.Path.home() / 'workers').write_text(os.environ['PYTEST_XDIST_WORKER_COUNT'])\n"
+        )
+        if source == "PYTEST_ADDOPTS":
+            estimated.env["PYTEST_ADDOPTS"] = "--maxprocesses=1"
+        else:
+            (checkout / "pytest.ini").write_text("[pytest]\naddopts = --maxprocesses=1\n")
+        estimated.env["PYTEST_XDIST_AUTO_NUM_WORKERS"] = "3"
+        estimated.request["estimates"]["1"] = estimate(cpu=2)
+        result = estimated.heavy(1, sys.executable, "-m", "pytest", "-n", workers, "test_workers.py", kind="xdist")
+        assert result == {"status": "finished", "exit": 0}, result
+        assert (estimated.home / "workers").read_text() == "1"
+
     @pytest.mark.parametrize("membership", [
         "0::/limited", "2:cpu,cpuacct:/limited", "3:cpuset:/limited", "3:cpuset:/limited\n0::/jobs/checks",
     ], ids=["unmounted v2", "legacy CPU quota", "legacy CPU placement", "hybrid CPU placement"])
