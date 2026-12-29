@@ -54,7 +54,7 @@ def merge_parents(checkout, parents):
     for tip in list(parents.values())[1:]:
         try:
             verify_update(path, target=tip)
-        except ValueError as error:
+        except (ValueError, OSError, subprocess.CalledProcessError) as error:
             raise Hold(str(error)) from error
         git("merge", "--no-overwrite-ignore", "--no-edit", "--no-ff", tip, cwd=path)
     return {**checkout, "tip": git("rev-parse", "HEAD", cwd=path)}
