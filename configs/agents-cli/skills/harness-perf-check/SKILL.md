@@ -20,22 +20,23 @@ Claude treats `/harness-perf-check this repo`, `... here` and `... current` as `
 
 ## Budgets
 
-See the [research index](references/research.md) for evidence and local policy. Count limits are inclusive.
+See [research](references/research.md) for evidence and policy. Count limits are inclusive.
 
 | Target | Budget | Rationale |
 |---|---|---|
-| Full unix-utils suite | Elapsed time below 125% of baseline | Compare runs on the same machine with the same number of workers. |
+| Full unix-utils suite | Below 125% of baseline | Match machine and worker count. |
+| Staged hook | Each check under 4s in both modes. Parallel hook at most 4s. | Personal and unix-utils audits time single-core and parallel runs on staged Python and Markdown fixtures. |
 | CLAUDE.md non-blank lines | 260 | [Marker-convention re-derivation: [Why] pairs double lines-per-instruction; count is the real gate](references/research-claudemd-budgets.md#claudemd-length) |
 | CLAUDE.md characters | 40,000 | [Floor of Claude Code's "Large CLAUDE.md" startup warning](references/research-claudemd-budgets.md#claudemd-chars) |
 | CLAUDE.md `@path` imports | 0 | [Each import loads at launch but escapes every CLAUDE.md budget above](references/research-claudemd-budgets.md#claudemd-imports) |
 | CLAUDE.md words per line | 32 | User preference - enforces "Prefer scannable shape" |
 | Skill total count | 128 | [Maintainer-selected ceiling for first-party skills](references/research-skill-budgets.md#skill-count) |
 | Skill non-blank lines | 500 | [Anthropic official best practice](references/research-skill-budgets.md#skill-size) |
-| Skill words per SKILL.md | 2048 | The user chose this to match 500 lines at about 4 words per line. |
+| Skill words per SKILL.md | 2048 | User preference for roughly 4 words per line across 500 lines. |
 | Skill description chars | 250 | [Claude Code 2.1.86 `/skills` listing cap](references/research-skill-budgets.md#skill-description-length) |
 | Skill name chars | 64 | [Anthropic frontmatter validation](references/research-skill-budgets.md#skill-name-length) |
-| Bundled file words | 1024 | The user chose half a SKILL.md to limit how much each extra file adds to context. |
-| Bundled file non-blank lines | 256 | The user chose this to match 1024 words at about 4 words per line. |
+| Bundled file words | 1024 | User preference for half a SKILL.md per file to limit context. |
+| Bundled file non-blank lines | 256 | User preference for 4 words per line across 1024 words. |
 | Bundled file `## ` headings | At least 1 above 512 words | Headings help readers find a section without reading the whole file. `assets/flowchart.md` is exempt. |
 | Density violations across all .md | 0 | Density rule (256 chars / 32 words per line) - see [check-doc-format](../check-doc-format/SKILL.md) |
 | Global instructions | 39 | Count marked rules in CLAUDE.md once, including through symlinks. |
@@ -52,7 +53,7 @@ See the [research index](references/research.md) for evidence and local policy. 
 | SKILL.md body bullets scoped to one tool (In/Under/On/For Codex or Claude Code) | 0 | [skill-standards](../skill-standards/SKILL.md) allows these bullets only when they link to `references/codex.md` or `references/claude-code.md`. |
 | Cross-skill private dependencies | 0 | Callers must satisfy the public contract in [skill-standards](../skill-standards/SKILL.md). |
 
-The checks exclude `synced/` because upstream updates replace local edits. Only authored skills count toward these budgets.
+Count only authored skills. Upstream updates overwrite `synced/`, so exclude it.
 
 Bundled file budgets cover skill references and assets (`references/*.md`, `assets/*.md`) and all Markdown under `formats/` beside the resolved skills directory.
 
@@ -115,7 +116,7 @@ instructions-budget: 7
 
 With this declaration, 8 rules exceed the budget even though the individual cap allows 8.
 
-When a skill exceeds its instruction limit, look for ways to reduce the count in this order.
+Reduce excess instructions in this order.
 
 1. **Move misplaced rules** to their owner. Keep marked pairs in standards entry points. Write conditional guidance in plain language in references.
 
