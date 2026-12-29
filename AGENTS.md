@@ -63,6 +63,10 @@ Standalone tmux, Neovim and Ghostty configuration changes are always Low. In mix
 
 ## Testing
 
+From a trusted unix-utils checkout, run `python3 -I configs/agents-cli/scripts/run-fast-checks.py --install` to install or refresh the local pre-commit hook. It checks staged files for up to four seconds. New violations block the commit.
+
+Before review, run `python3 -I ~/unix-utils/configs/agents-cli/scripts/run-fast-checks.py --review BASE HEAD` with the two commits under review. It reruns every applicable check, including any that timed out or skipped the hook. Incomplete results block review.
+
 Find affected suites by searching for the changed script or entrypoint. Check [pytest.ini](configs/agents-cli/pytest.ini) for filename patterns. Pass suite files to the [runner](configs/agents-cli/run-tests.py). It rejects directories.
 
 ```bash

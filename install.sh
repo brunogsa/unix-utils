@@ -408,6 +408,8 @@ npm install -g ccburn
 # lizard: touched-function metrics (not Bash). The version
 # floor is the one this repo's cognitive-complexity run uses.
 pipx install 'lizard>=1.26.0'
+command -v ruff >/dev/null || pipx install ruff
+(cd ~/unix-utils && python3 -I configs/agents-cli/scripts/run-fast-checks.py --install) || exit 1
 
 # import-linter: Python dependency direction. The line patterns
 # of the dependency check read its output, so a release that
