@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from python_diagnostics import corresponding_lines
 from quality_metrics import touched
 from quality_metrics.dependency_trees import head_tree
 from quality_metrics.tools import ToolError, run_tool
@@ -49,9 +50,10 @@ def checkout_changes(args):
 
 def affected_suites(paths):
     for runner in (Path("run-tests.py"), RUNNER):
-        if runner in paths:
-            yield runner, runner.parent / "tests/test_run_tests_logic.py"
-    if any(path.parent in (SCRIPTS, SCRIPTS / "quality_metrics") for path in paths):
+        logic = runner.parent / "tests/test_run_tests_logic.py"
+        if runner in paths or logic in paths:
+            yield runner, logic
+    if ORPHANS in paths or any(path.parent in (SCRIPTS, SCRIPTS / "quality_metrics") for path in paths):
         has_runner = run_tool(["git", "ls-files", "--", str(RUNNER)])
         yield RUNNER if has_runner else Path("run-tests.py"), ORPHANS
 
@@ -86,6 +88,15 @@ class PythonFiles:
         }
 
 
+def baseline_at_current_lines(*, before, after, diagnostics):
+    lines = corresponding_lines(before=before.read_bytes(), after=after.read_bytes())
+    new_lines = {previous: current for current, previous in lines.items()}
+    return Counter(
+        (new_lines[error["line"]], error["rule"], error["message"])
+        for error in diagnostics if error["line"] in new_lines
+    )
+
+
 @dataclass(frozen=True)
 class PythonChanges:
     start: str
@@ -98,10 +109,10 @@ class PythonChanges:
             return {}
         with head_tree(Path.cwd(), self.start) as tree:
             errors = PythonFiles(tree=tree, paths=paths).type_errors()
-        return {
-            path: Counter((error["rule"], error["message"]) for error in diagnostics)
-            for path, diagnostics in errors.items()
-        }
+            return {
+                path: baseline_at_current_lines(before=tree / old, after=path, diagnostics=errors[old])
+                for path in affected if (old := self.previous[path]) and old in errors
+            }
 
 
 def check_types(changes):
@@ -109,9 +120,9 @@ def check_types(changes):
     baseline = changes.baseline_errors(errors)
     has_new_errors = False
     for path, diagnostics in errors.items():
-        inherited = baseline.get(changes.previous[path], Counter())
+        inherited = baseline.get(path, Counter())
         for error in diagnostics:
-            key = error["rule"], error["message"]
+            key = error["line"], error["rule"], error["message"]
             is_inherited = inherited[key] > 0
             inherited[key] -= 1
             label = "inherited" if is_inherited else "new"
