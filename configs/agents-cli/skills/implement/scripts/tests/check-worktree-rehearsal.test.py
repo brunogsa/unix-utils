@@ -785,6 +785,9 @@ def merge_roots(repo, defect):
     if defect == "wrong second parent":
         other = git("commit-tree", tree, "-p", "draft-2", "-m", "Unreviewed follow-up", repo=repo)
         second = git("commit-tree", tree, "-p", first, "-p", other, "-m", "Land follow-up", repo=repo)
+    if defect == "octopus merge":
+        extra = git("commit-tree", tree, "-p", "master", "-m", "Extra branch", repo=repo)
+        second = git("commit-tree", tree, "-p", first, "-p", "draft-2", "-p", extra, "-m", "Octopus merge", repo=repo)
     if defect == "changed contents":
         (repo / "change-2").write_text("Unreviewed change")
         git("commit", "--amend", "-qam", "Change the reviewed contents", repo=repo)
@@ -857,6 +860,7 @@ class TestMergedDelivery:
         ("outside master", "integration ancestry"),
         ("wrong first parent", "first parent"),
         ("wrong second parent", "second parent"),
+        ("octopus merge", "exactly two parents"),
         ("changed contents", "integration changes"),
         ("stale third draft", "draft ancestry"),
     ])
