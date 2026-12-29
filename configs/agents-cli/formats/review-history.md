@@ -28,7 +28,7 @@ Each new repair round includes a `focus` object. Older rounds without it remain 
 
 For a pending round the decision includes `dispatch` with the pinned `assignment`, `prior_revision`, `changed_paths`, `open_ids`, `selected_ids` and `reviewers` by name.
 
-An older pending repair round without `focus` returns null for `changed_paths` under unchanged scope and criteria. This means the delta is unknown.
+An older pending repair round without `focus` returns null for `changed_paths` under unchanged scope and criteria. Restore `focus` before saving new confirmations with `severity`.
 
 Selected IDs include attempted blockers and applied advisories. On `pass` or `fail`, add `advisory_evidence` for applied advisories to the round.
 
@@ -36,9 +36,9 @@ Map each original advisory ID to its local `round`, matching `revision` and inde
 
 Each reviewer has a mode. `full` covers initial or reset scope. `delta` covers affected behavior. `confirm` requires evidence of no impact.
 
-`judge_ids` lists submitted IDs requiring independent rulings. On focused reviews it excludes unchanged claims under their original ID or an alias unless a material dispute applies.
+`judge_ids` lists submitted IDs requiring independent rulings. Every pending delta, including one without `focus`, excludes unchanged claims under their original ID or an alias unless a material dispute applies.
 
-For focused follow-ups, require `severity` of `Important` for repair regressions, explicit unmet requirements and serious safety risks. Use `regression`, `requirement` and `safety` respectively. Skip new suggestions and unrelated findings.
+For every delta, require `severity` of `Important` for repair regressions, explicit unmet requirements and serious safety risks. Use `regression`, `requirement` and `safety` respectively. Skip new suggestions and unrelated findings.
 
 ## Findings and repairs
 

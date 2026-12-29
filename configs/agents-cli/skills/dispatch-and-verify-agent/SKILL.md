@@ -132,11 +132,13 @@ Recover missing or corrupt history from trustworthy records. Retain originals an
 
 2. Start each required specialist fresh per [dispatch](../../formats/review-history.md#dispatch). Include cumulative round, previous verdict, all attempts, full artifact, delta and current checks within authorized scope.
 
-   For null `changed_paths`, reconstruct the comparison from pinned evidence before dispatch. Preserve saved submissions. Hold on missing evidence.
+   For null `changed_paths`, reconstruct `focus` from pinned evidence before dispatch. Preserve saved submissions. Hold on missing evidence.
 
    Require an outcome for each assigned open ID and applied repair. Discovery returns evidence and candidates only. Hold unexplained edits.
 
 3. Save submissions and release workers. Match repeated behavior by evidence. Preserve original IDs and verified aliases.
+
+   Reuse the original evidence when only wording, whitespace or line numbers change.
 
    Preview the proposed record using `-` for stdin. Append only new candidates in `dispatch.judge_ids`. Keep skipped submissions separately.
 

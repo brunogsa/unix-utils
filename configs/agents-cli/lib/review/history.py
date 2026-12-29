@@ -205,11 +205,13 @@ class ReviewRound:
     full_review: bool
 
     def needs_judgment(self, claim: Candidate, *, previous: Candidate | None) -> bool:
-        if self.full_review or self.focus is None:
+        if self.full_review:
             return True
         if claim.category not in _BLOCKING_CATEGORIES or claim.severity != "Important":
             return False
-        return previous is None or previous.evidence != claim.evidence or claim.id in self.focus.disputes
+        if previous is None or previous.evidence.split() != claim.evidence.split():
+            return True
+        return self.focus is not None and claim.id in self.focus.disputes
 
     def outstanding_results(self, assignment: Assignment) -> tuple[tuple[str, ...], tuple[str, ...]]:
         completed = {check.name for check in self.checks if check.outcome == _Outcome.PASS or check.finding_ids}
@@ -289,6 +291,8 @@ def _review_round(data, assignment, canonical, *, prior, full_review):
         recoveries=_round_records(data, "recoveries", Recovery, canonical),
         focus=_focus(data=data, assignment=assignment, prior=prior), full_review=full_review,
     )
+    if current.focus is None:
+        return current
     for claim in candidates:
         if claim.ruling == _CONFIRMED and not current.needs_judgment(claim, previous=prior.get(claim.id)):
             raise InvalidHistory(f"{claim.submitted_id} requires new evidence or a dispute and severity Important")
@@ -370,6 +374,14 @@ def _require_saved_evidence(*, before: dict, after: dict, prior_remaining: tuple
                 raise InvalidHistory(f"Round {before['index']} lost evidence in {field}")
 
 
+def _require_follow_up_focus(current: ReviewRound, *, saved: tuple[Candidate, ...]) -> None:
+    if current.full_review or current.focus is not None:
+        return
+    for claim in current.candidates:
+        if claim.ruling == _CONFIRMED and claim.severity is not None and claim not in saved:
+            raise InvalidHistory(f"{claim.submitted_id} requires focus to confirm severity Important")
+
+
 def require_continuity(*, previous: dict, history: dict, saved: History, proposed: History) -> None:
     assignment = previous["assignment"]
     for field in ("review_id", "base", "mode"):
@@ -385,6 +397,9 @@ def require_continuity(*, previous: dict, history: dict, saved: History, propose
             raise InvalidHistory("Earlier rounds must match the saved review")
         _require_saved_evidence(before=prior[last], after=rounds[last],
                                 prior_remaining=saved.rounds[last].remaining, current=proposed.rounds[last])
+        _require_follow_up_focus(proposed.rounds[last], saved=saved.rounds[last].candidates)
+    for current in proposed.rounds[len(prior):]:
+        _require_follow_up_focus(current, saved=())
 
 
 def _ordered_rounds(data, assignment, canonical):
