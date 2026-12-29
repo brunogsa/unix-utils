@@ -225,7 +225,9 @@ def collect_report(tmp_path, monkeypatch, collector, *, report_ns, writer):
     simulate_report_clock(monkeypatch, reports_dir, report_ns)
     report = lcov_report(SOURCE_FILE, {1: 3, 2: 0})
     write_report = f"cat > \"$output\" <<'LCOV'\n{report}\nLCOV"
-    produce = write_report if writer == "producer" else "exit 0"
+    produce = write_report if writer in ("producer", "producer through dangling link") else "exit 0"
+    if writer == "producer through dangling link":
+        (reports_dir / "lcov.info").symlink_to("current.lcov")
     seed = write_report if writer == "earlier step" else "exit 0"
     if collector == collection.collect_javascript and writer == "earlier step":
         (reports_dir / "lcov.info").write_text(report)
@@ -266,6 +268,14 @@ class TestReportFreshness:
     def test_rejects_a_current_report_already_present_before_the_producer(self, tmp_path, monkeypatch, collector):
         with pytest.raises(collection.NoFreshCoverageError):
             collect_report(tmp_path, monkeypatch, collector, report_ns=CURRENT_REPORT_NS, writer="earlier step")
+
+    def test_rejects_a_current_report_written_through_a_preexisting_dangling_link(
+        self, tmp_path, monkeypatch, collector
+    ):
+        with pytest.raises(collection.NoFreshCoverageError):
+            collect_report(
+                tmp_path, monkeypatch, collector, report_ns=CURRENT_REPORT_NS, writer="producer through dangling link"
+            )
 
     def test_rejects_a_current_report_when_python_has_no_data_to_combine(self, tmp_path, monkeypatch):
         with pytest.raises(collection.NoFreshCoverageError):
