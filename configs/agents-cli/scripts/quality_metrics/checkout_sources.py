@@ -57,10 +57,11 @@ def _uses_external_python(*, root, link, interpreter_bin):
     while pending:
         part = pending.pop()
         current = current.parent if part == ".." else current / part
+        is_checkout_entry = current.is_relative_to(primary) and current not in root.parents
+        if is_checkout_entry and not _in_checkout(root=root, target=current):
+            raise ValueError(current)
         if not current.is_symlink():
             continue
-        if current.is_relative_to(primary) and not _in_checkout(root=root, target=current):
-            raise ValueError(current)
         pending.extend(reversed(current.readlink().parts))
         current = current.parent
     return not current.is_relative_to(primary)
