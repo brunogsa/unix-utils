@@ -1,6 +1,6 @@
 ---
 name: tasklist
-description: "Use for tasklist requests or two or more tasks, before recording or dispatching work. Create or update live session tasks and return IDs and status."
+description: "Use for any active goal, tasklist request or two or more tasks. Check progress, update live session tasks and return IDs and status."
 user-invocable: false
 ---
 
@@ -43,7 +43,7 @@ Use the approved plan or task entries, the current CLI, and the requested change
 
 ## Progress checkpoint
 
-For active goals, use the [implement](../implement/SKILL.md) progress check at each checkpoint, worker handoff and before expensive attempts. Reuse the outcome's history. This check alone starts no implementation.
+For every active goal, even a single task, use the [implement](../implement/SKILL.md) progress check at checkpoints, handoffs, resume and before expensive attempts. Reuse the outcome's history. This check alone starts no implementation.
 
 Show verified results with links to the evidence, remaining work, and the current or next action. Report actual counts with known totals. Measure estimated effort separately.
 
