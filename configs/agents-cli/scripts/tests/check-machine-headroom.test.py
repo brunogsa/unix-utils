@@ -283,13 +283,14 @@ class TestCapacityRepairs:
 
 
 class TestSharedCapacity:
-    @pytest.mark.parametrize(("parent", "leaf", "available", "status"), [
+    @pytest.mark.parametrize("limits", [
         (4096, 8000, 1024, 1),
         (12000, 4096, 3072, 0),
     ], ids=["tighter ancestor", "tighter child"])
     def test_respect_the_tighter_memory_limit_of_a_linux_cgroup_and_its_ancestors(
-        self, headroom, monkeypatch, tmp_path, parent, leaf, available, status,
+        self, headroom, monkeypatch, tmp_path, limits,
     ):
+        parent, leaf, available, status = limits
         child = nested_cgroup(tmp_path)
         memory_files(child.parent.parent, "max", 0)
         memory_files(child.parent, str(parent * MEBIBYTE), 3072)
@@ -298,12 +299,14 @@ class TestSharedCapacity:
         assert result == status, lines
         assert f" mem_avail_mb={available} " in lines[0]
 
-    @pytest.mark.parametrize(("field", "value"), [
-        ("memory.max", "broken"), ("memory.current", "-1"),
-    ])
+    @pytest.mark.parametrize("invalid_reading", [
+        ("memory.max", "broken"),
+        ("memory.current", "-1"),
+    ], ids=["memory.max-broken", "memory.current--1"])
     def test_withhold_permission_when_a_constrained_memory_reading_is_invalid(
-        self, headroom, monkeypatch, tmp_path, field, value,
+        self, headroom, monkeypatch, tmp_path, invalid_reading,
     ):
+        field, value = invalid_reading
         child = nested_cgroup(tmp_path)
         memory_files(child.parent.parent, "max", 0)
         memory_files(child.parent, str(4096 * MEBIBYTE), 100)
