@@ -35,7 +35,8 @@ def launch(repo, pending, entry, events):
     if entry["run"] not in pending:
         return
     slot, = LIFE["slots"](repo, "orders", run=entry["run"])
-    reply = LIFE["create"](repo, "orders", slot, "--destination", "main", run=entry["run"])
+    reservation = LIFE["Reservation"]("orders", slot, entry["run"])
+    reply = LIFE["create"](repo, reservation, "--destination", "main")
     LIFE["ready"](reply, Path(entry["path"]))
     pending.remove(entry["run"])
     events.append(["start", entry["run"]])
@@ -84,7 +85,8 @@ def group(repo, name, count, run, recorded):
     for index, slot in enumerate(assigned):
         if slot not in recorded:
             options = [] if index == 0 else ["--detach"]
-            result, worker = LIFE["create"](repo, name, slot, *options, run=run)
+            reservation = LIFE["Reservation"](name, slot, run)
+            result, worker = LIFE["create"](repo, reservation, *options)
             require(condition=result == 0, rule=f"Worker {name} failed: {worker}")
             recorded[slot] = worker["path"]
         paths.append(recorded[slot])

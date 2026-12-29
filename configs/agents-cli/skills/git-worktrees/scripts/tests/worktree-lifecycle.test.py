@@ -125,18 +125,18 @@ def slots(repo, item, count=1, run="spring"):
     return reply["slots"]
 
 
-def create(repo, item, slot, *options, run="spring", base=None, branch=None):
+@dataclass(frozen=True)
+class Reservation:
+    item: str
+    slot: str
+    run: str = "spring"
+
+
+def create(repo, reservation, *options, base=None, branch=None):
     if base is None:
         base = git(repo, "rev-parse", "HEAD")
-    mode = [] if "--detach" in options else ["--branch", branch or item]
-    result = subprocess.run(
-        [
-            sys.executable, SCRIPT, "create", "--run", run, "--item", item,
-            "--slot", slot, "--base", base, *mode, *options,
-        ],
-        cwd=repo, text=True, capture_output=True, timeout=30,
-    )
-    return result.returncode, json.loads(result.stdout)
+    mode = [] if "--detach" in options else ["--branch", branch or reservation.item]
+    return lifecycle(repo, "create", reservation, "--base", base, *mode, *options)
 
 
 def ready(response, expected):
@@ -147,7 +147,7 @@ def ready(response, expected):
 
 def checkout(repo, item, *options, run="spring"):
     slot, = slots(repo, item, run=run)
-    response = create(repo, item, slot, *options, run=run)
+    response = create(repo, Reservation(item, slot, run), *options)
     return ready(response, repo / ".worktrees" / f"{run}-{item}"), slot
 
 
@@ -163,8 +163,8 @@ def test_count_a_reservation_and_its_checkout_as_one_slot_through_creation_and_r
     slots(repo, "existing", LIMIT - 2)
     slot, = slots(repo, "accounts")
     path = repo / ".worktrees/spring-accounts"
-    first = create(repo, "accounts", slot)
-    resumed = create(repo, "accounts", slot)
+    first = create(repo, Reservation("accounts", slot))
+    resumed = create(repo, Reservation("accounts", slot))
     last = reserve(repo, "last")
     overflow = reserve(repo, "overflow")
 
@@ -179,7 +179,7 @@ def test_grant_the_last_slot_once_across_main_and_linked_checkouts_with_an_activ
     caller = caller_checkout(repo)
     slots(repo, "batch", LIMIT - 2)
     slot, = slots(repo, "audit")
-    active = create(repo, "audit", slot)
+    active = create(repo, Reservation("audit", slot))
     start = Barrier(2)
 
     def contend(root):
@@ -197,8 +197,8 @@ def test_grant_the_last_slot_once_across_main_and_linked_checkouts_with_an_activ
 def test_queue_request_65_without_deleting_retained_pr_and_task_checkouts_or_pending_requests(repo):
     pr_slot, = slots(repo, "billing")
     task_slot, = slots(repo, "receipts")
-    pr = create(repo, "billing", pr_slot, "--kind", "pr")
-    task = create(repo, "receipts", task_slot)
+    pr = create(repo, Reservation("billing", pr_slot), "--kind", "pr")
+    task = create(repo, Reservation("receipts", task_slot))
     pending = reserve(repo, "pending", LIMIT - 2)
     registrations = git(repo, "worktree", "list", "--porcelain")
     overflow = reserve(repo, "extra", run="summer")
@@ -214,10 +214,10 @@ def test_queue_request_65_without_deleting_retained_pr_and_task_checkouts_or_pen
 def test_reserve_the_last_two_slots_together_for_a_task_and_its_detached_verifier(repo):
     slots(repo, "batch", LIMIT - 2)
     task, verifier = slots(repo, "payments", 2)
-    primary = create(repo, "payments", task)
+    primary = create(repo, Reservation("payments", task))
     overflow = reserve(repo, "extra")
-    verification = create(repo, "payments", verifier, "--detach")
-    resumed = create(repo, "payments", verifier, "--detach")
+    verification = create(repo, Reservation("payments", verifier), "--detach")
+    resumed = create(repo, Reservation("payments", verifier), "--detach")
 
     path = ready(primary, repo / ".worktrees/spring-payments")
     assert outcome(overflow) == (0, "queued", 0)
@@ -239,7 +239,7 @@ def test_create_siblings_on_different_verified_bases_under_main_even_from_a_link
     (repo / "notes").write_bytes(b"primary work")
     for root, item in [(caller, "older"), (repo, "newer")]:
         slot, = slots(root, item)
-        response = create(root, item, slot, branch=f"features/{item}")
+        response = create(root, Reservation(item, slot), branch=f"features/{item}")
         path = ready(response, repo / ".worktrees" / f"spring-{item}")
         assert git(path, "rev-parse", "HEAD") == git(root, "rev-parse", "HEAD")
         assert git(path, "branch", "--show-current") == f"features/{item}"
@@ -261,7 +261,7 @@ def test_simultaneous_replays_from_primary_and_linked_callers_share_one_checkout
 
     def replay(root):
         start.wait(timeout=10)
-        return create(root, "orders", slot, base=base, branch="topic/orders")
+        return create(root, Reservation("orders", slot), base=base, branch="topic/orders")
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         responses = list(pool.map(replay, [primary, caller]))
@@ -284,8 +284,8 @@ def test_exclude_the_directory_locally_once_and_preserve_unrelated_exclusions(re
     exclusion.write_bytes(b"notes/\n*.cache")
     tax, = slots(repo, "tax")
     audit, = slots(repo, "audit")
-    first = create(repo, "tax", tax)
-    second = create(repo, "audit", audit)
+    first = create(repo, Reservation("tax", tax))
+    second = create(repo, Reservation("audit", audit))
     ready(first, repo / ".worktrees/spring-tax")
     ready(second, repo / ".worktrees/spring-audit")
     assert exclusion.read_bytes().splitlines() == [b"notes/", b"*.cache", b"/.worktrees/"]
@@ -320,7 +320,7 @@ def test_skip_environment_files_and_ignored_directories_in_sibling_worktrees_dur
     (repo / "node_modules").mkdir()
     (repo / "node_modules/package").write_bytes(b"primary")
     slot, = slots(sibling, "orders")
-    response = create(sibling, "orders", slot, "--require", "node_modules")
+    response = create(sibling, Reservation("orders", slot), "--require", "node_modules")
     path = ready(response, repo / ".worktrees/spring-orders")
     assert (path / "node_modules/package").read_bytes() == b"primary"
     assert not (path / ".env.local").exists()
@@ -343,7 +343,7 @@ def test_refuse_setup_when_a_nested_dependency_link_reaches_a_sibling_checkout(r
     registrations = git(repo, "worktree", "list", "--porcelain")
     files = checkout_bytes(package)
 
-    response = create(root, "orders", slot, "--require", "node_modules")
+    response = create(root, Reservation("orders", slot), "--require", "node_modules")
 
     path = repo / ".worktrees/spring-orders"
     assert_refused(response, path, "orders")
@@ -370,9 +370,9 @@ def test_recheck_nested_dependency_links_before_reusing_a_ready_checkout_and_pre
     refs = git(repo, "show-ref")
 
     if action == "retry":
-        response = create(repo, "orders", slot, "--require", "node_modules")
+        response = create(repo, Reservation("orders", slot), "--require", "node_modules")
     else:
-        response = lifecycle(sibling, "inspect", "orders", slot)
+        response = lifecycle(sibling, "inspect", Reservation("orders", slot))
 
     assert_refused(response, path, "orders")
     assert checkout_bytes(path) == before
@@ -387,7 +387,7 @@ def test_refuse_a_required_dependency_redirected_into_another_checkout(repo, sib
     (repo / "node_modules").symlink_to(source, target_is_directory=True)
     slot, = slots(repo, "orders")
     before = git(repo, "show-ref")
-    reply = create(repo, "orders", slot, "--require", "node_modules")
+    reply = create(repo, Reservation("orders", slot), "--require", "node_modules")
     path = repo / ".worktrees/spring-orders"
     assert_refused(reply, path, "orders")
     assert not (path / "node_modules").is_symlink()
@@ -402,12 +402,12 @@ def test_refuse_a_required_dependency_redirected_into_another_checkout(repo, sib
 def test_refuse_another_owner_at_the_same_path_or_a_retry_on_another_branch(repo, run, item, branch):
     caller = caller_checkout(repo)
     original, = slots(repo, "sale-orders")
-    first = create(repo, "sale-orders", original, branch="topic/orders")
+    first = create(repo, Reservation("sale-orders", original), branch="topic/orders")
     path = repo / ".worktrees/spring-sale-orders"
     slot, = slots(caller, item, run=run)
     refs = git(repo, "show-ref")
     registrations = git(repo, "worktree", "list", "--porcelain")
-    response = create(caller, item, slot, run=run, branch=branch)
+    response = create(caller, Reservation(item, slot, run), branch=branch)
     assert_refused(response, path, branch)
     ready(first, path)
     assert git(repo, "show-ref") == refs
@@ -422,7 +422,7 @@ def test_refuse_a_required_dependency_that_escapes_the_primary_checkout(repo):
     slot, = slots(repo, "orders")
     refs = git(repo, "show-ref")
     registrations = git(repo, "worktree", "list", "--porcelain")
-    response = create(repo, "orders", slot, "--require", "../caller/package")
+    response = create(repo, Reservation("orders", slot), "--require", "../caller/package")
     path = repo / ".worktrees/spring-orders"
     assert_refused(response, path, "orders")
     assert git(repo, "show-ref") == refs
@@ -442,7 +442,7 @@ def test_refuse_unowned_slots_and_unverified_bases_before_creating_a_branch(repo
     if invalid == "missing-base":
         base = "0" * len(base)
     refs = git(repo, "show-ref")
-    reply = create(repo, item, slot, run=run, base=base, branch="orders")
+    reply = create(repo, Reservation(item, slot, run), base=base, branch="orders")
     path = repo / ".worktrees" / f"{run}-{item}"
     assert_refused(reply, path, "orders")
     assert git(repo, "show-ref") == refs
@@ -472,7 +472,7 @@ def test_reject_collisions_and_symlink_substitutions_without_touching_targets(re
     refs = git(repo, "show-ref")
     registrations = git(repo, "worktree", "list", "--porcelain")
     slot, = slots(repo, "cart")
-    result = create(repo, "cart", slot)
+    result = create(repo, Reservation("cart", slot))
     assert_refused(result, path, "cart")
     assert git(repo, "show-ref") == refs
     assert git(repo, "worktree", "list", "--porcelain") == registrations
@@ -486,7 +486,7 @@ def test_reject_collisions_and_symlink_substitutions_without_touching_targets(re
 def test_reject_traversal_in_run_and_item_names(repo, run, item):
     slot, = slots(repo, "orders")
     refs = git(repo, "show-ref")
-    response = create(repo, item, slot, run=run, branch="orders")
+    response = create(repo, Reservation(item, slot, run), branch="orders")
     assert_refused(response, repo / ".worktrees" / f"{run}-{item}", "orders")
     assert git(repo, "show-ref") == refs
     assert not (repo / ".worktrees").exists()
@@ -502,16 +502,19 @@ def test_refuse_creation_when_exclusion_fails_or_a_conflicting_rule_exposes_the_
         (repo / ".gitignore").write_text("!/.worktrees/\n!/.worktrees/**\n")
     slot, = slots(repo, "cart")
     before = git(repo, "show-ref")
-    result = create(repo, "cart", slot)
+    result = create(repo, Reservation("cart", slot))
     path = repo / ".worktrees/spring-cart"
     assert_refused(result, path, "cart")
     assert not path.exists()
     assert git(repo, "show-ref") == before
 
 
-def lifecycle(repo, action, item, slot, *options, run="spring"):
+def lifecycle(repo, action, reservation, *options):
     result = subprocess.run(
-        [sys.executable, SCRIPT, action, "--run", run, "--item", item, "--slot", slot, *options],
+        [
+            sys.executable, SCRIPT, action, "--run", reservation.run, "--item", reservation.item,
+            "--slot", reservation.slot, *options,
+        ],
         cwd=repo, text=True, capture_output=True, timeout=30,
     )
     return result.returncode, json.loads(result.stdout)
@@ -520,7 +523,7 @@ def lifecycle(repo, action, item, slot, *options, run="spring"):
 def test_inspect_a_disposable_checkout_from_another_linked_checkout(repo):
     caller = caller_checkout(repo)
     path, slot = checkout(repo, "orders")
-    response = lifecycle(caller, "inspect", "orders", slot)
+    response = lifecycle(caller, "inspect", Reservation("orders", slot))
     ready(response, path)
     _, reply = response
     assert reply["disposable"] is True
@@ -559,7 +562,7 @@ def test_inspect_refuses_missing_corrupt_redirected_or_reassigned_ownership_reco
     damage_record(record, change)
     refs = git(repo, "show-ref")
     before = record.read_bytes() if record.exists() else None
-    response = lifecycle(repo, "inspect", "orders", slot)
+    response = lifecycle(repo, "inspect", Reservation("orders", slot))
     assert_refused(response, path, "orders")
     assert git(repo, "show-ref") == refs
     assert (record.read_bytes() if record.exists() else None) == before
@@ -592,7 +595,7 @@ def test_inspect_refuses_a_changed_checkout_or_starting_revision_and_requires_di
         state.write_text(json.dumps(record))
     refs = git(repo, "show-ref")
     registrations = git(repo, "worktree", "list", "--porcelain")
-    response = lifecycle(repo, "inspect", "orders", slot)
+    response = lifecycle(repo, "inspect", Reservation("orders", slot))
     assert_refused(response, path, "orders")
     assert git(repo, "show-ref") == refs
     assert git(repo, "worktree", "list", "--porcelain") == registrations
@@ -619,7 +622,7 @@ def interrupt_creation(repo, *options):
     hook.write_text("#!/bin/sh\nexit 1\n")
     hook.chmod(0o755)
     base = git(repo, "rev-parse", "HEAD")
-    failed = create(repo, "reports", slot, *options)
+    failed = create(repo, Reservation("reports", slot), *options)
     hook.unlink()
     path = repo / ".worktrees/spring-reports"
     assert_refused(failed, path, None if options else "reports")
@@ -642,10 +645,10 @@ def test_a_moved_interrupted_checkout_keeps_its_only_slot_and_registration(repo,
     branch = git(moved, "branch", "--show-current") or None
     registrations = git(repo, "worktree", "list", "--porcelain")
     if retry == "create":
-        response = create(repo, "reports", slot, *options)
+        response = create(repo, Reservation("reports", slot), *options)
     else:
         reuse = ("--reuse",) if retry == "reuse" else ()
-        response = lifecycle(repo, "reconcile", "reports", slot, *reuse)
+        response = lifecycle(repo, "reconcile", Reservation("reports", slot), *reuse)
     assert_refused(response, path, branch)
     assert (moved / "draft").read_bytes() == b"local work"
     assert git(repo, "worktree", "list", "--porcelain") == registrations
@@ -657,16 +660,16 @@ def test_a_moved_interrupted_checkout_keeps_its_only_slot_and_registration(repo,
 def test_release_an_interrupted_checkout_after_git_removes_it(repo, interrupted):
     path, slot = interrupted
     git(repo, "worktree", "remove", path)
-    assert outcome(lifecycle(repo, "reconcile", "reports", slot))[:2] == (0, "released")
+    assert outcome(lifecycle(repo, "reconcile", Reservation("reports", slot)))[:2] == (0, "released")
     slots(repo, "waiting")
     assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
 
 
 def test_keep_an_interrupted_creation_reserved_until_its_owner_recovers_the_checkout(repo, interrupted):
     path, slot = interrupted
-    foreign = lifecycle(repo, "reconcile", "reports", slot, run="summer")
+    foreign = lifecycle(repo, "reconcile", Reservation("reports", slot, "summer"))
     waiting = reserve(repo, "extra")
-    recovered = lifecycle(repo, "reconcile", "reports", slot)
+    recovered = lifecycle(repo, "reconcile", Reservation("reports", slot))
     assert outcome(foreign)[:2] == (1, "refused")
     assert outcome(waiting) == (0, "queued", 0)
     ready(recovered, path)
@@ -677,7 +680,7 @@ def test_keep_a_substituted_directory_with_copied_git_metadata_reserved_after_in
     path, slot = interrupted
     replace_checkout(path)
     refs = git(repo, "show-ref")
-    response = lifecycle(repo, "reconcile", "reports", slot)
+    response = lifecycle(repo, "reconcile", Reservation("reports", slot))
     assert_refused(response, path, "reports")
     assert (path / "notes").read_bytes() == b"valuable"
     assert git(repo, "show-ref") == refs
@@ -691,7 +694,7 @@ def test_leave_caller_checkouts_and_other_runs_intact_regardless_of_age(repo):
         (root / "notes").write_bytes(b"valuable")
         os.utime(root, (1, 1))
     registrations = git(repo, "worktree", "list", "--porcelain")
-    response = lifecycle(repo, "reconcile", "orders", slot)
+    response = lifecycle(repo, "reconcile", Reservation("orders", slot))
     assert outcome(response)[:2] == (1, "refused")
     assert git(repo, "worktree", "list", "--porcelain") == registrations
     for root in (caller, path):
@@ -708,7 +711,7 @@ def test_require_both_the_checkout_and_git_registration_to_be_absent_before_rele
         git(repo, "worktree", "remove", path)
         path.mkdir()
         (path / "notes").write_bytes(b"valuable")
-    response = lifecycle(repo, "reconcile", "audit", slot)
+    response = lifecycle(repo, "reconcile", Reservation("audit", slot))
     assert_refused(response, path, None)
     assert outcome(reserve(repo, "next")) == (0, "queued", 0)
     if remaining == "directory":
@@ -721,7 +724,7 @@ def test_grant_exactly_one_waiter_the_last_slot_after_verified_removal_even_on_r
     path, slot = checkout(repo, "audit", "--detach")
     assert outcome(reserve(repo, "next")) == (0, "queued", 0)
     git(repo, "worktree", "remove", path)
-    released = lifecycle(repo, "reconcile", "audit", slot)
+    released = lifecycle(repo, "reconcile", Reservation("audit", slot))
     start = Barrier(2)
 
     def contend(root):
@@ -733,7 +736,7 @@ def test_grant_exactly_one_waiter_the_last_slot_after_verified_removal_even_on_r
 
     assert outcome(released)[:2] == (0, "released")
     assert sorted(map(outcome, responses)) == [(0, "queued", 0), (0, "reserved", 1)]
-    lifecycle(caller, "reconcile", "audit", slot)
+    lifecycle(caller, "reconcile", Reservation("audit", slot))
     assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
 
 
@@ -766,7 +769,7 @@ class TestSharedCapacity:
             before = ledger.read_bytes()
             assert outcome(reserve(repo, "next")) == (0, "queued", 0)
             assert ledger.read_bytes() == before
-            assert outcome(lifecycle(repo, "reconcile", "audit", token))[:2] == (0, "released")
+            assert outcome(lifecycle(repo, "reconcile", Reservation("audit", token)))[:2] == (0, "released")
         assert outcome(reserve(repo, "next")) == (0, "reserved", 1)
         assert reserve(repo, "batch", 63)[1]["slots"] == tokens[:63]
 
@@ -783,14 +786,14 @@ def test_refuse_duplicate_legacy_slots_before_releasing_other_reservations(repo)
     ledger, tokens = legacy_ledger(repo, 128)
     ledger.write_text(ledger.read_text().replace(tokens[0], tokens[1]))
     before = ledger.read_bytes()
-    assert outcome(lifecycle(repo, "reconcile", "audit", tokens[-1]))[:2] == (1, "refused")
+    assert outcome(lifecycle(repo, "reconcile", Reservation("audit", tokens[-1])))[:2] == (1, "refused")
     assert ledger.read_bytes() == before
 
 
 def test_return_an_unused_reservation_after_confirming_absence(repo):
     slots(repo, "batch", LIMIT - 1)
     slot, = slots(repo, "audit")
-    response = lifecycle(repo, "reconcile", "audit", slot)
+    response = lifecycle(repo, "reconcile", Reservation("audit", slot))
     assert outcome(response)[:2] == (0, "released")
     assert outcome(reserve(repo, "next")) == (0, "reserved", 1)
     assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
@@ -799,16 +802,16 @@ def test_return_an_unused_reservation_after_confirming_absence(repo):
 def test_reuse_a_verified_vacant_helper_slot_for_sequential_checks_without_releasing_it(repo):
     slots(repo, "batch", LIMIT - 2)
     task, helper = slots(repo, "audit", 2)
-    primary = ready(create(repo, "audit", task), repo / ".worktrees/spring-audit")
-    first = create(repo, "audit", helper, "--detach")
+    primary = ready(create(repo, Reservation("audit", task)), repo / ".worktrees/spring-audit")
+    first = create(repo, Reservation("audit", helper), "--detach")
     path = Path(first[1]["path"])
     ready(first, path)
     git(repo, "worktree", "remove", path)
-    response = lifecycle(repo, "reconcile", "audit", helper, "--reuse")
+    response = lifecycle(repo, "reconcile", Reservation("audit", helper), "--reuse")
     assert outcome(response)[:2] == (0, "vacant")
     assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
     git(repo, "commit", "--allow-empty", "-qm", "second check")
-    ready(create(repo, "audit", helper, "--detach"), path)
+    ready(create(repo, Reservation("audit", helper), "--detach"), path)
     assert git(path, "rev-parse", "HEAD") == git(repo, "rev-parse", "HEAD")
     assert git(path, "branch", "--show-current") == ""
     assert git(primary, "branch", "--show-current") == "audit"
@@ -841,8 +844,8 @@ def integrated(repo):
 def cleanup(repo, result, *options, stopped=True, run="spring"):
     confirmation = ["--stopped"] if stopped else []
     return lifecycle(
-        repo, "cleanup", "orders", result.slot, "--accepted-tip", result.tip,
-        *confirmation, *options, run=run,
+        repo, "cleanup", Reservation("orders", result.slot, run), "--accepted-tip", result.tip,
+        *confirmation, *options,
     )
 
 
@@ -939,11 +942,11 @@ def test_keep_local_executable_permissions_when_git_ignores_mode_changes(repo, i
 
 def test_inspect_progress_only_at_the_pinned_descendant_and_keep_the_original_base(repo):
     result = completed_work(repo)
-    assert_refused(lifecycle(repo, "inspect", "orders", result.slot), result.path, "orders")
-    response = lifecycle(repo, "inspect", "orders", result.slot, "--expected-tip", result.tip)
+    assert_refused(lifecycle(repo, "inspect", Reservation("orders", result.slot)), result.path, "orders")
+    response = lifecycle(repo, "inspect", Reservation("orders", result.slot), "--expected-tip", result.tip)
     ready(response, result.path)
     assert response[1]["base"] == git(repo, "rev-parse", "main")
-    assert_refused(lifecycle(repo, "inspect", "orders", result.slot), result.path, "orders")
+    assert_refused(lifecycle(repo, "inspect", Reservation("orders", result.slot)), result.path, "orders")
 
 
 @pytest.mark.parametrize("change", ["stale", "unrelated", "branch", "identity", "link", "abbreviated"])
@@ -964,7 +967,7 @@ def test_a_pinned_tip_still_requires_the_owned_checkout_and_original_history(rep
         (path / "vendor").unlink()
     if change == "abbreviated":
         pin = pin[:12]
-    response = lifecycle(repo, "inspect", "orders", result.slot, "--expected-tip", pin)
+    response = lifecycle(repo, "inspect", Reservation("orders", result.slot), "--expected-tip", pin)
     assert_refused(response, path, "orders")
 
 
@@ -1049,7 +1052,7 @@ def test_inspection_and_cleanup_refuse_a_changed_dependency_even_at_the_original
             (link / "private").write_bytes(b"local")
     before = checkout_bytes(path)
     sources = checkout_bytes(source)
-    assert_refused(lifecycle(repo, "inspect", "orders", slot), path, "orders")
+    assert_refused(lifecycle(repo, "inspect", Reservation("orders", slot)), path, "orders")
     assert checkout_bytes(path) == before
     assert_retained(repo, Result(path, slot, git(path, "rev-parse", "HEAD")))
     assert checkout_bytes(source) == sources
@@ -1156,7 +1159,7 @@ def child_origin(repo):
 def reserve_child(repo, *options, destination="origin/orders", kind="pr", base=None):
     slot, = slots(repo, "orders")
     return create(
-        repo, "orders", slot, "--kind", kind, "--destination", destination,
+        repo, Reservation("orders", slot), "--kind", kind, "--destination", destination,
         *options, base=base or git(repo, "rev-parse", "orders"),
     )
 
@@ -1348,8 +1351,8 @@ def test_require_acceptance_of_the_current_tip_and_stopped_writers_before_cleanu
 def test_retire_a_stopped_detached_verifier_only_at_its_recorded_tip_and_honor_slot_reuse(repo, reuse):
     slots(repo, "batch", LIMIT - 2)
     task, helper = slots(repo, "orders", 2)
-    primary = ready(create(repo, "orders", task), repo / ".worktrees/spring-orders")
-    verification = create(repo, "orders", helper, "--detach")
+    primary = ready(create(repo, Reservation("orders", task)), repo / ".worktrees/spring-orders")
+    verification = create(repo, Reservation("orders", helper), "--detach")
     path = ready(verification, Path(verification[1]["path"]))
     result = Result(path, helper, git(path, "rev-parse", "HEAD"))
     options = ["--reuse"] if reuse else []
@@ -1359,7 +1362,7 @@ def test_retire_a_stopped_detached_verifier_only_at_its_recorded_tip_and_honor_s
     if reuse:
         assert slots(repo, "orders", 2) == [task, helper]
         assert outcome(reserve(repo, "next")) == (0, "queued", 0)
-        ready(create(repo, "orders", helper, "--detach"), path)
+        ready(create(repo, Reservation("orders", helper), "--detach"), path)
     else:
         assert slots(repo, "orders") == [task]
         assert outcome(reserve(repo, "next")) == (0, "reserved", 1)
