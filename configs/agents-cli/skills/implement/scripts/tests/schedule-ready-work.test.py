@@ -845,6 +845,100 @@ def verify_overlap(delivery, first, second, independent):
     assert launch_probe(peer, 2) == ("finished", True)
 
 
+class TestCapacityRepairs:
+    @pytest.mark.parametrize("command", [
+        (sys.executable, "-m", "pytest"), ("./run-tests.py",),
+    ], ids=["direct pytest", "checkout runner"])
+    def test_hold_cpu_work_when_project_defaults_can_enable_parallel_pytest(self, estimated, parallel_runner, command):
+        (parallel_runner / "pytest.ini").write_text("[pytest]\naddopts = -n auto\n")
+        suite = parallel_runner / "test_serial.py"
+        suite.write_text(
+            "from pathlib import Path\n"
+            "def test_serial(worker_id):\n"
+            "    (Path.home() / 'worker').write_text(worker_id)\n"
+        )
+        marker = estimated.home / "worker"
+        serial = (suite.name, "--", "-n0") if command == ("./run-tests.py",) else ("-n0", suite.name)
+        result = estimated.heavy(1, *command, *serial)
+        assert result == {"status": "finished", "exit": 0}, result
+        assert marker.read_text() == "master"
+        marker.unlink()
+        result = estimated.heavy(1, *command, suite.name)
+        assert result["status"] == "held", result
+        assert result["exit"] is None
+        assert not marker.exists()
+
+    @pytest.mark.parametrize("workers", ["auto", "8"])
+    def test_bound_external_pytest_workers_by_the_request_and_the_reserved_cpus(self, estimated, workers):
+        checkout = Path(estimated.workers[1]["path"])
+        (checkout / "-test_budget.py").write_text(
+            "import os, pathlib\n"
+            "def test_workers():\n"
+            "    (pathlib.Path.home() / 'workers').write_text(os.environ['PYTEST_XDIST_WORKER_COUNT'])\n"
+            "def test_excluded():\n"
+            "    raise AssertionError('The scheduler dropped the test filter')\n"
+        )
+        estimated.env["PYTEST_XDIST_AUTO_NUM_WORKERS"] = "2"
+        for cpus, requested in [(2, "1"), (1, workers)]:
+            estimated.request["estimates"]["1"] = estimate(cpu=cpus)
+            result = estimated.heavy(
+                1, sys.executable, "-m", "pytest", "-n", requested, "-k", "test_workers", "--", "-test_budget.py",
+                kind="xdist",
+            )
+            assert result == {"status": "finished", "exit": 0}, result
+            marker = estimated.home / "workers"
+            assert marker.read_text() == "1"
+            marker.unlink()
+
+    @pytest.mark.parametrize("membership", [
+        "0::/limited", "2:cpu,cpuacct:/limited", "3:cpuset:/limited", "3:cpuset:/limited\n0::/jobs/checks",
+    ], ids=["unmounted v2", "legacy CPU quota", "legacy CPU placement", "hybrid CPU placement"])
+    def test_hold_work_when_linux_cpu_constraints_cannot_be_resolved(self, estimated, tmp_path, membership):
+        linux_capacity.linux_cpu_files(tmp_path, quota="max 100000", placement="0-4", ancestor="max 100000")
+        proc = tmp_path / "proc/self"
+        (proc / "cgroup").write_text("1:name=systemd:/user.slice\n")
+        assert launch_probe(estimated, 1) == ("finished", True)
+        (estimated.home / "worker-1").unlink()
+        if membership == "0::/limited":
+            (proc / "mountinfo").write_text("31 22 0:27 / /proc rw - proc proc rw\n")
+        (proc / "cgroup").write_text(membership + "\n")
+        expect_unstarted(estimated, 1)
+
+    def test_hold_work_when_capacity_drops_while_waiting_for_the_run_lock(self, delivery, tmp_path):
+        delivery.request["active"] = delivery.start()["started"]
+        delivery.request["timeout_seconds"] = 15
+        delivery.env.update(PROBE_PYTHON=sys.executable, WAIT_AT_PROBE=WAIT_FOR_RELEASE)
+        delivery.headroom("waiting", NO_GO)
+        directory = delivery.repo / ".git/delivery-payments"
+        (tmp_path / "sitecustomize.py").write_text(CPU_COUNTS + linux_capacity.LINUX_FILE_READS + """
+import fcntl
+
+flock = fcntl.flock
+def observe_lock(handle, operation):
+    descriptor = handle if isinstance(handle, int) else handle.fileno()
+    lock = Path.cwd() / '.git/delivery-payments/coordinator.lock'
+    if not operation & fcntl.LOCK_EX or not os.path.samestat(lock.stat(), os.fstat(descriptor)):
+        return flock(handle, operation)
+    try:
+        return flock(handle, operation | fcntl.LOCK_NB)
+    except BlockingIOError:
+        (Path.home() / 'waiting-for-lock').touch()
+        if operation & fcntl.LOCK_NB:
+            raise
+    return flock(handle, operation)
+
+fcntl.flock = observe_lock
+""")
+        with ThreadPoolExecutor(1) as pool:
+            with lease(delivery.home, "release"):
+                job = pool.submit(launch_probe, delivery, 1)
+                wait_for_marker(marker=delivery.home / "checking", job=job)
+                coordinator = lease(directory, "coordinator.lock")
+            with coordinator:
+                wait_for_marker(marker=delivery.home / "waiting-for-lock", job=job)
+        assert job.result() == ("held", False)
+
+
 class TestSharedCapacity:
     def test_hold_a_command_when_fewer_cpu_slots_than_requested_are_available(self, estimated):
         estimated.request["estimates"]["1"] = estimate(cpu=2)

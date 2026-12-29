@@ -261,6 +261,27 @@ def memory_files(group, maximum, current):
     (group / "memory.current").write_text(str(current * MEBIBYTE))
 
 
+class TestCapacityRepairs:
+    @pytest.mark.parametrize("membership", [
+        "0::/limited", "2:memory:/limited", "2:memory:/limited\n0::/jobs/checks",
+    ], ids=["unmounted v2", "legacy memory", "hybrid memory"])
+    def test_report_unknown_when_linux_memory_constraints_cannot_be_resolved(
+        self, headroom, monkeypatch, tmp_path, membership,
+    ):
+        nested_cgroup(tmp_path)
+        proc = tmp_path / "proc/self"
+        (proc / "cgroup").write_text("1:name=systemd:/user.slice\n")
+        status, lines = linux_memory_status(headroom, monkeypatch, tmp_path)
+        assert status == 0, lines
+        assert " mem_avail_mb=6000 " in lines[0]
+        if membership == "0::/limited":
+            (proc / "mountinfo").write_text("31 22 0:27 / /proc rw - proc proc rw\n")
+        (proc / "cgroup").write_text(membership + "\n")
+        status, lines = linux_memory_status(headroom, monkeypatch, tmp_path)
+        assert status == 2, lines
+        assert lines[0].startswith("HEADROOM=UNKNOWN")
+
+
 class TestSharedCapacity:
     @pytest.mark.parametrize(("parent", "leaf", "available", "status"), [
         (4096, 8000, 1024, 1),
