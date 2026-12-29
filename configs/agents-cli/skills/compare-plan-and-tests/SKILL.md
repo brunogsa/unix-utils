@@ -98,7 +98,7 @@ Reserve a fresh `review_test-sdd_<branch-slug>_<timestamp>.md` under `--out-dir`
 
 Spawn a single `agent(subAgent=test-reviewer, title=Planned-test presence check)`, in the **background** (the default).
 
-The session requesting the review often wrote the tests. [The dispatch rules](../dispatch-and-verify-agents/SKILL.md) require a fresh context to guard against that bias.
+The session requesting the review often wrote the tests. [The dispatch rules](../dispatch-and-verify-agent/SKILL.md) require a fresh context to guard against that bias.
 
 Use the [shared report-only contract](../prepare-review-context/SKILL.md) for the dispatch.
 

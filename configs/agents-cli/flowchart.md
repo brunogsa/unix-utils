@@ -141,7 +141,7 @@ flowchart TB
     n12["test-standards"]
     n13["correctness-review"]
     n14["check-doc-format"]
-    n15["dispatch-and-verify-agents"]
+    n15["dispatch-and-verify-agent"]
     n16["spec format"]
     n1 -->|"Use the plan template and writing conventions"| n2
     n1 -->|"Define the terms needed to read the design"| n3
@@ -328,7 +328,8 @@ flowchart TB
     n3[["direct-coder"]]
     n4[["repo-green-runner"]]
     n5["address-pr-comments"]
-    n6["dispatch-and-verify-agents"]
+    n6["dispatch-and-verify-agent"]
+    n14["swarm"]
     n7["address-verdicts"]
     n8[["refactor"]]
     n9["quality-gate"]
@@ -340,6 +341,8 @@ flowchart TB
     n1 -->|"Dispatches prose and nonbehavioral changes"| n3
     n1 -->|"Dispatches baseline and end-of-batch suite checks"| n4
     n5 -->|"Dispatches optional suite verification"| n4
+    n1 -->|"Coordinates workers on independent tasks"| n14
+    n14 -->|"Dispatches and verifies each assignment"| n6
     n6 -->|"Routes testable tasklist changes to the TDD chain"| n12
     n6 -->|"Routes documentation and nonbehavioral changes"| n3
     n7 -->|"Starts the TDD chain for selected behavior fixes"| n12
@@ -574,7 +577,7 @@ flowchart TB
     n12["agents-md-review"]
     n13["write-review-report"]
     n14["agents-md-standards"]
-    n15["dispatch-and-verify-agents"]
+    n15["dispatch-and-verify-agent"]
     n16["tasklist"]
     n1 -->|"Review the same pinned diff and evidence"| n2
     n1 -->|"Apply the relevant code rules to logic findings"| n3
@@ -1102,7 +1105,7 @@ flowchart TB
 flowchart TB
     n1["agent-standards"]
     n2["skill-standards"]
-    n3["dispatch-and-verify-agents"]
+    n3["dispatch-and-verify-agent"]
     n4["harness-perf-check"]
     n5["personal-environment"]
     n6["check-doc-format"]
@@ -1119,8 +1122,8 @@ flowchart TB
     n1 -->|"Use the shared description-writing rules"| n2
     n2 -->|"Write marker pairs in a *-standards skill"| n15
     n14 -->|"Write marker pairs in a personal instruction file"| n15
-    n1 -->|"Use the shared dispatch contract"| n3
-    n2 -->|"Hand dispatch jobs to the shared workflow"| n3
+    n1 -->|"Dispatch and verify one assignment"| n3
+    n2 -->|"Dispatch and verify one assignment"| n3
     n2 -->|"Apply the shared budget override contract"| n4
     n2 -->|"Edit the versioned source behind the installed skill"| n5
     n4 -->|"Apply skill budget rules and pressure-test exceptions"| n2
@@ -1145,7 +1148,10 @@ flowchart TB
     n5["harness-perf-check"]
     n6["agent-standards"]
     n7["test-driven-development"]
-    n8["dispatch-and-verify-agents"]
+    n8["dispatch-and-verify-agent"]
+    n9["swarm"]
+    n1 -->|"Coordinate multiple workers"| n9
+    n6 -->|"Coordinate multiple workers"| n9
     n1 -->|"Define terms required in skill flowcharts"| n2
     n1 -->|"Measure density in skill prose"| n3
     n1 -->|"Author and validate the skill flowchart"| n4
