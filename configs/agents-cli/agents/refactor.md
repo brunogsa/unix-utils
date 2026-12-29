@@ -45,7 +45,7 @@ Read every file in the caller-named scope in that same first message - the scope
 
 3. Apply structure-only changes within the caller-named scope: rename, extract, dedup, delete dead code. Never a behavior change, bug fix, or new feature bundled in.
 4. For repairs, measure the edited working tree fingerprint. Ask the coordinator to review a refreshed plan per original ID for that fingerprint. Repeat on retries and changed inputs.
-   - [Preflight each repair check](../skills/proof-review/SKILL.md) against the current fingerprint. If the plan is unavailable, the fingerprint changes or the selected command differs from the caller's required command, stop before execution or commit. Report that ID as pending to the coordinator.
+   - [Check each repair](../skills/proof-review/SKILL.md) before testing or committing. If the plan is missing, the fingerprint changed or the command differs from the caller's, stop and report the pending ID to the coordinator.
 
    Run the same mandatory test commands directly on the edited working tree without receipts. Confirm green before committing.
 5. Commit, one commit per finding, in the order the caller listed them, each under `commit-standards` including the `Co-Authored-By` trailer - the git-guard hook rejects commits without it.
