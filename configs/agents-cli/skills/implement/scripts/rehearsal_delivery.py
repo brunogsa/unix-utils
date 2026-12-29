@@ -30,6 +30,9 @@ REQUIRED_DRAFTS = {
 }
 
 
+INTEGRATED = ("merged", "squashed")
+
+
 def require(*, condition, rule):
     if not condition:
         raise ValueError(rule)
@@ -74,15 +77,36 @@ def checkout_refs(*, repo, revision, master):
     return refs
 
 
-def verify_integration(*, repo, draft, proof, master):
+def integration_changes(*, repo, base, head):
+    return git_read(repo, "diff", "--raw", "--no-abbrev", "--no-renames", "-z", base, head, "--")
+
+
+def verify_merge(*, repo, draft, landed, first_parent):
+    tip = draft["tip"]
+    base = draft["base_tip"]
+    require(condition=re.fullmatch("[0-9a-f]{40}", base), rule="draft requires the full original base")
+    match(field="draft original base", actual=git_read(repo, "merge-base", first_parent, tip), expected=base)
+    parents = git_read(repo, "show", "-s", "--format=%P", landed).split()
+    require(condition=len(parents) == 2, rule="integration requires exactly two parents")
+    match(field="integration first parent", actual=parents[0], expected=first_parent)
+    match(field="integration second parent", actual=parents[1], expected=tip)
+    match(field="integration changes", actual=integration_changes(repo=repo, base=first_parent, head=landed),
+          expected=integration_changes(repo=repo, base=base, head=tip))
+
+
+def verify_integration(*, repo, draft, proof, master, first_parent):
     tip = draft["tip"]
     require(condition=re.fullmatch("[0-9a-f]{40}", tip), rule="integration requires the full parent tip")
     landed = proof["landed"]
     require(condition=re.fullmatch("[0-9a-f]{40}", landed), rule="integration requires a full landed revision")
-    tree = git_read(repo, "rev-parse", tip + "^{tree}")
+    tree = git_read(repo, "rev-parse", landed + "^{tree}")
+    match(field="integration tree", actual=proof["tree"], expected=tree)
     match(field="integration", actual=proof, expected={"draft": draft["id"], "tip": tip, "landed": landed, "tree": tree})
-    match(field="integration tree", actual=git_read(repo, "rev-parse", landed + "^{tree}"), expected=tree)
     match(field="integration ancestry", actual=git_read(repo, "merge-base", landed, master), expected=landed)
+    if draft["status"] == "squashed":
+        match(field="integration tree", actual=git_read(repo, "rev-parse", tip + "^{tree}"), expected=tree)
+        return
+    verify_merge(repo=repo, draft=draft, landed=landed, first_parent=first_parent)
 
 
 def verify_tip(*, draft, refs, final):
@@ -102,26 +126,36 @@ def check_review(*, review, tip):
     require(condition=isinstance(checks, dict) and checks and set(checks.values()) == {"PASS"}, rule="review checks must pass")
 
 
+def check_integrations(*, plan, drafts):
+    proofs = index_by(rows=plan.get("integrations", []), key="draft", field="integrations")
+    integrated = {key: draft for key, draft in drafts.items() if draft["status"] in INTEGRATED}
+    match(field="integration drafts", actual=sorted(proofs), expected=sorted(integrated))
+    for number, draft in integrated.items():
+        first_parent = draft["base_tip"]
+        if draft["status"] == "merged":
+            require(condition=number in ("1", "2"), rule="merge requires an ordered root draft")
+            if number == "2":
+                require(condition=drafts["1"]["status"] == "merged", rule="first parent requires the first merge")
+                first_parent = proofs["1"]["landed"]
+        verify_integration(repo=Path(plan["checkout"]), draft=draft, proof=proofs[number],
+                           master=plan["master"], first_parent=first_parent)
+
+
 def check_revisions(*, plan, drafts, refs):
-    repo = Path(plan["checkout"])
     final = plan["stage"] == "final"
     reviews = index_by(rows=plan["reviews"], key="draft", field="reviews")
-    integrations = index_by(rows=plan.get("integrations", []), key="draft", field="integrations")
     reviewed = []
     for number, draft in drafts.items():
         if draft["status"] == "pending":
             match(field="pending draft tip", actual=draft["tip"], expected=None)
             continue
-        if draft["status"] == "squashed":
-            require(condition=number in integrations, rule=f"integration missing for draft {number}")
-            verify_integration(repo=repo, draft=draft, proof=integrations.pop(number), master=plan["master"])
-        else:
+        if draft["status"] == "open":
             verify_tip(draft=draft, refs=refs, final=final)
         if final or number in reviews:
             require(condition=number in reviews, rule=f"review missing for draft {number}")
             check_review(review=reviews.pop(number), tip=draft["tip"])
             reviewed.append(draft["tip"])
-    require(condition=not integrations and not reviews, rule="integration or review for an unexpected draft")
+    require(condition=not reviews, rule="review for an unexpected draft")
     return reviewed
 
 
@@ -163,7 +197,8 @@ def check_assignment(*, draft, assigned, done, known):
     gates = draft["gates"]
     require(condition=isinstance(gates, list) and known.issuperset(gates), rule=f"draft {draft['id']} has invalid gates")
     require(condition=assigned.isdisjoint(tasks), rule=f"draft {draft['id']} repeats an assigned task")
-    require(condition=draft["status"] in ("open", "pending", "squashed"), rule="draft status must be open, pending or squashed")
+    require(condition=draft["status"] in ("open", "pending", *INTEGRATED),
+            rule="draft status must be open, pending, merged or squashed")
     completed = draft["status"] != "pending"
     require(condition=all((task in done) == completed for task in tasks), rule=f"draft {draft['id']} task status differs")
     if completed:
@@ -174,10 +209,12 @@ def draft_depth(*, draft, earlier, depths, master):
     parents = draft["parents"]
     require(condition=isinstance(parents, list) and len(set(parents)) == len(parents), rule="draft parents must be unique")
     require(condition=earlier.keys() >= set(parents), rule=f"draft {draft['id']} requires its parents first")
-    active = [key for key in parents if earlier[key]["status"] != "squashed"]
+    active = [key for key in parents if earlier[key]["status"] not in INTEGRATED]
     base = earlier[active[0]] if active else {"branch": "master", "tip": master}
     match(field="draft base", actual=draft["base"], expected=base["branch"])
     match(field="draft base tip", actual=draft["base_tip"], expected=base["tip"])
+    if draft["status"] in INTEGRATED:
+        return 0
     return 1 + max((depths[key] for key in active), default=0)
 
 
@@ -207,7 +244,7 @@ def verify_ancestry(*, repo, draft, drafts, master):
         match(field="draft ancestry", actual=git_read(repo, "merge-base", base, draft["tip"]), expected=base)
     for parent in draft["parents"]:
         prior = drafts[parent]
-        ancestor = prior["tip"]
+        ancestor = draft["base_tip"] if prior["status"] == "merged" else prior["tip"]
         match(field="draft ancestry", actual=git_read(repo, "merge-base", ancestor, draft["tip"]), expected=ancestor)
 
 
@@ -243,13 +280,15 @@ def compare_delivery(plan):
     refs = checkout_refs(repo=repo, revision=plan["commit"], master=plan["master"])
     drafts = index_by(rows=plan["drafts"], key="id", field="drafts")
     tasks, done = validate_tasks(plan["tasks"])
-    reviewed = check_revisions(plan=plan, drafts=drafts, refs=refs)
     layers = check_graph(plan=plan, drafts=drafts, tasks=tasks, done=done)
+    check_integrations(plan=plan, drafts=drafts)
+    reviewed = check_revisions(plan=plan, drafts=drafts, refs=refs)
     for draft in drafts.values():
         if draft["status"] == "open":
             verify_ancestry(repo=repo, draft=draft, drafts=drafts, master=plan["master"])
     ready, held = readiness(drafts=drafts, tasks=tasks, done=done, layers=layers)
     report = {
+        "integrations": plan.get("integrations", []),
         "reviewed": reviewed, "ready": ready, "held": held, "layers": layers, "merges": [], "order": plan["order"],
         "parents": {key: draft["parents"] for key, draft in drafts.items()},
         "bases": {key: draft["base"] for key, draft in drafts.items()},
