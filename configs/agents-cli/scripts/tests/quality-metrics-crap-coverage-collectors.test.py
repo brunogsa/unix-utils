@@ -1,5 +1,9 @@
 import json
+import os
 import sys
+import tempfile
+import time
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
@@ -184,6 +188,102 @@ def make_javascript_repo(tmp_path):
         json.dumps({"scripts": {"test": "jest"}})
     )
     return repo
+
+
+FILESYSTEM_TICK_NS = 1_750_000_000_000_000_000
+WALL_CLOCK_NS = FILESYSTEM_TICK_NS + 513_827
+CURRENT_REPORT_NS = FILESYSTEM_TICK_NS + 1_000_000_000
+EXPECTED_HITS = {SOURCE_FILE: {1: 3, 2: 0}}
+
+
+def simulate_report_clock(monkeypatch, reports_dir, report_ns):
+    original_stat = Path.stat
+
+    def filesystem_stat(path, *args, **kwargs):
+        info = original_stat(path, *args, **kwargs)
+        if path.parent != reports_dir:
+            return info
+        modified_ns = report_ns if path.name == "lcov.info" else FILESYSTEM_TICK_NS
+        return os.stat_result(info, {"st_mtime": modified_ns / 1e9, "st_mtime_ns": modified_ns})
+
+    monkeypatch.setattr(Path, "stat", filesystem_stat)
+    monkeypatch.setattr(time, "time", lambda: WALL_CLOCK_NS / 1e9)
+    monkeypatch.setattr(time, "time_ns", lambda: WALL_CLOCK_NS)
+
+
+@pytest.fixture(
+    params=[collection.collect_javascript, collection.collect_go, collection.collect_python],
+    ids=["JavaScript", "Go", "Python"],
+)
+def collector(request):
+    return request.param
+
+
+def collect_report(tmp_path, monkeypatch, collector, *, report_ns, writer):
+    reports_dir = tmp_path / "reports"
+    reports_dir.mkdir()
+    simulate_report_clock(monkeypatch, reports_dir, report_ns)
+    report = lcov_report(SOURCE_FILE, {1: 3, 2: 0})
+    write_report = f"cat > \"$output\" <<'LCOV'\n{report}\nLCOV"
+    produce = write_report if writer == "producer" else "exit 0"
+    seed = write_report if writer == "earlier step" else "exit 0"
+    if collector == collection.collect_javascript and writer == "earlier step":
+        (reports_dir / "lcov.info").write_text(report)
+    combine = seed
+    if writer == "empty combine":
+        combine = f'{write_report}\necho "No data to combine"\nexit 1'
+    put_fake_tools_on_path(tmp_path, monkeypatch, {
+        "c8": 'output="${2#--reports-dir=}/lcov.info"\n' + produce,
+        "go": (
+            'profile="${3#-coverprofile=}"\necho "mode: set" > "$profile"\n'
+            'output="${profile%/*}/lcov.info"\n' + seed
+        ),
+        "gcov2lcov": 'output="${2#-outfile=}"\n' + produce,
+        "uv": (
+            'case "$*" in\n'
+            '  *" coverage combine") output="${COVERAGE_FILE%/*}/lcov.info"\n'
+            f'{combine}\n;;\n'
+            '  *" coverage lcov "*) for output in "$@"; do :; done\n'
+            f'{produce}\n;;\n'
+            'esac'
+        ),
+    })
+    monkeypatch.setattr(tempfile, "TemporaryDirectory", lambda: nullcontext(str(reports_dir)))
+    return collector(make_javascript_repo(tmp_path))
+
+
+class TestReportFreshness:
+    def test_counts_hits_from_a_newly_created_report_in_the_same_filesystem_tick(
+        self, tmp_path, monkeypatch, collector
+    ):
+        try:
+            result = collect_report(tmp_path, monkeypatch, collector, report_ns=FILESYSTEM_TICK_NS, writer="producer")
+        except collection.NoFreshCoverageError as error:
+            result = error
+
+        assert result == collection.CoverageResult(EXPECTED_HITS, has_failed_tests=False)
+
+    def test_rejects_a_current_report_already_present_before_the_producer(self, tmp_path, monkeypatch, collector):
+        with pytest.raises(collection.NoFreshCoverageError):
+            collect_report(tmp_path, monkeypatch, collector, report_ns=CURRENT_REPORT_NS, writer="earlier step")
+
+    def test_rejects_a_current_report_when_python_has_no_data_to_combine(self, tmp_path, monkeypatch):
+        with pytest.raises(collection.NoFreshCoverageError):
+            collect_report(
+                tmp_path, monkeypatch, collection.collect_python, report_ns=CURRENT_REPORT_NS, writer="empty combine"
+            )
+
+
+def test_counts_hits_from_a_report_written_after_the_filesystem_tick(tmp_path, monkeypatch, collector):
+    result = collect_report(tmp_path, monkeypatch, collector, report_ns=CURRENT_REPORT_NS, writer="producer")
+
+    assert result == collection.CoverageResult(EXPECTED_HITS, has_failed_tests=False)
+
+
+@pytest.mark.parametrize("writer", ["missing", "producer"], ids=["missing", "backdated by one nanosecond"])
+def test_rejects_a_missing_or_backdated_report_after_a_successful_command(tmp_path, monkeypatch, collector, writer):
+    with pytest.raises(collection.NoFreshCoverageError):
+        collect_report(tmp_path, monkeypatch, collector, report_ns=FILESYSTEM_TICK_NS - 1, writer=writer)
 
 
 class TestJavascriptCollector:
