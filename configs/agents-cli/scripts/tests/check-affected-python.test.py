@@ -95,6 +95,46 @@ def test_runner_edits_run_only_the_matching_logic_suite(repo, checked_files, pre
     assert result.returncode == 0, result.stdout
 
 
+@pytest.mark.parametrize("prefix", ["", HARNESS], ids=["legacy", "current"])
+def test_changed_runner_logic_suite_runs_itself_through_its_matching_runner(repo, checked_files, prefix):
+    base = head_of(repo)
+    (repo / (prefix + LOGIC)).write_text("def test_workers(): assert True\n")
+    commit_all(repo, "Change runner logic test")
+
+    result, suites = check(repo, base, head_of(repo))
+
+    assert suites == [f"{prefix}{RUNNER} {prefix}{LOGIC}"]
+    assert result.returncode == 0, result.stdout
+
+
+@pytest.mark.parametrize("prefix", ["", HARNESS], ids=["legacy", "current"])
+def test_changed_orphan_suite_runs_itself_through_the_available_runner(repo, checked_files, prefix):
+    if not prefix:
+        (repo / (HARNESS + RUNNER)).unlink()
+        commit_all(repo, "Keep only the legacy runner")
+    base = head_of(repo)
+    (repo / ORPHANS).write_text("def test_callers(): assert True\n")
+    commit_all(repo, "Change orphan test")
+
+    result, suites = check(repo, base, head_of(repo))
+
+    assert suites == [f"{prefix}{RUNNER} {ORPHANS}"]
+    assert result.returncode == 0, result.stdout
+
+
+def test_runner_and_logic_edits_run_logic_once_alongside_changed_orphan_suite(repo, checked_files):
+    base = head_of(repo)
+    (repo / (HARNESS + RUNNER)).write_text(RUNNER_SOURCE + "\n")
+    (repo / (HARNESS + LOGIC)).write_text("def test_workers(): assert True\n")
+    (repo / ORPHANS).write_text("def test_callers(): assert True\n")
+    commit_all(repo, "Change runner and both suites")
+
+    result, suites = check(repo, base, head_of(repo))
+
+    assert sorted(suites) == sorted([f"{HARNESS}{RUNNER} {HARNESS}{LOGIC}", f"{HARNESS}{RUNNER} {ORPHANS}"])
+    assert result.returncode == 0, result.stdout
+
+
 @pytest.mark.parametrize("path", [METRIC, CALLER], ids=["edit implementation", "delete caller"])
 def test_metrics_edits_or_deleted_sibling_callers_run_only_orphan_checks(repo, checked_files, path):
     base = head_of(repo)
@@ -150,6 +190,34 @@ def test_inherited_error_stays_visible_without_blocking(repo, checked_files):
 
     assert "Invalid integer assignment to total" in result.stdout
     assert result.returncode == 0, result.stdout
+
+
+@pytest.mark.parametrize("spacing", ["\n", "\n\n\n\n\n"], ids=["different line", "same line"])
+def test_matching_errors_moved_between_functions_are_new_while_unchanged_errors_survive_line_shifts(
+    repo, checked_files, spacing,
+):
+    report = repo / "report.py"
+    stable = "def summarize():\n    count: int = 'three'\n"
+    report.write_text(
+        stable + spacing
+        + "def subtotal():\n    total: int = 'unknown'\n\n"
+        + "def grand_total():\n    total: int = 0\n"
+    )
+    commit_all(repo, "Record existing errors in summary and subtotal")
+    base = head_of(repo)
+    report.write_text(
+        "currency = 'USD'\n" + stable + "\n"
+        "def subtotal():\n    total: int = 0\n\n"
+        "def grand_total():\n    total: int = 'unknown'\n"
+    )
+    commit_all(repo, "Fix subtotal and introduce the same error in grand total")
+
+    result, _ = check(repo, base, head_of(repo))
+
+    diagnostics = [" ".join(line.split()) for line in result.stdout.splitlines()]
+    assert "report.py:3 (inherited) Invalid integer assignment to count" in diagnostics
+    assert "report.py:9 (new) Invalid integer assignment to total" in diagnostics
+    assert result.returncode == 1, result.stdout
 
 
 def test_new_type_error_alone_blocks_when_the_selected_suite_passes(repo, checked_files):
