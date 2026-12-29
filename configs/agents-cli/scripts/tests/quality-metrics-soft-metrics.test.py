@@ -11,7 +11,6 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -70,7 +69,7 @@ def print_report_for(metric, capsys):
         "resolved": [],
         "unclaimed_files": [],
     }
-    coverage_run = SimpleNamespace(sources=[], asks=[], leaked_processes=None)
+    coverage_run = script.CoverageRun(SCRIPTS_DIR)
 
     exit_code = script._print_report([over_limit_record(metric)], found, coverage_run, None)
 
