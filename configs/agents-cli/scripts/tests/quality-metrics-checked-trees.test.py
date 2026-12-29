@@ -211,6 +211,60 @@ def test_batch_metrics_omit_a_replaced_or_redirected_package_link(tmp_path, invo
     assert [error["rule"] for error in record["errors"]] == ["TS2307"]
 
 
+@pytest.fixture
+def static_checkouts(selected_checkouts):
+    selected, _, roots = selected_checkouts
+    repo = roots[selected]
+    (repo / "invoice.py").write_text("total = 42\n")
+    git(repo, "add", "--", "invoice.py")
+    git(repo, "commit", "-m", "Track the invoice total")
+    sibling = {"primary": "invoice", "invoice": "shipping", "shipping": "primary"}
+    return repo, roots[sibling[selected]]
+
+
+@pytest.mark.parametrize("linked_item", ["interpreter", "interpreter-alias", "package"])
+def test_static_checks_omit_virtual_environments_using_another_checkout(static_checkouts, linked_item):
+    repo, sibling = static_checkouts
+    interpreter = repo / ".venv/bin/python"
+    interpreter.parent.mkdir(parents=True)
+    if linked_item in ("interpreter", "interpreter-alias"):
+        sibling_python = sibling / ".venv/bin/python"
+        sibling_python.parent.mkdir(parents=True)
+        if linked_item == "interpreter-alias":
+            sibling_python.symlink_to(sys.executable)
+        else:
+            sibling_python.write_text("#!/bin/sh\nexit 0\n")
+            sibling_python.chmod(0o755)
+        interpreter.symlink_to(sibling_python)
+    else:
+        interpreter.symlink_to(sys.executable)
+        package = Path(".venv/lib/python3.12/site-packages/billing")
+        (sibling / package).mkdir(parents=True)
+        (sibling / package / "__init__.py").touch()
+        (repo / package).parent.mkdir(parents=True)
+        (repo / package).symlink_to(sibling / package)
+
+    run = StaticRun(repo, "HEAD", "HEAD", {})
+    try:
+        assert ".venv" not in {path.name for path in run.tree().iterdir()}
+    finally:
+        run.close()
+
+
+def test_static_checks_keep_a_local_virtual_environment_with_interpreter_aliases(static_checkouts):
+    repo, _ = static_checkouts
+    interpreter = repo / ".venv/bin/python"
+    interpreter.parent.mkdir(parents=True)
+    interpreter.symlink_to("python3")
+    interpreter.with_name("python3").symlink_to(sys.executable)
+
+    run = StaticRun(repo, "HEAD", "HEAD", {})
+    try:
+        assert (run.tree() / ".venv/bin/python").samefile(sys.executable)
+    finally:
+        run.close()
+
+
 def test_static_checks_keep_a_local_virtual_environment_with_a_linked_interpreter(tmp_path):
     repo = make_repo(tmp_path, {".gitignore": ".venv/\n"})
     interpreter = repo / ".venv/bin/python"
