@@ -345,6 +345,112 @@ def test_start_a_fifth_independent_worktree_when_client_and_machine_capacity_per
     assert_isolated(delivery.repo, reply["started"])
 
 
+def test_start_the_fourth_layer_on_the_third_open_branches_tip(delivery):
+    delivery.describe({n: [n] for n in range(1, 5)}, parents={2: [1], 3: [2], 4: [3]})
+    delivery.publish(1)
+    delivery.publish(2)
+    third = delivery.publish(3)
+
+    reply = delivery.tick()
+
+    assert task_ids(reply) == [4]
+    child, = reply["started"]
+    assert child["base"] == "feature-3"
+    assert git(child["path"], "rev-parse", "HEAD") == third
+
+
+def test_wait_for_a_gate_linked_only_from_the_pull_request_then_start_once(delivery):
+    delivery.write_plan()
+    tasks, _, _ = delivery.plan.read_text().partition("## PR Breakdown")
+    plan = tasks + """### 3. Review inventory
+
+**Depends on**: none
+
+## PR Breakdown
+
+### PR-1. Update billing
+
+**Tasks**:
+- [Task 1](#task-1)
+
+**Dependencies**:
+- [Task 3](#task-3)
+
+### PR-2. Update shipping
+
+**Tasks**:
+- [Task 2](#task-2)
+
+**Dependencies**:
+- none
+"""
+    delivery.plan.write_text(plan)
+    reply = delivery.invoke("tick")
+    assert task_ids(reply) == [2]
+    assert_held(reply, 1, "3")
+    delivery.request["active"].extend(reply["started"])
+    delivery.plan.write_text(plan.replace("### 3. Review", "### 3. [Done] Review"))
+    released = delivery.invoke("tick")
+    assert task_ids(released) == [1]
+    delivery.request["active"].extend(released["started"])
+    assert task_ids(delivery.invoke("tick")) == []
+
+
+@pytest.mark.parametrize("current", [False, True], ids=["stale", "current"])
+def test_dispatch_requires_verified_approval_for_the_current_revision(delivery, current):
+    delivery.request["tasks"]["1"]["requires"] = ["inventory"]
+    tip = delivery.request["tip"]
+    git(delivery.repo, "commit", "--allow-empty", "-qm", "Update inventory")
+    delivery.request["tip"] = git(delivery.repo, "rev-parse", "HEAD")
+    git(delivery.repo, "update-ref", "refs/remotes/origin/main", delivery.request["tip"])
+    delivery.request["gates"]["inventory"] = {
+        "approved": True, "verified": True, "revision": delivery.request["tip"] if current else tip,
+    }
+
+    reply = delivery.tick()
+
+    assert task_ids(reply) == ([1, 2] if current else [2])
+    if not current:
+        assert_held(reply, 1, "gate")
+
+
+def check_ownership_conflict(delivery, first, second):
+    delivery.describe({1: [1], 2: [2], 3: [3]})
+    delivery.request["tasks"]["1"]["writes"] = [first]
+    delivery.request["tasks"]["2"]["writes"] = [second]
+    delivery.request["clients"] = 1
+    assert task_ids(delivery.tick()) == [1]
+    delivery.request["clients"] = 3
+    reply = delivery.tick()
+    assert task_ids(reply) == [3]
+    assert_held(reply, 2, "conflict")
+
+
+@pytest.mark.parametrize("first, second", [
+    ("billing", "billing/invoice.py"),
+    ("billing/invoice.py", "billing"),
+])
+def test_directory_ownership_conflicts_with_nested_edits_in_either_order(delivery, first, second):
+    check_ownership_conflict(delivery, first, second)
+
+
+@pytest.mark.parametrize("existing, proposed", [
+    ("billing/invoice.py", "billing/INVOICE.py"),
+    ("billing", "BILLING/invoice.py"),
+    ("billing/draft.py", "BILLING/DRAFT.py"),
+])
+def test_hold_case_alias_edits_to_an_owned_file_directory_or_future_leaf(delivery, existing, proposed):
+    directory = delivery.repo / "billing"
+    directory.mkdir()
+    (directory / "invoice.py").touch()
+    alias = delivery.repo / "BILLING"
+    if not alias.exists():
+        pytest.skip("The temporary volume treats BILLING and billing as distinct directories")
+    assert alias.samefile(directory)
+    assert (directory / "INVOICE.py").samefile(directory / "invoice.py")
+    check_ownership_conflict(delivery, existing, proposed)
+
+
 def test_allow_four_open_layers_and_hold_the_fifth_without_blocking_a_separate_chain(delivery):
     delivery.describe({n: [n] for n in range(1, 7)}, parents={2: [1], 3: [2], 4: [3], 5: [4]})
     for parent in (1, 2, 3, 4):
@@ -990,6 +1096,41 @@ fcntl.flock = observe_lock
         assert job.result() == ("held", False)
 
 
+@pytest.mark.parametrize("competitor", [
+    pytest.param(estimate(cpu=3), id="cpu"),
+    pytest.param(estimate(memory_mib=2048), id="memory"),
+    pytest.param(estimate(slot="postgres"), id="exclusive-environment"),
+])
+def test_keep_worker_reservations_after_launcher_exit_until_make_finishes(estimated, competitor):
+    estimated.request["estimates"] = {"1": estimate(slot="postgres"), "2": competitor}
+    gate = estimated.home / "release"
+    marker = estimated.home / "make-started"
+    worker = estimated.home / "worker.py"
+    worker.write_text(WAIT_FOR_RELEASE)
+    makefile = estimated.home / "Makefile"
+    makefile.write_text(f'check:\n\t"{sys.executable}" "{worker}" "{gate}" "{marker}"\n')
+    command = [sys.executable, SCHEDULER, "heavy", "1", "cpu", "--", "make", "-f", makefile]
+    with subprocess.Popen(
+        command, cwd=estimated.repo, env=estimated.env, stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    ) as launcher:
+        with ThreadPoolExecutor(1) as pool, lease(estimated.home, "release"):
+            assert launcher.stdin is not None
+            launcher.stdin.write(json.dumps(estimated.request))
+            launcher.stdin.close()
+            launcher.stdin = None
+            job = pool.submit(launcher.wait, timeout=20)
+            try:
+                wait_for_marker(marker=marker, job=job)
+            finally:
+                launcher.kill()
+            job.result()
+            held = launch_probe(estimated, 2)
+        launcher.communicate(timeout=10)
+    assert held == ("held", False)
+    assert launch_probe(estimated, 2) == ("finished", True)
+
+
 class TestSharedCapacity:
     def test_hold_a_command_when_fewer_cpu_slots_than_requested_are_available(self, estimated):
         estimated.request["estimates"]["1"] = estimate(cpu=2)
@@ -1306,6 +1447,66 @@ def test_hold_heavy_work_when_another_running_workers_scope_changes(delivery):
     delivery.request["tasks"]["1"]["writes"] = ["replacement.py"]
     assert launch_probe(delivery, 2) == ("held", False)
     assert checkout_state(delivery) == before
+
+
+def run_lifecycle(delivery, action, item, *args):
+    result = subprocess.run(
+        [sys.executable, LIFECYCLE, action, "--run", delivery.request["run"], "--item", item, *args],
+        cwd=delivery.repo, env=delivery.env, text=True, capture_output=True, check=True, timeout=30,
+    )
+    return json.loads(result.stdout)
+
+
+@pytest.mark.parametrize("helpers", [
+    pytest.param(2, id="Count detached verification, metrics, probe and stack checkouts against the same limit without falling back to the main checkout"),
+])
+def test_count_detached_verification_and_stack_helpers_before_starting_the_child(delivery, helpers):
+    delivery.describe({1: [1], 2: [2]}, parents={2: [1]})
+    delivery.publish(1)
+    delivery.request["tasks"]["2"]["helpers"] = helpers
+    occupy_worktrees(delivery, 58)
+    for item in ("verification", "metrics", "probe"):
+        slot, = run_lifecycle(delivery, "reserve", item, "--helpers", "0")["slots"]
+        helper = run_lifecycle(delivery, "create", item, "--slot", slot, "--detach", "--base", delivery.request["tip"])
+        assert git(helper["path"], "branch", "--show-current") == ""
+    (delivery.repo / "invoice").write_text("local edits")
+    git(delivery.repo, "add", "invoice")
+    before = checkout_state(delivery)
+    index = (delivery.repo / ".git/index").read_bytes()
+
+    reply = delivery.start({"PR-2": [2]})
+
+    assert_held(reply, 2, "worktree")
+    assert task_ids(reply) == []
+    assert checkout_state(delivery) == before
+    assert (delivery.repo / ".git/index").read_bytes() == index
+    assert (delivery.repo / "invoice").read_text() == "local edits"
+    assert delivery.coordinate("status")["prs"] == {}
+
+
+def test_preserve_an_ignored_draft_on_retry_before_merging_the_second_parent(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3]}, parents={3: [2, 1]})
+    first = delivery.publish(2)
+    delivery.publish(1)
+    reservation = run_lifecycle(delivery, "reserve", "PR-3-task-3", "--helpers", "1", "--integration", "PR-3")
+    child = run_lifecycle(
+        delivery, "create", "PR-3", "--slot", reservation["integration"][0], "--branch", "feature-3",
+        "--base", first, "--kind", "pr", "--destination", "origin/feature-3",
+    )
+    path = Path(child["path"])
+    with (delivery.repo / ".git/info/exclude").open("a") as exclude:
+        exclude.write("\nfeature-1.py\n")
+    draft = write_hidden_draft(path)
+    original = draft.read_bytes()
+    refs = git(path, "show-ref", "--head")
+    assert delivery.coordinate("status")["prs"] == {}
+
+    reply = delivery.start({"PR-3": [3]})
+
+    assert draft.read_bytes() == original
+    assert git(path, "show-ref", "--head") == refs
+    assert reply.get("started") == [], reply
+    assert delivery.coordinate("status")["prs"] == {}
 
 
 def test_queue_both_pull_requests_without_reserving_any_checkout_when_the_first_helper_cannot_fit(delivery):

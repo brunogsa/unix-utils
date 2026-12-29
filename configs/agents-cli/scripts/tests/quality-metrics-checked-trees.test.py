@@ -507,6 +507,46 @@ def test_link_eligible_ignored_files_from_each_selected_root_without_linking_the
         assert linked_paths(tree) == {}
 
 
+def test_omit_node_dependencies_using_a_case_alias_for_a_sibling_checkout(tmp_path):
+    repo = tmp_path / "primary"
+    package = repo / ".worktrees/shipping/packages/labels"
+    package.mkdir(parents=True)
+    (package / "version").write_text("shipping")
+    alias = repo / ".WORKTREES"
+    if not alias.exists():
+        pytest.skip("The temporary volume treats .WORKTREES and .worktrees as distinct directories")
+    assert alias.samefile(repo / ".worktrees")
+    modules = repo / "node_modules"
+    modules.mkdir()
+    (modules / "labels").symlink_to(alias / "shipping/packages/labels")
+    assert (modules / "labels").samefile(package)
+    tree = tmp_path / "measurement"
+    tree.mkdir()
+
+    assert checked_trees.link_dependencies(repo=repo, tree=tree) == []
+    assert not (tree / "node_modules/labels/version").exists()
+
+
+@pytest.mark.parametrize("mutation", [False, True], ids=["ordinary", "mutants"])
+@pytest.mark.parametrize("module", ["reserved_checkout", "worktree_test_support"])
+def test_find_the_worktree_lifecycle_in_both_regular_and_mutation_layouts(tmp_path, mutation, module):
+    scripts = tmp_path / "agents-cli/scripts"
+    scripts.mkdir(parents=True)
+    (scripts / "tests").mkdir()
+    shutil.copy2(CHECKOUT_SCRIPTS / "reserved_checkout.py", scripts)
+    shutil.copy2(CHECKOUT_SCRIPTS / "tests/worktree_test_support.py", scripts / "tests")
+    location = scripts
+    if mutation:
+        copy_into_mutants(scripts, ["reserved_checkout.py", "tests/worktree_test_support.py"])
+        location = scripts / MUTANTS_FOLDER
+    result = subprocess.run(
+        [sys.executable, "-c", f"from {module} import LIFECYCLE; print(LIFECYCLE)"],
+        cwd=location, env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, [location / "tests", CHECKOUT_SCRIPTS]))},
+        capture_output=True, text=True, check=True, timeout=10,
+    )
+    assert Path(result.stdout.strip()) == scripts.parent / "skills/git-worktrees/scripts/worktree-lifecycle.py"
+
+
 def test_link_the_selected_checkouts_dependencies_from_each_root_without_exposing_sibling_node_modules(
     selected_checkouts, tmp_path
 ):
