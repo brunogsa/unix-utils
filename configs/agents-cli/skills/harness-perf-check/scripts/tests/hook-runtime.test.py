@@ -11,7 +11,7 @@ import pytest
 from perf_check_support import AGENTS_CLI_DIR, CHECK_SCRIPT, run_python_cli
 
 RUNNER = AGENTS_CLI_DIR / "scripts" / "run-fast-checks.py"
-CHECKS = ("python", "ruff", "size", "density", "bullet-structure")
+CHECKS = ("python", "ruff", "size", "density", "bullet-structure", "bash")
 MODES = ("single-core", "parallel")
 LIMIT_NS = 4_000_000_000
 
@@ -33,20 +33,27 @@ def passed_hook(mode):
     }
 
 
-def assert_staged_fixture(run, cwd, env):
+def read_staged_fixture(run, cwd, env):
     def git(*args):
         return run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout
 
     assert Path(git("rev-parse", "--show-toplevel").strip()).resolve() == cwd.resolve()
     paths = git("diff", "--cached", "--name-only").splitlines()
-    sources = [git("show", f":{path}") for path in paths if path.endswith(".py")]
-    docs = [git("show", f":{path}") for path in paths if path.endswith(".md")]
+    staged = {path: git("show", f":{path}") for path in paths}
+    sources = [source for path, source in staged.items() if path.endswith(".py")]
+    docs = [doc for path, doc in staged.items() if path.endswith(".md")]
     assert any("def " in source and "return " in source for source in sources)
     assert any(re.search(r"^  +[-*] ", doc, re.MULTILINE) for doc in docs)
+    return staged
 
 
 @pytest.fixture
-def audit(monkeypatch, fake_home, tmp_path):
+def staged_files():
+    return {}
+
+
+@pytest.fixture
+def audit(monkeypatch, fake_home, tmp_path, staged_files):
     monkeypatch.syspath_prepend(str(CHECK_SCRIPT.parent))
     from perf_check import report, runtime
 
@@ -71,8 +78,8 @@ def audit(monkeypatch, fake_home, tmp_path):
             single = "--single-core" in command
             expected = [sys.executable, "-I", str(RUNNER), "--staged"]
             assert list(map(str, command)) == expected + (["--single-core"] if single else [])
-            assert_staged_fixture(real_run, cwd, env)
             current = "single-core" if single else "parallel"
+            staged_files[current] = read_staged_fixture(real_run, cwd, env)
             calls.append(current)
             now += 6_000_000_000 if single else parallel_ns
             if current == mode and missing:
@@ -108,6 +115,57 @@ def test_personal_and_checkout_audits_measure_both_hooks_and_the_suite(audit, ar
     assert has_verdict(output, "parallel", "ok", "4000") or has_verdict(output, "parallel", "ok", "4.0")
     for index, name in enumerate(CHECKS):
         assert has_verdict(output, "single-core", "ok", name, str(110 + index))
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_fixture_coverage_stages_a_bash_command_and_reports_its_timing(audit, staged_files, mode):
+    payload = passed_hook(mode)
+    payload["checks"]["bash"]["elapsed_ms"] = 317
+
+    status, output, *_ = audit(mode=mode, payload=payload)
+
+    scripts = [source for path, source in staged_files[mode].items() if path.endswith(".sh")]
+    assert any(re.search(r"^\s*[^#\s]", source, re.MULTILINE) for source in scripts), scripts
+    assert status == 0
+    assert f"{mode} bash ok: 317ms" in output.splitlines()
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_fixture_coverage_names_the_mode_missing_a_bash_result(audit, mode):
+    payload = passed_hook(mode)
+    del payload["checks"]["bash"]
+
+    status, output, *_ = audit(mode=mode, payload=payload)
+
+    assert status == 1
+    assert has_verdict(output, mode, "over", "bash")
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_fixture_coverage_exercises_lizard_on_long_python_within_the_code_budget(
+    audit, staged_files, mode, tmp_path, monkeypatch,
+):
+    monkeypatch.syspath_prepend(str(AGENTS_CLI_DIR / "scripts"))
+    from quality_metrics.declaration import is_test_file
+    from quality_metrics.size import FILE_LINES_LIMIT, LIZARD_FILE_NCSS
+
+    real_run = subprocess.run
+    audit()
+
+    candidates = [
+        source for path, source in staged_files[mode].items()
+        if path.endswith(".py") and not is_test_file(Path(path)) and len(source.splitlines()) > FILE_LINES_LIMIT
+    ]
+    assert candidates, mode
+    counts = []
+    for source in candidates:
+        staged_copy = tmp_path / "staged.py"
+        staged_copy.write_text(source)
+        result = real_run(["lizard", "--xml", str(staged_copy)], capture_output=True, text=True, check=True)
+        match = LIZARD_FILE_NCSS.search(result.stdout)
+        assert match, result.stdout
+        counts.append(int(match.group(1)))
+    assert any(0 < count <= FILE_LINES_LIMIT for count in counts), counts
 
 
 @pytest.mark.parametrize("duration", [0, LIMIT_NS + 1])
