@@ -234,6 +234,127 @@ def test_requires_a_full_assessment_for_a_changed_assignment_while_preserving_ro
     assert result["closed_ids"] == [PACKAGES]
 
 
+SECOND_REVIEWER = "testing-reviewer"
+RENAME = "rename-package-list"
+
+
+def pending_follow_up() -> dict:
+    previous = review(1, discovered=(PACKAGES,), remaining=(PACKAGES,))
+    previous["candidates"].append(dict(
+        candidate(RENAME), category="suggestion", evidence="Two package lists have similar names",
+        reason="Naming the batch list explicitly would clarify the installation order",
+    ))
+    previous["specialists"].append(dict(previous["specialists"][0], name=SECOND_REVIEWER, outcome="pass"))
+    current = review(2, attempted=(PACKAGES,))
+    current.update(comparison="delta", verdict="pending", specialists=[], checks=[], focus={
+        "changed_paths": ["install.sh"], "affected_reviewers": [REVIEWER],
+        "applied_advisories": [RENAME], "disputes": {},
+    })
+    record = record_for(previous, current)
+    record["assignment"]["reviewers"].append(SECOND_REVIEWER)
+    return record
+
+
+def pending_dispatch(tmp_path, record):
+    response = decision(tmp_path, record)
+    assert "dispatch" in response, response
+    return response["dispatch"]
+
+
+def test_first_dispatch_assigns_every_reviewer_a_full_review_of_the_pinned_assignment(tmp_path):
+    current = review(1)
+    current.update(verdict="pending", specialists=[], checks=[])
+    record = record_for(current)
+    record["assignment"]["reviewers"].append(SECOND_REVIEWER)
+    dispatch = pending_dispatch(tmp_path, record)
+    assert dispatch["assignment"] == record["assignment"]
+    assert dispatch["reviewers"] == {REVIEWER: "full", SECOND_REVIEWER: "full"}
+
+
+def test_delta_dispatch_focuses_affected_reviewers_and_requests_confirmation_from_the_rest(tmp_path):
+    record = pending_follow_up()
+    dispatch = pending_dispatch(tmp_path, record)
+    assert dispatch["reviewers"] == {REVIEWER: "delta", SECOND_REVIEWER: "confirm"}
+    assert dispatch["prior_revision"] == record["rounds"][0]["revision"]
+    assert dispatch["changed_paths"] == ["install.sh"]
+    assert dispatch["open_ids"] == [PACKAGES]
+    assert sorted(dispatch["selected_ids"]) == sorted([PACKAGES, RENAME])
+
+
+@pytest.mark.parametrize(("field", "value"), [("scope", "install.sh and setup.py"), ("criteria", ["Verify rollback"])])
+def test_dispatch_rechecks_everything_and_retains_open_findings_when_the_assignment_changes(tmp_path, field, value):
+    record = pending_follow_up()
+    record["assignment"][field] = value
+    current = record["rounds"][-1]
+    current[field] = value
+    current["comparison"] = "full"
+    current["focus"]["affected_reviewers"] = []
+    dispatch = pending_dispatch(tmp_path, record)
+    assert dispatch["reviewers"] == {REVIEWER: "full", SECOND_REVIEWER: "full"}
+    assert dispatch["open_ids"] == [PACKAGES]
+
+
+def test_delta_dispatch_sends_only_new_regressions_changed_evidence_and_material_disputes_for_judgment(tmp_path):
+    record = pending_follow_up()
+    previous, current = record["rounds"]
+    output = dict(candidate("install-output"), evidence="Batch mode suppresses progress messages")
+    order = dict(candidate("package-order"), evidence="The package list puts pytest before pip")
+    link = dict(candidate("install-link"), aliases=["symlink-target"], evidence="The installer uses a relative link")
+    for claim in (output, order, link):
+        claim.update(category="regression", severity="Important", ruling="rejected", reason="Matches the baseline",
+                     ruling_id=claim["id"], ruling_revision=previous["revision"], ruling_round=1)
+        previous["candidates"].append(claim)
+    current["focus"]["disputes"] = {"package-order": "The new installer requires pip before pytest"}
+    current["candidates"] = [
+        dict(candidate(MERGE), category="regression", severity="Important", ruling_id=MERGE, ruling_round=2,
+             ruling_revision=current["revision"]),
+        dict(candidate(ENVIRONMENT), category="regression", severity="Important"),
+        dict(link, id="symlink-target", aliases=[]), deepcopy(previous["candidates"][1]),
+        dict(output, evidence="Batch output now omits failed packages"), dict(order),
+        dict(candidate("format-output"), category="suggestion", severity="Minor"),
+    ]
+    for item in current["candidates"][1:]:
+        for field in ("ruling", "reason", "ruling_id", "ruling_round", "ruling_revision"):
+            item.pop(field, None)
+    dispatch = pending_dispatch(tmp_path, record)
+    assert sorted(dispatch["judge_ids"]) == sorted([ENVIRONMENT, "install-output", "package-order"])
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    pytest.param("affected_reviewers", ["unknown-reviewer"], id="unknown-reviewer"),
+    pytest.param("applied_advisories", ["unknown-suggestion"], id="unknown-advisory"),
+    pytest.param("changed_paths", None, id="missing-changed-paths"),
+])
+def test_dispatch_refuses_unknown_reviewers_unknown_advisories_or_missing_changed_paths(tmp_path, field, value):
+    record = pending_follow_up()
+    focus = record["rounds"][-1]["focus"]
+    if value is None:
+        del focus[field]
+    else:
+        focus[field] = value
+    assert_invalid(run_cli(tmp_path, record), field)
+
+
+def test_dispatch_requires_fresh_evidence_for_an_applied_suggestion_before_approval(tmp_path):
+    record = pending_follow_up()
+    current = record["rounds"][-1]
+    completed = review(2, attempted=(PACKAGES,), closed=(PACKAGES,))
+    current.update(verdict="pass", closed=[PACKAGES], checks=completed["checks"], specialists=completed["specialists"])
+    current["specialists"].append(dict(current["specialists"][0], name=SECOND_REVIEWER))
+    assert_invalid(run_cli(tmp_path, record), "advisory_evidence")
+
+
+def test_dispatch_refuses_a_confirmed_minor_regression_as_a_follow_up_blocker(tmp_path):
+    record = with_finding("regression")
+    current = record["rounds"][-1]
+    current["focus"] = {
+        "changed_paths": ["install.sh"], "affected_reviewers": [REVIEWER],
+        "applied_advisories": [], "disputes": {},
+    }
+    current["candidates"][0]["severity"] = "Minor"
+    assert_invalid(run_cli(tmp_path, record), "severity")
+
+
 def mixed_review() -> dict:
     initial = review(1, discovered=(MERGE, PACKAGES), remaining=(MERGE, PACKAGES))
     current = review(2, discovered=(ENVIRONMENT, TEST_FILE), attempted=(MERGE, PACKAGES),
