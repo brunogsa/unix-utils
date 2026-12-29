@@ -600,10 +600,10 @@ def test_rejects_publication_before_clearance_even_when_the_counts_match(*, appr
     reject_reversed_pairs(requests=requests, events=events)
 
 
-def test_grants_slot_128_once_and_queues_request_129_without_eviction(race):
+def test_grants_slot_64_once_and_queues_request_65_without_eviction(race):
     attempts = race.get("attempts", [])
     assert sorted(entry["status"] for entry in attempts) == ["queued", "reserved"]
-    assert len(race["before"]) == len(set(race["before"])) == 127
+    assert len(race["before"]) == len(set(race["before"])) == 63
     assert {entry["root"] for entry in attempts} == {"primary", "linked"}
     assert len({entry["pid"] for entry in attempts}) == 2
     assert len({entry["run"] for entry in attempts}) == 2
@@ -618,7 +618,7 @@ def test_grants_slot_128_once_and_queues_request_129_without_eviction(race):
     assert race["pending"] == [waiter["run"]]
     assert waiter["path"] not in race["registrations"]
     assert winner["path"] in race["registrations"]
-    assert max(race["counts"]) == 128
+    assert max(race["counts"]) == 64
 
 
 def test_starts_the_waiting_request_once_after_verified_removal(race):
@@ -633,12 +633,12 @@ def test_starts_the_waiting_request_once_after_verified_removal(race):
         ["start", winner["run"]], ["cleanup", "released"], ["ready", waiter["run"]],
         ["start", waiter["run"]], ["ready", waiter["run"]],
     ]
-    assert race["counts"][-3:] == [127, 128, 128]
+    assert race["counts"][-3:] == [63, 64, 64]
     assert race["pending_after"] == []
     assert winner["path"] not in race["final_registrations"]
     assert winner["slots"][0] not in race["final_slots"]
     assert waiter["path"] in race["final_registrations"]
-    assert len(race["final_slots"]) == len(set(race["final_slots"])) == 128
+    assert len(race["final_slots"]) == len(set(race["final_slots"])) == 64
     assert set(race["before"]) < set(race["final_slots"])
     assert Path(waiter["path"]).is_dir()
     assert not Path(winner["path"]).exists()
@@ -650,7 +650,7 @@ def test_keeps_nested_reservations_within_the_shared_limit_across_sessions(neste
         assert owners.get(category), f"missing {category} reservations"
     assert set(owners) == {"pending", "active", "retained", "detached"}
     slots = [slot for group in nested["owners"].values() for slot in group]
-    assert len(set(slots)) == len(slots) == 126
+    assert len(set(slots)) == len(slots) == 62
     assert nested["caller_slots"] == []
     assert len(set(nested["runs"])) >= 2
     assert len(set(nested["caller_paths"])) >= 2

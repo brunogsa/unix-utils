@@ -1,4 +1,5 @@
 import fcntl
+import importlib
 import json
 import shutil
 import subprocess
@@ -15,9 +16,11 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import implement_cli_support as support
 
+sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "scripts/tests"))
 sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "scripts"))
 from reserved_checkout import LIFECYCLE
 
+linux_capacity = importlib.import_module("linux_capacity")
 
 SCHEDULER = support.SCRIPTS_DIR / "schedule-ready-work.py"
 ROOT = SCHEDULER.parents[5]
@@ -252,7 +255,8 @@ class Delivery:
 def delivery(tmp_path):
     env = support.isolated_env(tmp_path)
     env.update(PATH=f"{tmp_path}:{env['PATH']}", PYTHONPATH=str(tmp_path), FIXTURE_CPUS="5")
-    (tmp_path / "sitecustomize.py").write_text(CPU_COUNTS)
+    env["FIXTURE_LINUX"] = str(tmp_path)
+    (tmp_path / "sitecustomize.py").write_text(CPU_COUNTS + linux_capacity.LINUX_FILE_READS)
     launcher = tmp_path / "uv"
     executable(launcher, FAKE_MACHINE)
     preflight = subprocess.run([launcher, "--version"], env=env, timeout=10)
@@ -505,7 +509,7 @@ def occupy_worktrees(delivery, count):
 
 
 def test_never_fall_back_to_the_main_checkout_when_one_ready_branch_lacks_an_isolated_worktree(delivery):
-    occupy_worktrees(delivery, 126)
+    occupy_worktrees(delivery, 62)
     (delivery.repo / "invoices").write_text("local edits")
     git(delivery.repo, "add", "invoices")
     before = (delivery.repo / ".git/index").read_bytes()
@@ -753,6 +757,237 @@ def test_pause_and_account_for_a_peer_while_a_running_worker_keeps_the_last_cpu_
     lease(delivery.home / ".unix-utils-pytest-slots", 0).close()
 
 
+def estimate(cpu=1, memory_mib=512, slot=None):
+    resources = {"cpu": cpu, "memory_mib": memory_mib}
+    if slot is not None:
+        resources["slot"] = slot
+    return resources
+
+
+@pytest.fixture
+def estimated(delivery):
+    delivery.headroom(f"{GO} mem_avail_mb=4096 min_mem_avail_mb=2048")
+    response = delivery.start()
+    assert task_ids(response) == [1, 2], response
+    delivery.request["active"] = response["started"]
+    delivery.request["estimates"] = {"1": estimate(), "2": estimate()}
+    return delivery
+
+
+def expect_unstarted(delivery, task):
+    marker = delivery.home / f"worker-{task}"
+    command = "from pathlib import Path; import sys; Path(sys.argv[1]).touch()"
+    result = delivery.heavy(task, sys.executable, "-c", command, str(marker))
+    assert result["status"] == "held", result
+    assert result["exit"] is None
+    assert result["reason"].strip()
+    assert not marker.exists()
+
+
+@pytest.fixture
+def parallel_runner(estimated):
+    checkout = Path(estimated.workers[1]["path"])
+    for relative in (
+        "conftest.py", "run-tests.py", "configs/agents-cli/scripts/git_ignored.py",
+        "configs/agents-cli/scripts/machine_capacity.py",
+    ):
+        destination = checkout / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / relative, destination)
+    executable(checkout / "configs/agents-cli/scripts/check-machine-headroom.py",
+               '#!/bin/sh\necho checked >> "$HOME/runner-checks"\necho HEADROOM=GO\n')
+    (checkout / "test_capacity.py").write_text(
+        "import os, pathlib, fcntl\n"
+        "def test_capacity(worker_id):\n"
+        "    home = pathlib.Path.home()\n"
+        "    count = os.environ['PYTEST_XDIST_WORKER_COUNT']\n"
+        "    held = 0\n"
+        "    for index in range(3):\n"
+        "        with (home / '.unix-utils-pytest-slots' / str(index)).open('a') as slot:\n"
+        "            try:\n"
+        "                fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+        "            except BlockingIOError:\n"
+        "                held += 1\n"
+        "    (home / 'allocation').write_text(f'{worker_id} {count} {held}')\n"
+    )
+    estimated.env["PATH"] = f"{Path(sys.executable).parent}:{estimated.env['PATH']}"
+    estimated.env["PYTEST_XDIST_AUTO_NUM_WORKERS"] = "2"
+    return checkout
+
+
+def assert_one_worker(delivery, result):
+    assert result == {"status": "finished", "exit": 0}, result
+    assert (delivery.home / "allocation").read_text() == "gw0 1 1"
+    assert occupy_other_sessions(delivery, 2) == ("finished", True)
+
+
+def verify_overlap(delivery, first, second, independent):
+    delivery.headroom(f"{GO} mem_avail_mb=4096 min_mem_avail_mb=2048")
+    peer = copy(delivery)
+    peer.request = {**delivery.request, "run": "invoices", "estimates": {"2": second}}
+    delivery.request["estimates"] = {"1": first}
+    delivery.request["active"] = delivery.start({"PR-1": [1]})["started"]
+    peer.request["active"] = peer.start({"PR-2": [2]})["started"]
+    assert task_ids({"started": delivery.request["active"]}) == [1]
+    assert task_ids({"started": peer.request["active"]}) == [2]
+    gate = delivery.home / "release"
+    marker = delivery.home / "running"
+    with ThreadPoolExecutor(1) as pool, lease(delivery.home, "release"):
+        job = pool.submit(delivery.heavy, 1, sys.executable, "-c", WAIT_FOR_RELEASE, str(gate), str(marker))
+        wait_for_marker(marker=marker, job=job)
+        expect_unstarted(peer, 2)
+        peer.request["estimates"]["2"] = independent
+        assert launch_probe(peer, 2) == ("finished", True)
+        (delivery.home / "worker-2").unlink()
+    assert job.result() == {"status": "finished", "exit": 0}
+    peer.request["estimates"]["2"] = second
+    assert launch_probe(peer, 2) == ("finished", True)
+
+
+class TestSharedCapacity:
+    def test_hold_a_command_when_fewer_cpu_slots_than_requested_are_available(self, estimated):
+        estimated.request["estimates"]["1"] = estimate(cpu=2)
+        directory = estimated.home / ".unix-utils-pytest-slots"
+        with lease(directory, 0), lease(directory, 1):
+            expect_unstarted(estimated, 1)
+            assert launch_probe(estimated, 2) == ("finished", True)
+        assert launch_probe(estimated, 1) == ("finished", True)
+
+    def test_retain_edits_and_retry_only_the_unstarted_command_after_revising_memory(self, estimated):
+        worker = estimated.workers[1]
+        path = Path(worker["path"])
+        checkpoint = estimated.repo / ".git/delivery-payments/PR-1.json"
+        before = checkpoint.read_bytes()
+        draft = path / "feature-1.py"
+        draft.write_text("pending payment\n")
+        estimated.request["estimates"]["1"] = estimate(memory_mib=4097, slot="postgres")
+        command = [sys.executable, "-c", "from pathlib import Path; Path('started').open('a').write('run'); raise SystemExit(17)"]
+        held = estimated.heavy(1, *command)
+        assert held["status"] == "held", held
+        assert held["exit"] is None and held["reason"]
+        assert not (path / "started").exists()
+        assert checkpoint.read_bytes() == before
+        assert draft.read_text() == "pending payment\n"
+        estimated.request["estimates"]["1"]["memory_mib"] = 512
+        assert estimated.heavy(1, *command) == {"status": "finished", "exit": 17}
+        assert (path / "started").read_text() == "run"
+        assert draft.read_text() == "pending payment\n"
+        assert checkpoint.read_bytes() == before
+        estimated.request["estimates"]["2"] = estimate(cpu=3, slot="postgres")
+        assert launch_probe(estimated, 2) == ("finished", True)
+
+    @pytest.mark.parametrize("field", ["cpu", "memory_mib"])
+    @pytest.mark.parametrize("invalid", [0, -1, True, 1.5, "2", None], ids=["zero", "negative", "boolean", "fraction", "text", "missing"])
+    def test_hold_before_launch_when_a_cpu_or_memory_request_is_invalid(self, estimated, field, invalid):
+        entry = estimated.request["estimates"]["1"]
+        if invalid is None:
+            del entry[field]
+        else:
+            entry[field] = invalid
+        expect_unstarted(estimated, 1)
+
+    @pytest.mark.parametrize("estimates", [
+        {"2": estimate()}, {"1": []}, [], {"1": estimate(slot="../orders")},
+        {"1": estimate(slot="")}, {"1": estimate(slot=1)},
+    ], ids=["missing task", "invalid record", "invalid map", "traversal", "empty", "numeric"])
+    def test_hold_when_the_current_estimate_or_environment_name_is_invalid(self, estimated, estimates):
+        estimated.request["estimates"] = estimates
+        expect_unstarted(estimated, 1)
+
+    @pytest.mark.parametrize("reading", ["", " mem_avail_mb=invalid", " mem_avail_mb=-1", " mem_avail_mb=2047"])
+    def test_require_an_available_memory_reading_above_the_floor_before_using_an_estimate(self, estimated, reading):
+        estimated.headroom(GO + reading)
+        expect_unstarted(estimated, 1)
+
+    def test_serialize_checks_sharing_an_environment_and_overlap_independent_checks(self, delivery):
+        verify_overlap(delivery, estimate(slot="postgres"), estimate(slot="postgres"), estimate(slot="redis"))
+
+    def test_share_requested_memory_across_overlapping_commands(self, delivery):
+        verify_overlap(delivery, estimate(memory_mib=1536), estimate(memory_mib=1024), estimate(memory_mib=512))
+
+    def test_keep_all_requested_cpu_slots_until_the_child_exits(self, delivery):
+        verify_overlap(delivery, estimate(cpu=2), estimate(cpu=2), estimate(cpu=1))
+
+    def test_limit_parallel_pytest_to_the_estimated_worker_count_without_double_charging(self, estimated, parallel_runner):
+        result = estimated.heavy(1, sys.executable, "-m", "pytest", "-q", "-n", "2", "test_capacity.py", kind="xdist")
+        assert_one_worker(estimated, result)
+
+    @pytest.mark.parametrize("workers", ["2", "auto"])
+    def test_run_the_checkouts_test_runner_under_the_resource_estimate_with_one_pytest_claim(
+        self, estimated, parallel_runner, workers,
+    ):
+        result = estimated.heavy(1, "./run-tests.py", "test_capacity.py", "--", "-n", workers, kind="xdist")
+        assert_one_worker(estimated, result)
+        assert (estimated.home / "runner-checks").read_text() == "checked\n"
+
+    @pytest.mark.parametrize(("quota", "placement", "ancestor"), [
+        ("400000 100000", "0-10", "max 100000"),
+        ("max 100000", "0-1,6-7", "max 100000"),
+        ("800000 100000", "0-10", "200000 50000"),
+        ("unreadable", "0-10", "max 100000"),
+        ("max 100000", "broken", "max 100000"),
+    ], ids=["quota", "placement", "ancestor quota", "invalid quota", "invalid placement"])
+    def test_bound_the_cpu_worker_budget_by_linux_cgroup_quotas_and_cpu_placement(
+        self, estimated, quota, placement, ancestor,
+    ):
+        estimated.env["FIXTURE_CPUS"] = "11"
+        linux_capacity.linux_cpu_files(estimated.home.parent, quota=quota, placement=placement, ancestor=ancestor)
+        assert occupy_other_sessions(estimated, 3) == ("held", False)
+
+
+@pytest.mark.parametrize("change", ["scope", "authorization", "attempt"])
+def test_recheck_the_recorded_assignment_after_revising_the_estimate(estimated, change):
+    entry = estimated.request["estimates"]["1"]
+    entry["memory_mib"] = 4097
+    expect_unstarted(estimated, 1)
+    entry["memory_mib"] = 512
+    worker = estimated.workers[1]
+    if change == "scope":
+        worker["scope"] = estimated.request["tasks"]["1"] = {**worker["scope"], "writes": ["different.py"]}
+    elif change == "authorization":
+        estimated.request["authorized"] = False
+    else:
+        worker["attempt"] = 2
+    expect_unstarted(estimated, 1)
+
+
+@pytest.mark.parametrize(("kind", "runner", "args"), [
+    ("cpu", "./run-tests.py", ["--", "-n", "2"]),
+    ("xdist", "./run-tests.py", []),
+    ("xdist", "./run-tests.py", ["--", "-n", "0"]),
+    ("xdist", "./run-tests.py", ["--", "-n", "2", "-n", "0"]),
+    ("xdist", "./run-tests.py", ["-n", "2"]),
+    ("xdist", "./other/run-tests.py", ["--", "-n", "2"]),
+], ids=["wrong kind", "serial", "zero", "overridden", "missing separator", "lookalike"])
+def test_refuse_to_start_a_misidentified_parallel_checkout_runner(estimated, parallel_runner, kind, runner, args):
+    other = parallel_runner / "other"
+    other.mkdir()
+    executable(other / "run-tests.py", '#!/bin/sh\ntouch "$HOME/lookalike"\n')
+    result = estimated.heavy(1, runner, "test_capacity.py", *args, kind=kind)
+    assert result["status"] == "held", result
+    assert result["exit"] is None
+    assert not (estimated.home / "runner-checks").exists()
+    assert not (estimated.home / "lookalike").exists()
+
+
+def test_run_a_named_environment_in_another_repository_during_an_active_check(estimated, tmp_path):
+    root = tmp_path / "other-project"
+    root.mkdir()
+    other = Delivery(root, estimated.env)
+    other.describe({1: [1]})
+    other.request["active"] = other.start()["started"]
+    other.request["estimates"] = {"1": estimate(slot="postgres")}
+    estimated.request["estimates"]["1"] = estimate(slot="postgres")
+    estimated.headroom(f"{GO} mem_avail_mb=4096 min_mem_avail_mb=2048")
+    gate = estimated.home / "release"
+    marker = estimated.home / "running"
+    with ThreadPoolExecutor(1) as pool, lease(estimated.home, "release"):
+        job = pool.submit(estimated.heavy, 1, sys.executable, "-c", WAIT_FOR_RELEASE, str(gate), str(marker))
+        wait_for_marker(marker=marker, job=job)
+        assert launch_probe(other, 1) == ("finished", True)
+    assert job.result() == {"status": "finished", "exit": 0}
+
+
 def test_share_cpu_slots_with_xdist_across_repositories_without_reserving_twice_for_a_test_worker(delivery):
     delivery.env["FIXTURE_CPUS"] = "1"
     delivery.tick()
@@ -928,7 +1163,7 @@ def test_hold_heavy_work_when_another_running_workers_scope_changes(delivery):
 
 
 def test_queue_both_pull_requests_without_reserving_any_checkout_when_the_first_helper_cannot_fit(delivery):
-    occupied = occupy_worktrees(delivery, 126)
+    occupied = occupy_worktrees(delivery, 62)
     before = checkout_state(delivery)
     assert reservations(delivery) == {"reports": occupied}
     delivery.write_plan()
@@ -958,7 +1193,7 @@ def assert_complete_group(delivery, reply, occupied):
 
 
 def test_start_only_the_first_pull_request_once_when_just_its_task_and_helper_fit(delivery):
-    occupied = occupy_worktrees(delivery, 125)
+    occupied = occupy_worktrees(delivery, 61)
     reply = delivery.start()
     assert task_ids(reply) == [1]
     assert_held(reply, 2, "worktree")
@@ -972,7 +1207,7 @@ def test_start_only_the_first_pull_request_once_when_just_its_task_and_helper_fi
 
 
 def test_grant_the_last_three_worktree_slots_to_one_complete_pull_request_across_racing_runs(delivery):
-    occupied = occupy_worktrees(delivery, 125)
+    occupied = occupy_worktrees(delivery, 61)
     delivery.write_plan()
 
     delivery.request["eligible"] = {"PR-1": [1]}

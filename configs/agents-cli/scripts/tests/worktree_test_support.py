@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 LIFECYCLE = Path(__file__).resolve().parents[2] / "skills/git-worktrees/scripts/worktree-lifecycle.py"
-CAPACITY = 128
+CAPACITY = 64
 
 
 def lifecycle(repo, action, item, *arguments):

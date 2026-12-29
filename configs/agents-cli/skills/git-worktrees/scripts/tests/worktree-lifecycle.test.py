@@ -13,7 +13,7 @@ import pytest
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "worktree-lifecycle.py"
-LIMIT = 128
+LIMIT = 64
 
 
 def git(repo, *args):
@@ -103,7 +103,7 @@ def test_retry_from_a_linked_checkout_reuses_the_same_slots_and_counts_the_group
     assert set(initial[1]["slots"]).isdisjoint(remaining[1]["slots"])
 
 
-def test_independent_repositories_each_have_128_slots_excluding_caller_checkouts(repo):
+def test_independent_repositories_each_have_64_slots_excluding_caller_checkouts(repo):
     caller = caller_checkout(repo)
     other = repository(repo.parent / "other")
     registrations = git(repo, "worktree", "list", "--porcelain")
@@ -194,7 +194,7 @@ def test_grant_the_last_slot_once_across_main_and_linked_checkouts_with_an_activ
     assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
 
 
-def test_queue_request_129_without_deleting_retained_pr_and_task_checkouts_or_pending_requests(repo):
+def test_queue_request_65_without_deleting_retained_pr_and_task_checkouts_or_pending_requests(repo):
     pr_slot, = slots(repo, "billing")
     task_slot, = slots(repo, "receipts")
     pr = create(repo, "billing", pr_slot, "--kind", "pr")
@@ -735,6 +735,56 @@ def test_grant_exactly_one_waiter_the_last_slot_after_verified_removal_even_on_r
     assert sorted(map(outcome, responses)) == [(0, "queued", 0), (0, "reserved", 1)]
     lifecycle(caller, "reconcile", "audit", slot)
     assert outcome(reserve(repo, "extra")) == (0, "queued", 0)
+
+
+def legacy_ledger(repo, count):
+    ledger = repo / ".git/worktree-capacity.json"
+    tokens = [f"{index:032x}" for index in range(count)]
+    ledger.write_text(json.dumps([
+        {"run": "spring", "item": "batch", "slots": tokens[:63]},
+        {"run": "spring", "item": "audit", "slots": tokens[63:]},
+    ]))
+    return ledger, tokens
+
+
+class TestSharedCapacity:
+    def test_queue_the_65th_reservation_without_evicting_active_work(self, repo):
+        linked = caller_checkout(repo)
+        reserved = reserve(repo, "batch", 64)
+        assert outcome(reserved) == (0, "reserved", 64)
+        ledger = repo / ".git/worktree-capacity.json"
+        before = ledger.read_bytes()
+        assert outcome(reserve(linked, "next", run="summer")) == (0, "queued", 0)
+        assert ledger.read_bytes() == before
+        assert reserve(linked, "batch", 64) == reserved
+
+    @pytest.mark.parametrize("count", [65, 128])
+    def test_drain_legacy_reservations_before_granting_new_slots(self, repo, count):
+        ledger, tokens = legacy_ledger(repo, count)
+        assert reserve(repo, "batch", 63)[1]["slots"] == tokens[:63]
+        for token in reversed(tokens[63:]):
+            before = ledger.read_bytes()
+            assert outcome(reserve(repo, "next")) == (0, "queued", 0)
+            assert ledger.read_bytes() == before
+            assert outcome(lifecycle(repo, "reconcile", "audit", token))[:2] == (0, "released")
+        assert outcome(reserve(repo, "next")) == (0, "reserved", 1)
+        assert reserve(repo, "batch", 63)[1]["slots"] == tokens[:63]
+
+
+@pytest.mark.parametrize("count", [129, 130])
+def test_refuse_ledgers_above_the_previous_128_slot_limit(repo, count):
+    ledger, _ = legacy_ledger(repo, count)
+    before = ledger.read_bytes()
+    assert outcome(reserve(repo, "batch", 63)) == (1, "refused", 0)
+    assert ledger.read_bytes() == before
+
+
+def test_refuse_duplicate_legacy_slots_before_releasing_other_reservations(repo):
+    ledger, tokens = legacy_ledger(repo, 128)
+    ledger.write_text(ledger.read_text().replace(tokens[0], tokens[1]))
+    before = ledger.read_bytes()
+    assert outcome(lifecycle(repo, "reconcile", "audit", tokens[-1]))[:2] == (1, "refused")
+    assert ledger.read_bytes() == before
 
 
 def test_return_an_unused_reservation_after_confirming_absence(repo):
