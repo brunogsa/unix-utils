@@ -7,9 +7,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scheduler_support import (
-    LIFECYCLE, NO_GO, approval, assert_held, assert_hold, checkout_state, child_delivery, delivery,
-    git, interrupt_checkpoint_write, interrupted_rebase, launch_probe, pending_sibling, race,
+    LIFECYCLE, NO_GO, approval, assert_held, assert_hold, checkout_state, child_delivery,
+    git, interrupt_checkpoint_write, launch_probe, race,
     reservations, task_ids, write_hidden_draft,
+    delivery_fixture as delivery_fixture,
+    interrupted_rebase_fixture as interrupted_rebase_fixture,
+    pending_sibling_fixture as pending_sibling_fixture,
 )
 
 

@@ -13,12 +13,16 @@ from threading import Barrier
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import implement_cli_support as support
 from scheduler_support import (
-    CPU_COUNTS, Delivery, FAKE_MACHINE, GO, LIFECYCLE, NO_GO, ROOT, SCHEDULER, UNKNOWN,
-    approval, assert_held, assert_hold, assert_isolated, checkout_state, child_delivery, delivery,
-    executable, git, interrupt_checkpoint_write, interrupted_rebase, launch_probe, linux_capacity,
-    pending_sibling, race, repository, reservations, task_ids, write_hidden_draft,
+    CPU_COUNTS, Delivery, GO, LIFECYCLE, NO_GO, ROOT, SCHEDULER, UNKNOWN,
+    approval, assert_held, assert_hold, assert_isolated, checkout_state, child_delivery,
+    executable, git, interrupt_checkpoint_write, launch_probe, linux_capacity,
+    race, repository, reservations, task_ids, write_hidden_draft,
+    FAKE_MACHINE as FAKE_MACHINE,
+    support as support,
+    delivery_fixture as delivery_fixture,
+    interrupted_rebase_fixture as interrupted_rebase_fixture,
+    pending_sibling_fixture as pending_sibling_fixture,
 )
 
 

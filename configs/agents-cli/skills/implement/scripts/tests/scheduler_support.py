@@ -13,7 +13,7 @@ import implement_cli_support as support
 sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "scripts/tests"))
 sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "scripts"))
 sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "lib"))
-from checkout.reserved_checkout import LIFECYCLE
+from checkout.reserved_checkout import LIFECYCLE as LIFECYCLE
 
 linux_capacity = importlib.import_module("linux_capacity")
 
@@ -250,8 +250,8 @@ class Delivery:
         return candidate
 
 
-@pytest.fixture
-def delivery(tmp_path):
+@pytest.fixture(name="delivery")
+def delivery_fixture(tmp_path):
     env = support.isolated_env(tmp_path)
     env.update(PATH=f"{tmp_path}:{env['PATH']}", PYTHONPATH=str(tmp_path), FIXTURE_CPUS="5")
     env["FIXTURE_LINUX"] = str(tmp_path)
@@ -342,8 +342,8 @@ def child_delivery(delivery):
     return integration
 
 
-@pytest.fixture
-def pending_sibling(delivery):
+@pytest.fixture(name="pending_sibling")
+def pending_sibling_fixture(delivery):
     delivery.describe({1: [1, 2]})
     assert task_ids(delivery.start()) == [1, 2]
     assert delivery.finish(2)["status"] == "ok"
@@ -356,8 +356,8 @@ def pending_sibling(delivery):
     return record
 
 
-@pytest.fixture
-def interrupted_rebase(*, delivery, pending_sibling):
+@pytest.fixture(name="interrupted_rebase")
+def interrupted_rebase_fixture(*, delivery, pending_sibling):
     worker = pending_sibling["workers"]["2"]
     base = pending_sibling["integration"]["tip"]
     assert git(worker["path"], "rev-parse", "HEAD") == worker["finished_tip"] == worker["tip"]
