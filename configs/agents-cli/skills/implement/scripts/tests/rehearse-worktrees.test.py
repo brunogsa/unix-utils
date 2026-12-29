@@ -34,9 +34,12 @@ def test_records_which_instructions_a_clean_worker_reads_and_which_pinned_helper
     assert worker.get("commit") == rehearsal["commit"]
     assert worker["checkout"] == str(checkout)
     assert worker["run"] == rehearsal["run"]
-    assert worker["cwd"] == str(root / rehearsal["run"] / "fixture")
+    worker_root = Path(worker["cwd"]).parent
+    assert worker_root.is_relative_to(root)
+    assert worker_root.name == rehearsal["run"]
+    assert Path(worker["cwd"]).name == "fixture"
     assert worker["pid"] > 0
-    assert Path(worker_capture["worker_home"]).is_relative_to(root / rehearsal["run"])
+    assert Path(worker_capture["worker_home"]).is_relative_to(worker_root)
     assert worker_capture["worker_settings"] == []
     assert capture_window[0] <= worker["start_ns"] < worker["stop_ns"] <= capture_window[1]
     expected = CHECKS["worker_record"](
@@ -193,6 +196,40 @@ def rehearsal_settings(tmp_path):
     checkout = pinned_checkout(tmp_path)
     commit = CHECKS["git"]("rev-parse", "HEAD", repo=checkout)
     return {"output": str(tmp_path / "observations"), "run": "worker-local", "checkout": str(checkout), "commit": commit}
+
+
+@pytest.fixture(scope="module")
+def observed_worker(tmp_path_factory):
+    root = tmp_path_factory.mktemp("observer")
+    candidate = pinned_checkout(root)
+    commit = CHECKS["git"]("rev-parse", "HEAD", repo=candidate)
+    parent = root / "external"
+    parent.mkdir()
+    checkout = candidate.rename(parent / candidate.name)
+    output = root / "observations"
+    settings = dict(output=str(output), run="paired", checkout=str(checkout), commit=commit)
+    env = CHECKS["support"].isolated_env(root)
+    env.update(WORKTREE_REHEARSAL=json.dumps(settings), PYTEST_DISABLE_PLUGIN_AUTOLOAD="1",
+               PYTHONDONTWRITEBYTECODE="1", GIT_ALLOW_PROTOCOL="file", TMPDIR=str(root))
+    worker_test = test_records_which_instructions_a_clean_worker_reads_and_which_pinned_helpers_it_runs
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-o", "addopts=", "--import-mode=importlib",
+         "-p", "no:cacheprovider", f"{__file__}::{worker_test.__name__}"],
+        cwd=root, env=env, capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads((output / "worker.json").read_text())["observed"]["worker"]["run"] == settings["run"]
+    return checkout, output
+
+
+def test_observed_checkout_parent_stays_untouched_during_worker_capture_and_pin_comparison(observed_worker):
+    checkout, _ = observed_worker
+    assert list(checkout.parent.iterdir()) == [checkout]
+
+
+def test_run_matching_a_scenario_name_leaves_that_scenario_directory_available(observed_worker):
+    _, output = observed_worker
+    assert not (output / "paired").exists()
 
 
 def test_records_only_the_selected_scenario_with_the_effective_pin(rehearsal_settings):
