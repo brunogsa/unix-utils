@@ -192,6 +192,7 @@ def test_directory_ownership_conflicts_with_nested_edits_in_either_order(deliver
     ("billing/invoice.py", "billing/INVOICE.py"),
     ("billing", "BILLING/invoice.py"),
     ("billing/draft.py", "BILLING/DRAFT.py"),
+    pytest.param("billing/café.py", "billing/CAFE\u0301.py", id="equivalent-unicode-future-leaf"),
 ])
 def test_hold_case_alias_edits_to_an_owned_file_directory_or_future_leaf(delivery, existing, proposed):
     directory = delivery.repo / "billing"
@@ -1201,8 +1202,7 @@ def test_count_detached_verification_and_stack_helpers_before_starting_the_child
     assert delivery.coordinate("status")["prs"] == {}
 
 
-def test_preserve_an_ignored_draft_on_retry_before_merging_the_second_parent(delivery):
-    delivery.describe({1: [1], 2: [2], 3: [3]}, parents={3: [2, 1]})
+def interrupted_child_with_ignored_draft(delivery):
     first = delivery.publish(2)
     delivery.publish(1)
     reservation = run_lifecycle(delivery, "reserve", "PR-3-task-3", "--helpers", "1", "--integration", "PR-3")
@@ -1213,7 +1213,13 @@ def test_preserve_an_ignored_draft_on_retry_before_merging_the_second_parent(del
     path = Path(child["path"])
     with (delivery.repo / ".git/info/exclude").open("a") as exclude:
         exclude.write("\nfeature-1.py\n")
-    draft = write_hidden_draft(path)
+    return write_hidden_draft(path)
+
+
+def test_preserve_an_ignored_draft_on_retry_before_merging_the_second_parent(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3]}, parents={3: [2, 1]})
+    draft = interrupted_child_with_ignored_draft(delivery)
+    path = draft.parent
     original = draft.read_bytes()
     refs = git(path, "show-ref", "--head")
     assert delivery.coordinate("status")["prs"] == {}
@@ -1224,6 +1230,21 @@ def test_preserve_an_ignored_draft_on_retry_before_merging_the_second_parent(del
     assert git(path, "show-ref", "--head") == refs
     assert reply.get("started") == [], reply
     assert delivery.coordinate("status")["prs"] == {}
+
+
+def test_hold_only_the_interrupted_child_with_an_ignored_draft_and_start_independent_work(delivery):
+    delivery.describe({1: [1], 2: [2], 3: [3], 4: [4]}, parents={3: [2, 1]})
+    draft = interrupted_child_with_ignored_draft(delivery)
+    original = draft.read_bytes()
+    refs = git(draft.parent, "rev-parse", "HEAD", "refs/heads/feature-3")
+
+    reply = delivery.start({"PR-3": [3], "PR-4": [4]})
+
+    assert draft.read_bytes() == original
+    assert git(draft.parent, "rev-parse", "HEAD", "refs/heads/feature-3") == refs
+    assert task_ids(reply) == [4], reply
+    assert_held(reply, 3, draft.name)
+    assert set(delivery.coordinate("status")["prs"]) == {"PR-4"}
 
 
 def test_queue_both_pull_requests_without_reserving_any_checkout_when_the_first_helper_cannot_fit(delivery):

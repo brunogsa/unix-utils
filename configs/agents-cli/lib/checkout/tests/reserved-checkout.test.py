@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -12,6 +13,22 @@ def scripts_directory():
     if library.name == "mutants":
         library = library.parent
     return library.parent / "scripts"
+
+
+def test_reject_incomplete_delegation_before_running_the_worktree_lifecycle(*, tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(scripts_directory()))
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]))
+    from checkout.reserved_checkout import reserved_checkout
+    from quality_metrics.tools import ToolError
+
+    monkeypatch.setenv("HARNESS_WORKTREE_RUN", "payments")
+    monkeypatch.setenv("HARNESS_WORKTREE_ITEM", "invoice")
+    monkeypatch.delenv("HARNESS_WORKTREE_SLOT", raising=False)
+
+    with patch("subprocess.run", side_effect=AssertionError("Incomplete delegation launched a command")):
+        with pytest.raises(ToolError, match="Incomplete worktree delegation"):
+            with reserved_checkout(tmp_path, "HEAD", "invoice"):
+                pytest.fail("Incomplete delegation yielded a checkout")
 
 
 @pytest.mark.parametrize("mutation", [False, True], ids=["reserved_checkout-ordinary", "reserved_checkout-mutants"])
