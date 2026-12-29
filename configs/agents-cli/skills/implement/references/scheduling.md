@@ -117,7 +117,9 @@ Read back the live branch and draft. Refresh origin. For `confirm`, copy the han
 
 For verified absence, use `draft: null`. If the branch already exists, verify its exact tip and supply `draft_absent: true` only after independently checking GitHub. Request one new handoff before retrying. Never repeat a verified push.
 
-To recheck one PR with `resume`, supply `pr`. Verify assignments, bases, workers, refs and reservations before reusing results. Never repeat parent merges or confirmed publication.
+Use `status` to inspect the checkpoint. Verify assignments, bases, workers, refs and reservations before reusing results. Never repeat parent merges or confirmed publication.
+
+To resume integration for an unpublished PR while the run is unpaused, send `resume` with `pr`, `approved: true`, the recorded integration tip as `base_tip` and the verified current `tip`. Supply both tips even when they match.
 
 Whenever you resume, report each confirmed draft in `prs`. Supply `status: open`, its number in `draft`, `draft_base`, `tip`, `verified: true`, owner and branch. Check the retained branch and remote even after removing its checkout. If the named PR has a confirmed draft, include its confirmation fields in the event.
 
