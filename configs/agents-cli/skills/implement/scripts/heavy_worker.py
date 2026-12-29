@@ -128,7 +128,7 @@ def start_worker(request, task, kind, command, leases):
     if kind != ("xdist" if workers else "cpu"):
         raise Hold("Worker kind must match the CPU or parallel pytest invocation")
     verdict = probe_headroom(request.get("timeout_seconds", 30))
-    slots = claim_resources(estimate, verdict, leases, workers)
+    slots, descriptors = claim_resources(estimate, verdict, leases, workers)
     environment = worker_environment(worker)
     if workers and slots:
         environment["UNIX_UTILS_WORKER_SLOTS"] = ",".join(f"{index}:{fd}" for index, fd in slots.items())
@@ -142,7 +142,7 @@ def start_worker(request, task, kind, command, leases):
         verify_launch(worker, plan, directory)
         path = verified_directory(worker)
         return subprocess.Popen(
-            command, cwd=path, env=environment, pass_fds=tuple(slots.values()) if workers else (),
+            command, cwd=path, env=environment, pass_fds=descriptors,
             stdout=sys.stderr, stdin=subprocess.DEVNULL,
         )
 

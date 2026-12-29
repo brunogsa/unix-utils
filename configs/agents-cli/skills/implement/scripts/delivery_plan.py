@@ -126,10 +126,24 @@ def parent_tips(request, plan, parents, ancestors=()):
     return tips, depth
 
 
+def ownership_key(path):
+    current = Path.cwd()
+    components = []
+    for name in path.relative_to(current).parts:
+        current /= name
+        try:
+            details = current.stat()
+        except FileNotFoundError:
+            components.append(name.casefold())
+        else:
+            components.append((details.st_dev, details.st_ino))
+    return tuple(components)
+
+
 def write_scope(task):
     if not task.get("writes"):
         raise Hold("Unknown write ownership")
-    paths = set()
+    paths = {}
     for field in ("writes", "callers", "outputs"):
         entries = task.get(field)
         if not isinstance(entries, list):
@@ -140,7 +154,7 @@ def write_scope(task):
             path = Path(entry).resolve()
             if path == Path.cwd() or not path.is_relative_to(Path.cwd()):
                 raise Hold(f"Unknown ownership for {entry}")
-            paths.add(path)
+            paths[path] = ownership_key(path)
     return paths
 
 
@@ -160,8 +174,8 @@ def verify_scope(request, label, task, active):
         if worker["pr"] == label and worker["owner"] != owner:
             raise Hold(f"{label} owner changed")
         busy = active_write_scope(request["tasks"], worker)
-        for path in proposed:
-            if any(path.is_relative_to(other) or other.is_relative_to(path) for other in busy):
+        for path, key in proposed.items():
+            if any(key[:len(other)] == other or other[:len(key)] == key for other in busy.values()):
                 raise Hold(f"Write conflict with task {worker['task']} on {path}")
 
 

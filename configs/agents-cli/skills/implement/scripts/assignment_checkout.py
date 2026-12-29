@@ -6,6 +6,7 @@ from pathlib import Path
 from delivery_plan import Hold, git
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+from checkout_inventory import verify_update
 from reserved_checkout import LIFECYCLE
 
 
@@ -48,9 +49,10 @@ def provision_branch(request, label, number, *, base, kind):
 
 
 def merge_parents(checkout, parents):
-    path = checkout["path"]
+    path = Path(checkout["path"])
     for tip in list(parents.values())[1:]:
-        git("merge", "--no-edit", "--no-ff", tip, cwd=path)
+        verify_update(path, target=tip)
+        git("merge", "--no-overwrite-ignore", "--no-edit", "--no-ff", tip, cwd=path)
     return {**checkout, "tip": git("rev-parse", "HEAD", cwd=path)}
 
 

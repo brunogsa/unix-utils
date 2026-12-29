@@ -4,7 +4,10 @@ import sys
 from pathlib import Path
 
 
-LIFECYCLE = Path(__file__).resolve().parents[2] / "skills/git-worktrees/scripts/worktree-lifecycle.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+if SCRIPTS.name == "mutants":
+    SCRIPTS = SCRIPTS.parent
+LIFECYCLE = SCRIPTS.parent / "skills/git-worktrees/scripts/worktree-lifecycle.py"
 CAPACITY = 64
 
 

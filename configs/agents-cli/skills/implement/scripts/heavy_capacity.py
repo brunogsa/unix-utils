@@ -72,7 +72,7 @@ def claim_environment(name, leases):
     slot = try_lock(path)
     if slot is None:
         raise Hold(f"Environment {name} is in use")
-    leases.enter_context(slot)
+    return leases.enter_context(slot).fileno()
 
 
 def reserved_memory(directory):
@@ -98,16 +98,18 @@ def claim_memory(directory, amount, budget, leases):
         path = directory / f"memory-{amount}-{uuid4().hex}"
         lease = leases.enter_context(path.open("x"))
         fcntl.flock(lease, fcntl.LOCK_EX)
-        leases.callback(path.unlink)
+        return lease.fileno()
 
 
 def claim_resources(estimate, verdict, leases, workers):
     directory = Path.home() / ".unix-utils-pytest-slots"
     directory.mkdir(mode=0o700, exist_ok=True)
     if estimate is None:
-        return {} if workers else claim_cpus(directory, 1, leases)
+        slots = {} if workers else claim_cpus(directory, 1, leases)
+        return slots, tuple(slots.values())
     slots = claim_cpus(directory, estimate.cpu, leases)
+    descriptors = list(slots.values())
     if estimate.slot:
-        claim_environment(estimate.slot, leases)
-    claim_memory(directory, estimate.memory_mib, memory_budget(verdict), leases)
-    return slots
+        descriptors.append(claim_environment(estimate.slot, leases))
+    memory = claim_memory(directory, estimate.memory_mib, memory_budget(verdict), leases)
+    return slots, (*descriptors, memory)

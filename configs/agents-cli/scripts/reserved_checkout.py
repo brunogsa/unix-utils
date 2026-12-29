@@ -9,7 +9,10 @@ from uuid import uuid4
 from quality_metrics.tools import ToolError, run_tool
 
 
-LIFECYCLE = Path(__file__).resolve().parents[1] / "skills/git-worktrees/scripts/worktree-lifecycle.py"
+SCRIPTS = Path(__file__).resolve().parent
+if SCRIPTS.name == "mutants":
+    SCRIPTS = SCRIPTS.parent
+LIFECYCLE = SCRIPTS.parent / "skills/git-worktrees/scripts/worktree-lifecycle.py"
 DELEGATION = ("HARNESS_WORKTREE_RUN", "HARNESS_WORKTREE_ITEM", "HARNESS_WORKTREE_SLOT")
 
 

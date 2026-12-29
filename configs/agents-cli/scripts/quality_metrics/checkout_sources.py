@@ -7,7 +7,11 @@ MAX_SYMLINK_HOPS = 40
 
 
 def _in_checkout(*, root, target):
-    return ".worktrees" not in target.relative_to(root).parts
+    parts = target.relative_to(root).parts
+    if ".worktrees" in parts:
+        return False
+    managed = root / ".worktrees"
+    return not parts or not managed.is_dir() or not managed.samefile(root / parts[0])
 
 
 def is_checkout_path(*, repo, source):
