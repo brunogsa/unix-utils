@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 
@@ -826,6 +826,20 @@ def merged_candidate(*, tmp_path, seed, defect=None):
     return candidate
 
 
+class ReleaseGate(NamedTuple):
+    status: str
+    ready: list[str]
+    held: list[str]
+
+
+@pytest.fixture(params=[
+    ReleaseGate("Done", list(CHILDREN), []),
+    ReleaseGate("Pending", [], list(CHILDREN)),
+], ids=["Done-ready0-held0", "Pending-ready1-held1"])
+def release_gate(request):
+    return request.param
+
+
 class TestMergedDelivery:
     def test_reports_both_landings_and_resumes_the_reviewed_stack_on_current_master(self, tmp_path, seed):
         candidate = merged_candidate(tmp_path=tmp_path, seed=seed)
@@ -845,17 +859,16 @@ class TestMergedDelivery:
             assert report["resume"] == {"draft": "4", "original": third["tip"], "head": fourth["tip"]}
             assert report["merges"] == []
 
-    @pytest.mark.parametrize(("gate", "ready", "held"), [("Done", list(CHILDREN), []), ("Pending", [], list(CHILDREN))])
-    def test_counts_only_open_layers_and_waits_for_the_release_gate(self, tmp_path, seed, gate, ready, held):
+    def test_counts_only_open_layers_and_waits_for_the_release_gate(self, tmp_path, seed, release_gate):
         candidate = merged_candidate(tmp_path=tmp_path, seed=seed)
         for record in (candidate.expected, candidate.observed):
-            record["tasks"][5]["status"] = gate
+            record["tasks"][5]["status"] = release_gate.status
         result = candidate.check()
         assert result.returncode == 0, result.stderr
         with candidate.match(result) as report:
             assert report["layers"] == {"1": 0, "2": 0, "3": 1, "4": 2, "5": 3, "6": 3, "17": 3}
-            assert report["ready"] == ready
-            assert report["held"] == held
+            assert report["ready"] == release_gate.ready
+            assert report["held"] == release_gate.held
 
     @pytest.mark.parametrize(("defect", "reason"), [
         ("outside master", "integration ancestry"),
@@ -918,14 +931,13 @@ def land_third_draft(candidate, defect=None):
 
 
 class TestLandedThirdDraft:
-    @pytest.mark.parametrize(("gate", "ready", "held"), [("Done", list(CHILDREN), []), ("Pending", [], list(CHILDREN))])
-    def test_resumes_the_fourth_draft_without_replaying_merges_and_gates_its_children(self, tmp_path, seed, gate, ready, held):
+    def test_resumes_the_fourth_draft_without_replaying_merges_and_gates_its_children(self, tmp_path, seed, release_gate):
         candidate = merged_candidate(tmp_path=tmp_path, seed=seed)
         second = candidate.expected["master"]
         third, fourth = candidate.expected["drafts"][2:4]
         land_third_draft(candidate)
         for record in (candidate.expected, candidate.observed):
-            record["tasks"][5]["status"] = gate
+            record["tasks"][5]["status"] = release_gate.status
         result = candidate.check()
         assert result.returncode == 0, result.stderr
         with candidate.match(result) as report:
@@ -938,8 +950,8 @@ class TestLandedThirdDraft:
             assert report["resume"] == {"draft": "4", "original": third["tip"], "head": fourth["tip"]}
             assert report["merges"] == []
             assert report["layers"] == {"1": 0, "2": 0, "3": 0, "4": 1, "5": 2, "6": 2, "17": 2}
-            assert report["ready"] == ready
-            assert report["held"] == held
+            assert report["ready"] == release_gate.ready
+            assert report["held"] == release_gate.held
 
     @pytest.mark.parametrize(("defect", "reason"), [
         ("changed contents", "integration changes"),
