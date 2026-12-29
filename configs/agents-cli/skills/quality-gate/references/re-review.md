@@ -4,11 +4,19 @@ Use this after [checking for a stamp](../SKILL.md#determine-review-scope).
 
 Resume [shared review history](../../../formats/review-history.md) before consulting the stamp. A stamp records coverage. It cannot close defects, replace current checks or reset allowances.
 
-For repair rounds, bypass stamp shortcuts and use [reviewer standards](../../reviewer-standards/SKILL.md) to limit §4 findings. Give each required specialist the full assignment and diff, prior verdict, cumulative IDs and rulings, repair delta, affected callers and current checks.
+## Repair rounds
 
-Use `delta` for unchanged scope and criteria. If earlier coverage is missing, recover it or hold the review. The table below applies to separate repeat requests.
+Bypass stamp shortcuts. Preserve the initial reviewed SHA. Resume [preparation](prepare-and-dispatch.md#prepare-once) on the repaired revision, including fast checks.
 
-Require explicit outcomes even with no diff. Preserve the initial reviewed SHA.
+Use [shared context](../../prepare-review-context/SKILL.md) to build the [dispatch](../../../formats/review-history.md#dispatch).
+
+Use `delta` for unchanged scope and criteria. Keep every required leg and repeat. Obtain current approvals and explicit ID outcomes even with no diff. Recover missing prior coverage or hold.
+
+Apply [reviewer standards](../../reviewer-standards/SKILL.md) across discovery, confirmation, merge and triage. Exclude new non-Important findings on focused reviews. Carry prior findings in history. Never reselect unchanged items.
+
+## Separate repeat requests
+
+Apply the following stamp and reporting rules only to a separate review request.
 
 | State | Check | Run |
 |---|---|---|

@@ -158,7 +158,7 @@ flowchart TD
 
 ~~~mermaid
 flowchart TD
-  n12(["12. Pinned context ready"]):::start --> n12a[["12a. /rate-change-risk · if no valid tier"]]:::skill
+  n12(["12. Require fast checks and affected Python checks on trusted local unix-utils"]):::start --> n12a[["12a. /rate-change-risk · if no valid tier"]]:::skill
   n12a --> n12b[["12b. /proof-review · prepare checks and baselines"]]:::skill
   n12b --> n12c[["12c. /metrics-review · prepare measures and coupling"]]:::skill
   n12c --> n12d[["12d. /compare-plan-and-tests · scope if a plan exists"]]:::skill
@@ -182,7 +182,7 @@ flowchart TD
 
 ~~~mermaid
 flowchart TD
-  n13(["13. One round for all parallel legs and retries"]):::start --> n13m{"13m. Machine headroom gives GO?"}
+  n13(["13. Assign fresh specialists full review, focused verification or no-impact confirmation each round"]):::start --> n13m{"13m. Machine headroom gives GO?"}
   n13m -->|"Waits exhausted"| n13n["13n. Record held runs as failed"]
   n13m -->|"GO · parallel"| n13b[["13b. /refactor-check"]]:::skill
   n13m -->|"GO · parallel"| n13c[["13c. /correctness-review"]]:::skill
@@ -209,7 +209,7 @@ flowchart TD
 flowchart TD
   n14(["14. Each finished attempt"]):::start --> n15["15. Step 4 · Save evidence and release the worker even on failure"]
   n15 --> n15a{"15a. Usable verdict?"}
-  n15a -->|"Yes"| n15f{"15f. Outstanding IDs at reviewed SHA?"}
+  n15a -->|"Yes"| n15f{"15f. New, changed or materially disputed claims awaiting judgment?"}
   n15a -->|"No"| n15b{"15b. First attempt?"}
   n15b -->|"Yes"| n15c{"15c. Machine headroom gives GO for retry?"}
   n15c -->|"GO"| n15h["15h. Retry this run once alongside other runs"]
@@ -468,6 +468,7 @@ def publish_when_authorized(args, reviewed_commit, final_head):
 
 # 12 ·
 def prepare_shared_inputs(context, args, plan):
+    require_fast_and_affected_python_checks_for_trusted_local_unix_utils(context)
     tier = accept_tier_or_call_review_risk(context)                  # 12a ·
     proof = call_proof_review_prepare(context, tier, args.ci)         # 12b ·
     metrics = call_metrics_review_prepare(context, proof)           # 12c ·
@@ -479,7 +480,7 @@ def prepare_shared_inputs(context, args, plan):
 
 # 13 ·
 def dispatch_review_legs(inputs):
-    with parallel_dispatch(inputs) as runs:
+    with parallel_dispatch(inputs, modes=pending_round_dispatch(inputs).reviewers) as runs:
         if not machine_headroom_gives_go():                         # 13m ·
             runs.record_held_dispatch_as_failed()                    # 13n ·
             return runs
@@ -513,7 +514,7 @@ def collect_verdicts(runs, run_dir, context_finding):
             if not all_attempts_terminal_without_usable_runs(run.leg): # 15e ·
                 continue
             source = add_one_missing_leg_finding(verdicts, run.leg)   # 15e1 ·
-        outstanding = ids_without_identical_independent_rulings(source) # 15f ·
+        outstanding = preview_dispatch(source).judge_ids              # 15f ·
         if outstanding:
             queue_fresh_confirmation_in_released_slots(outstanding)   # 15i ·
         record_run_coverage_including_empty_batches(source)           # 15g ·

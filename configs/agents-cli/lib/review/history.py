@@ -183,6 +183,7 @@ class Candidate(NamedTuple):
     evidence: str
     ruling: str | None
     reason: str | None
+    severity: str | None
 
 
 _CONFIRMED = "confirmed"
@@ -211,7 +212,7 @@ def _candidates(data, canonical):
             _text(reason, f"{key} reason")
         candidates.append(Candidate(
             identity, submitted_id, aliases, _choice(item.get("category"), f"{key} category", _CATEGORIES),
-            _text(item.get("evidence"), f"{key} evidence"), ruling, reason,
+            _text(item.get("evidence"), f"{key} evidence"), ruling, reason, item.get("severity"),
         ))
     _unique([candidate.id for candidate in candidates], "candidate")
     return tuple(candidates)
@@ -323,6 +324,50 @@ class Recovery(NamedTuple):
         ))
 
 
+class Focus(NamedTuple):
+    changed_paths: tuple[str, ...]
+    affected_reviewers: tuple[str, ...]
+    applied_advisories: tuple[str, ...]
+    disputes: Mapping[str, str]
+
+
+def _validate_advisory_evidence(*, data, applied) -> None:
+    if "advisory_evidence" not in data and (not applied or data["verdict"] not in ("pass", "fail")):
+        return
+    evidence = _object(data.get("advisory_evidence"), "advisory_evidence")
+    if set(evidence) != set(applied):
+        raise InvalidHistory("advisory_evidence must cover every applied advisory exactly once")
+    for key, value in evidence.items():
+        item = _object(value, f"advisory_evidence for {key}")
+        _require(item, "round", data["index"])
+        _require(item, "revision", data["revision"])
+        _text(item.get("evidence"), f"advisory_evidence for {key}")
+
+
+def _focus(*, data, assignment, prior: Mapping[str, Candidate]) -> Focus | None:
+    if "focus" not in data:
+        return None
+    focus = _object(data["focus"], "focus")
+    paths = _items(focus.get("changed_paths"), "changed_paths")
+    reviewers = _items(focus.get("affected_reviewers"), "affected_reviewers")
+    applied = _ids(focus, "applied_advisories", {})
+    disputes = _object(focus.get("disputes"), "disputes")
+    for key in applied:
+        suggestion = prior.get(key)
+        if not suggestion or suggestion.category != "suggestion" or suggestion.ruling != _CONFIRMED:
+            raise InvalidHistory(f"applied_advisories requires a confirmed suggestion for {key}")
+    for key, reason in disputes.items():
+        if key not in prior:
+            raise InvalidHistory(f"disputes requires a previous judgment for {key}")
+        _text(reason, "disputes")
+    _validate_advisory_evidence(data=data, applied=applied)
+    return Focus(
+        _unique([_text(path, "changed_paths") for path in paths], "changed_paths"),
+        _unique([_choice(name, "affected_reviewers", assignment.reviewers) for name in reviewers], "affected_reviewers"),
+        applied, MappingProxyType(disputes.copy()),
+    )
+
+
 @dataclass(frozen=True)
 class ReviewRound:
     review_id: str
@@ -341,6 +386,15 @@ class ReviewRound:
     checks: tuple[Result, ...]
     challenges: tuple[Challenge, ...]
     recoveries: tuple[Recovery, ...]
+    focus: Focus | None
+    full_review: bool
+
+    def needs_judgment(self, claim: Candidate, *, previous: Candidate | None) -> bool:
+        if self.full_review or self.focus is None:
+            return True
+        if claim.category not in _BLOCKING_CATEGORIES or claim.severity != "Important":
+            return False
+        return previous is None or previous.evidence != claim.evidence or claim.id in self.focus.disputes
 
     def outstanding_results(self, assignment: Assignment) -> tuple[tuple[str, ...], tuple[str, ...]]:
         completed = {check.name for check in self.checks if check.outcome == _Outcome.PASS or check.finding_ids}
@@ -397,7 +451,7 @@ def _round_records(data, field, record_type, canonical):
     return tuple(records)
 
 
-def _review_round(data, assignment, canonical):
+def _review_round(data, assignment, canonical, *, prior, full_review):
     _require(data, "review_id", assignment.review_id)
     attempted = _known_ids(data, field="attempted", canonical=canonical)
     closed = _known_ids(data, field="closed", canonical=canonical)
@@ -406,7 +460,7 @@ def _review_round(data, assignment, canonical):
     overlap = set(closed).intersection(remaining)
     if overlap:
         raise InvalidHistory(f"Defects both closed and remaining: {sorted(overlap)}")
-    return ReviewRound(
+    current = ReviewRound(
         review_id=data["review_id"], index=data["index"],
         revision=_text(data.get("revision"), "revision"),
         prior_revision=data["prior_revision"], previous_verdict=data["previous_verdict"],
@@ -418,7 +472,12 @@ def _review_round(data, assignment, canonical):
         checks=_results(data, "checks", assignment.checks, canonical=canonical),
         challenges=_round_records(data, "challenges", Challenge, canonical),
         recoveries=_round_records(data, "recoveries", Recovery, canonical),
+        focus=_focus(data=data, assignment=assignment, prior=prior), full_review=full_review,
     )
+    for claim in candidates:
+        if claim.ruling == _CONFIRMED and not current.needs_judgment(claim, previous=prior.get(claim.id)):
+            raise InvalidHistory(f"{claim.submitted_id} requires new evidence or a dispute and severity Important")
+    return current
 
 
 class History(NamedTuple):
@@ -477,18 +536,29 @@ def _retains_item(*, field: str, item, after: dict) -> bool:
     return any(evidence.items() <= entry.items() for entry in entries)
 
 
+def _retains_focus(*, before: dict, after: dict) -> bool:
+    if "focus" not in before or "focus" not in after:
+        return False
+    saved = before["focus"]
+    proposed = after["focus"]
+    return (saved["disputes"].items() <= proposed["disputes"].items()
+            and dict(saved, disputes=proposed["disputes"]) == proposed)
+
+
 def _require_saved_evidence(*, before: dict, after: dict, prior_remaining: tuple[str, ...], current: ReviewRound) -> None:
     pending = before["verdict"] == "pending"
     additions = {"challenges", "recoveries"}
     if pending:
         additions.update(("candidates", "checks", "specialists", "remaining", "closed", "verdict"))
+        if _retains_focus(before=before, after=after):
+            additions.add("focus")
     for field, value in before.items():
         if field not in additions and after.get(field) != value:
             raise InvalidHistory(f"Round {before['index']} changed {field}")
     repaired = set(current.closed).intersection(current.attempted)
     if set(prior_remaining).difference(current.remaining, repaired):
         raise InvalidHistory(f"Round {before['index']} lost evidence in remaining")
-    for field in additions - {"verdict", "remaining"}:
+    for field in additions - {"verdict", "remaining", "focus"}:
         for item in before[field]:
             if not _retains_item(field=field, item=item, after=after):
                 raise InvalidHistory(f"Round {before['index']} lost evidence in {field}")
@@ -514,13 +584,18 @@ def require_continuity(*, previous: dict, history: dict, saved: History, propose
 def _ordered_rounds(data, assignment, canonical):
     rounds = []
     previous = None
+    prior = {}
+    previous_coverage = None
     for index, item in enumerate(distinct_rounds(data), start=1):
         _require(item, "index", index)
         _require(item, "prior_revision", previous.revision if previous else None)
         _require(item, "previous_verdict", previous.verdict if previous else None)
         if previous and previous.verdict == "pending":
             raise InvalidHistory(f"Round {previous.index} still has a pending verdict")
-        previous = _review_round(item, assignment, canonical)
+        coverage = (item.get("scope"), item.get("criteria"))
+        previous = _review_round(item, assignment, canonical, prior=prior, full_review=coverage != previous_coverage)
+        previous_coverage = coverage
+        prior.update((claim.id, claim) for claim in previous.candidates if claim.ruling)
         rounds.append(previous)
     if previous and previous.revision != assignment.revision:
         raise InvalidHistory(f"Round {previous.index} revision must match {assignment.revision}")
@@ -584,15 +659,14 @@ def _validate_prior_results(current: ReviewRound, assignment: Assignment) -> Non
 
 def _validate_coverage(record: dict, history: History) -> None:
     assignment = history.assignment
-    previous = None
     outstanding = history.unresolved_legacy_ids
     for data, current in zip(distinct_rounds(record), history.rounds):
-        scope = _text(data.get("scope"), "scope")
-        criteria = _names(data, "criteria")
+        _text(data.get("scope"), "scope")
+        _names(data, "criteria")
         if current.index == len(history.rounds):
             _require(data, "scope", assignment.scope)
             _require(data, "criteria", list(assignment.criteria))
-        if previous != (scope, criteria) and current.comparison != "full":
+        if current.full_review and current.comparison != "full":
             raise InvalidHistory(f"Round {current.index} requires a full assessment of scope and criteria")
         _validate_rulings(data, current)
         omitted = set(outstanding).difference(current.remaining, current.closed)
@@ -600,7 +674,6 @@ def _validate_coverage(record: dict, history: History) -> None:
             raise InvalidHistory(f"Round {current.index} lacks outcomes for {sorted(omitted)}")
         if current.index < len(history.rounds):
             _validate_prior_results(current, assignment)
-        previous = scope, criteria
         outstanding = current.remaining
 
 

@@ -19,6 +19,31 @@ class Decision(NamedTuple):
     can_review: bool
 
 
+def dispatch(*, history: History, decision: Decision) -> dict:
+    current = history.rounds[-1]
+    focus = current.focus
+    reviewers = dict.fromkeys(history.assignment.reviewers, "full")
+    changed_paths = focus.changed_paths if focus else ()
+    if not current.full_review:
+        affected = focus.affected_reviewers if focus else history.assignment.reviewers
+        reviewers = {name: "delta" if name in affected else "confirm" for name in reviewers}
+        if focus is None:
+            changed_paths = None
+    prior = {claim.id: claim for review in history.rounds[:-1] for claim in review.candidates}
+    return {
+        "assignment": history.assignment._asdict(),
+        "prior_revision": current.prior_revision,
+        "changed_paths": changed_paths,
+        "open_ids": decision.open_ids,
+        "selected_ids": current.attempted + (focus.applied_advisories if focus else ()),
+        "reviewers": reviewers,
+        "judge_ids": [
+            claim.submitted_id for claim in current.candidates
+            if not claim.ruling and current.needs_judgment(claim, previous=prior.get(claim.id))
+        ],
+    }
+
+
 class _Action(str, Enum):
     REPAIR = "repair"
     CHALLENGE = "challenge"

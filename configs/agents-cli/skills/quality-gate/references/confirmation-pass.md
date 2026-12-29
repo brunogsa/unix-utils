@@ -10,6 +10,8 @@ Continue collecting results during confirmation. Include findings from intent-on
 
 Match source numbers to stable IDs by evidence. Save aliases, earlier rulings, repairs and counterevidence. Reuse an independent ruling once only for identical ID, round, reviewed SHA, criteria and evidence, including metrics.
 
+Use [dispatch](../../../formats/review-history.md#dispatch) before forming each batch. Include only its outstanding `judge_ids`. Keep settled IDs, prior advisories and exclusions in history. Verify actual repairs separately.
+
 Start each ready batch as headroom and slots allow. Queue excess work. Keep discovery and judgment independent. Keep the same pending round and pinned SHA throughout.
 
 Send each nonempty batch of outstanding IDs to a fresh sibling `reviewer` in confirmation mode with the [report rubric](../../write-review-report/SKILL.md), pinned evidence and applicable instructions.
@@ -17,6 +19,8 @@ Send each nonempty batch of outstanding IDs to a fresh sibling `reviewer` in con
 Include exact PR target, default branch and parent merge status for base claims. Record unknowns and whether readers would take the wrong action.
 
 Require evidence, reasons and confidence from 0.0 to 1.0 per ID. Drop supported rejections and sub-80% claims with reasons. Never turn them into questions. Hold unsupported or conflicting rulings.
+
+On focused follow-up, require independent confirmation of Important severity and an eligible [repair finding](../../reviewer-standards/SKILL.md) before admitting a new finding. Exclude all others from merge and selection.
 
 Use chunks of 32 findings, or 20 without measurements. Track each assignment separately. Record a valid empty batch without dispatching a judge. Require checks and approvals even then.
 

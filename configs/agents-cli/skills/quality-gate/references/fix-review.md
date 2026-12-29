@@ -12,7 +12,9 @@ Keep distinct causes separate even in one file. Require separate authorization f
 
 Carry each ID's aliases, prior evidence, ruling, authorization, expected result and checks. Require independent verification and ledger outcomes per ID, including partial failures. Close each ID only on its own proof.
 
-Resume focused checks on repairs and affected callers with the same history. Require explicit closure evidence and current approvals. Return corrective commits, actions, open IDs and checks in the ledger. Reconcile missing or contradictory results before proceeding.
+Resume [repair rounds](re-review.md#repair-rounds) in the same history. Verify each applied fix, including earlier minor selections and incidental repairs. Record confirmed suggestions addressed by authorized work in `focus.applied_advisories`.
+
+Require explicit closure evidence and current approvals. The record grants no additional repair authority. Return corrective commits, actions, open IDs and checks in the ledger. Reconcile missing or contradictory results before proceeding.
 
 Report `failed` for unresolved fixes, `passed` or `corrected` for verified batches and `fix verification: not applicable` without commits. Preserve original and corrective SHAs and reasons. Missing verification of commits fails.
 

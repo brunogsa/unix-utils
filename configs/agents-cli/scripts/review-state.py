@@ -6,7 +6,7 @@ import sys
 from typing import NoReturn, Protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from review.decisions import decide
+from review.decisions import decide, dispatch
 from review.history import parse_json, validate_record
 
 
@@ -43,7 +43,10 @@ def main() -> int:
     except (OSError, ValueError, RecursionError) as error:
         print(error, file=sys.stderr)
         return 1
-    print(json.dumps(decision._asdict()))
+    response: dict = decision._asdict()
+    if decision.result == "pending" and history.rounds:
+        response["dispatch"] = dispatch(history=history, decision=decision)
+    print(json.dumps(response))
     return 0
 
 

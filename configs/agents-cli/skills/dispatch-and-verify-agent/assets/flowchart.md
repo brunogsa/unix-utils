@@ -82,9 +82,9 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  n1["1. Resume missing work for the pinned round"]:::start --> n2["2. Fresh specialists · agent-pinned · ∥ · background"]:::dispatch
+  n1["1. Resume missing work for the pinned round"]:::start --> n2["2. Fresh specialists verify assigned scope · agent-pinned · ∥ · background"]:::dispatch
   n2 --> n3["3. Save redacted submissions separately from rulings and release workers"]:::state
-  n3 --> n4{"4. Any candidates without matching independent rulings?"}:::gate
+  n3 --> n4{"4. Any new, changed or materially disputed claims awaiting judgment?"}:::gate
   n4 -->|"Yes"| n4a["4a. Fresh sibling reviewer · agent-pinned · serial · foreground<br/>Supply rules separately from evidence"]:::dispatch
   n4a --> n4b["4b. Validate one supported ruling per ID and release judge"]
   n4b -->|"Incomplete"| n4b1["4b1. Hold pending evidence"]:::state
@@ -186,9 +186,9 @@ def check_launches_replacements_and_results(assignments):
 
 def collect_evidence():
     resume_missing_steps()  # 1
-    workers = dispatch_missing_specialists_in_parallel()  # 2
+    workers = dispatch_missing_specialists_in_parallel(pending_round.reviewers)  # 2
     save_redacted_submissions_separately_and_release_slots(workers)  # 3
-    if candidates_without_matching_rulings():  # 4
+    if preview_dispatch().judge_ids:  # 4
         batch = dispatch_fresh_sibling_reviewer_once(instructions=applicable_rules, evidence=pinned_evidence)  # 4a
         if not validate_rulings_and_release_judge(batch):  # 4b
             return hold_pending_evidence()  # 4b1

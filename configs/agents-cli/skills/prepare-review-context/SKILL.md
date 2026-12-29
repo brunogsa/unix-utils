@@ -26,6 +26,8 @@ Have the caller identify the repository, merge base, comparison start and review
 
 Start a full review at the merge base and an incremental review at the previously reviewed commit. Reuse the caller's fixed intent and risk inputs.
 
+For repairs, preserve original pins and context. Compare the previous reviewed revision to the repaired revision in a separate directory. Keep the current full diff for context.
+
 For a standalone review without a pinned scope, run `resolve-base-ref.py` and require a valid HEAD and merge base.
 
 A base-only request returns the validated base, common ancestor and reviewed commit.
@@ -36,7 +38,9 @@ Run `scripts/prepare-review-context.py --repo <root> --base-sha <merge-base> --s
 
 Use `--working-tree` only when a standalone local skill or the final comment review explicitly covers tracked, uncommitted changes. Keep this diff separate from commit receipts.
 
-For incremental reviews, use `--exclude-through <base-tip-sha>` to exclude history imported from the base branch. For full PR reviews, use `--diff-file <patch>` after verifying that the adapter's snapshot matches the pinned review.
+For separate incremental requests, use `--exclude-through <base-tip-sha>` to exclude imported base history. Include all changes since the prior revision when verifying repairs.
+
+For full PR reviews, use `--diff-file <patch>` after verifying that the adapter's snapshot matches the pinned review.
 
 Return the comparison files and report path. Stop here, including when proof preparation requested the comparison.
 
@@ -74,11 +78,19 @@ Share the context once before starting reviewers. A standalone review follows th
 
 Give each reviewer the same context, its skill name and its exact report path. Each reviewer applies its own criteria and writes its own result.
 
+For [dispatch](../../formats/review-history.md#dispatch), extract unique paths from the delta's `changed-paths.txt`. Drop status columns. Include both rename paths and authorized working-tree edits. Hold incomplete comparisons.
+
+Match changes, open IDs, repairs and affected callers to specialist criteria. Include overlaps and uncertain cases in `affected_reviewers`. Keep evidence for each exclusion.
+
 Repeat preparation only if the scope or inputs change. On retry, reuse the context and supply a fresh output path.
 
 ### Reviewer responsibilities
 
 - Each worker applies one set of review criteria to the assigned scope. Read the source to verify possible findings. Record gaps in the evidence for the coordinator.
+
+- Follow the assigned mode even if the skill usually scans the whole branch. For `confirm`, compare the delta and IDs against your criteria.
+
+  Cite current evidence for no impact. If impact is possible, complete the focused check in this round.
 
 - Write the complete [Markdown report](../../formats/review-report.md) at the assigned path, including a no-findings result when appropriate. Return the path and count.
 

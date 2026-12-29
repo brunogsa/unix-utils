@@ -12,25 +12,25 @@ instructions-budget: 8
 - [Instruction] Review the full assignment in round one and whenever scope or criteria change. Preserve [review history](../../formats/review-history.md) and limits.
   - [Why] Earlier coverage depends on the original assignment.
 
-- [Instruction] For the same scope and criteria, use the full diff and cumulative record to verify only independently confirmed repairs and their direct effects. Review uncovered changes and hold unexplained edits.
+- [Instruction] For unchanged scope and criteria, check only the delta, selected repairs of every severity and affected behavior. Use the full diff and cumulative record as context.
   - [Why] Repeating discovery invites unrelated work. Checking only edited lines can miss a broken caller.
 
-- [Instruction] Within that follow-up scope, admit a new blocker only for a repair regression, a missed explicit requirement or a serious safety risk.
-  - [Why] Unrelated defects and optional suggestions can prolong a review after the requested work is complete.
+- [Instruction] On focused follow-up, report only new Important findings for repair regressions, missed explicit requirements or serious safety risks.
+  - [Why] A new suggestion can prolong a review after the requested work is complete.
 
 - [Instruction] Account for every previous ID as resolved with evidence or still open. Preserve aliases and reopen only with evidence of recurrence.
   - [Why] A renamed defect can lose its repair history. Silence leaves its status unknown.
 
 ## Independent judgment and convergence
 
-- [Instruction] As a discovery reviewer, return only candidate findings and their evidence to the caller.
-  - [Why] The caller can release the reviewer before assigning a judge, even when all agent slots are full.
+- [Instruction] **CRITICAL: Choose the cheapest adequate isolated [repair check](../proof-review/SKILL.md) per ID. Expensive checks require the evidence gap and why cheaper checks cannot close it.**
+  - [Why] A broad run can repeat work without testing the repaired behavior.
 
-- [Instruction] As the caller, use [shared dispatch](../dispatch-and-verify-agent/SKILL.md) to get a fresh judge's ruling on each new or disputed finding before selecting repairs.
-  - [Why] A reviewer can repeat an earlier assumption. Acting on a false alarm can break correct behavior.
-
-- [Instruction] **CRITICAL: As the caller, follow the decision from the installed [review-state.py](../../scripts/review-state.py) for the whole review and each defect.**
+- [Instruction] As the caller, follow the decision from the installed [review-state.py](../../scripts/review-state.py) for the whole review and each defect.
   - [Why] The command counts rounds per review and keeps each defect's stall count when a recurrence closes.
+
+- [Instruction] As the caller, use [shared dispatch](../dispatch-and-verify-agent/SKILL.md) for fresh independent rulings only on new, materially disputed or changed claims.
+  - [Why] A reviewer can repeat an earlier assumption. Acting on a false alarm can break correct behavior.
 
 - [Instruction] As the caller, require every mandatory check and specialist approval for the current revision even with zero findings.
   - [Why] An empty list can mean a reviewer never finished. Earlier approvals cover an older revision.

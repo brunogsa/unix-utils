@@ -14,6 +14,32 @@ Each round records `review_id`, `scope`, `criteria` and `revision` as assessed. 
 
 - The `verdict` is `pending`, `pass`, `fail` or `blocked`. Only a fully assessed `fail` can precede another round.
 
+## Dispatch
+
+Before each new repair round, save `focus` on that round. Preserve previously saved rounds. Keep the independently verified assignment and current evidence with the record.
+
+- `changed_paths` lists the unique paths changed since `prior_revision`. Use both names of a rename. Use `[]` only for a verified empty delta.
+
+- `affected_reviewers` lists required reviewers covering those changes, affected callers and assigned IDs. Include uncertain matches.
+
+- `applied_advisories` lists original IDs of confirmed suggestions addressed by authorized work. Keep them separate from attempted blockers. These IDs grant no repair authority.
+
+- `disputes` maps original IDs to material reasons for reassessment. Wording, shifts in line numbers and a new revision alone do not change evidence.
+
+For a pending round the decision includes `dispatch` with the pinned `assignment`, `prior_revision`, `changed_paths`, `open_ids`, `selected_ids` and `reviewers` by name.
+
+If an older pending repair round lacks `focus`, reconstruct the comparison from pinned evidence before sending assignments. Keep saved submissions intact. Hold on missing evidence.
+
+Selected IDs include attempted blockers and applied advisories. On `pass` or `fail`, add `advisory_evidence` for applied advisories to the round.
+
+Map each original advisory ID to its local `round`, matching `revision` and independent `evidence` of the outcome. Hold unverified work.
+
+Start every required specialist fresh. Use `full` for initial or reset coverage, `delta` for affected specialists and `confirm` for an evidenced no-impact check. Retain all current checks.
+
+Preview proposed candidates with the command's stdin option `-` before appending them. Save only outstanding `judge_ids` as new candidates. Keep existing rulings intact and skipped submissions in the source record.
+
+For focused follow-ups, require `severity` of `Important` for repair regressions, explicit unmet requirements and serious safety risks. Use `regression`, `requirement` and `safety` respectively. Skip new suggestions and unrelated findings.
+
 ## Findings and repairs
 
 Each round contains the following fields.

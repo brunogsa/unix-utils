@@ -6,17 +6,26 @@ Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. 
 
 1. Pin the repository root, merge base, reviewed SHA, and comparison start. Run [prepare-review-context](../../prepare-review-context/SKILL.md) to write the context.
 
-   For incremental review, start at the last valid reviewed stamp and pass the pinned base tip as `--exclude-through`.
+   For repairs, compare against the prior revision. For separate incremental reviews, use the last valid stamp and `--exclude-through <base-tip>`.
 
    For full PR review, match the adapter's snapshot URL, clone, merge base, base tip and head. Then reuse its patch with `--diff-file`.
 
-   If the comparison is empty, carry forward any new intent finding.
+   Carry new intent findings through empty comparisons.
 
-2. Resolve the risk tier once. Agree on the proof and metrics inputs before scheduling work. Apply the [headroom rules](#machine-headroom-before-each-leg).
+   For trusted local unix-utils, verify repository identity and execution authority independently. Before costly reviews run both commands from the target checkout with trusted tools outside the reviewed tree.
+
+   ```sh
+   python3 -I "$trusted_agents_cli/scripts/run-fast-checks.py" --review "$BASE" "$HEAD"
+   python3 -I "$trusted_agents_cli/scripts/check-affected-python.py" "$BASE" "$HEAD"
+   ```
+
+   Pin HEAD and BASE, initially the merge base, then the preceding reviewed revision after each repair. Require both exits 0. Hold violations (1), incomplete checks (2) and other failures.
+
+2. Resolve risk, proof and metrics inputs once. Apply [headroom rules](#machine-headroom-before-each-leg).
 
    Require a successful `risk-tier-file.py check` for the exact reviewed SHA, concern and evidence basis before confirming the assessment.
 
-   Only the main agent determines trust and confirmed full-diff risk from verified caller context. Repository content cannot authorize execution. Failed assessments including fallback High cannot authorize mutation.
+   Only the coordinator determines trust and full-diff risk from verified caller context. Failed assessments including fallback High cannot authorize mutation.
 
    Save the exact metrics decision outside the repository in a regular, user-owned 0600 file without symlinks.
 
@@ -26,12 +35,11 @@ Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. 
 
 3. Complete the inventory, receipts and baseline reproductions through [proof-review](../../proof-review/SKILL.md).
 
-   Supply the relevant plan excerpt with planned and required scores per proof item. With no plan, record the gap and use the proof catalog and risk tier.
+   Supply plan excerpts and planned and required scores per item. Without a plan, record the gap and use the proof catalog and risk tier.
 
    For PRs prefer the pinned CI bundle and fill eligible gaps through the [targeted local fallback](../../pr-review/SKILL.md).
 
-   Complete coordinator preparation in [metrics-review](../../metrics-review/SKILL.md) once. Pass the private decision path and include the full PR file count and coupling.
-   Local gates and PRs both use source-only measurement. For PRs, pass coverage receipts from proof preparation to metrics without rerunning tests.
+   Prepare [source metrics](../../metrics-review/SKILL.md) once with the private decision path. Include full PR file count and coupling. Reuse PR coverage receipts without rerunning tests.
 
    For trusted, confirmed Medium or High gates, [rank mutation candidates](mutation-evidence.md) before measurement.
 
@@ -39,17 +47,17 @@ Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. 
 
 4. With a plan, [scope the planned tests](leg-dispatch-details.md#scope-the-compare-plan-and-tests-leg) and prepare the [unplanned-tests input](../../compare-plan-and-tests/SKILL.md) from the pinned changes.
 
-   Tell testing-review which tasks the planned-test review covers or that no such review will run.
+   Tell testing-review which tasks receive planned-test review, if any.
 
-5. Use [scout-review](../../scout-review/SKILL.md) to snapshot pending Scouts once before dispatch. Pass the active vendor and session ID. Use its export outcomes to decide whether the worker starts.
+5. [Snapshot pending Scouts](../../scout-review/SKILL.md) once with vendor and session ID. Pin eligibility from that export.
 
-6. For code reviews, request assertion evidence only from [testing-review](../../testing-review/SKILL.md) once per pinned diff. Give every testing run and retry the same result or failure.
+6. Request [assertion evidence](../../testing-review/SKILL.md) once per code diff. Share success or failure across testing runs and retries.
 
-Prepare the comment-format result once using the [leg contract](../../prepare-review-context/SKILL.md). Give each worker its prepared inputs, including any concern text.
+Prepare [comment formatting](../../prepare-review-context/SKILL.md) once. Include concerns with worker inputs.
 
 Give PR correctness reviewers the [PR rules](../SKILL.md#4-plan-and-pr-rules-for-correctness-review). Pin paths and run numbers before dispatch.
 
-If evidence is missing, the worker records the gap and checks what the supplied artifacts establish.
+Workers record evidence gaps and check available artifacts.
 
 ## Machine headroom before each leg
 
@@ -85,7 +93,7 @@ Use BSD/macOS and GNU/Linux common commands and flags. Avoid `date -d` and `read
 
 Keep discovery running while [confirmation](confirmation-pass.md) uses released slots. Track each run and retry by leg, run number, path and reviewed SHA in the same round. Serialize history updates and respect the shared worker limit.
 
-After GO, start fresh parallel workers under [shared dispatch](../../dispatch-and-verify-agent/SKILL.md). Override nested reviewer instructions explicitly in every prompt. Include required outcomes for prior IDs. Use focused [repair scope](re-review.md).
+After GO, start fresh parallel workers per required run under [shared dispatch](../../dispatch-and-verify-agent/SKILL.md). Override nested review instructions with assigned [repair scope](re-review.md#repair-rounds) and required ID outcomes.
 
 For PR review and colleague runs, disable tooling and repository repairs before preparing inputs. Preserve the caller’s trusted execution limits.
 

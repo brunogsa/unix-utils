@@ -130,13 +130,13 @@ Recover missing or corrupt history from trustworthy records. Retain originals an
 
    Count parallel specialists together. After authorized repairs, advance the assignment revision and append the next pending round together. A fresh assessment consumes another index even on unchanged text.
 
-2. Send fresh specialists the review ID, cumulative round, scope, criteria, base, revision, comparison and checks. Include prior revision and verdict, original IDs, repairs and evidence.
+2. Follow the pending [dispatch](../../formats/review-history.md#dispatch) for every required specialist. Include cumulative round, previous verdict, all attempts, full artifact, delta and current checks within authorized scope.
 
-   Within each specialist's authorized scope, supply all attempts, the full artifact and the delta since the last assessment. Require an outcome for each assigned open ID.
+   Require an outcome for each assigned open ID and applied repair. Discovery returns evidence and candidates only. Hold unexplained edits.
 
-3. Save candidate IDs and evidence, then release discovery workers and their slots. Match repeated behavior by evidence. Retain the original ID and add verified aliases. Send disputed matches for judgment.
+3. Save submissions and release workers. Match repeated behavior by evidence. Preserve original IDs and verified aliases. Preview candidates before saving them.
 
-4. Reuse each independent confirmation once for the same ID, round, revision, criteria and evidence. Skip the judge if every new or disputed candidate already has a valid ruling.
+4. Judge only `dispatch.judge_ids`. Reuse confirmations for identical ID, round, revision, criteria and evidence. Skip empty batches.
 
    Otherwise dispatch one fresh sibling [reviewer](../../agents/reviewer.md) in **confirmation** mode. Keep discovery and judgment independent even at full capacity.
 
@@ -144,17 +144,21 @@ Recover missing or corrupt history from trustworthy records. Retain originals an
 
    Use a new Claude Code `Agent` or Codex `spawn_agent` with `fork_turns="none"` (legacy `fork_context=false`). Wait for a free slot. Keep existing permissions. If dispatch fails, leave judgment pending.
 
-5. Require one supported ruling per submitted ID. Hold missing, stale, conflicting or extra results. Record rejections and duplicates with reasons. Never judge judges or reopen rejections without new evidence.
+5. Require one supported ruling per submitted ID. Hold missing, stale, conflicting or extra results. Record rejections and duplicates with reasons.
 
-   Keep redacted source submissions separate from normalized rulings. Record one candidate per defect. Map the standard's follow-up blockers to `regression`, `requirement` and `safety` respectively. Keep advisory findings in the report.
+   Never judge judges. Revisit rejections only for changed evidence or material disputes.
 
-   Leave unsupported candidates pending. Accept a valid empty batch without judgment.
+   Keep masked submissions separate. Record one candidate per defect. Preserve earlier advisories for reference.
+
+   Leave unsupported candidates pending.
 
 6. Collect missing specialist approvals for cumulative rulings and current evidence this round. Reuse valid approvals. Keep disputes pending. Verify checks even for an empty batch.
 
 Use the [review history format](../../formats/review-history.md#findings-and-repairs) for each update. Retain earlier scope, criteria and disposition evidence. Include legacy attempts when deciding coverage.
 
-When a check fails, record its output and link the confirmed findings that explain it. Hold unexplained failures. After repair, rerun the failed check and verify the affected behavior before requesting approval.
+Link failed checks and output to confirmed causes. Hold unexplained failures. After repairs, rerun failed checks and verify affected behavior before approval.
+
+Before any repair rerun, including working-tree corrections, require [proof review](../proof-review/SKILL.md)'s repair check decision. Return structural barriers to isolation as Scouts. Preserve mandatory final validation.
 
 Map specialist BLOCK with confirmed defects to `fail` and missing evidence to `pending`. Report authorized baseline exceptions separately.
 
