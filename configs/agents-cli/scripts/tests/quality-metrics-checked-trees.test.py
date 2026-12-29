@@ -251,6 +251,55 @@ def test_static_checks_omit_virtual_environments_using_another_checkout(static_c
         run.close()
 
 
+@pytest.fixture
+def external_python_bin(tmp_path):
+    directory = tmp_path / "python-install/bin"
+    directory.mkdir(parents=True)
+    (directory / "python").symlink_to(sys.executable)
+    return directory
+
+
+@pytest.mark.parametrize("route", ["direct", "external-alias"])
+def test_static_checks_omit_interpreters_reached_through_another_checkouts_directory(
+    static_checkouts, external_python_bin, route,
+):
+    repo, sibling = static_checkouts
+    sibling_bin = sibling / ".venv/bin"
+    sibling_bin.parent.mkdir()
+    sibling_bin.symlink_to(external_python_bin)
+    target = sibling_bin
+    if route == "external-alias":
+        target = external_python_bin.parent / "current"
+        target.symlink_to(sibling_bin)
+    interpreter = repo / ".venv/bin/python"
+    interpreter.parent.mkdir(parents=True)
+    interpreter.symlink_to(target / "python")
+    assert interpreter.samefile(sys.executable)
+
+    run = StaticRun(repo, "HEAD", "HEAD", {})
+    try:
+        assert ".venv" not in {path.name for path in run.tree().iterdir()}
+    finally:
+        run.close()
+
+
+def test_static_checks_keep_an_interpreter_reached_through_an_external_directory_alias(
+    static_checkouts, external_python_bin,
+):
+    repo, _ = static_checkouts
+    alias = external_python_bin.parent / "current"
+    alias.symlink_to(external_python_bin)
+    interpreter = repo / ".venv/bin/python"
+    interpreter.parent.mkdir(parents=True)
+    interpreter.symlink_to(alias / "python")
+
+    run = StaticRun(repo, "HEAD", "HEAD", {})
+    try:
+        assert (run.tree() / ".venv/bin/python").samefile(sys.executable)
+    finally:
+        run.close()
+
+
 def test_static_checks_keep_a_local_virtual_environment_with_interpreter_aliases(static_checkouts):
     repo, _ = static_checkouts
     interpreter = repo / ".venv/bin/python"
