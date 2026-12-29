@@ -63,7 +63,7 @@ At startup after pre-flight, on authorized resume, on each completion and whenev
 - Have [swarm](../swarm/SKILL.md) coordinate disjoint work through [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md). Check paths, callers, outputs and ownership across active and proposed work. Serialize conflicts. Hold unknowns.
 
 - Check [headroom](../../scripts/check-machine-headroom.py) during ramp-up, on capacity changes, before dispatch and immediately before heavy work.
-  - Check client slots, disk and each task’s [resource estimate](../../formats/plan/references/plan-task-details-and-decisions.md#task-fields). Follow the [worker limits](references/scheduling.md).
+  - Check client slots, disk and each task’s [resource estimate](../../formats/plan/references/plan-task-details-and-decisions.md#task-fields). Follow the [worker limits](references/scheduling.md#run-heavy-commands).
   - Count each CPU slot once. Run cheap checks first.
   - If a task outgrows its estimate, stop starting heavy work. At the next safe checkpoint, keep edits, release idle resources and requeue with a revised estimate.
 
@@ -417,23 +417,11 @@ Read the map once per run, never per task. Follow that skill's instructions for 
 
 #### 2. Asks
 
-Coders report each tooling problem as an `ask` record in the Ask field. They never ask the human.
-
-Follow [measure-code-changes](../measure-code-changes/SKILL.md) for repair and deferral. The main session fixes tools in every mode unless the user explicitly requests `defer`.
-
-Never re-dispatch the task. The coder already committed to HEAD before the `ask`.
-
-Fix the tool without asking. Assign a follow-up to rerun `--per-unit --files <those files>` on the committed files. Include the fix in its Context.
-
-For explicit `defer`, run `detect-repo-metric-tools.py --repo <repo> --base <base> --session-id <id> --defer <tool>`. Use the `ask` record's exact `tool` value because the map matches strings literally.
-
-A deferred metric receives a pessimistic score without blocking commits. Do not re-dispatch anything on `defer`.
+Coders report each tool problem in the Ask field without asking the user. For every `ask`, [repair or defer the tool](references/coder-metrics.md) without redispatching the task.
 
 #### 3. Claimed exceptions
 
-A coder that claims an exception names the file, function, metric, saved split diff path, and split value under its report's Exceptions claimed field and in its commit body.
-
-The coder saves the diff in CWD. Include each claim in the `/quality-gate` prompt for batch-end assessment per [metrics-review](../metrics-review/SKILL.md).
+For each exception, [verify the saved diff and carry the claim to the quality gate](references/coder-metrics.md#claimed-exceptions).
 
 Both coders run `comment-gatekeeper` before every commit that adds a comment. See [`references/comment-gate.md`](references/comment-gate.md) for acceptance rules.
 
@@ -473,37 +461,11 @@ Keep proof at the delivery checkout root so it survives cleanup and later sessio
 
 ##### Preserve returned manual evidence
 
-When a worker returns, resolve each reported `proof_<slug>.md` relative to its checkout.
-
-Until 2027-03-18, also resolve the legacy names `evidence_<slug>.md`, `manual-tests-evidences.md` and `evidences/` in older checkouts.
-
-If the worker used a separate checkout, copy the report to the delivery checkout before cleanup or retry.
-
-Use `proof_<unit>-<task>-<attempt>.md` for legacy names or names already used for different content. Reuse identical copies on retry.
-
-Copy linked proof files into the delivery checkout and update the copied links to resolve there. Preserve the original execution SHA, date and outcome.
-
-Record the destination in the delivery report. If you cannot verify a source or link, keep the worker checkout and report the proof gap.
-
-A worker using the delivery checkout can return its existing path directly.
+For any reported manual proof, [verify and preserve the report and linked files](references/worker-evidence.md) before retry or cleanup. Hold the checkout on missing evidence.
 
 ##### Preserve RED on return
 
-- Whenever `tdd-green-coder` reports back, including retries, parallel tasks, work transferred from direct-coder and batch-end fixes, open the report's **Evidence** file immediately.
-
-  - Read the current attempt's confirmed `=== RED ... ===` entry in `/tmp/tdd-green-coder_evidences_<run-label>.txt`.
-
-- Capture the command, `exit:` line and failing test output as described below. Keep the RED run date and cite the corresponding GREEN commit from **Commits** once available.
-
-  - The copy's commit stamp identifies the checkout when you copied the evidence. The entry describes the earlier failing run.
-
-- If the confirmed entry was lost before copy, record `NOT PROVEN: RED entry - actual <N>/7 or unassessed, required <M>/7 - lost before copy`.
-
-  - Preserve the agreed Required Score and any Actual Evidence Score that `proof-review` has independently established from surviving evidence. Pass surviving evidence for assessment if necessary.
-
-  - For `NEVER-RED`, record why no failing run was available.
-
-- Record each capture path or proof gap in the unit's scratchpad notes for §8.4. Keep the captured content in `proofs/`.
+On every `tdd-green-coder` return, including retries, transfers, parallel tasks and gate fixes, [capture RED or record the gap](references/worker-evidence.md#preserve-red-on-return) immediately. Follow [capture rules](#store-captures) below.
 
 ##### Run the agreed checks
 
@@ -718,75 +680,54 @@ For each enabled gate, follow the [gate procedure](references/batch-end-review.m
 
 ### The review package (§8.4)
 
-The human reviews this package once every task is `[Done]`. Unfinished units halt at §5.5.
+Present each unit for human review when every task is `[Done]`. Halt unfinished units at §5.5.
 
-- **Delivery report** - link to the changelog and checked proofs.
+- Link the delivery report with its changelog and verified proofs.
 
-- **Per-task outcomes** - every task, all `done`, with its commit SHAs.
-- **Dropped full-suite checks** (only when §8.3 was skipped) - each full-suite or repo-wide command from the plan that §4.1 removed from a task's instructions because the gate would normally run it.
+- List every task as `done` with commit SHAs.
 
-- **Every verdict file path** `/quality-gate` produced (the merged `review_quality-gate_<branch>_<ts>.md`, carrying the metrics and planned-test entries, or the separate leg files when its merge failed).
-  - Plus any leg it flagged as failed.
+- If §8.3 was skipped, list every full-suite or repo-wide plan command §4.1 dropped because the gate normally runs it.
 
-- **The quality-gate outcome** - one line per finding, never a bare id or count, plus its outcome and a one-line recap.
-  - A merged finding reads `quality-gate#N [<lens>] (<file>:<lines>)`.
+- Include every `/quality-gate` verdict path. Use the merged `review_quality-gate_<branch>_<ts>.md` with metrics and planned tests or, on merge failure, individual leg files. Identify failed legs.
 
-  - A finding on the fallback path reads `<lens>#N (<file>:<lines>)`.
+- Give each finding one line with its outcome, any commit SHA and a one-line recap. For skipped, invalid or unresolved findings, include the reason or proof needed to retry.
+  - Use `quality-gate#N [<lens>] (<file>:<lines>)` for merged findings and `<lens>#N (<file>:<lines>)` otherwise.
 
-  - Include the outcome, the commit SHA if any, and the reason or proof needed to retry if skipped, invalid or unresolved.
+- List missing planned tests from `compare-plan-and-tests` separately on every run.
 
-- **Missing planned tests**. On each run, list tests `compare-plan-and-tests` found missing on a separate line outside the finding list.
+- Include every recorded `[Scout]` (§4.3, §8.3). Keep off-goal tasks open for the human. Report each in-goal decision from the gate's `[scout]` finding.
+  - Find `**Scout task**: #<id>` in the merged verdict even if the gate applied the fix and deleted the task.
 
-- **Every recorded `[Scout]` note** for pre-existing issues (§4.3, §8.3). Mark off-goal findings open. For in-goal findings, include the gate's recorded decision.
-  - Leave items outside the goal in the tasklist for the human. The gate converts each item within the goal to a `[scout]` finding.
-  - Locate the finding by `**Scout task**: #<id>` in the merged verdict. The gate may apply it and delete the task.
+- Print `git diff BATCH_BASE_SHA..HEAD` with the actual SHA.
 
-- **The literal diff range** - print `git diff BATCH_BASE_SHA..HEAD` with the SHA substituted.
-- **"Unexpected extras"** - §8.3's runner's Fixed list: each commit it produced to reach green, with the failure that commit closed.
-- **Repo-green result** - carries §8.3's verdict, its log path, and final pass/fail counts into the package.
-  - Its Scout list of failures left unfixed because the batch didn't cause them.
-  - List Unclassifiable failures separately when the suite inventory changed since baseline. Counting these as pre-existing could conceal a regression.
+- Under **Unexpected extras**, pair every §8.3 Fixed commit with the failure it closed.
 
-  - When §8.3 was skipped, state plainly that no repo-green pass ran this batch.
+- Give the repo-green verdict, log path, final pass/fail counts and Scout list of pre-existing failures.
+  - Separate Unclassifiable failures when the suite inventory changed. If skipped, explicitly report that this batch had no repo-green pass.
 
-- **Retained worktrees.** Report the path, branch and reason for each checkout left for the user or held for recovery.
+- Give each checkout retained for the user or recovery with path, branch and reason.
 
-- **Tracker issues** - only when `notes.md` records a tracker outcome: each issue's URL and outcome, per [`issue-start.md`](references/issue-start.md)'s "Reporting".
+- When `notes.md` records tracker outcomes, include each issue’s URL and outcome per [issue reporting](references/issue-start.md).
 
 ### Degraded - modules that vanished mid-run
 
-`implement` calls a module directly only to claim tracker issues (§3.4). Collect the remaining module failures from task subagent reports.
+Only §3.4 calls a module directly to claim tracker issues. For each opt-in module failure, the worker follows the user’s fallback and reports it. Collect those reports.
 
-When an opt-in module fails mid-task, the subagent follows the user's fallback procedure and reports the failure.
-
-For each report, include these details in the package's **Degraded** section.
-
-- Name the failed module.
-- Identify the affected task.
-- Describe the fallback procedure used without the module.
-
-When no subagent reported a degradation, the section reads `N/A - no module was in play`.
+In **Degraded**, name each failed module, affected task and fallback used. Without reported degradation, print `N/A - no module was in play`.
 
 ### The review notification - the package's closing block
 
-Print this last to direct the reader to the work. Omit findings and all counts except the commit count.
+Close with these lines in order. Omit findings and counts except commits.
 
-Print, in this order:
+- **Review starts at `<BATCH_BASE_SHA>`**. Give the verified pre-edit short SHA and subject for this unit. Reuse its saved base on resume. Independent PRs may finish in any order.
 
-- **Review starts at `<BATCH_BASE_SHA>`** - its short SHA plus that commit's subject line.
-  - For each unit, use its own verified pre-edit tip. Unrelated PRs can finish in any order.
-  - Reuse the recorded base when a unit resumes.
-
-- **One line for the unit just finished**, carrying its label, its pushed branch, its commit count, and the PR URL when there is one:
+- Print one line for this unit with its label, pushed branch, commit count and PR URL when applicable.
 
 ```
 PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owner>/<repo>/pull/17
 ```
 
-- The label is this unit's `<this-PR-label>`, or `this batch` on a plain `<task-ids>` run that has none.
-- Run `git rev-list --count <BATCH_BASE_SHA>..HEAD` for the count. Never estimate it from task outcomes.
-- The URL appears only when Finalize's opt-in PR step opened a PR.
-  - A run with no PR ends the line at the commit count.
+Use `<this-PR-label>` or `this batch` for plain `<task-ids>`. Count commits with `git rev-list --count <BATCH_BASE_SHA>..HEAD`. Never estimate. End at the count unless Finalize opened a PR.
 
 ### Finalize - the step order inside §8.4
 
