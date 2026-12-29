@@ -785,7 +785,7 @@ def expect_unstarted(delivery, task):
 
 
 @pytest.fixture
-def parallel_runner(estimated):
+def parallel_runner(estimated, tmp_path):
     checkout = Path(estimated.workers[1]["path"])
     for relative in (
         "conftest.py", "run-tests.py", "configs/agents-cli/scripts/git_ignored.py",
@@ -810,7 +810,8 @@ def parallel_runner(estimated):
         "                held += 1\n"
         "    (home / 'allocation').write_text(f'{worker_id} {count} {held}')\n"
     )
-    estimated.env["PATH"] = f"{Path(sys.executable).parent}:{estimated.env['PATH']}"
+    remaining_path = estimated.env["PATH"].removeprefix(f"{tmp_path}:")
+    estimated.env["PATH"] = f"{tmp_path}:{Path(sys.executable).parent}:{remaining_path}"
     estimated.env["PYTEST_XDIST_AUTO_NUM_WORKERS"] = "2"
     return checkout
 
