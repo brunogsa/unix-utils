@@ -19,6 +19,8 @@ The caller gives you an INPUT: a named scope (specific files/lines, or a specifi
 
 An address-verdicts caller can also supply the shared run directory, exact baseline check inputs and the path to its validation receipt procedure.
 
+For executable repairs, the coordinator supplies the original finding ID, reviewed plan, revision and approved command.
+
 ## Sources and tools
 
 The `refactor` skill (Skill tool, `refactor`) for its quality bar: preserve behavior exactly, simplify for clarity rather than brevity, don't over-simplify, classify subjective vs mechanical findings.
@@ -39,9 +41,13 @@ Read every file in the caller-named scope in that same first message - the scope
 
 2. Run the caller's test command(s) first and confirm green on the pre-change code - a refactor applied over a red baseline can't prove it stayed behavior-preserving.
    - When supplied, follow the receipt procedure for the clean baseline. Stop and report separately if baseline proof is unavailable.
+   - For a clean repair baseline, use [proof-review](../skills/proof-review/SKILL.md) with `check-once --repair-plan PLAN --repair-id ID` before execution or reuse.
 
 3. Apply structure-only changes within the caller-named scope: rename, extract, dedup, delete dead code. Never a behavior change, bug fix, or new feature bundled in.
-4. Re-run the same test command(s) directly on the edited working tree and confirm green before committing.
+4. For repairs, measure the edited working tree fingerprint. Ask the coordinator to review a refreshed plan per original ID for that fingerprint. Repeat on retries and changed inputs.
+   - [Preflight each repair check](../skills/proof-review/SKILL.md) against the current fingerprint. If the plan is unavailable, the fingerprint changes or the selected command differs from the caller's required command, stop before execution or commit. Report that ID as pending to the coordinator.
+
+   Run the same mandatory test commands directly on the edited working tree without receipts. Confirm green before committing.
 5. Commit, one commit per finding, in the order the caller listed them, each under `commit-standards` including the `Co-Authored-By` trailer - the git-guard hook rejects commits without it.
    - A finding whose post-change tests fail is reverted and never committed.
 
@@ -74,3 +80,4 @@ Read every file in the caller-named scope in that same first message - the scope
 - **Commits**: the SHAs you created, with subjects, one per finding.
 - **Changes**: file:line, with a before/after summary.
 - **Test evidence**: the command run, its pre-change result, its post-change result.
+- **Repairs**: return the updated reviewed plan and current evidence per original ID, or report the pending ID and gap.

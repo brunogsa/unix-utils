@@ -28,7 +28,9 @@ Save each SHA, approach and proof or gap under `Fix verification pending` before
 
 When `fail` and `can_review` permit, batch only authorized confirmed blockers marked `repair` through §4 with the prior evidence. Record attempted original IDs and append the pending round with the measured revision.
 
-Record suggestions the authorized patch also resolved as verification evidence only. Keep their original IDs outside the edit batch. [Choose a repair check](../../proof-review/SKILL.md) before each repair rerun. Run or verify it before review dispatch.
+Record suggestions the authorized patch also resolved as verification evidence only. Keep their original IDs outside the edit batch.
+
+[Choose a repair check](../../proof-review/SKILL.md) before each repair rerun. Run or verify it before review dispatch. For every executable repair check, including corrections, return the updated reviewed plan with current evidence per original ID.
 
 For gate repairs, return current evidence per original ID, including covered suggestions, for fresh approval by the original specialist role.
 

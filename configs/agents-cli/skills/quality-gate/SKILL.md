@@ -189,7 +189,7 @@ Follow [automatic marks and fallback](references/fix-judge.md#required-planned-t
 
 Require `fail` with `can_review` and confirmed blocker action `repair` per selected ID. Enforce permissions and [challenge or recovery](../dispatch-and-verify-agent/SKILL.md).
 
-Resolve test command. Invoke in-session for authorized selections.
+Resolve the test command and [repair checks](references/shared-validation.md#repair-checks) before invoking in-session for authorized selections.
 
 - Verified auto-solve triage including empty lists uses `/address-verdicts --marked-in <merged> --auto --test-cmd <cmd>`. Check mark permissions individually.
 - Report-only or fallback uses explicit file-pinned planned-test IDs with `--auto --test-cmd <cmd>`. Repeat pinned IDs in `quality-gate required planned-test IDs: <ids>`.

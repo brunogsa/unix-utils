@@ -4,7 +4,7 @@ Pass `quality-gate-run-dir: <RUN_DIR>` to `/address-verdicts` with `review.json`
 
 Validate expected inputs and measured revision independently at each [handoff](../../dispatch-and-verify-agent/SKILL.md).
 
-Hand the complete authorized selection to [/address-verdicts](../../address-verdicts/SKILL.md) once. It routes findings and orders repair batches within that call.
+Before handoff, follow [repair checks](shared-validation.md#repair-checks). Give [/address-verdicts](../../address-verdicts/SKILL.md) the complete authorized selection once. Require the updated plan and current evidence per original ID for each executable repair check, including corrections.
 
 Group IDs within a batch only when evidence proves a common cause and one repair covers all sites under compatible routing and permissions.
 
