@@ -909,6 +909,38 @@ class TestCapacityRepairs:
         assert result == {"status": "finished", "exit": 0}, result
         assert (estimated.home / "workers").read_text() == "1"
 
+    @pytest.mark.parametrize(("workers", "expected"), [
+        ("auto", "1"), ("logical", "1"), ("auto", "serial"),
+    ], ids=["automatic project choice", "logical project choice", "serial environment choice"])
+    def test_respect_automatic_worker_choices_within_the_reservation(self, estimated, workers, expected):
+        checkout = Path(estimated.workers[1]["path"])
+        (checkout / "test_workers.py").write_text(
+            "import os, pathlib\n"
+            "def test_workers():\n"
+            "    count = os.environ.get('PYTEST_XDIST_WORKER_COUNT', 'serial')\n"
+            "    (pathlib.Path.home() / 'workers').write_text(count)\n"
+        )
+        hook = checkout / "conftest.py"
+        hook.write_text(
+            "import os\n"
+            "def pytest_xdist_auto_num_workers(config):\n"
+            "    return int(os.environ['PROJECT_WORKERS'])\n"
+        )
+        estimated.request["estimates"]["1"] = estimate(cpu=2)
+        marker = estimated.home / "workers"
+        for requested, count in [("3", "2"), (expected, expected)]:
+            if requested == "serial":
+                hook.unlink()
+                estimated.env["PYTEST_XDIST_AUTO_NUM_WORKERS"] = "0"
+            else:
+                estimated.env["PROJECT_WORKERS"] = requested
+            result = estimated.heavy(
+                1, sys.executable, "-m", "pytest", "-n", workers, "test_workers.py", kind="xdist",
+            )
+            assert result == {"status": "finished", "exit": 0}, result
+            assert marker.read_text() == count
+            marker.unlink()
+
     @pytest.mark.parametrize("membership", [
         "0::/limited", "2:cpu,cpuacct:/limited", "3:cpuset:/limited", "3:cpuset:/limited\n0::/jobs/checks",
     ], ids=["unmounted v2", "legacy CPU quota", "legacy CPU placement", "hybrid CPU placement"])
