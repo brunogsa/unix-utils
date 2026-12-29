@@ -52,7 +52,10 @@ def provision_branch(request, label, number, *, base, kind):
 def merge_parents(checkout, parents):
     path = Path(checkout["path"])
     for tip in list(parents.values())[1:]:
-        verify_update(path, target=tip)
+        try:
+            verify_update(path, target=tip)
+        except ValueError as error:
+            raise Hold(str(error)) from error
         git("merge", "--no-overwrite-ignore", "--no-edit", "--no-ff", tip, cwd=path)
     return {**checkout, "tip": git("rev-parse", "HEAD", cwd=path)}
 

@@ -1,5 +1,6 @@
 import runpy
 import subprocess
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -134,7 +135,7 @@ def ownership_key(path):
         try:
             details = current.stat()
         except FileNotFoundError:
-            components.append(name.casefold())
+            components.append(unicodedata.normalize("NFC", name).casefold())
         else:
             components.append((details.st_dev, details.st_ino))
     return tuple(components)
