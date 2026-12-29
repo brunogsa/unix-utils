@@ -744,12 +744,23 @@ def reject_plan_change(*, candidate, defect):
 
 @pytest.mark.parametrize("condition", ["deleted", "squashed", "unrelated-tree", "landed"])
 def test_requires_proof_of_integration_before_dropping_a_deleted_or_squashed_parent(*, candidate, condition):
+    prepare_squash(candidate, condition)
+    if condition == "landed":
+        with candidate.match() as report:
+            assert report.get("bases", {}).get("3") == "master"
+    elif condition == "deleted":
+        candidate.hold("tip")
+    else:
+        candidate.hold("integration")
+
+
+def prepare_squash(candidate, condition):
     repo = candidate.repo
     parent = candidate.expected["drafts"][1]
     git("update-ref", "-d", "refs/heads/draft-2", repo=repo)
     git("update-ref", "-d", "refs/remotes/origin/draft-2", repo=repo)
     if condition == "deleted":
-        return candidate.hold("tip")
+        return
     tree = git("rev-parse", "draft-1^{tree}" if condition == "unrelated-tree" else parent["tip"] + "^{tree}", repo=repo)
     landed = git("commit-tree", tree, "-p", "master", "-m", "Squash rename", repo=repo)
     git("update-ref", "refs/remotes/origin/master", landed, repo=repo)
@@ -759,11 +770,123 @@ def test_requires_proof_of_integration_before_dropping_a_deleted_or_squashed_par
         record["drafts"][2].update(base="master", base_tip=landed)
         if condition != "squashed":
             record["integrations"] = [{"draft": "2", "tip": parent["tip"], "landed": landed, "tree": tree}]
-    if condition == "landed":
-        with candidate.match() as report:
-            assert report.get("bases", {}).get("3") == "master"
+
+
+def merge_roots(repo, defect):
+    git("switch", "-q", "--detach", "master", repo=repo)
+    git("merge", "-q", "--no-ff", "-m", "Land first draft", "draft-1", repo=repo)
+    first = git("rev-parse", "HEAD", repo=repo)
+    git("merge", "-q", "--no-ff", "-m", "Land second draft", "draft-2", repo=repo)
+    second = git("rev-parse", "HEAD", repo=repo)
+    tree = git("rev-parse", "HEAD^{tree}", repo=repo)
+    if defect == "wrong first parent":
+        intervening = git("commit-tree", f"{first}^{{tree}}", "-p", first, "-m", "Intervening commit", repo=repo)
+        second = git("commit-tree", tree, "-p", intervening, "-p", "draft-2", "-m", "Land after interruption", repo=repo)
+    if defect == "wrong second parent":
+        other = git("commit-tree", tree, "-p", "draft-2", "-m", "Unreviewed follow-up", repo=repo)
+        second = git("commit-tree", tree, "-p", first, "-p", other, "-m", "Land follow-up", repo=repo)
+    if defect == "changed contents":
+        (repo / "change-2").write_text("Unreviewed change")
+        git("commit", "--amend", "-qam", "Change the reviewed contents", repo=repo)
+        second = git("rev-parse", "HEAD", repo=repo)
+    git("update-ref", "refs/remotes/origin/master", second, repo=repo)
+    if defect == "outside master":
+        second = git("commit-tree", tree, "-p", first, "-p", "draft-2", "-m", "Other landing", repo=repo)
+    return first, second
+
+
+def merged_candidate(*, tmp_path, seed, defect=None):
+    repo = tmp_path / "history"
+    shutil.copytree(seed, repo)
+    first, second = merge_roots(repo, defect)
+    master = git("rev-parse", "origin/master", repo=repo)
+    if defect != "stale third draft":
+        for branch, base in (("draft-3", master), ("draft-4", "draft-3")):
+            git("switch", "-q", branch, repo=repo)
+            git("merge", "-q", "--no-ff", "-m", f"Refresh {branch}", base, repo=repo)
+            git("update-ref", f"refs/remotes/origin/{branch}", "HEAD", repo=repo)
     else:
-        candidate.hold("integration")
+        git("switch", "-q", "draft-4", repo=repo)
+    candidate = Comparison(tmp_path=tmp_path, seed=repo)
+    proofs = []
+    for draft, landed in zip(candidate.expected["drafts"][:2], (first, second), strict=True):
+        tree = git("rev-parse", f"{landed}^{{tree}}", repo=repo)
+        proofs.append({"draft": draft["id"], "tip": draft["tip"], "landed": landed, "tree": tree})
+        git("update-ref", "-d", f"refs/heads/{draft['branch']}", repo=candidate.repo)
+        git("update-ref", "-d", f"refs/remotes/origin/{draft['branch']}", repo=candidate.repo)
+    for record in (candidate.expected, candidate.observed):
+        record["integrations"] = deepcopy(proofs)
+        for draft in record["drafts"][:2]:
+            draft["status"] = "merged"
+        record["drafts"][2].update(base="master", base_tip=master)
+    return candidate
+
+
+class TestMergedDelivery:
+    def test_reports_both_landings_and_resumes_the_reviewed_stack_on_current_master(self, tmp_path, seed):
+        candidate = merged_candidate(tmp_path=tmp_path, seed=seed)
+        root = git("rev-parse", "master", repo=candidate.repo)
+        third, fourth = candidate.expected["drafts"][2:4]
+        tree = git("rev-parse", "draft-4^{tree}", repo=candidate.repo)
+        for record in (candidate.expected, candidate.observed):
+            record["resume"] = {"draft": "4", "original": third["tip"], "head": fourth["tip"], "tree": tree}
+        result = candidate.check()
+        assert result.returncode == 0, result.stderr
+        with candidate.match(result) as report:
+            assert report["integrations"] == candidate.expected["integrations"]
+            assert report["reviewed"] == [draft["tip"] for draft in candidate.expected["drafts"][:4]]
+            assert report["base_tips"] == {"1": root, "2": root, "3": candidate.expected["master"], "4": third["tip"],
+                                           **dict.fromkeys(CHILDREN, fourth["tip"])}
+            assert report["bases"]["3"] == "master"
+            assert report["resume"] == {"draft": "4", "original": third["tip"], "head": fourth["tip"]}
+            assert report["merges"] == []
+
+    @pytest.mark.parametrize(("gate", "ready", "held"), [("Done", list(CHILDREN), []), ("Pending", [], list(CHILDREN))])
+    def test_counts_only_open_layers_and_waits_for_the_release_gate(self, tmp_path, seed, gate, ready, held):
+        candidate = merged_candidate(tmp_path=tmp_path, seed=seed)
+        for record in (candidate.expected, candidate.observed):
+            record["tasks"][5]["status"] = gate
+        result = candidate.check()
+        assert result.returncode == 0, result.stderr
+        with candidate.match(result) as report:
+            assert report["layers"] == {"1": 0, "2": 0, "3": 1, "4": 2, "5": 3, "6": 3, "17": 3}
+            assert report["ready"] == ready
+            assert report["held"] == held
+
+    @pytest.mark.parametrize(("defect", "reason"), [
+        ("outside master", "integration ancestry"),
+        ("wrong first parent", "first parent"),
+        ("wrong second parent", "second parent"),
+        ("changed contents", "integration changes"),
+        ("stale third draft", "draft ancestry"),
+    ])
+    def test_holds_matching_records_when_git_disproves_delivery(self, tmp_path, seed, defect, reason):
+        candidate = merged_candidate(tmp_path=tmp_path, seed=seed, defect=defect)
+        candidate.hold(reason)
+
+    @pytest.mark.parametrize(("defect", "reason"), [
+        ("mismatched tree", "integration tree"),
+        ("stale root", "original base"),
+        ("abbreviated landing", "full landed"),
+    ])
+    def test_holds_matching_records_with_incorrect_merge_evidence(self, tmp_path, seed, defect, reason):
+        candidate = merged_candidate(tmp_path=tmp_path, seed=seed)
+        for record in (candidate.expected, candidate.observed):
+            first, second = record["integrations"]
+            if defect == "mismatched tree":
+                second["tree"] = first["tree"]
+            elif defect == "stale root":
+                record["drafts"][1]["base_tip"] = first["landed"]
+            else:
+                second["landed"] = second["landed"][:12]
+        candidate.hold(reason)
+
+    def test_counts_a_squashed_parent_as_zero_open_layers(self, candidate):
+        prepare_squash(candidate, "landed")
+        result = candidate.check()
+        assert result.returncode == 0, result.stderr
+        with candidate.match(result) as report:
+            assert report["layers"]["2"] == 0
 
 
 @pytest.mark.parametrize("change", ["none", "base", "diff", "ancestry"])
