@@ -1577,6 +1577,7 @@ def test_invalidate_acceptance_and_repeat_checks_and_fresh_review_when_the_integ
     candidate = delivery.prepare(2, pr="PR-2")
     path = Path(integration["path"])
     worker = delivery.workers[2]["path"]
+    lock = Path(git(path, "rev-parse", "--path-format=absolute", "--git-path", "index.lock"))
     if change == "integration":
         git(path, "commit", "--allow-empty", "-qm", "other integration")
     elif change == "task":
@@ -1589,7 +1590,6 @@ def test_invalidate_acceptance_and_repeat_checks_and_fresh_review_when_the_integ
     elif change == "ownership":
         git(path, "switch", "-qc", "foreign")
     else:
-        lock = Path(git(path, "rev-parse", "--path-format=absolute", "--git-path", "index.lock"))
         lock.touch()
     before = git(path, "rev-parse", "HEAD")
     assert_hold(delivery.coordinate("integrate", **approval(candidate)), "")

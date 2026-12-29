@@ -864,7 +864,7 @@ def checkout_bytes(path):
     return entries
 
 
-def assert_retained(repo, result, *options, branch="orders", **kwargs):
+def assert_retained(repo, result, *options, branch: str | None = "orders", **kwargs):
     refs = git(repo, "show-ref")
     registrations = git(repo, "worktree", "list", "--porcelain")
     before = checkout_bytes(result.path)
@@ -1113,8 +1113,9 @@ def test_keep_unverified_outputs_and_private_files_inside_ignored_directories(re
         receipt = json.dumps({**json.loads(receipt), "sha256": hashlib.sha256(output.read_bytes()).hexdigest()})
     if change == "nested-secret":
         (output.parent / ".env.local").write_bytes(b"private")
+    target = repo.parent / "outside"
     if change == "symlink":
-        target = output.rename(repo.parent / "outside")
+        output.rename(target)
         output.symlink_to(target)
     options = [] if change == "unknown" else ["--output", receipt]
     assert_retained(repo, result, *options)
@@ -1298,8 +1299,9 @@ def test_keep_an_uncertain_checkout_and_its_reservation(repo, integrated, change
         (registration / "index.lock").touch()
     if change == "foreign-record":
         damage_record(repo / ".git" / f"worktree-{integrated.slot}.json", "owner")
+    original = repo.parent / "original"
     if change == "symlink":
-        original = path.rename(repo.parent / "original")
+        path.rename(original)
         path.symlink_to(original, target_is_directory=True)
     assert_retained(repo, integrated, run="summer" if change == "wrong-run" else "spring")
     if change == "symlink":
