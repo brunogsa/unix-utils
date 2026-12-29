@@ -9,7 +9,9 @@ See [`stacked-by-task.md`](stacked-by-task.md) for §1.2's delivery choice and t
 
 ## Push, open the PRs, register the stack
 
-1. **Push every layer branch** with one guarded push per branch, in layer order.
+1. **Push only admitted layers** from their verified PR checkouts in confirmed order. Apply §8's authorization, review, intent and read-back checks separately to each push and draft.
+
+   Reconcile interruptions against the recorded checkout, live head and draft base before retrying.
 
 2. **Open one PR per layer, bottom-up**, one `pr-creator` dispatch each, so every parent PR exists before its child targets it.
    - Use the **previous layer's branch** as `--base`. For layer 1, set `--base` to the unit base from `batch-end-pr.md`.
@@ -18,7 +20,7 @@ See [`stacked-by-task.md`](stacked-by-task.md) for §1.2's delivery choice and t
    - Cross-link the chain in every body (`Stack: #10 ← #11 ← #12 (this PR)`), per [`stacked-prs.md`](stacked-prs.md).
      - A dependent unit's first-layer body also names the unit it depends on, and that this is a separate stack.
 
-3. **Register this unit's chain** with `gh stack link` from the topmost layer per [`batch-end-pr-native-link.md`](batch-end-pr-native-link.md).
+3. **Register this unit's chain** after its final layer with `gh stack link` from the topmost layer per [`batch-end-pr-native-link.md`](batch-end-pr-native-link.md).
    - Each unit has its own stack. Link once per unit at its batch end. On link failure, switch to merge mode and continue.
 
    - Check `gh stack link --help` first.
@@ -26,7 +28,9 @@ See [`stacked-by-task.md`](stacked-by-task.md) for §1.2's delivery choice and t
 
 ## Where the branch gets recorded
 
-Write both records here.
+While layers remain queued, record only the pushed layers. Hold dependent units. At §8.4 step 7, set `phase: "halted"` and preserve the state, queue, evidence and pending reminders.
+
+On authorized resume after a verified landing, archive the completed batch's state in the scratchpad. [Declare the next batch](stacked-by-task.md#stacked-mode-is-strictly-sequential) with fresh state and reminders under the same label. Recheck all external dependencies, including earlier batches. Continue from the verified preceding layer or its verified landed base.
 
 - **Per layer** - each task's own branch, on that task's heading in the Task Breakdown, beside the `[Done]` marker §6 already writes there:
 
@@ -37,7 +41,7 @@ Write both records here.
   ```
 
 - **Per unit** - the unit's **last** layer's branch, in its PR Breakdown entry, exactly as [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md) already specifies.
-  - `git branch --show-current` at batch end returns it, since HEAD sits on the topmost layer.
+  - Read the branch from the final layer’s assigned checkout after verifying its push.
 
   A plain `<task-ids>` run has no PR Breakdown entry to write, so record only the branch for each task.
 

@@ -70,35 +70,29 @@ A plan that numbered the library change before the contract change still ships c
 
 ## Layer branches
 
-**Layer 1 uses the branch checked out in §3.1.** This is the current branch for `<task-ids>` or `<feat_branch>-pr<N>` for a PR label.
+For the first layer, apply §3.1 and the [PR base rules](pr-branch-creation.md), including all required parents.
 
-Every rule in [`pr-branch-creation.md`](pr-branch-creation.md) about resolving a unit's starting point still applies unchanged, diamond PR-level dependencies included.
-
-**Layers 2..M** each get a branch cut from the previous layer's tip, immediately before that task is dispatched:
-
-```bash
-git checkout -b <layer-1-branch>-t<task-id>     # from the previous layer's tip, i.e. current HEAD
-```
+For each later layer, recheck the preceding layer's accepted tip. Use [git-worktrees](../../git-worktrees/SKILL.md) to reserve, create and inspect a separate PR checkout at that commit. Name the new branch `<layer-1-branch>-t<task-id>` and record its publication destination.
 
 Use a hyphen in `-t<id>`. Git cannot create `<layer-1-branch>/t<id>` because `refs/heads/<layer-1-branch>` already exists as a file.
 
-Record each layer's branch in that task's `tasks[]` entry in the state file, as `branch`.
+Reserve the layer's PR checkout and a private task checkout with peak helpers under §1.4. Record both owners, slots, paths, branches and verified tips in `notes.md` by task ID. Record the private checkout in `tasks[]`. Integrate only into that layer's PR branch under §5.1.
 
-Check for existing branches first per `pr-branch-creation.md`. A halted run may have left a branch behind. A fresh invocation must adopt it using `git checkout` without `-b`.
+Reconcile these records, live workers, reservations, bases, tips and drafts on resume. Preserve unrelated branches and checkouts on collision.
 
 ## Stacked mode is strictly sequential
 
-Disable §5.4's parallel dispatch for the whole unit. Never load `git-worktrees`. If `--eligible-set` returns multiple IDs, use only the first in layer order.
+Before §2, count open layers and those awaiting publication on this chain. Declare the next consecutive tasks in confirmed order that fit within four as one batch. If none fit, hold the queue. Keep the complete plan, order, dependencies and verified prerequisites in the run records.
 
-Each layer's branch is cut from the previous layer's tip, so a task cannot start until the one before it has committed.
+Seed every requested task. Record the admitted IDs and pending queue in `notes.md`. For §2.3 through §8 use only the declared batch as the execution unit, including `tasks[]`, checks and gates. Never shrink it after dispatch.
 
-Two tasks running in parallel worktrees have no single tip to stack the next layer on.
+Apply all readiness and launch checks. Dispatch only the next ID in `stack.order` when eligible, even if another ID sorts first. Wait for acceptance before starting the next layer. Never run layers in parallel.
 
-That loss of parallelism for independent tasks is why §1.2 requires explicit opt-in.
+After the user merges a parent, recheck the remaining bases, diffs, checks and reviews before resuming. Never merge a PR to free a layer without permission.
 
 ## Batch end
 
-Follow [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md) for pushing, opening a PR per layer, running `gh stack link` and recording branches per layer and per unit.
+Run [batch end](stacked-by-task-batch-end.md) from the highest admitted layer's checkout. Publish only admitted layers and reuse verified drafts on resume. Record the unit's final branch only after its last layer.
 
 Every layer's PR joins the run's watched set, so one watch covers the whole stack, per [`watch-after-push.md`](watch-after-push.md).
 

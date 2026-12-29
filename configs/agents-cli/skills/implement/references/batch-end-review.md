@@ -69,7 +69,7 @@ A halted or timed-out baseline dispatch can leave both keys empty.
 - `GREEN` proceeds to Finalize (§8.4).
 - `GREEN-WITH-EXCEPTIONS` proceeds to §8.4. Include both Scout and Unclassifiable lists so the package identifies every unfixed or unclassified failure.
 
-- `HALT` stops the run per [`failure-and-halt.md`](failure-and-halt.md) §5.5. Name every remaining failure. Only the human can clear this halt.
+- `HALT` stops the affected unit per [`failure-and-halt.md`](failure-and-halt.md) §5.5. Name every remaining failure. Only the human can clear this halt.
 
 Then call `implement-loop-state.py --budget <state-file>`. Halt at §5.5 on `exhausted: true` unless the verdict is `GREEN` or `GREEN-WITH-EXCEPTIONS`.
 

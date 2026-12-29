@@ -33,7 +33,7 @@ The [implement skill](../SKILL.md) defines the workflow. Its numbered steps take
 
 - **Quality-gate publication hold** - An unresolved fix judgment or a missing or failed required check on the final commit. It stops branch splitting, re-push, and opening the pull request.
 
-- **Stack mode**. Native mode uses `gh-stack` for a linear chain across units. Merge mode supports multiple parents and is the fallback.
+- **Stack mode**. Only merge mode permits concurrent PRs, including siblings. Native stacks and `--stacked-by-task` run sequentially.
 
 - **Stacked delivery** - Each task in a unit opens a PR based on the previous task. For PR-label runs, a separate plan setting controls stacking across units.
 
@@ -56,8 +56,8 @@ flowchart TD
   mode["Choose stacked or single-PR delivery"]
   checkout["Validate dependencies and prepare the checkout"]
   seed["Seed the tasklist and state"]
-  unit["Start the unit and choose a dispatch lane"]
-  wave["Run a parallel wave"]
+  unit["Check readiness across units"]
+  schedule["Admit isolated assignments"]
   dispatch["Dispatch and evaluate its report"]
   advance["Record failures and advance"]
   push["Push and record the branches"]
@@ -77,16 +77,14 @@ flowchart TD
   checkout -->|"Checks pass"| seed
   checkout -->|"Checks fail"| finished
   seed --> unit
-  unit -->|"Readiness or base check failed"| halt
-  unit -->|"Multiple eligible tasks"| wave
-  unit -->|"One eligible task"| dispatch
-  unit -->|"No eligible task"| advance
-  wave -->|"One task after filtering"| dispatch
-  wave -->|"Wave reports"| advance
-  wave -->|"Merge conflict"| halt
-  dispatch -->|"Accepted or failed report"| advance
-  advance -->|"Retry or next chunk"| dispatch
-  advance -->|"Next eligible task"| unit
+  unit -->|"Ready assignments in plan order or confirmed layer order"| schedule
+  unit -->|"Only pending events or capacity retries"| unit
+  unit -->|"Blocked with no independent work"| halt
+  schedule -->|"One or more eligible assignments"| dispatch
+  schedule -->|"Queued or held"| unit
+  dispatch -->|"Each completion, including failures"| advance
+  dispatch -->|"Capacity changes during work"| unit
+  advance -->|"Retry, wait, next task or chunk"| unit
   advance -->|"Unit ready for gates"| push
   advance -->|"Cannot proceed"| halt
   push -->|"Branch state recorded"| gates
@@ -95,10 +93,11 @@ flowchart TD
   gates -->|"Required check cannot clear"| halt
   package -->|"Proof written"| draft
   package -->|"Split, revalidation or push fails"| halt
-  draft -->|"Next delivery unit"| unit
+  draft -->|"Other units unfinished"| unit
   draft -->|"Pull request dispatch fails"| halt
   draft -->|"Final delivery, with CI watch if enabled"| finished
-  halt --> finished
+  halt -->|"Local hold with unrelated work"| unit
+  halt -->|"Global hold or nothing else ready"| finished
   deploy --> finished
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -135,7 +134,7 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Use a plan without a spec when the plan resolves on its own. Default to no worktree and one PR per unit.
+Use a plan without a spec when the plan resolves on its own. Default to one PR per unit. Keep an extra developer checkout only on request. Each worker still needs a separate index.
 Open a PR after the gates unless the repository commits directly.
 
 Enable the quality gate and its auto-fixes. Enable the full-suite gate for eligible units. By default, watch continuous integration (CI) and fix review threads.
@@ -192,10 +191,10 @@ flowchart TD
   n10["10. Step 1.3 · Check milestone requirements, both graphs and their projection once"]:::hook
   n11{"11. Did preflight pass?"}
   n11a(["11a. Stop with the checker diagnostic"])
-  n12{"12. Worktree requested?"}
+  n12{"12. Extra developer checkout requested?"}
   n12a["12a. Load worktree setup"]:::skill
   n12b["12b. Track the worktree setup in the tasklist when it takes time"]:::state
-  n12c["12c. Step 1.4 · Create worktree from HEAD, link plan and spec, copy environment files"]:::state
+  n12c["12c. Step 1.4 · Use /git-worktrees to provision requested inputs. Require authorization for secrets"]:::state
   n13{"13. Pull request labels requested?"}
   n13a["13a. Load pull request label rules"]:::skill
   n13b["13b. Track slow pull request preparation in the tasklist"]:::state
@@ -223,7 +222,7 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Set native mode only for a linear cross-unit stack with the extension. A pull request with multiple parents requires merge mode.
+Honor an approved merge override even on a linear projection. Otherwise preserve the recorded mode on resume. For new stacks, select native only with a linear chain and the extension.
 
 After identifying which units need a baseline, [seed the tasklist and state](#seed-the-tasklist-and-state). Each eligible unit captures its baseline at its own batch base.
 
@@ -231,7 +230,7 @@ After identifying which units need a baseline, [seed the tasklist and state](#se
 
 ~~~mermaid
 flowchart TD
-  n15["15. Step 2.1 · Seed every task across all units in execution order"]:::state
+  n15["15. Step 2.1 · Declare batches within four layers per chain. Seed all requested tasks"]:::state
   n16["16. Step 2.2 · Number applicable batch-end reminders in order"]:::state
   subgraph reminders["Seed each applicable batch-end reminder upfront so it survives compaction"]
     direction TB
@@ -242,7 +241,7 @@ flowchart TD
     n16e["16e. Add a [Reminder] for re-push, opening the pull request, and the review package"]:::state
     n16a --> n16b --> n16c --> n16d --> n16e
   end
-  n17["17. Step 2.3 · Write all unit state files and scratchpad notes"]:::state
+  n17["17. Step 2.3 · Record one owner and state file per PR, plus scratchpad notes"]:::state
 
   n15 --> n16 --> n16a
   n16e --> n17
@@ -255,48 +254,66 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Task entries track status. Mark the first active and the rest pending. Create three to five reminders per unit so each step survives compaction and can finish independently.
+For per-task stacks, count open and unpublished layers first. Save the confirmed order, dependencies and queue. Only the next consecutive layers that fit enter batch state. Keep every task pending until dispatch. Create three to five reminders per batch.
 
-Then [start the unit and choose a dispatch lane](#start-the-unit-and-choose-a-dispatch-lane).
+One coordinator serializes the queue, plan changes, branch records, PR checkpoints, integration and publication. [Check readiness across units](#check-readiness-across-units) after setup.
 
-### Start the unit and choose a dispatch lane
+### Check readiness across units
 
 ~~~mermaid
 flowchart TD
-  n18{"18. Step 3.1 · Are outside task prerequisites and PR gates done?"}:::hook
-  n18a(["18a. Halt before checkout or dispatch"]):::gate
-  n18b{"18b. Does this PR need a checkout?"}:::hook
-  n18c["18c. Load PR branch rules"]:::skill
-  n18d["18d. Resume or create the branch. Check the base for new branches with parents."]:::gate
-  n19["19. Step 3.2 · Record batch base commit and recap its commit messages"]:::state
-  n19a{"19a. Does this unit need a full-suite baseline?"}
-  n19b["19b. Track baseline capture in the tasklist"]:::state
-  n19c["19c. Step 1.6 · Run repo-green-runner baseline (agent-pinned · background · serial)"]:::dispatch
-  n20["20. Step 3.3 · Match exact task IDs, stopping on any ambiguous heading"]
-  n21{"21. Step 5.4 · Is this unit stacked?"}
-  n21a["21a. Use the next task from the stored layer order"]
-  n21b{"21b. Is this the first layer?"}
-  n21c["21c. Create or adopt the branch from the previous layer and record it"]:::state
-  n22{"22. How many tasks are eligible for a worktree wave?"}:::hook
-  n23["23. Step 3.4 · Mark task active, give breadcrumb, and claim eligible tracker issue"]:::state
-
-  n18 -->|"No or check failed"| n18a
-  n18 -->|"Yes"| n18b
-  n18b -->|"Yes"| n18c --> n18d --> n19
-  n18b -->|"No, or task-ID run. Stay on the current branch"| n19
-  n19 --> n19a
-  n19a -->|"Yes"| n19b --> n19c --> n20
-  n19a -->|"No"| n20
-  n20 --> n21
-  n21 -->|"Yes"| n21a
-  n21a --> n21b
-  n21b -->|"Later layer"| n21c
-  n21c --> n23
-  n21b -->|"First layer"| n23
-  n21 -->|"No"| n22
-  n22 -->|"One"| n23
+  n18["18. Recheck PRs and tasks in plan order on startup, resume, completions and capacity changes"]:::start
+  n18 --> n18a{"18a. Step 3.1 · Authority, prerequisites, gates, parent results, branches, pushed tips and draft bases verified?"}:::gate
+  n18a -->|"Missing or changed"| n18a1["18a1. Hold the affected PR and descendants until revalidated. Continue unrelated work"]
+  n18a -->|"Verified"| n18b{"18b. New PR assignment?"}
+  n18b -->|"Yes"| n18c["18c. Confirm destination once or follow need-git-checkout.py under --auto"]:::hook
+  n18c --> n18d["18d. Select first open parent as base. Plan other required merges into child only"]
+  n18b -->|"Resume or task IDs"| n18e["18e. Verify recorded base, ancestry and draft or use verified task-ID destination"]
+  n18d --> n20
+  n18e --> n20
+  n20["20. Step 3.3 · Require exact IDs and check implement-loop-state.py --eligible-set per unit"]:::hook
+  n20 --> n21{"21. Step 5.4 · Native or --stacked-by-task?"}
+  n21 -->|"Yes"| n21a["21a. Require the next confirmed layer to be eligible and its predecessor accepted"]
+  n21 -->|"No"| n21b["21b. Select disjoint tasks within and across ready PRs without waiting for rounds"]
+  n21a --> n21c
+  n21b --> n21c{"21c. Within four open layers per chain and free of conflicts with active or proposed work?"}
+  n21c -->|"No"| n21c1["21c1. Queue conflicts or excess layers. Hold uncertain ownership. Check independent chains"]
+  n21c -->|"Yes"| n22["22. Admit isolated assignments"]
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
+
+Run [check-pr-dependencies-ready.py](../scripts/check-pr-dependencies-ready.py) with `--tasks` on a fresh public plan copy before checkout or dispatch, including on resume. Outside dependencies and linked gates need `[Done]`. Wait for all parents to finish batch end.
+
+Check actual paths, callers, generated outputs and ownership. Derive fresh PR names from the verified feature branch. Start each root on the verified base. Preserve unowned staged changes. Never merge sibling PRs into each other.
+
+### Admit isolated assignments
+
+[Git-worktrees](../../git-worktrees/SKILL.md) reserves and verifies each checkout. [Swarm](../../swarm/SKILL.md) coordinates independent assignments. A capacity change triggers a new readiness check even without a completion.
+
+~~~mermaid
+flowchart TD
+  n22a["22a. Run check-machine-headroom.py during ramp-up, on capacity changes and before each dispatch"]:::hook
+  n22a --> n22b{"22b. CPU, memory, disk and client slots available?"}:::gate
+  n22b -->|"No or unknown"| n22b1["22b1. Preserve results and workers. Queue, report and retry readiness with bounded delays and attempts"]
+  n22b -->|"Yes"| n22c["22c. Only PR labels with stack.wanted false use schedule-ready-work.py coordinate. Require launch checks"]:::hook
+  n22c --> n22d["22d. Use /git-worktrees for each PR and task with peak helpers, including single assignments"]:::skill
+  n22d -->|"Cannot fit within 128 repository slots"| n22b1
+  n22d -->|"Reserved"| n22e{"22e. After parent merges, verified branch, isolated index, owner and base?"}:::gate
+  n22e -->|"No"| n22e1["22e1. Preserve and report. Never use the main checkout"]
+  n22e -->|"First admission for unit"| n19["19. Step 3.2 · Save batch base and recap commits once"]:::state
+  n19 --> n19a{"19a. Full-suite baseline needed?"}
+  n19a -->|"Yes"| n19b["19b. Track baseline capture in tasklist"]:::state
+  n19b --> n19c["19c. Step 1.6 · Run repo-green-runner baseline (agent-pinned · background · serial)"]:::dispatch
+  n19c --> n23
+  n19a -->|"No"| n23
+  n22e -->|"Existing unit"| n23["23. Step 3.4 · Record path, branch and active task. Claim eligible issue once"]:::state
+  n23 --> n23a["23a. Use /swarm for one worker per checkout. Pass reserved helper slots"]:::skill
+  n23a --> n23b["23b. Recheck headroom immediately before heavy work. Use heavy for scheduled tasks"]:::hook
+  n23b -->|"Capacity refused or unknown"| n22b1
+
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
   classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
@@ -304,46 +321,9 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Run [the readiness check](../scripts/check-pr-dependencies-ready.py) with `--tasks` on a fresh public plan copy for every unit, including resumes. Require `[Done]` for outside dependencies such as clarifications and for linked PR gates.
+Create and inspect the isolated checkout before applying parent merges. Run the new branch guard before edits. Resume only a matching assignment. Pass distinct reserved slots to concurrent checks.
 
-Ask once for a PR-label checkout in an interactive run. With `--auto`, follow the checkout script. Only new branches with parents need ancestry and stray-commit checks. Halt on failure.
-
-Capture a baseline before the unit's first dispatch. Save the suite inventory, log path, and failure signatures. A timed-out or failed capture leaves those fields empty.
-
-A next-task verdict returns to the stacked decision. For multiple eligible tasks, follow **Run a parallel wave**. For one active task, follow **Dispatch and evaluate its report**.
-If no task qualifies, use the state script's verdict, including `wait` if a sibling is still running.
-
-### Run a parallel wave
-
-[Swarm](../../swarm/SKILL.md) coordinates eligible tasks with disjoint paths. Each task gets a worktree with its own checkout and staging area.
-
-~~~mermaid
-flowchart TD
-  n22a["22a. Step 4.0 · Run the planned-test extractor for every eligible task and group by lane"]:::hook
-  n22b["22b. Load git-worktrees for each nonempty lane"]:::skill
-  n22c{"22c. Still at least two disjoint tasks after filtering and limiting the wave?"}
-  n22d["22d. Use swarm for tdd-green-coder or direct-coder per worktree (agent-pinned · background · ∥)"]:::dispatch
-  n22e["22e. Preserve RED evidence and check each report, including the final harness verdict, before merging"]
-  n22f["22f. Merge accepted branches in task order and collect cleanup outcomes"]:::state
-
-  n22a -->|"Every section valid"| n22b
-  n22b --> n22c
-  n22c -->|"Yes"| n22d
-  n22d --> n22e --> n22f
-
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
-  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
-  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
-~~~
-
-Pass the lane's task IDs, file lists, the unit branch's current HEAD and the plan slug. Mark tasks in progress in the unit state before dispatch.
-Activate a single task directly. Stop on a malformed plan. For failed reports, follow **Record failures and advance**.
-On a merge conflict, retain the worktrees and follow **Halt or close the invocation**.
-
-Report the branch and path for each worktree kept because it contains `proofs/` or cleanup failed. Include the Git error for failed cleanup.
+Capture a baseline before the first unit dispatch. Save the inventory, log path and failure signatures. Leave those fields empty on failure or timeout. Queue capacity holds without charging a failed attempt. Report unresolved holds when retries run out.
 
 ### Dispatch and evaluate its report
 
@@ -361,7 +341,7 @@ flowchart TD
   n24e["24e. Step 4.1 · Prepare a TDD chunk of up to three units"]
   n24g["24g. Step 4 · Per layer, innermost first: tdd-test-writer, tdd-red-verifier, tdd-green-coder (agent-pinned · background · serial)"]:::dispatch
   n25c["25c. After 30 minutes, request stop and confirm all descendants stopped"]:::hook
-  n25d["25d. Step 4.4 · Save masked RED evidence or note missing proof"]:::state
+  n25d["25d. Step 4.4 · Preserve masked RED and manual proof outside disposable checkouts"]:::state
   n26{"26. Step 4.4 · Done, blocked, partial, or Needs-TDD?"}
 
   n24 -->|"Extractor failure"| n24a
@@ -378,7 +358,7 @@ flowchart TD
   n24g -->|"Report"| n25d
   n25d --> n26
   n26 -->|"Needs-TDD on same task"| n24e
-  n26 -->|"Done"| verify(["26a. Check the completed report"])
+  n26 -->|"Done"| n26a(["26a. Check the completed report"])
 
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
   classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
@@ -388,26 +368,30 @@ flowchart TD
 
 ### Check the completed report
 
+Preserve each report’s proof before another dispatch. Integrate in task order inside the owning PR only. Limit any single-base batch wait to that PR. Keep distinct PRs moving independently.
+
 ~~~mermaid
 flowchart TD
-  n27["27. Step 5.1 · Verify results via dispatch-and-verify-agent and commits with git cat-file"]:::hook
-  n28{"28. At least one reported commit, and all resolve?"}
-  n28r{"28r. Final chunk of a personal harness task?"}
-  n28s["28s. Dispatch fresh harness-reviewer on all task changes (agent-pinned · foreground · per task)"]:::dispatch
-  n28t{"28t. What verdict covers the full change?"}
-  missing["28w. Record missing-harness-review and retain the same diff"]:::state
-  findings["28x. Keep the findings as feedback for the coder"]:::state
-  accepted(["28u. Accept the report"])
-  failed(["28v. Record a failure in step 28a"])
-
-  n27 --> n28
-  n28 -->|"No"| failed
-  n28 -->|"Yes"| n28r
-  n28r -->|"No"| accepted
-  n28r -->|"Yes"| n28s --> n28t
-  n28t -->|"PASS"| accepted
-  n28t -->|"Missing or incomplete"| missing --> failed
-  n28t -->|"BLOCK"| findings --> failed
+  n27["27. Step 5.1 · Check /dispatch-and-verify-agent evidence, assigned diff and reported commits with git cat-file"]:::skill
+  n27 --> n28{"28. Verified result with commits that resolve?"}
+  n28 -->|"No"| n28v["28v. Record failure"]
+  n28 -->|"Yes"| n28r{"28r. Final chunk?"}
+  n28r -->|"No"| n28u["28u. Accept the chunk"]
+  n28r -->|"Yes"| n28r1["28r1. In task order, confirm stops with /swarm. Rebase onto current PR integration tip"]:::skill
+  n28r1 -->|"Conflict or uncertain stop"| n28r1a["28r1a. Preserve checkout and hold integration"]
+  n28r1 -->|"Rebased"| n28r2["28r2. Repeat final checks and required fresh reviews for this exact change"]
+  n28r2 -->|"Failed checks or missing review"| n28v
+  n28r2 -->|"Personal harness task"| n28s["28s. Fresh harness-reviewer on whole task (agent-pinned · foreground · serial)"]:::dispatch
+  n28s --> n28t{"28t. Current verdict covers the entire task?"}
+  n28t -->|"Missing or incomplete"| n28w["28w. Record missing-harness-review and keep diff"]:::state --> n28v
+  n28t -->|"BLOCK"| n28x["28x. Save findings for coder"]:::state --> n28v
+  n28t -->|"PASS"| n28y
+  n28r2 -->|"Other task passed"| n28y["28y. Save base and reviewed commit. Exclusively recheck readiness and both tips"]:::state
+  n28y -->|"Tip moved"| n28y1["28y1. Invalidate acceptance and reconcile"] --> n28r1
+  n28y -->|"Readiness lost"| n28r1a
+  n28y -->|"Unchanged and ready"| n28z["28z. Fast-forward from recorded base to reviewed commit. Verify destination contains it"]:::state
+  n28z -->|"Verified"| n28u
+  n28z -->|"Uncertain"| n28r1a
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -437,7 +421,7 @@ flowchart TD
   n28b["28b. Step 5.2 · Record failure, timeout, blocked or partial attempt with its signature"]:::state
   n28c{"28c. Step 5.2 · What does the state script decide?"}:::hook
   n28d["28d. Step 5.3 · Mark task blocked, complete tasklist entry, and chain-abort dependents"]:::state
-  n28e{"28e. Step 5.3 · Any independent task runnable?"}
+  n28e["28e. Step 5.3 · Hold failed PR and descendants. Recheck unrelated PRs in merge mode"]
   n29["29. Step 5.4 · Record pass, mark final task done, and file Scouts"]:::state
   n30{"30. Step 5.4 · What does the state script decide after advancement?"}:::hook
 
@@ -446,8 +430,10 @@ flowchart TD
   n28c -->|"Retry failed work"| coder(["28g. Hold overlapping retries until stops are confirmed, then repeat assignment checks"])
   n28c -->|"Stuck"| n28d
   n28d --> n28e
-  n29 --> n30
-  n30 -->|"Wait for sibling report"| n30
+  n29 -->|"Final chunk integrated once"| n29a["29a. Confirm inactivity and use /git-worktrees for separate task cleanup. Report retained paths, branches and reasons"]:::skill
+  n29a --> n30
+  n29 -->|"More chunks"| n30
+  n30 -->|"Wait in this unit, retry, next task or chunk"| n30a["30a. Recheck readiness across units"]
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -470,13 +456,15 @@ flowchart TD
   n32["32. Step 8.1 · Read branch, push explicit refspecs in order, record remote commit"]:::gate
   n33{"33. Did the push succeed?"}
   n33a["33a. Step 8.1 · Check for plan ID leaks, fix and re-push until clean"]:::hook
-  n34{"34. Pull request label run?"}
+  n34{"34. PR label with no further layers queued?"}
   n34a["34a. Load pull request branch record rules"]:::skill
-  n35["35. Step 8.1 · Record unit's final branch and mark pull request [Done]"]:::state
+  n35["35. Step 8.1 · Record final branch and PR marker. Children still need batch end"]:::state
   n36{"36. Stacked task delivery?"}
   n36a["36a. Record each layer branch beside its task's [Done] marker"]:::state
 
-  n31 --> n31a
+  n31 --> n31b{"31b. Authority, gates, parent results, recorded branches, pushed tips, draft bases and required reviews current?"}:::gate
+  n31b -->|"Yes"| n31a
+  n31b -->|"No"| n31b1["31b1. Hold publication and descendants until revalidated"]
   n31a -->|"By hand, skip push"| n33a
   n31a -->|"Remote"| n32
   n32 --> n33
@@ -495,7 +483,7 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-If a remote push fails, follow **Halt or close the invocation**. The by-hand route runs the leak check but skips its re-push.
+Repeat the publication check before every push, re-push and draft. Reconcile interrupted publication against the live remote before retrying. If a remote push fails, follow **Halt or close the invocation**. The by-hand route runs the leak check but skips its re-push.
 Both delivery modes continue to **Run review and full-suite gates**. Wait until after the gates to open pull requests.
 
 ### Run review and full-suite gates
@@ -609,15 +597,18 @@ flowchart TD
   n37a["37a. Load pull request rules"]:::skill
   n37b{"37b. Is the unit stacked?"}
   n37b1["37b1. Open and record pull requests bottom-up via pr-creator (agent-pinned · background · serial)"]:::dispatch
-  n37b2a["37b2a. Register the unit's layer stack from its top branch"]:::hook
+  n37b2a["37b2a. Register the unit's layer stack only after its final layer"]:::hook
   n37b3["37b3. Open and record the unit pull request via pr-creator (agent-pinned · background · serial)"]:::dispatch
   n38{"38. Native cross-unit stack at its final pull request?"}:::skill
   n39["39. Link cross-unit stack, falling back to merge mode if linking fails"]:::hook
   n50a["50a. Verify the authored description has the guide for final HEAD"]:::skill
   n51["51. Step 8.4 · Print review package and complete remaining reminders"]:::state
   n51a["51a. Set watching and call /watch-pr with opened PRs and watch policy"]:::skill
-  n52["52. Mark presented and remove unit state and final expected marker"]:::state
-  n53{"53. Pull request labels remaining?"}
+  n52["52. Preserve halted state for queued layers. Otherwise mark presented and remove finalized state"]:::state
+  n51b{"51b. Accepted tip matches retained local and published remote branches, and /swarm confirms all writers stopped?"}:::skill
+  n51c["51c. Use /git-worktrees for independent PR checkout cleanup. Retain PR branch"]:::skill
+  n51d["51d. Preserve and report path, branch and reason"]
+  n53{"53. More units pending?"}
 
   n37 -->|"Yes"| n37a
   n37 -->|"No"| n51
@@ -632,8 +623,13 @@ flowchart TD
   n38 -->|"No"| n50a
   n50a --> n51
   n51 -->|"Final unit, watch enabled, PRs to watch"| n51a
-  n51a --> n52
-  n51 -->|"No watch for this unit"| n52
+  n51a --> n51b
+  n51 -->|"No watch for this unit"| n51b
+  n51b -->|"Yes"| n51c
+  n51b -->|"No"| n51d
+  n51c -->|"Retained"| n51d
+  n51c -->|"Released"| n52
+  n51d --> n52
   n52 --> n53
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -644,11 +640,11 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Open each PR after both gates. Write the description once using the final diff and evidence. Follow the same order for every layer of a stacked unit.
+Open each admitted layer's draft after both gates. Verify its own head and base. For PR labels without per-task stacks, require a scheduler handoff and confirmation. Hold dependent units until the last layer finishes. Recheck landed changes and remaining bases before resuming the queue.
 
 After each successful create, record its PR number under Artifacts in `notes.md` for the run's final watch.
 
-A failed pull request dispatch goes to **Halt or close the invocation**. Report a failed within-unit link in the package. Start each remaining PR unit at the [readiness check](#start-the-unit-and-choose-a-dispatch-lane).
+A failed pull request dispatch goes to **Halt or close the invocation**. Report a failed within-unit link in the package. Recheck [readiness across units](#check-readiness-across-units) as each PR finishes.
 
 Verify the guide in the authored description at the final commit. Set the watch phase before polling.
 Pass recorded PR numbers and the watch auto-solve setting to `/watch-pr`, then report its CI outcomes.
@@ -663,10 +659,14 @@ flowchart TD
   n56(["56. Invocation ends"])
   n56a["56a. Stop hook blocks release during tasks, gates, or tails"]:::hook
 
-  n54 --> n55
-  n55 -->|"Eligible watch"| n55a
+  n54 --> n54a{"54a. Explicit pause, shared risk or uncertain impact at any stage?"}:::gate
+  n54a -->|"Yes"| n54b["54b. Freeze launches, acceptance, integration, publication and cleanup. Have /swarm account for every worker and subprocess"]:::skill
+  n54b --> n54c["54c. Preserve edits, refs and reservations. Resume only after authorization and same-run reconciliation"]
+  n54a -->|"Local"| n55
+  n55 -->|"Other verified PRs in merge mode"| n55b["55b. Account for affected workers and continue unrelated work"]
+  n55 -->|"No more work, eligible watch"| n55a
   n55a --> n56
-  n55 -->|"No watch"| n56
+  n55 -->|"No more work, no watch"| n56
   n56 -.->|"Checks phase"| n56a
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -730,7 +730,7 @@ def implement(invocation):
     plan, spec = candidates.resolve_with_optional_matching_spec()
 
     # 4 · Step 1.2 · State one assumptions block and persist the options below.
-    # Default to no worktree, no task stack, quality gate and auto-fix on,
+    # Default to no extra developer checkout, no task stack, quality gate and auto-fix on,
     # a local full suite only when eligible, and a PR after the gates unless
     # the repo commits directly. Resolve the base and ticket, default both watch choices
     # to yes, and warn when more than four PRs would open. Honor explicit choices.
@@ -765,19 +765,21 @@ def implement(invocation):
     if options.worktree:                                                 # 12 ·
         load("worktree-setup")                                            # 12a ·
         with track_if_slow("Create requested worktree"):                  # 12b ·
-            enter_from_head_link_docs_and_copy_env(plan, spec)            # 12c · Step 1.4
+            provision_requested_inputs_and_only_authorized_secrets(plan, spec)            # 12c · Step 1.4
 
     if invocation.pr_labels:                                             # 13 ·
         load("pr-awareness")                                              # 13a ·
         with track_if_slow("Prepare requested PR labels"):                 # 13b ·
             units = resolve_every_pr_label(invocation.pr_labels)           # 13c · Step 1.5
-        persist_native_or_merge_mode(plan, units)                         # 13d · Step 1.5
+        respect_merge_override_or_saved_mode_else_select_by_graph_and_extension(plan, units)                         # 13d · Step 1.5
     else:
         units = [unit_for_task_ids(invocation.task_ids)]
     if options.any_unit_wants_full_suite:                                 # 14 ·
         load("full-suite-baseline")                                       # 14a ·
 
     for unit in units:
+        if unit.stack.wanted:
+            declare_next_batch_within_four_and_save_pending_queue(unit)    # 15 · Step 2.1
         seed_all_unit_task_entries(unit)                                  # 15 · Step 2.1
         # 16 · Step 2.2 · Number the reminders actually seeded for this unit.
         with number_and_prefix_reminders(unit):
@@ -789,91 +791,125 @@ def implement(invocation):
                 remind("Run full-suite gate")                             # 16d ·
             remind("Re-push, open PR, and package")                       # 16e ·
     # 17 · Step 2.3 · Create JSON for every unit plus scratchpad notes.
-    # Restart interrupted task execution with fresh state and keep it updated.
-    persist_all_run_state(units, options, stack)
-
-    for unit in units:                                                   # 53 ·
-        try:
-            run_unit(unit)
-        except HaltRequired as blocker:
-            halt(blocker, units)
+    assign_one_owner_and_state_file_per_pr_or_reconcile_existing_run(units)
+    # One coordinator serializes queue, plan, branch, state, integration and publication writes.
+    for event in startup_resume_completions_and_capacity_changes():               # 18 ·
+        if paused_or_shared_risk_or_uncertain_scope(event):                        # 54a ·
+            freeze_actions_and_have_swarm_account_for_all_workers_and_processes()  # 54b ·
+            preserve_edits_refs_and_reservations_until_authorized_recovery()        # 54c ·
+            return
+        if event.resume:
+            reconcile_workers_worktrees_refs_results_and_remote_state_once()
+        recheck_headroom_on_capacity_changes(event)                               # 22a ·
+        for unit in selected_units_in_plan_order(units):                          # 53 ·
+            try:
+                for task, report in new_reports_in_integration_order(unit, event):
+                    process_report_in_task_order(task, report)
+                if not unit.state.attempts:
+                    propose_eligible_assignments(unit, verdict=None)
+                    continue
+                verdict = implement_loop_state(unit.state)                        # 30 · Step 5.4
+                if verdict.kind == "gates":
+                    unit.state.phase = "gates"
+                    publish_and_gate(unit)
+                elif verdict.kind in ("halted", "halt-budget"):
+                    raise HaltRequired(unit)
+                elif verdict.kind != "wait":
+                    propose_eligible_assignments(unit, verdict)
+                # 30a · A wait applies only to this unit. Recheck other units immediately.
+            except HaltRequired as blocker:
+                hold_pr_and_descendants_preserve_results_and_account_for_workers(blocker)
+                if unrelated_verified_merge_work_remains():                        # 55b ·
+                    continue
+                return halt(blocker, units)
+        admit_in_plan_order_without_waiting_for_rounds()
+        if all_units_finished_or_held_without_pending_events():
             break
     # 56 · Invocation ends.
     # 56a · Stop hook blocks while phase is tasks, gates, or tails.
     return
 
 
-def run_unit(unit):
-    if not tasks_ready(public_document_copy(unit.plan), unit.task_ids):   # 18 · Step 3.1
-        raise HaltRequired(unit)                                         # 18a ·
-    if unit.is_pr and should_checkout_for_label(unit):                    # 18b ·
-        load("pr-branch-creation")                                       # 18c ·
-        resume_or_create_and_check_new_branch_base_or_halt(unit)           # 18d ·
-    state.batch_base_sha = record_head_and_recap_commit_messages()        # 19 · Step 3.2
-    if unit.full_suite:                                                   # 19a ·
-        with track_baseline_capture():                                   # 19b ·
-            state.baseline = capture_runner_baseline(timeout_minutes=30)  # 19c · Step 1.6
-    exact_match_task_ids_or_stop(unit)                             # 20 · Step 3.3
-    verdict = next_task_verdict()
-
-    while True:
-        match verdict.kind:
-            case "next-task":
-                if state.stack.wanted:                                   # 21 · Step 5.4
-                    task = next_layer_from_stored_order()                  # 21a ·
-                    if not task.first_layer:                              # 21b ·
-                        adopt_or_create_layer_branch_from_previous(task)   # 21c ·
-                    run_task(task)
-                else:
-                    wave = eligible_set(state)                            # 22 ·
-                    if len(wave) > 1:
-                        run_parallel_wave(wave)
-                    elif len(wave) == 1:
-                        run_task(wave.first)
-            case "next-chunk":
-                run_task(verdict.task, activate=False)
-            case "wait":
-                wait_for_dispatched_sibling()
-            case "gates":
-                state.phase = "gates"
-                break
-            case "halted" | "halt-budget":
-                raise HaltRequired(verdict)
-        verdict = implement_loop_state(state)                             # 30 · Step 5.4
-
-    publish_and_gate(unit)
-
-
-def run_parallel_wave(wave):
-    lanes = extract_planned_tests_for_each_task_or_stop(wave)              # 22a · Step 4.0
-    for lane, tasks in lanes.nonempty():
-        load("git-worktrees")                                        # 22b ·
-        subset = filter_disjoint_and_cap_wave(tasks)                        # 22c ·
-        if len(subset) < 2:
-            for task in subset:
-                run_task(task)
+def propose_eligible_assignments(unit, verdict):
+    if not verified_authority_prerequisites_gates_parents_tips_and_bases(unit):  # 18a · Step 3.1
+        return hold_unit_and_descendants_until_revalidated(unit)                  # 18a1 ·
+    if unit.new_pr_assignment:                                                   # 18b ·
+        choose_destination_once_or_follow_checkout_script(unit)                   # 18c ·
+        select_first_open_parent_or_verified_base_and_plan_child_only_merges(unit)  # 18d ·
+    else:
+        verify_original_base_ancestry_and_draft_or_task_id_destination(unit)       # 18e ·
+    tasks = exact_match_and_check_eligible_set_or_named_next_chunk(unit, verdict)  # 20 · Step 3.3
+    if native_or_stacked_by_task():                                              # 21 · Step 5.4
+        tasks = next_verified_layer_only(tasks)                                  # 21a ·
+    else:
+        tasks = ready_tasks_without_round_barrier(tasks)                          # 21b ·
+    for task in tasks:
+        if exceeds_four_layers_or_conflicts_with_active_or_proposed_work(task):   # 21c ·
+            queue_conflicts_and_excess_layers_or_hold_unknowns(task)              # 21c1 ·
             continue
-        # 22d · Use wave-time HEAD and unit state as the dispatch ledger.
-        reports = swarm.dispatch_in_worktrees(lane, subset, base=head(), state=state)
-        for report in reports:                                            # 22e ·
-            preserve_masked_red_if_needed(report)
-            accept_or_retry(report, check=check_report, retry=retry_target)
-        cleanup = merge_in_task_order_or_keep_worktrees_and_halt(subset)   # 22f ·
-        report_retained_evidence_worktrees_and_cleanup_errors(cleanup)
+        propose_for_admission(task)                                              # 22 ·
+
+
+def admit_in_plan_order_without_waiting_for_rounds():
+    for task in pending_proposals_in_plan_order():
+        capacity = recheck_headroom_during_ramp_up_and_before_dispatch(task)       # 22a ·
+        if not verified_cpu_memory_disk_and_client_capacity(capacity):            # 22b ·
+            queue_report_and_schedule_bounded_rechecks_without_failed_attempts()   # 22b1 ·
+            return
+        if task.unit.stack.wanted:
+            require_verified_layer_destination_and_predecessor(task)               # 22c ·
+        elif task.has_pr_label:
+            use_new_coordinate_assignment_or_hold(task)        # 22c ·
+        tree = obtain_reserved_checkout_and_peak_helper_slots_or_reuse_verified(task)  # 22d ·
+        if tree.queued:
+            queue_whole_request_and_recheck_on_capacity_change(task)              # 22b1 ·
+            continue
+        if not verified_assignment_and_base_after_required_parent_merges(tree):   # 22e ·
+            preserve_and_hold_without_main_checkout_fallback(task)                # 22e1 ·
+            continue
+        if task.unit.first_admission:
+            record_batch_base_and_recap_commits(task.unit)                        # 19 · Step 3.2
+            if task.unit.full_suite:                                             # 19a ·
+                with track_baseline_capture():                                   # 19b ·
+                    capture_runner_baseline(task.unit, timeout_minutes=30)         # 19c · Step 1.6
+        record_task_branch_and_checkout(task, tree)                              # 23 · Step 3.4
+        if task.first_dispatch:
+            mark_active_with_breadcrumb_and_claim_eligible_issue_if_accessible(task)
+        swarm.assign_one_worker_per_checkout(task, tree.helper_slots, run_task)    # 23a ·
+        # 23b · Before every heavy command, recheck headroom. Use heavy for scheduled tasks.
+        # Queue on capacity holds without disrupting running workers or completed results.
 
 
 def check_report(report):
-    if report.status != "done" or not dispatcher.verify(report):                                            # 26
+    if report.status != "done":                                                  # 26 ·
         return failure_from(report)
-    if not report.commits or not cat_file_for_each_reported_commit(report): # 27, 28
+    if not dispatcher.verify_evidence_and_diff(report):                           # 27 · Step 5.1
+        return failure("unverified")
+    if not report.commits or not cat_file_for_each_reported_commit(report):       # 28 ·
         return failure("no-commits")
-    if report.final_chunk and report.task.changes_personal_harness:         # 28r
-        verdict = dispatch_fresh_harness_reviewer(review_inputs(report))    # 28s
-        if not covers_final_change(verdict, report):                        # 28t
-            return failure("missing-harness-review")                        # 28w
-        if verdict.blocked:
-            return failure(verdict.signature, verdict.findings)             # 28x
-    return accepted()                                                       # 28u
+    if not report.final_chunk:                                                    # 28r ·
+        return accepted()                                                         # 28u ·
+    while True:
+        if not confirm_stops_and_rebase_in_task_order_on_current_pr_tip(report):   # 28r1 ·
+            return preserve_checkout_and_hold_integration(report)                 # 28r1a ·
+        if not final_checks_and_other_required_fresh_reviews_pass(report):         # 28r2 ·
+            return failure("checks-or-review")
+        if report.task.changes_personal_harness:
+            verdict = dispatch_fresh_harness_reviewer(review_inputs(report))       # 28s ·
+            if not covers_final_change(verdict, report):                          # 28t ·
+                return failure("missing-harness-review")                          # 28w ·
+            if verdict.blocked:
+                return failure(verdict.signature, verdict.findings)               # 28x ·
+        base, tip = record_integration_base_and_reviewed_commit(report)           # 28y ·
+        with exclusive_coordination():
+            if either_tip_moved(base, tip):
+                invalidate_acceptance_and_reconcile(report)                       # 28y1 ·
+                continue
+            if not readiness_still_verified(report):
+                return preserve_checkout_and_hold_integration(report)             # 28r1a ·
+            if not fast_forward_exactly_and_verify_destination(base, tip):         # 28z ·
+                return preserve_checkout_and_hold_integration(report)             # 28r1a ·
+        return accepted()                                                         # 28u ·
 
 
 def retry_target(result):
@@ -882,60 +918,66 @@ def retry_target(result):
     return "coder"                                                          # 28g
 
 
-def run_task(task, activate=True):
-    if activate:
-        # 23 · Step 3.4 · Claim an issue only when the tracker passes the access
-        # gate and the PR has an unclaimed issue. A tracker failure never halts the run.
-        mark_active_with_breadcrumb_and_claim_eligible_issue(task)
+def run_task(task):
+    lane = extract_planned_tests(task)                                 # 24 · Step 4.0
+    if lane.invalid:
+        return stop(lane.diagnostic)                                   # 24a ·
+    require_dispatch_and_verify_agent_for_each_launch(task)
+    load_metrics_check_if_needed_and_relay_tool_requests(task)          # 24b ·
+    if lane.direct:
+        load("direct-coder-dispatch")                                  # 24c ·
+        # 24d1 · The model and Git guards apply.
+        report = dispatch_direct_coder(task, timeout_minutes=30)        # 24d · Step 4
+        if report.timed_out:
+            swarm.stop_and_check_descendants(report.agent)             # 24d2 ·
+    if lane.tdd or report.status == "Needs-TDD":
+        # 24d1 · The model and Git guards apply.
+        chunk = make_tdd_chunk(task, max_units=3)                      # 24e · Step 4.1
+        # 24g · Innermost layer first, breadth-first; RED is judged by the verifier only.
+        report = dispatch_writer_then_red_verifier_then_coder_per_layer(chunk, timeout_minutes=30)  # Step 4
+        if report.timed_out:
+            swarm.stop_and_check_descendants(report.agent)             # 25c ·
+        else:
+            preserve_red_or_record_missing_proof(report)                 # 25d · Step 4.4
 
+    preserve_manual_proof_and_red_outside_disposable_checkout(report)          # 25d ·
+    return report_to_coordinator_without_waiting_for_siblings(report)
+
+
+def process_report_in_task_order(task, report):
     while True:
-        lane = extract_planned_tests(task)                                 # 24 · Step 4.0
-        if lane.invalid:
-            return stop(lane.diagnostic)                                   # 24a ·
-        require_dispatch_and_verify_agent_for_each_launch(task)
-        load_metrics_check_if_needed_and_relay_tool_requests(task)          # 24b ·
-        if lane.direct:
-            load("direct-coder-dispatch")                                  # 24c ·
-            # 24d1 · The model and Git guards apply.
-            report = dispatch_direct_coder(task, timeout_minutes=30)        # 24d · Step 4
-            if report.timed_out:
-                swarm.stop_and_check_descendants(report.agent)             # 24d2 ·
-        if lane.tdd or report.status == "Needs-TDD":
-            # 24d1 · The model and Git guards apply.
-            chunk = make_tdd_chunk(task, max_units=3)                      # 24e · Step 4.1
-            # 24g · Innermost layer first, breadth-first; RED is judged by the verifier only.
-            report = dispatch_writer_then_red_verifier_then_coder_per_layer(chunk, timeout_minutes=30)  # Step 4
-            if report.timed_out:
-                swarm.stop_and_check_descendants(report.agent)             # 25c ·
-            else:
-                preserve_red_or_record_missing_proof(report)                 # 25d · Step 4.4
-
-        while True:
-            result = check_report(report)                                    # 26a
-            if result.accepted:
-                # 29 · Step 5.4 · Write pass before the next verdict.
-                return record_pass_and_advance(task, report)
-            load("failure-and-halt")                                         # 28v, 28a
-            record_failed_attempt_and_signature(task, result)                # 28b
-            match implement_loop_state(state):                               # 28c
-                case "retry":
-                    hold_overlapping_retries_until_stops_confirmed(task)
-                    load("debug-standards")
-                    if retry_target(result) == "review":
-                        continue
-                    task.feedback = result.feedback
-                    break
-                case "stuck":
-                    mark_blocked_and_chain_abort_dependents(task)            # 28d
-                    if next_runnable_task():                                 # 28e
-                        return
-                    raise HaltRequired(task)
-                case "halt-budget":
-                    raise HaltRequired(task)
+        result = check_report(report)                                    # 26a
+        if result.on_hold:
+            raise HaltRequired(task)
+        if result.accepted:
+            # 29 · Step 5.4 · Write pass before the next verdict.
+            record_pass_and_advance_once(task, report)
+            if report.final_chunk:
+                confirm_inactivity_then_request_task_cleanup_and_report_holds(task)  # 29a ·
+            return
+        # 28v · Send missing or failed checks to the failure procedure.
+        load("failure-and-halt")                                         # 28a ·
+        record_failed_attempt_and_signature(task, result)                # 28b
+        match implement_loop_state(state):                               # 28c
+            case "retry":
+                hold_overlapping_retries_until_stops_confirmed(task)
+                load("debug-standards")
+                if retry_target(result) == "review":
+                    return retry_review_on_unchanged_diff_after_rechecking_tips(report)
+                return queue_retry_after_readiness_checks(task, result.feedback)
+            case "stuck":
+                mark_blocked_and_chain_abort_dependents(task)            # 28d
+                hold_pr_and_descendants_preserving_unrelated_work(task)  # 28e ·
+                raise HaltRequired(task)
+            case "halt-budget":
+                raise HaltRequired(task)
 
 
 def publish_and_gate(unit):
     load("batch-end-review")                                                 # 31 ·
+    # Apply this check before every push, re-push and draft change, including on resume.
+    if not authorized_with_current_gates_parent_tips_draft_bases_and_review(unit):  # 31b ·
+        raise HaltRequired(unit)                                                 # 31b1 ·
     route = get_push_route()                                                 # 31a · Step 8.1
     if route != "by-hand":
         pushed = push_explicit_refs_in_layer_order_and_record_sha(unit)       # 32 · Step 8.1
@@ -944,7 +986,7 @@ def publish_and_gate(unit):
     while plan_id_leaks_remain(state.batch_base_sha):                          # 33a · Step 8.1
         commit_leak_fixes_and_repush_if_remote(route)
 
-    if unit.is_pr:                                                            # 34 ·
+    if unit.is_pr and not unit.queued_layers:                                 # 34 ·
         load("batch-end-pr-branch-record")                                     # 34a ·
         record_unit_branch_and_mark_pr_done(unit)                              # 35 · Step 8.1
     if state.stack.wanted:                                                    # 36 ·
@@ -1009,13 +1051,14 @@ def publish_and_gate(unit):
             prs = create_and_record_layer_prs_serially_bottom_up(unit)              # 37b1 ·
             if not all_layer_prs_opened(prs):
                 raise HaltRequired(unit)
-            link_unit_stack_or_note_failure(prs)                                    # 37b2a ·
+            if not unit.queued_layers:
+                link_unit_stack_or_note_failure(prs)                                # 37b2a ·
         else:
             # One PR per split branch when the split moved commits.
             prs = dispatch_pr_creator_and_record_unit_prs(unit, split)              # 37b3 ·
             if not all(pr.opened for pr in prs):
                 raise HaltRequired(unit)
-        if is_last_label_in_native_mode(unit):                                      # 38 ·
+        if not unit.queued_layers and is_last_label_in_native_mode(unit):            # 38 ·
             link_cross_unit_stack_or_write_merge_mode(prs)                          # 39 ·
     if prs:
         call_code_review_guide_in_main(prs, risk_tier)                               # 50a ·
@@ -1023,6 +1066,13 @@ def publish_and_gate(unit):
     if unit.is_last and options.watch and opened_prs_for_run():
         state.phase = "watching"                                                   # 51a ·
         report_ci_outcomes(call_watch_pr(opened_prs_for_run(), options.watch_auto_solve))
+    if unit.has_disposable_pr_checkout:
+        if accepted_local_and_live_remote_tips_match_and_swarm_confirms_stops(unit):  # 51b ·
+            request_independent_pr_checkout_cleanup_retaining_branches(unit)          # 51c ·
+        if unit.checkout_retained:
+            preserve_and_report_path_branch_and_reason(unit)                           # 51d ·
+    if unit.queued_layers:
+        return preserve_halted_state_and_queue_until_verified_landing(unit)        # 52 ·
     present_and_remove_finalized_unit_state(unit)                                  # 52 ·
 
 

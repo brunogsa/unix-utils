@@ -21,8 +21,12 @@ For trigger tests, follow the [evaluation workflow](../SKILL.md).
 
 ## Before the runs
 
-- Test each variant on the same fixed inputs in a Git worktree at the same commit.
+- Test each variant on the same fixed inputs in a separate clean detached worktree at the same verified commit.
   - Other sessions can edit the working files between runs, even minutes apart.
+
+  - Use [git-worktrees](../../git-worktrees/SKILL.md) to reserve each run and its peak helpers together, then create and inspect the checkout. Queue blocked runs without using the main checkout.
+
+  - Keep outputs outside the checkout. After recording results and confirming all writers stopped, return each disposable checkout through `git-worktrees`. Preserve and report uncertain or changed trees.
 
 - Require a strict operating system sandbox for every noninteractive run. Follow the [Claude Code launch instructions](claude-code.md) for that client. Stop if isolation is unavailable.
   - A worktree cannot isolate the filesystem. On 2026-12-19 an evaluation deleted most of the home directory.

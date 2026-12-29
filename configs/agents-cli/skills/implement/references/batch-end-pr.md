@@ -131,8 +131,6 @@ The single watch covers every PR recorded there per [`watch-after-push.md`](watc
 
 ## On failure
 
-**Halt the run on any reported failure**, including a missing `gh` or a failed create or update. Never print a partial package.
-
-Follow §5.5. Name the failure in one short message, keep the state file and print nothing further.
+On a missing GitHub client, failed create or failed update, [hold the affected work](failure-and-halt.md#55---hold-affected-work). Record the error and outstanding remote action. Never print a partial package.
 
 Once this run's last PR has just been created under `Mode: native`, continue to [`batch-end-pr-native-link.md`](batch-end-pr-native-link.md) to register the stack. Skip otherwise.

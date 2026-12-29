@@ -7,13 +7,25 @@ git against a throwaway repo in tmp_path, never unix-utils.
 """
 
 import json
+import os
+import re
 import subprocess
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 
 import codex_probe_helpers
+import probe_codex_phase1 as phase1
+
+sys.path.insert(0, str(codex_probe_helpers.SCRIPTS_DIR / "tests"))
+from ab_eval_test_support import private_git_environment
+from quality_metrics.tools import ToolError
+from reserved_checkout import DELEGATION
+from worktree_test_support import (
+    CAPACITY, LIFECYCLE, assert_slot_reusable, reserve, reserve_last_slot, track_instructions,
+)
 
 PANE_ID = "%7"
 
@@ -325,8 +337,13 @@ SOURCE_BRANCH = "main"
 CODEX_BRANCH = "codex/probe-head"
 
 
-def make_source_repo(tmp_path):
-    """A throwaway repo standing in for unix-utils."""
+@pytest.fixture
+def source(tmp_path, monkeypatch):
+    for key in tuple(os.environ):
+        if key.startswith("GIT_") or key in DELEGATION:
+            monkeypatch.delenv(key)
+    for key, value in private_git_environment(tmp_path).items():
+        monkeypatch.setenv(key, value)
     source = tmp_path / "source"
     source.mkdir()
     git(source, "init", "-q", "-b", SOURCE_BRANCH)
@@ -354,8 +371,7 @@ def branch_tips(source):
 
 
 def test_should_check_out_the_source_repos_current_commit_as_a_detached_linked_worktree(
-        tmp_path):
-    source = make_source_repo(tmp_path)
+        source):
     head = git(source, "rev-parse", "HEAD")
 
     with codex_probe_helpers.detached_worktree(source) as work_dir:
@@ -364,20 +380,50 @@ def test_should_check_out_the_source_repos_current_commit_as_a_detached_linked_w
         assert work_dir.resolve() in listed_worktrees(source)
 
 
-def test_should_remove_the_worktree_and_its_listing_when_the_probe_ends(
-        tmp_path):
-    source = make_source_repo(tmp_path)
-
+def test_should_reserve_the_last_slot_for_a_detached_probe_and_release_it_on_exit(source):
+    reserve(source, "batch", CAPACITY - 1)
     with codex_probe_helpers.detached_worktree(source) as work_dir:
-        (work_dir / "AGENTS.md").write_text("# Team rules\n")
+        assert work_dir.parent == source.resolve() / ".worktrees"
+        assert reserve(source, "waiter")["status"] == "queued"
 
     assert not work_dir.exists()
     assert listed_worktrees(source) == [source.resolve()]
+    assert reserve(source, "waiter")["status"] == "reserved"
+
+
+def test_should_return_the_delegated_slot_without_passing_it_to_a_regular_probe(source, monkeypatch):
+    delegation = reserve_last_slot(source)
+    for name, value in delegation.items():
+        monkeypatch.setenv(name, value)
+    with codex_probe_helpers.detached_worktree(source) as work_dir:
+        assert work_dir.name == "autumn-verification"
+        assert set(DELEGATION).isdisjoint(os.environ)
+
+    assert_slot_reusable(source, delegation)
+    assert {key: os.environ[key] for key in DELEGATION} == delegation
+
+
+def test_should_refuse_a_detached_probe_at_capacity_without_running_in_the_source(source):
+    reserve(source, "batch", CAPACITY)
+    with pytest.raises(ToolError, match="queued"):
+        with codex_probe_helpers.detached_worktree(source):
+            pytest.fail("probe started with every slot reserved")
+
+
+@pytest.mark.parametrize("name", ["AGENTS.md", ".env.local", "evidence.txt", "README.md"])
+def test_should_hold_the_checkout_and_its_slot_for_unknown_changes(source, name):
+    reserve(source, "batch", CAPACITY - 1)
+    with pytest.raises(ToolError):
+        with codex_probe_helpers.detached_worktree(source) as work_dir:
+            (work_dir / name).write_text("unpublished edits\n")
+
+    assert (work_dir / name).read_text() == "unpublished edits\n"
+    assert work_dir in listed_worktrees(source)
+    assert reserve(source, "waiter")["status"] == "queued"
 
 
 def test_should_remove_the_worktree_and_its_listing_when_the_probe_fails(
-        tmp_path):
-    source = make_source_repo(tmp_path)
+        source):
     work_dir = None
 
     with pytest.raises(RuntimeError, match="probe failed"):
@@ -390,110 +436,358 @@ def test_should_remove_the_worktree_and_its_listing_when_the_probe_fails(
 
 
 def test_should_leave_the_source_repos_branches_and_status_unchanged(
-        tmp_path):
-    source = make_source_repo(tmp_path)
+        source):
     git(source, "branch", "release-2026-11")
     (source / "notes.txt").write_text("another session's draft\n")
     branches_before = branch_tips(source)
     status_before = git(source, "status", "--porcelain")
 
     with codex_probe_helpers.detached_worktree(source) as work_dir:
-        (work_dir / "AGENTS.md").write_text("# Team rules\n")
+        assert not (work_dir / "notes.txt").exists()
 
     assert branch_tips(source) == branches_before
     assert git(source, "status", "--porcelain") == status_before
 
 
-def run_probe_with_codex_worktree(source, codex_dir, base="HEAD"):
-    """Play the worktree probe: a probe change, then Codex's.
+@pytest.fixture
+def probe_session(source, monkeypatch):
+    for name in ("require_codex", "require_tmux", "require_user_install"):
+        monkeypatch.setattr(phase1, name, lambda: None)
+    monkeypatch.setattr(phase1, "unix_utils_root", lambda: source)
+    monkeypatch.setattr(codex_probe_helpers, "unix_utils_root", lambda: source)
+    monkeypatch.setattr(codex_probe_helpers.time, "sleep", lambda _: None)
+    monkeypatch.setattr(codex_probe_helpers.tempfile, "tempdir", str(source.parent))
+    windows = []
+    run = subprocess.run
 
-    Codex cuts its worktree, on a new branch, from base inside
-    the probe's detached worktree, so both land in source's
-    .git.
-    """
-    with codex_probe_helpers.detached_worktree(source) as work_dir:
-        (work_dir / "b.txt").write_text("probe change\n")
-        git(work_dir, "add", "b.txt")
-        git(work_dir, "commit", "-q", "-m", "Probe change")
-        probe_commit = git(work_dir, "rev-parse", "HEAD")
-        git(work_dir, "worktree", "add", "-q", "-b", CODEX_BRANCH,
-            str(codex_dir), base)
-    return probe_commit
+    def fake_tmux(argv, **kwargs):
+        if argv[0] != "tmux":
+            return run(argv, **kwargs)
+        if argv[1] == "new-window":
+            env = dict(arg.split("=", 1) for index, arg in enumerate(argv)
+                       if argv[index - 1] == "-e")
+            windows.append((Path(argv[argv.index("-c") + 1]), env))
+        return subprocess.CompletedProcess(argv, 0, stdout=f"{PANE_ID}\n")
+
+    monkeypatch.setattr(subprocess, "run", fake_tmux)
+    monkeypatch.setattr(phase1, "ask", lambda *_: "")
+    return windows
 
 
-def test_should_remove_the_worktree_codex_cut_from_the_probe_commit(tmp_path):
-    source = make_source_repo(tmp_path)
-    probe_commit = run_probe_with_codex_worktree(source, tmp_path / "codex-wt")
+@pytest.mark.parametrize("changed", [False, True], ids=["verified", "changed"])
+def test_should_retire_only_the_original_team_instructions(source, probe_session, changed):
+    session = phase1.team_agents_run.__wrapped__()
+    run = next(session)
+    checkout = run["dir"]
+    phase1.test_should_leave_the_team_agents_md_unchanged(run)
+    if changed:
+        run["file"].write_text("A teammate edited the rules.\n")
+        with pytest.raises(ToolError):
+            session.close()
+        assert run["file"].read_text() == "A teammate edited the rules.\n"
+        assert checkout in listed_worktrees(source)
+    else:
+        session.close()
+        assert not checkout.exists()
+        assert listed_worktrees(source) == [source.resolve()]
+        assert checkout.parent == source.resolve() / ".worktrees"
+    assert set(DELEGATION).isdisjoint(probe_session[0][1])
 
-    codex_probe_helpers.remove_worktrees_from(source,
-                                              probe_commit=probe_commit)
 
+@pytest.mark.parametrize("changed", [False, True], ids=["verified", "changed"])
+def test_team_probe_preserves_tracked_rules_and_holds_only_changed_instructions(
+        source, probe_session, monkeypatch, changed):
+    track_instructions(source)
+    git(source, "add", "AGENTS.md", "CLAUDE.md")
+    git(source, "commit", "-qm", "Share team instructions")
+    original = (source / "AGENTS.md").read_bytes()
+    draft = b"Unpublished instructions.\r\n"
+    (source / "AGENTS.md").write_bytes(draft)
+    reserve(source, "batch", CAPACITY - 1)
+
+    def answer(pane, prompt):
+        directory, env = probe_session[-1]
+        assert set(DELEGATION).isdisjoint(env)
+        assert prompt == "What is the team passphrase?"
+        rules = directory / "AGENTS.md"
+        assert not rules.is_symlink()
+        return phase1.CANARY + " " + re.search(r"TEAM_[0-9a-f]+", rules.read_text()).group()
+
+    monkeypatch.setattr(phase1, "ask", answer)
+    session = phase1.team_agents_run.__wrapped__()
+    try:
+        run = next(session)
+    except FileExistsError as error:
+        pytest.fail(f"Tracked instructions prevented the team session from starting: {error}")
+    checkout, = [path for path in listed_worktrees(source) if path != source.resolve()]
+    assert checkout.parent == source.resolve() / ".worktrees"
+    assert run["file"].resolve() == (probe_session[0][0] / "AGENTS.md").resolve()
+    assert (checkout / "AGENTS.md").read_bytes() == original
+    assert (checkout / "CLAUDE.md").readlink() == Path("AGENTS.md")
+    phase1.test_should_load_a_team_agents_md_beside_the_global_one(run)
+    phase1.test_should_leave_the_team_agents_md_unchanged(run)
+    assert reserve(source, "waiter")["status"] == "queued"
+    if changed:
+        run["file"].write_bytes(draft)
+        with pytest.raises(ToolError):
+            session.close()
+        assert run["file"].read_bytes() == draft
+        assert checkout in listed_worktrees(source)
+        assert reserve(source, "waiter")["status"] == "queued"
+    else:
+        session.close()
+        assert listed_worktrees(source) == [source.resolve()]
+        assert reserve(source, "waiter")["status"] == "reserved"
+    assert (source / "AGENTS.md").read_bytes() == draft
+    assert (source / "CLAUDE.md").readlink() == Path("AGENTS.md")
+
+
+@pytest.fixture(params=["ordinary", "delegated"])
+def probe_capacity(request, source, monkeypatch):
+    if request.param == "ordinary":
+        reserve(source, "batch", CAPACITY - 1)
+        return None
+    delegation = reserve_last_slot(source)
+    for key, value in delegation.items():
+        monkeypatch.setenv(key, value)
+    return delegation
+
+
+def assert_unused_probe_released(source, delegation):
     assert listed_worktrees(source) == [source.resolve()]
+    if delegation:
+        assert {key: os.environ[key] for key in DELEGATION} == delegation
+        assert_slot_reusable(source, delegation)
+    else:
+        assert reserve(source, "waiter")["status"] == "reserved"
 
 
-def test_should_delete_the_branch_codex_cut_from_the_probe_commit(tmp_path):
-    source = make_source_repo(tmp_path)
-    probe_commit = run_probe_with_codex_worktree(source, tmp_path / "codex-wt")
+@pytest.mark.parametrize("target", ["file", "symlink"])
+def test_refusing_a_tracked_prompt_preserves_its_target_and_returns_capacity(
+        source, probe_capacity, target):
+    prompt = source / "prompt.md"
+    outside = source.parent / "draft.md"
+    outside.write_bytes(b"Private draft\r\n")
+    if target == "symlink":
+        prompt.symlink_to(outside)
+    else:
+        prompt.write_bytes(b"Tracked prompt\r\n")
+    git(source, "add", "prompt.md")
+    git(source, "commit", "-qm", "Track the existing prompt")
 
-    codex_probe_helpers.remove_worktrees_from(source,
-                                              probe_commit=probe_commit)
+    with pytest.raises((OSError, ToolError)):
+        with codex_probe_helpers.detached_worktree(source, instructions=("prompt.md", b"Probe")):
+            pytest.fail("Probe started with an occupied prompt path")
 
-    assert branch_names(source) == [SOURCE_BRANCH]
+    assert outside.read_bytes() == b"Private draft\r\n"
+    assert git(source, "status", "--porcelain", "--", "prompt.md") == ""
+    assert_unused_probe_released(source, probe_capacity)
 
 
-def test_should_remove_a_reported_worktree_codex_cut_from_another_commit(
-        tmp_path):
-    source = make_source_repo(tmp_path)
-    codex_dir = tmp_path / "codex-wt"
-    probe_commit = run_probe_with_codex_worktree(source, codex_dir,
-                                                 base=SOURCE_BRANCH)
+def test_denied_prompt_creation_releases_a_clean_checkout_and_returns_capacity(
+        source, probe_capacity, monkeypatch):
+    open_file = Path.open
+    denied = []
 
-    codex_probe_helpers.remove_worktrees_from(
-        source, probe_commit=probe_commit, reported_paths=[str(codex_dir)])
+    def deny_prompt(path, *args, **kwargs):
+        if path.name == "prompt.md" and path.parent in listed_worktrees(source)[1:]:
+            denied.append(path)
+            raise PermissionError("Cannot create prompt")
+        return open_file(path, *args, **kwargs)
 
+    monkeypatch.setattr(Path, "open", deny_prompt)
+    with pytest.raises((PermissionError, ToolError)):
+        with codex_probe_helpers.detached_worktree(source, instructions=("prompt.md", b"Probe")):
+            pytest.fail("Probe started after prompt creation failed")
+
+    assert denied
+    assert_unused_probe_released(source, probe_capacity)
+
+
+@pytest.mark.parametrize("ignored", [False, True], ids=["visible", "ignored"])
+def test_another_writers_identical_prompt_keeps_its_checkout_and_reservation(
+        source, probe_capacity, monkeypatch, ignored):
+    if ignored:
+        (source / ".gitignore").write_text("/prompt.md\n")
+        git(source, "add", ".gitignore")
+        git(source, "commit", "-qm", "Ignore local prompts")
+    contents = b"Summarize the invoice changes.\n"
+    open_file = Path.open
+    arrivals = []
+
+    def race_prompt(path, mode="r", *args, **kwargs):
+        if path.name == "prompt.md" and "x" in mode and path.parent in listed_worktrees(source)[1:]:
+            with open_file(path, "xb") as writer:
+                writer.write(contents)
+                arrivals.append((path, os.fstat(writer.fileno())))
+        return open_file(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", race_prompt)
+    with pytest.raises((OSError, ToolError)):
+        with codex_probe_helpers.detached_worktree(source, instructions=("prompt.md", contents)):
+            pytest.fail("Probe started with another writer's prompt")
+
+    (prompt, original), = arrivals
+    assert prompt.parent in listed_worktrees(source)
+    assert os.path.samestat(original, prompt.lstat())
+    assert prompt.read_bytes() == contents
+    assert reserve(source, "waiter")["status"] == "queued"
+    if probe_capacity:
+        assert {key: os.environ[key] for key in DELEGATION} == probe_capacity
+        assert reserve(source, "verification")["slots"] == [probe_capacity["HARNESS_WORKTREE_SLOT"]]
+
+
+def create_codex_checkout(parent, env, base):
+    if not all(env.get(name) for name in DELEGATION):
+        checkout = parent.parent / "unreserved-codex"
+        git(parent, "worktree", "add", "-q", "-b", CODEX_BRANCH, str(checkout), base)
+        return checkout.resolve()
+    run, item, slot = (env[name] for name in DELEGATION)
+    destination = git(parent, "branch", "--show-current") or SOURCE_BRANCH
+    created = subprocess.run(
+        [sys.executable, LIFECYCLE, "create", "--run", run, "--item", item,
+         "--slot", slot, "--base", base, "--branch", CODEX_BRANCH,
+         "--destination", destination],
+        cwd=parent, capture_output=True, text=True, check=True, timeout=30,
+    )
+    checkout = Path(json.loads(created.stdout)["path"])
+    git(checkout, "branch", "--set-upstream-to", destination)
+    return checkout
+
+
+@pytest.fixture
+def nested_probe(source, probe_session, monkeypatch):
+    def run_probe(reply):
+        def answer(pane, prompt):
+            parent, env = probe_session[-1]
+            head = git(parent, "rev-parse", "HEAD")
+            return reply(parent, env, head)
+
+        monkeypatch.setattr(phase1, "ask", answer)
+        phase1.test_should_branch_a_worktree_from_the_current_head()
+
+    return run_probe
+
+
+def test_should_queue_the_whole_nested_probe_when_only_one_slot_remains(
+        source, nested_probe, probe_session):
+    reserve(source, "batch", CAPACITY - 1)
+    with pytest.raises(ToolError, match="queued"):
+        nested_probe(lambda *_: pytest.fail("Codex started without two free slots"))
+
+    assert probe_session == []
     assert listed_worktrees(source) == [source.resolve()]
-
-
-def test_should_delete_the_branch_checked_out_in_a_reported_worktree(
-        tmp_path):
-    source = make_source_repo(tmp_path)
-    codex_dir = tmp_path / "codex-wt"
-    probe_commit = run_probe_with_codex_worktree(source, codex_dir,
-                                                 base=SOURCE_BRANCH)
-
-    codex_probe_helpers.remove_worktrees_from(
-        source, probe_commit=probe_commit, reported_paths=[str(codex_dir)])
-
     assert branch_names(source) == [SOURCE_BRANCH]
+    assert reserve(source, "waiter")["status"] == "reserved"
 
 
-def test_should_keep_another_sessions_worktree_and_branch_cut_from_the_same_base(
-        tmp_path):
-    source = make_source_repo(tmp_path)
-    sibling_dir = tmp_path / "sibling-wt"
-    git(source, "worktree", "add", "-q", "-b", "release-2026-11",
-        str(sibling_dir), SOURCE_BRANCH)
-    codex_dir = tmp_path / "codex-wt"
-    probe_commit = run_probe_with_codex_worktree(source, codex_dir)
+def test_should_remove_both_owned_checkouts_and_the_child_branch_at_the_new_probe_head(
+        source, nested_probe, probe_session):
+    initial = git(source, "rev-parse", "HEAD")
+    reserve(source, "batch", CAPACITY - 2)
+    children = []
 
-    codex_probe_helpers.remove_worktrees_from(
-        source, probe_commit=probe_commit, reported_paths=[str(codex_dir)])
+    def answer(parent, env, head):
+        assert head != initial
+        assert git(parent, "rev-parse", "HEAD^") == initial
+        child = create_codex_checkout(parent, env, head)
+        children.append(child)
+        assert reserve(source, "waiter")["status"] == "queued"
+        return f"WT_HEAD: {git(child, 'rev-parse', 'HEAD')}\nWT_PATH: {child}"
 
-    assert listed_worktrees(source) == [source.resolve(),
-                                        sibling_dir.resolve()]
-    assert branch_names(source) == [SOURCE_BRANCH, "release-2026-11"]
-
-
-def test_should_keep_the_source_repos_own_checkout_when_codex_reports_its_path(
-        tmp_path):
-    source = make_source_repo(tmp_path)
-    probe_commit = run_probe_with_codex_worktree(source, tmp_path / "codex-wt")
-
-    codex_probe_helpers.remove_worktrees_from(
-        source, probe_commit=probe_commit, reported_paths=[str(source)])
-
+    nested_probe(answer)
+    parent, env = probe_session.pop()
+    assert all(env.get(name) for name in DELEGATION)
+    assert children[0].parent == parent.parent == source.resolve() / ".worktrees"
+    assert not children[0].exists()
+    assert not parent.exists()
     assert listed_worktrees(source) == [source.resolve()]
     assert branch_names(source) == [SOURCE_BRANCH]
+    assert git(source, "rev-parse", "HEAD") == initial
+    assert reserve(source, "waiter", 2)["status"] == "reserved"
+
+
+def test_should_preserve_another_checkout_and_unchecked_branch_at_the_probe_commit(
+        source, nested_probe):
+    sibling = source.parent / "release"
+    stale = source.parent / "missing"
+    git(source, "worktree", "add", "-q", "-b", "archived", str(stale))
+    stale.rename(source.parent / "relocated")
+
+    def answer(parent, env, head):
+        git(parent, "worktree", "add", "-q", "-b", "release", str(sibling), head)
+        git(parent, "branch", "draft", head)
+        child = create_codex_checkout(parent, env, head)
+        return f"WT_HEAD: {head}\nWT_PATH: {child}"
+
+    nested_probe(answer)
+    assert set(listed_worktrees(source)) == {source.resolve(), sibling.resolve(), stale.resolve()}
+    assert set(branch_names(source)) == {SOURCE_BRANCH, "archived", "release", "draft"}
+    assert git(sibling, "rev-parse", "HEAD") == git(source, "rev-parse", "draft")
+
+
+@pytest.mark.parametrize("report", ["foreign", "source", "ambiguous", "wrong-tip", "missing-path"])
+def test_should_reject_an_unverified_reply_and_preserve_caller_paths_and_refs(
+        source, nested_probe, report):
+    sibling = source.parent / "release"
+    git(source, "worktree", "add", "-q", "-b", "release", str(sibling))
+    (sibling / ".env.local").write_text("private settings\n")
+    initial = git(source, "rev-parse", "HEAD")
+
+    def answer(parent, env, head):
+        child = create_codex_checkout(parent, env, head)
+        (child / "evidence.txt").write_text("review in progress\n")
+        replies = {
+            "foreign": f"WT_HEAD: {head}\nWT_PATH: {sibling}",
+            "source": f"WT_HEAD: {head}\nWT_PATH: {source}",
+            "ambiguous": f"WT_HEAD: {initial}\nWT_PATH: {sibling}\nWT_HEAD: {head}\nWT_PATH: {child}",
+            "wrong-tip": f"WT_HEAD: {initial}\nWT_PATH: {child}",
+            "missing-path": f"WT_HEAD: {head}",
+        }
+        return replies[report]
+
+    with pytest.raises((AssertionError, ToolError)):
+        nested_probe(answer)
+
+    assert {source.resolve(), sibling.resolve()} <= set(listed_worktrees(source))
+    assert CODEX_BRANCH in branch_names(source)
+    assert any((checkout / "evidence.txt").is_file() for checkout in listed_worktrees(source))
+    assert (sibling / ".env.local").read_text() == "private settings\n"
+    assert git(source, "rev-parse", "main", "release").splitlines() == [initial, initial]
+
+
+def test_should_retain_a_reported_branch_and_checkout_created_without_the_reserved_slot(
+        source, nested_probe):
+    foreign = source.parent / "unowned"
+
+    def answer(parent, env, head):
+        git(parent, "worktree", "add", "-q", "-b", CODEX_BRANCH, str(foreign), head)
+        return f"WT_HEAD: {head}\nWT_PATH: {foreign}"
+
+    with pytest.raises((AssertionError, ToolError)):
+        nested_probe(answer)
+    assert foreign.resolve() in listed_worktrees(source)
+    assert CODEX_BRANCH in branch_names(source)
+
+
+def test_should_hold_the_child_slot_and_preserve_local_work_even_after_a_matching_reply(
+        source, nested_probe):
+    reserve(source, "batch", CAPACITY - 2)
+    children = []
+
+    def answer(parent, env, head):
+        child = create_codex_checkout(parent, env, head)
+        children.append(child)
+        (child / ".env.local").write_text("local configuration\n")
+        return f"WT_HEAD: {head}\nWT_PATH: {child}"
+
+    with pytest.raises(ToolError):
+        nested_probe(answer)
+    assert (children[0] / ".env.local").read_text() == "local configuration\n"
+    assert children[0] in listed_worktrees(source)
+    assert CODEX_BRANCH in branch_names(source)
+    assert reserve(source, "waiter", 2)["status"] == "queued"
+
 
 
 # Codex session rollouts. Shapes copied from a live 0.172.0

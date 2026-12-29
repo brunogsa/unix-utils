@@ -47,32 +47,35 @@ In the task's `metadata`, record `parent`, `child`, `child_pr` and `missing_comm
 
 ## Merge the walked pair
 
-Fast-forward the child to its remote tip before merging. Validate the merged paths with the repository's checks before pushing.
+Keep the current checkout on the parent. Verify `origin` and both PR branches. Run `git fetch origin <parent> <child>` and pin both full remote tips. Require the fetched refs to match the live branches and the parent to match this run's push.
 
-Run the checks with `git -C <tree>` in the worktree selected below. Keep the current checkout on the PR branch.
+Check `git worktree list --porcelain`. If the child is checked out, proceed only in this run's verified, exclusively owned child checkout. Never adopt, switch or remove someone else's checkout.
 
-1. `git fetch origin <parent> <child>` - this run's own push moved the parent.
+Otherwise use [git-worktrees](../../git-worktrees/SKILL.md) to reserve the checkout and peak validation helpers together. Record the owner and slots. On queue or refusal, keep the task pending. Create and inspect a PR checkout with `--kind pr --branch <child> --destination origin/<child>`.
 
-2. Choose the worktree for the merge.
-   - Use `git worktree list --porcelain` to find the checkout of `<child>`. Use it only if `git -C <it> status --porcelain` prints nothing.
+- For a missing local branch, use `--base <remote-child-sha>`.
+- For an existing local branch, require its unchanged tip to equal or precede the remote child. Recheck that no checkout holds it. Add `--existing-pr --base <local-child-sha>`.
 
-   - If there is no checkout, create a temporary one with `git worktree add <scratchpad>/stack-merge/<child_pr> <child>`. If no local branch exists, use `git worktree add --track -b <child> <path> origin/<child>`.
+Record the path. Require an empty `git -C <tree> status --porcelain` and exclusive ownership before merging. Run the remaining steps in that checkout.
 
-   - Run the repo's documented new-worktree setup (its CLAUDE.md names it) in a temp worktree before validating, since it shares no dependencies or build output.
+1. Run `git merge --ff-only <remote-child-sha>`. Verify HEAD equals that commit. Save it as `pre_merge_sha`.
+2. Run `git merge --no-edit <parent-sha>`. Record the resulting full SHA.
+   - Run the repo's documented setup in a new checkout and validate that exact commit with the repo's checks. Pass reserved slots to nested helpers.
 
-3. Merge `origin/<parent>` using `git merge --no-edit`, validate and push the child branch without force.
+3. Recheck ownership, clean status, branch, HEAD, both live tips and the intended outgoing range. Push only `git push origin '<validated-sha>^{commit}:refs/heads/<child>'`. Never force.
+4. Verify the local and published child both equal the validated SHA. Record `pushed_sha` before cleanup so recovery can skip publication.
 
-4. Record the pushed SHA in the task's `metadata`, mark the task done, and `git worktree remove` a temp worktree this run added.
+After acceptance and confirmed worker and subprocess exit, return helper slots and use `git-worktrees` to clean up this run's disposable checkout only. Retain the child branch. Record the outcome and mark the task done.
 
 ## Stop
 
 Stop for local changes in the child's worktree, a diverged local branch, a merge conflict, failed validation or a rejected push.
 
-- Leave no merge in progress (`git merge --abort`), and keep a temp worktree for the human to inspect.
+- On pause, conflict, changed tips, failed cleanup or uncertainty, preserve all remaining edits, refs and reservations. Report path, branch, reason and last verified step.
 
 - Never stash, force, rebase or resolve a conflict by hand. Each would rewrite work the human has yet to see.
 
-- Leave the task open so the next run on this PR can resume using the script's fresh `merge_order`.
+- Leave the task open. On resume, reconcile this run's records and live refs before detection. Finish pending cleanup separately, even when the merge already reached the child.
 
 ## Report line
 

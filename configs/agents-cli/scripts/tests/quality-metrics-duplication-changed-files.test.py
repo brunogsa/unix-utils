@@ -2,6 +2,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
@@ -10,6 +12,7 @@ from quality_metrics_support import (
 from quality_metrics_duplication_support import (
     COSTING, DECLARATION, PRICING, measure_uncommitted_changes,
 )
+from worktree_test_support import CAPACITY, reserve
 
 
 class TestDuplicationCorpusExcludedPaths:
@@ -89,23 +92,24 @@ class TestWorkingTreeDifferingFromHeadRef:
         assert result.returncode == 0
         assert json.loads(result.stdout)["violations"] == []
 
+    @pytest.mark.parametrize("head_ref", ["main", "HEAD"])
     def test_should_exit_not_measured_naming_the_head_ref_when_a_touched_file_was_edited_after_the_head_commit_and_no_clean_checkout_can_be_made(
-        self, tmp_path, monkeypatch, capsys
+        self, tmp_path, monkeypatch, capsys, head_ref
     ):
-        from quality_metrics import dependency_trees
-
-        monkeypatch.setattr(dependency_trees, "add_detached_worktree", lambda *_: False)
         repo, base, declaration_path = range_with_pricing_edited_after_its_commit(
             tmp_path, PRICING + "\nlater = 1\n",
         )
+        assert reserve(repo, "batch", CAPACITY)["status"] == "reserved"
         monkeypatch.chdir(repo)
 
-        for head_ref in ("main", "HEAD"):
-            exit_code = load_measure_script().main([
-                "--diff", f"{base}...{head_ref}", "--declaration", str(declaration_path),
-            ])
+        exit_code = load_measure_script().main([
+            "--diff", f"{base}...{head_ref}", "--declaration", str(declaration_path),
+        ])
 
-            output = capsys.readouterr()
-            assert exit_code == 2
-            assert output.out == ""
-            assert f"differs from {head_ref};" in output.err
+        output = capsys.readouterr()
+        assert exit_code == 2
+        assert output.out == ""
+        assert (
+            f"src/pricing.py in the working tree differs from {head_ref}; "
+            f"check out {head_ref} clean to measure its coverage or duplication"
+        ) in output.err

@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from checkout_roots import selected_checkouts
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import install_stub_tool
@@ -19,6 +21,8 @@ from quality_metrics_crap_coverage_support import (
     load_declaration,
     python_target,
 )
+from quality_metrics.javascript_coverage import find_node_test_files
+from quality_metrics.sourcing import run_repo_jest
 
 
 class TestDeferredCoverage:
@@ -224,6 +228,57 @@ def make_node_test_repo(tmp_path, test_names=("a.test.js",)):
         test_file.parent.mkdir(parents=True, exist_ok=True)
         test_file.write_text("// node:test suite\n")
     return repo
+
+
+def test_collect_the_same_javascript_tests_and_coverage_from_each_root_with_and_without_sibling_worktrees(
+    selected_checkouts
+):
+    selected, isolated, roots = selected_checkouts
+    for name, root in [*roots.items(), (selected, isolated)]:
+        (root / f"{name}.js").write_text("module.exports = 42;\n")
+        (root / f"{name}.test.js").write_text(f"require('./{name}.js');\n")
+
+    baseline = collection.collect_javascript(isolated)
+    measured = collection.collect_javascript(roots[selected])
+
+    assert baseline == collection.CoverageResult({f"{selected}.js": {1: 1}}, has_failed_tests=False)
+    assert find_node_test_files(isolated) == [f"{selected}.test.js"]
+    assert (find_node_test_files(roots[selected]), measured) == ([f"{selected}.test.js"], baseline)
+
+
+def test_jest_selects_only_the_current_roots_specs_and_line_hits_even_during_worktree_cleanup(
+    selected_checkouts, tmp_path, monkeypatch
+):
+    selected, isolated, roots = selected_checkouts
+    leftover = roots["primary"] / ".worktrees/interrupted"
+    leftover.mkdir()
+    for name, root in [*roots.items(), (selected, isolated), ("interrupted", leftover)]:
+        (root / "cart.js").write_text("module.exports = 42;\n")
+        (root / f"{name}").mkdir()
+        (root / f"{name}/cart.test.js").write_text("require('../cart');\n")
+
+    scope = tmp_path / "scope"
+    report = tmp_path / "report"
+    monkeypatch.setenv("SCOPE_LOG", str(scope))
+    monkeypatch.setenv("LCOV_FIXTURE", str(report))
+    install_stub_tool(tmp_path, monkeypatch, "jest", """#!/bin/bash
+for argument in "$@"; do
+  case "$argument" in
+    --coverageDirectory=*) report_dir="${argument#--coverageDirectory=}";;
+    */cart.test.js) echo "$argument" >> "$SCOPE_LOG";;
+  esac
+done
+if [ -n "$report_dir" ]; then cp "$LCOV_FIXTURE" "$report_dir/lcov.info"; fi
+""")
+
+    for repo in (isolated, roots[selected]):
+        scope.write_text("")
+        report.write_text("".join(
+            f"SF:{source.relative_to(repo)}\nDA:1,1\nend_of_record\n" for source in repo.rglob("cart.js")
+        ))
+        result = run_repo_jest(repo, changed_paths=["cart.js"])
+        assert result["hits_by_file"] == {"cart.js": {1: 1}}
+        assert scope.read_text().splitlines() == [str(repo / selected / "cart.test.js")]
 
 
 class TestNodeTestFallback:

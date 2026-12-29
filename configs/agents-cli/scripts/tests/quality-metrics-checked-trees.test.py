@@ -11,9 +11,12 @@ from unittest.mock import Mock
 
 import pytest
 
+from checkout_roots import selected_checkouts
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import SCRIPTS_DIR, commit_all, git, head_of, make_repo
+from worktree_test_support import lifecycle, reserve
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -27,6 +30,296 @@ from quality_metrics.type_check import NODE_TOOLS_BIN
 
 TSC = NODE_TOOLS_BIN / "tsc"
 CHECKOUT_SCRIPTS = checkout_scripts_dir()
+
+
+def linked_paths(tree):
+    return {path.relative_to(tree).as_posix(): path.resolve() for path in tree.rglob("*") if path.is_symlink()}
+
+
+@pytest.mark.parametrize("revision", ["HEAD", None], ids=["committed", "working"])
+def test_metrics_read_the_tasks_provisioned_dependency_and_preserve_the_primary_installation(tmp_path, revision):
+    primary, checkout = provisioned_task(tmp_path)
+    installed = primary / "node_modules"
+    link = checkout / "node_modules"
+    assert link.readlink() == installed.resolve()
+
+    with checked_tree(checkout, revision, "HEAD", []) as tree:
+        marker = tree / "node_modules/invoices/version"
+        assert marker.is_file()
+        assert marker.read_text() == "primary"
+        assert (tree / "node_modules").samefile(installed)
+
+    assert link.readlink() == installed.resolve()
+    assert (installed / "invoices/version").read_text() == "primary"
+
+
+@pytest.mark.parametrize("revision", ["HEAD", None], ids=["committed", "working"])
+@pytest.mark.parametrize("change", ["unregistered", "replaced-link", "replaced-source", "retargeted", "nested-sibling"])
+def test_metrics_omit_an_unverified_provisioned_dependency(tmp_path, revision, change):
+    primary, checkout = provisioned_task(tmp_path)
+    installed = primary / "node_modules"
+    link = checkout / "node_modules"
+    if change == "unregistered":
+        checkout = primary / ".worktrees/manual"
+        git(primary, "worktree", "add", "--quiet", "--detach", str(checkout))
+        (checkout / "node_modules").symlink_to(installed)
+    elif change == "replaced-link":
+        link.rename(checkout / "original")
+        link.symlink_to(installed)
+    elif change == "replaced-source":
+        installed.rename(primary / "original")
+        installed.mkdir()
+        (installed / "version").write_text("replacement")
+    elif change == "retargeted":
+        other = primary / "other"
+        other.mkdir()
+        link.unlink()
+        link.symlink_to(other)
+    else:
+        sibling = primary / ".worktrees/shipping"
+        git(primary, "worktree", "add", "--quiet", "--detach", str(sibling))
+        (sibling / "version").write_text("shipping")
+        (installed / "invoices/redirect").symlink_to(sibling / "version")
+
+    with checked_tree(checkout, revision, "HEAD", []) as tree:
+        dependency = tree / "node_modules"
+        assert not dependency.is_symlink()
+        assert not dependency.exists()
+        with pytest.raises(FileNotFoundError):
+            dependency.lstat()
+
+
+def provisioned_task(tmp_path):
+    primary = make_repo(tmp_path, {".gitignore": "node_modules/\n"})
+    package = primary / "node_modules/invoices"
+    package.mkdir(parents=True)
+    (package / "version").write_text("primary")
+    slot, = reserve(primary, "invoice")["slots"]
+    task = lifecycle(
+        primary, "create", "invoice", "--slot", slot, "--base", head_of(primary), "--branch", "invoice",
+        "--require", "node_modules",
+    )
+    return primary, Path(task["path"])
+
+
+@pytest.mark.parametrize("exclusion", ["/.worktrees/", "/.worktrees/*\n!/.worktrees/keep"])
+def test_link_eligible_ignored_files_from_each_selected_root_without_linking_the_worktree_directory_or_its_contents(
+    selected_checkouts, tmp_path, exclusion
+):
+    selected, isolated, roots = selected_checkouts
+    (roots["primary"] / ".git/info/exclude").write_text(f"{exclusion}\n*.local\nnode_modules/\n")
+    (roots["primary"] / ".worktrees/keep").write_text("visible")
+    for name, root in [*roots.items(), (selected, isolated)]:
+        (root / f"{name}.local").write_text(name)
+        (root / "config.local").write_text("untrusted")
+        (root / "cache").mkdir()
+        (root / "cache/keep").write_text("visible")
+        (root / "cache/token.local").write_text(name)
+
+    tree = tmp_path / "measurement"
+    tree.mkdir()
+    for repo in (isolated, roots[selected]):
+        with checked_trees.gitignored_files_linked(repo, tree, ["config.local"]):
+            assert linked_paths(tree) == {
+                f"{selected}.local": repo / f"{selected}.local",
+                "cache/token.local": repo / "cache/token.local",
+            }
+            assert not (tree / ".worktrees").exists()
+        assert linked_paths(tree) == {}
+
+
+def test_link_the_selected_checkouts_dependencies_from_each_root_without_exposing_sibling_node_modules(
+    selected_checkouts, tmp_path
+):
+    selected, isolated, roots = selected_checkouts
+    for name, root in [*roots.items(), (selected, isolated)]:
+        package = root / name / "node_modules/invoices"
+        package.mkdir(parents=True)
+        (package / "version").write_text(name)
+
+    for repo in (isolated, roots[selected]):
+        tree = tmp_path / f"measurement-{repo.name}"
+        tree.mkdir()
+        links = checked_trees.link_dependencies(repo=repo, tree=tree)
+        dependency = f"{selected}/node_modules"
+        assert links == [tree / dependency]
+        assert linked_paths(tree) == {dependency: repo / dependency}
+        assert (tree / dependency / "invoices/version").read_text() == selected
+
+
+def test_ignored_links_to_other_worktrees_stay_out_of_the_selected_checkouts_measurement(
+    selected_checkouts, tmp_path,
+):
+    selected, _, roots = selected_checkouts
+    repo = roots[selected]
+    sibling = roots["shipping" if selected == "invoice" else "invoice"]
+    (sibling / "secret.local").write_text("private")
+    (repo / "settings.local").write_text(selected)
+    (repo / "alias.local").symlink_to(sibling / "secret.local")
+    redirect = tmp_path / "redirect"
+    redirect.symlink_to(sibling)
+    (repo / "cache.local").symlink_to(redirect)
+    tree = tmp_path / "measurement"
+    tree.mkdir()
+
+    with checked_trees.gitignored_files_linked(repo, tree, []):
+        assert linked_paths(tree) == {"settings.local": repo / "settings.local"}
+        assert (tree / "settings.local").read_text() == selected
+
+
+@pytest.mark.parametrize("revision", ["HEAD", None], ids=["committed", "working"])
+def test_metrics_keep_local_packages_and_sources_without_exposing_sibling_dependencies(selected_checkouts, revision):
+    selected, _, roots = selected_checkouts
+    repo = roots[selected]
+    sibling = roots["shipping" if selected == "invoice" else "invoice"]
+    package = repo / "packages/invoices"
+    package.mkdir(parents=True)
+    (package / "index.js").write_text("export const total = 100;")
+    commit_all(repo, "Track the invoice source")
+    (package / "orders.json").write_text("[100]")
+    (package / "current.js").symlink_to("index.js")
+    local = repo / "app/node_modules/@store/invoices"
+    local.mkdir(parents=True)
+    (local / "version").write_text(selected)
+    foreign = sibling / "node_modules"
+    foreign.mkdir()
+    (foreign / "version").write_text("private")
+    (repo / "node_modules").symlink_to(foreign)
+    (repo / "web").mkdir()
+    (repo / "web/node_modules").symlink_to(foreign)
+    redirect = package / "redirect"
+    redirect.symlink_to(foreign)
+    (package / "node_modules").symlink_to(redirect)
+
+    with checked_tree(repo, revision, "HEAD", []) as tree:
+        assert (tree / "packages/invoices/index.js").read_text() == "export const total = 100;"
+        if revision is None:
+            assert (tree / "packages/invoices/orders.json").read_text() == "[100]"
+            current = tree / "packages/invoices/current.js"
+            assert current.is_symlink()
+            assert current.read_text() == "export const total = 100;"
+        assert (tree / "app/node_modules/@store/invoices/version").read_text() == selected
+        excluded = ("node_modules", "web/node_modules", "packages/invoices/node_modules", "packages/invoices/redirect")
+        exposed = {
+            path for path in excluded if (tree / path).is_symlink() or (tree / path).exists()
+        }
+        assert exposed == set()
+
+
+def test_dependencies_redirected_to_other_worktrees_stay_out_of_the_selected_checkouts_measurement(
+    selected_checkouts, tmp_path,
+):
+    selected, _, roots = selected_checkouts
+    repo = roots[selected]
+    sibling = roots["shipping" if selected == "invoice" else "invoice"]
+    foreign = sibling / "node_modules"
+    foreign.mkdir()
+    (foreign / "version").write_text("private")
+    local = repo / "app/node_modules"
+    local.mkdir(parents=True)
+    (local / "version").write_text(selected)
+    (repo / "node_modules").symlink_to(foreign)
+    redirect = tmp_path / "redirect"
+    redirect.symlink_to(sibling)
+    (repo / "web").mkdir()
+    (repo / "web/node_modules").symlink_to(redirect / "node_modules")
+    tree = tmp_path / "measurement"
+    tree.mkdir()
+
+    links = checked_trees.link_dependencies(repo=repo, tree=tree)
+
+    assert links == [tree / "app/node_modules"]
+    assert linked_paths(tree) == {"app/node_modules": local}
+    assert (tree / "app/node_modules/version").read_text() == selected
+
+
+@pytest.fixture
+def checkout_with_sibling_marker(selected_checkouts):
+    selected, _, roots = selected_checkouts
+    sibling = roots["shipping" if selected == "invoice" else "invoice"]
+    marker = sibling / "private.local"
+    marker.write_text(sibling.name)
+    return roots[selected], marker
+
+
+@pytest.mark.parametrize("target", ["file", "directory", "dangling", "cycle"])
+def test_ignored_directories_only_share_resolvable_links_outside_sibling_worktrees(
+    checkout_with_sibling_marker, tmp_path, target,
+):
+    repo, marker = checkout_with_sibling_marker
+    cache = repo / "cache.local/compiled"
+    cache.mkdir(parents=True)
+    alias = cache / "latest"
+    redirect = tmp_path / "redirect"
+    redirect.mkdir()
+    (redirect / "current").symlink_to(marker.parent)
+    alias.symlink_to({
+        "file": marker,
+        "directory": redirect,
+        "dangling": cache / "missing",
+        "cycle": alias,
+    }[target])
+    safe = repo / "reports.local"
+    safe.mkdir()
+    (safe / "version").write_text(repo.name)
+    (safe / "current").symlink_to("version")
+    tree = tmp_path / "measurement"
+    tree.mkdir()
+
+    with checked_trees.gitignored_files_linked(repo, tree, []):
+        assert linked_paths(tree) == {"reports.local": safe}
+        assert (tree / "reports.local/current").read_text() == repo.name
+        assert not (tree / "cache.local").exists()
+    assert linked_paths(tree) == {}
+
+
+@pytest.mark.parametrize("package", ["invoices", "@store/invoices"])
+def test_dependencies_keep_local_commands_without_sharing_packages_from_sibling_worktrees(
+    checkout_with_sibling_marker, tmp_path, package,
+):
+    repo, marker = checkout_with_sibling_marker
+    alias = repo / "web/node_modules" / package
+    alias.parent.mkdir(parents=True)
+    alias.symlink_to(marker.parent)
+    local = repo / "app/node_modules"
+    (local / ".bin").mkdir(parents=True)
+    (local / "compiler").mkdir()
+    (local / "compiler/cli.js").write_text(repo.name)
+    (local / ".bin/compile").symlink_to("../compiler/cli.js")
+    tree = tmp_path / "measurement"
+    tree.mkdir()
+
+    links = checked_trees.link_dependencies(repo=repo, tree=tree)
+
+    assert links == [tree / "app/node_modules"]
+    assert (tree / "app/node_modules/.bin/compile").read_text() == repo.name
+    assert not (tree / "web/node_modules").exists()
+
+
+@pytest.mark.parametrize("source", ["installation", "command"])
+def test_checked_tree_skips_primary_node_tools_that_expose_a_sibling_worktree(
+    selected_checkouts, checkout_with_sibling_marker, monkeypatch, source,
+):
+    repo, marker = checkout_with_sibling_marker
+    _, _, roots = selected_checkouts
+    (repo / "package.json").write_text("{}\n")
+    commit_all(repo, "Track the selected application manifest")
+    relative = Path("tools/node_modules")
+    foreign = marker.parent / relative
+    (foreign / ".bin").mkdir(parents=True)
+    (foreign / ".bin/tsc").write_text(marker.read_text())
+    installed = roots["primary"] / relative
+    installed.parent.mkdir()
+    if source == "installation":
+        installed.symlink_to(foreign)
+    else:
+        (installed / ".bin").mkdir(parents=True)
+        (installed / ".bin/tsc").symlink_to(foreign / ".bin/tsc")
+    monkeypatch.setattr(checked_trees, "NODE_TOOLS_BIN", installed / ".bin")
+
+    with checked_tree(repo, "HEAD", "HEAD", []) as tree:
+        with pytest.raises(FileNotFoundError):
+            (tree / relative).lstat()
 
 
 def test_clean_checkout_matches_the_pinned_commit_on_a_branch_or_detached_head(tmp_path):
@@ -250,6 +543,7 @@ def test_checked_tree_from_linked_worktree_can_run_the_primary_checkouts_pinned_
     })
     for module in (CHECKOUT_SCRIPTS / "quality_metrics").glob("*.py"):
         shutil.copy2(module, repo / modules / module.name)
+    shutil.copy2(CHECKOUT_SCRIPTS / "reserved_checkout.py", repo / scripts)
     helper = Path("hooks/lib/installed_tool_paths.py")
     destination = repo / scripts.parent / helper
     destination.parent.mkdir(parents=True)

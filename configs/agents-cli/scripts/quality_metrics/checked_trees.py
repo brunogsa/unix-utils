@@ -11,11 +11,14 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+from quality_metrics.checkout_sources import is_safe_source
 from quality_metrics.dependency_trees import extract_tree_at
 from quality_metrics.node_tools_install import LOCAL_NODE_MODULES, NODE_TOOLS_BIN
 from quality_metrics.tools import ToolError, run_command, run_tool
+from reserved_checkout import provisioned_dependency
 
 DEPENDENCY_DIRECTORY = "node_modules"
+EXCLUDE_WORKTREES = ":(exclude,top).worktrees"
 
 
 @contextmanager
@@ -36,7 +39,7 @@ def checked_tree(repo_dir, head_ref, base_ref, config_names):
             _extract_head(repo, head_ref, tree)
         else:
             _copy_working_files(repo, tree)
-        _pin_configs_to_base(repo, tree, base_ref, config_names)
+        _pin_configs_to_base(repo, tree, base_ref, config_names, working=not head_ref)
         link_dependencies(repo=repo, tree=tree)
         _link_installed_node_tools(repo=repo, tree=tree)
         yield tree
@@ -51,20 +54,41 @@ def _extract_head(repo, head_ref, tree):
 
 def _copy_working_files(repo, tree):
     listed = run_tool(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=repo
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", EXCLUDE_WORKTREES],
+        cwd=repo,
     ).split("\0")
     for name in filter(None, listed):
-        source = repo / name
-        if source.is_file() or source.is_symlink():
-            (tree / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, tree / name, follow_symlinks=False)
+        relative = Path(name)
+        if DEPENDENCY_DIRECTORY in relative.parts or _has_linked_parent(root=repo, relative=relative):
+            continue
+        source = repo / relative
+        destination = tree / relative
+        if source.is_symlink():
+            _copy_local_link(repo=repo, tree=tree, relative=relative)
+        elif source.is_file():
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination, follow_symlinks=False)
+
+
+def _copy_local_link(*, repo, tree, relative):
+    source = repo / relative
+    if not is_safe_source(repo, source):
+        return
+    target = source.resolve(strict=True).relative_to(repo.resolve())
+    destination = tree / relative
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.symlink_to(os.path.relpath(tree / target, destination.parent))
+
+
+def _has_linked_parent(*, root, relative):
+    return any((root / parent).is_symlink() for parent in relative.parents if parent.parts)
 
 
 def _is_config(path, config_names):
     return any(fnmatch.fnmatch(Path(path).name, pattern) for pattern in config_names)
 
 
-def _pin_configs_to_base(repo, tree, base_ref, config_names):
+def _pin_configs_to_base(repo, tree, base_ref, config_names, *, working):
     base_files = run_tool(
         ["git", "ls-tree", "-r", "-z", "--name-only", base_ref], cwd=repo
     ).split("\0")
@@ -76,6 +100,8 @@ def _pin_configs_to_base(repo, tree, base_ref, config_names):
             if relative not in base_configs and _is_config(relative, config_names):
                 path.unlink()
     for name in sorted(base_configs):
+        if working and _has_linked_parent(root=repo, relative=Path(name)):
+            raise ToolError(f"{name} sits under a symlink in the working tree")
         text = run_tool(["git", "show", f"{base_ref}:{name}"], cwd=repo)
         _write_fresh_file(tree, name, text)
 
@@ -117,7 +143,7 @@ def gitignored_files_linked(repo_dir, tree, config_names):
     links = []
     try:
         for name in _gitignored_names(repo):
-            if _is_linkable(tree, name, config_names):
+            if _is_linkable(tree, name, config_names) and is_safe_source(repo, repo / name):
                 link = tree / name
                 link.parent.mkdir(parents=True, exist_ok=True)
                 link.symlink_to(repo / name)
@@ -130,7 +156,8 @@ def gitignored_files_linked(repo_dir, tree, config_names):
 
 def _gitignored_names(repo):
     listed = run_tool(
-        ["git", "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"],
+        ["git", "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory",
+         "--", EXCLUDE_WORKTREES],
         cwd=repo,
     ).split("\0")
     return [name.rstrip("/") for name in listed if name]
@@ -138,7 +165,7 @@ def _gitignored_names(repo):
 
 def _is_linkable(tree, name, config_names):
     path = Path(name)
-    is_excluded = DEPENDENCY_DIRECTORY in path.parts or ".git" in path.parts
+    is_excluded = bool({DEPENDENCY_DIRECTORY, ".git", ".worktrees"}.intersection(path.parts))
     if is_excluded or _is_config(name, config_names):
         return False
     link = tree / path
@@ -147,17 +174,36 @@ def _is_linkable(tree, name, config_names):
     return not any((tree / parent).is_symlink() for parent in path.parents)
 
 
+def _dependency_source(repo, source):
+    is_task_link = repo.parent.name == ".worktrees" and source.parent == repo and source.is_symlink()
+    if is_task_link:
+        return provisioned_dependency(repo, source.name)
+    if is_safe_source(repo, source):
+        return source
+    return None
+
+
 def link_dependencies(*, repo, tree):
+    links = []
     for current, directories, _ in os.walk(repo):
+        directories[:] = [
+            name for name in directories if name not in (".git", ".worktrees")
+        ]
         if DEPENDENCY_DIRECTORY in directories:
-            relative = (Path(current) / DEPENDENCY_DIRECTORY).relative_to(repo)
+            directories.remove(DEPENDENCY_DIRECTORY)
+            source = Path(current) / DEPENDENCY_DIRECTORY
+            dependency = _dependency_source(repo, source)
+            if dependency is None:
+                continue
+            relative = source.relative_to(repo)
+            if any((tree / parent).is_symlink() for parent in relative.parents):
+                continue
             link = tree / relative
             link.parent.mkdir(parents=True, exist_ok=True)
             if not link.exists() and not link.is_symlink():
-                link.symlink_to(repo / relative)
-        directories[:] = [
-            name for name in directories if name not in (DEPENDENCY_DIRECTORY, ".git")
-        ]
+                link.symlink_to(dependency)
+                links.append(link)
+    return links
 
 
 def _link_installed_node_tools(*, repo, tree):
@@ -196,6 +242,8 @@ def _node_tools_path_in_checkout(repo, installed):
     if target.returncode != 0 or Path(target.stdout.rstrip("\n")).resolve() != source_common_dir.resolve():
         return None
     source_path = installed.parent.resolve() / installed.name
+    if not is_safe_source(source_root, source_path):
+        return None
     try:
         return source_path.relative_to(source_root.resolve())
     except ValueError:

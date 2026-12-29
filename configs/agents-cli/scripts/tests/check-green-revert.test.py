@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ab_eval_test_support import git_environment as git_environment
 from ab_eval_test_support import private_git_environment
 from python_cli import run_python_cli
+from worktree_test_support import CAPACITY, assert_slot_reusable, lifecycle, reserve, reserve_last_slot, track_instructions
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
@@ -215,6 +216,73 @@ class TestProvenGreen:
         }
 
 
+@pytest.fixture
+def pytest_launcher(tmp_path, environment):
+    launcher = tmp_path / "pytest"
+    launcher.write_text(
+        f"#!{sys.executable} -E\n"
+        "import sys\n"
+        "from pytest import console_main\n"
+        "assert sys.flags.ignore_environment\n"
+        "sys.exit(console_main())\n",
+        encoding="utf-8",
+    )
+    launcher.chmod(0o755)
+    environment["PATH"] = f"{tmp_path}{os.pathsep}{environment['PATH']}"
+    return launcher
+
+
+class TestPytestCaches:
+    @pytest.mark.parametrize("runner", [f"{sys.executable} -m pytest", "pytest"])
+    def test_should_replay_both_invoice_runs_with_the_caller_options_and_release_the_slot(
+        self, repo, environment, pytest_launcher, runner, green_revert, capsys
+    ):
+        options_check = (
+            "def pytest_configure(config):\n"
+            "    assert config.cache is not None\n"
+            "    assert config.option.strict_markers\n"
+            "    assert config.invocation_params.args == ('-q', 'test_invoice.py')\n"
+        )
+        record(repo, environment, {"conftest.py": options_check}, "test: require invoice runner options")
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        environment.update(reserve_last_slot(repo), PYTEST_ADDOPTS="--strict-markers")
+        command = f"{runner} -q test_invoice.py"
+        arguments = check_arguments(repo, red, green, command)
+
+        with patch.dict(os.environ, environment, clear=True), patch.object(tempfile, "tempdir", environment["TMPDIR"]):
+            status = green_revert.main(arguments)
+            caller_environment = os.environ.copy()
+
+        output = capsys.readouterr()
+        assert status == 0, output.err
+        assert json.loads(output.out) == {
+            "red_commit": red, "green_commit": green, "reverted_exit": 1,
+            "reverted_is_intent_failure": True, "green_exit": 0, "verdict": "PASS",
+        }
+        assert arguments[-1] == command
+        assert caller_environment == environment
+        assert list(Path(environment["TMPDIR"]).iterdir()) == []
+        assert len(run_git(repo, environment, "worktree", "list").splitlines()) == 1
+        assert_slot_reusable(repo, environment)
+
+    def test_should_hold_the_slot_and_preserve_unknown_files_under_pytest_cache(
+        self, red_green_repo, environment, pytest_launcher
+    ):
+        repo, red, green = red_green_repo
+        reserve(repo, "batch", CAPACITY - 1)
+        command = "pytest test_invoice.py && mkdir -p .pytest_cache && echo notes > .pytest_cache/review"
+
+        result, report = check_cli(repo, environment, red, green, command)
+
+        assert (result.returncode, report["verdict"], report["reverted_exit"]) == (1, "FAIL", None)
+        checkout, = (repo / ".worktrees").iterdir()
+        assert (checkout / ".pytest_cache/review").read_text() == "notes\n"
+        assert ".pytest_cache/review" in result.stderr
+        assert run_git(checkout, environment, "diff", "--cached", "--name-only") == ""
+        assert reserve(repo, "waiting")["status"] == "queued"
+        assert list(Path(environment["TMPDIR"]).iterdir()) == []
+
+
 class TestUnprovenGreen:
     def test_should_fail_when_the_tests_without_green_fail_on_a_not_implemented_throw_before_asserting(
         self, repo, environment
@@ -279,18 +347,160 @@ class TestUnusableCommits:
 
 
 class TestThrowawayCheckout:
-    def test_should_run_the_tests_in_a_temp_checkout_that_is_gone_afterwards(
+    def test_should_run_both_commands_in_one_managed_checkout_and_release_the_last_slot(
         self, tmp_path, red_green_repo, environment
     ):
         repo, red, green = red_green_repo
         marker = tmp_path / "checkout-path.txt"
 
-        check_cli(repo, environment, red, green, f"pwd >> {marker}; {TEST_COMMAND}")
+        reserve(repo, "batch", CAPACITY - 1)
+        stale = tmp_path / "stale"
+        run_git(repo, environment, "worktree", "add", "--detach", str(stale))
+        shutil.rmtree(stale)
+        before = run_git(repo, environment, "worktree", "list", "--porcelain")
 
-        checkout_paths = marker.read_text(encoding="utf-8").split() if marker.exists() else []
+        result, report = check_cli(repo, environment, red, green, f"pwd >> {marker}; {TEST_COMMAND}")
+
+        assert report["verdict"] == "PASS", result.stderr
+        checkout_paths = marker.read_text(encoding="utf-8").splitlines()
         assert len(checkout_paths) == 2
-        assert all(path.startswith(environment["TMPDIR"]) for path in checkout_paths)
+        assert checkout_paths[0] == checkout_paths[1]
+        assert all(Path(path).parent == repo.resolve() / ".worktrees" for path in checkout_paths)
         assert [Path(path).exists() for path in checkout_paths] == [False, False]
+        assert run_git(repo, environment, "worktree", "list", "--porcelain") == before
+        assert reserve(repo, "next")["status"] == "reserved"
+        assert reserve(repo, "overflow")["status"] == "queued"
+
+    def test_should_queue_before_running_either_command_when_the_repository_is_full(
+        self, tmp_path, red_green_repo, environment
+    ):
+        repo, red, green = red_green_repo
+        marker = tmp_path / "ran"
+        reserve(repo, "batch", CAPACITY)
+        before = snapshot_files(repo)
+
+        result, report = check_cli(repo, environment, red, green, f"touch {marker}; {TEST_COMMAND}")
+
+        assert not marker.exists()
+        assert (result.returncode, report["verdict"], report["green_exit"]) == (1, "FAIL", None)
+        assert "queued" in result.stderr
+        assert snapshot_files(repo) == before
+
+    def test_should_reuse_the_last_delegated_slot_twice_without_passing_ownership_to_test_commands(
+        self, tmp_path, repo, environment
+    ):
+        track_instructions(repo)
+        install_ignored_test_runner(repo, environment)
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        delegation = reserve_last_slot(repo)
+        marker = tmp_path / "runs"
+        command = (
+            f'pwd >> {marker}; test -z "$HARNESS_WORKTREE_SLOT" && test -L CLAUDE.md && '
+            f'test -L node_modules && {IGNORED_RUNNER_COMMAND}'
+        )
+
+        for _ in range(2):
+            result, report = check_cli(repo, {**environment, **delegation}, red, green, command)
+            assert report["verdict"] == "PASS", result.stderr
+            assert_slot_reusable(repo, delegation)
+
+        assert marker.read_text().splitlines() == [str(repo.resolve() / ".worktrees/autumn-verification")] * 4
+        assert (repo / "CLAUDE.md").readlink() == Path("AGENTS.md")
+        assert (repo / "AGENTS.md").read_text() == "Keep the invoice totals precise.\n"
+        assert (repo / IGNORED_RUNNER_COMMAND).is_file()
+
+    @pytest.mark.parametrize(("change", "retained", "content"), [
+        ("echo notes > draft", "draft", "notes\n"),
+        ("echo private > .env.local", ".env.local", "private\n"),
+        ("echo later >> invoice.py", "invoice.py", REAL_SOURCE + "later\n"),
+        ("echo local > CLAUDE.md", "AGENTS.md", "local\n"),
+    ])
+    def test_should_stop_before_reverting_and_keep_the_slot_and_unexpected_edits(
+        self, repo, environment, change, retained, content
+    ):
+        track_instructions(repo)
+        record(repo, environment, {".gitignore": ".env*\n"}, "ignore local settings")
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        reserve(repo, "batch", CAPACITY - 1)
+
+        result, report = check_cli(repo, environment, red, green, f"{TEST_COMMAND} && {change}")
+
+        assert (result.returncode, report["verdict"]) == (1, "FAIL")
+        held = list((repo / ".worktrees").glob("*"))
+        assert len(held) == 1
+        checkout = held[0]
+        assert str(checkout) in result.stderr
+        assert (checkout / retained).read_text() == content
+        assert run_git(checkout, environment, "diff", "--cached", "--name-only") == ""
+        assert reserve(repo, "waiting")["status"] == "queued"
+
+    @pytest.mark.parametrize(("phase", "source"), [
+        pytest.param("before-revert", REAL_SOURCE, id="before-revert"),
+        pytest.param("before-restore", STUB_SOURCE, id="before-restore"),
+    ])
+    def test_should_keep_the_delegated_checkout_and_slot_when_a_clean_filter_hides_edits(
+        self, repo, environment, tmp_path, phase, source,
+    ):
+        run_git(repo, environment, "config", "filter.invoice.clean", "sed '/^private_amount = 17$/d'")
+        record(repo, environment, {".gitattributes": "invoice.py filter=invoice\n"}, "Normalize invoice drafts")
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        delegation = reserve_last_slot(repo)
+        marker = tmp_path / "clean-diff"
+        condition = "git diff --cached --quiet" if phase == "before-revert" else "! git diff --cached --quiet"
+        command = (
+            f"if {condition}; then echo 'private_amount = 17' >> invoice.py && "
+            f"git diff --quiet -- invoice.py && git add invoice.py && git show :invoice.py > {marker}; fi; "
+            f"{TEST_COMMAND}"
+        )
+
+        result, report = check_cli(repo, {**environment, **delegation}, red, green, command)
+
+        assert marker.read_text() == source
+        assert (result.returncode, report["verdict"]) == (1, "FAIL")
+        checkout = repo / ".worktrees/autumn-verification"
+        assert str(checkout) in result.stderr
+        assert (checkout / "invoice.py").read_bytes() == (source + "private_amount = 17\n").encode()
+        assert run_git(checkout, environment, "show", ":invoice.py") == source.strip()
+        assert reserve(repo, "waiting")["status"] == "queued"
+
+    def test_should_retain_a_staged_replacement_made_after_the_exact_revert(self, repo, environment, tmp_path):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        marker = tmp_path / "staged"
+        command = (
+            f"git show :invoice.py >> {marker}; "
+            "if ! git diff --cached --quiet; then echo review > invoice.py && git add invoice.py; fi; "
+            f"{TEST_COMMAND}"
+        )
+
+        result, report = check_cli(repo, environment, red, green, command)
+
+        assert marker.read_text() == REAL_SOURCE + STUB_SOURCE
+        assert (result.returncode, report["verdict"]) == (1, "FAIL")
+        held = list((repo / ".worktrees").glob("*"))
+        assert len(held) == 1
+        assert str(held[0]) in result.stderr
+        assert run_git(held[0], environment, "show", ":invoice.py") == "review"
+        assert run_git(repo, environment, "show", ":invoice.py") == REAL_SOURCE.strip()
+
+    @pytest.mark.parametrize(("replacement", "link", "target"), [
+        ("ln -s invoice.py other", "other", "invoice.py"),
+        ("unlink node_modules && ln -s invoice.py node_modules", "node_modules", "invoice.py"),
+    ])
+    def test_should_keep_unrelated_links_and_replaced_dependencies_for_inspection(
+        self, repo, environment, replacement, link, target
+    ):
+        install_ignored_test_runner(repo, environment)
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        before = snapshot_files(repo / "node_modules")
+
+        result, report = check_cli(repo, environment, red, green, f"{TEST_COMMAND} && {replacement}")
+
+        assert (result.returncode, report["verdict"]) == (1, "FAIL")
+        held = list((repo / ".worktrees").glob("*"))
+        assert len(held) == 1
+        assert str(held[0]) in result.stderr
+        assert (held[0] / link).readlink() == Path(target)
+        assert snapshot_files(repo / "node_modules") == before
 
     def test_should_leave_the_real_working_tree_and_its_worktree_list_unchanged_after_a_passing_check(
         self, red_green_repo, environment
@@ -320,6 +530,29 @@ class TestThrowawayCheckout:
 
 
 class TestInstalledDependencies:
+    def test_green_runs_the_tasks_provisioned_dependency_and_preserves_the_primary_installation(
+        self, repo, environment
+    ):
+        install_ignored_test_runner(repo, environment)
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        installed = repo / "node_modules"
+        before = snapshot_files(installed)
+        slot, = reserve(repo, "invoice")["slots"]
+        task = lifecycle(
+            repo, "create", "invoice", "--slot", slot, "--base", green, "--branch", "invoice",
+            "--require", "node_modules",
+        )
+        checkout = Path(task["path"])
+        link = checkout / "node_modules"
+        assert link.readlink() == installed.resolve()
+
+        result, report = check_cli(checkout, environment, red, green, IGNORED_RUNNER_COMMAND)
+
+        assert result.returncode == 0, result.stderr
+        assert (report["green_exit"], report["reverted_exit"], report["verdict"]) == (0, 1, "PASS")
+        assert snapshot_files(installed) == before
+        assert link.readlink() == installed.resolve()
+
     def test_should_pass_with_a_tool_from_gitignored_node_modules_without_modifying_the_original_checkout(
         self, repo, environment
     ):

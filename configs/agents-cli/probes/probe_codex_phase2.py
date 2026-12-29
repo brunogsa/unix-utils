@@ -403,14 +403,16 @@ def test_should_open_the_other_tool_with_the_handoff_prompt(tool):
     if shutil.which(tool) is None:
         pytest.skip(f"{tool} binary is not on PATH")
     require_tmux()
-    with detached_worktree(prefix="probe-lateral-") as work_dir:
-        run_handoff_to(tool, work_dir)
-
-
-def run_handoff_to(tool, work_dir):
-    prompt_file = work_dir / "prompt.md"
     prompt, marker = handoff_prompt()
-    prompt_file.write_text(prompt)
+    with detached_worktree(prefix="probe-lateral-", instructions=("prompt.md", prompt.encode())) as work_dir:
+        run_handoff_to(tool, work_dir, marker=marker)
+
+
+def run_handoff_to(tool, work_dir, *, marker=None):
+    prompt_file = work_dir / "prompt.md"
+    if marker is None:
+        prompt, marker = handoff_prompt()
+        prompt_file.write_text(prompt)
     before = list_window_ids()
     window = None
     try:

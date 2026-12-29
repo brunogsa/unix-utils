@@ -1,160 +1,93 @@
 ---
 name: git-worktrees
-description: "Run independent items concurrently, one git worktree each, then merge back so history reads sequential. Trigger: an orchestrator has 2+ dispatchable items to fan out - implement's parallel wave, or any fan-out that would share one index."
+description: "Use when a task, PR or check needs an isolated Git index. Reserve capacity, create and inspect disposable worktrees, then remove verified ones. Return paths and holds. For an existing checkout, provision only requested inputs."
 ---
 
-# Parallel execution in per-item worktrees
+# Manage isolated Git worktrees
 
-Give concurrent tasks separate worktrees so each can stage changes in its own Git index. To prepare an existing checkout, use the standalone operation below.
+Give each assigned item its own checkout and index, even when only one item is ready. For a caller-owned checkout, use only [Provision an existing checkout](#provision-an-existing-checkout).
 
-Dispatch a single item in the main tree. Sequential runs need no new worktrees.
+For plans, [implement](../implement/SKILL.md) owns scheduling, readiness, acceptance, integration and publication. [Swarm](../swarm/SKILL.md) coordinates workers and confirms when they and their subprocesses have stopped. Only the coordinator manages the assigned branches and worktrees.
 
-The caller checks dependencies to identify independent items. Never ask the user which items can run in parallel.
+On pause, preserve all checkouts, reservations and refs. Wait for authorized [recovery](#recover-the-same-run). Never fall back to the main checkout, change another session's index or delete anything to make room.
+
+## Provision an existing checkout
+
+Use this operation only when the caller supplies the original root, an existing destination and required relative paths, such as a plan and optional spec. Verify both roots and the destination's Git registration. Never adopt, reserve, dispatch, merge or clean up the caller's checkout.
+
+Use tracked inputs from the selected commit. For each required untracked input or ignored dependency, verify its source outside `.worktrees/`. Link the absolute source at the same relative path. Reject traversal, symlink redirects and conflicting targets. Preserve existing files and links on retry.
+
+Omit secrets by default. Copy an explicitly authorized `.env*` file privately at the same relative path. Never search sibling checkouts for inputs. Return the destination path, missing inputs and conflicts. Hold dispatch until the caller resolves them.
 
 ## What the caller supplies
 
-Require only these four inputs.
+For each disposable checkout, require a unique run ID, item ID, full verified base commit, checkout kind and peak number of simultaneous extra checkouts. Start each ID with an ASCII letter or digit. Use only ASCII letters, digits, dots, underscores and hyphens.
 
-- **The candidate set** lists the IDs of items whose dependencies the caller has verified. This skill never reads a dependency graph.
+Use [worktree-lifecycle.py](scripts/worktree-lifecycle.py) from a checkout of the target repository. Run `python3 <script> <action> --run <run> --item <item>`. Add `--slot <slot>` for every action except `reserve`. Read the JSON status and exit code. Hold on refusal, missing evidence or an unexpected result.
 
-- **One file list per candidate** names the paths that item expects to touch. Both checks below use these lists.
-- **A base commit** gives every worktree the same starting point. Look up the SHA of HEAD once and use it for all worktrees in the set.
+## Reserve capacity
 
-- **A slug** is a short name unique to this run. Include it in branch names and worktree paths so concurrent runs cannot use the same names.
+Run `reserve` with `--helpers <count>`, including zero. [Worktree capacity](../../scripts/worktree_capacity.py) locks the shared Git directory and reserves the whole request atomically across sessions. The 128 slots per repository count pending, active and retained checkouts once each, including detached helpers. Caller-owned checkouts do not count. A reservation grants no worker capacity.
 
-This skill handles the remaining checks and operations.
+For a new PR, use the first task’s `--item` and add `--integration <pr-item>`. This reserves the PR, first task and helpers in one operation. Use the separate `integration` slot for the PR and `slots` for the task and helpers.
 
-Each extra input would add another requirement for every new caller.
-
-## Eligibility - two file predicates the caller has not checked
-
-Dependencies determine execution order. Two independent items can still edit the same file and conflict during the merge.
-
-Run both checks on the candidate set.
-
-- **Check for shared files between candidates** by comparing each pair of file lists.
-
-- **Exclude items that touch uncommitted paths in the main tree.** Find those paths with `git status --porcelain`.
-
-  A fast-forward merge would stop to avoid overwriting local changes.
-
-When items share a file, keep the one with the lowest ID. Reconsider the others in a later round after that item merges.
-
-Run at most 4 items together. More worktrees compete for disk access and test runners. The queue of branches to merge grows while saving little time.
-
-If fewer than 2 items remain, return them to the caller to run in the main tree. Create no worktrees.
+- On `queued`, return the whole request to the caller's queue, even on exit 0. Create nothing. Have the caller recheck readiness when capacity changes.
+- On `reserved`, save the ordered `slots` with the owner. The first belongs to the item. Give each concurrent helper a different remaining slot.
 
 ## Naming and creating each worktree
 
-Create one sibling checkout per item at `<repo>/../<repo>-<worktree-slug>`.
+Run `create` with `--base <full-commit>` and the options for that item. Record the destination now so cleanup can verify the accepted commit independently.
 
-Use `<slug>-t<id>` as the worktree slug. For the repo name, use the last part of the checkout directory's path.
+| Item | Options |
+| --- | --- |
+| Temporary task branch | `--kind task --branch <new-branch> --destination <local-integration-branch>` |
+| Pull request | `--kind pr --branch <new-branch> --destination <remote>/<new-branch>` |
+| Detached check | `--detach` |
 
-The repo name and item ID keep worktree names distinct. A directory beside the repo survives reboots that clear temporary storage.
+For a fresh checkout of an existing PR branch, add `--existing-pr` with its exact local tip as the base. Require an unoccupied branch and verify its tip equals or precedes the matching remote tip. Fetch and verify the remote again on retry. Never adopt a checkout or retarget an unrelated branch.
 
-```bash
-git worktree add -b "parallel/<slug>/t<id>" "<repo-root>/../<repo>-<slug>-t<id>" "<base-sha>"
-```
+Even from a linked checkout, the helper uses `<primary-checkout>/.worktrees/<run>-<item>/`. Extra slots append `-<slot>` to the directory name. Reject collisions, symlinked paths and nested worktrees. The helper preserves other local `info/exclude` rules and verifies `/.worktrees/` before creation.
 
-Use the captured base commit even if `HEAD` moves. All worktrees need the same base for a predictable merge order.
+Repeat `--require <name>` only for required, ignored, nonhidden directories directly under the primary root. Treat links as read-only. If dependencies will change, install a private copy instead. Never import sibling dependencies or secrets. Limit tests, scans and indexing to the selected checkout.
 
-Each worktree starts clean at that commit. Its diff contains only that item's edits, so you can stage changes without separating them from uncommitted edits in the main tree.
+Route caches and temporary outputs outside the checkout. For a known reproducible output, pass `--expected-output` with a JSON object containing `run`, relative `path` and lowercase hexadecimal `sha256`. Repeat for each file. Never approve an unexpected file by hashing it after the fact.
 
-### Provision an existing checkout
+The helper records intent and verified results in the shared Git directory. Before work starts, use `inspect` to check the disposable owner, path, filesystem identity, Git registration, branch, initial commit and links. It expects HEAD at the base.
 
-The caller supplies the original checkout, the existing destination worktree and the relative paths of required untracked files or directories.
+After verified progress, pass `--expected-tip <full-sha>` to inspect that exact descendant. Never derive the expected tip from the checkout being checked. Return the verified `ready` path and branch for the caller to record before dispatch.
 
-Parallel tasks may also need local dependency directories. When preparing one unit at a time, the caller supplies its plan and optional spec. Return the destination path and any missing inputs.
+## Delegate detached checks
 
-For each required untracked input, create a symlink at the same relative path in the destination. Use the absolute source path.
+For [reserved checkout](../../scripts/reserved_checkout.py) checks, set `HARNESS_WORKTREE_RUN`, `HARNESS_WORKTREE_ITEM` and `HARNESS_WORKTREE_SLOT` together for that helper process only. Pass the item's owner and one extra slot. Standalone checks omit all three and reserve independently.
 
-Both worktrees then see edits to a plan, spec or shared note. Use the checked-out commit for tracked inputs already present.
+The helper verifies vacancy, creates a detached checkout and returns it after use. Reuse a delegated slot only after `vacant` confirms removal while retaining the reservation. Once checks finish, run `reconcile` without `--reuse` for each vacant or unused helper slot before releasing the item.
 
-Copy `.env*` files from the checkout, including those in nested projects. Keep the same relative paths and give each worktree its own copies.
+## Clean up each eligible checkout
 
-On retry, preserve existing destination files and links. Report conflicting destinations before dispatch.
+After acceptance and required integration or publication, clean up each eligible checkout independently. Require confirmed stops for every writer in that checkout. Keep exclusive control through removal. Pass `cleanup` the full `--accepted-tip <commit>`, `--stopped` and the original receipts as repeated `--output` arguments.
 
-For parallel tasks, inspect `git ls-files --others --ignored --exclude-standard --directory` in the source checkout.
+- For a task, the recorded integration branch must contain the exact accepted commit.
+- For a PR, the retained local branch and the live published remote branch must both point to that commit. Never delete a PR branch.
+- A detached check must still point to its reserved commit.
 
-Link the ignored dependency directories that tests or hooks require, including nested `node_modules`. Strip trailing slashes before linking.
+Immediately before removal, recheck ownership, identity, registration, branch, tips, Git operations and inactivity. The [inventory check](../../scripts/checkout_inventory.py) inspects staged, unstaged, untracked and ignored contents without following links. A clean Git status alone cannot authorize removal. Compare raw tracked bytes, symlink targets and executable modes with the index, even if a Git filter reports no change.
 
-If a task changes a dependency manifest or lockfile, unlink the dependency directory and install a private copy before modifying it.
+Block changes and preserve unknown files, local data, `.env*`, [proof](../proof-standards/SKILL.md), legacy evidence and unexpected runtime outputs. Allow only verified, unchanged dependency links created for this run and reproducible outputs matching the recorded receipts.
 
-The caller still creates worktrees, assigns tasks, merges branches and cleans up. Preparing an existing worktree does none of these things.
+Let the helper use unforced `git worktree remove` and verify absence on disk and in Git. Only then may it recheck integration and delete the unchanged temporary task branch with `git branch -d`. Report `released` to the caller. Never force deletion, run `git clean`, remove recursively or sweep other runs.
 
-## The write that prevents a double dispatch
+## Recover the same run
 
-Before starting any agents, mark each item as in flight in the record the caller checks for eligible work. Record its branch and worktree path there.
+On conflict, interruption, failed cleanup or uncertainty, preserve remaining files, refs and reservations. Report path, branch, reason and pending step. Never infer ownership from age. On authorized resume, check workers, filesystem, registrations and refs against the same run, item and slot. Skip verified completions.
 
-Only this mark stops a later round from assigning the same item to a second worktree.
+- For interrupted creation, use `reconcile` to verify a checkout at its base or release a confirmed empty slot.
+  - Use `--reuse` only to retain a verified vacant slot. A moved checkout still occupies its slot.
 
-If the caller keeps no such record, start the group of tasks once. Do not add more tasks while they run.
+- For interrupted cleanup, repeat `cleanup` with the original arguments after rechecking acceptance and inactivity. The helper resumes the recorded step under the shared lock.
+  - If a branch exists after an interrupted deletion, keep it. Someone may have recreated the branch at the same commit.
 
-## Dispatch isolated work
-
-Have [swarm](../swarm/SKILL.md) coordinate eligible assignments within current capacity. Leave acceptance and integration to the caller.
-
-Add the required worktree path and branch name to each item's usual prompt.
-
-## Asking for a top-up while the wave runs
-
-When looking for more work during a run, account for tasks already in progress.
-
-Otherwise the check may mistake active work for a stalled run and wait for human intervention.
-
-Run both file checks on every new candidate. Check against files used by **active** tasks as well as finished ones in this group.
-
-## Merge-back - rebase in the worktree, fast-forward in the main tree
-
-Wait for a final result from every item. Unless the caller's chain-abort rule stops the run, merge only accepted items, one at a time, starting with the lowest ID.
-
-Ascending ID order keeps the commits in the same linear order as a sequential run.
-
-```bash
-git -C "<worktree-path>" rebase "<base-branch>"
-git -C "<repo-root>" merge --ff-only "parallel/<slug>/t<id>"
-```
-
-Rebase inside the worktree because Git refuses to rebase a branch checked out elsewhere.
-
-Rebase every branch, including the first. The first rebase does nothing, but using the same two commands avoids a special case.
-
-A rebase conflict means the check for overlapping files missed a conflict between those items.
-
-Run `git rebase --abort`. Preserve the worktree and branch, then follow the caller's halt procedure and name the branch.
-
-This lets a human inspect the conflicting changes before resolving them.
-
-## Cleanup, and the exception it carves
-
-After each merge, inspect the worktree root for `proofs/` or manual proof files returned by [proof-standards](../proof-standards/SKILL.md).
-
-Until 2027-03-18, also treat the legacy `evidences/` folder and `evidence_*.md` files as proof.
-
-If you find any proof, keep the worktree and branch. Report both so the user can clean them up after receiving the proof.
-
-Otherwise, run `git worktree remove "<worktree-path>"`. If it succeeds, run `git branch -d "parallel/<slug>/t<id>"` in a separate call.
-
-`git branch -d` refuses to delete a branch that has not merged.
-
-If removal fails, retain the worktree and branch and report both with Git's error for the user's batch cleanup. Never use `--force`, because it can erase local files.
-
-On a halt or rebase conflict, stop all cleanup. Branches may hold unmerged work. Keep every worktree and name each one in the halt message.
-
-Leave caller-created worktrees alone. They may hold material the user still needs to review.
-
-## What parallelism does not change
-
-- Only the agent coordinating the work creates branches or worktrees and starts agents. An agent assigned a task never checks anything out.
-
-- Run the caller's acceptance check for each report as it arrives. Retry a failed item in its own worktree while the others continue.
-
-- A failure or block affects only that item. Other items finish and merge normally. Apply the caller's retry and chain-abort rules as in a sequential run.
-
-An agent may see little or no history in `git log <base-sha>..HEAD` because other agents commit to their own branches.
-
-Explain this in the prompt so the agent doesn’t investigate missing commits. Agent files omit this detail.
+- Keep uncertain slots counted. Return changed capacity to the caller for a readiness check.
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) shows the workflow to human readers. Don't load it. Follow the steps above and regenerate the diagram when the workflow changes.
+The [flowchart](assets/flowchart.md) is for human readers. Never load it during execution. When changing the workflow, update the diagram and check the [lifecycle tests](scripts/tests/).
