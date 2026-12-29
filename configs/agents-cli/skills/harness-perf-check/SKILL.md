@@ -25,7 +25,7 @@ See [research](references/research.md) for evidence and policy. Count limits are
 | Target | Budget | Rationale |
 |---|---|---|
 | Full unix-utils suite | Below 125% of baseline | Match machine and worker count. |
-| Staged hook | Each check under 4s in both modes. Parallel hook at most 4s. | Personal and unix-utils audits time single-core and parallel runs on staged Python and Markdown fixtures. |
+| Staged hook | Each check under 4s in both modes. Parallel hook at most 4s. | Personal and unix-utils audits time single-core and parallel runs on staged Python, Bash and Markdown fixtures. |
 | CLAUDE.md non-blank lines | 260 | [Marker-convention re-derivation: [Why] pairs double lines-per-instruction; count is the real gate](references/research-claudemd-budgets.md#claudemd-length) |
 | CLAUDE.md characters | 40,000 | [Floor of Claude Code's "Large CLAUDE.md" startup warning](references/research-claudemd-budgets.md#claudemd-chars) |
 | CLAUDE.md `@path` imports | 0 | [Each import loads at launch but escapes every CLAUDE.md budget above](references/research-claudemd-budgets.md#claudemd-imports) |

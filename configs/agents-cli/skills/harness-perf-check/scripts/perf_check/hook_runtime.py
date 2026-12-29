@@ -8,7 +8,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TypeGuard
 
-REQUIRED_CHECKS = ("python", "ruff", "size", "density", "bullet-structure")
+from perf_check.file_listing import shared_script
+
+REQUIRED_CHECKS = ("python", "ruff", "size", "density", "bullet-structure", "bash")
 LIMIT_MS = 4000
 NS_PER_MS = 1_000_000
 
@@ -16,10 +18,14 @@ NS_PER_MS = 1_000_000
 def stage_fixture(*, repo: Path, environment: dict) -> None:
     subprocess.run(["git", "init", "--quiet", "--template="], cwd=repo, env=environment, check=True)
     source = repo / "inventory.py"
-    source.write_text("def total_units(stock: dict[str, int]) -> int:\n    return sum(stock.values())\n")
+    line_limit = shared_script("quality_metrics.size").FILE_LINES_LIMIT
+    padding = "# Exercise the Lizard size check.\n" * line_limit
+    source.write_text(padding + "def total_units(stock: dict[str, int]) -> int:\n    return sum(stock.values())\n")
+    script = repo / "inventory.sh"
+    script.write_text("#!/usr/bin/env bash\npython3 -c 'from inventory import total_units; print(total_units({}))'\n")
     guide = repo / "inventory.md"
     guide.write_text("# Inventory\n\n- Count the stock in each location.\n  - Include reserved units.\n")
-    subprocess.run(["git", "add", source.name, guide.name], cwd=repo, env=environment, check=True)
+    subprocess.run(["git", "add", source.name, script.name, guide.name], cwd=repo, env=environment, check=True)
 
 
 def has_valid_timing(value: object) -> TypeGuard[Decimal]:
