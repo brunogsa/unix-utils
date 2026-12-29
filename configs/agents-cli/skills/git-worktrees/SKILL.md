@@ -44,7 +44,9 @@ Run `create` with `--base <full-commit>` and the options for that item. Record t
 | Pull request | `--kind pr --branch <new-branch> --destination <remote>/<new-branch>` |
 | Detached check | `--detach` |
 
-For a fresh checkout of an existing PR branch, add `--existing-pr` with its exact local tip as the base. Require an unoccupied branch and verify its tip equals or precedes the matching remote tip. Fetch and verify the remote again on retry. Never adopt a checkout or retarget an unrelated branch.
+For a fresh checkout of an existing PR branch, use `--existing-pr --destination origin/<branch>`. Require an unoccupied branch and use its exact local tip as the base.
+
+Fetch from `origin` before each attempt. Verify that the local tip equals or precedes the refreshed `origin/<branch>` tracking ref and that the ref matches the live remote tip. Never adopt a checkout or retarget an unrelated branch.
 
 Even from a linked checkout, the helper uses `<primary-checkout>/.worktrees/<run>-<item>/`. Extra slots append `-<slot>` to the directory name. Reject collisions, symlinked paths and nested worktrees. The helper preserves other local `info/exclude` rules and verifies `/.worktrees/` before creation.
 
