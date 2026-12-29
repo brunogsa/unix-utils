@@ -104,6 +104,30 @@ def test_installer_protects_existing_hook_and_hooks_path(repo, external):
         assert not (repo / ".git/hooks/pre-commit").exists()
 
 
+def test_repair_installer_finishes_other_setup_before_refusing_foreign_hook(repo):
+    (repo.parent / "unix-utils").symlink_to(repo, target_is_directory=True)
+    (repo / "configs").symlink_to(SCRIPTS.parents[1], target_is_directory=True)
+    claude = repo.parent / ".claude"
+    claude.mkdir()
+    hook = repo / ".git/hooks/pre-commit"
+    hook.parent.mkdir(exist_ok=True)
+    original = "#!/bin/sh\nexit 1\n"
+    hook.write_text(original)
+    hook.chmod(0o755)
+    setup = "ln -sf ~/unix-utils/configs/agents-cli/hooks ~/.claude/"
+    install = "(cd ~/unix-utils && python3 -I configs/agents-cli/scripts/run-fast-checks.py --install) || exit 1"
+    lines = (SCRIPTS.parents[2] / "install.sh").read_text().splitlines()
+    fragment = [line for line in lines if line in (setup, install)]
+    assert sorted(fragment) == sorted([setup, install])
+    result = subprocess.run(
+        ["bash", "-c", "\n".join(fragment)], cwd=repo, text=True, capture_output=True, timeout=10
+    )
+    assert result.returncode == 1
+    assert "pre-commit" in result.stderr
+    assert hook.read_text() == original
+    assert (claude / "hooks").is_symlink()
+
+
 @pytest.mark.parametrize(
     "extra, expected, status", [("", 0, "passed"), (VALID, 1, "failed")],
     ids=["same-size", "growth"],
@@ -146,6 +170,49 @@ def fake_ruff(repo, monkeypatch, body):
     monkeypatch.setenv("PATH", f"{binary.parent}{os.pathsep}{os.environ['PATH']}")
 
 
+def test_repair_native_hook_bounds_output_and_preserves_known_failure(repo):
+    run_checks(repo, "--install", expected=0)
+    stage(repo, "orders.py", INVALID)
+    missing = "missing_cost_" + "x" * 2048
+    stage(repo, "shipping.py", f"return_cost = {missing}\n" * 400)
+    hook = repo / ".git/hooks/pre-commit"
+    start = time.monotonic()
+    with subprocess.Popen([hook], cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+        try:
+            process.wait(timeout=4.0)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        elapsed = time.monotonic() - start
+    assert elapsed <= 4.0
+    assert process.returncode == 1
+    report = json.loads((repo / ".git/fast-checks.json").read_text())
+    assert report["checks"]["python"]["status"] == "failed"
+
+
+@pytest.mark.parametrize("mode", ["staged", "review"])
+def test_repair_ruff_matches_corresponding_scope_despite_ordinary_line_shifts(repo, mode):
+    original = "def first():\n    return missing\n\n\ndef second():\n    return 0\n"
+    stage(repo, "orders.py", original)
+    git(repo, "commit", "-m", "Import order calculations")
+    base = git(repo, "rev-parse", "HEAD").stdout.strip()
+
+    def check(source, expected):
+        stage(repo, "orders.py", source)
+        options = ("--staged",)
+        if mode == "review":
+            git(repo, "commit", "-m", "Adjust order calculations")
+            head = git(repo, "rev-parse", "HEAD").stdout.strip()
+            options = ("--review", base, head)
+        return receipt(run_checks(repo, *options, expected=expected))["checks"]["ruff"]
+
+    shifted = check("subtotal = 1\n\n\n" + original, 0)
+    assert shifted["status"] == "passed"
+    moved = check("def first():\n    return 0\n\n\ndef second():\n    return missing\n", 1)
+    assert moved["status"] == "failed"
+    assert "F821" in str(moved["issues"])
+
+
 @pytest.mark.parametrize(
     "source, expected, status", [(VALID, 0, "passed"), (INVALID, 1, "failed")],
     ids=["allow-deferred", "block-known-error"],
@@ -162,7 +229,7 @@ wait
 """)
     start = time.monotonic()
     report = receipt(run_checks(repo, "--staged", expected=expected))
-    assert time.monotonic() - start < 4.5
+    assert time.monotonic() - start <= 4.0
     assert report["elapsed_ms"] <= 4000
     assert report["checks"]["python"]["status"] == status
     assert report["checks"]["ruff"]["status"] == "deferred"
