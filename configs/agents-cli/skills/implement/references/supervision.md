@@ -1,5 +1,43 @@
 # Run supervision and operator handoff
 
+## Check progress
+
+Check each outcome at handoffs, checkpoints, resume and before expensive runs, even with recovery disabled. Count costly attempts such as full rehearsals across workers, revisions and errors.
+
+Link each outcome's [scratchpad](../../scratchpad/SKILL.md) history from its task. Append before each decision. Preserve it across compaction. Count active seconds from zero, excluding pauses, human waits and downtime.
+
+```json
+{"outcome":"macOS rehearsal","holds":[],"events":[{"active_seconds":0,"kind":"checkpoint"}]}
+```
+
+List pauses, policy stops, exhausted attempts, missing permissions and pending answers in `holds`. Run the [helper](../scripts/implement-loop-state.py) from the workflow checkout. Use `--progress --help` for input details.
+
+```sh
+python3 -I configs/agents-cli/skills/implement/scripts/implement-loop-state.py --progress < "$scratchpad/progress-826-macos.json"
+```
+
+- Append `checkpoint` after any evidence at each handoff or status check. Use `before_launch` for proposed expensive runs and `launched` for actual starts.
+- Record `verified` for a reproduced defect, confirmed cause, verified fix or newly passing requirement. Reuse the same `evidence` ID for repeat results.
+- Expect one incident before attempt three or at the next checkpoint after 30 active minutes without verified progress.
+
+Follow `advice` within existing permissions and limits. On `clear`, continue normally. On `hold` or invalid input or output, defer only affected work.
+
+### Challenge the next action
+
+On `request_reader`, hold that retry. Record `reader_requested`. Immediately [dispatch one fresh read-only reviewer](../../dispatch-and-verify-agent/SKILL.md) with the outcome, attempts, evidence and proposed action. Continue independent work.
+
+On `await_diagnosis`, follow the existing request. Reconcile interrupted handoffs before replacing a failed launch. Ask the reader these questions.
+
+1. What moved us closer to delivery?
+2. What already passed and still applies?
+3. Could we solve this more simply?
+4. What must be true for this action to help? How can we cheaply disprove it?
+5. What's the smallest safe correction? Continuing unchanged is valid.
+
+Check the diagnosis. Preserve mandatory checks and fresh runs. Fix proven causes within scope. Queue broader improvements separately.
+
+Record `resolved` with a fresh `evidence` ID for that check. Only the warning clock and count restart. Note the incident, decision and subsequent result in the scratchpad.
+
 ## Supervise a run
 
 Recovery starts disabled. Only the installation operator may [enable or roll back supervision](#installation-handoff). Workers never approve their own revision. Missing or stale approval blocks automatic recovery and supervised PR writes. Report the reason and continue independent authorized work.

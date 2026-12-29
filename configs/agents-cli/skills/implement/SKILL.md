@@ -14,7 +14,7 @@ Use [after-deploy resume](references/after-deploy-resume.md) when a delivery mes
 
 `--auto` uses answers or defaults (§1.2), stopping to name missing decisions.
 
-`<task-ids>` selects plan headings by unique numeric prefix. Separate IDs with comma-space. `<PR-label(s)>` selects PR Breakdown tasks (`PR-1, PR-2`).
+Select unique task prefixes (`1, 2`) or PR Breakdown labels (`PR-1, PR-2`).
 
 `validate-delivery-report <arguments>` runs only `scripts/check-delivery-report.py` with those arguments. Return diagnostics and exit status.
 
@@ -22,13 +22,13 @@ Write `delivery-report_<slug>.md` in CWD only after completion or explicit reque
 
 ## Execution model
 
-The root owns setup, tasklist, state, worktrees, acceptance, integration, approvals, publication, commit verification and human review handoff. Dispatch asynchronously. Use configured reviewer models and a stronger root than Sonnet coders.
+The root owns setup, tasklist, state, worktrees, acceptance, integration, approvals, publication, commit verification and review handoff. Dispatch asynchronously. Use configured reviewer models and a stronger root than Sonnet coders.
 
-Keep one owner through retries and repairs. Supply plan, optional spec and history base. Verify shared tooling before dependent work. Parallelize eligible file-disjoint tasks (§5.4).
+Keep one owner through repairs and retries. [Check progress](references/supervision.md#check-progress) at checkpoints, handoffs and before expensive attempts. Supply plan, optional spec and history base. Verify shared tooling before dependent work. Parallelize eligible file-disjoint tasks (§5.4).
 
 ### Two delivery shapes, chosen at §1.2 - never by the plan
 
-Default to one PR per unit (one `PR-N` or the whole `<task-ids>` run without PR Breakdown). Explicit stacks use sequential task PRs.
+Default to one PR per unit (`PR-N` or all `<task-ids>` without PR Breakdown). Explicit stacks use sequential task PRs.
 
 ### A PR-label run is the same batch flow, repeated once per PR
 
@@ -187,7 +187,7 @@ Start each unit with this state.
 
 Persist both artifacts after every change. For interrupted `watching`, [report interruption](references/watch-after-push.md), set `presented` and stop.
 
-Supervise every unit before dispatch and on resume. Preserve pending work across compaction. Record intent before each effect and verify before advancing.
+Supervise each unit before dispatch and on resume. Preserve pending work across compaction. Record intent before acting and verify before advancing.
 
 Only installation operators may [enable recovery](references/supervision.md#installation-handoff), initially disabled. Workers cannot approve their revision. Missing or stale approval blocks automatic recovery and supervised PR writes. Report why and continue authorized independent work.
 

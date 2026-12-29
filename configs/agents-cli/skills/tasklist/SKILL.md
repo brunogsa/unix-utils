@@ -43,6 +43,8 @@ Use the approved plan or task entries, the current CLI, and the requested change
 
 ## Progress checkpoint
 
+For active goals, use the [implement](../implement/SKILL.md) progress check at each checkpoint, worker handoff and before expensive attempts. Reuse the outcome's history. This check alone starts no implementation.
+
 Show verified results with links to the evidence, remaining work, and the current or next action. Report actual counts with known totals. Measure estimated effort separately.
 
 - Show the state of each milestone in the progress checkpoint when a goal spans multiple milestones.
