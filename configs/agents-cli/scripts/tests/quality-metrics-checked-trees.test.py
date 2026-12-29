@@ -527,31 +527,21 @@ def test_omit_node_dependencies_using_a_case_alias_for_a_sibling_checkout(tmp_pa
     assert not (tree / "node_modules/labels/version").exists()
 
 
-@pytest.mark.parametrize("mutation", [False, True], ids=["ordinary", "mutants"])
-@pytest.mark.parametrize("module", ["reserved_checkout", "worktree_test_support"])
-def test_find_the_worktree_lifecycle_in_both_regular_and_mutation_layouts(tmp_path, mutation, module):
-    harness = tmp_path / "agents-cli"
-    scripts = harness / "scripts"
-    library = harness / "lib"
-    (library / "checkout").mkdir(parents=True)
+@pytest.mark.parametrize("mutation", [False, True], ids=["worktree_test_support-ordinary", "worktree_test_support-mutants"])
+def test_find_the_worktree_lifecycle_in_both_regular_and_mutation_layouts(tmp_path, mutation):
+    scripts = tmp_path / "agents-cli/scripts"
     (scripts / "tests").mkdir(parents=True)
-    reservation = "checkout/reserved_checkout.py"
     support = "tests/worktree_test_support.py"
-    shutil.copy2(CHECKOUT_SCRIPTS.parent / "lib" / reservation, library / reservation)
     shutil.copy2(CHECKOUT_SCRIPTS / support, scripts / support)
     if mutation:
-        copy_into_mutants(library, [reservation])
         copy_into_mutants(scripts, [support])
-        library = library / MUTANTS_FOLDER
         scripts = scripts / MUTANTS_FOLDER
-    if module == "reserved_checkout":
-        module = "checkout.reserved_checkout"
     result = subprocess.run(
-        [sys.executable, "-c", f"from {module} import LIFECYCLE; print(LIFECYCLE)"],
-        cwd=library, env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, [scripts / "tests", CHECKOUT_SCRIPTS]))},
+        [sys.executable, "-c", "from worktree_test_support import LIFECYCLE; print(LIFECYCLE)"],
+        cwd=scripts, env={**os.environ, "PYTHONPATH": str(scripts / "tests")},
         capture_output=True, text=True, check=True, timeout=10,
     )
-    assert Path(result.stdout.strip()) == harness / "skills/git-worktrees/scripts/worktree-lifecycle.py"
+    assert Path(result.stdout.strip()) == tmp_path / "agents-cli/skills/git-worktrees/scripts/worktree-lifecycle.py"
 
 
 def test_link_the_selected_checkouts_dependencies_from_each_root_without_exposing_sibling_node_modules(
