@@ -56,6 +56,11 @@ def repo(tmp_path, environment):
     return path
 
 
+@pytest.fixture
+def invoice_repo(repo, environment):
+    return repo, environment
+
+
 def run_git(repo_path, environment, *arguments):
     result = subprocess.run(
         ["git", "-C", str(repo_path), *arguments], env=environment, capture_output=True, text=True, check=True
@@ -233,10 +238,12 @@ def pytest_launcher(tmp_path, environment):
 
 
 class TestPytestCaches:
+    @pytest.mark.usefixtures("pytest_launcher")
     @pytest.mark.parametrize("runner", [f"{sys.executable} -m pytest", "pytest"])
     def test_should_replay_both_invoice_runs_with_the_caller_options_and_release_the_slot(
-        self, repo, environment, pytest_launcher, runner, green_revert, capsys
+        self, invoice_repo, runner, green_revert, capsys
     ):
+        repo, environment = invoice_repo
         options_check = (
             "def pytest_configure(config):\n"
             "    assert config.cache is not None\n"
@@ -416,8 +423,9 @@ class TestThrowawayCheckout:
         ("echo local > CLAUDE.md", "AGENTS.md", "local\n"),
     ])
     def test_should_stop_before_reverting_and_keep_the_slot_and_unexpected_edits(
-        self, repo, environment, change, retained, content
+        self, invoice_repo, change, retained, content
     ):
+        repo, environment = invoice_repo
         track_instructions(repo)
         record(repo, environment, {".gitignore": ".env*\n"}, "ignore local settings")
         red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
@@ -439,8 +447,9 @@ class TestThrowawayCheckout:
         pytest.param("before-restore", STUB_SOURCE, id="before-restore"),
     ])
     def test_should_keep_the_delegated_checkout_and_slot_when_a_clean_filter_hides_edits(
-        self, repo, environment, tmp_path, phase, source,
+        self, invoice_repo, tmp_path, phase, source,
     ):
+        repo, environment = invoice_repo
         run_git(repo, environment, "config", "filter.invoice.clean", "sed '/^private_amount = 17$/d'")
         record(repo, environment, {".gitattributes": "invoice.py filter=invoice\n"}, "Normalize invoice drafts")
         red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
@@ -487,8 +496,9 @@ class TestThrowawayCheckout:
         ("unlink node_modules && ln -s invoice.py node_modules", "node_modules", "invoice.py"),
     ])
     def test_should_keep_unrelated_links_and_replaced_dependencies_for_inspection(
-        self, repo, environment, replacement, link, target
+        self, invoice_repo, replacement, link, target
     ):
+        repo, environment = invoice_repo
         install_ignored_test_runner(repo, environment)
         red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
         before = snapshot_files(repo / "node_modules")
