@@ -30,13 +30,13 @@ Keep one owner through repairs and retries. [Check progress](references/supervis
 
 Default to one PR per unit (`PR-N` or all `<task-ids>` without PR Breakdown). Explicit stacks use sequential task PRs.
 
-### A PR-label run is the same batch flow, repeated once per PR
+### Repeat the batch flow per PR
 
 For PR labels like `/implement PR-1, PR-2`, use [`references/pr-awareness.md`](references/pr-awareness.md) for order, stops, branches and per-PR gates and diff scope. Run §1-2 once, then §3-8 per PR in order.
 
 ### Chain-abort, with no human gate
 
-Record human blockers (access, upstream outages, decisions). Never guess. Finish independent tasks (§5.5). Retry failed verification per §5.2 and report persistent failures.
+Before checks and retries, consult [proof-review](../proof-review/SKILL.md). Record human blockers (access, upstream outages, decisions). Never guess. Finish independent tasks (§5.5). Retry failed verification per §5.2 and report persistent failures.
 
 ## Skills to load
 

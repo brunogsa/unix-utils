@@ -11,6 +11,14 @@ Apply [reviewer standards](../reviewer-standards/SKILL.md) when evaluating prepa
 
 If asked only to prepare the review, write and return the shared inventory and check receipts. If asked to judge proof, use that inventory without rerunning the checks.
 
+## Before each check or retry
+
+Read the current receipts and full logs. Reuse only successful deterministic results with intact evidence covering the entire requirement. Verify identical repository, checkout, commit, working directory, exact command, scope, environment, tools, dependencies, configuration and fixtures.
+
+Refresh live state before relying on it. Always run mandatory fresh checks, independent TDD RED verification and required checks on the final integrated revision according to project policy.
+
+Rerun failed, stale, incomplete or unverifiable checks through the authorized route. For every fresh execution use a new `--run-dir` because `check-once` also returns saved failures. Preserve the original evidence. Report what ran again and why.
+
 ## Run one check with `check-once`
 
 For `/proof-review check-once`, run or reuse one check and return immediately. Skip the inventory, baseline comparison and reviewer dispatch.

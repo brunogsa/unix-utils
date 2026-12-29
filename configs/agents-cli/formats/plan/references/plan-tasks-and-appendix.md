@@ -23,6 +23,8 @@ The format and coverage checks use the syntax in the [shared criterion parser](.
 
 For prose criteria, record review of the diff as proof. Test any executable behavior the same task delivers.
 
+Use existing permanent automated tests first. Fill gaps with ordinary tests in the project's test suite. Before planning a new verification tool, name the required outcome those tests cannot prove.
+
 Plan unit tests for pure helpers only when they are already known, such as a normalizer, parser or validator the design needs.
 
 ## Task Breakdown section

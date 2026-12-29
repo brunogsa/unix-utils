@@ -310,8 +310,8 @@ it('shows the expired badge after the deadline', () => {
 
 [DORA's continuous integration guidance](https://dora.dev/capabilities/continuous-integration/) explains why quick feedback matters.
 
-- [Instruction] Run the project's fast deterministic checks early, after relevant edits and before expensive verification. Fix blockers and repeat affected checks before proceeding.
-  - [Why] A broken import, stale generated file or invalid helper can prevent a whole suite from reaching its assertions.
+- [Instruction] Run fast deterministic checks after edits before expensive verification. Finish independent checks and report failures together. Pause only unsafe or meaningless checks. Fix blockers and rerun affected checks before resuming.
+  - [Why] A broken import can block a suite while independent checks still reveal other failures.
 
   - [Example] Verify imports, generated files and shared helpers. Run applicable lint, structural checks, instruction budgets and test collection before starting services or a broad run.
 

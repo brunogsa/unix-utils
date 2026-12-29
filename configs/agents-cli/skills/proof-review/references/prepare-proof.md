@@ -26,9 +26,9 @@ For [PR reviews](#github-pr), use pinned CI first. Limit local work to [authoriz
 
 Run permitted cheap checks for affected behavior before dispatch. On [repair rounds](../../reviewer-standards/SKILL.md), target the selected repairs and affected callers. Account for every required check on the current revision before approval.
 
-Share current results through one inventory. Where policy permits earlier deterministic evidence, record the original revision, exact command, status, log and artifacts.
+Share current results through one inventory. Apply [the reuse rules](../SKILL.md#before-each-check-or-retry) before every check or retry. Record the revision, exact command, status, log and artifacts.
 
-Borrow the comparison from [Bazel remote caching](https://bazel.build/remote/caching). Verify identical commands and inputs, including transitive dependencies, configuration, tools, fixtures and environment. Record how you verified that the output artifacts still apply and remain intact.
+Borrow the comparison from [Bazel remote caching](https://bazel.build/remote/caching). Explain how you verified transitive dependencies and artifact integrity.
 
 Before launch, one coordinator groups enabled gates' requirements. Skip disabled [repo-green gates](../../implement/SKILL.md), including developer opt-outs. When [local full-suite policy](../../test-standards/SKILL.md) rules out a full run, use focused local tests and PR CI for the suite when available.
 
@@ -74,7 +74,7 @@ Fetch the log of a successful job if the result alone leaves its command or scop
 Verify the actual checkout SHA because a workflow can override the checkout ref.
 For a GitHub merge commit, confirm that it includes the reviewed head and record the merge SHA as the execution SHA.
 
-Use that check for behavior the merge still exercises. Flag any relevant differences from the reviewed tree.
+Credit the check only for its execution SHA. Flag any relevant differences from the reviewed tree and record missing head-specific proof.
 
 For each LCOV report, verify the workflow, checkout SHA, suite, working directory, and shard scope before using it.
 

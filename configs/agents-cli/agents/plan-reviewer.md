@@ -52,6 +52,8 @@ Batch independent deterministic checks and reads. Separate follow-up calls only 
 
    Relevant questions include completeness, consistency and whether each DTAC's Automated tests and Proofs trees prove the criterion.
 
+   Challenge each new verification tool. Check existing permanent automated tests first, then consider an ordinary test in the project's suite. Flag any tool the plan fails to justify or those tests can replace.
+
    Other questions include whether every line traces to a criterion and whether the design is the simplest that meets every criterion.
 
    Check each criterion against the entry shape in the plan template and `~/unix-utils/configs/agents-cli/scripts/plan_tasks/criterion_grammar.py`, and AS-IS against its 256-word limit.
