@@ -391,7 +391,7 @@ flowchart TD
 ~~~mermaid
 flowchart TD
   n27["27. Step 5.1 · Verify results via dispatch-and-verify-agent and commits with git cat-file"]:::hook
-  n28{"28. At least one reported commit, and all resolve?"}
+  n28{"28. Did result verification pass, with at least one reported commit and all commits resolving?"}
   n28r{"28r. Final chunk of a personal harness task?"}
   n28s["28s. Dispatch fresh harness-reviewer on all task changes (agent-pinned · foreground · per task)"]:::dispatch
   n28t{"28t. What verdict covers the full change?"}
