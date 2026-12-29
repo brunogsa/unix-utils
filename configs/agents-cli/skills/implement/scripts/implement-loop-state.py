@@ -653,6 +653,9 @@ def save_review(*, path: Path, update_path: Path) -> None:
 
 
 def main(argv: list) -> int:
+    if argv[:1] == ["--progress"]:
+        from supervision.progress import progress
+        return progress(argv[1:])
     if argv[:1] == ["--supervise"]:
         from supervision.recovery import supervise
         return supervise(argv[1:])
