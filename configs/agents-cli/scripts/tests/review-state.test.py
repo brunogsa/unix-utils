@@ -297,9 +297,9 @@ def test_dispatch_rechecks_everything_and_retains_open_findings_when_the_assignm
 def test_delta_dispatch_sends_only_new_regressions_changed_evidence_and_material_disputes_for_judgment(tmp_path):
     record = pending_follow_up()
     previous, current = record["rounds"]
-    output = dict(candidate("install-output"), evidence="Batch mode suppresses progress messages")
-    order = dict(candidate("package-order"), evidence="The package list puts pytest before pip")
-    link = dict(candidate("install-link"), aliases=["symlink-target"], evidence="The installer uses a relative link")
+    output: dict = dict(candidate("install-output"), evidence="Batch mode suppresses progress messages")
+    order: dict = dict(candidate("package-order"), evidence="The package list puts pytest before pip")
+    link: dict = dict(candidate("install-link"), aliases=["symlink-target"], evidence="The installer uses a relative link")
     for claim in (output, order, link):
         claim.update(category="regression", severity="Important", ruling="rejected", reason="Matches the baseline",
                      ruling_id=claim["id"], ruling_revision=previous["revision"], ruling_round=1)
@@ -742,9 +742,10 @@ def test_replaying_the_same_recovery_under_an_alias_cannot_renew_a_spent_reserva
     assert decision(tmp_path, record_for(*rounds))["actions"] == {PACKAGES: RESERVE_REPAIR}
     original["repair_reserved"] = True
     replayed = review(5, remaining=(RENAMED,))
-    replayed["recoveries"] = [dict(original, id=RENAMED, round=5, revision=replayed["revision"],
-                                   repair_reserved=False)]
-    replayed["recoveries"][0]["confirmation"] = dict(original["confirmation"], revision=replayed["revision"])
+    replayed["recoveries"] = [dict(
+        original, id=RENAMED, round=5, revision=replayed["revision"], repair_reserved=False,
+        confirmation=dict(original["confirmation"], revision=replayed["revision"]),
+    )]
     result = decision(tmp_path, record_for(*rounds, replayed))
     assert result["open_ids"] == [PACKAGES]
     assert result["actions"].get(PACKAGES) in (None, RECOVERY)
