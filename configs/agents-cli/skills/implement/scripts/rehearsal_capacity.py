@@ -217,16 +217,3 @@ def persistent_shortage(root):
         _, reason, starts, samples = probe(delivery, "launch", "cpu", SCHEDULE["NO_GO"])
         return {"attempts": len(samples), "readings": [row.split("\t")[1] for row in samples],
                 "starts": starts, "diagnostic": reason, "before": before, "after": snapshot(delivery, sibling, starts)}
-
-
-def capacity(root):
-    root.mkdir()
-    probes = [(stage, resource, state) for stage in ("launch", "heavy")
-              for resource in ("cpu", "memory", "disk") for state in ("low", "unknown")]
-    probes.extend([("launch", "clients", "low"), ("heavy", "budget", "low")])
-    trials = {}
-    for stage, resource, state in probes:
-        label = f"{stage}-{resource}-{state}"
-        trials[label] = exercise_capacity(root / label, stage, resource, state)
-    return {"capacity": trials, "shortage": persistent_shortage(root / "shortage"),
-            "race": last_slot(root / "race"), "nested": nested(root / "nested")}

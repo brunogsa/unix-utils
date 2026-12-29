@@ -141,16 +141,12 @@ def trial(repo, result, risk, sibling, path):
             "removals": [event for event in effects if event == "remove"]}
 
 
-def protected_trials(root):
-    root.mkdir()
-    results = {}
-    for risk in ("ignored", "staged", "unstaged", "untracked", "symlink", "destination", "writer"):
-        repo = repository(root / risk)
-        result = accept(repo)
-        path, _ = LIFE["checkout"](repo, "sibling")
-        with writer(path) as sibling, monitor(repo):
-            results[risk] = trial(repo, result, risk, sibling, path)
-    return results
+def protected_checkout(root, risk):
+    repo = repository(root)
+    result = accept(repo)
+    path, _ = LIFE["checkout"](repo, "sibling")
+    with writer(path) as sibling, monitor(repo):
+        return trial(repo, result, risk, sibling, path)
 
 
 def recover(root):

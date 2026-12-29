@@ -89,19 +89,14 @@ def prepare_drafts(root):
     return repo
 
 
-def exercise_publication(root, run):
-    repo = prepare_drafts(root)
-    approved = []
-    blocked = []
-    for draft in REQUIRED_DRAFTS:
-        for operation in OPERATIONS:
-            inputs = dict(repo=repo, run=run, draft=draft, operation=operation)
-            approved.append(simulate(**inputs, defect=None))
-            for defect in ("missing", "held", "tip", "draft", "operation", "run", "late"):
-                blocked.append(simulate(**inputs, defect=defect))
-    validate_order(requests=[trial["request"] for trial in approved],
-                   events=[event for trial in approved for event in trial["events"]])
-    for trial in blocked:
-        require(condition=not trial["calls"] and trial["after"] == trial["before"],
-                rule=f"Draft changed during {trial['defect']} for {trial['request']}")
-    return {"approved": approved, "blocked": blocked}
+def publication_trials(*, repo, run, operations, defect):
+    trials = [simulate(repo=repo, run=run, draft=draft, operation=operation, defect=defect)
+              for draft in REQUIRED_DRAFTS for operation in operations]
+    if defect is None:
+        validate_order(requests=[trial["request"] for trial in trials],
+                       events=[event for trial in trials for event in trial["events"]])
+    else:
+        for trial in trials:
+            require(condition=not trial["calls"] and trial["after"] == trial["before"],
+                    rule=f"Draft changed during {defect} for {trial['request']}")
+    return trials

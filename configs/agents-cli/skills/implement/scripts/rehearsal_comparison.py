@@ -88,9 +88,12 @@ def compare_runs(runs):
     try:
         require(condition=set(runs) == {"serial", "parallel"}, rule="Expected serial and parallel runs")
         for mode, run in runs.items():
-            differences.extend(compare_outcomes(mode=mode, run=run))
-            intervals(run, mode)
-            verify_costs(run["costs"])
+            try:
+                differences.extend(compare_outcomes(mode=mode, run=run))
+                intervals(run, mode)
+                verify_costs(run["costs"])
+            except (ValueError, TypeError, IndexError, KeyError, OSError) as failure:
+                differences.append(f"{mode} {failure}")
         left, right = runs["serial"], runs["parallel"]
         require(condition=left["repo"] != right["repo"], rule="Fixtures require separate checkouts")
         require(condition=left["costs"]["stop_ns"] <= right["costs"]["start_ns"], rule="Run overlap")
@@ -114,8 +117,7 @@ def check_controls(controls):
             match(field=f"{name} {scope}", actual=trial[scope + "_after"], expected=trial[scope + "_before"])
 
 
-def check_recovery(report):
-    recovery = report["recovery"]
+def check_recovery(recovery):
     match(field="cleanup outcomes", actual=recovery["attempts"], expected=["refused", "interrupted", "released", "released"])
     match(field="cleanup effects", actual=recovery["effects"], expected=["integrate", "publish", "remove"])
     retained = recovery["failed"]["before"]
@@ -123,10 +125,13 @@ def check_recovery(report):
     match(field="cleanup journal", actual=resumed["journal"], expected=retained["journal"])
     match(field="published branches", actual=resumed["pr_refs"], expected=recovery["pr_refs"])
     require(condition=retained["slot"] not in resumed["reservations"], rule="Accepted checkout still occupies capacity")
-    for name, trial in {**report["protected"], "failure": recovery["failed"]}.items():
-        require(condition=trial["status"] == "refused" and not trial["removals"], rule=f"Unsafe cleanup for {name}")
-        match(field=f"Retained checkout during {name}", actual=trial["after"], expected=trial["before"])
-        require(condition=trial["sibling_writes"][0] < trial["sibling_writes"][1], rule=f"Sibling stalled during {name}")
+    check_retained("failure", recovery["failed"])
+
+
+def check_retained(name, trial):
+    require(condition=trial["status"] == "refused" and not trial["removals"], rule=f"Unsafe cleanup for {name}")
+    match(field=f"Retained checkout during {name}", actual=trial["after"], expected=trial["before"])
+    require(condition=trial["sibling_writes"][0] < trial["sibling_writes"][1], rule=f"Sibling stalled during {name}")
 
 
 def check_inventory(inventory):
@@ -139,26 +144,26 @@ def check_inventory(inventory):
         match(field=f"Inventory of {name}", actual={key: entry[key] for key in expected}, expected=expected)
 
 
-def check_capacity(report):
+def check_race(race):
     from rehearsal_capacity import LIMIT
 
-    race = report["race"]
     match(field="Last slot", actual=sorted(attempt["status"] for attempt in race["attempts"]), expected=["queued", "reserved"])
     match(field="Recovery counts", actual=race["counts"][-3:], expected=[LIMIT - 1, LIMIT, LIMIT])
-    nested = report["nested"]
+
+
+def check_nested(nested):
+    from rehearsal_capacity import LIMIT
+
     require(condition=nested["pair"] == nested["retry"], rule="Nested group acquired new slots on retry")
     require(condition=len(set(nested["final_slots"])) == LIMIT, rule="Nested allocation did not fill the remaining slots")
-    shortage = report["shortage"]
+
+
+def check_shortage(shortage):
     require(condition=shortage["attempts"] == 20 and not shortage["starts"], rule="Persistent shortage retry limit")
     match(field="Persistent shortage", actual=shortage["after"], expected=shortage["before"])
-    for name, trial in report["capacity"].items():
-        match(field=f"{name} active work", actual=trial["held"], expected=trial["before"])
-        require(condition=trial["reason"] and not trial["starts_before_recovery"], rule=f"Premature start at {name}")
-        match(field=f"{name} restart", actual=trial["starts"], expected=[3])
 
 
-def verify_report(report):
-    check_controls(report["worker_controls"])
-    check_recovery(report)
-    check_inventory(report["inventory"])
-    check_capacity(report)
+def check_capacity(name, trial):
+    match(field=f"{name} active work", actual=trial["held"], expected=trial["before"])
+    require(condition=trial["reason"] and not trial["starts_before_recovery"], rule=f"Premature start at {name}")
+    match(field=f"{name} restart", actual=trial["starts"], expected=[3])
