@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from atomic_write import write_text_atomically
+from repair_check import choose_repair
 
 
 UNAVAILABLE = 125
@@ -122,10 +123,38 @@ def baseline_result(args, command, environment, repository):
     return {"receipt": str(path), "reused": reused, "problem": receipt["problem"]}
 
 
+def approved_repair_kind(args, command):
+    if args.repair_plan is None and args.repair_id is None:
+        return None
+    if args.repair_plan is None or args.repair_id is None:
+        raise ValueError("--repair-plan and --repair-id must be supplied together.")
+    choice = choose_repair(plan_path=args.repair_plan, finding_id=args.repair_id, revision=args.commit)
+    if choice["argv"] != command:
+        raise ValueError(f"Finding {args.repair_id} requires the selected {choice['kind']} command.")
+    return choice["kind"]
+
+
+def print_repair_choice(inputs):
+    if len(inputs) != 3:
+        print("--choose-repair requires PLAN ID REVISION.", file=sys.stderr)
+        return UNAVAILABLE
+    plan, finding_id, revision = inputs
+    try:
+        choice = choose_repair(plan_path=Path(plan), finding_id=finding_id, revision=revision)
+    except (OSError, ValueError) as error:
+        print(str(error), file=sys.stderr)
+        return UNAVAILABLE
+    print(json.dumps(choice))
+    return 0
+
+
 def main():
     if sys.argv[1:2] == ["--choose-repair"]:
-        return 0
-    parser = argparse.ArgumentParser(description=__doc__)
+        return print_repair_choice(sys.argv[2:])
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Preflight only: --choose-repair PLAN ID REVISION prints the selected kind and argv.",
+    )
     parser.add_argument("--run-dir", type=Path, required=True)
     parser.add_argument("--cwd", type=Path, required=True)
     parser.add_argument("--commit", required=True, help="Full checkout HEAD SHA")
@@ -133,8 +162,8 @@ def main():
     parser.add_argument("--environment", required=True, help="Nonsecret fixture identity")
     parser.add_argument("--base-cwd", type=Path, help="Working directory in a clean baseline checkout")
     parser.add_argument("--base-commit", help="Full baseline SHA. Run there only if the reviewed check fails")
-    parser.add_argument("--repair-plan", type=Path)
-    parser.add_argument("--repair-id")
+    parser.add_argument("--repair-plan", type=Path, help="Reviewed repair plan for this commit")
+    parser.add_argument("--repair-id", help="Original finding ID paired with --repair-plan")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
@@ -148,6 +177,7 @@ def main():
     environment = dict(os.environ)
     environment.pop("_", None)
     try:
+        repair_kind = approved_repair_kind(args=args, command=command)
         path, receipt, reused = get_receipt(
             args, command, environment, checkout=CheckoutRevision(args.cwd, args.commit),
         )
@@ -155,6 +185,8 @@ def main():
         print(str(error), file=sys.stderr)
         return UNAVAILABLE
     reply = {"receipt": str(path), "reused": reused}
+    if repair_kind:
+        reply["repair_kind"] = repair_kind
     if receipt["problem"]:
         print(json.dumps(reply))
         print(receipt["problem"], file=sys.stderr)

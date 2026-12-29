@@ -2,6 +2,8 @@
 
 ## Routes
 
+Before dispatching §4 workers to run repair checks, including corrections, [choose a repair check](../../proof-review/SKILL.md) per authorized original ID. Pass the reviewed plan, revision and selected command to the worker. Repeat before reruns. Preserve each route's required checks.
+
 The [test-driven-development skill](../../test-driven-development/SKILL.md) runs three agents in order. The TDD chain starts with `tdd-test-writer`, followed by `tdd-red-verifier` (RED proof) and `tdd-green-coder` (GREEN commit).
 
 - **`test-sdd`** → the TDD chain.

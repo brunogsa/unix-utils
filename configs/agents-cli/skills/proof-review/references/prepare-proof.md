@@ -24,7 +24,7 @@ Give every worker that inventory, including on retries and repeated reviews.
 
 For [PR reviews](#github-pr), use pinned CI first. Limit local work to [authorized targeted fallback](../../pr-review/SKILL.md) for remaining gaps. Never expand fallback to a full suite.
 
-Run permitted cheap checks for affected behavior before dispatch. On [repair rounds](../../reviewer-standards/SKILL.md), target the selected repairs and affected callers. Account for every required check on the current revision before approval.
+Before dispatch, run permitted cheap checks for affected behavior. On [repair rounds](../../reviewer-standards/SKILL.md), [choose a repair check](../SKILL.md#choose-a-repair-check) per original ID before each rerun or reuse. Account for every required check on the current revision before approval.
 
 Share current results through one inventory. Apply [the reuse rules](../SKILL.md#before-each-check-or-retry) before every check or retry. Record the revision, exact command, status, log and artifacts.
 

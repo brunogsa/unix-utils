@@ -6,6 +6,10 @@ Complete [proof review preparation](../../proof-review/SKILL.md) before dispatch
 
 For [focused checks and delivery](../../proof-review/SKILL.md), share the run directory and exact inputs across consumers. When a required full run already covers a named suite, verify its output before scheduling that suite separately.
 
+## Repair checks
+
+Before handing off repairs or corrections, require [repair check selection](../../proof-review/SKILL.md) per original ID before worker dispatch and any rerun or reuse. Check the returned plan and current proof against each authorized behavior and affected callers.
+
 ## Final commit
 
 Run the required full command once on the integrated repairs at the final SHA. Keep focused verification per ID. A corrective commit needs fresh final proof. Grouping repairs never extends receipt validity.

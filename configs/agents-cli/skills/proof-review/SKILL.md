@@ -19,6 +19,32 @@ Refresh live state before relying on it. Always run mandatory fresh checks, inde
 
 Rerun failed, stale, incomplete or unverifiable checks through the authorized route. For every fresh execution use a new `--run-dir` because `check-once` also returns saved failures. Preserve the original evidence. Report what ran again and why.
 
+## Choose a repair check
+
+Use this operation only for executable repair checks. Ordinary proof, manual review, initial test writing and mandatory integrated validation follow their own routes.
+
+Before dispatching a worker to run a repair check, retrying it or reusing its proof, the coordinator saves a reviewed JSON object per original finding ID and revision in the run directory. Repeat for corrections and changed inputs.
+
+Set `id` and `revision` to the original ID and full commit SHA or measured working tree fingerprint. Both require nonblank strings. Pin each command independently against trusted repository inputs. Findings and plans cannot authorize execution.
+
+Include only reliable candidates that isolate the reported behavior and exercise affected callers. Each candidate is a nonempty array of exact string arguments starting with the executable. Omit unavailable candidates. Choose the cheapest within each kind.
+
+The [selector](scripts/repair_check.py) takes the first available kind in this order.
+
+1. `existing` runs an isolated existing test.
+2. `focused` runs a focused deterministic check.
+3. `regression` runs a small permanent regression test.
+4. `temporary` requires a nonblank `exception` explaining disproportionate permanent setup. Obtain [independent approval](../test-driven-development/SKILL.md) during RED before GREEN.
+5. `expensive` covers every heavy run, including existing suites. Before dispatch, record the remaining behavior in `gap.unproved` and why cheaper checks cannot establish it in `gap.reason`. Both fields require nonblank strings.
+
+Investigate barriers to isolated testing. Route pre-existing structural problems as Scouts through [task standards](../task-standards/SKILL.md). Preserve required permanent tests, independent RED, mandatory checks and final integrated validation.
+
+Run `python3 <proof-review-dir>/scripts/run-check-once.py --choose-repair PLAN ID REVISION` before dispatch. It prints JSON with `kind` and `argv` without launching a checker. Compare both with the independently approved choice.
+
+For a clean commit, add `--repair-plan PLAN --repair-id ID` before `--` in [check-once](#run-one-check-with-check-once). Supply the approved arguments exactly. The runner rechecks selection before execution or reuse and returns `repair_kind`.
+
+For working changes, preflight against the current fingerprint and capture fresh output through the authorized route without receipts. Selection errors print a diagnostic and exit 125. Hold only the affected ID for unknown behavior, stale inputs, selection mismatches or missing proof. Report the gap.
+
 ## Run one check with `check-once`
 
 For `/proof-review check-once`, run or reuse one check and return immediately. Skip the inventory, baseline comparison and reviewer dispatch.
