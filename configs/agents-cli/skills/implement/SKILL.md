@@ -432,13 +432,13 @@ Run §8.1-8.4 in order over `<BATCH_BASE_SHA>..HEAD` for asynchronous review. Fo
 
 ### Optional gates (§8.2 and §8.3)
 
-Follow [enabled gates](references/batch-end-review.md) once per unit in order.
+Follow [enabled gates](references/batch-end-review.md) per PR, bottom-up.
 
-- §8.2 runs `/quality-gate` with unit task IDs and §1.2 auto-fix flag. Only `/quality-gate`'s `compare-plan-and-tests` checks planned tests at final state and writes missing tests. The human handles outstanding findings via `/address-verdicts`.
+- §8.2 runs `/quality-gate` with PR task IDs and §1.2 auto-fix flag. Only its `compare-plan-and-tests` checks planned tests at final state and writes missing tests. The human handles outstanding findings via `/address-verdicts`.
 
 - If §8.2 is disabled, continue to §8.3. Include "hard metrics not run (quality gate skipped by request)" verbatim in the package. A later run requires a manual `/quality-gate` invocation.
 
-- §8.3 runs full repo lint and tests, fixing until green.
+- §8.3 classifies final lint and test results against baseline.
   - If disabled, continue to §8.4. Report no repo-green pass, the policy or developer opt-out and every planned full-suite or repo-wide command §4.1 dropped.
 
 ### The review package (§8.4)
@@ -471,15 +471,15 @@ PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owne
 
 Before Finalize and on resume [revalidate approval](references/task-review.md#after-approval) for complete affected harness diffs with current proof. Halt (§5.5) without current PASS.
 
-Before any Finalize step, including on resume, check each gate enabled in §1.2 against current HEAD. Require `.quality_gate.publication_gate` to be `clear` for §8.2 and `GREEN` or `GREEN-WITH-EXCEPTIONS` for §8.3. Halt at §5.5 if any required result is missing or fails to clear publication.
+Before each Finalize step and on resume, verify [each PR's scope](references/batch-end-review.md#gate-each-pr) and approvals. Require `.quality_gate.publication_gate` to be `clear` for enabled §8.2 and `GREEN` or `GREEN-WITH-EXCEPTIONS` for enabled §8.3. Halt (§5.5) on missing or failed clearance.
 
 After clearance set `phase: "tails"` before step 1 even with both disabled.
 
 1. Only for `pr.wanted: true` follow [`forced-refactor-split.md`](references/forced-refactor-split.md) first.
    - A milestone split exits 2 before moving commits. Pause publication and allocate a unique PR number in the index before splitting manually.
-   - After any split, update both breakdown diagrams and revalidate the plan before publishing.
+   - After splitting, update both diagrams, revalidate the plan and [gate both branches](references/batch-end-review.md#gate-each-pr) before publication. Resume at step 2.
 
-2. If `git rev-list --count '@{u}..HEAD'` positive, re-push gate fixes with same explicit refspec (§8.1 failures and manual skips).
+2. [Reconcile all gated targets](references/forced-refactor-split.md#reconcile-final-targets) bottom-up, respecting publication holds and §8.1 skips.
 
 3. Requested PRs first [rate the branch and reconcile after-deploy rows](references/batch-end-pr.md#rate-the-tier-first).
    - Always [run outstanding agreed checks](#run-the-agreed-checks) for final HEAD and write and check [delivery report](#write-the-delivery-report) even without PR or gate commits.
@@ -487,7 +487,7 @@ After clearance set `phase: "tails"` before step 1 even with both disabled.
    For a requested PR, if scoring, recapture or cleanup changes the proof, [reconcile the after-deploy rows again](references/batch-end-pr.md#prepare-pr-evidence-before-the-report). Update and recheck the report before opening the PR.
 
 4. Only for `pr.wanted: true` follow [`batch-end-pr.md`](references/batch-end-pr.md) including failure handling and **"Unexpected extras"** for gate commits. Otherwise report no PR and continue.
-   - Draft once from final diff and gate evidence. Never refresh. Repeat order per stacked PR.
+   - Draft once per [gated target](references/stacked-by-task-batch-end.md) bottom-up from final diff and evidence. Never refresh.
 
 5. If opened, verify shared PR proof against final snapshot.
 

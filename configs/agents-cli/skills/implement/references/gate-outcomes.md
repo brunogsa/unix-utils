@@ -1,5 +1,7 @@
 # Enabled gate results for the review package
 
+Group results by PR branch, base and final SHA. Report wall time per gate and checks run or reused per commit. Link reused metrics and receipts. List deferred checks with their final outcomes or pending reasons. Explain each rerun.
+
 ## Quality gate (§8.2)
 
 - **Every verdict file path** `/quality-gate` produced (the merged `review_quality-gate_<branch>_<ts>.md`, carrying the metrics and planned-test entries, or the separate leg files when its merge failed).

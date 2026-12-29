@@ -45,7 +45,7 @@ Pass the same file via `--risk-tier-file` to §8.2's `/quality-gate` and, when o
 
 Only when `pr.wanted: true` (§1.2). Skip this section otherwise.
 
-**When `stack.wanted` is true, open one PR per task** as described in [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md). Apply each requirement below to every PR.
+For `stack.wanted`, follow the [gated stack order](stacked-by-task-batch-end.md). Require [publication clearance for all targets](forced-refactor-split.md#reconcile-final-targets) before dispatch.
 
 Before drafting or repeating a `pr-creator` dispatch, including resume after a normal Stop, follow [pending publication](failure-and-halt.md#pending-publication). Run [reconcile-publication.py](../scripts/reconcile-publication.py) for this PR. Reuse checked files for prepared or pending work.
 
@@ -53,7 +53,7 @@ Dispatch `agent(subAgent=pr-creator, title=Draft the batch PR)` in **draft-only 
 
 - **CRITICAL: Use `pr-creator`, never `core:pr-creator`.** Both appear in the agent list. The generic GitHub agent `core:pr-creator` ignores `create-pr` and all requirements below.
 
-**The branch is already on the remote.** §8.1 pushed it and Finalize re-pushed gate fixes.
+Require §8.4 step 2 to confirm each remote head before publication.
 
 The push runs even when the developer wants no PR.
 

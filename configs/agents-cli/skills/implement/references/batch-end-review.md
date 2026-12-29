@@ -2,11 +2,23 @@
 
 Read only the gates enabled in §1.2. Run them after the leak check and before the review package, including during [pending publication](failure-and-halt.md#pending-publication).
 
+## Gate each PR
+
+Process one branch for ordinary units, including direct delivery. For [task stacks](stacked-by-task-batch-end.md), check out each task branch bottom-up. Use the unit base for the first PR and the verified parent tip for each child. Scope planned tests to that PR's tasks.
+
+Save the ordered targets in the session scratchpad. Include each checkout, base and head branches, base SHA, reviewed and final HEAD, task IDs, run directory, baseline, approvals and gate results. Restore only matching results into active fields. Clear stale fields before switching targets. Resume matching runs without redispatch. Keep earlier decisions and budgets.
+
+If a parent moves, restack descendants onto the verified parent before gating them. Refresh [§1.6's baseline](full-suite-baseline.md) for a changed base when enabled. Recheck changed scopes and approvals at their actual revisions. Before opening each PR restore its own evidence and verify its base and head still match.
+
+After a [split](forced-refactor-split.md), replace the original target with the refactor branch on its original base, then the behavior branch on the verified refactor tip. Apply §8.2 and §8.3 as enabled to each new checkout. Use the updated plan's task scope per branch. With no assigned tasks pass `--plan none` and omit `--tasks`. Never split these outputs again.
+
+Persist the replacement order once before gating the new heads. Retain matching results for unchanged parents. Use that same list through [reconciliation](forced-refactor-split.md#reconcile-final-targets), [publication and registration](stacked-by-task-batch-end.md), including on resume.
+
 ## The quality-gate tail (§8.2)
 
 **Run only when `quality_gate.wanted: true` (§1.2).**
 
-Run this before §8.3 so the repo-green gate includes any tests `compare-plan-and-tests` writes.
+Run one [quality gate](../../quality-gate/SKILL.md) per PR before §8.3. Resume the saved run after interruptions. Verify repairs with focused checks. Include tests from `compare-plan-and-tests` in final validation.
 
 [Rate the branch](batch-end-pr.md#rate-the-tier-first) before invoking the gate, even without a planned PR. The gate needs the shared rating file.
 
@@ -15,14 +27,14 @@ Always pass `--auto` to prevent setup prompts. Add `--report-only` when §1.2's 
 Invoke the skill in this session with the paths §1.1 resolved. Pass `--spec none` if §1.1 found no spec.
 
 ```text
-/quality-gate --spec <spec|none> --plan <plan> --tasks <this unit's task-ids>
-              --base-ref <BATCH_BASE_SHA> --risk-tier-file risk-tier_<branch-slug>.md
+/quality-gate --spec <spec|none> --plan <plan> --tasks <this PR's task-ids>
+              --base-ref <PR_BASE_SHA> --risk-tier-file risk-tier_<branch-slug>.md
               --auto [--report-only]
 ```
 
 Pass `--base-ref` to prevent a review against `origin/HEAD` that includes unrelated changes.
 
-Use the main session for the `compare-plan-and-tests` permission prompt and metrics. Agents already have fresh context. `--tasks` scopes only the planned-test check to this unit.
+Use the main session for the `compare-plan-and-tests` permission prompt and metrics. Agents already have fresh context. `--tasks` scopes only the planned-test check to this PR.
 
 [Quality-gate](../../quality-gate/SKILL.md) owns triage, verdicts and the in-session `/address-verdicts` handoff. Save `quality-gate-run-dir: <RUN_DIR>` for resume. Reuse `<RUN_DIR>/review.json` and the original reviewed SHA.
 
@@ -34,7 +46,9 @@ Use the main session for the `compare-plan-and-tests` permission prompt and metr
 
 - Store only verdict paths in `.quality_gate.reports` and the `Publication gate` result in `.quality_gate.publication_gate`. Explain applied and skipped findings in §8.4. Link unapplied findings. Never file Scouts for them.
 
-- Require `clear` after verified repairs and final validation, including on resume. Hold publication without approval. Link verdict and missing or failed proof, list local SHAs and halt (§5.5). Preserve commits.
+- Require `clear` after verified repairs and final validation, including on resume. Hold publication without approval. Link verdict and missing or failed proof and list local SHAs. Preserve commits.
+
+  If a required full command completed with failures and §8.3 is enabled, continue under hold for independent classification. Otherwise halt (§5.5) on hold.
 
 After clearance, update only §2.2's `Batch-end` reminder. The gate owns per-finding entries.
 
@@ -45,9 +59,9 @@ After clearance, update only §2.2's `Batch-end` reminder. The gate owns per-fin
 Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green gate)` with `mode: gate` and the repo's full lint and test commands.
 Include `baseline.failures`, `baseline.log_path` and `baseline.inventory` from the state file.
 
-When §8.2 ran, pass its [final validation](../../quality-gate/SKILL.md) directory, exact check inputs, receipts and logs. Require the runner to classify the [final suite](../../proof-review/SKILL.md) against baseline even with complete receipts.
+Before dispatch, collect §8.2's final receipts and logs when enabled. Even without §8.2, the coordinator runs missing full lint and test commands through [check-once](../../proof-review/SKILL.md). Share the run directory and exact inputs across both gates and delivery. Pass the original evidence to the runner for independent baseline comparison.
 
-If the runner commits fixes, hold delivery until approvals and enabled gates cover the new HEAD. Preserve budgets and history.
+On changed inputs, rerun only affected checks in a fresh directory. A new HEAD invalidates prior final receipts. After runner fixes, use its new full results and require fresh approvals before delivery. Preserve budgets and history.
 
 Follow §4. Dispatch in the background with a 30-minute `Monitor` timeout. Call `TaskStop` on expiry. Omit the model to use the agent file's pin.
 
@@ -60,7 +74,7 @@ Never fix a failure the runner returns.
 **The gate requires §1.6's baseline.** §1.2 enables or disables both together. Check for missing baseline data even when enabled.
 A halted or timed-out baseline dispatch can leave both keys empty.
 
-**Follow the runner's verdict.**
+**Follow the runner's verdict.** Before advancing on either green verdict, resume any held §8.2 validation with current evidence. Require explicit clearance or halt (§5.5). Even `GREEN-WITH-EXCEPTIONS` cannot clear §8.2.
 
 - `GREEN` proceeds to Finalize (§8.4).
 - `GREEN-WITH-EXCEPTIONS` proceeds to §8.4. Include both Scout and Unclassifiable lists so the package identifies every unfixed or unclassified failure.

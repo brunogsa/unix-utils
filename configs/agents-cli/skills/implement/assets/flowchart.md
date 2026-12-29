@@ -516,12 +516,12 @@ flowchart TD
   n40a["40a. Report that hard metrics were skipped by request"]
   n41["41. Step 8.2 · Rate the branch with /rate-change-risk and pass the file to /quality-gate"]:::skill
   n41a["41a. Preserve reviewed SHA, review.json, authorization, evidence, verdict paths and publication result"]:::state
-  n41b{"41b. Did quality-gate clear publication?"}
+  n41b{"41b. Clear or held with complete failed command for enabled classification?"}
   n41b1["41b1. Report the hold and local commits, then halt"]
-  n42{"42. Local full-suite gate enabled for this unit?"}
+  n42{"42. Local full-suite gate enabled for this PR?"}
   n42a{"42a. Does the baseline have all three required fields?"}:::hook
   n42b["42b. Report missing baseline fields and halt"]
-  n42c["42c. Pass baseline and any final validation directory, exact inputs, receipts and logs"]
+  n42c["42c. Coordinator runs missing full commands through check-once and shares original receipts and logs"]
   n43["43. Step 8.3 · Have repo-green-runner classify the suite against baseline"]:::dispatch
   n43a{"43a. What verdict did repo-green-runner return?"}
   n43b["43b. Save Scouts and unclassifiable failures for the package"]:::state
@@ -531,7 +531,7 @@ flowchart TD
   n40a --> n42
   n40 -->|"Yes"| n41
   n41 --> n41a --> n41b
-  n41b -->|"Clear"| n42
+  n41b -->|"Clear or classify under hold"| n42
   n41b -->|"Any other or missing result"| n41b1
   n42 -->|"No"| finalize["Continue to Finalize"]
   n42 -->|"Yes"| n42a
@@ -550,11 +550,11 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Pass spec or `none`, plan, task IDs, base and risk tier to `/quality-gate`. Use `--report-only` when auto-fix is off. Count reviews separately. Keep unapplied findings in verdicts.
+Follow [per-PR gates](../references/batch-end-review.md#gate-each-pr) bottom-up. Pass spec or `none`, plan, scoped task IDs, verified base SHA and risk tier to `/quality-gate`. Use `--report-only` when auto-fix is off. Count reviews separately. Keep unapplied findings in verdicts.
 
 Pass baseline failures, inventory and log path. The runner compares failures with baseline even with complete receipts. Dispatch it serially in the background with its pinned model. Count the lint, test and repair run against the budget.
 
-At Finalize, check approvals and enabled gates before setting the phase to `tails`, even if both gates were disabled.
+After repairs resume held validation. At Finalize, check approvals and enabled gates for each checkout before setting the phase to `tails`, even if both gates were disabled. Classification alone cannot clear publication.
 
 For a publication hold, missing baseline, unknown verdict, remaining batch failures or timeout, follow **Halt or close the invocation**.
 
@@ -569,10 +569,10 @@ flowchart TD
   n43h["43h. Set phase to tails"]:::state
   n44["44. Step 8.4 · Split forced refactors when a pull request is wanted"]:::hook
   n44a(["44a. Pause publication for manual milestone numbering or a failed check"]):::gate
-  n44b["44b. Update both breakdown diagrams and revalidate the plan"]:::hook
-  n45{"45. New commits to push on the remote route?"}
-  n45a["45a. Re-push explicit branch refspecs"]:::gate
-  n45b{"45b. Re-push succeeded?"}
+  n44b["44b. Revalidate plan and diagrams, then gate and approve both new heads bottom-up"]:::hook
+  n45{"45. Manual route or authorized remote targets?"}
+  n45a["45a. Verify parents and reconcile surviving heads bottom-up, skipping remote matches"]:::gate
+  n45b{"45b. All remote tips verified?"}
   n45c{"45c. Pull request requested on the remote route?"}
   n45d["45d. Check final tier with /rate-change-risk and reconcile after-deploy checks"]:::skill
   n46["46. Write the delivery report at final HEAD"]:::state
@@ -586,14 +586,16 @@ flowchart TD
   n43g -->|"No"| n43f
   n43g -->|"Yes"| n43h --> n44
   n44 -->|"Milestone needs a split"| n44a
-  n44 -->|"Split changed the plan"| n44b
+  n44 -->|"Moved commits"| n44b
   n44b -->|"Failed"| n44a
   n44b -->|"Passed"| n45
-  n44 -->|"No plan change"| n45
-  n45 -->|"Yes"| n45a
+  n44 -->|"Kept, conflict or skipped"| n45
+  n45 -->|"Unrepresentable split or uncertain authority"| n44a
+  n45 -->|"Authorized remote"| n45a
   n45a --> n45b
   n45b -->|"Yes"| n45c
-  n45 -->|"No"| n45c
+  n45b -->|"No"| n44a
+  n45 -->|"Manual"| n45c
   n45c -->|"Yes"| n45d --> n46
   n45c -->|"No"| n46
   n46 --> n47 --> n48
@@ -608,14 +610,16 @@ flowchart TD
 
 A required milestone split stops before moving commits. Allocate a unique PR number in the index before splitting manually.
 
-After a split, update both diagrams and validate the changed plan before publishing. Push the refactor and behavior branches. Open one pull request per branch in the next phase.
+Use the saved gated parent SHA for a stacked split and a freshly verified base SHA for an external parent. Save the replacement order once. Update both diagrams and validate the changed plan. Gate new heads bottom-up and retain matching evidence.
+
+Follow [target reconciliation](../references/forced-refactor-split.md#reconcile-final-targets). Hold before any Finalize send if supervision cannot authorize both layers independently. For an authorized split of B above A, check A, Ba and Bb in order, including gate fixes on A.
 
 Before resuming this phase, confirm a clear publication result when quality-gate ran. A held or missing result goes to **Halt or close the invocation** before any branch mutation or pull request.
 
 A kept outcome leaves commits on the feature branch. A conflict leaves them in place and adds its finding to the package.
 If the run skips PR creation, report the skipped split in the package.
 
-A push failure goes to **Halt or close the invocation** without printing a package. Otherwise continue to **Open pull requests and print the package**.
+Defer GitHub access failures under [pending publication](../references/failure-and-halt.md#pending-publication). Other push failures go to **Halt or close the invocation**. Otherwise continue to **Open pull requests and print the package**.
 
 ### Open pull requests and print the package
 
@@ -624,8 +628,8 @@ flowchart TD
   n37{"37. Pull request requested on the remote route?"}
   n37a["37a. Load PR rules. Before repeating a dispatch, run reconcile-publication.py for that PR"]:::skill
   n37b{"37b. Is the unit stacked?"}
-  n37b1["37b1. Ask pr-creator for drafts in order. Coordinator records intent, publishes and verifies each layer"]:::dispatch
-  n37b2a["37b2a. Register the unit's PR stack from its top branch"]:::hook
+  n37b1["37b1. Request drafts bottom-up. Record intent, publish and verify each gated base and head"]:::dispatch
+  n37b2a["37b2a. Register the verified PR chain from the final gated branch"]:::hook
   n37b3["37b3. Ask pr-creator for a draft. Coordinator records intent, publishes and verifies the unit PR"]:::dispatch
   n38{"38. Native cross-unit stack at its final pull request?"}:::skill
   n39["39. Link cross-unit stack, falling back to merge mode if linking fails"]:::hook
@@ -660,7 +664,7 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Open each PR after both gates. Write the description once using the final diff and evidence. Follow the same order for every PR in a stacked unit.
+Open each PR after both gates. Write the description once using the final diff and evidence. Use the [final target order](../references/stacked-by-task-batch-end.md) for drafts, publication, records and registration, including both replacement branches after a split.
 
 After each successful create, record its PR number under Artifacts in `notes.md` for the run's final watch.
 
@@ -985,23 +989,39 @@ def publish_and_gate(unit):
     if state.stack.wanted:                                                    # 36 ·
         record_each_task_branch(unit)                                    # 36a ·
 
-    # No PR opens before the gates: the PR is written once, from final evidence.
+    targets = restore_saved_targets_or_use_task_stack_or_single_branch(unit)
+    for target in targets:
+        if not saved_checks_and_approvals_match_live_scope(target):
+            gate_target(unit, target)
+    mark_phase_tails()                                                            # 43h
+    finalize(unit, route, targets)
+
+
+def gate_target(unit, target):
+    restack_if_parent_moved_and_checkout(target)
+    scope = pin_checkout_base_head_and_task_ids(target)
+    restore_matching_run_or_start_new_scope_preserving_decisions(scope)
+    baseline = require_or_refresh_baseline_for_base(scope) if unit.full_suite else None
+    validation = collect_current_evidence(scope)
     if options.quality_gate:                                                    # 40 ·
-        risk_tier = rate_branch_and_save_file(unit)                               # 41 · Step 8.2
-        gate = call_quality_gate(plan, unit.task_ids, spec=spec or "none",
-                                 base=state.batch_base_sha, risk_tier=risk_tier,
-                                 report_only=not options.auto_fix)
+        risk_tier = rate_branch_and_save_file(target)                             # 41 · Step 8.2
+        gate = resume_or_call_quality_gate(plan_for_scope(scope), scope.task_ids or OMIT,
+                                           spec=spec or "none", base=scope.base_sha,
+                                           risk_tier=risk_tier, auto=True,
+                                           report_only=not options.auto_fix)
         retain_gate_record_authority_evidence_and_publication(gate)               # 41a ·
-        if gate.publication != "clear":                                         # 41b ·
+        validation = gate.final_validation
+        classify_while_held = unit.full_suite and complete_failed_full_command(validation)
+        if gate.publication != "clear" and not classify_while_held:              # 41b ·
             raise HaltRequired(report_hold_and_local_commits(gate))             # 41b1 ·
     else:
         note_hard_metrics_skipped_by_request()                                   # 40a ·
     if unit.full_suite:                                                         # 42 ·
-        if not all_baseline_fields_present(state.baseline):                     # 42a ·
+        if not all_baseline_fields_present(baseline):                           # 42a ·
             raise HaltRequired(report_missing_baseline_fields())                # 42b ·
-        validation = gate.final_validation if options.quality_gate else None     # 42c ·
-        outcome = dispatch_repo_green_runner(                                   # 43 · Step 8.3
-            state.baseline, directory_inputs_receipts_and_logs(validation),
+        evidence = coordinator_check_once_for_missing_full_commands(head(), validation)  # 42c ·
+        outcome = resume_or_dispatch_repo_green_runner(                         # 43 · Step 8.3
+            baseline, directory_inputs_receipts_and_logs(evidence),
             classify_against_baseline=True, timeout_minutes=30)
         match outcome.verdict:                                                  # 43a ·
             case "GREEN":
@@ -1010,32 +1030,52 @@ def publish_and_gate(unit):
                 save_scouts_and_unclassifiable_failures(outcome)                 # 43b ·
             case _:
                 check_budget_and_report_surviving_failures(outcome)             # 43c ·
-                raise HaltRequired(unit)
+                raise HaltRequired(target)
+        if options.quality_gate and (gate.publication != "clear" or outcome.fixed):
+            gate = resume_saved_final_validation_with_current_proof(gate, outcome)
+            retain_gate_record_authority_evidence_and_publication(gate)
 
     # On resume, confirm the recorded publication result again before Finalize.
-    for change in unit.harness_changes_since_review():                             # 43d
+    for change in target.harness_changes_since_review():                           # 43d
         if not recheck_full_task_with_history(change).accepted:                    # 43e
             raise HaltRequired(unit)                                               # 43f
-    if not approvals_and_enabled_gates_cover(head()):                              # 43g
+    save_branch_results_and_final_head(scope, head())
+    if not approvals_and_enabled_gates_cover(target, scope.base_sha, head()):      # 43g
         raise HaltRequired(hold_delivery_preserving_budgets_and_history(unit))     # 43f
-    mark_phase_tails()                                                            # 43h
+
+
+def finalize(unit, route, targets):
     split = skip_split_for_no_pr()
     wants_pr = options.pr and route != "by-hand"
     if wants_pr:                                                                # 44 · Step 8.4
-        split = split_forced_refactors(unit)
+        if saved_split_exists(unit):
+            split = restore_split(unit)
+        else:
+            source = targets[-1]
+            base = verified_gated_parent_sha_or_fresh_external_base_or_halt(source)
+            split = split_forced_refactors_once(source.head_branch, base=base)
         if split.requires_manual_milestone_number:
             raise HaltRequired(unit)                                            # 44a ·
-        if split.plan_changed:
+        if split.moved:
+            targets = save_or_restore_split_order_once(targets, split)
+        if split.plan_changed or split.moved:
             update_both_diagrams_and_revalidate_or_halt(unit)                   # 44b ·
         if split.moved:
-            push_split_branches_or_halt(split)
-    new_commits = unit_has_new_commits(unit)
-    if route != "by-hand" and new_commits and not split.moved:                  # 45 ·
-        pushed = repush_explicit_refs(unit)                                       # 45a ·
-        if not pushed:                                                            # 45b ·
-            raise HaltRequired(unit)
+            for target in targets:
+                if not saved_checks_and_approvals_match_live_scope(target):
+                    gate_target(unit, target)
+    if route != "by-hand":                                                      # 45 ·
+        if wants_pr and not existing_scopes_cover_each_target_distinctly(targets):
+            return hold_entire_chain_before_sending(targets)
+        for target in targets:                                                    # 45a ·
+            verify_local_head_and_remote_parent_or_hold(target)
+            skip_match_or_push_missing_or_fast_forward_with_explicit_ref(target)
+            if not confirmed_remote_sha_matches(target):                          # 45b ·
+                return defer_chain_on_access_failure_or_halt(targets, target)
+        if split.moved:
+            update_task_and_unit_branch_records_from_gated_targets(unit, targets)
     if wants_pr:                                                                  # 45c ·
-        risk_tier = rate_final_head_and_reconcile_after_deploy_checks(unit)        # 45d ·
+        tiers = rate_each_final_head_and_reconcile_after_deploy_checks(targets)    # 45d ·
     report = write_delivery_report_at_head(unit)                                  # 46 ·
     check_links_and_recapture_stale_proof(report)                                  # 47 ·
     cleanup_and_mark_dead_proof_links(report)                                      # 48 ·
@@ -1046,19 +1086,22 @@ def publish_and_gate(unit):
     if wants_pr:                                                                  # 37 ·
         load("batch-end-pr")                                                      # 37a ·
         if state.stack.wanted:                                                     # 37b ·
-            prs = reconcile_then_publish_tasks_bottom_up(unit)              # 37b1 ·
-            if not all_task_prs_opened(prs):
-                raise HaltRequired(unit)
-            link_unit_stack_or_note_failure(prs)                                    # 37b2a ·
+            for target in targets:                                                 # 37b1 ·
+                restore_and_verify_gate_scope_and_parent_or_halt(target)
+                pr = reconcile_then_publish_or_halt(target.base_branch, target.head_branch, target.evidence)
+                verify_and_record_pr_against_target_or_halt(pr, target)
+                prs.append(pr)
+            require_exact_ordered_base_head_pairs(prs, targets)
+            link_unit_stack_or_note_failure(prs, checkout=targets[-1].head_branch)  # 37b2a ·
         else:
             # One PR per split branch when the split moved commits.
-            prs = reconcile_then_publish_or_record_prs(unit, split)              # 37b3 ·
+            prs = reconcile_then_publish_or_record_each_verified_target(targets)   # 37b3 ·
             if not all(pr.opened for pr in prs):
                 raise HaltRequired(unit)
         if is_last_label_in_native_mode(unit):                                      # 38 ·
             link_cross_unit_stack_or_write_merge_mode(prs)                          # 39 ·
     if prs:
-        call_code_review_guide_in_main(prs, risk_tier)                               # 50a ·
+        call_code_review_guide_in_main(prs, tiers)                                    # 50a ·
     print_package_and_complete_reminders(unit)                                     # 51 · Step 8.4
     if unit.is_last and options.watch and opened_prs_for_run():
         state.phase = "watching"                                                   # 51a ·
