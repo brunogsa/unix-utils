@@ -15,7 +15,8 @@ sys.path.insert(0, str(TESTS))
 sys.path.insert(0, str(TESTS.parent))
 from rehearsal_comparison import compare_runs
 from rehearsal_observations import pinned_checkout, record_observation, reserve_output
-from rehearsal_publication import validate_order
+from delivery_plan import Hold
+from rehearsal_publication import simulate, validate_order
 
 CHECKS = runpy.run_path(str(TESTS / "check-worktree-rehearsal.test.py"))
 DRAFTS = tuple(CHECKS["BASES"])
@@ -178,6 +179,15 @@ def comparison_intervals(offset, intervals):
         "review_ns": 4, "defects": [], "tokens": "unused", "price": "unused",
     }
     return {"workers": workers, "costs": costs}
+
+
+def test_rejects_two_spellings_of_one_checkout(tmp_path):
+    runs = comparison_records(tmp_path)
+    assert compare_runs(runs) == {"differences": []}
+    runs["parallel"]["repo"] = runs["serial"]["repo"] + "/."
+    verdict = compare_runs(runs)
+    assert verdict["differences"]
+    assert verdict["observed"] == runs
 
 
 def test_reports_independent_serial_measurement_and_parallel_result_failures_together(tmp_path):
@@ -438,6 +448,27 @@ def test_keeps_test_discovery_scans_indexing_and_dependency_links_inside_each_se
         assert CHECKS["git"]("diff", "--cached", "--name-only", repo=path) == f"{name}.py"
 
 
+@pytest.mark.parametrize("operation", OPERATIONS)
+def test_publishes_without_external_git_configuration(tmp_path, monkeypatch, operation):
+    git = CHECKS["git"]
+    git("init", "-q", "--template=", "-b", "draft-1", repo=tmp_path)
+    git("commit", "--allow-empty", "-qm", "Draft", repo=tmp_path)
+    previous = git("rev-parse", "HEAD", repo=tmp_path)
+    git("commit", "--allow-empty", "-qm", "Review", repo=tmp_path)
+    tip = git("rev-parse", "HEAD", repo=tmp_path)
+    config = tmp_path / "invalid.gitconfig"
+    config.write_text("[unterminated\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    try:
+        trial = simulate(repo=tmp_path, run="local", draft="1", operation=operation, defect=None)
+    except Hold as error:
+        pytest.fail(f"External Git configuration blocked {operation}: {error}")
+    assert trial["status"] == "published"
+    assert trial["before"] == (previous if operation == "update" else None)
+    assert trial["after"] == trial["request"]["tip"] == tip
+    assert trial["calls"] == [trial["request"]]
+
+
 def test_simulates_opening_or_updating_each_draft_only_after_its_exact_tip_clears_publication(*, approved_publications, rehearsal):
     trials = approved_publications
     assert sorted((trial["request"]["draft"], trial["request"]["operation"]) for trial in trials) == sorted(
@@ -508,6 +539,18 @@ def test_leaves_drafts_unchanged_when_clearance_arrives_after_the_creation_or_up
     for trial in blocked_attempts(trials=blocked_publications, run=rehearsal["run"], defect="late", operation=operation):
         assert trial["events"] == [{"event": "clearance", "verdict": "clear", **trial["request"]}]
         assert trial["attempt_ns"] < trial["clearance_ns"]
+
+
+@pytest.mark.parametrize(("field", "value"), [("verdict", "held"), ("event", "publication")])
+def test_rejects_publication_requests_overriding_clearance(field, value):
+    request = {"run": "local", "draft": "4", "operation": "create", "tip": "a" * 40}
+    clearance = {"event": "clearance", "verdict": "clear", **request}
+    publication = {"event": "publication", **request}
+    assert validate_order(requests=[request], events=[clearance, publication]) == {"publications": 1}
+    override = {field: value}
+    events = [{**clearance, **override}, {**publication, **override}]
+    with pytest.raises(ValueError):
+        validate_order(requests=[{**request, **override}], events=events)
 
 
 def reject_reversed_pairs(*, requests, events):
@@ -629,13 +672,17 @@ def test_preserves_workers_at_low_or_unknown_capacity_and_resumes_without_a_comp
     assert trial["before"]["active"]
     assert trial["before"]["completed"]
     assert trial["held"] == trial["before"]
-    assert trial["before"]["queued"] == [3]
+    assert trial["before"]["queued"] == trial["held"]["queued"] == ([3] if stage == "launch" else [])
+    assert trial["before"].get("assigned") == trial["held"].get("assigned") == ([1] if stage == "launch" else [1, 3])
+    if stage == "heavy":
+        assert [probe["status"] for probe in probes] == ["held", "finished"]
     assert trial["reason"]
     assert trial["starts_before_recovery"] == []
     assert trial["changes"] == [resource]
     assert trial["events"] == ["held", "capacity", "started"]
     assert trial["starts"] == [3]
     assert trial["after"]["queued"] == []
+    assert trial["after"]["assigned"] == [1, 3]
     assert trial["after"]["completed"] == trial["before"]["completed"]
     assert trial["sibling_writes"][0] < trial["sibling_writes"][1]
     assert trial["active_pid"] in trial["before"]["active"]
@@ -646,7 +693,9 @@ def test_stops_retrying_at_the_limit_without_losing_queued_work_or_completed_res
     assert shortage.get("attempts") == 20
     assert shortage["readings"] == ["HEADROOM=NO-GO"] * 20
     assert shortage["starts"] == []
-    assert shortage["before"]["queued"] == [3]
+    assert shortage["before"]["queued"] == shortage["after"]["queued"] == [3]
+    assert shortage["before"].get("assigned") == shortage["after"].get("assigned") == [1]
+    assert shortage["held"] == [3]
     assert shortage["before"]["completed"]
     assert shortage["before"]["active"]
     assert shortage["after"] == shortage["before"]
