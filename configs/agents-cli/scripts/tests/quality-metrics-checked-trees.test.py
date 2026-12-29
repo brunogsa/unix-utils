@@ -301,6 +301,128 @@ def test_static_checks_keep_an_interpreter_reached_through_an_external_directory
         run.close()
 
 
+def assert_environment_omitted(repo):
+    run = StaticRun(repo, "HEAD", "HEAD", {})
+    try:
+        assert ".venv" not in {path.name for path in run.tree().iterdir()}
+    finally:
+        run.close()
+
+
+@pytest.fixture(params=["executable", "linked-bin"])
+def sibling_interpreter(request, external_python_bin):
+    def install(sibling):
+        directory = sibling / ".venv/bin"
+        directory.parent.mkdir()
+        interpreter = directory / "python"
+        if request.param == "linked-bin":
+            directory.symlink_to(external_python_bin)
+            return interpreter, sys.executable
+        directory.mkdir()
+        shutil.copy2(sys.executable, interpreter)
+        return interpreter, interpreter
+
+    return install
+
+
+def assert_sibling_interpreter_omitted(repo, *, target, executable):
+    interpreter = repo / ".venv/bin/python"
+    interpreter.parent.mkdir(parents=True)
+    interpreter.symlink_to(target)
+    assert os.readlink(interpreter) == target
+    assert interpreter.samefile(executable)
+    assert_environment_omitted(repo)
+
+
+@pytest.mark.parametrize("spelling", ["double-slash", "uppercase-primary"])
+def test_static_checks_omit_environments_via_sibling_interpreter_paths(
+    static_checkouts, sibling_interpreter, spelling,
+):
+    repo, sibling = static_checkouts
+    interpreter, executable = sibling_interpreter(sibling)
+    if spelling == "double-slash":
+        target = "//" + str(interpreter).lstrip("/")
+    else:
+        primary = sibling if sibling.name == "primary" else sibling.parent.parent
+        alias = primary.with_name("PRIMARY")
+        if not alias.exists():
+            pytest.skip("The temporary volume treats PRIMARY and primary as distinct directories")
+        assert alias.samefile(primary)
+        target = str(alias / interpreter.relative_to(primary))
+    assert_sibling_interpreter_omitted(repo, target=target, executable=executable)
+
+
+def check_uppercase_worktrees_path(selected_checkouts, *, repo, sibling_interpreter):
+    selected, _, roots = selected_checkouts
+    sibling = roots["shipping" if selected == "invoice" else "invoice"]
+    interpreter, executable = sibling_interpreter(sibling)
+    alias = roots["primary"] / ".WORKTREES"
+    if not alias.exists():
+        pytest.skip("The temporary volume treats .WORKTREES and .worktrees as distinct directories")
+    assert alias.samefile(sibling.parent)
+    target = str(alias / interpreter.relative_to(sibling.parent))
+    assert_sibling_interpreter_omitted(repo, target=target, executable=executable)
+
+
+@pytest.mark.parametrize("selected_checkouts", ["primary"], indirect=True)
+def test_static_checks_omit_environments_via_sibling_under_uppercase_worktrees(
+    static_checkouts, selected_checkouts, sibling_interpreter,
+):
+    repo, _ = static_checkouts
+    check_uppercase_worktrees_path(selected_checkouts, repo=repo, sibling_interpreter=sibling_interpreter)
+
+
+@pytest.mark.parametrize("selected_checkouts", ["invoice", "shipping"], indirect=True)
+def test_linked_static_checks_omit_interpreters_under_uppercase_worktrees(
+    static_checkouts, selected_checkouts, sibling_interpreter,
+):
+    repo, _ = static_checkouts
+    check_uppercase_worktrees_path(selected_checkouts, repo=repo, sibling_interpreter=sibling_interpreter)
+
+
+@pytest.fixture(params=[".venv", ".venv/bin"])
+def environment_alias(static_checkouts, request):
+    repo, sibling = static_checkouts
+    alias = repo / request.param
+    alias.parent.mkdir(exist_ok=True)
+    local = alias.with_name("local-" + alias.name)
+    local.mkdir()
+    return repo, alias, local, sibling / request.param
+
+
+def test_static_checks_omit_environments_via_sibling_directory_aliases(environment_alias):
+    repo, alias, local, sibling_alias = environment_alias
+    sibling_alias.parent.mkdir(exist_ok=True)
+    sibling_alias.symlink_to(local)
+    alias.symlink_to(sibling_alias)
+    interpreter = repo / ".venv/bin/python"
+    interpreter.parent.mkdir(exist_ok=True)
+    interpreter.symlink_to(sys.executable)
+    assert interpreter.samefile(sys.executable)
+    assert_environment_omitted(repo)
+
+
+def test_static_checks_keep_environments_with_local_directory_aliases(environment_alias):
+    repo, alias, local, _ = environment_alias
+    alias.symlink_to(local)
+    interpreter = repo / ".venv/bin/python"
+    interpreter.parent.mkdir(exist_ok=True)
+    interpreter.symlink_to(sys.executable)
+    run = StaticRun(repo, "HEAD", "HEAD", {})
+    try:
+        assert (run.tree() / ".venv/bin/python").samefile(sys.executable)
+    finally:
+        run.close()
+
+
+def test_static_checks_omit_environments_with_directory_alias_loops(environment_alias):
+    repo, alias, _, sibling_alias = environment_alias
+    sibling_alias.parent.mkdir(exist_ok=True)
+    sibling_alias.symlink_to(alias)
+    alias.symlink_to(sibling_alias)
+    assert_environment_omitted(repo)
+
+
 def link_external_python_via(repo, *, directory, external_python_bin):
     interpreter = repo / ".venv/bin/python"
     interpreter.parent.mkdir(parents=True)
