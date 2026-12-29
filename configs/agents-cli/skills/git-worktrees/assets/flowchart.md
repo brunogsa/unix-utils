@@ -14,7 +14,7 @@ This guide shows human readers which checkouts the coordinator can remove. The [
 - **Disposable worktree** is a checkout with its own Git index and a verified ownership record for one run and item.
 - **PR** means pull request. Its branch survives checkout removal.
 - **Receipt** records a planned reproducible output's run, relative path and SHA-256 digest.
-- **Slot** reserves one of 128 managed checkouts per shared repository across sessions. It grants no worker capacity.
+- **Slot** reserves one of 64 managed checkouts per shared repository across sessions. It grants no worker capacity.
 - **Vacant** means Git and the filesystem confirm absence while the same owner retains the slot.
 
 ## Flowchart

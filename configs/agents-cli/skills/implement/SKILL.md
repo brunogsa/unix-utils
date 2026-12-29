@@ -63,7 +63,9 @@ At startup after pre-flight, on authorized resume, on each completion and whenev
 - Have [swarm](../swarm/SKILL.md) coordinate disjoint work through [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md). Check paths, callers, outputs and ownership across active and proposed work. Serialize conflicts. Hold unknowns.
 
 - Check [headroom](../../scripts/check-machine-headroom.py) during ramp-up, on capacity changes, before dispatch and immediately before heavy work.
-  - Follow the [worker limits](references/scheduling.md). Let runners that already reserve their own CPU slots claim them once. Require client slots and enough CPU, memory and disk.
+  - Check client slots, disk and each task’s [resource estimate](../../formats/plan/references/plan-task-details-and-decisions.md#task-fields). Follow the [worker limits](references/scheduling.md).
+  - Count each CPU slot once. Run cheap checks first.
+  - If a task outgrows its estimate, stop starting heavy work. At the next safe checkpoint, keep edits, release idle resources and requeue with a revised estimate.
 
 - On refusal or unknown capacity, preserve workers and results. Queue without penalty. Retry with bounded delays and attempts even without a completion. Report the reason and remaining holds.
 

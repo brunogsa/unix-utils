@@ -296,11 +296,11 @@ Check actual paths, callers, generated outputs and ownership. Derive fresh PR na
 ~~~mermaid
 flowchart TD
   n22a["22a. Run check-machine-headroom.py during ramp-up, on capacity changes and before each dispatch"]:::hook
-  n22a --> n22b{"22b. CPU, memory, disk and client slots available?"}:::gate
+  n22a --> n22b{"22b. Enough CPU, RAM, disk and client slots?"}:::gate
   n22b -->|"No or unknown"| n22b1["22b1. Preserve results and workers. Queue, report and retry readiness with bounded delays and attempts"]
   n22b -->|"Yes"| n22c["22c. Only PR labels with stack.wanted false use schedule-ready-work.py coordinate. Require launch checks"]:::hook
   n22c --> n22d["22d. Use /git-worktrees for each PR and task with peak helpers, including single assignments"]:::skill
-  n22d -->|"Cannot fit within 128 repository slots"| n22b1
+  n22d -->|"Cannot fit within 64 repository slots"| n22b1
   n22d -->|"Reserved"| n22e{"22e. After parent merges, verified branch, isolated index, owner and base?"}:::gate
   n22e -->|"No"| n22e1["22e1. Preserve and report. Never use the main checkout"]
   n22e -->|"First admission for unit"| n19["19. Step 3.2 · Save batch base and recap commits once"]:::state
@@ -311,8 +311,10 @@ flowchart TD
   n19a -->|"No"| n23
   n22e -->|"Existing unit"| n23["23. Step 3.4 · Record path, branch and active task. Claim eligible issue once"]:::state
   n23 --> n23a["23a. Use /swarm for one worker per checkout. Pass reserved helper slots"]:::skill
-  n23a --> n23b["23b. Recheck headroom immediately before heavy work. Use heavy for scheduled tasks"]:::hook
+  n23a --> n23b["23b. Run cheap checks first. Use heavy to check resources and reserve test environments"]:::hook
   n23b -->|"Capacity refused or unknown"| n22b1
+  n23b -->|"Estimate too low"| n23b1["23b1. Pause at a safe checkpoint. Keep edits, release idle resources and revise estimate"]:::state
+  n23b1 --> n22b1
 
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
@@ -876,8 +878,9 @@ def admit_in_plan_order_without_waiting_for_rounds():
         if task.first_dispatch:
             mark_active_with_breadcrumb_and_claim_eligible_issue_if_accessible(task)
         swarm.assign_one_worker_per_checkout(task, tree.helper_slots, run_task)    # 23a ·
-        # 23b · Before every heavy command, recheck headroom. Use heavy for scheduled tasks.
-        # Queue on capacity holds without disrupting running workers or completed results.
+        # 23b · Run cheap checks first. Gate each heavy command on its estimate and current capacity.
+        # 23b1 · If the estimate changes, keep edits and release idle resources at a safe checkpoint.
+        # Requeue only unstarted work with the revised estimate.
 
 
 def check_report(report):

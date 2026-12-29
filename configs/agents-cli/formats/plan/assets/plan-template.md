@@ -333,6 +333,8 @@ Describe the work.
 
 **Testable Acceptance criteria**:
 
+**Resource estimate**: <CPU workers>, <MiB of RAM>, <exclusive test environment and check, or none>
+
 **Verification**:
 
 - Specify a check and its expected result.
@@ -361,6 +363,8 @@ Describe the work.
 Describe the work.
 
 **Testable Acceptance criteria**:
+
+**Resource estimate**: <CPU workers>, <MiB of RAM>, <exclusive test environment and check, or none>
 
 **Verification**:
 

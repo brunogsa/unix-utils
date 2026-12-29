@@ -22,7 +22,7 @@ Before each launch, count active and pending launches against client slots, incl
 
 Share one CPU budget across sessions and repositories. For N available logical CPUs, allow `max(1, floor(0.75 × N))` workers. Use `max(1, N − 1)` only when Bruno explicitly says he is away.
 
-Count nested CPU workers. Require one exclusive numbered slot per worker through exit. Release unused claims on launch failure. Let the unix-utils xdist runner claim its own slots once. Never reserve on its behalf. Queue excess work and recheck capacity and dependencies before retrying.
+Count nested CPU workers. Require one exclusive numbered slot per worker through exit. Release unused claims on launch failure. Leave unix-utils xdist allocation to the [scheduler and runner](../implement/references/scheduling.md#run-heavy-commands). Never add a second claim. Queue excess work and recheck capacity and dependencies before retrying.
 
 Parallel assignments solve different parts of a problem. Trying competing solutions to the same problem is a race and requires explicit permission. Do not start lateral sessions or publish as a side effect of coordination.
 

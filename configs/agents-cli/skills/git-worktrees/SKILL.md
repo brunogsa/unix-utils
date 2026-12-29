@@ -27,7 +27,7 @@ Use [worktree-lifecycle.py](scripts/worktree-lifecycle.py) from a checkout of th
 
 ## Reserve capacity
 
-Run `reserve` with `--helpers <count>`, including zero. [Worktree capacity](../../scripts/worktree_capacity.py) locks the shared Git directory and reserves the whole request atomically across sessions. The 128 slots per repository count pending, active and retained checkouts once each, including detached helpers. Caller-owned checkouts do not count. A reservation grants no worker capacity.
+Run `reserve` with `--helpers <count>`, including zero. [Worktree capacity](../../scripts/worktree_capacity.py) locks the shared Git directory and reserves the whole request atomically across sessions. The 64 slots per repository count pending, active and retained checkouts once each, including detached helpers. Caller-owned checkouts do not count. A reservation grants no worker capacity.
 
 For a new PR, use the first task’s `--item` and add `--integration <pr-item>`. This reserves the PR, first task and helpers in one operation. Use the separate `integration` slot for the PR and `slots` for the task and helpers.
 

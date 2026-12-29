@@ -155,7 +155,7 @@ Set the container, the team where the tracker has teams, the labels from step 4,
 
 Use the PR title. Copy each task linked under `**Tasks**:` from the public plan, preserving its structure. For taskless forced refactors, use `Deliverable`. Replace local anchors with readable labels. Never substitute Acme's suggested body.
 
-Keep the decision log, dependency graph and appendix out of the issue body.
+Move each task’s resource estimate to an **Apêndice de recursos** at the end of the issue, keyed by task. Keep the decision log, dependency graph and the rest of the plan appendix out of the issue.
 
 Write every issue in PT-BR. For a plan entry in another language, finalize the translated title and body before export.
 

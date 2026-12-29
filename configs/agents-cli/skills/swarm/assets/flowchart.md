@@ -71,7 +71,7 @@ flowchart TD
   n2c -->|"Yes"| n2d["2d. Give current capacity and roster to /dispatch-and-verify-agent for the launch check"]:::skill
   n2d -->|"Blocked"| n2a1
   n2d -->|"Passed"| n2e["2e. Register fresh ID and parent. Link retries to the original ID for the same work"]:::state
-  n2e --> n2f["2f. Claim CPU leases before launch. Let xdist claim its own. Serialize conflicting edits"]
+  n2e --> n2f["2f. Count CPU slots once, including xdist. Serialize conflicting edits"]
   n2f -->|"No lease"| n2c1
   n2f -->|"Launch attempted"| n2g["2g. Record handles, subprocesses and outcomes in one roster. Log attempts in /scratchpad"]:::skill
   n2g -->|"Launch failed. Return unused leases and hold dependents"| n2j
@@ -172,7 +172,7 @@ def dispatch_and_verify_assignments(assignments):
             hold_with_dependents(task)  # 2a1 ·
             continue
         roster.register(task.fresh_id, task.parent, task.original_id_for_same_work)  # 2e ·
-        if not claim_cpu_leases_before_launch_unless_xdist_claims_its_own(task):  # 2f ·
+        if not ensure_one_cpu_lease_per_worker_including_xdist(task):  # 2f ·
             queue_and_notify_owner_on_capacity_change(task)  # 2c1 ·
             continue
         launch_in_parallel_unless_edits_conflict(task)
