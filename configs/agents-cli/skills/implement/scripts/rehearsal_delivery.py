@@ -31,6 +31,7 @@ REQUIRED_DRAFTS = {
 
 
 INTEGRATED = ("merged", "squashed")
+PREVIOUS_MERGE = {"2": "1", "3": "2"}
 
 
 def require(*, condition, rule):
@@ -132,11 +133,13 @@ def check_integrations(*, plan, drafts):
     match(field="integration drafts", actual=sorted(proofs), expected=sorted(integrated))
     for number, draft in integrated.items():
         first_parent = draft["base_tip"]
-        if draft["status"] == "merged":
-            require(condition=number in ("1", "2"), rule="merge requires an ordered root draft")
-            if number == "2":
-                require(condition=drafts["1"]["status"] == "merged", rule="first parent requires the first merge")
-                first_parent = proofs["1"]["landed"]
+        if draft["status"] == "merged" and number != "1":
+            require(condition=number in PREVIOUS_MERGE, rule="merge requires an ordered draft")
+            previous = PREVIOUS_MERGE[number]
+            require(condition=drafts[previous]["status"] == "merged", rule=f"first parent requires merged draft {previous}")
+            first_parent = proofs[previous]["landed"]
+            if number == "3":
+                match(field="draft original base", actual=draft["base_tip"], expected=first_parent)
         verify_integration(repo=Path(plan["checkout"]), draft=draft, proof=proofs[number],
                            master=plan["master"], first_parent=first_parent)
 
@@ -229,14 +232,15 @@ def check_graph(*, plan, drafts, tasks, done):
         match(field="draft fields", actual=sorted(draft),
               expected=["base", "base_tip", "branch", "gates", "id", "parents", "status", "tasks", "tip"])
         check_assignment(draft=draft, assigned=assigned, done=done, known=known)
-        original_base = draft["base_tip"] if not draft["parents"] else plan["master"]
+        has_historical_base = not draft["parents"] or draft["status"] == "merged"
+        original_base = draft["base_tip"] if has_historical_base else plan["master"]
         layers[number] = draft_depth(draft=draft, earlier=earlier, depths=layers, master=original_base)
         earlier[number] = draft
         assigned.update(draft["tasks"])
     return layers
 
 
-def verify_ancestry(*, repo, draft, drafts, master):
+def verify_ancestry(*, repo, draft, drafts, master, resume):
     if not draft["parents"]:
         base = draft["base_tip"]
         require(condition=re.fullmatch("[0-9a-f]{40}", base), rule="draft requires the full original base")
@@ -245,6 +249,8 @@ def verify_ancestry(*, repo, draft, drafts, master):
     for parent in draft["parents"]:
         prior = drafts[parent]
         ancestor = draft["base_tip"] if prior["status"] == "merged" else prior["tip"]
+        if draft["id"] == "4" and resume.get("draft") == "4":
+            ancestor = prior["tip"]
         match(field="draft ancestry", actual=git_read(repo, "merge-base", ancestor, draft["tip"]), expected=ancestor)
 
 
@@ -252,11 +258,16 @@ def verify_resume(*, repo, resume, drafts):
     draft = drafts[resume["draft"]]
     head = draft["tip"]
     require(condition=draft["status"] == "open", rule="resume requires an open draft")
-    match(field="resume base", actual=resume["original"], expected=draft["base_tip"])
+    original = draft["base_tip"]
+    if draft["id"] == "4" and drafts["3"]["status"] == "merged":
+        original = drafts["3"]["tip"]
+        match(field="resume changes", actual=integration_changes(repo=repo, base=draft["base_tip"], head=head),
+              expected=integration_changes(repo=repo, base=original, head=head))
+    match(field="resume base", actual=resume["original"], expected=original)
     match(field="resume head", actual=resume["head"], expected=head)
     match(field="resume ancestry", actual=git_read(repo, "merge-base", head, resume["original"]), expected=resume["original"])
     match(field="resume tree", actual=resume["tree"], expected=git_read(repo, "rev-parse", head + "^{tree}"))
-    return {"draft": draft["id"], "original": draft["base_tip"], "head": head}
+    return {"draft": draft["id"], "original": original, "head": head}
 
 
 def readiness(*, drafts, tasks, done, layers):
@@ -285,7 +296,7 @@ def compare_delivery(plan):
     reviewed = check_revisions(plan=plan, drafts=drafts, refs=refs)
     for draft in drafts.values():
         if draft["status"] == "open":
-            verify_ancestry(repo=repo, draft=draft, drafts=drafts, master=plan["master"])
+            verify_ancestry(repo=repo, draft=draft, drafts=drafts, master=plan["master"], resume=plan.get("resume", {}))
     ready, held = readiness(drafts=drafts, tasks=tasks, done=done, layers=layers)
     report = {
         "integrations": plan.get("integrations", []),
