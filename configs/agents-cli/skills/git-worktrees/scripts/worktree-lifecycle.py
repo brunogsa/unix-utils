@@ -308,8 +308,7 @@ def operate(repo: Path, args: argparse.Namespace) -> dict:
             saved = read_checkout(state) if state.exists() else None
             if saved and args.action != "create":
                 branch = saved.get("branch")
-            foreign_run = args.action == "cleanup" and saved and saved.get("run") != args.run
-            if foreign_run:
+            if args.action == "cleanup" and saved and saved.get("run") != args.run:
                 path = Path(saved["path"])
                 raise ValueError(f"{path} belongs to a different run")
             if args.action == "cleanup":
