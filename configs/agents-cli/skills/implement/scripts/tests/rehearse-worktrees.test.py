@@ -190,6 +190,30 @@ def test_rejects_two_spellings_of_one_checkout(tmp_path):
     assert verdict["observed"] == runs
 
 
+def test_rejects_shared_git_repository_subdirectory(tmp_path):
+    runs = comparison_records(tmp_path)
+    assert compare_runs(runs) == {"differences": []}
+    subdirectory = Path(runs["serial"]["repo"]) / "nested"
+    subdirectory.mkdir()
+    runs["parallel"]["repo"] = str(subdirectory)
+    original = deepcopy(runs)
+    verdict = compare_runs(runs)
+    assert verdict["differences"]
+    assert runs == verdict["observed"] == original
+
+
+def test_rejects_shared_git_repository_linked_checkout(tmp_path):
+    runs = comparison_records(tmp_path)
+    assert compare_runs(runs) == {"differences": []}
+    linked = tmp_path / "linked"
+    CHECKS["git"]("worktree", "add", "--detach", str(linked), "main", repo=Path(runs["serial"]["repo"]))
+    runs["parallel"]["repo"] = str(linked)
+    original = deepcopy(runs)
+    verdict = compare_runs(runs)
+    assert verdict["differences"]
+    assert runs == verdict["observed"] == original
+
+
 def test_reports_independent_serial_measurement_and_parallel_result_failures_together(tmp_path):
     runs = comparison_records(tmp_path)
     del runs["serial"]["costs"]["build_ns"]
