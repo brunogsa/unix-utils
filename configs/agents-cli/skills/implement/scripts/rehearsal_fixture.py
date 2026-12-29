@@ -19,10 +19,27 @@ sys.path.insert(0, str(TESTS))
 SCHEDULE = runpy.run_path(str(TESTS / "schedule-ready-work.test.py"))
 LIFECYCLE = SCHEDULE["LIFECYCLE"]
 LIFE = runpy.run_path(str(LIFECYCLE.parent / "tests/worktree-lifecycle.test.py"))
-Delivery = SCHEDULE["Delivery"]
+PLAN_AND_AUTHORITY_SECONDS_PER_ATTEMPT = 3
 WORK = {1: [1], 2: [2], 3: [3], 4: [4]}
 PARENTS = {3: [2]}
 NOW = "2026-01-01T12:00:00+0000"
+
+
+class Delivery(SCHEDULE["Delivery"]):
+    def invoke(self, *args, event=None):
+        attempts = self.request["attempts"]
+        if args != ("tick",) or attempts == 1:
+            return super().invoke(*args, event=event)
+
+        check_seconds = self.request["timeout_seconds"] + PLAN_AND_AUTHORITY_SECONDS_PER_ATTEMPT
+        wait_seconds = (attempts - 1) * self.request["retry_seconds"]
+        response = subprocess.run(
+            [sys.executable, SCHEDULER, *args], cwd=self.repo, env=self.env,
+            input=json.dumps(self.request), text=True, capture_output=True,
+            timeout=attempts * check_seconds + wait_seconds,
+        )
+        assert response.returncode == 0, response.stderr
+        return json.loads(response.stdout)
 
 
 def isolate(root):
