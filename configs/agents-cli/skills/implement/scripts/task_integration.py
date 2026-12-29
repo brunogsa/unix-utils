@@ -5,8 +5,8 @@ from pathlib import Path
 from assignment_checkout import verified_directory
 from delivery_plan import Hold, git, read_plan, ready_base
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-from checkout_inventory import verify_update
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
+from checkout.checkout_inventory import verify_update
 
 
 def with_completed(plan, record):

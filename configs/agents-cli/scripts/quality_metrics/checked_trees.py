@@ -11,11 +11,11 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from quality_metrics.checkout_sources import is_safe_source
+from checkout.checkout_sources import is_safe_source
 from quality_metrics.dependency_trees import DEPENDENCY_DIRECTORY, extract_tree_at
 from quality_metrics.node_tools_install import LOCAL_NODE_MODULES, NODE_TOOLS_BIN
 from quality_metrics.tools import ToolError, run_command, run_tool
-from reserved_checkout import provisioned_dependency
+from checkout.reserved_checkout import provisioned_dependency
 
 EXCLUDE_WORKTREES = ":(exclude,top).worktrees"
 

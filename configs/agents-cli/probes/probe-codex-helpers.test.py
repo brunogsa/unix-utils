@@ -22,7 +22,7 @@ import probe_codex_phase1 as phase1
 sys.path.insert(0, str(codex_probe_helpers.SCRIPTS_DIR / "tests"))
 from ab_eval_test_support import private_git_environment
 from quality_metrics.tools import ToolError
-from reserved_checkout import DELEGATION
+from checkout.reserved_checkout import DELEGATION
 from worktree_test_support import (
     CAPACITY, LIFECYCLE, assert_slot_reusable, reserve, reserve_last_slot, track_instructions,
 )

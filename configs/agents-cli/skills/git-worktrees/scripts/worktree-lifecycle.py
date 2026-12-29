@@ -6,11 +6,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from quality_metrics.atomic_write import write_text_atomically
-from quality_metrics.checkout_sources import is_safe_source
+from checkout.checkout_sources import is_safe_source
 from worktree_capacity import STATE_FILE, capacity_path, locked_capacity, owned_slots, release_slot, reserve, unique_fields
-from checkout_inventory import git, output_receipts, verify_contents
+from checkout.checkout_inventory import git, output_receipts, verify_contents
 
 
 WORKTREES = ".worktrees"

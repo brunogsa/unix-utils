@@ -18,7 +18,8 @@ import implement_cli_support as support
 
 sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "scripts/tests"))
 sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "scripts"))
-from reserved_checkout import LIFECYCLE
+sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "lib"))
+from checkout.reserved_checkout import LIFECYCLE
 
 linux_capacity = importlib.import_module("linux_capacity")
 

@@ -23,9 +23,10 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from checkout_inventory import verify_update
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from checkout.checkout_inventory import verify_update
 from quality_metrics.checked_trees import link_dependencies
-from reserved_checkout import reserved_checkout
+from checkout.reserved_checkout import reserved_checkout
 
 PASS = "PASS"
 FAIL = "FAIL"

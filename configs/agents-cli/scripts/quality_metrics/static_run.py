@@ -11,7 +11,7 @@ from pathlib import Path
 
 from quality_metrics import dead_code, type_check
 from quality_metrics.checked_trees import checked_tree
-from quality_metrics.checkout_sources import is_safe_source
+from checkout.checkout_sources import is_safe_source
 from quality_metrics.repo_paths import repo_relative
 from quality_metrics.tools import ToolError
 from quality_metrics.touched import Target, WHOLE_FILE

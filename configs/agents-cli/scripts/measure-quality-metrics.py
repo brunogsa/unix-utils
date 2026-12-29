@@ -73,7 +73,7 @@ from quality_metrics.tool_map import (
     TOOL_MAP_DIR,
 )
 from quality_metrics.tools import ToolError
-from reserved_checkout import WorktreeQueued
+from checkout.reserved_checkout import WorktreeQueued
 from quality_metrics.touched import (
     changes_in_range,
     GitError,

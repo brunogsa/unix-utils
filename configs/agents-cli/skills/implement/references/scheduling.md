@@ -81,7 +81,7 @@ Replace `event.action` and put its arguments alongside it. Keep the same `run`. 
    - Every replacement gets a new `attempt`, even in the same checkout. Forward the value issued to that worker. Never attach the current attempt to an older report.
 
 4. In PR task order, send `prepare` with `pr` and `task` to rebase onto the integration tip.
-   - Before rebase and fast-forward the [inventory check](../../../scripts/checkout_inventory.py) verifies tracked bytes and detects local files in incoming paths.
+   - Before rebase and fast-forward the [inventory check](../../../lib/checkout/checkout_inventory.py) verifies tracked bytes and detects local files in incoming paths.
    - On a hold or conflict preserve the checkout. Run final checks and fresh independent review on `candidate.tip`.
    - If the checks or review require fixes, follow [the retry rules](failure-and-halt.md). For an authorized retry send `revise` with the current candidate’s `pr`, `task`, `base_tip` and `tip`.
 

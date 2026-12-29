@@ -530,21 +530,28 @@ def test_omit_node_dependencies_using_a_case_alias_for_a_sibling_checkout(tmp_pa
 @pytest.mark.parametrize("mutation", [False, True], ids=["ordinary", "mutants"])
 @pytest.mark.parametrize("module", ["reserved_checkout", "worktree_test_support"])
 def test_find_the_worktree_lifecycle_in_both_regular_and_mutation_layouts(tmp_path, mutation, module):
-    scripts = tmp_path / "agents-cli/scripts"
-    scripts.mkdir(parents=True)
-    (scripts / "tests").mkdir()
-    shutil.copy2(CHECKOUT_SCRIPTS / "reserved_checkout.py", scripts)
-    shutil.copy2(CHECKOUT_SCRIPTS / "tests/worktree_test_support.py", scripts / "tests")
-    location = scripts
+    harness = tmp_path / "agents-cli"
+    scripts = harness / "scripts"
+    library = harness / "lib"
+    (library / "checkout").mkdir(parents=True)
+    (scripts / "tests").mkdir(parents=True)
+    reservation = "checkout/reserved_checkout.py"
+    support = "tests/worktree_test_support.py"
+    shutil.copy2(CHECKOUT_SCRIPTS.parent / "lib" / reservation, library / reservation)
+    shutil.copy2(CHECKOUT_SCRIPTS / support, scripts / support)
     if mutation:
-        copy_into_mutants(scripts, ["reserved_checkout.py", "tests/worktree_test_support.py"])
-        location = scripts / MUTANTS_FOLDER
+        copy_into_mutants(library, [reservation])
+        copy_into_mutants(scripts, [support])
+        library = library / MUTANTS_FOLDER
+        scripts = scripts / MUTANTS_FOLDER
+    if module == "reserved_checkout":
+        module = "checkout.reserved_checkout"
     result = subprocess.run(
         [sys.executable, "-c", f"from {module} import LIFECYCLE; print(LIFECYCLE)"],
-        cwd=location, env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, [location / "tests", CHECKOUT_SCRIPTS]))},
+        cwd=library, env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, [scripts / "tests", CHECKOUT_SCRIPTS]))},
         capture_output=True, text=True, check=True, timeout=10,
     )
-    assert Path(result.stdout.strip()) == scripts.parent / "skills/git-worktrees/scripts/worktree-lifecycle.py"
+    assert Path(result.stdout.strip()) == harness / "skills/git-worktrees/scripts/worktree-lifecycle.py"
 
 
 def test_link_the_selected_checkouts_dependencies_from_each_root_without_exposing_sibling_node_modules(
@@ -963,7 +970,10 @@ def test_checked_tree_from_linked_worktree_can_run_the_primary_checkouts_pinned_
     })
     for module in (CHECKOUT_SCRIPTS / "quality_metrics").glob("*.py"):
         shutil.copy2(module, repo / modules / module.name)
-    shutil.copy2(CHECKOUT_SCRIPTS / "reserved_checkout.py", repo / scripts)
+    library = scripts.parent / "lib/checkout"
+    (repo / library).mkdir(parents=True)
+    for module in (CHECKOUT_SCRIPTS.parent / "lib/checkout").glob("*.py"):
+        shutil.copy2(module, repo / library / module.name)
     helper = Path("hooks/lib/installed_tool_paths.py")
     destination = repo / scripts.parent / helper
     destination.parent.mkdir(parents=True)

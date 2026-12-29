@@ -6,7 +6,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from quality_metrics.checkout_sources import is_checkout_path
+from checkout.checkout_sources import is_checkout_path
 from quality_metrics.coverage_result import NO_COVERAGE_DATA, RED_BUILD, read_produced_lcov, report_start_ns
 from quality_metrics.tools import run_command, ToolError
 

@@ -7,10 +7,10 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from quality_metrics.checkout_sources import is_safe_source
+from checkout.checkout_sources import is_safe_source
 from quality_metrics.tools import ToolError, run_command, run_tool
 from quality_metrics.touched import FULL_COMMIT_ID
-from reserved_checkout import WorktreeQueued, provisioned_dependency, reserved_checkout
+from checkout.reserved_checkout import WorktreeQueued, provisioned_dependency, reserved_checkout
 
 # The node tools `install.sh` installs into a gitignored folder
 # beside this package, which no export or fresh worktree holds.

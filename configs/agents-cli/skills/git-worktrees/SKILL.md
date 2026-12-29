@@ -60,7 +60,7 @@ After verified progress, pass `--expected-tip <full-sha>` to inspect that exact 
 
 ## Delegate detached checks
 
-For [reserved checkout](../../scripts/reserved_checkout.py) checks, set `HARNESS_WORKTREE_RUN`, `HARNESS_WORKTREE_ITEM` and `HARNESS_WORKTREE_SLOT` together for that helper process only. Pass the item's owner and one extra slot. Standalone checks omit all three and reserve independently.
+For [reserved checkout](../../lib/checkout/reserved_checkout.py) checks, set `HARNESS_WORKTREE_RUN`, `HARNESS_WORKTREE_ITEM` and `HARNESS_WORKTREE_SLOT` together for that helper process only. Pass the item's owner and one extra slot. Standalone checks omit all three and reserve independently.
 
 The helper verifies vacancy, creates a detached checkout and returns it after use. Reuse a delegated slot only after `vacant` confirms removal while retaining the reservation. Once checks finish, run `reconcile` without `--reuse` for each vacant or unused helper slot before releasing the item.
 
@@ -72,7 +72,7 @@ After acceptance and required integration or publication, clean up each eligible
 - For a PR, the retained local branch and the live published remote branch must both point to that commit. Never delete a PR branch.
 - A detached check must still point to its reserved commit.
 
-Immediately before removal, recheck ownership, identity, registration, branch, tips, Git operations and inactivity. The [inventory check](../../scripts/checkout_inventory.py) inspects staged, unstaged, untracked and ignored contents without following links. A clean Git status alone cannot authorize removal. Compare raw tracked bytes, symlink targets and executable modes with the index, even if a Git filter reports no change.
+Immediately before removal, recheck ownership, identity, registration, branch, tips, Git operations and inactivity. The [inventory check](../../lib/checkout/checkout_inventory.py) inspects staged, unstaged, untracked and ignored contents without following links. A clean Git status alone cannot authorize removal. Compare raw tracked bytes, symlink targets and executable modes with the index, even if a Git filter reports no change.
 
 Block changes and preserve unknown files, local data, `.env*`, [proof](../proof-standards/SKILL.md), legacy evidence and unexpected runtime outputs. Allow only verified, unchanged dependency links created for this run and reproducible outputs matching the recorded receipts.
 
