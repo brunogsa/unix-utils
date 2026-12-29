@@ -1,12 +1,9 @@
-import fcntl
 import json
-import os
 import platform
-import runpy
 import shutil
+import runpy
 import subprocess
 import sys
-import time
 from copy import deepcopy
 from pathlib import Path
 
@@ -14,9 +11,13 @@ import pytest
 
 
 TESTS = Path(__file__).resolve().parent
-SCRIPT = TESTS.parent / "rehearse-worktrees.py"
+sys.path.insert(0, str(TESTS))
+sys.path.insert(0, str(TESTS.parent))
+from rehearsal_comparison import compare_runs
+from rehearsal_observations import pinned_checkout, record_observation, reserve_output
+from rehearsal_publication import validate_order
+
 CHECKS = runpy.run_path(str(TESTS / "check-worktree-rehearsal.test.py"))
-RUN = CHECKS["RUN"]
 DRAFTS = tuple(CHECKS["BASES"])
 OPERATIONS = ("create", "update")
 MODES = ("serial", "parallel")
@@ -24,77 +25,26 @@ TASKS = ("1", "2", "3", "4")
 PARENTS = {"1": [], "2": [], "3": ["2"], "4": []}
 
 
-def pinned_checkout(root):
-    repo = root / "candidate"
-    CHECKS["seed_checkout"](repo)
-    git = CHECKS["git"]
-    for source in (repo / CHECKS["ROOT"]).rglob("*"):
-        if source.is_file():
-            shutil.copyfile(SCRIPT.parents[5] / source.relative_to(repo), source)
-    git("add", CHECKS["ROOT"], repo=repo)
-    git("commit", "-qm", "Pin candidate instructions and executable helpers", repo=repo)
-    git("update-ref", "refs/remotes/origin/draft-4", "HEAD", repo=repo)
-    return repo
-
-
-def invoke(root, *args, payload=None):
-    env = CHECKS["support"].isolated_env(root)
-    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_TERMINAL_PROMPT="0", GIT_ALLOW_PROTOCOL="file")
-    return subprocess.run(
-        [sys.executable, "-B", SCRIPT, *args], cwd=root, env=env, text=True, capture_output=True,
-        input=json.dumps(payload) if payload is not None else "", timeout=300,
-    )
-
-
-def capture(root):
-    root.mkdir(mode=0o700)
-    checkout = pinned_checkout(root)
-    commit = CHECKS["git"]("rev-parse", "HEAD", repo=checkout)
-    sandbox = root / "sandbox"
-    started = time.monotonic_ns()
-    result = invoke(root, sandbox, RUN, checkout, commit)
-    stopped = time.monotonic_ns()
-    return {"root": str(root), "commit": commit, "start": started, "stop": stopped,
-            "stdout": result.stdout, "stderr": result.stderr, "exit": result.returncode}
-
-
-@pytest.fixture(scope="session")
-def exercise(tmp_path_factory, request):
-    base = tmp_path_factory.getbasetemp().resolve()
-    if hasattr(request.config, "workerinput"):
-        base = base.parent
-    with (base / "worktree-rehearsal.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        receipt = base / "worktree-rehearsal.json"
-        if not receipt.exists():
-            receipt.write_text(json.dumps(capture(base / "worktree-rehearsal")))
-        return json.loads(receipt.read_text())
-
-
-@pytest.fixture
-def report(exercise):
-    assert exercise["exit"] == 0, exercise["stderr"]
-    return json.loads(exercise["stdout"] or "{}")
-
-
-def test_records_which_instructions_a_clean_worker_reads_and_which_pinned_helpers_it_runs(*, report, exercise):
-    root = Path(exercise["root"])
-    checkout = root / "candidate"
-    worker = report.get("worker", {})
-    assert worker.get("commit") == exercise["commit"]
+def test_records_which_instructions_a_clean_worker_reads_and_which_pinned_helpers_it_runs(
+    *, worker_capture, rehearsal, capture_window,
+):
+    root = Path(rehearsal["output"])
+    checkout = Path(rehearsal["checkout"])
+    worker = worker_capture["worker"]
+    assert worker.get("commit") == rehearsal["commit"]
     assert worker["checkout"] == str(checkout)
-    assert worker["run"] == RUN
-    assert worker["cwd"] == str(root / "sandbox" / RUN / "fixture")
+    assert worker["run"] == rehearsal["run"]
+    assert worker["cwd"] == str(root / rehearsal["run"] / "fixture")
     assert worker["pid"] > 0
-    assert Path(report["worker_home"]).is_relative_to(root / "sandbox")
-    assert report["worker_settings"] == []
-    assert exercise["start"] <= worker["start_ns"] < worker["stop_ns"] <= exercise["stop"]
+    assert Path(worker_capture["worker_home"]).is_relative_to(root / rehearsal["run"])
+    assert worker_capture["worker_settings"] == []
+    assert capture_window[0] <= worker["start_ns"] < worker["stop_ns"] <= capture_window[1]
     expected = CHECKS["worker_record"](
-        repo=checkout, commit=exercise["commit"], files=CHECKS["pinned_files"](checkout), cwd=Path(worker["cwd"]),
+        repo=checkout, commit=rehearsal["commit"], files=CHECKS["pinned_files"](checkout), cwd=Path(worker["cwd"]),
     )
     assert worker["skills"] == expected["skills"]
     assert worker["helper"] == expected["helper"]
-    assert json.loads(worker["stdin"]) == json.loads(expected["stdin"])
+    assert json.loads(worker["stdin"]) == {**json.loads(expected["stdin"]), "run": rehearsal["run"]}
     for event in ("open", "compile", "exec"):
         paths = [entry["path"] for entry in worker["audit"]
                  if entry["event"] == event and entry["path"].startswith(str(checkout))]
@@ -118,8 +68,8 @@ def expected_tree(repo, tasks):
     return git_hash(repo=repo, kind="tree", content=b"".join(entries))
 
 
-def test_matches_the_expected_trees_bases_queue_checks_reviews_and_publication_counts_in_both_runs(report):
-    runs = report.get("runs", {})
+def test_matches_the_expected_trees_bases_queue_checks_reviews_and_publication_counts_in_both_runs(paired_runs):
+    runs = paired_runs
     assert set(runs) == set(MODES)
     git = CHECKS["git"]
     assert runs["serial"]["initial"] == runs["parallel"]["initial"]
@@ -147,14 +97,16 @@ def test_matches_the_expected_trees_bases_queue_checks_reviews_and_publication_c
     assert runs["serial"]["drafts"] == runs["parallel"]["drafts"]
 
 
-def test_shows_overlapping_worker_lifetimes_and_starts_a_ready_child_before_an_unrelated_worker_exits(*, report, exercise):
-    intervals = {mode: data["workers"] for mode, data in report.get("runs", {}).items()}
+def test_shows_overlapping_worker_lifetimes_and_starts_a_ready_child_before_an_unrelated_worker_exits(
+    *, paired_runs, capture_window,
+):
+    intervals = {mode: data["workers"] for mode, data in paired_runs.items()}
     assert set(intervals) == set(MODES)
     for workers in intervals.values():
         assert set(workers) == set(TASKS)
         for worker in workers.values():
             assert worker["pid"] > 0 and worker["exit"] == 0
-            assert exercise["start"] <= worker["start_ns"] < worker["stop_ns"] <= exercise["stop"]
+            assert capture_window[0] <= worker["start_ns"] < worker["stop_ns"] <= capture_window[1]
         assert workers["2"]["stop_ns"] <= workers["3"]["start_ns"]
     serial = sorted(intervals["serial"].values(), key=lambda worker: worker["start_ns"])
     assert all(left["stop_ns"] <= right["start_ns"] for left, right in zip(serial, serial[1:]))
@@ -163,13 +115,13 @@ def test_shows_overlapping_worker_lifetimes_and_starts_a_ready_child_before_an_u
     assert slow["start_ns"] < parent["stop_ns"] <= child["start_ns"] < slow["stop_ns"]
 
 
-def test_reports_measured_costs_separately_for_each_run(*, report, exercise):
-    costs = {mode: value["costs"] for mode, value in report.get("runs", {}).items()}
+def test_reports_measured_costs_separately_for_each_run(*, paired_runs, rehearsal, capture_window):
+    costs = {mode: value["costs"] for mode, value in paired_runs.items()}
     assert set(costs) == set(MODES)
     for mode, cost in costs.items():
         assert cost["system"] == platform.system()
         assert cost["machine"] == platform.machine()
-        assert cost["commit"] == exercise["commit"]
+        assert cost["commit"] == rehearsal["commit"]
         assert set(cost["clients"]) == {"codex", "claude"}
         assert all(value in ("available", "unavailable") for value in cost["clients"].values())
         assert cost["interview_ns"] == cost["human_ns"] == "unused"
@@ -177,17 +129,12 @@ def test_reports_measured_costs_separately_for_each_run(*, report, exercise):
         assert cost["defects"] == []
         assert cost["evidence"] == "local rehearsal"
         assert "speedup" not in cost
-        assert exercise["start"] <= cost["start_ns"] < cost["stop_ns"] <= exercise["stop"]
+        assert capture_window[0] <= cost["start_ns"] < cost["stop_ns"] <= capture_window[1]
         for stage in ("build", "review"):
             start, stop = cost[stage]
             assert cost["start_ns"] <= start < stop <= cost["stop_ns"], mode
             assert cost[stage + "_ns"] == stop - start
     assert costs["serial"]["stop_ns"] <= costs["parallel"]["start_ns"]
-
-
-def compare(tmp_path, runs):
-    result = invoke(tmp_path, "compare", payload=runs)
-    return result.returncode, json.loads(result.stdout or "{}")
 
 
 def comparison_records(root):
@@ -230,7 +177,61 @@ def comparison_intervals(offset, intervals):
     return {"workers": workers, "costs": costs}
 
 
-def assert_comparison_hold(*, tmp_path, runs, defect):
+def test_reports_independent_serial_measurement_and_parallel_result_failures_together(tmp_path):
+    runs = comparison_records(tmp_path)
+    del runs["serial"]["costs"]["build_ns"]
+    runs["parallel"]["drafts"]["3"]["tree"] = "f" * 40
+    original = deepcopy(runs)
+    verdict = compare_runs(runs)
+    assert runs == verdict["observed"] == original
+    assert any("serial" in error and "build_ns" in error for error in verdict["differences"])
+    assert any("parallel" in error and "tree" in error and "3" in error for error in verdict["differences"])
+
+
+@pytest.fixture
+def rehearsal_settings(tmp_path):
+    checkout = pinned_checkout(tmp_path)
+    commit = CHECKS["git"]("rev-parse", "HEAD", repo=checkout)
+    return {"output": str(tmp_path / "observations"), "run": "worker-local", "checkout": str(checkout), "commit": commit}
+
+
+def test_records_only_the_selected_scenario_with_the_effective_pin(rehearsal_settings):
+    output = Path(rehearsal_settings["output"])
+    assert not output.exists()
+    reserve_output(**rehearsal_settings)
+    observed = {"capacity": {"launch-cpu-low": {"events": ["held", "capacity", "started"]}}}
+    record_observation(**rehearsal_settings, scenario="launch-cpu-low", observed=observed)
+    assert output.is_dir()
+    assert output.stat().st_mode & 0o777 == 0o700
+    artifact, = output.iterdir()
+    assert artifact.suffix == ".json"
+    assert json.loads(artifact.read_text()) == {
+        "run": "worker-local", "checkout": rehearsal_settings["checkout"],
+        "commit": rehearsal_settings["commit"], "observed": observed,
+    }
+
+
+@pytest.mark.parametrize("defect", ["reused", "inside", "invalid run", "wrong pin", "dirty"])
+def test_rejects_invalid_rehearsal_destinations_and_pins_before_fixture_actions(*, rehearsal_settings, defect):
+    checkout = Path(rehearsal_settings["checkout"])
+    output = Path(rehearsal_settings["output"])
+    if defect == "reused":
+        output.mkdir()
+    elif defect == "inside":
+        output = checkout / "observations"
+    elif defect == "invalid run":
+        rehearsal_settings["run"] = "../outside"
+    elif defect == "wrong pin":
+        rehearsal_settings["commit"] = CHECKS["git"]("rev-parse", "HEAD^", repo=checkout)
+    else:
+        (checkout / "configs" / "agents-cli" / "skills" / "implement" / "SKILL.md").write_text("dirty")
+    before = set(checkout.parent.rglob("*"))
+    with pytest.raises((ValueError, FileExistsError)):
+        reserve_output(**{**rehearsal_settings, "output": str(output)})
+    assert set(checkout.parent.rglob("*")) == before
+
+
+def assert_comparison_hold(*, runs, defect):
     runs = deepcopy(runs)
     if defect == "tree":
         for run in runs.values():
@@ -250,26 +251,27 @@ def assert_comparison_hold(*, tmp_path, runs, defect):
         for task, worker in workers.items():
             worker.update(start_ns=serial[task]["start_ns"] + shift, stop_ns=serial[task]["stop_ns"] + shift)
     original = deepcopy(runs)
-    status, verdict = compare(tmp_path, runs)
-    assert status == 1, defect
+    verdict = compare_runs(runs)
+    assert verdict["differences"], defect
     assert defect in json.dumps(verdict["differences"])
     assert verdict["observed"] == original
 
 
 @pytest.mark.parametrize("defect", ["tree", "queue", "review", "build_ns", "overlap"])
-def test_rejects_identical_wrong_results_missing_measurements_and_runs_without_overlap(*, tmp_path, report, defect):
+def test_rejects_identical_wrong_results_missing_measurements_and_runs_without_overlap(*, tmp_path, paired_runs, defect):
     controls = comparison_records(tmp_path)
-    assert_comparison_hold(tmp_path=tmp_path, runs=controls, defect=defect)
-    assert compare(tmp_path, controls) == (0, {"differences": []})
-    runs = report.get("runs", {})
-    assert compare(tmp_path, runs) == (0, {"differences": []})
-    assert_comparison_hold(tmp_path=tmp_path, runs=runs, defect=defect)
+    assert_comparison_hold(runs=controls, defect=defect)
+    assert compare_runs(controls) == {"differences": []}
+    runs = paired_runs
+    assert compare_runs(runs) == {"differences": []}
+    assert_comparison_hold(runs=runs, defect=defect)
 
 
 def test_leaves_the_queue_untouched_when_a_worker_record_is_withheld_or_an_installed_helper_is_substituted(
-    *, report, exercise, tmp_path,
+    *, worker_capture, rehearsal, control_worker, tmp_path,
 ):
-    candidate = CHECKS["Comparison"](tmp_path=tmp_path, seed=Path(exercise["root"]) / "candidate")
+    checkout, root, worker = control_worker
+    candidate = CHECKS["Comparison"](tmp_path=tmp_path, seed=checkout)
     for record in (candidate.expected, candidate.observed):
         record["stage"] = "rehearsal"
         record["authority"]["scope"] = "rehearse"
@@ -278,7 +280,7 @@ def test_leaves_the_queue_untouched_when_a_worker_record_is_withheld_or_an_insta
     for receipt in candidate.expected["discovery"].values():
         receipt["stage"] = "rehearsal"
     check_worker_holds(candidate)
-    holds = report.get("worker_controls", {})
+    holds = worker_capture["worker_controls"]
     assert {name: trial["exit"] for name, trial in holds.items()} == {"withheld": 1, "installed": 1}
     assert "approved fields ['worker']" in holds["withheld"]["stderr"].lower()
     assert "worker opened an unpinned file" in holds["installed"]["stderr"].lower()
@@ -289,12 +291,12 @@ def test_leaves_the_queue_untouched_when_a_worker_record_is_withheld_or_an_insta
         assert trial["settings_before"] == trial["settings_after"]
         assert trial["children"] == []
         assert trial["stdout"] == ""
-    worker = report["worker"]
-    assert worker["run"] == RUN
+    assert worker_capture["worker"]["run"] == rehearsal["run"]
+    assert worker["run"] == CHECKS["RUN"]
     for record in (candidate.expected, candidate.observed):
-        record["capture_checkout"] = str(Path(exercise["root"]) / "candidate")
+        record["capture_checkout"] = str(checkout)
         record["worker"] = json.loads(json.dumps(record["worker"]).replace(str(candidate.repo), record["capture_checkout"]))
-        record["worker"]["cwd"] = str(Path(exercise["root"]) / "sandbox" / RUN / "fixture")
+        record["worker"]["cwd"] = str(root / CHECKS["RUN"] / "fixture")
     candidate.observed["worker"] = worker
     probes = CHECKS["discovery_records"](tmp_path=candidate.root, worker=worker, versions=candidate.expected["versions"])
     candidate.expected["discovery"] = CHECKS["discovery_approvals"](
@@ -324,8 +326,7 @@ def check_worker_holds(candidate):
     candidate.observed["worker"] = original
 
 
-def test_preserves_the_live_sibling_and_retains_the_failed_checkout_branch_and_slot(report):
-    recovery = report.get("recovery", {})
+def test_preserves_the_live_sibling_and_retains_the_failed_checkout_branch_and_slot(recovery):
     failed = recovery.get("failed", {})
     assert failed.get("status") == "refused"
     assert failed["before"] == failed["after"]
@@ -344,8 +345,8 @@ def test_preserves_the_live_sibling_and_retains_the_failed_checkout_branch_and_s
 
 
 @pytest.mark.parametrize("risk", ["ignored", "staged", "unstaged", "untracked", "symlink", "destination", "writer"])
-def test_keeps_unknown_ignored_files_changed_destinations_and_active_writers_safe(*, report, risk):
-    trial = report.get("protected", {}).get(risk, {})
+def test_keeps_unknown_ignored_files_changed_destinations_and_active_writers_safe(*, protected_trial, risk):
+    trial = protected_trial
     assert trial.get("status") == "refused"
     assert trial["removals"] == []
     assert trial["diagnostic"]
@@ -360,8 +361,7 @@ def test_keeps_unknown_ignored_files_changed_destinations_and_active_writers_saf
     assert trial["sibling_writes"][0] < trial["sibling_writes"][1]
 
 
-def test_resumes_interrupted_cleanup_without_repeating_integration_publication_or_removal(report):
-    recovery = report.get("recovery", {})
+def test_resumes_interrupted_cleanup_without_repeating_integration_publication_or_removal(recovery):
     assert recovery.get("effects") == ["integrate", "publish", "remove"]
     assert recovery["attempts"] == ["refused", "interrupted", "released", "released"]
     failed = recovery["failed"]["after"]
@@ -384,8 +384,7 @@ def test_resumes_interrupted_cleanup_without_repeating_integration_publication_o
     assert resumed["sibling"]["path"] in resumed["registrations"]
 
 
-def test_keeps_test_discovery_scans_indexing_and_dependency_links_inside_each_selected_checkout(report):
-    inventory = report.get("inventory", {})
+def test_keeps_test_discovery_scans_indexing_and_dependency_links_inside_each_selected_checkout(inventory):
     assert set(inventory) == {"primary", "task", "sibling"}
     assert len({root["index"] for root in inventory.values()}) == len(inventory)
     for name, root in inventory.items():
@@ -402,14 +401,14 @@ def test_keeps_test_discovery_scans_indexing_and_dependency_links_inside_each_se
         assert CHECKS["git"]("diff", "--cached", "--name-only", repo=path) == f"{name}.py"
 
 
-def test_simulates_opening_or_updating_each_draft_only_after_its_exact_tip_clears_publication(report):
-    trials = report.get("publication", {}).get("approved", [])
+def test_simulates_opening_or_updating_each_draft_only_after_its_exact_tip_clears_publication(*, approved_publications, rehearsal):
+    trials = approved_publications
     assert sorted((trial["request"]["draft"], trial["request"]["operation"]) for trial in trials) == sorted(
         (draft, operation) for draft in DRAFTS for operation in OPERATIONS
     )
     for trial in trials:
         request = trial["request"]
-        assert request["run"] == RUN
+        assert request["run"] == rehearsal["run"]
         assert len(bytes.fromhex(request["tip"])) == 20
         assert request["tip"] == CHECKS["git"]("rev-parse", trial["ref"], repo=Path(trial["repo"]))
         clearance, call = trial["events"]
@@ -424,8 +423,7 @@ def test_simulates_opening_or_updating_each_draft_only_after_its_exact_tip_clear
         assert trial["after"] == request["tip"]
 
 
-def blocked_attempts(*, report, defect, operation):
-    trials = report.get("publication", {}).get("blocked", [])
+def blocked_attempts(*, trials, defect, operation, run):
     selected = [trial for trial in trials if trial["defect"] == defect and trial["request"]["operation"] == operation]
     assert sorted(trial["request"]["draft"] for trial in selected) == sorted(DRAFTS), (defect, operation)
     for trial in selected:
@@ -435,7 +433,7 @@ def blocked_attempts(*, report, defect, operation):
             assert trial["before"] is None
         else:
             assert len(bytes.fromhex(trial["before"])) == 20
-        assert trial["request"]["run"] == RUN
+        assert trial["request"]["run"] == run
         assert trial["status"] == "held"
     return selected
 
@@ -443,9 +441,9 @@ def blocked_attempts(*, report, defect, operation):
 @pytest.mark.parametrize("operation", OPERATIONS)
 @pytest.mark.parametrize("defect", ["missing", "held", "tip"])
 def test_blocks_simulated_draft_creation_and_updates_when_clearance_is_missing_held_or_for_another_tip(
-    *, report, defect, operation,
+    *, blocked_publications, rehearsal, defect, operation,
 ):
-    for trial in blocked_attempts(report=report, defect=defect, operation=operation):
+    for trial in blocked_attempts(trials=blocked_publications, run=rehearsal["run"], defect=defect, operation=operation):
         expected = {"event": "clearance", "verdict": "clear", **trial["request"]}
         if defect == "missing":
             assert trial["events"] == []
@@ -460,8 +458,8 @@ def test_blocks_simulated_draft_creation_and_updates_when_clearance_is_missing_h
 
 @pytest.mark.parametrize("operation", OPERATIONS)
 @pytest.mark.parametrize("defect", ["draft", "operation", "run"])
-def test_blocks_creation_and_updates_with_clearance_for_another_draft_operation_or_run(*, report, defect, operation):
-    for trial in blocked_attempts(report=report, defect=defect, operation=operation):
+def test_blocks_creation_and_updates_with_clearance_for_another_draft_operation_or_run(*, blocked_publications, rehearsal, defect, operation):
+    for trial in blocked_attempts(trials=blocked_publications, run=rehearsal["run"], defect=defect, operation=operation):
         gate, = trial["events"]
         request = trial["request"]
         assert gate[defect] != request[defect]
@@ -469,40 +467,36 @@ def test_blocks_creation_and_updates_with_clearance_for_another_draft_operation_
 
 
 @pytest.mark.parametrize("operation", OPERATIONS)
-def test_leaves_drafts_unchanged_when_clearance_arrives_after_the_creation_or_update_attempt(*, report, operation):
-    for trial in blocked_attempts(report=report, defect="late", operation=operation):
+def test_leaves_drafts_unchanged_when_clearance_arrives_after_the_creation_or_update_attempt(*, blocked_publications, rehearsal, operation):
+    for trial in blocked_attempts(trials=blocked_publications, run=rehearsal["run"], defect="late", operation=operation):
         assert trial["events"] == [{"event": "clearance", "verdict": "clear", **trial["request"]}]
         assert trial["attempt_ns"] < trial["clearance_ns"]
 
 
-def reject_reversed_pairs(*, tmp_path, requests, events):
+def reject_reversed_pairs(*, requests, events):
     for index in range(0, len(events), 2):
         reversed_pair = events.copy()
         reversed_pair[index:index + 2] = reversed(events[index:index + 2])
-        result = invoke(tmp_path, "order", payload={"requests": requests, "events": reversed_pair})
-        assert result.returncode == 1, reversed_pair[index:index + 2]
-        assert "before clearance" in result.stderr.lower()
-        assert requests[index // 2]["draft"] in result.stderr
-    approved = invoke(tmp_path, "order", payload={"requests": requests, "events": events})
-    assert json.loads(approved.stdout or "{}") == {"publications": len(requests)}
-    assert approved.returncode == 0, approved.stderr
+        with pytest.raises(ValueError, match="before clearance") as failure:
+            validate_order(requests=requests, events=reversed_pair)
+        assert requests[index // 2]["draft"] in str(failure.value)
+    assert validate_order(requests=requests, events=events) == {"publications": len(requests)}
 
 
 @pytest.mark.parametrize("operation", OPERATIONS)
-def test_rejects_publication_before_clearance_even_when_the_counts_match(*, report, operation, tmp_path, exercise):
-    request = {"run": RUN, "draft": "4", "operation": operation, "tip": exercise["commit"]}
+def test_rejects_publication_before_clearance_even_when_the_counts_match(*, approved_publications, operation, rehearsal):
+    request = {"run": rehearsal["run"], "draft": "4", "operation": operation, "tip": rehearsal["commit"]}
     clearance = {"event": "clearance", "verdict": "clear", **request}
     publication = {"event": "publication", **request}
-    reject_reversed_pairs(tmp_path=tmp_path, requests=[request], events=[clearance, publication])
-    trials = report.get("publication", {}).get("approved", [])
+    reject_reversed_pairs(requests=[request], events=[clearance, publication])
+    trials = approved_publications
     events = [event for trial in trials if trial["request"]["operation"] == operation for event in trial["events"]]
     requests = [trial["request"] for trial in trials if trial["request"]["operation"] == operation]
     assert len(requests) == len(DRAFTS)
-    reject_reversed_pairs(tmp_path=tmp_path, requests=requests, events=events)
+    reject_reversed_pairs(requests=requests, events=events)
 
 
-def test_grants_slot_128_once_and_queues_request_129_without_eviction(report):
-    race = report.get("race", {})
+def test_grants_slot_128_once_and_queues_request_129_without_eviction(race):
     attempts = race.get("attempts", [])
     assert sorted(entry["status"] for entry in attempts) == ["queued", "reserved"]
     assert len(race["before"]) == len(set(race["before"])) == 127
@@ -523,8 +517,7 @@ def test_grants_slot_128_once_and_queues_request_129_without_eviction(report):
     assert max(race["counts"]) == 128
 
 
-def test_starts_the_waiting_request_once_after_verified_removal(report):
-    race = report.get("race", {})
+def test_starts_the_waiting_request_once_after_verified_removal(race):
     queued = {entry["run"] for entry in race.get("attempts", []) if entry["status"] == "queued"}
     starts = [run for event, run in race.get("events", []) if event == "start" and run in queued]
     assert len(starts) == 1
@@ -547,8 +540,7 @@ def test_starts_the_waiting_request_once_after_verified_removal(report):
     assert not Path(winner["path"]).exists()
 
 
-def test_keeps_nested_reservations_within_the_shared_limit_across_sessions(report):
-    nested = report.get("nested", {})
+def test_keeps_nested_reservations_within_the_shared_limit_across_sessions(nested):
     owners = nested.get("owners", {})
     for category in ("pending", "active", "retained", "detached"):
         assert owners.get(category), f"missing {category} reservations"
@@ -577,11 +569,9 @@ PROBES.extend([("launch", "clients", "low"), ("heavy", "budget", "low")])
 
 @pytest.mark.parametrize(("stage", "resource", "state"), PROBES)
 def test_preserves_workers_at_low_or_unknown_capacity_and_resumes_without_a_completion_event(
-    *, report, stage, resource, state,
+    *, capacity_trial, stage, resource, state,
 ):
-    key = f"{stage}-{resource}-{state}"
-    trials = report.get("capacity", {})
-    trial = trials.get(key, {})
+    trial = capacity_trial
     probes = trial.get("probes", [])
     if resource == "clients":
         assert [probe["clients"] for probe in probes] == [1, 2]
@@ -615,8 +605,7 @@ def test_preserves_workers_at_low_or_unknown_capacity_and_resumes_without_a_comp
     assert trial["active_pid"] in trial["after"]["active"]
 
 
-def test_stops_retrying_at_the_limit_without_losing_queued_work_or_completed_results(report):
-    shortage = report.get("shortage", {})
+def test_stops_retrying_at_the_limit_without_losing_queued_work_or_completed_results(shortage):
     assert shortage.get("attempts") == 20
     assert shortage["readings"] == ["HEADROOM=NO-GO"] * 20
     assert shortage["starts"] == []
