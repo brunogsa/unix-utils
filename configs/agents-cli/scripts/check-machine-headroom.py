@@ -45,6 +45,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from machine_capacity import available_memory
+
 DEFAULT_WAIT_SECONDS = 540
 FIRST_WAIT_SECONDS = 8
 MAX_BACKOFF_SECONDS = 120
@@ -388,6 +391,12 @@ class SystemMachine:
         cpu_free_pct = cpu_free_percent(before=cpu_times_before, after=cpu_times_after)
         self._linux_cpu_rows = self._read_processes(psutil, processes)
         memory = psutil.virtual_memory()
+        available = memory.available
+        if self._tools.platform.startswith("linux"):
+            try:
+                available = available_memory(available, Path(self._tools.proc_root))
+            except (OSError, ValueError) as error:
+                raise MeasurementError(f"Cannot measure Linux cgroup memory: {error}") from error
         mem_total_mb = memory.total // MEBIBYTE
         if mem_total_mb <= 0:
             raise MeasurementError(f"psutil reported {memory.total} bytes of total memory, under 1 MiB")
@@ -395,7 +404,7 @@ class SystemMachine:
         return Reading(
             cpu_free_pct=cpu_free_pct,
             mem_total_mb=mem_total_mb,
-            mem_avail_mb=memory.available // MEBIBYTE,
+            mem_avail_mb=available // MEBIBYTE,
             swap_total_mb=swap.total // MEBIBYTE,
             swap_used_mb=swap.used // MEBIBYTE,
             disk_free_mb=self._tools.disk_free_bytes() // MEBIBYTE,

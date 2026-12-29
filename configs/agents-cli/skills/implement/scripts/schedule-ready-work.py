@@ -62,14 +62,14 @@ def tick(request):
     limit, delay = retry_policy(request)
     started = []
     attempts = 0
-    for attempt in range(limit):
-        if attempt:
-            time.sleep(delay)
+    while True:
         plan = read_plan(request)
         held, checks, waiting = dispatch(request, plan, started)
         attempts += checks
-        if not waiting:
+        limit -= 1
+        if not waiting or not limit:
             break
+        time.sleep(delay)
     return {"mode": plan.mode, "started": started, "held": held, "attempts": attempts}
 
 
@@ -151,6 +151,8 @@ pause stops dispatch across the run. fail holds a local PR and descendants or st
 account confirms a worker stopped. retry clears a local failure and resume rechecks a paused run.
 reconcile_integration records a verified interrupted fast-forward during a pause. Prepare and review again after resume.
 heavy runs an active task command and returns its status and exit code.
+Optional estimates keyed by task ID require positive integers cpu and memory_mib and may name a slot.
+Use xdist for parallel python -m pytest or ./run-tests.py SUITE -- -n COUNT.
 Exit 0 for a decision, 1 for invalid input.""")
 
 

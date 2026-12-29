@@ -1,48 +1,20 @@
-import fcntl
 import os
 import subprocess
 import sys
 import time
-from contextlib import nullcontext
+from contextlib import ExitStack
 from pathlib import Path
 
 from assignment_checkout import verified_directory
 from delivery_checkpoint import locked_run, pause_checkpoint, read_records
 from delivery_plan import Hold, git, read_plan, ready_base
-from machine_headroom import headroom_hold
+from heavy_capacity import claim_resources, task_estimate
+from machine_headroom import probe_headroom
 from worker_recovery import held_changes, worker_attempt
 
 
-def worker_budget():
-    if hasattr(os, "process_cpu_count"):
-        cores = os.process_cpu_count() or 1
-    elif hasattr(os, "sched_getaffinity"):
-        cores = len(os.sched_getaffinity(0)) or 1
-    else:
-        cores = os.cpu_count() or 1
-    if os.environ.get("UNIX_UTILS_AWAY") == "1":
-        return max(1, cores - 1)
-    return max(1, cores * 3 // 4)
-
-
-def claim_cpu():
-    directory = Path.home() / ".unix-utils-pytest-slots"
-    directory.mkdir(mode=0o700, exist_ok=True)
-    for index in range(worker_budget()):
-        slot = (directory / str(index)).open("a")
-        try:
-            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            slot.close()
-            continue
-        return slot
-    raise Hold("No free CPU slot")
-
-
-def uses_xdist(command):
-    if command[:3] != [sys.executable, "-m", "pytest"]:
-        return False
-    options = iter(command[3:])
+def parallel_count(options):
+    options = iter(options)
     count = ""
     for arg in options:
         if arg == "--":
@@ -53,15 +25,22 @@ def uses_xdist(command):
             count = arg.partition("=")[2]
         elif arg.startswith("-n"):
             count = arg[2:]
-    return count in ("logical", "auto") or (count.isdecimal() and int(count) > 0)
+    if count in ("logical", "auto"):
+        return count
+    if count.isdecimal() and int(count) > 0:
+        return int(count)
+    return None
 
 
-def worker_lease(kind, command):
-    if kind == "xdist" and uses_xdist(command):
-        return nullcontext()
-    if kind == "cpu" and not uses_xdist(command):
-        return claim_cpu()
-    raise Hold("Worker kind must match the CPU or parallel pytest invocation")
+def pytest_workers(command, path):
+    if command[:3] == [sys.executable, "-m", "pytest"]:
+        return parallel_count(command[3:])
+    root = Path(__file__).resolve().parents[5]
+    relative = (Path(__file__).resolve().parents[3] / "run-tests.py").relative_to(root)
+    runner = relative if (root / relative).is_file() else Path("run-tests.py")
+    if command[0] in (f"./{runner}", str(path / runner)) and "--" in command:
+        return parallel_count(command[command.index("--") + 1:])
+    return None
 
 
 def requested_assignment(request, task):
@@ -109,27 +88,32 @@ def verify_launch(worker, plan, directory):
         git("merge-base", "--is-ancestor", saved["tip"], worker["tip"])
 
 
-def run_worker(request, task, kind, command):
+def start_worker(request, task, kind, command, leases):
     worker = requested_assignment(request, task)
-    with worker_lease(kind, command):
-        verified_directory(worker)
-        reason = headroom_hold(request.get("timeout_seconds", 30))
-        if reason:
-            raise Hold(reason)
-        with locked_run(request["run"]) as directory:
-            plan = read_plan(request)
-            verify_assignment(request, worker, plan)
-            verify_launch(worker, plan, directory)
-            path = verified_directory(worker)
-            child = subprocess.Popen(
-                command, cwd=path, env=worker_environment(worker), stdout=sys.stderr, stdin=subprocess.DEVNULL,
-            )
-        with child:
-            return {"status": "finished", "exit": child.wait()}
+    estimate = task_estimate(request, task)
+    path = verified_directory(worker)
+    workers = pytest_workers(command, path)
+    if kind != ("xdist" if workers else "cpu"):
+        raise Hold("Worker kind must match the CPU or parallel pytest invocation")
+    verdict = probe_headroom(request.get("timeout_seconds", 30))
+    slots = claim_resources(estimate, verdict, leases, workers)
+    environment = worker_environment(worker)
+    if workers and slots:
+        environment["UNIX_UTILS_WORKER_SLOTS"] = ",".join(f"{index}:{fd}" for index, fd in slots.items())
+    with locked_run(request["run"]) as directory:
+        plan = read_plan(request)
+        verify_assignment(request, worker, plan)
+        verify_launch(worker, plan, directory)
+        path = verified_directory(worker)
+        return subprocess.Popen(
+            command, cwd=path, env=environment, pass_fds=tuple(slots.values()) if workers else (),
+            stdout=sys.stderr, stdin=subprocess.DEVNULL,
+        )
 
 
 def worker_environment(worker):
     environment = os.environ.copy()
+    environment.pop("UNIX_UTILS_WORKER_SLOTS", None)
     if worker["helpers"]:
         environment.update(
             HARNESS_WORKTREE_RUN=worker["run"], HARNESS_WORKTREE_ITEM=worker["item"],
@@ -140,11 +124,16 @@ def worker_environment(worker):
 
 def launch(request, task, kind, command, retry_policy):
     limit, delay = retry_policy
+    reason = "No launch attempts available"
     for attempt in range(limit):
         if attempt:
             time.sleep(delay)
-        try:
-            return run_worker(request, task, kind, command)
-        except (ValueError, OSError, KeyError) as error:
-            reason = str(error)
+        with ExitStack() as leases:
+            try:
+                child = start_worker(request, task, kind, command, leases)
+            except (ValueError, OSError, KeyError) as error:
+                reason = str(error)
+                continue
+            with child:
+                return {"status": "finished", "exit": child.wait()}
     return {"status": "held", "exit": None, "reason": reason}

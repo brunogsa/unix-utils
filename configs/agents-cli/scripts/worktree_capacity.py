@@ -10,7 +10,8 @@ from uuid import uuid4
 from quality_metrics.atomic_write import write_text_atomically
 
 
-LIMIT = 128
+LIMIT = 64
+LEGACY_LIMIT = 128
 STATE_FILE = "worktree-capacity.json"
 
 
@@ -56,8 +57,8 @@ def _read_reservations(path):
     tokens = [token for record in records for token in record["slots"]]
     if len(reservations) != len(records) or len(set(tokens)) != len(tokens):
         raise ValueError(f"{path} contains duplicate owners or slots")
-    if len(tokens) > LIMIT:
-        raise ValueError(f"{path} exceeds the {LIMIT} worktree limit")
+    if len(tokens) > LEGACY_LIMIT:
+        raise ValueError(f"{path} exceeds the {LEGACY_LIMIT} worktree limit")
     return reservations
 
 
@@ -79,7 +80,7 @@ def _reserve_locked(path, run, counts):
         elif len(slots) != count:
             raise ValueError(f"{run}/{item} already reserved {len(slots)} slots")
     occupied = sum(map(len, reservations.values()))
-    if occupied + sum(missing.values()) > LIMIT:
+    if missing and occupied + sum(missing.values()) > LIMIT:
         return {}
     for item, count in missing.items():
         reservations[run, item] = [uuid4().hex for _ in range(count)]

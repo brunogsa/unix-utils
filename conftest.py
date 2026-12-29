@@ -18,6 +18,7 @@ import errno
 import fcntl
 import functools
 import importlib.util
+from importlib import import_module
 import os
 import sys
 import time
@@ -83,12 +84,14 @@ WORKER_SLOT_WAIT_SECONDS = 300
 
 
 def worker_budget():
-    if hasattr(os, "process_cpu_count"):
-        cores = os.process_cpu_count() or 1
-    elif hasattr(os, "sched_getaffinity"):
-        cores = len(os.sched_getaffinity(0)) or 1
-    else:
-        cores = os.cpu_count() or 1
+    if (SHARED_SCRIPTS_DIR / "machine_capacity.py").is_file():
+        sys.path.insert(0, str(SHARED_SCRIPTS_DIR))
+        return import_module("machine_capacity").worker_budget()
+    count = getattr(os, "process_cpu_count", os.cpu_count)
+    cores = count() or 1
+    affinity = getattr(os, "sched_getaffinity", None)
+    if affinity:
+        cores = min(cores, len(affinity(0)))
     if os.environ.get("UNIX_UTILS_AWAY") == "1":
         return max(1, cores - 1)
     return max(1, cores * 3 // 4)
@@ -116,6 +119,10 @@ def lock_worker_slot(path):
 
 
 def reserve_workers(*, count, budget, locks):
+    claims = os.environ.pop("UNIX_UTILS_WORKER_SLOTS", "")
+    if claims:
+        slots = import_module("machine_capacity").inherited_slots(claims)
+        return min(count, len(slots))
     directory = Path.home() / ".unix-utils-pytest-slots"
     directory.mkdir(mode=0o700, exist_ok=True)
     deadline = time.monotonic() + WORKER_SLOT_WAIT_SECONDS
