@@ -804,7 +804,8 @@ def merged_candidate(*, tmp_path, seed, defect=None):
     first, second = merge_roots(repo, defect)
     master = git("rev-parse", "origin/master", repo=repo)
     if defect != "stale third draft":
-        for branch, base in (("draft-3", master), ("draft-4", "draft-3")):
+        fourth_base = master if defect == "missing reviewed third tip" else "draft-3"
+        for branch, base in (("draft-3", master), ("draft-4", fourth_base)):
             git("switch", "-q", branch, repo=repo)
             git("merge", "-q", "--no-ff", "-m", f"Refresh {branch}", base, repo=repo)
             git("update-ref", f"refs/remotes/origin/{branch}", "HEAD", repo=repo)
@@ -891,6 +892,82 @@ class TestMergedDelivery:
         assert result.returncode == 0, result.stderr
         with candidate.match(result) as report:
             assert report["layers"]["2"] == 0
+
+
+def land_third_draft(candidate, defect=None):
+    repo = candidate.repo
+    third, fourth = candidate.expected["drafts"][2:4]
+    second = candidate.expected["master"]
+    tree = git("rev-parse", "draft-3^{tree}", repo=repo)
+    parent = third["tip"]
+    if defect == "changed contents":
+        tree = git("rev-parse", "draft-4^{tree}", repo=repo)
+    if defect == "wrong second parent":
+        parent = git("commit-tree", tree, "-p", parent, "-m", "Unreviewed follow-up", repo=repo)
+    landed = git("commit-tree", tree, "-p", second, "-p", parent, "-m", "Land third draft", repo=repo)
+    git("update-ref", "refs/remotes/origin/master", landed, repo=repo)
+    git("update-ref", "-d", "refs/heads/draft-3", repo=repo)
+    git("update-ref", "-d", "refs/remotes/origin/draft-3", repo=repo)
+    fourth_tree = git("rev-parse", "draft-4^{tree}", repo=repo)
+    for record in (candidate.expected, candidate.observed):
+        record["master"] = landed
+        record["integrations"].append({"draft": "3", "tip": third["tip"], "landed": landed, "tree": tree})
+        record["drafts"][2]["status"] = "merged"
+        record["drafts"][3].update(base="master", base_tip=landed)
+        record["resume"] = {"draft": "4", "original": third["tip"], "head": fourth["tip"], "tree": fourth_tree}
+
+
+class TestLandedThirdDraft:
+    @pytest.mark.parametrize(("gate", "ready", "held"), [("Done", list(CHILDREN), []), ("Pending", [], list(CHILDREN))])
+    def test_resumes_the_fourth_draft_without_replaying_merges_and_gates_its_children(self, tmp_path, seed, gate, ready, held):
+        candidate = merged_candidate(tmp_path=tmp_path, seed=seed)
+        second = candidate.expected["master"]
+        third, fourth = candidate.expected["drafts"][2:4]
+        land_third_draft(candidate)
+        for record in (candidate.expected, candidate.observed):
+            record["tasks"][5]["status"] = gate
+        result = candidate.check()
+        assert result.returncode == 0, result.stderr
+        with candidate.match(result) as report:
+            assert report["integrations"] == candidate.expected["integrations"]
+            assert report["reviewed"] == [draft["tip"] for draft in candidate.expected["drafts"][:4]]
+            assert report["bases"]["3"] == report["bases"]["4"] == "master"
+            assert report["base_tips"]["3"] == second
+            assert report["base_tips"]["4"] == candidate.expected["master"]
+            assert {child: report["base_tips"][child] for child in CHILDREN} == dict.fromkeys(CHILDREN, fourth["tip"])
+            assert report["resume"] == {"draft": "4", "original": third["tip"], "head": fourth["tip"]}
+            assert report["merges"] == []
+            assert report["layers"] == {"1": 0, "2": 0, "3": 0, "4": 1, "5": 2, "6": 2, "17": 2}
+            assert report["ready"] == ready
+            assert report["held"] == held
+
+    @pytest.mark.parametrize(("defect", "reason"), [
+        ("changed contents", "integration changes"),
+        ("wrong second parent", "second parent"),
+    ])
+    def test_rejects_a_landing_that_differs_from_the_reviewed_third_draft(self, tmp_path, seed, defect, reason):
+        candidate = merged_candidate(tmp_path=tmp_path, seed=seed)
+        land_third_draft(candidate, defect)
+        candidate.hold(reason)
+
+    def test_rejects_a_false_historical_base_for_the_third_draft(self, tmp_path, seed):
+        candidate = merged_candidate(tmp_path=tmp_path, seed=seed)
+        land_third_draft(candidate)
+        for record in (candidate.expected, candidate.observed):
+            record["drafts"][2]["base_tip"] = record["integrations"][0]["landed"]
+        candidate.hold("original base")
+
+    def test_rejects_replacing_the_original_resume_tip_with_current_master(self, tmp_path, seed):
+        candidate = merged_candidate(tmp_path=tmp_path, seed=seed)
+        land_third_draft(candidate)
+        for record in (candidate.expected, candidate.observed):
+            record["resume"]["original"] = record["master"]
+        candidate.hold("resume base")
+
+    def test_rejects_a_fourth_draft_missing_the_reviewed_third_tip(self, tmp_path, seed):
+        candidate = merged_candidate(tmp_path=tmp_path, seed=seed, defect="missing reviewed third tip")
+        land_third_draft(candidate)
+        candidate.hold("draft ancestry")
 
 
 @pytest.mark.parametrize("change", ["none", "base", "diff", "ancestry"])
