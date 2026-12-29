@@ -60,6 +60,7 @@ class BatchResult:
 
     killed: int
     survivors: list
+    classified: bool = False
 
 
 def related_tests(tree, path, *, deadline=math.inf):
@@ -192,14 +193,18 @@ def _is_on_changed_line(mutant, ranges):
 def survivors_from_report(report, path, ranges):
     """`(killed count, surviving-mutant records)` of one file's
     mutants on the changed lines."""
-    mutants = report.get("files", {}).get(path, {}).get("mutants", [])
-    on_changed_lines = [m for m in mutants if _is_on_changed_line(m, ranges)]
+    on_changed_lines = _mutants_on_changed_lines(report, path, ranges)
     killed = sum(1 for m in on_changed_lines if m["status"] in KILLED_STATUSES)
     survivors = [
         _survivor_record(path, m, SURVIVED_STATUSES[m["status"]])
         for m in on_changed_lines if m["status"] in SURVIVED_STATUSES
     ]
     return killed, survivors
+
+
+def _mutants_on_changed_lines(report, path, ranges):
+    mutants = report.get("files", {}).get(path, {}).get("mutants", [])
+    return [mutant for mutant in mutants if _is_on_changed_line(mutant, ranges)]
 
 
 def _no_related_test_result(path, ranges):
@@ -283,7 +288,8 @@ def run_stryker_batch(tree, path, ranges, deadline, tools=StrykerTools()):
             raise ToolError(f"Stryker failed on {path}: {output}")
         report = _report_keyed_by_repo_path(json.loads(report_path.read_text()), workspace)
         killed, survivors = survivors_from_report(report, path, ranges)
-    return BatchResult(killed=killed, survivors=survivors)
+        changed = _mutants_on_changed_lines(report, path, ranges)
+    return BatchResult(killed=killed, survivors=survivors, classified=0 < len(changed) == killed + len(survivors))
 
 
 def _not_run_records(path, ranges):
@@ -345,6 +351,7 @@ def measure_javascript_mutation(tree, changed, deadline, run_batch=run_stryker_b
 
 def measure_admitted_javascript(tree, changed, deadline, run_batch, split):
     survivors, not_run, killed = list(split.records), list(split.skipped), 0
+    killed_by_path = {}
     failed_paths, last_error = list(split.failed_paths), split.last_error
     paths = sorted(split.fitting)
     for position, path in enumerate(paths):
@@ -360,6 +367,8 @@ def measure_admitted_javascript(tree, changed, deadline, run_batch, split):
                 not_run.extend(_not_run_records(unreached, changed[unreached]))
             break
         killed += batch.killed
+        if batch.classified:
+            killed_by_path[path] = batch.killed
         survivors.extend(batch.survivors)
     asks = [cannot_run_ask("stryker", failed_paths, last_error)] if failed_paths else []
     return {
@@ -368,4 +377,5 @@ def measure_admitted_javascript(tree, changed, deadline, run_batch, split):
         "mutation_summary": {"killed": killed, "survived": len(survivors), "not_run_ranges": len(not_run)},
         "asks": asks,
         "mutation_estimates": split.estimates,
+        "killed_by_path": killed_by_path,
     }

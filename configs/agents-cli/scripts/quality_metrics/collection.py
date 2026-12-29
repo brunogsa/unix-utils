@@ -31,6 +31,8 @@ from quality_metrics.python_coverage import collect_python
 from quality_metrics.related_e2e_specs import failed_specs_reason
 from quality_metrics.repo_test_timeouts import TIMEOUTS_BEFORE_ASK, count_repo_test_timeout, repeated_timeout_reason
 from quality_metrics.sourcing import (
+    COVERAGE_PY,
+    GCOV2LCOV,
     MEASURING_EXIT_CLASSES,
     FALL_THROUGH_REASONS,
     JEST,
@@ -154,19 +156,20 @@ class CoverageRun:
         tool = choice["source"]["tool"]
         module = "javascript" if language in ("js", "ts") else language
         engine = metrics.engine("collection", "sourcing", f"{module}_coverage")
-        key = [language, choice, metrics.tool(tool), metrics.tool("uv"), engine, paths]
-        saved = _saved_coverage(metrics, paths, key)
+        tools = _coverage_tools(metrics, tool, self.tool_map)
+        key = [language, choice, tools, engine, paths]
+        saved = _saved_coverage(metrics, paths, key) if tools else None
         if saved:
             measured = _Measured(*saved, choice["source"], choice["side_pr_candidate"])
             reason = None
         else:
             measured = self._measure(language, collector, choice)
-            reason = "source, tests or configuration changed" if metrics.runtime_changes else metrics.reason
+            reason = "source, tests or configuration changed" if metrics.changes else metrics.reason
         result = measured.result
         clean = measured.exit_class in (None, *MEASURING_EXIT_CLASSES) and not result.has_failed_tests and not result.is_deferred
         for path in paths:
             lines = result.hits_by_file.get(path)
-            evidence = {"hits": lines, "exit": measured.exit_class} if clean and lines else None
+            evidence = {"hits": lines, "exit": measured.exit_class} if clean and lines and tools else None
             metrics.record(("coverage", path, key), evidence, reason)
         return measured
 
@@ -330,8 +333,16 @@ class CoverageRun:
         return DEFERRED_COVERAGE
 
 
+def _coverage_tools(metrics, tool, tool_map):
+    if tool_map is not None and tool in tool_map.entry()["deferred"]:
+        return []
+    commands = {COVERAGE_PY: ["uv"], GCOV2LCOV: ["go", GCOV2LCOV]}
+    identities = [metrics.tool(command) for command in commands.get(tool, [])]
+    return identities if all(identities) else []
+
+
 def _saved_coverage(metrics, paths, key):
-    if not paths or metrics.runtime_changes:
+    if not paths or metrics.changes:
         return None
     hits = {}
     code = None

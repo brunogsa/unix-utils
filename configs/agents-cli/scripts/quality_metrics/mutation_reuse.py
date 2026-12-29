@@ -9,6 +9,7 @@ from quality_metrics.mutation_python_groups import test_imports
 from quality_metrics.mutation_workload import MUTMUT_VERSION
 from quality_metrics.python_test_selection import SKIPPED_FOLDER_NAMES, imported_file
 from quality_metrics.touched import file_text_at, GitError
+from quality_metrics.vitest_workspace import REPO_VITEST, is_vitest_workspace, runner_workspace_of
 
 
 def _python_sources(tree):
@@ -58,15 +59,23 @@ def _affected_python(tree, candidates, changes, old_head):
     return _transitive_dependents(changes | dynamic | old_targets, imports, texts)
 
 
-def _mutation_key(metrics, ranges, is_python):
-    inputs = metrics.inputs
+def _mutation_tools(metrics, tree, group, is_python):
     if is_python:
-        runner = metrics.engine("mutation_python", "mutation_workload", "mutmut_forecast", "mutmut_readback", "python_test_selection")
-        tools = [metrics.tool("uv"), MUTMUT_VERSION, runner]
-    else:
-        tools = [metrics.tool("node"), metrics.tool(STRYKER), metrics.engine("mutation")]
+        runner = metrics.engine("mutation_python", "mutation_workload", "mutmut_forecast", "mutmut_readback",
+                                "python_test_selection", "mutation_python_groups", "mutation_diff", "mutation_budget")
+        return [metrics.tool("uv"), MUTMUT_VERSION, runner]
+    workspace = tree / runner_workspace_of(tree, next(iter(group)))
+    runner_path = REPO_VITEST if is_vitest_workspace(workspace) else REPO_VITEST.with_name("jest")
+    runner = metrics.tool((tree / runner_path).resolve())
+    engine = metrics.engine("mutation", "sourcing", "vitest_workspace", "mutation_budget", "jest_specs")
+    return [metrics.tool("node"), metrics.tool(STRYKER), runner, engine]
+
+
+def _mutation_keys(metrics, group, tools):
+    inputs = metrics.inputs
     order = [row["file"] for row in inputs["ranking"]]
-    return [ranges, inputs["decision"], order, inputs["budget_seconds"], tools]
+    common = [inputs["decision"], order, inputs["budget_seconds"], tools]
+    return {path: [ranges, *common] for path, ranges in group.items()}
 
 
 def _completed(path, result):
@@ -76,8 +85,7 @@ def _completed(path, result):
     if any(row["file"] == path for row in result["mutants_not_run"]):
         return None
     survivors = [row for row in result.get("surviving_mutants", []) if row["file"] == path]
-    counts = result.get("killed_by_path", {path: result["mutation_summary"].get("killed")})
-    killed = counts.get(path)
+    killed = result.get("killed_by_path", {}).get(path)
     if killed is None or any(row.get("pessimistic") for row in survivors):
         return None
     return {"killed": killed, "survivors": survivors, "estimate": estimates[0]}
@@ -104,18 +112,29 @@ def _completed_evidence(metrics, tree, keys, is_python):
     saved = {path: metrics.lookup("mutation", path, key) for path, key in keys.items()}
     if not any(saved.values()):
         return {}
-    affected = metrics.runtime_changes
-    if is_python:
-        affected = _affected_python(tree, keys, metrics.runtime_changes, metrics.previous["report_inputs"]["head"])
-    elif affected:
+    if not is_python:
+        return {} if metrics.changes else saved
+    affected = _affected_python(tree, keys, metrics.changes, metrics.previous["report_inputs"]["head"])
+    try:
+        imports = test_imports(tree, keys)
+    except OSError:
         return {}
-    return {path: value for path, value in saved.items() if path not in affected and value}
+    pending = {path for path in keys if not saved[path] or path in affected}
+    if pending and _declares_mutmut(tree):
+        return {}
+    refresh = {selection.import_root for path, selection in imports.items() if path in pending}
+    return {path: saved[path] for path, selection in imports.items() if selection.import_root not in refresh}
 
 
 def measure_pending(metrics, tree, group, is_python, measure):
     if not metrics or not metrics.inputs:
         return measure(group)
-    keys = {path: _mutation_key(metrics, ranges, is_python) for path, ranges in group.items()}
+    tools = _mutation_tools(metrics, tree, group, is_python)
+    keys = _mutation_keys(metrics, group, tools)
+    if not all(tools):
+        for path, key in keys.items():
+            metrics.record(("mutation", path, key), None, "mutation tool identity unavailable")
+        return measure(group)
     saved = _completed_evidence(metrics, tree, keys, is_python)
     pending = {path: ranges for path, ranges in group.items() if path not in saved}
     result = measure(pending) if pending else {
@@ -126,6 +145,6 @@ def measure_pending(metrics, tree, group, is_python, measure):
         if path in saved:
             metrics.record(("mutation", path, key), saved[path])
         else:
-            reason = "source, dependencies, tests or configuration changed" if metrics.runtime_changes else metrics.reason
+            reason = "source, dependencies, tests or configuration changed" if metrics.changes else metrics.reason
             metrics.record(("mutation", path, key), _completed(path, result), reason)
     return _merge_completed(group, saved, result) if saved else result

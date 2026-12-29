@@ -14,10 +14,6 @@ def file_digest(path):
         raise ToolError(f"cannot read report input {path}: {error}") from error
 
 
-def _documentation(path):
-    return path == "README.md" or path.startswith("docs/") and path.endswith(".md")
-
-
 def digest(value):
     normalized = json.loads(json.dumps(value))
     return hashlib.sha256(json.dumps(normalized, sort_keys=True).encode()).hexdigest()
@@ -70,7 +66,6 @@ class IncrementalMetrics:
         self.results = {}
         self.actions = {"reused": [], "recomputed": []}
         self.tools = {}
-        self.runtime_changes = {path for path in self.changes if not _documentation(path)}
 
     def tool(self, name):
         if name not in self.tools:
