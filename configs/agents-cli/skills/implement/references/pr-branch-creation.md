@@ -14,6 +14,10 @@ Resume only a recorded assignment after reconciling its owner and checkout. An e
 
 Check the selected tasks and external prerequisites first. Task links constrain readiness. Only PR links under Dependencies or legacy Depends on supply parents. Recheck the recorded draft bases, live branch tips and verified results before using them.
 
+For each merged or squashed parent, verify its landed changes on the refreshed root. Record the result and revision as a prerequisite.
+
+Before scheduling, rebuild and validate the temporary delivery plan. Keep only direct open code parents in plan order. Preserve all other dependencies and leave the source plan intact.
+
 Prepare the isolated checkout on the verified base through [layer branches](stacked-by-task.md#layer-branches) when `stack.wanted` is true or [the scheduler](scheduling.md) otherwise.
 
 - With no open parents, use the confirmed root tip. The current checkout may already contain unrelated changes.
@@ -21,8 +25,6 @@ Prepare the isolated checkout on the verified base through [layer branches](stac
 - With several open parents, use merge mode. Start at the first in plan order and include each additional verified tip only in the child.
   - Keep the first parent as the draft base. Identify the other dependencies in the PR description.
 
-For each new child, check the prepared tip against the [dependency guard](../scripts/check-pr-dependencies-ready.py) after incorporating every parent. Pass the plan path, PR label and child checkout. For a merged or squashed parent, verify its landed changes on the refreshed root.
-
-Record the result and revision as a prerequisite. Rebuild and validate the temporary delivery plan with only direct open code parents, preserving their order and all other dependencies. Keep the source plan intact.
+After incorporating every open parent, run the [dependency guard](../scripts/check-pr-dependencies-ready.py) for each new child. Pass the validated temporary plan path, PR label and child checkout.
 
 On a conflict, guard failure or uncertain result, preserve the branch, checkout and reservations. Report the path, refs and diagnostic. Reconcile before retrying. Only [batch-end branch recording](batch-end-pr-branch-record.md) writes the plan’s branch field.
