@@ -16,7 +16,7 @@ Each round records `review_id`, `scope`, `criteria` and `revision` as assessed. 
 
 ## Dispatch
 
-Before each new repair round, save `focus` on that round. Preserve previously saved rounds. Keep the independently verified assignment and current evidence with the record.
+Each new repair round includes a `focus` object. Older rounds without it remain valid.
 
 - `changed_paths` lists the unique paths changed since `prior_revision`. Use both names of a rename. Use `[]` only for a verified empty delta.
 
@@ -28,15 +28,15 @@ Before each new repair round, save `focus` on that round. Preserve previously sa
 
 For a pending round the decision includes `dispatch` with the pinned `assignment`, `prior_revision`, `changed_paths`, `open_ids`, `selected_ids` and `reviewers` by name.
 
-If an older pending repair round lacks `focus`, reconstruct the comparison from pinned evidence before sending assignments. Keep saved submissions intact. Hold on missing evidence.
+An older pending repair round without `focus` returns null for `changed_paths` under unchanged scope and criteria. This means the delta is unknown.
 
 Selected IDs include attempted blockers and applied advisories. On `pass` or `fail`, add `advisory_evidence` for applied advisories to the round.
 
 Map each original advisory ID to its local `round`, matching `revision` and independent `evidence` of the outcome. Hold unverified work.
 
-Start every required specialist fresh. Use `full` for initial or reset coverage, `delta` for affected specialists and `confirm` for an evidenced no-impact check. Retain all current checks.
+Each reviewer has a mode. `full` covers initial or reset scope. `delta` covers affected behavior. `confirm` requires evidence of no impact.
 
-Preview proposed candidates with the command's stdin option `-` before appending them. Save only outstanding `judge_ids` as new candidates. Keep existing rulings intact and skipped submissions in the source record.
+`judge_ids` lists submitted IDs requiring independent rulings. On focused reviews it excludes unchanged claims under their original ID or an alias unless a material dispute applies.
 
 For focused follow-ups, require `severity` of `Important` for repair regressions, explicit unmet requirements and serious safety risks. Use `regression`, `requirement` and `safety` respectively. Skip new suggestions and unrelated findings.
 

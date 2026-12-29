@@ -130,11 +130,15 @@ Recover missing or corrupt history from trustworthy records. Retain originals an
 
    Count parallel specialists together. After authorized repairs, advance the assignment revision and append the next pending round together. A fresh assessment consumes another index even on unchanged text.
 
-2. Follow the pending [dispatch](../../formats/review-history.md#dispatch) for every required specialist. Include cumulative round, previous verdict, all attempts, full artifact, delta and current checks within authorized scope.
+2. Start each required specialist fresh per [dispatch](../../formats/review-history.md#dispatch). Include cumulative round, previous verdict, all attempts, full artifact, delta and current checks within authorized scope.
+
+   For null `changed_paths`, reconstruct the comparison from pinned evidence before dispatch. Preserve saved submissions. Hold on missing evidence.
 
    Require an outcome for each assigned open ID and applied repair. Discovery returns evidence and candidates only. Hold unexplained edits.
 
-3. Save submissions and release workers. Match repeated behavior by evidence. Preserve original IDs and verified aliases. Preview candidates before saving them.
+3. Save submissions and release workers. Match repeated behavior by evidence. Preserve original IDs and verified aliases.
+
+   Preview the proposed record using `-` for stdin. Append only new candidates in `dispatch.judge_ids`. Keep skipped submissions separately.
 
 4. Judge only `dispatch.judge_ids`. Reuse confirmations for identical ID, round, revision, criteria and evidence. Skip empty batches.
 
