@@ -9,7 +9,8 @@ from .checkpoint import CheckpointError, _unique_fields
 
 HELP = """usage: implement-loop-state.py --progress < history.json
 Read one JSON object from stdin with outcome, holds and
-ordered events. Start active_seconds at zero and exclude pauses and waits.
+ordered events. Start active_seconds at zero.
+Exclude pauses, human waits and downtime.
 Use checkpoint, before_launch, launched, verified, reader_requested or
 resolved as the event kind. Give verified and resolved events evidence IDs.
 Advice describes when to request a reader. Existing holds take precedence."""
