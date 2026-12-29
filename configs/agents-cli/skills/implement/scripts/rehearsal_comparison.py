@@ -95,7 +95,7 @@ def compare_runs(runs):
             except (ValueError, TypeError, IndexError, KeyError, OSError) as failure:
                 differences.append(f"{mode} {failure}")
         left, right = runs["serial"], runs["parallel"]
-        require(condition=left["repo"] != right["repo"], rule="Fixtures require separate checkouts")
+        require(condition=not Path(left["repo"]).samefile(right["repo"]), rule="Fixtures require separate checkouts")
         require(condition=left["costs"]["stop_ns"] <= right["costs"]["start_ns"], rule="Run overlap")
         for field in ("initial", "drafts"):
             require(condition=left[field] == right[field], rule=f"Runs disagree on {field}")

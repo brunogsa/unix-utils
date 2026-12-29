@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
-from delivery_plan import git
+from delivery_plan import git, read_plan
 from rehearsal_delivery import require
 from rehearsal_fixture import (
     LIFE, LIFECYCLE, SCHEDULE, delivery_fixture, install_probe, registrations, repository, slots, write_sample, writer,
@@ -128,30 +128,42 @@ exit "$code"
     return delivery, Path(first["path"])
 
 
-def snapshot(delivery, process, starts):
+def pending_tasks(plan, assigned):
+    tasks = {int(task) for change in plan.changes.values() for task in change.tasks}
+    return sorted(tasks.difference(assigned, map(int, plan.done)))
+
+
+def snapshot(delivery, process):
     require(condition=process.poll() is None, rule="Sibling process exited")
-    finished = {task: git("rev-parse", f"feature-{task}", cwd=delivery.repo) for task in delivery.done}
-    return {"active": [process.pid], "completed": finished, "queued": [] if starts else [3],
+    plan = read_plan(delivery.request)
+    assigned = sorted(worker["task"] for worker in delivery.request["active"])
+    finished = {int(task): git("rev-parse", f"feature-{task}", cwd=delivery.repo) for task in plan.done}
+    return {"active": [process.pid], "completed": finished, "assigned": assigned, "queued": pending_tasks(plan, assigned),
             "reservations": slots(delivery.repo)}
 
 
-def probe(delivery, stage, resource, reading):
+def probe(delivery, stage, reading, queued):
     delivery.headroom(reading)
     log = delivery.home / "samples"
     offset = log.stat().st_size
+    record = {"clients": delivery.request["clients"]}
     if stage == "launch":
-        argv = ["tick"]
+        record["argv"] = ["tick"]
         response = delivery.tick()
         starts = SCHEDULE["task_ids"](response)
+        held = [entry.get("task") for entry in response["held"]]
+        require(condition=held == queued, rule=f"Expected held tasks {queued}, received {held}")
+        record["held"] = held
         reason = " ".join(entry["reason"] for entry in response["held"])
     else:
         command = [sys.executable, "-c", "from pathlib import Path; Path('started').touch()"]
-        argv = ["heavy", "3", "cpu", "--", *command]
+        record["argv"] = ["heavy", "3", "cpu", "--", *command]
         response = delivery.heavy(3, *command)
+        record["status"] = response["status"]
         starts = [3] if next(delivery.repo.rglob("started"), None) else []
         reason = response.get("reason", "")
     samples = log.read_text()[offset:].splitlines()
-    record = {"argv": argv, "clients": delivery.request["clients"], "cpu_slots_free": free_slots(delivery.home)}
+    record["cpu_slots_free"] = free_slots(delivery.home)
     if samples:
         code, reading = samples[-1].split("\t")
         record.update(stdout=reading, exit=int(code))
@@ -193,15 +205,15 @@ def exercise_capacity(root, stage, resource, state):
         reading += f' reason="{resource} {state}"'
     with writer(path) as sibling:
         start = write_sample(sibling, path)
-        before = snapshot(delivery, sibling, [])
+        before = snapshot(delivery, sibling)
         with reduce_capacity(delivery, resource):
-            low, reason, premature, _ = probe(delivery, stage, resource, reading)
-            held = snapshot(delivery, sibling, premature)
+            low, reason, premature, _ = probe(delivery, stage, reading, before["queued"])
+            held = snapshot(delivery, sibling)
         events = ["held", "capacity"]
-        restored, _, starts, _ = probe(delivery, stage, resource, SCHEDULE["GO"])
+        restored, _, starts, _ = probe(delivery, stage, SCHEDULE["GO"], [])
         if starts:
             events.append("started")
-        after = snapshot(delivery, sibling, starts)
+        after = snapshot(delivery, sibling)
         stop = write_sample(sibling, path)
         return {"active_pid": sibling.pid, "sibling_writes": [start, stop], "probes": [low, restored],
                 "changes": [resource], "events": events, "reason": reason, "starts_before_recovery": premature,
@@ -213,7 +225,8 @@ def persistent_shortage(root):
     delivery.request["attempts"] = 20
     (delivery.home / ".unix-utils-pytest-slots").mkdir(exist_ok=True)
     with writer(path) as sibling:
-        before = snapshot(delivery, sibling, [])
-        _, reason, starts, samples = probe(delivery, "launch", "cpu", SCHEDULE["NO_GO"])
+        before = snapshot(delivery, sibling)
+        low, reason, starts, samples = probe(delivery, "launch", SCHEDULE["NO_GO"], before["queued"])
         return {"attempts": len(samples), "readings": [row.split("\t")[1] for row in samples],
-                "starts": starts, "diagnostic": reason, "before": before, "after": snapshot(delivery, sibling, starts)}
+                "starts": starts, "held": low["held"], "diagnostic": reason,
+                "before": before, "after": snapshot(delivery, sibling)}

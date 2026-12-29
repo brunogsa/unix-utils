@@ -2,7 +2,7 @@ import re
 import time
 
 from delivery_plan import git
-from rehearsal_delivery import REQUIRED_DRAFTS, require
+from rehearsal_delivery import REQUIRED_DRAFTS, git_read, require
 from rehearsal_fixture import repository
 
 
@@ -17,6 +17,8 @@ def validate_order(*, requests, events):
     require(condition=len(events) == 2 * len(requests) and bool(requests), rule="Expected one pair per request")
     seen = set()
     for index, request in enumerate(requests):
+        require(condition=request.keys() == {"run", "draft", "operation", "tip"},
+                rule=f"Expected only run, draft, operation and tip for request {index}")
         draft = request["draft"]
         identity = request["run"], draft, request["operation"]
         require(condition=identity not in seen and request["operation"] in OPERATIONS,
@@ -46,7 +48,7 @@ def try_publication(trial, drafts):
     request = trial["request"]
     if trial["events"] != [clearance(request)]:
         return "held"
-    current = git("rev-parse", trial["ref"], cwd=trial["repo"])
+    current = git_read(trial["repo"], "rev-parse", trial["ref"])
     if current != request["tip"] or (request["draft"] in drafts) != (request["operation"] == "update"):
         return "held"
     local_call(trial, drafts)
@@ -55,8 +57,8 @@ def try_publication(trial, drafts):
 
 def simulate(*, repo, run, draft, operation, defect):
     ref = f"refs/heads/draft-{draft}"
-    tip = git("rev-parse", ref, cwd=repo)
-    previous = git("rev-parse", ref + "^", cwd=repo)
+    tip = git_read(repo, "rev-parse", ref)
+    previous = git_read(repo, "rev-parse", ref + "^")
     drafts = {draft: previous} if operation == "update" else {}
     request = {"run": run, "draft": draft, "operation": operation, "tip": tip}
     trial = {"request": request, "ref": ref, "repo": str(repo), "before": drafts.get(draft),
