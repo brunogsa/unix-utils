@@ -9,6 +9,7 @@ import math
 import time
 from collections import Counter
 from contextlib import nullcontext
+from functools import partial
 from typing import NamedTuple
 
 from quality_metrics import declaration, mutation, mutation_python
@@ -17,6 +18,7 @@ from quality_metrics.executable_code import has_no_executable_code
 from quality_metrics.failures import add_ask_once
 from quality_metrics.mutation_budget import MutationBudget, RankedMutationBudget, expired_budget_split, is_budget_skip, NOT_RUN_LABEL
 from quality_metrics.static_run import CONFIG_NAMES
+from quality_metrics.mutation_reuse import measure_pending
 
 BUDGET_SECONDS = 300
 MUTATION_TIMEOUT_ENABLED = True
@@ -111,7 +113,12 @@ def _run_ranked(setup, touched_by_file, changed_files, order, timing):
     summary = Counter(killed=0, survived=0, not_run_ranges=0)
     failed = False
     for is_python, group in _ranked_groups(changed, changed_files, order):
-        result = _measure_ranked_group(setup, tree, group, is_python, deadline)
+        measure = partial(_measure_ranked_group, setup, tree, is_python=is_python, deadline=deadline)
+        metrics = getattr(setup.coverage_run, "incremental", None)
+        if opt_out_reason is not None:
+            result = measure(group)
+        else:
+            result = measure_pending(metrics, tree, group, is_python, measure)
         for field in ("surviving_mutants", "mutants_not_run", "mutation_estimates"):
             output[field].extend(result.get(field, []))
         output["mutation_order"].extend(_attempted_paths(group, result))

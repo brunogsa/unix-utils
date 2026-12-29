@@ -58,6 +58,8 @@ On a repeat review, limit inline findings to the patch showing changes since the
 
 Call [measure-code-changes](../measure-code-changes/SKILL.md) in report-only mode with the exact commit range, execution policy, any decision and ranking from the gate, and any prior report or coverage receipts.
 
+After a repair, pass the private report from the same gate with the current decision and ranking. Check `incremental_metrics` for the origin of each measurement.
+
 Local quality gates and PRs use source-only measurement. Give the reviewer the measurements, command failures, and change coupling results.
 
 ## 2. Judge the prepared inputs

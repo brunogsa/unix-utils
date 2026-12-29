@@ -14,6 +14,12 @@ Apply the decision file's privacy rules to the ranking. Use a regular file outsi
 
 Pass its absolute path to measurement. An empty candidate list needs no ranking. Replace an invalid ranking once using a fresh candidate response.
 
+Measure the full change on the first run. After each repair, keep the original base and refresh the decision and ranking for the new head.
+
+Pass the previous private report from this gate as `--reuse-report <ABS_JSON>` and save the new report separately. Source-only runs need current coverage receipts for the reviewed head.
+
+The report covers the full change since the base. Retry incomplete measurements before claiming they passed.
+
 ## Report measurements
 
 Report each file that ran and its estimated workload from `mutation_estimates`. Separate policy exemptions in `mutation_skip_reason` from budget skips in `mutants_not_run`.

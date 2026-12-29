@@ -486,15 +486,16 @@ def measure_python_mutation(tree, changed, deadline, tools=DEFAULT_MUTMUT_TOOLS,
     runs, untested = python_mutation_runs(tree_path, changed)
     if isinstance(budget, RankedMutationBudget):
         runs = ranked_import_runs(runs, changed)
-    survivors, not_run, killed, failed_paths, last_error, estimates = _measure_runs(
+    survivors, not_run, killed_by_path, failed_paths, last_error, estimates = _measure_runs(
         tree_path, runs, deadline, tools, budget,
     )
     survivors.extend(_uncovered_records(tree_path, untested, changed))
     asks = [cannot_run_ask("mutmut", failed_paths, last_error)] if failed_paths else []
-    summary = {"killed": killed, "survived": len(survivors), "not_run_ranges": len(not_run)}
+    summary = {"killed": sum(killed_by_path.values()), "survived": len(survivors), "not_run_ranges": len(not_run)}
     return {
         "surviving_mutants": survivors, "mutants_not_run": not_run,
         "mutation_summary": summary, "asks": asks, "mutation_estimates": estimates,
+        "killed_by_path": killed_by_path,
     }
 
 
@@ -510,7 +511,7 @@ def python_mutation_runs(tree, changed):
 def _measure_runs(tree, runs, deadline, tools, budget):
     if budget is not None and budget.seconds is not None:
         deadline = min(deadline, time.monotonic() + budget.seconds)
-    survivors, not_run, estimates, killed = [], [], [], 0
+    survivors, not_run, estimates, killed_by_path = [], [], [], {}
     failed_paths, last_error = [], None
     for split, measured in _run_parts(tree, runs, deadline, tools, budget):
         survivors.extend(split.records)
@@ -520,10 +521,10 @@ def _measure_runs(tree, runs, deadline, tools, budget):
         last_error = split.last_error or last_error
         survivors.extend(measured[0])
         not_run.extend(measured[1])
-        killed += measured[2]
+        killed_by_path.update(measured[2])
         failed_paths.extend(measured[3])
         last_error = measured[4] or last_error
-    return survivors, not_run, killed, failed_paths, last_error, estimates
+    return survivors, not_run, killed_by_path, failed_paths, last_error, estimates
 
 
 def _run_parts(tree, runs, deadline, tools, budget):
@@ -540,7 +541,7 @@ def _run_parts(tree, runs, deadline, tools, budget):
 def _ranked_native_parts(tree, run, deadline, tools):
     files, errors = _native_files(tree, run)
     if tools.clock() >= deadline:
-        yield expired_budget_split(run.changed), ([], [], 0, [], None)
+        yield expired_budget_split(run.changed), ([], [], {}, [], None)
         return
     context = _NativeMutationContext(deadline, tools)
     with _configured_native_estimator(tree, run, files, errors, context) as (estimate, locations):
@@ -609,18 +610,18 @@ def _measure_files(tree, run, deadline, tools):
     if batches is None:
         batches = _individual_file_batches(tree, run, paths, deadline, tools)
     survivors, not_run, failed_paths = [], [], []
-    killed, last_error = 0, None
+    killed_by_path, last_error = {}, None
     for path, batch in batches:
         if isinstance(batch, ToolError):
             survivors.append(cannot_run_record(path, run.changed[path], CANNOT_RUN_STATUS))
             failed_paths.append(path)
             last_error = batch
             continue
-        killed += batch.killed
+        killed_by_path[path] = batch.killed
         survivors.extend({**survivor, "file": path} for survivor in batch.survivors)
         label = NOT_RUN_LABEL if batch.is_deadline_hit else "not run (incomplete mutation results)"
         not_run.extend(_not_run_records(path, batch.not_run, label))
-    return survivors, not_run, killed, failed_paths, last_error
+    return survivors, not_run, killed_by_path, failed_paths, last_error
 
 
 def _shared_file_batches(tree, run, paths, deadline, tools):

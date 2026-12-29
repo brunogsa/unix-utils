@@ -25,11 +25,13 @@ from quality_metrics.dependencies import head_tree
 from quality_metrics.dependency_trees import is_clean_checkout_of
 from quality_metrics.failures import TimeoutPolicy, add_ask_once, ask_unless_deferred
 from quality_metrics.go_coverage import collect_go
+from quality_metrics.incremental import IncrementalMetrics
 from quality_metrics.javascript_coverage import collect_javascript, declares_npm_test
 from quality_metrics.python_coverage import collect_python
 from quality_metrics.related_e2e_specs import failed_specs_reason
 from quality_metrics.repo_test_timeouts import TIMEOUTS_BEFORE_ASK, count_repo_test_timeout, repeated_timeout_reason
 from quality_metrics.sourcing import (
+    MEASURING_EXIT_CLASSES,
     FALL_THROUGH_REASONS,
     JEST,
     MUTATION_OPT_OUT_REASONS,
@@ -126,6 +128,7 @@ class CoverageRun:
     asks: list = field(default_factory=list, init=False)
     mutation_opt_out_reason: Optional[str] = field(default=None, init=False)
     _measured: dict = field(default_factory=dict, init=False)
+    incremental: Optional[IncrementalMetrics] = field(default=None, init=False)
 
     def __post_init__(self):
         self.repo_dir = Path(self.repo_dir)
@@ -136,17 +139,42 @@ class CoverageRun:
         if collector is None:
             return NO_COVERAGE_DATA
         if collector not in self._measured:
-            self._measured[collector] = self._measure(language, collector)
+            self._measured[collector] = self._current_measurement(language, collector)
         measured = self._measured[collector]
         if not self._has_source_entry(language):
             self.sources.append(_source_entry(language, measured))
         return measured.result
 
+    def _current_measurement(self, language, collector):
+        metrics = self.incremental
+        if not metrics or not metrics.inputs or not self.changed_files:
+            return self._measure(language, collector)
+        paths = sorted(path for path, lang in self.changed_files.items() if COLLECTORS.get(lang) is collector)
+        choice = source_for("coverage", self.tool_map, language)
+        tool = choice["source"]["tool"]
+        module = "javascript" if language in ("js", "ts") else language
+        engine = metrics.engine("collection", "sourcing", f"{module}_coverage")
+        key = [language, choice, metrics.tool(tool), metrics.tool("uv"), engine, paths]
+        saved = _saved_coverage(metrics, paths, key)
+        if saved:
+            measured = _Measured(*saved, choice["source"], choice["side_pr_candidate"])
+            reason = None
+        else:
+            measured = self._measure(language, collector, choice)
+            reason = "source, tests or configuration changed" if metrics.runtime_changes else metrics.reason
+        result = measured.result
+        clean = measured.exit_class in (None, *MEASURING_EXIT_CLASSES) and not result.has_failed_tests and not result.is_deferred
+        for path in paths:
+            lines = result.hits_by_file.get(path)
+            evidence = {"hits": lines, "exit": measured.exit_class} if clean and lines else None
+            metrics.record(("coverage", path, key), evidence, reason)
+        return measured
+
     def _has_source_entry(self, language):
         return language in {entry["language"] for entry in self.sources}
 
-    def _measure(self, language, collector):
-        choice = source_for("coverage", self.tool_map, language)
+    def _measure(self, language, collector, choice=None):
+        choice = choice or source_for("coverage", self.tool_map, language)
         with head_tree(self.repo_dir, self.head_ref) as tree:
             if choice["source"]["tool"] in REPO_COVERAGE_RUNNERS:
                 return self._measure_with_repo_tool(language, choice["source"], tree)
@@ -300,6 +328,20 @@ class CoverageRun:
         if ask is not None:
             self.asks.append(ask)
         return DEFERRED_COVERAGE
+
+
+def _saved_coverage(metrics, paths, key):
+    if not paths or metrics.runtime_changes:
+        return None
+    hits = {}
+    code = None
+    for path in paths:
+        entry = metrics.lookup("coverage", path, key)
+        if not isinstance(entry, dict):
+            return None
+        hits[path] = {int(line): count for line, count in entry["hits"].items()}
+        code = entry["exit"]
+    return CoverageResult(hits, False), code
 
 
 def _source_entry(language, measured):

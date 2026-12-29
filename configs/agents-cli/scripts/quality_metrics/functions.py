@@ -16,7 +16,8 @@ import io
 import json
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from hashlib import sha256
 from decimal import Decimal, ROUND_DOWN
 from functools import cached_property
 from pathlib import Path
@@ -153,7 +154,7 @@ _PINNED_FUNCTIONS: ContextVar[Callable[[Target], tuple[FunctionMeasure, ...]]] =
 
 
 @contextmanager
-def reuse_pinned_functions():
+def reuse_pinned_functions(metrics=None):
     cache: dict[PinnedFunctionKey, tuple[FunctionMeasure, ...]] = {}
 
     def cached_functions(target):
@@ -161,7 +162,7 @@ def reuse_pinned_functions():
         if key is None:
             return _immutable_target_functions(target)
         if key not in cache:
-            cache[key] = _immutable_target_functions(target)
+            cache[key] = _report_functions(target, key, metrics)
         return cache[key]
 
     token = _PINNED_FUNCTIONS.set(cached_functions)
@@ -169,6 +170,21 @@ def reuse_pinned_functions():
         yield
     finally:
         _PINNED_FUNCTIONS.reset(token)
+
+
+def _report_functions(target, key, metrics):
+    if not metrics or not metrics.inputs:
+        return _immutable_target_functions(target)
+    path = key[0]
+    identity = [*key[1:-1], sha256(key[-1]).hexdigest(), metrics.tool("lizard"), metrics.engine("functions")]
+    saved = metrics.lookup("functions", path, identity)
+    if saved is not None:
+        functions = tuple(FunctionMeasure(**row) for row in saved)
+        metrics.record(("functions", path, identity), saved)
+        return functions
+    functions = _immutable_target_functions(target)
+    metrics.record(("functions", path, identity), [asdict(item) for item in functions], metrics.reason)
+    return functions
 
 
 def _pinned_function_key(target):

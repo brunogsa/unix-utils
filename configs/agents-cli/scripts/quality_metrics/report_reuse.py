@@ -1,16 +1,7 @@
-import hashlib
-from pathlib import Path
-
 from quality_metrics.declaration import SOFT_METRIC_KEYS
+from quality_metrics.incremental import file_digest
 from quality_metrics.mutation_policy import read_private_json
 from quality_metrics.tools import ToolError
-
-
-def file_digest(path):
-    try:
-        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-    except OSError as error:
-        raise ToolError(f"cannot read report input {path}: {error}") from error
 
 
 def measurement_inputs(options):
@@ -44,11 +35,13 @@ def _is_record_list(rows):
 
 def matching_report(filename, checkout, inputs):
     if not filename:
-        return None
+        return None, None
     try:
         report = read_private_json(filename, checkout, {})
-        if report.get("report_inputs") == inputs and _has_report_shape(report):
-            return report
+        if _has_report_shape(report):
+            if report.get("report_inputs") == inputs:
+                return report, None
+            return None, report
     except (ToolError, RuntimeError, ValueError):
         pass
-    return None
+    return None, None
