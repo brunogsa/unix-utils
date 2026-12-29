@@ -12,6 +12,7 @@ from quality_metrics_support import (
     SCRIPTS_DIR, commit_all, git, head_of, install_global_collector, install_stub_tool,
     load_measure_script, make_changed_repo, path_without_tool,
 )
+from shell_stub import write_shell_stub
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -325,10 +326,16 @@ def stryker_review(tmp_path, monkeypatch):
         "[parameters, coverage, mutation]", "[mutation]",
     )
     repo, base = make_changed_repo(
-        tmp_path, {"quality-metrics.yaml": declaration, "price.test.js": "test('price', () => expect(1).toBe(1))\n"},
+        tmp_path, {
+            "quality-metrics.yaml": declaration, ".gitignore": "node_modules/\n",
+            "price.test.js": "test('price', () => expect(1).toBe(1))\n",
+        },
         {"price.js": "export const price = value => value + 1;\n"}, "add price",
     )
     monkeypatch.chdir(repo)
+    jest = repo / "node_modules/.bin/jest"
+    jest.parent.mkdir(parents=True)
+    write_shell_stub(jest, "#!/bin/sh\nexit 0\n")
     install_stub_tool(tmp_path, monkeypatch, "stryker", STRYKER)
     runner = tmp_path / "bin" / "stryker"
     monkeypatch.setattr(mutation, "STRYKER", runner)
@@ -347,6 +354,32 @@ def stryker_review(tmp_path, monkeypatch):
         return report
 
     return repo, measure, calls
+
+
+@pytest.mark.parametrize("change_runner", [False, True], ids=["unchanged-jest", "replaced-jest"])
+def test_completed_stryker_results_are_reused_only_with_the_same_jest_runner(
+    stryker_review, tmp_path, monkeypatch, change_runner,
+):
+    repo, measure, calls = stryker_review
+    install_stub_tool(tmp_path, monkeypatch, "node", "#!/bin/sh\necho v22.0.0\n")
+    statuses = ["Killed", "Survived"]
+    original = measure(statuses)
+    assert original["mutation_estimates"][0]["mutants"] == 2
+    assert original["mutation_summary"] == {"killed": 1, "survived": 1, "not_run_ranges": 0}
+    assert calls.read_text().splitlines() == ["ran"]
+    previous = private_json(tmp_path / "previous.json", original)
+    same_tree_repair(repo)
+    if change_runner:
+        jest = repo / "node_modules/.bin/jest"
+        jest.unlink()
+        write_shell_stub(jest, "#!/bin/bash\nexit 0\n")
+
+    repaired = measure(statuses, "--reuse-report", previous)
+
+    assert calls.read_text().splitlines() == (["ran", "ran"] if change_runner else ["ran"])
+    assert repaired["mutation_summary"] == original["mutation_summary"]
+    expected = [] if change_runner else [("price.js", original["report_inputs"]["head"])]
+    assert evidence(repaired, "reused", "mutation") == expected
 
 
 @pytest.mark.parametrize("statuses", [[], ["Killed", "Pending"]], ids=["missing-file", "partially-classified"])
