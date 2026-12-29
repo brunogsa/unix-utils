@@ -3,6 +3,7 @@ the base ref's tool configs, so a branch cannot loosen its own
 gate.
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -292,6 +293,37 @@ def test_static_checks_keep_an_interpreter_reached_through_an_external_directory
     interpreter = repo / ".venv/bin/python"
     interpreter.parent.mkdir(parents=True)
     interpreter.symlink_to(alias / "python")
+
+    run = StaticRun(repo, "HEAD", "HEAD", {})
+    try:
+        assert (run.tree() / ".venv/bin/python").samefile(sys.executable)
+    finally:
+        run.close()
+
+
+def link_external_python_via(repo, *, directory, external_python_bin):
+    interpreter = repo / ".venv/bin/python"
+    interpreter.parent.mkdir(parents=True)
+    directory.mkdir(exist_ok=True)
+    interpreter.symlink_to(directory / os.path.relpath(external_python_bin, directory) / "python")
+    assert ".." in interpreter.readlink().parts
+    assert interpreter.samefile(sys.executable)
+
+
+def test_static_checks_omit_interpreters_backtracking_out_of_another_checkout(static_checkouts, external_python_bin):
+    repo, sibling = static_checkouts
+    link_external_python_via(repo, directory=sibling / ".venv", external_python_bin=external_python_bin)
+
+    run = StaticRun(repo, "HEAD", "HEAD", {})
+    try:
+        assert ".venv" not in {path.name for path in run.tree().iterdir()}
+    finally:
+        run.close()
+
+
+def test_static_checks_keep_interpreters_backtracking_out_of_their_own_checkout(static_checkouts, external_python_bin):
+    repo, _ = static_checkouts
+    link_external_python_via(repo, directory=repo / ".venv/bin", external_python_bin=external_python_bin)
 
     run = StaticRun(repo, "HEAD", "HEAD", {})
     try:
