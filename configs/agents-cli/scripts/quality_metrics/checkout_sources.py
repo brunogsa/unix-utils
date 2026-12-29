@@ -50,13 +50,17 @@ def _uses_external_python(*, root, link, interpreter_bin):
     if link.parent != interpreter_bin or not re.fullmatch(r"python(?:\d+(?:\.\d+)?)?", link.name):
         return False
     primary = root.parent.parent if root.parent.name == ".worktrees" else root
-    visited = set()
-    while link.is_symlink():
-        if link in visited:
-            return False
-        visited.add(link)
-        target = link.parent / link.readlink()
-        link = target.parent.resolve(strict=True) / target.name
-        if link.is_relative_to(primary) and not _in_checkout(root=root, target=link):
-            raise ValueError(link)
-    return not link.is_relative_to(primary) and link.is_file() and os.access(link, os.X_OK)
+    if not link.is_file() or not os.access(link, os.X_OK):
+        return False
+    current = link.parent
+    pending = [link.name]
+    while pending:
+        part = pending.pop()
+        current = current.parent if part == ".." else current / part
+        if not current.is_symlink():
+            continue
+        if current.is_relative_to(primary) and not _in_checkout(root=root, target=current):
+            raise ValueError(current)
+        pending.extend(reversed(current.readlink().parts))
+        current = current.parent
+    return not current.is_relative_to(primary)
