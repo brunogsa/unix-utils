@@ -110,17 +110,17 @@ For each consistency shard in either wave, give the orchestrator the rules for m
 
 ### Save and validate the assignment
 
-Keep one JSON record in run state or beside the verdict across handoffs. Start with `{"assignment": {...}, "rounds": []}`. Pin the original request, comparison base and required evidence independently.
+Keep one JSON record across handoffs in run state or beside the verdict. Start with `{"assignment": {...}, "rounds": []}`. Pin base and required evidence. Derive the expected assignment independently from the request.
 
-Before dispatch and after each result, obey the installed [decision command](../../scripts/review-state.py). Use absolute paths and isolated Python to exclude clone code.
+Before dispatch and after each result, obey the installed [decision command](../../scripts/review-state.py). Isolate Python and use absolute paths.
 
 ```sh
 python3 -I ~/unix-utils/configs/agents-cli/scripts/review-state.py "$record" --expected-assignment "$expected_assignment" --actual-revision "$revision"
 ```
 
-Derive the expected assignment from the request. Measure the actual revision including uncommitted changes. Require exit zero and a JSON decision. Otherwise stop for reconciliation.
+Measure the actual revision including uncommitted changes. Require exit zero and a JSON decision or stop for reconciliation. Read-only replay preserves verified approvals from files or stdin.
 
-Under each review lock, compare saved and previously read versions, validate replacements and rename atomically. Reload and reconcile conflicts. Count identical deliveries once. Hold incompatible evidence or failed writes.
+Under lock, writers compare trusted saved history with the previous read, enforce current limits on changes, validate replacements and rename atomically. Reload and reconcile conflicts. Count identical deliveries once. Hold incompatible evidence or failed writes.
 
 Restore missing or corrupt history from trusted records. Preserve originals, [legacy attempts](../../formats/review-history.md#legacy-attempts) the [validator](../../lib/review/history.py) supports, rounds spent and open IDs across scope changes and recovery. Repeat authorized full coverage. Stop on uncertain identity, allowance or evidence.
 
@@ -174,17 +174,17 @@ Map specialist BLOCK with confirmed defects to `fail` and missing evidence to `p
 
 Save the completed round and decision before editing. Return only confirmed findings with severity, new evidence or limits, pending IDs, artifact paths and `round`, `result`, `open_ids`, `closed_ids`, `stalls`, `recurrences`, `actions`, `reasons`, `pending_checks`, `pending_work` and `can_review`.
 
-- Resume `pending` in place. Accept only `pass` with complete evidence.
+- Resume `pending` in place. Accept only `pass` with complete evidence. Report ordinary blocks and resolve gaps within authority.
 
 - On `fail` with `can_review`, batch only authorized, selected, independently confirmed blockers marked `repair` in one fixer call.
 
 - For `challenge`, save the reassessment this round. For `recovery`, save the [open handoff](../../formats/review-history.md#challenges-and-recoveries).
 
-- Aim for two automatic rounds. On `blocked` or failure at the [limit](../../formats/review-history.md#assignment-and-rounds), hold the task and dependents. Report remaining defects, attempts and evidence.
+- Aim for two automatic rounds. After automatic failure at the [limit](../../formats/review-history.md#assignment-and-rounds), hold the task and dependents until explicit user approval.
 
-  Require explicit user approval to proceed. Never extend or reset limits yourself. Continue independent work.
+  Report remaining defects, attempts and evidence. Never extend or reset limits yourself. Continue independent work.
 
-Before editing, the fixer traces causes through callers and sibling cases, challenges suggestions and weighs viable alternatives when available. Honor developer instructions. Explain each choice briefly with evidence. Save it in `repairs` with the measured revision. Choose before challenge acceptance or repair reservation. Honor that choice exactly.
+Before editing, the fixer traces causes through callers and sibling cases, challenges suggestions and weighs available alternatives. Honor developer instructions. Explain each choice briefly with evidence. Save it in `repairs` with the measured revision. Choose before challenge acceptance or repair reservation. Honor that choice exactly.
 
 ### Recover a stalled defect
 
