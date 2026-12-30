@@ -25,6 +25,9 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from linux_capacity import nested_cgroup
+
 SCRIPT = Path(__file__).parent.parent / "check-machine-headroom.py"
 CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT
 
@@ -242,6 +245,87 @@ def system_machine(headroom, session, **tool_overrides):
     )
     values.update(tool_overrides)
     return headroom.SystemMachine(headroom.SystemTools(**values))
+
+
+def linux_memory_status(headroom, monkeypatch, root):
+    session = Session(headroom)
+    psutil = fake_psutil(cpu_times=steady_cpu_times(51.0), memory_mb=(16000, 6000))
+    monkeypatch.setitem(sys.modules, "psutil", psutil)
+    machine = system_machine(headroom, session, proc_root=str(root / "proc"))
+    status = session.run([], machine)
+    return status, session.out
+
+
+def memory_files(group, maximum, current):
+    (group / "memory.max").write_text(maximum)
+    (group / "memory.current").write_text(str(current * MEBIBYTE))
+
+
+class TestCapacityRepairs:
+    @pytest.mark.parametrize("membership", [
+        "0::/limited", "2:memory:/limited", "2:memory:/limited\n0::/jobs/checks",
+    ], ids=["unmounted v2", "legacy memory", "hybrid memory"])
+    def test_report_unknown_when_linux_memory_constraints_cannot_be_resolved(
+        self, headroom, monkeypatch, tmp_path, membership,
+    ):
+        nested_cgroup(tmp_path)
+        proc = tmp_path / "proc/self"
+        (proc / "cgroup").write_text("1:name=systemd:/user.slice\n")
+        status, lines = linux_memory_status(headroom, monkeypatch, tmp_path)
+        assert status == 0, lines
+        assert " mem_avail_mb=6000 " in lines[0]
+        if membership == "0::/limited":
+            (proc / "mountinfo").write_text("31 22 0:27 / /proc rw - proc proc rw\n")
+        (proc / "cgroup").write_text(membership + "\n")
+        status, lines = linux_memory_status(headroom, monkeypatch, tmp_path)
+        assert status == 2, lines
+        assert lines[0].startswith("HEADROOM=UNKNOWN")
+
+
+class TestSharedCapacity:
+    @pytest.mark.parametrize("limits", [
+        (4096, 8000, 1024, 1),
+        (12000, 4096, 3072, 0),
+    ], ids=["tighter ancestor", "tighter child"])
+    def test_respect_the_tighter_memory_limit_of_a_linux_cgroup_and_its_ancestors(
+        self, headroom, monkeypatch, tmp_path, limits,
+    ):
+        parent, leaf, available, status = limits
+        child = nested_cgroup(tmp_path)
+        memory_files(child.parent.parent, "max", 0)
+        memory_files(child.parent, str(parent * MEBIBYTE), 3072)
+        memory_files(child, str(leaf * MEBIBYTE), 1024)
+        result, lines = linux_memory_status(headroom, monkeypatch, tmp_path)
+        assert result == status, lines
+        assert f" mem_avail_mb={available} " in lines[0]
+
+    @pytest.mark.parametrize("invalid_reading", [
+        ("memory.max", "broken"),
+        ("memory.current", "-1"),
+    ], ids=["memory.max-broken", "memory.current--1"])
+    def test_withhold_permission_when_a_constrained_memory_reading_is_invalid(
+        self, headroom, monkeypatch, tmp_path, invalid_reading,
+    ):
+        field, value = invalid_reading
+        child = nested_cgroup(tmp_path)
+        memory_files(child.parent.parent, "max", 0)
+        memory_files(child.parent, str(4096 * MEBIBYTE), 100)
+        memory_files(child, "max", 0)
+        (child.parent / field).write_text(value)
+        status, lines = linux_memory_status(headroom, monkeypatch, tmp_path)
+        assert status == 2, lines
+        assert lines[0].startswith("HEADROOM=UNKNOWN")
+
+
+@pytest.mark.parametrize("limit", ["max", str(12000 * MEBIBYTE), None])
+def test_keep_the_hosts_available_ram_when_it_is_the_tightest_constraint(headroom, monkeypatch, tmp_path, limit):
+    if limit is not None:
+        child = nested_cgroup(tmp_path)
+        for group in (child, child.parent, child.parent.parent):
+            memory_files(group, limit, 1024)
+    status, lines = linux_memory_status(headroom, monkeypatch, tmp_path)
+    assert status == 0, lines
+    assert " mem_avail_mb=6000 " in lines[0]
 
 
 def write_swap_status_files(proc_root):

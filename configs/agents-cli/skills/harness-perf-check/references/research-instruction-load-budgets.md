@@ -12,17 +12,17 @@ Instruction Load counts rules and entries in source files. A client can omit a l
 
 The total cannot predict token use, skill activation or compliance.
 
-To prevent growth, the project set temporary caps at the measured counts for components and standards above target. Restore the original limits once the counts fit their targets.
+The project uses temporary caps for components and standards above target. The user raised the global cap to 64. Restore the original limits once the counts fit their targets.
 
 | Count | Temporary cap | Original target |
 |---|---:|---:|
-| Global marked instructions | 39 | 32 |
+| Global marked instructions | 64 | 32 |
 | Common marked instructions | 196 | 128 |
 | Canonical roles | 31 | 16 |
 | Discoverable skills | 90 | 64 |
 | Instruction Load | 512 | 256 |
 
-The four temporary component caps add up to 356. The original targets total 240. Each component must pass independently.
+The four temporary component caps add up to 381. The original targets total 240. Each component must pass independently.
 
 For example, 32 roles fail even when the total stays below 512.
 

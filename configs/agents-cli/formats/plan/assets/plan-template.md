@@ -21,7 +21,7 @@ Define up to eight terms.
 
 Open with one visible Mermaid map of current systems and relationships. Show a short legend for custom markers. Cite other facts.
 
-Limit all formats combined, including Mermaid, to 256 rendered words. Apply the summary limits.
+Cap all formats together at 256 rendered words, including Mermaid. Apply summary limits.
 
 Without a current system, write only `N/A - <reason>`.
 
@@ -30,7 +30,7 @@ Without a current system, write only `N/A - <reason>`.
 
 ### Architecture
 
-Open with one visible Mermaid diagram of the chosen architecture and relationships. Use the same legend.
+Start with one visible Mermaid diagram showing the chosen architecture and relationships. Reuse the legend.
 
 Apply AS-IS limits except for Mermaid.
 
@@ -61,12 +61,12 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
 | Score | What we have |
 |---|---|
 | 1/7 | Someone says it works. |
-| 2/7 | We can point to the code or documentation supporting the claim. |
-| 3/7 | We can walk through exactly how the behavior occurs. |
-| 4/7 | A test calls the implementation directly and checks the result. |
-| 5/7 | We use the product as a caller would, with external dependencies simulated or controlled. |
-| 6/7 | We exercise the behavior against real external systems outside production. |
-| 7/7 | We verify the behavior in production after deployment. |
+| 2/7 | Code or documentation supports the claim. |
+| 3/7 | We can trace the exact behavior. |
+| 4/7 | A test directly calls and checks the implementation. |
+| 5/7 | We exercise the caller’s path with controlled or simulated external dependencies. |
+| 6/7 | We test against real external systems outside production. |
+| 7/7 | We verify production behavior after deployment. |
 
 </details>
 
@@ -259,7 +259,7 @@ Explain safe introduction.
 
 **Rollback**:
 
-Describe how to undo it.
+Explain how to revert.
 
 </details>
 
@@ -300,7 +300,7 @@ Explain safe introduction.
 
 **Rollback**:
 
-Describe how to undo it.
+Explain how to revert.
 
 </details>
 
@@ -333,9 +333,11 @@ Describe the work.
 
 **Testable Acceptance criteria**:
 
+**Resource estimate**: <CPU workers>, <MiB of RAM>, <exclusive test environment and check, or none>
+
 **Verification**:
 
-- Specify a check and its expected result.
+- Name the check and expected result.
 
 **Files (logical order)**:
 
@@ -360,9 +362,11 @@ Describe the work.
 
 **Testable Acceptance criteria**:
 
+**Resource estimate**: <CPU workers>, <MiB of RAM>, <exclusive test environment and check, or none>
+
 **Verification**:
 
-- Specify a check and its expected result.
+- Name the check and expected result.
 
 **Files (logical order)**:
 

@@ -11,6 +11,7 @@ A run whose tests fail is a red build: it scores 0% too, marked
 pessimistic.
 """
 
+import os
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Optional
@@ -81,11 +82,27 @@ def _imported_source_path(*, name, root):
     return path if root.is_absolute() else root / path
 
 
-def read_fresh_lcov(lcov_file, repo_dir, run_started):
-    """Hits from the lcov file, or no data when it is missing or
-    predates the run; names are made relative to `repo_dir`."""
-    if not lcov_file.exists() or lcov_file.stat().st_mtime < run_started:
-        raise NoFreshCoverageError(f"the passing coverage run wrote no coverage data under {repo_dir}")
+def report_start_ns(lcov_file):
+    if os.path.lexists(lcov_file):
+        return None
+    marker = lcov_file.with_name(".lcov-start")
+    marker.touch(exist_ok=False)
+    return marker.stat().st_mtime_ns
+
+
+def read_produced_lcov(*, lcov_file, repo_dir, started_ns):
+    if started_ns is None or not lcov_file.exists():
+        raise no_fresh_coverage(repo_dir)
+    if lcov_file.stat().st_mtime_ns < started_ns:
+        raise no_fresh_coverage(repo_dir)
+    return _read_lcov(lcov_file=lcov_file, repo_dir=repo_dir)
+
+
+def no_fresh_coverage(repo_dir):
+    return NoFreshCoverageError(f"the passing coverage run wrote no coverage data under {repo_dir}")
+
+
+def _read_lcov(*, lcov_file, repo_dir):
     hits_by_file = parse_lcov(lcov_file.read_text())
     return CoverageResult(
         hits_by_file=normalized_hits(repo_dir, hits_by_file, _go_module_prefix(repo_dir)),

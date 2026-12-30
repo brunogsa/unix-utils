@@ -19,7 +19,6 @@ from quality_metrics.coverage_result import (
     CoverageResult,
     NoFreshCoverageError,
     normalized_hits,
-    read_fresh_lcov,
 )
 from quality_metrics.dependencies import head_tree
 from quality_metrics.dependency_trees import is_clean_checkout_of
@@ -55,7 +54,7 @@ __all__ = [
     "COLLECTORS", "DEFERRED_COVERAGE", "NO_COVERAGE_DATA", "RED_BUILD",
     "CoverageResult", "CoverageRun", "NoFreshCoverageError",
     "collect_go", "collect_javascript", "collect_python",
-    "declares_npm_test", "read_fresh_lcov",
+    "declares_npm_test",
 ]
 
 # `git status` given no path reports the whole tree.
@@ -303,7 +302,9 @@ class CoverageRun:
         """
         if not self.head_ref:
             return tree
-        if not is_clean_checkout_of(self.repo_dir, self.head_ref, paths):
+        if not is_clean_checkout_of(
+            self.repo_dir, self.head_ref, paths, allow_provisioned_packages=paths == EVERY_PATH,
+        ):
             return tree
         return self.repo_dir
 

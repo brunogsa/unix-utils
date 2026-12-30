@@ -18,13 +18,19 @@ For example, before splitting two reports, the owner decides how to handle a mis
 
 Use [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) for every launch and result, including nested work. Keep one list of assignment IDs, parents, actual worker handles, subprocesses and observed outcomes. After the check passes, register the ID before calling the client. Record a failed launch even if there is no worker handle.
 
-Give the dispatcher the available client slots and [machine headroom](../../scripts/check-machine-headroom.py) before each launch. Recheck before heavy work. Respect the shared CPU budget, including nested workers. Queue excess work. Recheck capacity and dependencies before retrying.
+Before each launch, count active and pending launches against client slots, including nested workers. Give the dispatcher the remaining slots and [machine headroom](../../scripts/check-machine-headroom.py). For a plan, [implement](../implement/SKILL.md) checks readiness and headroom and runs heavy work. Return capacity changes to the owner immediately.
+
+Share one CPU budget across sessions and repositories. For N available logical CPUs, allow `max(1, floor(0.75 × N))` workers. Use `max(1, N − 1)` only when Bruno explicitly says he is away.
+
+Count nested CPU workers. Require one exclusive numbered slot per worker through exit. Release unused claims on launch failure. Let [implement](../implement/SKILL.md) coordinate unix-utils xdist slots with the runner. Never add a second claim. Queue excess work and recheck capacity and dependencies before retrying.
 
 Parallel assignments solve different parts of a problem. Trying competing solutions to the same problem is a race and requires explicit permission. Do not start lateral sessions or publish as a side effect of coordination.
 
 ## Return results
 
-Verify each result independently. A failed launch or missing evidence holds that assignment and its dependents. Preserve completed results. Continue unrelated authorized work as soon as its prerequisites pass.
+Verify and return each result as it arrives. A failed launch or missing evidence holds that assignment and its dependents. Preserve completed results. Continue unrelated authorized work as soon as its prerequisites pass.
+
+For each checkout, confirm that its workers, descendants and subprocesses stopped. Report pending launches or unconfirmed stops to the owner. Withhold that checkout's release without delaying unrelated checkouts.
 
 Give the owner the verified changes, remaining holds and evidence. Follow [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) to link retries and check each group before acceptance. Keep every attempt in the launch and pause roster. Record meaningful attempts in [session notes](../scratchpad/SKILL.md). Keep the caller’s stopping rules.
 

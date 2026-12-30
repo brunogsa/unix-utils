@@ -117,6 +117,7 @@ def launch_pytest(command, log):
     try:
         return subprocess.Popen(
             command,
+            pass_fds=worker_descriptors(),
             stdin=subprocess.DEVNULL,
             stdout=log,
             stderr=subprocess.STDOUT,
@@ -124,6 +125,17 @@ def launch_pytest(command, log):
     except OSError as error:
         log.write(f"{executable}: {error.strerror}\n".encode())
         return None
+
+
+def worker_descriptors():
+    claims = os.environ.get("UNIX_UTILS_WORKER_SLOTS")
+    if not claims:
+        return ()
+    from importlib import import_module
+
+    root = os.path.dirname(os.path.realpath(__file__))
+    sys.path.insert(0, os.path.join(root, "lib"))
+    return import_module("machine.machine_capacity").inherited_slots(claims)
 
 
 def wait_for_pytest(process, stop_request):

@@ -4,10 +4,10 @@ writes the lcov report."""
 import json
 import os
 import tempfile
-import time
 from pathlib import Path
 
-from quality_metrics.coverage_result import NO_COVERAGE_DATA, RED_BUILD, read_fresh_lcov
+from checkout.checkout_sources import is_checkout_path
+from quality_metrics.coverage_result import NO_COVERAGE_DATA, RED_BUILD, read_produced_lcov, report_start_ns
 from quality_metrics.tools import run_command, ToolError
 
 C8_LCOV_COMMAND = ["c8", "--reporter=lcov"]
@@ -19,7 +19,7 @@ NPM_INIT_TEST_STUB = 'echo "Error: no test specified"'
 #
 # Naming the files, rather than a bare `node --test`, measures
 # exactly the repo's suites and skips node_modules.
-NODE_TEST_SKIPPED_DIRS = {"node_modules", ".git", "coverage"}
+NODE_TEST_SKIPPED_DIRS = {"node_modules", ".git", ".worktrees", "coverage"}
 NODE_TEST_FILE_SUFFIX = ".test.js"
 
 
@@ -35,13 +35,12 @@ def collect_javascript(repo_dir):
         test_command = [
             *C8_LCOV_COMMAND, f"--reports-dir={reports_dir}", *wrapped_command,
         ]
-        run_started = time.time()
+        lcov_file = Path(reports_dir) / "lcov.info"
+        started_ns = report_start_ns(lcov_file)
         test_run = run_command(test_command, cwd=repo_dir)
         if test_run.returncode != 0:
             return RED_BUILD
-        return read_fresh_lcov(
-            Path(reports_dir) / "lcov.info", repo_dir, run_started
-        )
+        return read_produced_lcov(lcov_file=lcov_file, repo_dir=repo_dir, started_ns=started_ns)
 
 
 def find_node_test_files(repo_dir):
@@ -50,11 +49,10 @@ def find_node_test_files(repo_dir):
     found = []
     for directory, subdirs, names in os.walk(repo_dir):
         subdirs[:] = [d for d in subdirs if d not in NODE_TEST_SKIPPED_DIRS]
-        found.extend(
-            os.path.relpath(os.path.join(directory, name), repo_dir)
-            for name in names
-            if name.endswith(NODE_TEST_FILE_SUFFIX)
-        )
+        for name in names:
+            path = Path(directory) / name
+            if name.endswith(NODE_TEST_FILE_SUFFIX) and is_checkout_path(repo=repo_dir, source=path):
+                found.append(os.path.relpath(path, repo_dir))
     return sorted(found)
 
 

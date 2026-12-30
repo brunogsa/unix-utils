@@ -10,6 +10,7 @@ are read. The install checks look only at whether a link exists
 or where it resolves.
 """
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -20,7 +21,7 @@ import sys
 import tempfile
 import time
 import uuid
-from contextlib import contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 
 import pytest
@@ -49,6 +50,8 @@ def load_script(module_name, script_path):
 
 run_tmux_prompt = load_script("run_tmux_prompt", RUN_TMUX_PROMPT)
 advisor_policy = importlib.import_module("advisor_policy")
+sys.path.insert(0, str(HARNESS_DIR / "lib"))
+reservations = importlib.import_module("checkout.reserved_checkout")
 
 CODEX_STARTUP_SECONDS = 10
 PANE_POLL_SECONDS = 5
@@ -160,69 +163,128 @@ def unix_utils_root():
 
 
 @contextmanager
-def detached_worktree(source_repo=None, prefix="probe-worktree-"):
-    """Yield a linked worktree of source_repo, detached at HEAD.
+def detached_worktree(source_repo=None, prefix="probe-worktree-", *, instructions=None):
+    repo = source_repo or unix_utils_root()
+    head = git(repo, "rev-parse", "HEAD")
+    if instructions is None:
+        with reservations.reserved_checkout(repo, head, prefix.rstrip("-")) as checkout:
+            yield checkout
+        return
+    if len(Path(instructions[0]).parts) not in (1, 2):
+        raise reservations.ToolError(f"Invalid probe instructions path: {instructions[0]}")
+    with checkout_with_instructions(repo=repo, head=head, item=prefix.rstrip("-"),
+                                    instructions=instructions) as checkout:
+        yield checkout
 
-    Codex resolves folder trust on the repo root, so a worktree
-    of the trusted unix-utils opens with no trust screen, where
-    a fresh `git init` repo stops on one. The worktree and its
-    listing go on exit, even when the body raises.
-    """
-    source_repo = source_repo or unix_utils_root()
-    work_dir = Path(tempfile.mkdtemp(prefix=prefix))
+
+@contextmanager
+def checkout_with_instructions(*, repo, head, item, instructions):
+    name, contents = instructions
+    owner, reuse = reservations._reservation(repo, item)
+    run = owner[owner.index("--run") + 1]
+    receipt = json.dumps({"run": run, "path": name, "sha256": hashlib.sha256(contents).hexdigest()})
     try:
-        git(source_repo, "worktree", "add", "-q", "--detach",
-            str(work_dir), "HEAD")
-        yield work_dir
-    finally:
-        subprocess.run(
-            ["git", "-C", str(source_repo), "worktree", "remove",
-             "--force", str(work_dir)],
-            check=False, capture_output=True)
-        subprocess.run(["git", "-C", str(source_repo), "worktree", "prune"],
-                       check=False, capture_output=True)
-        shutil.rmtree(work_dir, ignore_errors=True)
+        created = reservations._lifecycle(repo, "create", *owner, "--base", head, "--detach",
+                                          "--expected-output", receipt)
+    except reservations.ToolError:
+        if not reuse:
+            reservations._lifecycle(repo, "reconcile", *owner)
+        raise
+    checkout = Path(created["path"])
+    file = checkout / name
+
+    with reservations._without_delegation(), ExitStack() as resources:
+        directory = output = None
+        try:
+            if file.parent != checkout:
+                file.parent.mkdir(mode=0o700)
+            directory = file.parent.lstat()
+            output = resources.enter_context(file.open("xb+"))
+            output.write(contents)
+            output.flush()
+            yield file.parent
+        finally:
+            reservations._lifecycle(repo, "inspect", *owner)
+            if directory and not os.path.samestat(directory, file.parent.lstat()):
+                raise reservations.ToolError(f"Probe directory changed at {file.parent}")
+            if output:
+                retire_probe_output(file=file, output=output, contents=contents)
+            elif os.path.lexists(file) and not git(checkout, "ls-files", "--", name):
+                raise reservations.ToolError(f"Unverified probe file at {file}")
+            if directory and file.parent != checkout:
+                file.parent.rmdir()
+            reservations._lifecycle(repo, "cleanup", *owner, "--accepted-tip", head,
+                                    "--stopped", "--output", receipt, *reuse)
 
 
-def list_worktrees(source_repo):
-    """Each worktree's path, head and branch, main one first."""
-    porcelain = git(source_repo, "worktree", "list", "--porcelain")
-    worktrees = []
-    for block in porcelain.split("\n\n"):
-        fields = dict(line.split(" ", 1)
-                      for line in block.splitlines() if " " in line)
-        worktrees.append({"path": Path(fields["worktree"]).resolve(),
-                          "head": fields.get("HEAD"),
-                          "branch": fields.get("branch")})
-    return worktrees
+def retire_probe_output(*, file, output, contents):
+    output.seek(0)
+    original = os.fstat(output.fileno())
+    is_original = (original.st_nlink == 1 and output.read(len(contents) + 1) == contents
+                   and os.path.samestat(original, file.lstat()))
+    if not is_original:
+        raise reservations.ToolError(f"Probe output changed at {file}")
+    file.unlink()
 
 
-def remove_worktrees_from(source_repo, *, probe_commit, reported_paths=()):
-    """Remove the worktrees and branches Codex cut in a probe.
+def probe_parent(*, repo, owner, run, head):
+    destination = f"probe/{run}/base"
+    branch = f"probe/{run}/parent"
+    git(repo, "branch", "--no-track", destination, head)
+    created = reservations._lifecycle(repo, "create", *owner, "--base", head,
+                                      "--branch", branch, "--destination", destination)
+    checkout = Path(created["path"])
+    git(checkout, "branch", "--set-upstream-to", destination)
+    return checkout, destination, branch
 
-    It takes each linked worktree at probe_commit or at a path
-    Codex reported, plus each branch one of them holds or that
-    points at probe_commit.
 
-    The main checkout and every other worktree and branch stay,
-    since other sessions share the repo.
-    """
-    reported = {Path(path).resolve() for path in reported_paths}
-    linked = list_worktrees(source_repo)[1:]
-    codex_worktrees = [worktree for worktree in linked
-                       if worktree["head"] == probe_commit
-                       or worktree["path"] in reported]
-    for worktree in codex_worktrees:
-        git(source_repo, "worktree", "remove", "--force",
-            str(worktree["path"]))
-    held_branches = {worktree["branch"] for worktree in codex_worktrees
-                     if worktree["branch"]}
-    branches_at_probe_commit = git(
-        source_repo, "for-each-ref", "--format=%(refname)",
-        "--points-at", probe_commit, "refs/heads").splitlines()
-    for ref in sorted(held_branches | set(branches_at_probe_commit)):
-        git(source_repo, "update-ref", "-d", ref)
-    git(source_repo, "worktree", "prune")
+def retire_probe_child(*, repo, owner, head, destination, reply):
+    child = reservations._lifecycle(repo, "inspect", *owner)
+    tip = probe_report(reply, label="WT_HEAD")
+    path = probe_report(reply, label="WT_PATH")
+    if tip != head or path != child["path"]:
+        raise reservations.ToolError(f"Expected one report for {child['path']} at {head}")
+    is_probe_task = (child["base"] == head and child["destination"] == destination
+                     and child["kind"] == "task" and child["branch"])
+    if not is_probe_task:
+        raise reservations.ToolError(f"Unexpected worktree base or destination at {child['path']}")
+    reservations._lifecycle(repo, "cleanup", *owner, "--accepted-tip", head, "--stopped")
+
+
+def probe_report(reply, *, label):
+    marker = f"{label}:"
+    if reply.count(marker) != 1:
+        raise reservations.ToolError(f"Expected one {label} in the worktree report")
+    line = reply.partition(marker)[2].partition("\n")[0]
+    return line.strip().strip("`")
+
+
+def retire_probe_base(*, repo, destination, head):
+    ref = f"refs/heads/{destination}"
+    if f"branch {ref}" in git(repo, "worktree", "list", "--porcelain", "-z").split("\0"):
+        raise reservations.ToolError(f"{destination} is in use")
+    git(repo, "update-ref", "--no-deref", "-d", ref, head)
+
+
+def run_worktree_probe(*, repo, ask):
+    run = uuid.uuid4().hex
+    base = git(repo, "rev-parse", "HEAD")
+    head = git(repo, "commit-tree", base + "^{tree}", "-p", base, "-m", f"Probe {run}")
+    owner = ["--run", run, "--item", "probe"]
+    primary, helper = reservations._lifecycle(repo, "reserve", *owner, "--helpers", "1")["slots"]
+    parent = [*owner, "--slot", primary]
+    child = [*owner, "--slot", helper]
+    checkout, destination, branch = probe_parent(repo=repo, owner=parent, run=run, head=head)
+    delegation = dict(zip(reservations.DELEGATION, (run, "probe", helper)))
+    with reservations._without_delegation(), codex_session(work_dir=checkout, env=delegation) as (pane, _):
+        reply = ask(pane, "Create a git worktree of this repo as your global instructions say "
+                    "for a Codex worktree. Use the delegated slot and the current branch as "
+                    "destination and upstream. Print its HEAD sha on a line prefixed WT_HEAD: "
+                    "and its absolute path on a line prefixed WT_PATH:.")
+    reservations._lifecycle(repo, "inspect", *parent)
+    retire_probe_child(repo=repo, owner=child, head=head, destination=branch, reply=reply)
+    reservations._lifecycle(repo, "cleanup", *parent, "--accepted-tip", head, "--stopped")
+    retire_probe_base(repo=repo, destination=destination, head=head)
 
 
 def read_pane(pane, full_history=False):

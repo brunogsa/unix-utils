@@ -25,6 +25,11 @@ import unittest
 from contextlib import contextmanager
 from pathlib import Path
 
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from linux_capacity import LINUX_FILE_READS, linux_cpu_files
+
 HARNESS_ROOT = Path(__file__).resolve().parents[2]
 PYTEST_INI = HARNESS_ROOT / "pytest.ini"
 
@@ -56,8 +61,9 @@ def prepare_worker_probe(checkout):
     (checkout / "pytest.ini").write_text(PYTEST_INI.read_text())
     (checkout / "conftest.py").write_text((HARNESS_ROOT / "conftest.py").read_text())
     helper = Path("scripts/git_ignored.py")
-    (checkout / helper).parent.mkdir(parents=True)
-    (checkout / helper).write_text((HARNESS_ROOT / helper).read_text())
+    for source in (helper, Path("lib/machine/machine_capacity.py")):
+        (checkout / source).parent.mkdir(parents=True)
+        (checkout / source).write_text((HARNESS_ROOT / source).read_text())
     (checkout / "sample-check.test.py").write_text(FIXTURE_PY_BODY)
     (checkout / "worker_probe.py").write_text(
         "import os\n"
@@ -97,9 +103,10 @@ def worker_probe_command(home, cores, *args, away=None, hold=False):
         "import os, sys; cores = int(sys.argv[1]); "
         "os.cpu_count = lambda: cores; os.process_cpu_count = lambda: cores; "
         "os.sched_getaffinity = lambda pid: set(range(cores)); "
-        "import pytest; sys.exit(pytest.main(sys.argv[2:]))",
-        str(cores), "-p", "worker_probe", "-q", "-s", *args,
+        "exec(sys.argv[2]); import pytest; sys.exit(pytest.main(sys.argv[3:]))",
+        str(cores), LINUX_FILE_READS, "-p", "worker_probe", "-q", "-s", *args,
     ]
+    env["FIXTURE_LINUX"] = str(home)
     return command, env
 
 
@@ -131,6 +138,32 @@ def hold_worker_probe(checkout, home, cores, *args):
                 raise
             if holder.returncode != 0:
                 raise AssertionError(stdout)
+
+
+class TestSharedCapacity:
+    @pytest.mark.parametrize(("quota", "placement", "ancestor"), [
+        ("400000 100000", "0-10", "max 100000"),
+        ("max 100000", "0-1,6-7", "max 100000"),
+        ("800000 100000", "0-10", "200000 50000"),
+    ], ids=["quota", "placement", "ancestor quota"])
+    def test_bound_the_cpu_worker_budget_by_linux_cgroup_quotas_and_cpu_placement(
+        self, tmp_path, quota, placement, ancestor,
+    ):
+        checkout = tmp_path / "checkout"
+        prepare_worker_probe(checkout)
+        linux_cpu_files(tmp_path, quota=quota, placement=placement, ancestor=ancestor)
+        result = run_worker_probe(checkout, tmp_path, 11, "-n", "9")
+        assert result.returncode == 0, result.stderr
+        assert "workers: 3\n" in result.stdout
+
+
+def test_keep_the_host_cpu_budget_when_linux_sets_no_tighter_limit(tmp_path):
+    checkout = tmp_path / "checkout"
+    prepare_worker_probe(checkout)
+    linux_cpu_files(tmp_path, quota="max 100000", placement="0-15", ancestor="max 100000")
+    result = run_worker_probe(checkout, tmp_path, 5, "-n", "9")
+    assert result.returncode == 0, result.stderr
+    assert "workers: 3\n" in result.stdout
 
 
 class TestRunnerConfigHappy(unittest.TestCase):

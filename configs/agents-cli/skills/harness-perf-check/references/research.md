@@ -38,7 +38,7 @@ Open the file for the budget you need. Each covers a separate group of limits.
 | Skill words per SKILL.md | 2048 | The user chose this to match 500 lines at about 4 words per line. |
 | Skill description chars | 250 | Claude Code 2.1.86 `/skills` listing cap |
 | Skill name chars | 64 | Anthropic frontmatter validation hard cap |
-| Global instructions | 39 | Count marked rules once. |
+| Global instructions | 64 | Count marked rules once. |
 | Common standards | 196 | Apply this limit independently to marked rules and declared budgets. |
 | Canonical roles | 31 | Count originals across both clients. |
 | Discoverable skills | 90 | Include up to 16 authored principles. |

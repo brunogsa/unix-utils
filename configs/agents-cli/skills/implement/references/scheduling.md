@@ -1,0 +1,122 @@
+# Coordinate selected PRs
+
+For PR labels with `stack.wanted: false`, the coordinator runs [schedule-ready-work.py](../scripts/schedule-ready-work.py) from the primary repository root. [Per-task layers](stacked-by-task.md) have separate destinations.
+
+Set `snapshot` to a trusted JSON file outside disposable checkouts. Refresh it before each event.
+
+```sh
+scheduler=~/unix-utils/configs/agents-cli/skills/implement/scripts/schedule-ready-work.py
+python3 "$scheduler" coordinate < "$snapshot"
+```
+
+Exit 1 means invalid input. On exit 0, read the JSON decision. For `status: held`, report `reason` and reconcile before retrying. Even on `ok`, inspect individual `held` tasks. Never use `tick` to bypass selection or checkpoints.
+
+## Build the snapshot
+
+This example assumes one authorized root task. Substitute the validated plan path, unique run ID, verified root branch and full commit, owner, destination, actual paths and client budget.
+
+```json
+{
+  "plan": "/work/plan_payments.md",
+  "run": "payments",
+  "mode": "merge",
+  "clients": 1,
+  "authorized": true,
+  "base": "main",
+  "tip": "8a622724cd42daec155152efce91209f4a78ad37",
+  "prs": {
+    "PR-1": {
+      "owner": "owner-1",
+      "branch": "feature-1",
+      "status": "pending"
+    }
+  },
+  "eligible": {
+    "PR-1": [
+      1
+    ]
+  },
+  "tasks": {
+    "1": {
+      "writes": [
+        "feature-1.py"
+      ],
+      "callers": [],
+      "outputs": [],
+      "helpers": 1
+    }
+  },
+  "estimates": {
+    "1": {"cpu": 2, "memory_mib": 2048}
+  },
+  "gates": {},
+  "active": [],
+  "event": {
+    "action": "dispatch"
+  }
+}
+```
+
+Only the coordinator sets authorization, approval and verification fields. Keep evidence for each action. A worker report grants no permission.
+
+| Field | What to verify |
+| --- | --- |
+| `plan`, `mode` | Refresh the [validated plan](../../read-plan-tasks/SKILL.md). Preserve [stack mode](pr-awareness.md) on resume. Set `force_merge` only for an approved override. |
+| `authorized`, `eligible` | For new starts, intersect authorized tasks with [loop state](../scripts/implement-loop-state.py) `--eligible-set <state-file>` per PR. Convert IDs to integers. Omit exhausted units and empty lists. If none remain, use `status` and wait. For revisions, recovery and publication, revalidate and include all previously authorized task IDs in the affected PR, including completed ones. |
+| `base`, `tip`, `prs` | Refresh origin and compare local and live remote tips. Verify [every parent](pr-branch-creation.md) against the [delivery plan](../scripts/delivery_plan.py), completed tasks and batch gates. For `open` parents supply `tip`, `draft_base` and `verified: true`. For `merged` parents verify their `tip` is in the root before setting `verified`. |
+| `tasks`, `gates` | Supply repository-relative paths in `writes`, `callers` and `outputs`. Require at least one write. Count peak extra checkouts in `helpers`. List every external approval in that task’s `requires`. For each name, verify the matching gate before setting `approved: true`, `verified: true` and `revision` equal to the root tip. |
+| `clients`, `active` | Reserve capacity for unrelated and nested launches first. Set `clients` to the remaining total, including this run’s workers. For `dispatch` or `revise`, list only workers absent from stored checkpoints in `active`. Include the saved scope of every active worker in `tasks`. Stop if a declaration differs or is missing. |
+
+## Dispatch and integrate
+
+Replace `event.action` and put its arguments alongside it. Keep the same `run`. Use `status` to compare [each `prs` checkpoint](../scripts/delivery_checkpoint.py) with the [unit state](pr-awareness.md) before replaying an interrupted event.
+
+1. Send `dispatch` at each [readiness check](../SKILL.md#schedule-the-selected-units). For a new PR, [reserve its checkout, first task and peak helpers together](../scripts/assignment_checkout.py). If the group cannot fit, queue it without creating a branch.
+   - After a [capacity hold](../scripts/machine_headroom.py), repeat fresh dispatch checks with bounded delays and attempts, even without a completion. Verify each new `integration` base and record its pre-edit tip.
+
+2. For each new `started` receipt, verify ownership and checkout. Record branch, path, slots and `in_progress` before launch. Have [swarm](../../swarm/SKILL.md) track each [dispatch](../../dispatch-and-verify-agent/SKILL.md).
+
+3. After swarm confirms writers stopped, send `finish` with `pr`, numeric `task`, the worker’s `attempt` and verified `tip`. It moves the task from `active` to `pending`.
+
+   - Every replacement gets a new `attempt`, even in the same checkout. Forward the value issued to that worker. Never attach the current attempt to an older report.
+
+4. In PR task order, send `prepare` with `pr` and `task` to rebase onto the integration tip.
+   - Before rebase and fast-forward the [inventory check](../../../lib/checkout/checkout_inventory.py) verifies tracked bytes and detects local files in incoming paths.
+   - On a hold or conflict preserve the checkout. Run final checks and fresh independent review on `candidate.tip`.
+   - If the checks or review require fixes, follow [the retry rules](failure-and-halt.md). For an authorized retry send `revise` with the current candidate’s `pr`, `task`, `base_tip` and `tip`.
+
+     Only a new `started` receipt releases the same checkout for edits. Repeat steps 2 through 4.
+
+5. For [`integrate`](../scripts/task_integration.py), copy all candidate fields into the event, including `base_tip`. Add the [approval fields](#approval-fields) below. Verify the fast-forward and `completed` entry before recording acceptance once.
+
+### Approval fields
+
+Set `approved: true` only with explicit approval for that action. Set `checks` to the full passing tip. Supply `review` with `verdict: PASS`, the same `tip` and the actual independent `reviewer`. Never combine PRs.
+
+If either tip moves, discard acceptance. Repeat preparation, checks and fresh review after reconciling the change.
+
+- For an approved integration advance, send `resume` with `pr`, old `base_tip`, verified new `tip` and `approved: true`.
+
+- If a rebase finished before the checkpoint was saved or a prepared task branch moved, confirm the worker stopped.
+
+  Compare the old and new commits and their changes against the integration base.
+
+  Hold unexplained differences or unfinished Git operations.
+
+  After verification and approval, send `reconcile_task` with `pr`, `task`, recorded worker `previous_tip`, current integration `base_tip`, observed private `tip`, `approved: true` and `verified: true`. This updates the pending worker’s tip without accepting its work.
+
+## Publish and reconcile
+
+For authorized publication, gate fixes or interrupted draft creation, [verify the handoff and reconcile the draft](draft-reconciliation.md). Require separate push permission.
+
+## Handle failures and release checkouts
+
+On failure, pause, interruption, resume or cleanup, [account for workers and reconcile checkouts](worker-recovery.md) before releasing resources or restarting work.
+
+## Verify a requested worktree rehearsal
+
+Only on request, [run the rehearsal and verify its evidence](worktree-rehearsal.md).
+
+## Run heavy commands
+
+For heavy checks, [reserve resources and verify the attempt](heavy-commands.md) before each launch, including retries.

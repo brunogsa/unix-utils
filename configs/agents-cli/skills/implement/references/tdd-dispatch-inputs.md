@@ -21,6 +21,7 @@ Read Units, Verification, and Files from the task's `### N.` entry under the app
   - `files:` - the task's **Files (logical order)** list as the **starting set** - touch more when needed, per §4.3.
   - `references:` - `plan_<slug>.md`, plus `spec_<slug>.md` when one exists.
   - `base:` - `BATCH_BASE_SHA` and the base branch.
-  - `worktree:` - the assigned checkout. Pass the same path to each specialist. See [parallel dispatch](../SKILL.md#54-on-an-accepted-done---advance).
+  - `worktree:` gives the verified task path and branch, even for one task. Start all three specialists in that same checkout. Never ask a worker to create one.
+  - For detached metrics, pass `helper-slot:` with the run, item and slot reserved through [git-worktrees](../../git-worktrees/SKILL.md). Verify the slot is vacant before reuse.
 
 Leave all other instructions in `tdd-green-coder.md`. Never repeat them in the prompt.

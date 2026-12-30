@@ -47,7 +47,7 @@ Only when `pr.wanted: true` (§1.2). Skip this section otherwise.
 
 For `stack.wanted`, follow the [gated stack order](stacked-by-task-batch-end.md). Require [publication clearance for all targets](forced-refactor-split.md#reconcile-final-targets) before dispatch.
 
-Before drafting or repeating a `pr-creator` dispatch, including resume after a normal Stop, follow [pending publication](failure-and-halt.md#pending-publication). Run [reconcile-publication.py](../scripts/reconcile-publication.py) for this PR. Reuse checked files for prepared or pending work.
+Before drafting or repeating a `pr-creator` dispatch, including resume after a normal Stop, follow [pending publication](failure-and-halt.md#pending-publication). Run [reconcile-publication.py](../scripts/reconcile-publication.py) for this PR from the [original workflow checkout](supervision.md#supervise-a-run), even when its branch has a separate checkout. Reuse checked files for prepared or pending work.
 
 Dispatch `agent(subAgent=pr-creator, title=Draft the batch PR)` in **draft-only mode** only for `fresh` or a proven first draft before supervision. The coordinator keeps the checked body, final title and check results. Only the coordinator can publish.
 
@@ -67,7 +67,7 @@ Immediately before dispatch, even after compaction, [read the complete prompt re
 
 ## Publish the checked draft
 
-Only the coordinator with a current [reservation](failure-and-halt.md#pending-publication) may send. Immediately recheck permission, gates, repository, remote head SHA and base. Hold on drift or uncertainty.
+Only the coordinator with a current [publication reservation](failure-and-halt.md#pending-publication) may send. For scheduled drafts also require the [scheduler handoff](scheduling.md#publish-and-reconcile). Immediately recheck permission, gates, repository, remote head SHA and base. Hold on drift or uncertainty.
 
 Match returned `target` against authorization. Use its `repository`, `head` and `base`. Check frozen files against the validated bytes. Use only returned paths, even on retries.
 
@@ -93,6 +93,6 @@ The single watch covers every PR recorded there per [`watch-after-push.md`](watc
 
 ## On failure
 
-For a missing `gh` or failed create or update, follow [pending publication](failure-and-halt.md#pending-publication). Apply §5.5 to other failures. Never print a partial package.
+For a missing `gh` or failed create or update, follow [pending publication](failure-and-halt.md#pending-publication). Record the error and outstanding remote action. For other failures, [hold affected work](failure-and-halt.md#55---hold-affected-work). Never print a partial package.
 
 Once this run's last PR has just been created under `Mode: native`, continue to [`batch-end-pr-native-link.md`](batch-end-pr-native-link.md) to register the stack. Skip otherwise.

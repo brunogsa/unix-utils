@@ -10,15 +10,58 @@ Usage:
 """
 
 import importlib
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+pytest_plugins = ["checkout_roots"]
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 git_ignored = importlib.import_module("git_ignored")
 
 GIT_USAGE_ERROR_EXIT_CODE = 128
+
+
+def checkout_inventory(repo):
+    collected = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-n", "0", "-o", "norecursedirs=.git"],
+        cwd=repo, capture_output=True, text=True, check=True, timeout=30,
+    )
+    candidates = sorted(repo.rglob("test_*.py"))
+    scan = subprocess.run(
+        [sys.executable, SCRIPTS_DIR / "filter-git-ignored.py"], cwd=repo,
+        input="".join(f"{path}\n" for path in candidates), capture_output=True, text=True, check=True,
+    )
+    index = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", "*test_*.py"],
+        cwd=repo, capture_output=True, text=True, check=True,
+    )
+    return (
+        [line for line in collected.stdout.splitlines() if "::" in line],
+        [Path(line).relative_to(repo).as_posix() for line in scan.stdout.splitlines()],
+        index.stdout.splitlines(),
+    )
+
+
+def test_collect_tests_scan_and_index_only_the_selected_checkout_from_each_root(selected_checkouts):
+    selected, isolated, roots = selected_checkouts
+    source = SCRIPTS_DIR.parent
+    for name, root in [*roots.items(), (selected, isolated)]:
+        for relative in ("conftest.py", "pytest.ini", "scripts/git_ignored.py"):
+            (root / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / relative, root / relative)
+        (root / "tests").mkdir()
+        (root / f"tests/test_{name}.py").write_text(f"def test_{name}():\n    assert True\n")
+        (root / "cache").mkdir()
+        (root / "cache/test_skipped.py").write_text("def test_skipped():\n    assert False\n")
+        (root / ".gitignore").write_text("/cache/\n")
+
+    expected = f"tests/test_{selected}.py"
+    baseline = checkout_inventory(isolated)
+    assert baseline == ([f"{expected}::test_{selected}"], [expected], [expected])
+    assert checkout_inventory(roots[selected]) == baseline
 
 
 def make_work_tree(folder):

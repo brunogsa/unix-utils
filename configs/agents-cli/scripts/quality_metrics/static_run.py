@@ -11,6 +11,7 @@ from pathlib import Path
 
 from quality_metrics import dead_code, type_check
 from quality_metrics.checked_trees import checked_tree
+from checkout.checkout_sources import is_safe_source
 from quality_metrics.repo_paths import repo_relative
 from quality_metrics.tools import ToolError
 from quality_metrics.touched import Target, WHOLE_FILE
@@ -137,5 +138,7 @@ def _link_venv(repo_dir, tree):
     third-party imports; no tree copy holds it."""
     venv = repo_dir / VENV_DIRECTORY
     link = tree / VENV_DIRECTORY
-    if venv.is_dir() and not link.exists() and not link.is_symlink():
+    if not venv.is_dir() or not is_safe_source(repo_dir, venv, interpreter_bin=venv / "bin"):
+        return
+    if not link.exists() and not link.is_symlink():
         link.symlink_to(venv)

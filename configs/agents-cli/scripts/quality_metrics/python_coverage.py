@@ -4,14 +4,15 @@ the per-process data files into the lcov report."""
 import os
 import re
 import tempfile
-import time
 from contextlib import contextmanager
 from pathlib import Path
 
 from quality_metrics.coverage_result import (
     NO_COVERAGE_DATA,
     CoverageResult,
-    read_fresh_lcov,
+    no_fresh_coverage,
+    read_produced_lcov,
+    report_start_ns,
 )
 from quality_metrics.python_test_deps import declared_test_dependency_args, pytest_command_for_tree
 from quality_metrics.sourcing import PYTEST_NO_TESTS_EXIT
@@ -187,21 +188,22 @@ def _with_declared_test_deps(command, repo_dir):
     return [*command[:separator], *extra, *command[separator:]]
 
 
-def _lcov_report_of_measured_run(repo_dir, env, report_file, run_started):
+def _lcov_report_of_measured_run(*, repo_dir, env, report_file):
     """Combine the run's data files and read the lcov report,
     or name the coverage step that exited non-zero."""
     combine_run = run_command(PYTHON_COMBINE_COMMAND, cwd=repo_dir, env=env)
     if combine_run.returncode != 0:
         if NO_DATA_TO_COMBINE in combine_run.stdout + combine_run.stderr:
             # Nothing was measured, e.g. all omitted.
-            return read_fresh_lcov(report_file, repo_dir, run_started)
+            raise no_fresh_coverage(repo_dir)
         return _failed_report_step("combine", combine_run)
+    started_ns = report_start_ns(report_file)
     report_run = run_command(
         [*PYTHON_LCOV_COMMAND, str(report_file)], cwd=repo_dir, env=env
     )
     if report_run.returncode != 0:
         return _failed_report_step("lcov", report_run)
-    return read_fresh_lcov(report_file, repo_dir, run_started)
+    return read_produced_lcov(lcov_file=report_file, repo_dir=repo_dir, started_ns=started_ns)
 
 
 @contextmanager
@@ -242,7 +244,6 @@ def collect_python(repo_dir):
             config_file = Path(data_dir) / "coveragerc"
             config_file.write_text(SUBPROCESS_COVERAGE_CONFIG)
             env["COVERAGE_RCFILE"] = str(config_file)
-        run_started = time.time()
         command = _with_declared_test_deps(PYTHON_TEST_COMMAND, repo_dir)
         test_run = run_command(
             pytest_command_for_tree(repo_dir, command),
@@ -253,5 +254,5 @@ def collect_python(repo_dir):
         if test_run.returncode != 0:
             return _red_build_naming_pytest_exit(test_run)
         return _lcov_report_of_measured_run(
-            repo_dir, env, Path(data_dir) / "lcov.info", run_started
+            repo_dir=repo_dir, env=env, report_file=Path(data_dir) / "lcov.info"
         )

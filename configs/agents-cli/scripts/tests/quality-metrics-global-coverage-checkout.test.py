@@ -21,12 +21,14 @@ from quality_metrics_support import (
     SCRIPTS_DIR,
     commit_all,
     coverage_run_for,
+    git,
     head_of,
     install_global_collector,
     load_measure_script,
     make_changed_repo,
     make_repo,
 )
+from worktree_test_support import CAPACITY, assert_slot_reusable, reserve, reserve_last_slot, track_instructions
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -160,7 +162,7 @@ def dirty_checkout_of_a_range(tmp_path, monkeypatch, node_tools_installed=True):
     return repo, base
 
 
-def install_inspecting_collector(monkeypatch, seen, error=None):
+def install_inspecting_collector(monkeypatch, seen, error=None, edit=None):
     """Stand in for the global coverage collector of every
     language, recording what the directory it was handed holds
     at the moment it runs; raises `error` when given."""
@@ -177,6 +179,8 @@ def install_inspecting_collector(monkeypatch, seen, error=None):
             "holds_node_tool": (run_dir / INSTALLED_NODE_TOOL).exists(),
             "status": (status.returncode, status.stdout),
         })
+        if edit is not None:
+            edit(run_dir)
         if error is not None:
             raise error
         return collection.CoverageResult({}, has_failed_tests=False)
@@ -323,6 +327,207 @@ class TestDirtyCheckoutMeasuredInCleanWorktree:
         assert collector_run["status"] == CLEAN_CHECKOUT_STATUS
         assert status_before == "?? test_untracked_draft.py\n"
         assert status_after == status_before
+
+
+class TestInstalledToolLinks:
+    command = Path("tools/node_modules/.bin/pyright")
+
+    @pytest.fixture(params=["primary", "linked"])
+    def dirty_source(self, tmp_path, monkeypatch, request):
+        from quality_metrics import dependency_trees
+
+        primary, base = dirty_checkout_of_a_range(tmp_path, monkeypatch, node_tools_installed=False)
+        repo = primary
+        if request.param == "linked":
+            repo = primary / ".worktrees/orders"
+            git(primary, "worktree", "add", "--detach", str(repo), "HEAD")
+            (repo / "test_untracked_draft.py").write_text("def broken(:\n")
+        monkeypatch.setattr(dependency_trees, "NODE_MODULES_DIR", repo / self.command.parent.parent)
+        return repo, base, primary
+
+    def test_collect_the_same_local_command_as_in_isolation_and_remove_the_copy(
+        self, dirty_source, tmp_path, monkeypatch
+    ):
+        repo, base, primary = dirty_source
+        (repo / INSTALLED_NODE_TOOL).parent.mkdir(parents=True)
+        (repo / INSTALLED_NODE_TOOL).write_text("local")
+        command = repo / self.command
+        command.parent.mkdir()
+        command.symlink_to("../pyright/index.js")
+        readings = []
+        seen = []
+
+        def read_command(checkout):
+            readings.append(((checkout / self.command).read_text(), (checkout / self.command).resolve()))
+
+        install_inspecting_collector(monkeypatch, seen, edit=read_command)
+        assert measure_range(repo, base, tmp_path, monkeypatch) != 2
+        sibling = primary / ".worktrees/shipping"
+        git(primary, "worktree", "add", "--detach", str(sibling), "HEAD")
+        (sibling / INSTALLED_NODE_TOOL).parent.mkdir(parents=True)
+        (sibling / INSTALLED_NODE_TOOL).write_text("shipping")
+
+        assert measure_range(repo, base, tmp_path, monkeypatch) != 2
+
+        assert len(seen) == 2
+        assert readings == [("local", run["dir"] / INSTALLED_NODE_TOOL) for run in seen]
+        assert all(not run["dir"].exists() for run in seen)
+        assert command.read_text() == "local"
+        assert (sibling / INSTALLED_NODE_TOOL).read_text() == "shipping"
+
+    @pytest.mark.parametrize("redirect", ["installation", "nested-command"])
+    def test_refuse_collection_before_exposing_an_installation_or_command_from_a_sibling_checkout(
+        self, dirty_source, tmp_path, monkeypatch, redirect
+    ):
+        repo, base, primary = dirty_source
+        sibling = primary / ".worktrees/shipping"
+        git(primary, "worktree", "add", "--detach", str(sibling), "HEAD")
+        marker = sibling / INSTALLED_NODE_TOOL
+        marker.parent.mkdir(parents=True)
+        marker.write_text("shipping")
+        if redirect == "installation":
+            link = repo / "tools/node_modules"
+            link.symlink_to(marker.parent.parent)
+        else:
+            link = repo / self.command
+            link.parent.mkdir(parents=True)
+            link.symlink_to(marker)
+        original = link.readlink()
+        before = worktrees_of(repo)
+        seen = []
+        install_inspecting_collector(monkeypatch, seen)
+
+        code = measure_range(repo, base, tmp_path, monkeypatch)
+
+        assert seen == []
+        assert code == 2
+        assert worktrees_of(repo) == before
+        assert marker.read_text() == "shipping"
+        assert link.readlink() == original
+        assert (repo / "test_untracked_draft.py").read_text() == "def broken(:\n"
+
+    def test_refuse_measurement_when_copying_a_local_relative_command_would_redirect_it_to_a_sibling(
+        self, tmp_path, monkeypatch
+    ):
+        from quality_metrics import dependency_trees
+        from quality_metrics.tools import ToolError
+
+        repo = make_repo(tmp_path, NODE_TOOLS_REPO_FILES)
+        (repo / "shipping").symlink_to("../shipping")
+        commit_all(repo, "link the shipping tools")
+        (repo / "shipping").unlink()
+        monkeypatch.setattr(
+            dependency_trees, "NODE_MODULES_DIR", repo / "tools/node_modules",
+        )
+        sibling = repo / ".worktrees/shipping"
+        git(repo, "worktree", "add", "--detach", str(sibling), "HEAD")
+        marker = sibling / "compile.js"
+        marker.write_text("shipping")
+        local = repo / "shipping/compile.js"
+        local.parent.mkdir()
+        local.write_text("local")
+        command = repo / self.command
+        command.parent.mkdir(parents=True)
+        command.symlink_to("../../../shipping/compile.js")
+        assert command.read_text() == "local"
+        readings = []
+        try:
+            with dependency_trees.clean_checkout_of(repo, head_of(repo)) as checkout:
+                readings.append((checkout / self.command).resolve())
+        except ToolError as error:
+            assert str(error).strip()
+
+        assert readings == []
+        assert command.read_text() == "local"
+        assert marker.read_text() == "shipping"
+        assert worktrees_of(repo) == [repo.resolve(), sibling.resolve()]
+
+
+class TestReservedMeasurement:
+    def test_should_queue_without_running_collectors_or_changing_the_dirty_checkout_at_capacity(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
+        reserve(repo, "batch", CAPACITY)
+        seen = []
+        install_inspecting_collector(monkeypatch, seen)
+        before = checkout_status(repo)
+
+        code = measure_range(repo, base, tmp_path, monkeypatch)
+
+        assert seen == []
+        assert code == 2
+        assert "queued" in capsys.readouterr().err
+        assert checkout_status(repo) == before
+        assert (repo / "test_untracked_draft.py").read_text() == "def broken(:\n"
+        assert worktrees_of(repo) == [repo.resolve()]
+
+    def test_should_measure_twice_in_the_last_delegated_slot_and_leave_the_installed_tools_in_place(
+        self, tmp_path, monkeypatch
+    ):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
+        track_instructions(repo)
+        subprocess.run(["git", "add", "CLAUDE.md", "AGENTS.md"], cwd=repo, env=GIT_ENV, check=True)
+        subprocess.run(["git", "commit", "-qm", "share instructions"], cwd=repo, env=GIT_ENV, check=True)
+        delegation = reserve_last_slot(repo)
+        for name, value in delegation.items():
+            monkeypatch.setenv(name, value)
+        seen = []
+        install_inspecting_collector(monkeypatch, seen)
+
+        for _ in range(2):
+            assert measure_range(repo, base, tmp_path, monkeypatch) != 2
+            assert_slot_reusable(repo, delegation)
+            assert worktrees_of(repo) == [repo.resolve()]
+
+        expected = repo.resolve() / ".worktrees/autumn-verification"
+        assert [run["dir"] for run in seen] == [expected, expected]
+        assert all(run["holds_node_tool"] for run in seen)
+        assert (repo / INSTALLED_NODE_TOOL).read_text() == "module.exports = {};\n"
+        assert (repo / "CLAUDE.md").readlink() == Path("AGENTS.md")
+        assert (repo / "AGENTS.md").read_text() == "Keep the invoice totals precise.\n"
+
+    def test_should_count_the_standalone_checkout_during_collection_and_release_it_afterwards(
+        self, tmp_path, monkeypatch
+    ):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
+        reserve(repo, "batch", CAPACITY - 1)
+        seen = []
+        requests = []
+
+        def request_another_checkout(run_dir):
+            requests.append(reserve(run_dir, "waiting")["status"])
+
+        install_inspecting_collector(monkeypatch, seen, edit=request_another_checkout)
+        code = measure_range(repo, base, tmp_path, monkeypatch)
+
+        assert requests == ["queued"]
+        assert code != 2
+        assert seen[0]["dir"].parent == repo.resolve() / ".worktrees"
+        assert reserve(repo, "waiting")["status"] == "reserved"
+        assert reserve(repo, "overflow")["status"] == "queued"
+
+    @pytest.mark.parametrize("output", ["draft.txt", "tools/node_modules/local.json", str(INSTALLED_NODE_TOOL)])
+    def test_should_report_the_retained_checkout_and_keep_its_slot_when_the_collector_leaves_unknown_data(
+        self, tmp_path, monkeypatch, capsys, output
+    ):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
+        reserve(repo, "batch", CAPACITY - 1)
+        seen = []
+
+        def save_draft(run_dir):
+            (run_dir / output).write_text("review this\n")
+
+        install_inspecting_collector(monkeypatch, seen, edit=save_draft)
+        code = measure_range(repo, base, tmp_path, monkeypatch)
+
+        assert code == 2
+        checkout = seen[0]["dir"]
+        assert str(checkout) in capsys.readouterr().err
+        assert checkout in worktrees_of(repo)
+        assert (checkout / output).read_text() == "review this\n"
+        assert (repo / INSTALLED_NODE_TOOL).read_text() == "module.exports = {};\n"
+        assert reserve(repo, "waiting")["status"] == "queued"
 
 
 class TestCheckoutLeftAsFound:

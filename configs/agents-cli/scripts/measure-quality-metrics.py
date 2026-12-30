@@ -74,6 +74,7 @@ from quality_metrics.tool_map import (
     TOOL_MAP_DIR,
 )
 from quality_metrics.tools import ToolError
+from checkout.reserved_checkout import WorktreeQueued
 from quality_metrics.touched import (
     changes_in_range,
     GitError,
@@ -112,8 +113,18 @@ def main(arguments):
             nullcontext(Path.cwd()) if options.source_only and not options.diff
             else _inside_clean_checkout_of(head_ref)
         )
-        with checkout as user_checkout:
-            return _measure(options, head_ref, user_checkout)
+        try:
+            with checkout as user_checkout:
+                return _measure(options, head_ref, user_checkout)
+        except WorktreeQueued as error:
+            print(f"measure-quality-metrics: {error}", file=sys.stderr)
+            if head_ref and not options.source_only:
+                declaration = _load_committed_declaration(options, _judged_against_ref(options))
+                require_clean_working_tree(
+                    declaration, _mode_for(options), _targets_from(options), head_ref,
+                    requested_ref=options.requested_head_ref,
+                )
+            return EXIT_UNMEASURED
     except (declaring.DeclarationError, ToolError, GitError) as error:
         print(f"measure-quality-metrics: {error}", file=sys.stderr)
         return EXIT_UNMEASURED

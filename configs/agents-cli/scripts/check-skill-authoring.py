@@ -69,12 +69,14 @@ def inventory_errors(fields, name):
                 yield f"{key} must be true or false"
 
 
-def budget_errors(key, node):
+def budget_errors(key, node, *, name):
     value = node.value
     if node.style or not re.fullmatch("[1-9][0-9]*", value):
         yield f"{key} must be a positive integer"
-    elif key == "words-budget" and (len(value) > 4 or int(value) > 4096):
-        yield "words-budget exceeds 4096"
+    elif key == "words-budget":
+        ceiling = skill_caps.words_budget_ceiling(name)
+        if len(value) > len(str(ceiling)) or int(value) > ceiling:
+            yield f"words-budget exceeds {ceiling}"
 
 
 def field_errors(fields, name):
@@ -83,7 +85,7 @@ def field_errors(fields, name):
         yield "missing instructions-budget"
     for key, node in fields.items():
         if key in BUDGETS:
-            yield from budget_errors(key, node)
+            yield from budget_errors(key, node, name=name)
         elif key not in TEXT_FIELDS | FLAGS and key not in skill_caps.KEY_FORMAT:
             yield f"unknown field {key}"
 

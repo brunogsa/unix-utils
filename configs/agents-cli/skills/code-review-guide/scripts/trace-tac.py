@@ -7,10 +7,9 @@ import sys
 from pathlib import Path
 from typing import TypedDict
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-PLAN_TASKS_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"
-
-sys.path.insert(0, str(PLAN_TASKS_SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts/plan_tasks"))
 from plan_criteria import read_task_details
 from pr_criteria import (
     CRITERION_HEADINGS_HELP,
@@ -22,13 +21,13 @@ from pr_criteria import (
 )
 
 # Loaded by path because the hyphenated name blocks an import.
-DESIGN_TESTS = runpy.run_path(str(PLAN_TASKS_SCRIPTS / "extract-design-tests.py"))
+DESIGN_TESTS = runpy.run_path(str(Path(__file__).resolve().parents[3] / "scripts/plan_tasks/extract-design-tests.py"))
 
 USAGE = "usage: trace-tac.py [<spec>] <plan> [--repo DIR] [--tac <criterion id>]"
 OPTIONS = ("--repo", "--tac")
 
 TEST_FILE = re.compile(r"\.(?:test|spec)\.[^.]+$|^test_.*\.py$|_test\.(?:py|go)$|\.bats$")
-SKIPPED_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", "coverage"}
+SKIPPED_DIRS = {".git", ".worktrees", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", "coverage"}
 TEST_TITLES = (
     re.compile(r"""\b(?:it|test|describe|context)(?:\.\w+)?(?:\(.*?\))?\(\s*(["'`])(?P<name>.*?)\1"""),
     re.compile(r"^\s*(?:async\s+)?def\s+(?P<name>test\w*)"),
@@ -154,12 +153,15 @@ def read_planned_titles_by_criterion(plan):
 
 
 def read_repo_test_titles(repo) -> list[TestTitle]:
+    from checkout.checkout_sources import is_checkout_path
+
     tests = []
     for directory, subdirectories, files in os.walk(repo):
         subdirectories[:] = sorted(name for name in subdirectories if name not in SKIPPED_DIRS)
         for name in sorted(files):
-            if TEST_FILE.search(name):
-                tests += read_file_tests(Path(directory) / name, repo=repo)
+            path = Path(directory) / name
+            if TEST_FILE.search(name) and is_checkout_path(repo=repo, source=path):
+                tests += read_file_tests(path, repo=repo)
     return tests
 
 

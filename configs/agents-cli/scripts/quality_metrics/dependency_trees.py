@@ -1,15 +1,16 @@
 """Extracts the source trees a dependency tool runs over."""
 
 import re
-import shutil
-import sys
+import stat
 import tarfile
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from quality_metrics.tools import run_command, run_tool
+from checkout.checkout_sources import is_safe_source
+from quality_metrics.tools import ToolError, run_command, run_tool
 from quality_metrics.touched import FULL_COMMIT_ID
+from checkout.reserved_checkout import WorktreeQueued, provisioned_dependency, reserved_checkout
 
 # The node tools `install.sh` installs into a gitignored folder
 # beside this package, which no export or fresh worktree holds.
@@ -17,6 +18,14 @@ NODE_MODULES_DIR = Path(__file__).resolve().parent / "node_tools" / "node_module
 
 # `git status` given no path reports the whole tree.
 WHOLE_CHECKOUT = ()
+DEPENDENCY_DIRECTORY = "node_modules"
+
+
+def _has_provisioned_packages(repo_dir):
+    repo = Path(repo_dir).resolve()
+    if repo.parent.name != ".worktrees" or not (repo / DEPENDENCY_DIRECTORY).is_symlink():
+        return False
+    return provisioned_dependency(repo, DEPENDENCY_DIRECTORY) is not None
 
 
 @contextmanager
@@ -34,11 +43,13 @@ def head_tree(repo_dir, head_ref):
         yield Path(head_dir)
 
 
-def is_clean_checkout_of(repo_dir, head_ref, paths):
+def is_clean_checkout_of(repo_dir, head_ref, paths, *, allow_provisioned_packages=False):
     """Whether the checkout sits on the head ref's commit with
     no uncommitted edit to any of the paths, so it holds the
     same files an export of the ref would."""
-    is_clean = _pinned_checkout_is_clean(repo_dir, head_ref, paths)
+    is_clean = _pinned_checkout_is_clean(
+        repo_dir, head_ref, paths, allow_provisioned_packages=allow_provisioned_packages,
+    )
     if is_clean is not None:
         return is_clean
     checkout_sha = _commit_sha(repo_dir=repo_dir, ref="HEAD")
@@ -55,7 +66,7 @@ def _commit_sha(*, repo_dir, ref) -> str | None:
     return commit.stdout.strip() if commit.returncode == 0 else None
 
 
-def _pinned_checkout_is_clean(repo_dir, head_ref, paths) -> bool | None:
+def _pinned_checkout_is_clean(repo_dir, head_ref, paths, *, allow_provisioned_packages) -> bool | None:
     if not head_ref or not FULL_COMMIT_ID.fullmatch(head_ref):
         return None
     status = run_command([
@@ -72,93 +83,88 @@ def _pinned_checkout_is_clean(repo_dir, head_ref, paths) -> bool | None:
         r"(?:# branch\.ab (?:\+[0-9]+ -[0-9]+|\+\? -\?)\x00)?)?"
         r"(?:# stash [1-9][0-9]*\x00)?"
     )
-    return re.fullmatch(clean_status, remaining_status) is not None
+    untracked_packages = f"? {DEPENDENCY_DIRECTORY}\x00"
+    if re.fullmatch(clean_status, remaining_status):
+        return True
+    has_only_packages = re.fullmatch(clean_status + re.escape(untracked_packages), remaining_status)
+    return allow_provisioned_packages and has_only_packages is not None and _has_provisioned_packages(repo_dir)
 
 
 @contextmanager
 def clean_checkout_of(repo_dir, head_ref):
-    """A checkout holding exactly the head ref's commit and
-    nothing uncommitted: `repo_dir` itself when it already is
-    one, else a temp worktree at that commit, removed once the
-    block ends.
-
-    The worktree gets a copy of the checkout's installed node
-    tools. With no head ref, or when no worktree can be made,
-    it is `repo_dir`, measured as before.
-    """
     if not head_ref or is_clean_checkout_of(repo_dir, head_ref, WHOLE_CHECKOUT):
         yield Path(repo_dir)
         return
-    parent = Path(tempfile.mkdtemp(prefix="quality-metrics-head-"))
-    worktree = parent / "checkout"
-    if not add_detached_worktree(repo_dir, head_ref, worktree):
-        shutil.rmtree(parent, ignore_errors=True)
-        yield Path(repo_dir)
+    revision = _commit_sha(repo_dir=repo_dir, ref=head_ref)
+    if not revision:
+        raise ToolError(f"Cannot resolve {head_ref} in {repo_dir}")
+    try:
+        required = [DEPENDENCY_DIRECTORY] if _has_provisioned_packages(repo_dir) else []
+        with reserved_checkout(repo_dir, revision, "metrics", required=required) as worktree:
+            with _installed_tools(repo_dir, worktree):
+                yield worktree
+    except WorktreeQueued:
+        raise
+    except (OSError, ToolError) as error:
+        changes = run_command(["git", "-C", str(repo_dir), "diff", "--name-only", revision, "--"])
+        raise ToolError(f"Cannot measure {head_ref} in {repo_dir}: {error}\n{changes.stdout.strip()}") from error
+
+
+def _inventory(path):
+    root = path.lstat()
+    if not stat.S_ISDIR(root.st_mode):
+        raise ToolError(f"Installed tools require a directory at {path}")
+    entries = {path: root}
+    for child in path.iterdir():
+        details = child.lstat()
+        if stat.S_ISDIR(details.st_mode):
+            entries.update(_inventory(child))
+        elif stat.S_ISREG(details.st_mode) or stat.S_ISLNK(details.st_mode):
+            entries[child] = details
+        else:
+            raise ToolError(f"Cannot verify installed tool {child}")
+    return entries
+
+
+def _remove_copy(destination, original):
+    current = _inventory(destination)
+    if original.keys() != current.keys():
+        raise ToolError(f"Installed files changed under {destination}")
+    for path, saved in original.items():
+        if saved.st_ino != current[path].st_ino or saved.st_ctime_ns != current[path].st_ctime_ns:
+            raise ToolError(f"Installed tool changed at {path}")
+    for path, details in reversed(original.items()):
+        if stat.S_ISDIR(details.st_mode):
+            path.rmdir()
+        else:
+            path.unlink()
+
+
+@contextmanager
+def _installed_tools(repo_dir, worktree):
+    installed = Path(NODE_MODULES_DIR)
+    repo = Path(repo_dir).resolve()
+    is_missing = not installed.exists() and not installed.is_symlink()
+    if is_missing or not installed.is_relative_to(repo):
+        yield
         return
-    copied_node_tools = None
-    try:
-        copied_node_tools = _copy_installed_node_tools(repo_dir, worktree)
-        yield worktree
-    finally:
-        _remove_worktree(repo_dir, worktree, parent, copied_node_tools)
-
-
-def add_detached_worktree(repo_dir, head_ref, worktree):
-    """Whether a detached worktree of the head ref's commit was
-    made at `worktree`."""
-    commit_sha = _commit_sha(repo_dir=repo_dir, ref=head_ref)
-    if commit_sha is None:
-        return False
-    added = run_command([
-        "git", "-C", str(repo_dir), "worktree", "add", "--quiet", "--detach",
-        str(worktree), commit_sha,
-    ])
-    return added.returncode == 0
-
-
-def _copy_installed_node_tools(repo_dir, worktree):
-    """Copy the checkout's node_modules into the same place in
-    the worktree and return the copy's path; None when the
-    checkout has none, or keeps it outside the repo.
-
-    A symlink would not do: the ignore rule ends in `/`, so it
-    matches only a real directory, and a link shows untracked.
-    `cp -Rp` reads the same on BSD and GNU cp.
-    """
-    installed = Path(NODE_MODULES_DIR).resolve()
-    try:
-        relative = installed.relative_to(Path(repo_dir).resolve())
-    except ValueError:
-        return None
-    if not installed.is_dir():
-        return None
-    destination = worktree / relative
+    if not is_safe_source(repo, installed) or not installed.is_dir():
+        raise ToolError(f"Installed tools in {installed} must stay within {repo}")
+    installed = installed.resolve()
+    destination = worktree / installed.relative_to(repo)
+    if destination.is_symlink() or destination.exists() or destination.resolve() != destination:
+        raise ToolError(f"Installed tools require a vacant path at {destination}")
     destination.parent.mkdir(parents=True, exist_ok=True)
     run_tool(["cp", "-Rp", str(installed), str(destination)])
-    return destination
-
-
-def _remove_worktree(repo_dir, worktree, parent, copied_node_tools):
-    """Remove the worktree without --force, which would also
-    discard a file a tool left behind.
-
-    - When git refuses, delete the node_modules copy, then try
-      again.
-    - A second refusal leaves the worktree in place and names
-      it on stderr.
-    """
-    remove = ["git", "-C", str(repo_dir), "worktree", "remove", str(worktree)]
-    removed = run_command(remove)
-    if removed.returncode != 0 and copied_node_tools:
-        shutil.rmtree(copied_node_tools, ignore_errors=True)
-        removed = run_command(remove)
-    if removed.returncode != 0:
-        print(
-            f"measure-quality-metrics: left the worktree {worktree} in place: {removed.stderr.strip()}",
-            file=sys.stderr,
-        )
-        return
-    shutil.rmtree(parent, ignore_errors=True)
+    inventory = _inventory(destination)
+    try:
+        if not is_safe_source(worktree, destination):
+            raise ToolError(f"Copied tools in {destination} must stay within {worktree}")
+        yield
+    finally:
+        if destination.resolve() != destination:
+            raise ToolError(f"Installed tools require a direct path at {destination}")
+        _remove_copy(destination, inventory)
 
 
 def extract_tree_at(repo_dir, ref, destination):

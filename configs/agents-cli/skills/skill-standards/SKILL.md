@@ -55,7 +55,7 @@ Each skill has a `SKILL.md` with YAML frontmatter and a Markdown body. Sessions 
 | `user-invocable` | Human command access, defaults to `true` |
 | `disable-model-invocation` | Blocks automatic invocation when `true`, defaults to `false` |
 | `instructions-budget` | Maximum marked instructions, required and valid only in `*-standards/SKILL.md` |
-| `words-budget` | Word limit, default 2048, maximum 4096 |
+| `words-budget` | Default 2048 words. Maximum 4096, temporarily 8192 for `implement` only. |
 | `cap-*` | Optional dollar and minute limits with sample counts for time |
 
 - [Instruction] Only the user may set or raise `instructions-budget`, `words-budget` or `cap-*` fields.

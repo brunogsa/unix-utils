@@ -20,10 +20,13 @@ def main(arguments):
         print(USAGE)
         return 0
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from git_ignored import drop_ignored
+    from git_ignored import drop_ignored, find_worktree_root
 
     paths = [line for line in sys.stdin.read().splitlines() if line]
-    for path in drop_ignored(paths):
+    root = find_worktree_root(Path.cwd())
+    if root and not all(Path(path).absolute().is_relative_to(root) for path in paths):
+        root = None
+    for path in drop_ignored(paths, worktree=root):
         print(path)
     return 0
 

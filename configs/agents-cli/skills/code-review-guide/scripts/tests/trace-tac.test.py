@@ -2,12 +2,15 @@
 criterion to its PR, tasks and tests)."""
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+
+pytest_plugins = ["checkout_roots"]
 
 SCRIPT = Path(__file__).resolve().parent.parent / "trace-tac.py"
 CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT
@@ -46,6 +49,7 @@ An empty batch still downloads.
 
 A batch above the row cap gets a 413.
 """
+STREAM_ID, EMPTY_ID, CAP_ID = re.findall(r"^#### (\S+): ", SPEC, re.MULTILINE)
 
 DELIVERY_TITLE = "Export keeps the batch row cap in one constant"
 
@@ -176,6 +180,54 @@ def run(capsys):
         return SimpleNamespace(returncode=status, stdout=stdout, stderr=stderr)
 
     return trace
+
+
+class TestCheckoutIsolation:
+    def test_criteria_count_only_tests_in_the_selected_checkout(self, tmp_path, run, selected_checkouts):
+        selected, _, roots = selected_checkouts
+        repo = roots[selected]
+        sibling = roots["shipping" if selected == "invoice" else "invoice"]
+        spec = tmp_path / "spec_widget.md"
+        spec.write_text(SPEC)
+        plan = write_plan(tmp_path, pr_breakdown=STACKED_BREAKDOWN)
+        write_file(repo, "tests/local.test.ts", f'it("{STREAM_ID} exports local rows", () => {{}});\n')
+        write_file(repo, "tests/suite.ts", f'it("{STREAM_ID} exports totals", () => {{}});\n')
+        (repo / "tests/alias.test.ts").symlink_to("suite.ts")
+        write_file(sibling, "tests/other.test.ts", f'it("{STREAM_ID} exports other rows", () => {{}});\n')
+        (repo / "tests/foreign.test.ts").symlink_to(sibling / "tests/other.test.ts")
+
+        result = run(spec, plan, "--repo", repo, "--tac", STREAM_ID)
+
+        criterion, = json.loads(result.stdout)
+        assert criterion["tests"] == [
+            {"file": "tests/alias.test.ts", "line": 1, "name": f"{STREAM_ID} exports totals"},
+            {"file": "tests/local.test.ts", "line": 1, "name": f"{STREAM_ID} exports local rows"},
+        ]
+
+
+def test_trace_criteria_to_the_selected_checkouts_tests_from_each_root_without_counting_sibling_tests(
+    tmp_path, run, selected_checkouts
+):
+    name, isolated, roots = selected_checkouts
+    spec = tmp_path / "spec_widget.md"
+    spec.write_text(SPEC)
+    plan = write_plan(tmp_path, pr_breakdown=STACKED_BREAKDOWN)
+    for label, root in [*roots.items(), (name, isolated)]:
+        write_file(root, f"tests/{label}.test.ts", f'it("{STREAM_ID} exports {label}", () => {{}});\n')
+    write_file(roots["shipping"], "tests/cap.test.ts", f'it("{CAP_TEST_TITLE}", () => {{}});\n')
+    if name == "shipping":
+        write_file(isolated, "tests/cap.test.ts", f'it("{CAP_TEST_TITLE}", () => {{}});\n')
+
+    baseline = run(spec, plan, "--repo", isolated)
+    result = run(spec, plan, "--repo", roots[name])
+
+    assert baseline.returncode == result.returncode == 1
+    criteria = {row["ac"]: row for row in json.loads(baseline.stdout)}
+    assert criteria[STREAM_ID]["tests"] == [
+        {"file": f"tests/{name}.test.ts", "line": 1, "name": f"{STREAM_ID} exports {name}"}
+    ]
+    assert criteria[CAP_ID]["status"] == ("covered" if name == "shipping" else "uncovered")
+    assert json.loads(result.stdout) == json.loads(baseline.stdout)
 
 
 def test_traces_a_delivery_criterion_to_the_pr_and_tests_that_cover_it(tmp_path, run):

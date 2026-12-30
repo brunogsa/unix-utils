@@ -10,7 +10,6 @@ from perf_check.budgets import (
     SKILL_LINES_BUDGET,
     SKILL_NAME_BUDGET,
     SKILL_WORDS_BUDGET,
-    SKILL_WORDS_BUDGET_CEILING,
     SKILLS_COUNT_BUDGET,
     status_of,
 )
@@ -133,9 +132,10 @@ def measure_skill(path, *, full_inventory):
     return Skill(
         name=name,
         size_issues=size_issues(
-            non_blank_count(lines),
-            word_count(data),
-            frontmatter_budget(frontmatter, b"words-budget"),
+            name=name,
+            line_count=non_blank_count(lines),
+            words=word_count(data),
+            words_override=frontmatter_budget(frontmatter, b"words-budget"),
         ),
         label_issues=label_issues(desc_chars, len(name)),
         desc_chars=desc_chars,
@@ -152,7 +152,7 @@ def measure_skill(path, *, full_inventory):
     )
 
 
-def size_issues(line_count, words, words_override):
+def size_issues(*, name, line_count, words, words_override):
     """The line and word overages of one SKILL.md, each led by a
     space, or "" when it is within budget."""
     shown_budget = words_override or str(SKILL_WORDS_BUDGET)
@@ -162,9 +162,10 @@ def size_issues(line_count, words, words_override):
         issues += f" lines={line_count}"
     if words > int(shown_budget):
         issues += f" words={words}(>{shown_budget}{suffix})"
-    if int(shown_budget) > SKILL_WORDS_BUDGET_CEILING:
+    ceiling = shared_script("skill_caps").words_budget_ceiling(name)
+    if int(shown_budget) > ceiling:
         issues += (
-            f" words-budget={shown_budget}(>{SKILL_WORDS_BUDGET_CEILING} ceiling;"
+            f" words-budget={shown_budget}(>{ceiling} ceiling;"
             " SKILL.md override)"
         )
     return issues

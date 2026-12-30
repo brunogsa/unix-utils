@@ -12,7 +12,6 @@ from quality_metrics_support import (
     SCRIPTS_DIR, commit_all, git, head_of, install_global_collector, install_stub_tool,
     load_measure_script, make_changed_repo, path_without_tool,
 )
-from shell_stub import write_shell_stub
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -321,6 +320,11 @@ cp "$OUTCOME" "$(dirname "$2")/report.json"
 """
 
 
+def write_repo_executable(path, script):
+    path.write_text(script, encoding="utf-8")
+    path.chmod(0o755)
+
+
 @pytest.fixture
 def stryker_review(tmp_path, monkeypatch):
     declaration = DECLARATION.replace("python:", "js:").replace("[.py]", "[.js]").replace(
@@ -336,7 +340,7 @@ def stryker_review(tmp_path, monkeypatch):
     monkeypatch.chdir(repo)
     jest = repo / "node_modules/.bin/jest"
     jest.parent.mkdir(parents=True)
-    write_shell_stub(jest, "#!/bin/sh\nexit 0\n")
+    write_repo_executable(jest, "#!/bin/sh\nexit 0\n")
     install_stub_tool(tmp_path, monkeypatch, "stryker", STRYKER)
     runner = tmp_path / "bin" / "stryker"
     monkeypatch.setattr(mutation, "STRYKER", runner)
@@ -373,7 +377,7 @@ def test_completed_stryker_results_are_reused_only_with_the_same_jest_runner(
     if change_runner:
         jest = repo / "node_modules/.bin/jest"
         jest.unlink()
-        write_shell_stub(jest, "#!/bin/bash\nexit 0\n")
+        write_repo_executable(jest, "#!/bin/bash\nexit 0\n")
 
     repaired = measure(statuses, "--reuse-report", previous)
 
@@ -397,20 +401,20 @@ def test_stryker_safety_changing_the_node_runtime_used_by_stryker_reruns_the_bat
     (repo / "package.json").write_text(json.dumps({"scripts": {"test": test_script}}))
     if node_dir == ".tools":
         (repo / ".gitignore").write_text("node_modules/\n.tools/\n")
-        write_shell_stub(repo / "node_modules/.bin/node", "#!/bin/sh\necho v20.0.0\n")
+        write_repo_executable(repo / "node_modules/.bin/node", "#!/bin/sh\necho v20.0.0\n")
     commit_all(repo, "configure Jest")
     versions = tmp_path / "node-versions"
     monkeypatch.setenv("NODE_VERSIONS", str(versions))
     node = repo / node_dir / "node"
     node.parent.mkdir(exist_ok=True)
-    write_shell_stub(node, "#!/bin/sh\necho v22.0.0\n")
+    write_repo_executable(node, "#!/bin/sh\necho v22.0.0\n")
     original = measure(["Killed", "Killed"])
     assert versions.read_text().splitlines() == ["v22.0.0"]
     assert original["mutation_summary"]["killed"] == 2
     previous = private_json(tmp_path / "previous.json", original)
     same_tree_repair(repo)
     node.unlink()
-    write_shell_stub(node, "#!/bin/bash\necho v24.0.0\n")
+    write_repo_executable(node, "#!/bin/bash\necho v24.0.0\n")
 
     repaired = measure(["Killed", "Survived"], "--reuse-report", previous)
 

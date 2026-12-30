@@ -10,6 +10,11 @@ Use these fields to explain what to verify and where to start.
 
 - **Testable Acceptance criteria** states what "done" looks like for this task. **Verification** lists the checks and expected outcomes in bullets, with optional sub-bullets.
 
+- **Resource estimate** gives the peak CPU workers and memory in MiB for one task. Name any exclusive test environment and the check that needs it.
+  - Use `none` when checks can run independently.
+
+  Estimate from similar work. For example, two checkouts can run unit tests together but need separate turns against the same integration database. A container alone doesn't imply a shared resource.
+
 - **Files (logical order)** lists files in reading order. Keep this list accurate even if the task may touch other files.
 
 Omit `**Tests (planned)**:` except when recording an N/A reason for tests covered elsewhere, prose-only work, a Clarify task, or a Gate task. Put the reason in that task's entry.

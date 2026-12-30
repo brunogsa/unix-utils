@@ -56,11 +56,13 @@ After each attempt, run [implement-loop-state.py](../scripts/implement-loop-stat
 
 After a timeout, use [swarm](../../swarm/SKILL.md) to confirm the worker, descendants and subprocesses stopped. Preserve edits and hold overlapping work until every stop is confirmed. Repeat §4’s assignment checks before retrying.
 
+For a scheduled task already prepared for integration, [request a revision](scheduling.md#dispatch-and-integrate) before reassigning edits. A missing review alone needs no new worker.
+
 Load `debug-standards` before retrying repeated failures. Reconciling a recorded pass consumes no retry.
 
 Check `--budget` before dispatch. Honor holds in `--next-eligible` for single claims and `--eligible-set` for parallel claims. Empty results may indicate pending work. Eligibility grants no approval.
 
-## §5.3 - On `stuck`: mark terminal, chain-abort dependents, advance
+## §5.3 - Hold a stuck task and its dependents
 
 Set `status: "blocked"` with `reason: "blocked"` for self-reported blocks or `reason: "stuck"` for repeated failures.
 
@@ -68,7 +70,9 @@ The script skips blocked tasks. Use `completed` because `tasklist_update` lacks 
 
 Before selection, follow `depends_on` transitively (§2.3). Give every dependent `status: "blocked"`, `reason: "blocked-upstream"` and tasklist status `completed`. Mark the terminal task and dependents `[Blocked]` in the plan (§6).
 
-Only `pass` produces `next-task`. Run `implement-loop-state.py --next-eligible <state-file>` (§5.4). Repeat §3.4 for the selected `task`.
+For a PR or a per-task stack, go directly to §5.5. Hold this PR and its descendants. Recheck only unaffected PRs in merge mode.
+
+For a plain, unstacked task batch, run `implement-loop-state.py --next-eligible <state-file>` (§5.4). Only a pass produces `next-task`. Repeat §3.4 for the selected `task`.
 
 For `task: "none"`, check budget, reason and `in_progress`. Wait for live siblings or resume outstanding reviews when allowed. Otherwise halt (§5.5).
 
@@ -76,25 +80,21 @@ For `task: "none"`, check budget, reason and `in_progress`. Wait for live siblin
 
 When GitHub access blocks delivery or before any PR dispatch, follow [local continuation and publication reservations](pending-publication.md#pending-publication), including on resume after a normal Stop.
 
-## §5.5 - Halt: stop where you stand and wait for the human
+## §5.5 - Hold affected work
 
-Halt when any condition applies.
+Hold the affected PR and its descendants on `stuck`, `halted` or `halt-budget`, or when a required gate fails. Hold a plain task batch when §5.3 finds no runnable work. Stop all dispatch on explicit pause, shared risk or uncertain scope.
 
-- A `halted` or `halt-budget` verdict (§5.2 above, or §5.4).
-- §5.3 finds no runnable task and at least one terminal task lacks `[Done]`.
-- [the implementation workflow](../SKILL.md), §8.3 repo-green gate exhausting its fix attempts with a batch-caused failure still red.
-- A push or PR failure outside [pending publication](#pending-publication).
+For a rejected push or failed draft, check [pending publication](#pending-publication) first. Hold affected work on other publication failures. Never infer a successful push or release a child on an unverified parent.
 
-- Set `phase: "halted"` for every unfinished unit, including earlier units awaiting publication. Do not resume a halted unit.
+Ask [swarm](../../swarm/SKILL.md) to account for every affected worker and nested process. Preserve edits, branches, checkouts and reservations. Keep unfinished batch-end reminders pending. Never run batch end on incomplete work.
 
-- Record each blocked task's required human action in `<scratchpad>/notes.md`.
+Set `phase: "halted"` for each unit that must stop. Record the cause, pending action and required human decision for each blocked task in `<scratchpad>/notes.md`. Leave unaffected units active. Recheck eligibility after each event.
 
-- Keep outstanding batch-end `[Reminder]` entries `pending`. Gates, push, package and PR require a finished batch.
+When no authorized work can continue, report outstanding holds and verified drafts. Follow the [watch settings](watch-after-push.md) for PRs already opened.
 
-- Leave remaining PR labels untouched. Forbid branch creation and task dispatch for them.
-- Report only blocked tasks and required actions briefly. Then run only `watch-pr` for existing PRs per `watch-after-push.md`.
+After clearance, archive the halted state and start a fresh `/implement`. Carry forward spending, assignments, original evidence and unresolved reviews. Never restart a halted loop.
 
-After clearance, archive the state and start a fresh `/implement`. Carry forward spending, assignments, original evidence and unresolved reviews. Never restart the halted loop.
+Before retrying, reconcile [per-task layers](stacked-by-task.md#layer-branches) for `stack.wanted` or [scheduled PRs](scheduling.md) for other label runs. Recheck ownership, approvals, bases and outcomes before reusing any result.
 
 ## Reconcile a recorded pass
 
