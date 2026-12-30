@@ -649,6 +649,7 @@ def parallel_runner(estimated, tmp_path):
     harness = checkout / "configs/agents-cli"
     for relative in (
         "conftest.py", "run-tests.py", "scripts/git_ignored.py", "lib/machine/machine_capacity.py",
+        "lib/machine/admitted_pytest.py",
     ):
         destination = harness / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
