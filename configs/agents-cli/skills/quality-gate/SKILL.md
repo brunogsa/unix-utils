@@ -9,11 +9,13 @@ cap-harness-minutes-runs: 7
 
 # Quality Gate
 
-§3 runs parallel reviews called legs. §4.1 writes `review_quality-gate_<branch>_<ts>.md` locally, metrics first.
+For `/quality-gate shared-validation` load only [shared validation](references/shared-validation.md) and return its instructions without review or writes.
 
-Pair `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end` marks for each leg, confirmation, consolidation, selection and fix dispatch. Use [distinct labels](references/phase-timing-rationale.md).
+§3 runs parallel legs. §4.1 writes local `review_quality-gate_<branch>_<ts>.md` with metrics first.
 
-Target 30 minutes for §3. Finish all legs. Leave §7 untimed.
+Pair `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end` for legs, confirmation, consolidation, selection and fixes with [distinct labels](references/phase-timing-rationale.md).
+
+Target 30 minutes for §3. Complete every leg. Leave §7 untimed.
 
 ## Render a review stamp
 

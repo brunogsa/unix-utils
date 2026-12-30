@@ -165,8 +165,8 @@ flowchart TD
   n4["4. Dispatch fresh reviewer for fixes and drafts · agent-pinned · serial · background"]:::dispatch
   n5{"5. After independent confirmation, what does the saved decision permit?"}
   n5a(["5a. Hold publication and report the gap"])
-  n6["6. Batch authorized repairs, revise drafts and rerun required checks"]
-  n7{"7. Current approvals, proof and final checks pass?"}
+  n6["6. Batch authorized repairs, revise drafts and run focused checks"]
+  n7{"7. After fresh review, do required full checks on corrected HEAD and final approvals pass?"}
   n8(["8. Finalize verdict and continue to publication"])
 
   n1 --> n2 --> n3 --> n4 --> n5
@@ -318,8 +318,9 @@ def address_selected_batch(pr, selection, options, auto):
             return hold_publication(verdict, draft, review.errors)  # 5a ·
         applied = correct_exact_authorized_fixes(verdict, applied, review)  # 6 ·
         revise_exact_reply_draft(draft, applied, review)
-        run_required_checks_and_queue_focused_review(applied, draft, review)
-    final = check_final_batch(applied, draft, options)  # 7 · Final checks
+        run_focused_checks_and_queue_fresh_review(applied, draft, review)
+    require_green_for_corrected_head_if_enabled(applied, options)  # 7 · Final checks
+    final = check_final_batch(applied, draft, options)
     if not final.can_publish:
         return hold_publication(verdict, draft, final.errors)
     finalize_settled_verdict_fixes(verdict, final)  # 8 · Finalize

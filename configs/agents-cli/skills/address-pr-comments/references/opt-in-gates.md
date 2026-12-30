@@ -24,55 +24,31 @@ If either check fails, stop. Fix existing failures first so later checks can ide
 
 ## Steps 6 and 7. Require full-repo checks before pushing
 
-Run these checks only if the developer answered Yes to row 4. Ask only about the pre-push requirement. It includes a full-repo baseline even if the developer declined step 1c.
+Enable steps 6 and 7 only for Yes on row 4. Keep row 2 independent. Confirm [local test eligibility](../../test-standards/SKILL.md) before each dispatch. Hold publication if required evidence is unavailable.
 
-Before each dispatch, use [test standards](../../test-standards/SKILL.md) to check whether you can run the full suite locally. If you cannot, report that the requested check is unavailable and hold publication.
-
-Use the same repo-wide lint and test commands for both runs as you would before opening a PR.
+Use [`/quality-gate shared-validation`](../../quality-gate/SKILL.md) and [check-once](../../proof-review/SKILL.md) throughout. Preserve each command's log, receipt, report, measured SHA, execution count and reuse decision. Keep paths and per-signature attempts in run state across restarts. Report counts separately from step 1c in step 10.
 
 ### Step 6. Record the baseline before the first edit
 
-Start one `agent(subAgent=repo-green-runner, title=Repo-green baseline)` in the background with a fresh context. Pass `mode: baseline` and the repo-wide commands.
+Reserve one clean detached checkout at `<BATCH_BASE_SHA>` and one external run directory for all consumers of that base. Pin dependencies, fixtures, environment and exact focused, discovery and full lint and test commands.
 
-Ask how many times each checker ran. Wait for the baseline before editing.
+Dispatch a fresh background `repo-green-runner` in `mode: baseline` with those inputs. Run cheap focused checks first and collect the complete test and lint inventory. Wait before editing. Stop on missing proof, incomplete discovery or timeout.
 
-In baseline mode, the runner records failures for comparison without fixing them.
-
-Save the Log path, Failure signatures and Suite inventory in the run-state file's `repo_green.baseline`. Never copy the log content there.
+Save failure signatures, log path and inventory under `repo_green.baseline`. Preserve separate execution records for measured outcomes. Keep the base available through comparison.
 
 ### Step 7. Check provisional commits before drafting replies and judging the batch
 
-Skip this check if the run created no commits. Record HEAD first so the main session can identify changes that invalidate thread evidence.
+Skip when the batch created no commits. After focused checks, pin clean provisional HEAD. Run full lint and tests once through the shared runner in the final revision's run directory. Keep complete results, including failures.
 
-Start one `agent(subAgent=repo-green-runner, title=Repo-green gate)` in the background with a fresh context.
+Dispatch a fresh background `repo-green-runner` in `mode: gate`. Supply both pinned checkouts, both run directories, exact commands, baseline records, final receipts, logs, execution reports and cumulative attempts. Limit general repairs to three cycles per signature across handoffs. The runner alone repairs batch regressions.
 
-Pass `mode: gate`, the same repo-wide lint and test commands, and the baseline failures, log path and inventory.
+On pending repairs, hold publication. Save commits and updated counts. Run focused checks and obtain fresh independent verification of the repairs and their effects before repeating full checks on the new clean HEAD.
 
-Ask for the last SHA checked and the number of times each checker ran, including focused retries.
+Return updated evidence and counts to a fresh runner. Preserve all review limits.
 
-The runner reports the SHA for the tree it checked, even when it commits a repair after checking that tree.
+Require `GREEN` at the exact committed HEAD. Verify receipts, execution coverage and checkout before drafting. Hold publication on exceptions, missing evidence, drift or halt. Report inherited failures and uncertain comparisons. Record the verified SHA and close general repairs.
 
-`~/.claude/agents/repo-green-runner.md` defines how to classify failures and fix them in at most three cycles per signature. The runner reports pre-existing failures without fixing them.
-
-Never manually fix a failure the runner returns.
-
-Save the exact HEAD from the runner's verdict for the recheck and push.
-
-Hold the push and replies if the checkout differs, the SHA is missing or the checks covered tracked changes absent from that commit.
-
-For step 10, record how often the runner and step 1c ran each checker or reused earlier results.
-
-Follow the runner's verdict.
-
-- For `GREEN`, collect focused evidence for each changed target before drafting replies and judging the batch.
-
-- For `GREEN-WITH-EXCEPTIONS`, hold publication if a required suite entry is missing. Otherwise perform the same recheck and include the Scout and Unclassifiable lists in step 10.
-
-- For `HALT`, hold publication and report the failures the runner could not resolve.
-
-If the baseline run halted or timed out, treat the missing comparison as `HALT` and stop before pushing.
-
-After each code correction, rerun the same checks on the revised HEAD before [focused verification](verify-thread-fixes.md). Keep the general repair pass closed.
+After later code corrections, follow [independent reassessment](verify-thread-fixes.md) before full validation. Require `GREEN` for the corrected SHA under the same comparison rules. Keep general repairs closed. Hold failures and recheck HEAD before publication.
 
 ## Selected reviews in step 9b
 

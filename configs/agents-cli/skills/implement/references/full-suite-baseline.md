@@ -15,7 +15,7 @@ Start with cheap checks. Use [test impact analysis](https://martinfowler.com/art
 
 Dispatch in the background per §4. Omit the model to use the one specified in the agent file. Set a 30-minute `Monitor` timeout. On expiry call `TaskStop` and follow §5.2.
 
-Use [shared validation](../../quality-gate/SKILL.md) for every command. Preserve the base checkout, receipts, logs and inventory for later focused comparisons. The runner makes no baseline edits.
+Use [`/quality-gate shared-validation`](../../quality-gate/SKILL.md) for every command. Preserve the base checkout, receipts, logs and inventory for later focused comparisons. The runner makes no baseline edits.
 
 ## Where its report goes
 

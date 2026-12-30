@@ -6,6 +6,10 @@ Complete [proof review preparation](../../proof-review/SKILL.md) before dispatch
 
 Run cheap checks first. Share one run directory per pinned revision and input set across review, repo-green and delivery. Keep one clean detached checkout and run directory per pinned base. Serialize identical requests through [proof-review](../../proof-review/SKILL.md).
 
+Use separate check-once calls for final and base comparisons. Avoid automatic `--base-cwd`. Give each revision, command and fresh attempt distinct output paths, including JUnit reports. Reuse those paths within the attempt.
+
+Retain prior logs and reports. Share base receipts and keep the detached checkout until all consumers finish.
+
 ```sh
 python3 <proof-review-dir>/scripts/run-check-once.py \
   --run-dir <RUN_DIR> --cwd <checkout-cwd> --commit <HEAD_SHA> \

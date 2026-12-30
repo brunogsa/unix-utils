@@ -59,7 +59,7 @@ After clearance, update only §2.2's `Batch-end` reminder. The gate owns per-fin
 Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green gate)` with `mode: gate` and the repo's full lint and test commands.
 Include `baseline.failures`, `baseline.log_path` and `baseline.inventory` from the state file.
 
-Run cheap checks first. Once otherwise ready, obtain one passing full lint and test run per eligible PR or milestone. Share §8.2's [validation](../../quality-gate/SKILL.md) directory, exact inputs, receipts and logs across both gates and delivery. The coordinator runs missing commands even without §8.2.
+Run cheap checks first. Once otherwise ready, obtain one passing full lint and test run per eligible PR or milestone. Share [`/quality-gate shared-validation`](../../quality-gate/SKILL.md) inputs, run directory, receipts and logs across both gates and delivery. The coordinator runs missing commands even without §8.2.
 
 Give the runner §1.6's shared checkout, run directory and execution records. Preserve completed failures for comparison. Refresh affected checks on changed inputs. A new HEAD invalidates prior final receipts.
 

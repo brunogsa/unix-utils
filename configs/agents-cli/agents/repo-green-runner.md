@@ -44,7 +44,7 @@ Bash to run the suite commands and save their output. Read/Edit to diagnose and 
 2. If `mode` is `gate` and the caller did not hand you `baseline.failures`, `baseline.log_path`, and `baseline.inventory` - all three - stop here.
    You cannot classify a failure as pre-existing without evidence, and guessing is not an option - return `HALT` naming the missing input, and run nothing else.
 
-3. Follow [shared validation](../skills/quality-gate/references/shared-validation.md) through [check-once](../skills/proof-review/SKILL.md). Verify the pinned clean checkout and inspect original receipts, logs and reports.
+3. Follow [`/quality-gate shared-validation`](../skills/quality-gate/SKILL.md) through [check-once](../skills/proof-review/SKILL.md). Verify the pinned clean checkout and inspect original receipts, logs and reports.
 
    Keep completed failures as comparison evidence. Only successful receipts with verified execution prove a pass.
 

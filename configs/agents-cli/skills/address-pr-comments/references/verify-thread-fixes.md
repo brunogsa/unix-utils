@@ -14,7 +14,7 @@ Keep the implementing session's internal reasoning private. Ask the reviewer to 
 
 If the optional [full-repo check](opt-in-gates.md) ran before drafting, use the HEAD it reported. Refresh focused proof if its edits affect a Site or a claim in a reply.
 
-If a code correction follows that check, rerun the same suite on the final SHA without another general repair pass.
+For a later code correction, require the independent reassessment below before repeating full checks. Keep general repairs closed.
 
 ## Required result
 
@@ -49,7 +49,11 @@ Follow the saved decision. For permitted `repair` actions, group confirmed block
 
 Revise only authorized local replies. Refresh any affected links and claims. Preserve every prior body, target, thread snapshot, SHA, ruling and proof. Save the new revision and next pending round before reassessment.
 
-Run focused checks and any required [suite](opt-in-gates.md). Have a fresh reviewer recheck earlier IDs, repairs, affected Sites and exact drafts against current histories, including claims a correction touched. Repeat row validation and independent confirmation for new or disputed gaps.
+Run focused checks first. Have a fresh reviewer recheck earlier IDs, repairs, affected Sites and exact drafts against current histories, including claims a correction touched. Repeat row validation and independent confirmation for new or disputed gaps.
+
+Record independent verification of repairs and effects separately from the final decision. Once reviewers verify repairs, complete any required [full checks](opt-in-gates.md) on the corrected HEAD. Hold failures without reopening general repairs.
+
+Require all mandatory checks and approvals current before recording a final pass.
 
 Hold publication until the shared decision passes with current proof and approvals for the final HEAD and exact bodies. Report outstanding work. On restart, reconcile local commits, remote HEAD and delivery receipts before resuming the saved decision.
 
