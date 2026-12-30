@@ -42,11 +42,11 @@ Skip full checks when the batch created no commits. Wait for focused proof and [
 
 The main session runs each authorized full lint and test command once through check-once at that HEAD. Preserve complete results, including failures. Reuse matching evidence when only draft text changes.
 
+Dispatch a fresh background `repo-green-runner` in `mode: gate`. Supply both pinned checkouts, both run directories, exact commands, baseline records, final receipts, logs, execution reports and cumulative attempts. Limit general repairs to three cycles per signature across handoffs. The runner alone repairs batch regressions.
+
 On pending repairs, hold publication. Save commits and updated counts. Refresh focused checks, exact drafts, links and claims. Require fresh independent review of repairs, affected behavior and revised replies before another full run.
 
 Return updated evidence and counts to a fresh runner. Preserve review limits.
-
-On pending repairs, hold publication. Save commits and updated counts. Refresh focused checks, exact drafts, links and claims. Require a fresh independent review of repairs, affected behavior and revised replies before another full run. Return updated evidence and counts to a fresh runner. Preserve review limits.
 
 Require `GREEN` at the exact reviewed HEAD. Verify receipts, execution coverage, checkout and drafts before final approval. Hold publication on exceptions, missing evidence, drift or halt. Report inherited failures and uncertain comparisons. Record the verified SHA and close general repairs.
 

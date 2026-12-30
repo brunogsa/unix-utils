@@ -317,8 +317,8 @@ def address_selected_batch(pr, selection, options, auto):
             if gate.pending_repairs and general_repairs_open(options):
                 applied = save_repair_commits_and_attempts(gate)
                 refresh_focused_proof_and_exact_drafts(applied, draft)
+                continue
             if gate.pending_repairs or not gate.clear:
-            if not gate.clear:
                 return hold_publication(verdict, draft, gate.errors)
             break
         if not review.permits_selected_repairs:
