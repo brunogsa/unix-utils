@@ -242,15 +242,25 @@ def resolve_candidate(referencing_file, candidate, roots):
     return resolved if resolved.startswith(roots.claude_root + "/") else None
 
 
+def referenced_files(path, roots):
+    for candidate in list_ref_candidates(path):
+        resolved = resolve_candidate(path, candidate, roots)
+        if resolved and not is_data_file(resolved):
+            yield resolved
+
+
 def list_cross_refs(skill_dir, own_files, roots):
-    refs = []
-    for path in own_files:
-        for candidate in list_ref_candidates(path):
-            resolved = resolve_candidate(path, candidate, roots)
-            if not resolved or is_data_file(resolved):
+    refs = set()
+    pending = list(own_files)
+    internal = f"{roots.claude_root}/internal-skills/"
+    while pending:
+        path = pending.pop()
+        for resolved in referenced_files(path, roots):
+            if resolved in refs or resolved.startswith(skill_dir + "/"):
                 continue
-            if not resolved.startswith(skill_dir + "/"):
-                refs.append(resolved)
+            refs.add(resolved)
+            if resolved.startswith(internal):
+                pending.append(resolved)
     return refs
 
 

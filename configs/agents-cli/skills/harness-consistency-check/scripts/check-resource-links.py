@@ -52,7 +52,8 @@ def select_skills(root, names):
         raise ValueError("unknown skill: " + ", ".join(sorted(unknown)))
     if not available:
         raise ValueError(f"no skills in {root}")
-    return [(name, available[name]) for name in sorted(set(names) or available)]
+    selected = set(names) or available.keys()
+    return [(name, available[name]) for name in sorted(selected)], selected == available.keys()
 
 
 def raise_error(error):
@@ -173,12 +174,17 @@ def format_findings(skills_root):
             yield f"{source}:{number}: forbidden dependency -> {name}"
 
 
+def is_workflow_document(document, skill):
+    parts = document.relative_to(skill).with_suffix("").parts
+    return not any(re.match(r"^(?:flowchart|diagrams?|examples?)(?:-|$)", part) for part in parts)
+
+
 def local_targets(document, skill, calls):
     if document.is_symlink() or document.suffix.lower() not in refs.MARKDOWN_SUFFIXES:
         return
     for path in markdown_targets(document):
         target = Path(os.path.abspath(document.parent / path))
-        if target.parent in calls and target.name == SKILL:
+        if target.parent in calls and target.name == SKILL and is_workflow_document(document, skill):
             calls[skill].add(target.parent)
         if target.is_relative_to(skill):
             yield path, target
@@ -238,7 +244,7 @@ def orphaned_packages(calls, internal):
 
 
 def audit_packages(root, names):
-    skills = select_skills(root, names)
+    skills, is_full_audit = select_skills(root, names)
     internal = root.parent / "internal-skills"
     packages = sorted(path for path in internal.glob("*") if path.is_dir())
     skills.extend((f"internal-skills/{path.name}", path) for path in packages)
@@ -248,7 +254,7 @@ def audit_packages(root, names):
         raise ValueError("no skill resources found")
     calls = {skill: set() for _, skill in selected}
     findings = sum(report(name, skill, files[name], calls) for name, skill in selected)
-    if not names:
+    if is_full_audit:
         for package in sorted(orphaned_packages(calls, internal)):
             print(f"{package.relative_to(root.parent)}/{SKILL}: unreachable from public skills")
             findings += 1

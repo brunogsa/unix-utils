@@ -167,10 +167,11 @@ def main():
     parser.add_argument("--show-data", action="store_true", help="also list historical and fixture references")
     args = parser.parse_args()
     directory = args.skills.resolve()
-    roots = (directory, directory.parent / "internal-skills")
-    skills = sorted(path.parent for root in roots for path in root.glob("*/SKILL.md"))
+    skills = sorted(path.parent for path in directory.glob("*/SKILL.md"))
     if not skills:
         parser.error(f"no skill entry points in {directory}")
+    internal = directory.parent / "internal-skills"
+    skills.extend(sorted(path.parent for path in internal.glob("*/SKILL.md")))
     boundary = PublicBoundary({skill.name for skill in skills})
     count = 0
     for skill in skills:

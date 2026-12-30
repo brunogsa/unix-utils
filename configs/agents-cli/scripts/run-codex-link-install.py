@@ -90,7 +90,7 @@ def clear_managed_link(link: Path) -> None:
 
 def ensure_link(*, link: Path, target: Path) -> None:
     resource = link.name in RESOURCES
-    if resource and link.is_symlink() and link.resolve() == target.resolve():
+    if resource and is_resource_link(link, target):
         return
     if is_linked(link=link, target=target):
         return
@@ -105,6 +105,10 @@ def is_linked(*, link: Path, target: Path) -> bool:
     return link.is_symlink() and link.readlink() == target
 
 
+def is_resource_link(link: Path, source: Path) -> bool:
+    return link.is_symlink() and link.is_dir() and link.samefile(source)
+
+
 def check_resources(home: Path, repo: Path, clients: tuple[str, ...]) -> None:
     for name in RESOURCES:
         source = repo / HARNESS / name
@@ -112,7 +116,7 @@ def check_resources(home: Path, repo: Path, clients: tuple[str, ...]) -> None:
             raise ValueError(f"missing resource directory: {source}")
         for client in clients:
             link = home / client / name
-            if link.is_symlink() and link.resolve() == source.resolve():
+            if is_resource_link(link, source):
                 continue
             if link.is_symlink() or link.exists():
                 raise ValueError(f"unmanaged resource: {link}")
