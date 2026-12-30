@@ -312,7 +312,7 @@ flowchart TD
   n31 -->|"Yes"| n31a["31a. /address-verdicts · group proven common causes under the saved decision"]:::skill
   n31 -->|"No"| n31b
   n31a -->|"Per-ID outcomes and independent verification"| n31b[["31b. /proof-review · validate the integrated final commit once"]]:::skill
-  n31b --> n31c{"31c. Review passes with complete verification and final proof?"}
+  n31b --> n31c{"31c. Review and repairs verified, with passing validation or draft clearance for inherited failures?"}
   n31c -->|"Yes"| n32["32. Step 6.2 · Record unreviewed commits in verdict"]:::state
   n31c -->|"No"| n31d["31d. Hold publication and report unresolved work"]
   n31d --> n32
@@ -433,14 +433,13 @@ def quality_gate(args):
         # 31b ·
         proof = call_proof_review_for_final_commit(run_dir, apply_ledger, test_command)
         final_head = proof.commit
-        publication_blocked = not proof.passed or apply_ledger.holds_publication or not current_decision_passes()
-        # 31c ·
-        if publication_blocked:
-            # 31d ·
-            record_publication_held(proof)
-
+        publication_blocked = apply_ledger.holds_publication or not current_decision_passes()
     else:
-        publication_blocked |= not required_final_proof_passes(final_head)  # 31b · 31c ·
+        proof = collect_required_final_results(final_head)  # 31b ·
+
+    publication_blocked |= not final_validation_or_scoped_draft_clearance(proof, final_head)  # 31c ·
+    if publication_blocked:
+        record_publication_held(proof)  # 31d ·
 
     record_unreviewed_commits_in_verdict(reviewed_commit, final_head)  # 32 · Step 6.2
     if not publication_blocked:
@@ -459,10 +458,11 @@ def publish_when_authorized(args, reviewed_commit, final_head):
         return record_pending_publication()                          # 32c ·
     if not args.auto and not confirm_push_and_description(pr):       # 32b ·
         return record_pending_publication()
-    if not pr_state_commit_and_stamp_still_allow_push(pr, final_head): # 32d ·
+    if not pr_state_scope_commit_and_stamp_still_allow_push(pr, final_head): # 32d ·
         return record_pending_publication()
     if not push_pinned_commit_and_confirm_pr_head(pr, final_head):     # 32e ·
         return record_pending_publication()
+    recheck_scope_before_refresh(pr, final_head)
     refresh_and_read_back_description(pr, reviewed_commit, final_head) # 32f ·
 
 

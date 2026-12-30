@@ -39,8 +39,10 @@ Invocations through skills such as `/pr-review` or `/implement`'s batch-end step
 
 ## Verify the PR and publish
 
-- Right before the push, re-read the PR state with `gh api repos/{owner}/{repo}/pulls/<n> --jq '{state, merged, merge_commit_sha}'`.
+- Right before the push, re-read the PR state with `gh api repos/{owner}/{repo}/pulls/<n> --jq '{state, merged, merge_commit_sha, draft, head, base}'`.
   - The gate can run for over an hour. A PR open at the start could be merged or closed before §6.2 runs.
+
+  - For [draft clearance](shared-validation.md#draft-pr-exception), verify the same open draft and pinned target before both push and refresh. Hold either write on any mismatch.
 
 - When that read shows the PR merged or closed, push nothing and write no description.
   - Pushing to a merged PR's branch never brings those fixes into the base branch. Reporting only "pending" hides that loss.

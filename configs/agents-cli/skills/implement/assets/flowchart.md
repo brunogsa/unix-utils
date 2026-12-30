@@ -25,7 +25,7 @@ The diagrams and pseudocode below assume GitHub access. When access alone fails,
 
 - **Full-suite gate** - Runs repository-wide lint and tests against a preflight baseline. The local full-suite policy controls eligibility.
 
-- **Full-suite verdicts** - `GREEN` passes. `GREEN-WITH-EXCEPTIONS` keeps baseline or unclassifiable findings for the package. `HALT` stops on surviving failures or missing input.
+- **Full-suite verdicts** - `GREEN` passes. `GREEN-WITH-EXCEPTIONS` requires an independent comparison and a [draft PR decision](../../quality-gate/SKILL.md). `HALT` stops on surviving failures or missing input.
 
 - **Loop verdicts**. `pending` holds incomplete reviews. `challenge` requires reassessment. Rejection holds only its ID. `recovery` blocks the defect, approval and dependents. `stuck` blocks dependents. `halt-budget` stops dispatch.
 
@@ -524,7 +524,7 @@ flowchart TD
   n42c["42c. Coordinator runs missing full commands through check-once and shares original receipts and logs"]
   n43["43. Step 8.3 · Have repo-green-runner classify the suite against baseline"]:::dispatch
   n43a{"43a. What verdict did repo-green-runner return?"}
-  n43b["43b. Save Scouts and unclassifiable failures for the package"]:::state
+  n43b{"43b. Only inherited failures and explicit quality-gate clearance for this authorized draft?"}
   n43c["43c. Check the run budget and report surviving failures"]:::hook
 
   n40 -->|"No"| n40a
@@ -539,7 +539,9 @@ flowchart TD
   n42a -->|"No"| n42b
   n43 --> n43a
   n43a -->|"GREEN"| finalize
-  n43a -->|"GREEN-WITH-EXCEPTIONS"| n43b --> finalize
+  n43a -->|"GREEN-WITH-EXCEPTIONS"| n43b
+  n43b -->|"Yes, retain failed receipts and disclose failures"| finalize
+  n43b -->|"No"| n43c
   n43a -->|"HALT, timeout or unknown result"| n43c
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -554,7 +556,7 @@ Follow [per-PR gates](../references/batch-end-review.md#gate-each-pr) bottom-up.
 
 Pass baseline failures, inventory and log path. The runner compares failures with baseline even with complete receipts. Dispatch it serially in the background with its pinned model. Count the lint, test and repair run against the budget.
 
-After repairs resume held validation. At Finalize, check approvals and enabled gates for each checkout before setting the phase to `tails`, even if both gates were disabled. Classification alone cannot clear publication.
+After repairs or independent classification resume held validation. At Finalize, check approvals and enabled gates for each checkout before setting the phase to `tails`, even if both gates were disabled. Recheck draft scope before every write.
 
 For a publication hold, missing baseline, unknown verdict, remaining batch failures or timeout, follow **Halt or close the invocation**.
 
@@ -1027,13 +1029,15 @@ def gate_target(unit, target):
             case "GREEN":
                 pass
             case "GREEN-WITH-EXCEPTIONS":
-                save_scouts_and_unclassifiable_failures(outcome)                 # 43b ·
+                require_classified_inherited_failures_and_quality_gate(outcome)  # 43b ·
+                preserve_failures_for_draft_and_report(outcome)
             case _:
                 check_budget_and_report_surviving_failures(outcome)             # 43c ·
                 raise HaltRequired(target)
-        if options.quality_gate and (gate.publication != "clear" or outcome.fixed):
+        if options.quality_gate and (gate.publication != "clear" or outcome.fixed or outcome.scouts):
             gate = resume_saved_final_validation_with_current_proof(gate, outcome)
             retain_gate_record_authority_evidence_and_publication(gate)
+            require_current_clearance_for_requested_operation(gate, target)
 
     # On resume, confirm the recorded publication result again before Finalize.
     for change in target.harness_changes_since_review():                           # 43d

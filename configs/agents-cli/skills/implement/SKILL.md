@@ -471,7 +471,7 @@ PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owne
 
 Before Finalize and on resume [revalidate approval](references/task-review.md#after-approval) for complete affected harness diffs with current proof. Halt (§5.5) without current PASS.
 
-Before each Finalize step and on resume, verify [each PR's scope](references/batch-end-review.md#gate-each-pr) and approvals. Require `.quality_gate.publication_gate` to be `clear` for enabled §8.2 and `GREEN` or `GREEN-WITH-EXCEPTIONS` for enabled §8.3. Halt (§5.5) on missing or failed clearance.
+Before each Finalize step and on resume, verify [each PR's scope](references/batch-end-review.md#gate-each-pr), approvals and enabled gates. Require `.quality_gate.publication_gate` to be `clear` for enabled §8.2. For enabled §8.3 require `GREEN` or [draft-only clearance](../quality-gate/SKILL.md) for `GREEN-WITH-EXCEPTIONS`. Halt (§5.5) on gaps.
 
 After clearance set `phase: "tails"` before step 1 even with both disabled.
 
