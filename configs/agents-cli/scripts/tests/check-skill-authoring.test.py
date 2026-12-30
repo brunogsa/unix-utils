@@ -83,6 +83,23 @@ def test_bad_headers(tmp_path, header):
     assert run_python_cli(CHECK, tmp_path).returncode == 1
 
 
+def test_implement_can_declare_an_8192_word_budget(tmp_path):
+    skill(tmp_path, "implement", fields="words-budget: 8192\n")
+
+    result = run_python_cli(CHECK, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_implement_declaring_8193_words_reports_the_8192_ceiling(tmp_path):
+    skill(tmp_path, "implement", fields="words-budget: 8193\n")
+
+    result = run_python_cli(CHECK, tmp_path)
+
+    assert "words-budget exceeds 8192" in result.stderr
+    assert result.returncode == 1
+
+
 def test_limits_and_paired_caps(tmp_path):
     skill(tmp_path, "a" * 64, fields=(
         "words-budget: 4096\nuser-invocable: false\ndisable-model-invocation: true\n"
