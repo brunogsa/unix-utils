@@ -257,6 +257,8 @@ def admit(*, leases, request, waits, environment=None):
             directory=directory, indices=indices, depth=depth, count=count, leases=pending,
         )
         if not slots or (not request.partial and len(slots) < count):
+            if count == 1:
+                raise BlockingIOError("No free CPU slot")
             raise BlockingIOError(f"Need {count} free CPU slots")
         descriptors = list(slots.values())
         if environment:
