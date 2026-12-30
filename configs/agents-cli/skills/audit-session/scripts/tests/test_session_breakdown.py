@@ -158,6 +158,24 @@ def test_audit_repair_overlapping_reviews(tmp_path):
     assert report["Bottlenecks"] == [{"label": "review", "seconds": 300}]
 
 
+@pytest.mark.parametrize("prefix", ["", "Output:\n"], ids=["bare", "prefixed"])
+def test_codex_native_capacity(tmp_path, prefix):
+    capacity = "CAPACITY machine_offer=6 task_allowance=3 granted_workers=2 lock_wait_ms=0 capacity_wait_ms=1500"
+    write_rollout(tmp_path / ".codex", SESSION, [
+        row("00", "event_msg", type="task_started", turn_id="main"),
+        row("01", "response_item", type="custom_tool_call", name="exec", call_id="tests",
+            input='text(await tools.exec_command({cmd:"python3 run-tests.py parser.test.py"}))'),
+        row("02", "response_item", type="custom_tool_call_output", call_id="tests",
+            output=[{"type": "input_text", "text": prefix + capacity}]),
+        row("03", "event_msg", type="task_complete", turn_id="main"),
+    ])
+
+    report = breakdown(tmp_path, "codex")
+
+    assert report["capacity"] == dict(machine_offer=6, task_allowance=3, granted_workers=2,
+                                      lock_wait_ms=0, capacity_wait_ms=1500)
+
+
 @pytest.mark.parametrize("client", ["claude", "codex"])
 def test_audit_repair_structured_capacity(tmp_path, client):
     output = [{"type": "text", "text": "CAPACITY machine_offer=6 task_allowance=3 granted_workers=2 "
