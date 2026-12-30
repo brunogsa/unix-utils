@@ -27,7 +27,7 @@ SESSION_NOT_FOUND = 3
 SUMMARY_LIMIT = 1000
 
 
-def session_rollouts(*, home, sid):
+def session_paths(*, home, sid):
     paths = [Path(path) for folder in ("sessions", "archived_sessions")
              for path in iter_rollout_paths(home / folder)]
     for path in paths:
@@ -38,10 +38,19 @@ def session_rollouts(*, home, sid):
             raise CodexLayoutError(path, "session metadata could not be read")
         if metadata.thread_id != sid:
             continue
-        root = read_rollout(path, allow_incomplete_tail=True)
         children = descendant_rollouts(paths, parent_thread_id=sid)
-        return root, [read_rollout(child, allow_incomplete_tail=True) for child, _ in children]
+        return path, [child for child, _ in children]
     return None
+
+
+def session_rollouts(*, home, sid):
+    paths = session_paths(home=home, sid=sid)
+    if paths is None:
+        return None
+    root, children = paths
+    return read_rollout(root, allow_incomplete_tail=True), [
+        read_rollout(child, allow_incomplete_tail=True) for child in children
+    ]
 
 
 def session_cost(*, root, children, skill_export):
@@ -55,7 +64,8 @@ def session_cost(*, root, children, skill_export):
     for rollout in rollouts.values():
         add_rollout_usage(days, rollout, rollouts, events)
 
-    tokens, models, unpriced, skill_costs, skill_loads = (Counter() for _ in range(5))
+    tokens, models, unpriced, skill_loads = (Counter() for _ in range(4))
+    skill_costs: dict[str, float] = {}
     agents = {child.role: Counter() for child in children}
     for child in children:
         agents[child.role]["runs"] += 1
@@ -68,7 +78,7 @@ def session_cost(*, root, children, skill_export):
         for skill, usage in day.skills.items():
             skill_loads[skill] += usage["invocations"]
         for skill, costs in day.skill_costs.items():
-            skill_costs[skill] += costs[root.thread]
+            skill_costs[skill] = skill_costs.get(skill, 0.0) + costs[root.thread]
 
     main_cost = sum(day.main_cost for day in days.values())
     subagent_cost = sum(day.subagent_cost for day in days.values())
@@ -121,9 +131,11 @@ def money_findings(cost):
     for name, tokens in sorted(cost["unpriced_tokens"].items()):
         findings.append(f"Excluded from the dollar estimate: {name} ({tokens:,} tokens).")
     skills = cost["by_skill"]
-    for name, count in cost["skill_loads"].most_common():
-        findings.append(f"Skill {name} · ${skills[name]:.4f} estimated across {count} observed loads.")
-    if skills:
+    loads = cost["skill_loads"]
+    for name, count in loads.most_common():
+        estimate = f"${skills[name]:.4f} estimated across" if name in skills else "cost unavailable for"
+        findings.append(f"Skill {name} · {estimate} {count} observed load{'s' if count != 1 else ''}.")
+    if loads:
         findings.append("Skill costs overlap with model and subagent totals. Coverage follows recorded skill loads.")
     else:
         findings.append("No skill loads were found in the available records.")

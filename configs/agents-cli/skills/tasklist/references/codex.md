@@ -40,5 +40,7 @@ The tasklist shows automatic task counts above the checkpoint, so the checkpoint
 - On request, use `open-in-tmux` with the `path` output to show the full tasklist file in a side pane.
   - The HUD preview leaves details and past work in the file.
 
-- After compaction or resume, use the tasklist and notes the hook restores to the conversation. Skip reading the files again.
-  - `hooks/post-codex-session-state-reinject.py` re-injects both at compact and resume.
+- After compaction or resume, start with the restored checkpoint, active tasks, direct blockers and first ready task per active pull request.
+  - The hook groups tasks by title prefix such as `PR-7`. Tasks without a prefix share one queue.
+
+  - Use `python3 $T list` for the full list when you need other work or dependencies. The recovery hook leaves the complete tasklist on disk.

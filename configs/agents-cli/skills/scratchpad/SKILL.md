@@ -44,8 +44,13 @@ Leave review files and anything the user needs throughout the worktree's lifetim
 - When a note needs action, move it from `notes.md` to the tasklist.
   - A note has no task status, so the work can go unnoticed.
 
-- When you resume work or after compaction, reread `notes.md`. Trust it over what you remember.
-  - Compaction summarizes the session. The file preserves the original notes for verification.
+- When a decision, unresolved pause or evidence link changes, refresh the top of `notes.md`. Keep earlier entries below `## History` on disk.
+  - Both clients restore up to 6,000 bytes before the history heading. See [Anthropic's guidance on compaction](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents).
+
+- On resume or compaction, read the current sections first. Consult history only when a decision needs verification.
+
+- As a task owner, return the changed task IDs, evidence and blockers. Include the path to any large report.
+  - The next owner can check a finding without loading the entire report.
 
 - For an active interview, read the goal, next step, decisions and open questions, then the latest relevant round. Consult earlier rounds and research as needed.
   - The summaries let you resume without rereading every message.

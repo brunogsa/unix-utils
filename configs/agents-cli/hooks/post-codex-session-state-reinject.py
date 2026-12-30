@@ -67,7 +67,7 @@ def progress_section(markdown):
 
 def tasklist_section(path, markdown):
     text = markdown.decode("utf-8")
-    rows = task_rows(text, open_only=True)
+    rows = task_rows(text, open_only=True, recovery=True)
     open_tasks = "Open tasks:\n" + "".join(f"{row}\n" for row in rows) if rows else "Open tasks: none\n"
     return f"Tasklist: {path}\n{progress_section(text)}{open_tasks}{EDIT_LINE}\n{SKILL_LINE}\n"
 
