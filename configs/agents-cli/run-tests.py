@@ -10,6 +10,7 @@ import sys
 import tempfile
 from contextlib import ExitStack
 from dataclasses import dataclass
+from pathlib import Path
 
 POLL_INTERVAL_SECONDS = 0.05
 STOP_GRACE_SECONDS = 2
@@ -135,18 +136,33 @@ def pytest_admission_options(command):
     yield from shlex.split(addopts)
 
 
+def guarded_pytest_entrypoint(executable):
+    with open(executable, "rb") as launcher:
+        shebang = os.fsdecode(launcher.readline(1024)).strip()
+    interpreter = shlex.split(shebang[2:]) if shebang.startswith("#!") else []
+    if interpreter[:1] == ["/usr/bin/env"]:
+        interpreter = interpreter[1:]
+    if not interpreter or not re.fullmatch(r"python[\d.]*", os.path.basename(interpreter[0])):
+        raise ValueError(f"Worker admission requires a Python pytest launcher at {executable}")
+    entrypoint = Path(__file__).resolve().parent / "lib/machine/admitted_pytest.py"
+    return [*interpreter, str(entrypoint)]
+
+
 def launch_pytest(command, log):
     for option in pytest_admission_options(command):
         if option.partition("=")[0] in ("--noconftest", "--confcutdir"):
             raise ValueError(f"{option} can disable pytest worker admission")
     executable = command[0]
-    if shutil.which(executable) is None:
+    launcher = shutil.which(executable)
+    if launcher is None:
         log.write(f"{executable}: command not found\n".encode())
         return None
     try:
         with ExitStack() as leases:
             descriptors = worker_descriptors()
-            if not descriptors and needs_serial_slot(command):
+            if os.path.isfile("conftest.py"):
+                command = [*guarded_pytest_entrypoint(launcher), *command[1:]]
+            elif not descriptors and needs_serial_slot(command):
                 descriptors = reserve_serial(leases)
             return subprocess.Popen(
                 command,
@@ -177,7 +193,7 @@ def worker_descriptors():
 
 
 def needs_serial_slot(command):
-    return not os.path.isfile("conftest.py") and not any(arg in ("--collect-only", "--co") for arg in command)
+    return not any(arg in ("--collect-only", "--co") for arg in command)
 
 
 def reserve_serial(leases):
