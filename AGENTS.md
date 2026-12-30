@@ -16,9 +16,10 @@ Run [`./install.sh`](install.sh) only for workstation setup or refresh. It chang
 
 ### Prepare a fresh clone for tests
 
-On macOS or Linux, use Python 3, pipx, Node.js 22.x from 22.22.2 onward and npm. From the trusted clone root, check readiness without writing files.
+On macOS or Linux, use Python 3.11 or later for both the runner and pipx's pytest environment. Both need `tomllib`. Use Node.js 22.x from 22.22.2 onward and npm. From the trusted clone root, verify Python and check readiness without writing files.
 
 ```bash
+python3 --version
 python3 configs/agents-cli/scripts/check-test-readiness.py
 ```
 
@@ -28,12 +29,14 @@ Both Python 3 and pytest's pipx environment need PyYAML and markdown-it-py. If t
 
 ```bash
 python3 -m pip install --user PyYAML 'markdown-it-py>=3,<5'
-pipx install pytest
+pipx install --python "$(python3 -c 'import sys; print(sys.executable)')" pytest
 pipx inject pytest PyYAML 'markdown-it-py>=3,<5' pytest-xdist
 pipx install 'lizard>=1.26.0'
 pipx install ruff
 pipx install import-linter==2.16
 ```
+
+Run `pipx list` and verify that the pytest entry reports Python 3.11 or later.
 
 For the quality tools and TypeScript scanner, run the corresponding command for each absent private `node_modules` directory. Never run these commands over existing or shared installs. `npm ci` removes installed packages before restoring the pinned versions.
 
