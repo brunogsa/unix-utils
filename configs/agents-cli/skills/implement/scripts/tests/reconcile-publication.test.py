@@ -1,3 +1,4 @@
+import compileall
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import asdict, replace
@@ -5,6 +6,7 @@ from email.utils import formatdate
 from enum import Enum
 import json
 from pathlib import Path
+from py_compile import PycInvalidationMode
 import runpy
 import shutil
 import socket
@@ -20,6 +22,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/tests"))
 from quality_metrics_support import commit_all, git, head_of, make_repo
+from shell_stub import cached_executable
 from supervision.activation import APPROVAL, STATE_ROOT
 from supervision.checkpoint import Checkpoint, Intent, Need, PendingNeed, Unresolved
 from supervision.decision import Action, Cause, Client, GoalStatus, Owner
@@ -131,14 +134,34 @@ def checkout(tmp_path_factory, request):
     if mode == "controlled":
         adapter = ROOT / "hooks/tests/supervision_replay.py"
         files[str(PREFIX / "lib/supervision/live.py")] = adapter.read_text()
-    return make_repo(tmp_path_factory.mktemp("publication"), files), mode
+    tree = make_repo(tmp_path_factory.mktemp("publication"), files)
+    compiled = compileall.compile_dir(
+        tree / PREFIX / "lib/supervision", quiet=1, invalidation_mode=PycInvalidationMode.CHECKED_HASH,
+    )
+    assert compiled
+    return tree, mode
 
 
-def route(home):
+@pytest.fixture(scope="module")
+def orders_repo(tmp_path_factory):
+    repo = make_repo(tmp_path_factory.mktemp("orders"), {"orders.py": "total = 13\n"})
+    git(repo, "branch", HEAD)
+    return repo
+
+
+@pytest.fixture(scope="module")
+def github_reader(tmp_path_factory):
+    gh = cached_executable(f"#!{sys.executable}\n" + FAKE_READER)
+    gh.chmod(0o500)
+    home = tmp_path_factory.mktemp("reader")
+    preflight = subprocess.run([gh, "--version"], env={"HOME": str(home)}, timeout=10)
+    assert preflight.returncode == 3
+    return gh
+
+
+def route(home, github_reader):
     tools = private(home / "bin")
-    gh = tools / "gh"
-    gh.write_text(f"#!{sys.executable}\n" + FAKE_READER)
-    gh.chmod(0o700)
+    (tools / "gh").symlink_to(github_reader)
     (tools / "python3").symlink_to(sys.executable)
     (tools / "git").symlink_to("/usr/bin/git")
 
@@ -242,14 +265,13 @@ def cursor(reply):
 
 
 @pytest.fixture
-def publication(tmp_path, checkout, request):
+def publication(tmp_path, checkout, orders_repo, github_reader, request):
     tree, mode = checkout
     home = tmp_path.resolve()
-    route(home)
+    route(home, github_reader)
     installed = home / "unix-utils"
     shutil.copytree(tree, installed)
-    workspace = make_repo(home, {"orders.py": "total = 13\n"})
-    git(workspace, "branch", HEAD)
+    workspace = shutil.copytree(orders_repo, home / "repo")
     client = getattr(request, "param", Client.CODEX)
     owner = Owner(client, str(workspace), SESSION, "desktop-1", "orders-run")
     root = private(home / PRIVATE_STATE)

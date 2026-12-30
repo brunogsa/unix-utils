@@ -21,8 +21,10 @@ from scheduler_support import (
     FAKE_MACHINE as FAKE_MACHINE,
     support as support,
     delivery_fixture as delivery_fixture,
+    headroom_launcher as headroom_launcher,
     interrupted_rebase_fixture as interrupted_rebase_fixture,
     pending_sibling_fixture as pending_sibling_fixture,
+    scheduler_seed as scheduler_seed,
 )
 
 

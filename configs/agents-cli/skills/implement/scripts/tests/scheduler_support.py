@@ -1,5 +1,6 @@
 import importlib
 import json
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -14,6 +15,7 @@ sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "scripts/tests"))
 sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "scripts"))
 sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "lib"))
 from checkout.reserved_checkout import LIFECYCLE as LIFECYCLE
+from shell_stub import cached_executable
 
 linux_capacity = importlib.import_module("linux_capacity")
 
@@ -77,6 +79,19 @@ def repository(path):
     return path.resolve()
 
 
+@pytest.fixture(scope="session")
+def scheduler_seed(tmp_path_factory):
+    repo = repository(tmp_path_factory.mktemp("scheduler") / "project")
+    return repo, git(repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture(scope="session")
+def headroom_launcher():
+    launcher = cached_executable(FAKE_MACHINE)
+    launcher.chmod(0o500)
+    return launcher
+
+
 def task_ids(reply):
     return [entry["task"] for entry in reply["started"]]
 
@@ -103,8 +118,13 @@ def assert_isolated(repo, workers, *, helpers=1):
 
 
 class Delivery:
-    def __init__(self, root, env):
-        self.repo = repository(root / "project")
+    def __init__(self, root, env, *, seed=None):
+        if seed is None:
+            self.repo = repository(root / "project")
+            tip = git(self.repo, "rev-parse", "HEAD")
+        else:
+            source, tip = seed
+            self.repo = shutil.copytree(source, root / "project").resolve()
         self.env = env
         self.plan = root / "plan_payments.md"
         self.groups = {1: [1], 2: [2]}
@@ -114,7 +134,7 @@ class Delivery:
         self.workers = {}
         self.request = {
             "plan": str(self.plan), "run": "payments", "mode": "merge", "clients": 6,
-            "authorized": True, "base": "main", "tip": git(self.repo, "rev-parse", "HEAD"),
+            "authorized": True, "base": "main", "tip": tip,
             "prs": {}, "tasks": {}, "active": [], "gates": {}, "attempts": 1,
             "retry_seconds": 0.01, "timeout_seconds": 0.3,
         }
@@ -251,18 +271,18 @@ class Delivery:
 
 
 @pytest.fixture(name="delivery")
-def delivery_fixture(tmp_path):
+def delivery_fixture(tmp_path, scheduler_seed, headroom_launcher):
     env = support.isolated_env(tmp_path)
     env.update(PATH=f"{tmp_path}:{env['PATH']}", PYTHONPATH=str(tmp_path), FIXTURE_CPUS="5")
     env["FIXTURE_LINUX"] = str(tmp_path)
     (tmp_path / "sitecustomize.py").write_text(CPU_COUNTS + linux_capacity.LINUX_FILE_READS)
     launcher = tmp_path / "uv"
-    executable(launcher, FAKE_MACHINE)
+    launcher.symlink_to(headroom_launcher)
     preflight = subprocess.run([launcher, "--version"], env=env, timeout=10)
     assert preflight.returncode == 127
     assert not (Path(env["HOME"]) / "probes").exists()
     executable(tmp_path / "gh", '#!/bin/sh\nexit 1\n')
-    run = Delivery(tmp_path, env)
+    run = Delivery(tmp_path, env, seed=scheduler_seed)
     run.describe({1: [1], 2: [2]})
     return run
 
