@@ -251,6 +251,7 @@ def test_capacity_round_three_reports_the_worker_grant_for_an_ordinary_run(worke
     pytest.param(("-qo", "addopts=--noconftest", "-n3"), id="quiet"),
     pytest.param(("-voaddopts=--noconftest", "-n3"), id="verbose"),
     pytest.param(("-qo", "addopts=--noconftest -n3 --"), id="end-of-options"),
+    pytest.param(("-p", "no:__main__", "-qo", "addopts=--noconftest", "-n3"), id="plugin-exclusion"),
 ])
 def test_capacity_round_three_rejects_combined_overrides_before_workers_start(
     worker_sandbox, monkeypatch, source, flags,
