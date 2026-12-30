@@ -38,7 +38,7 @@ Security-review checks for exposure of sensitive data. Correctness-review checks
 
 ## 3. Write the verdict
 
-Use [write-review-report](../write-review-report/SKILL.md) to write one Markdown report at the supplied path, even with zero findings.
+Use [write-review-report](../../internal-skills/write-review-report/SKILL.md) to write one Markdown report at the supplied path, even with zero findings.
 Use `[docs]` as the source tag. Return the verdict path and finding count or report the failure.
 
 The [flowchart](assets/flowchart.md) is for human review. Skip loading it during a run.

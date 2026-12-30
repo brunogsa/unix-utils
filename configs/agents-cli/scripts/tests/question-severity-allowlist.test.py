@@ -13,7 +13,7 @@ import pytest
 
 CLAUDE_DIR = Path(__file__).resolve().parents[2]
 REPO_ROOT = Path(__file__).resolve().parents[4]
-SEARCHED_TREES = ["skills", "formats", "scripts", "lib/review"]
+SEARCHED_TREES = ["skills", "internal-skills", "formats", "scripts", "lib/review"]
 SEARCH_PATTERN = "QUESTION|PERGUNTA"
 
 # Files whose QUESTION use is prose, not a severity value.
@@ -78,7 +78,7 @@ class TestSeverityEnumHoldsNoQuestion:
     @pytest.mark.parametrize("path", [
         "scripts/get-fix-apply-list.py",
         "scripts/tests/get-fix-apply-list.test.py",
-        "skills/write-review-report/references/validator.md",
+        "internal-skills/write-review-report/references/validator.md",
     ])
     def test_should_flag_any_file_outside_the_permanent_allowlist(self, path):
         assert list_disallowed_hits([path]) == [path]

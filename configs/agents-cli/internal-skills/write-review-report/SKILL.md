@@ -8,13 +8,13 @@ user-invocable: false
 
 For a format or rubric request, return only the requested material. Skip evaluation and file writes.
 
-Apply [reviewer standards](../reviewer-standards/SKILL.md) to discovery. Keep the report’s candidate checks separate from the caller’s independent ruling.
+Apply [reviewer standards](../../skills/reviewer-standards/SKILL.md) to discovery. Keep the report’s candidate checks separate from the caller’s independent ruling.
 
 Use the [review report](../../formats/review-report.md) and [finding format](../../formats/finding/FORMAT.md). Check [variants](../../formats/finding/finding-variants.md) for posted threads, planned tests and selections.
 
 For proof findings on another person’s PR, use the [TAC proof format](../../formats/finding/tac-proof-finding.md). Follow the [TAC format](../../formats/tac.md) to find user criteria in the spec or plan and delivery criteria in the plan.
 
-Copy the actual score, evidence and requirement from [proof-review](../proof-review/SKILL.md). Cite the [proof scale](../proof-standards/SKILL.md) for each score.
+Copy the actual score, evidence and requirement from [proof-review](../../skills/proof-review/SKILL.md). Cite the [proof scale](../../skills/proof-standards/SKILL.md) for each score.
 
 For a review, use the scope and evidence fixed for that review, the proposed findings, their routing tags and the exact output path.
 

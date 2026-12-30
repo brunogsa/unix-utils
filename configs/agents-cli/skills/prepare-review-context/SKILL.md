@@ -108,7 +108,7 @@ Assign one owner to each underlying defect. Correctness owns runtime failures, t
 
 One reviewer's measurements can support another reviewer's finding. Merge similar symptoms at different sites only when a single fix addresses them.
 
-For reviews using [write-review-report](../write-review-report/SKILL.md), the writer checks candidates, records rejections and validates the report. Quality-gate separately confirms findings and validates the merged report.
+For reviews using [write-review-report](../../internal-skills/write-review-report/SKILL.md), the writer checks candidates, records rejections and validates the report. Quality-gate separately confirms findings and validates the merged report.
 
 ## Workflow diagram
 

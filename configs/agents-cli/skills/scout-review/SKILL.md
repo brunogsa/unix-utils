@@ -73,7 +73,7 @@ Start with `## Findings`. Write one [finding](../../formats/finding/FORMAT.md) p
 
 - Use `[Recommended][scout]` for a regression or `[Recommended][Pre-Existing][scout]` for inherited behavior, substituting the assigned severity.
 
-- Use the [review writer’s rubric](../write-review-report/SKILL.md) to choose `Important`, `Recommended` or `Nit` by finding type. Never choose by perceived severity.
+- Use the [review writer’s rubric](../../internal-skills/write-review-report/SKILL.md) to choose `Important`, `Recommended` or `Nit` by finding type. Never choose by perceived severity.
   - A shared scale gives `/address-verdicts` the same severity threshold across all reviews in the merged file.
 
 - Put `**Scout task**: #<id>` last, at column 0, after a blank line. The settlement planner uses it to match the live task.
@@ -85,7 +85,7 @@ Start with `## Findings`. Write one [finding](../../formats/finding/FORMAT.md) p
 - With no eligible finding, still write `## Findings`, then the line `No eligible findings among <N> pending scouts.`, with `<N>` the exported count.
   - An empty file triggers another dispatch.
 
-- The caller's shared report validation checks finding bodies. When standalone, request validation of <RUN_DIR>/scout-leg_<ts>.md from [validate-review-report](../validate-review-report/SKILL.md) and report any failures.
+- The caller's shared report validation checks finding bodies. When standalone, request validation of <RUN_DIR>/scout-leg_<ts>.md from [validate-review-report](../../internal-skills/validate-review-report/SKILL.md) and report any failures.
 
 #### `<RUN_DIR>/scout-classification.md`
 

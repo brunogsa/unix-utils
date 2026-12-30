@@ -78,6 +78,6 @@ If the inventory has no applicable rules, report that and continue to the instru
 
 Use the caller's report path and the [finding format](../../formats/finding/FORMAT.md). If you found no issues, say so even if no base instructions applied.
 
-Report any verification you couldn't perform as a gap. Leave reviewed files untouched. For standalone use, run [validate-review-report](../validate-review-report/SKILL.md) to check the report once.
+Report any verification you couldn't perform as a gap. Leave reviewed files untouched. For standalone use, run [validate-review-report](../../internal-skills/validate-review-report/SKILL.md) to check the report once.
 
 The [flowchart](assets/flowchart.md) is for human readers. Do not load it during a review.

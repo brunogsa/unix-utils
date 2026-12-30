@@ -7,6 +7,8 @@ lines-budget: off
 
 The [skill entrypoint](../SKILL.md) defines this procedure. The pseudo-code comments identify the corresponding diagram nodes.
 
+Follow [report validation](../../validate-review-report/SKILL.md) to check the written report.
+
 ## Glossary
 
 The pinned scope fixes which versions of the code to compare and which evidence reviewers may use to assess a proposed finding.
@@ -19,7 +21,7 @@ flowchart TB
     n1 -->|"Yes"| n1a["1a. Return the applicable contract"]
     n1 -->|"No"| n2["2. Evaluate candidate findings against pinned code and evidence"]
     n2 --> n3["3. Write the requested report, including an explicit empty result"]
-    n3 --> n4["4. Run /validate-review-report on the written report"]:::skill
+    n3 --> n4["4. Follow validate-review-report on the written report"]:::skill
     n4 --> n5{"5. Passed?"}:::gate
     n5 -->|"No"| n5a{"5a. First check with correctable violations?"}:::gate
     n5a -->|"Yes"| n5b["5b. Revise the flagged text or JSON examples"]
@@ -40,7 +42,7 @@ if request.format_or_rubric_only:  # 1 ·
 findings, reasons, gaps = evaluate(scope, candidates, evidence)  # 2 ·
 write_report(path, variant, findings, reasons)  # 3 ·
 for attempt in (1, 2):
-    result = run_skill("validate-review-report", path)  # 4 ·
+    result = follow_helper("../../validate-review-report/SKILL.md", path)  # 4 ·
     if result.passed:  # 5 ·
         break
     if attempt == 2 or not can_correct(result):  # 5a ·

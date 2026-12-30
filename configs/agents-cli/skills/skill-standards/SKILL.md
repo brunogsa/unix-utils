@@ -87,7 +87,7 @@ Codex uses `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for
 - [Instruction] Name a callable skill for what the caller wants it to return or do.
   - [Why] Callers choose a skill by name before reading how it works.
 
-  - [Example] `read-plan-tasks` returns the tasks in a plan. `measure-code-changes` measures a diff.
+  - [Example] `read-plan-tasks` returns the tasks in a plan. [measure-code-changes](../../internal-skills/measure-code-changes/SKILL.md) measures a diff.
 
 - [Instruction] CRITICAL: Compare the name and triggers with similar skills. Give each request one clear match.
   - [Why] Overlapping triggers can send a model to the wrong skill.

@@ -18,6 +18,19 @@ Include reasons for merged and dropped candidates. If no findings remain, state 
 
 The [posted-thread](finding/finding-variants.md#posted-thread-report) and [planned-test](finding/finding-variants.md#planned-test-report) variants supply their own headings and fields.
 
+## Local check results
+
+In local metrics and final quality gate reports, put this section before `## Findings`. Give each expected check one row. The gate keeps the metric rows and adds its other checks once. Omit an overall score.
+
+| Check | Result | Evidence or reason |
+| --- | --- | --- |
+| <check> | Passed | <observed result and source> |
+| <check> | Failed | <unmet requirement and source> |
+| <check> | Excluded | <why it does not apply and who or what permits the exclusion> |
+| <check> | Missing | <expected result that was never recorded> |
+
+A required check blocks approval when it fails or its result is missing. A skipped check without an authorized exclusion counts as missing.
+
 ## Merged quality gate report
 
 When a re-review finds only base merges and no new intent finding, the checkpoint contains only the intent-only stamp, empty `## Findings` and final `## Unreviewed commits`.
@@ -26,7 +39,7 @@ All other merged reports have these parts in order.
 
 1. A stamp starts with `Reviewed commit: <REVIEWED>`, a blank line, `Tier: <tier>` and `Runs: <N>`. Optional fields cover prior unreviewed commits, intent digest and intent-only scope.
 
-2. Tooling problems and failed runs precede `## Findings` when present.
+2. List tooling problems and failed runs when present, then [local check results](#local-check-results).
 
 3. `## Findings` continues numbering after the tooling problems. Each [merged finding](finding/finding-variants.md#selection-and-outcomes) has one route.
 

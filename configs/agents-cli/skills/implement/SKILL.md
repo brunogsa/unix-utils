@@ -249,7 +249,7 @@ Both coders run `measure-quality-metrics.py --per-unit`. Prepare before first di
 
 #### 1. Coder metrics tool map
 
-The root reads and prepares the map once per run. Coders cannot dispatch the inspector. Follow [measure-code-changes](../measure-code-changes/SKILL.md) for inspector verification and detector changes. Dispatch inspector only if `/tmp/quality-metrics_<session id>.json` lacks repo/base.
+The root reads and prepares the map once per run. Coders cannot dispatch the inspector. Follow [measure-code-changes](../../internal-skills/measure-code-changes/SKILL.md) for inspector verification and detector changes. Dispatch inspector only if `/tmp/quality-metrics_<session id>.json` lacks repo/base.
 
 Use directory name above main session's `scratchpad` for `session_id`, `<SESSION_ID>` and both lanes' Optional `session-id: <your own session id>` on every coder dispatch.
 

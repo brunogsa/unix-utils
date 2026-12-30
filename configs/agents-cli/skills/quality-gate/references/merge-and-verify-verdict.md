@@ -44,11 +44,13 @@ Stamp `Review scope: intent only` for verdicts skipping code legs on unchanged h
 
 After confirmation, assign one fresh foreground `reviewer` only assembly. Supply exact source paths, confirmed exclusions, k, N, `<RUN_DIR>/merged-findings.md` and [merge rules](merge-review-verdicts.md). It writes only that file, numbered from k+1.
 
+For [local check results](../../../formats/review-report.md#local-check-results), pass the rendered report path returned by metrics-review, the expected checks and their recorded outcomes. Use these inputs as evidence only. Keep them out of the finding count.
+
 For N > 1 or legs without finished runs supply [multi-run rules](failed-runs-and-multi-run-merge.md).
 
 Assemble the verdict in `<RUN_DIR>` first with `cat <RUN_DIR>/stamp.md <tooling> <RUN_DIR>/leg-failures.md <RUN_DIR>/merged-findings.md | ~/unix-utils/configs/agents-cli/scripts/write-atomically.py <RUN_DIR>/assembled.md`.
 
-Only stamp, tooling problems and failed runs precede `## Findings`. Omit `leg-failures.md` without failures.
+Start `merged-findings.md` with the check table immediately before `## Findings`. It follows the stamp, tooling problems and failed runs in the assembled report. Omit `leg-failures.md` without failures.
 
 Copy `<RUN_DIR>/assembled.md` into `<merged path>` with Write because `check-shell-file-writes.py` blocks shell writes.
 

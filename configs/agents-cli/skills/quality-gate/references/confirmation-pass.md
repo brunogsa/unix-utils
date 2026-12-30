@@ -14,7 +14,7 @@ Use [dispatch](../../../formats/review-history.md#dispatch) before forming each 
 
 Start each ready batch as headroom and slots allow. Queue excess work. Keep discovery and judgment independent. Keep the same pending round and pinned SHA throughout.
 
-Send each nonempty batch of outstanding IDs to a fresh sibling `reviewer` in confirmation mode with the [report rubric](../../write-review-report/SKILL.md), pinned evidence and applicable instructions.
+Send each nonempty batch of outstanding IDs to a fresh sibling `reviewer` in confirmation mode with the [report rubric](../../../internal-skills/write-review-report/SKILL.md), pinned evidence and applicable instructions.
 
 Include exact PR target, default branch and parent merge status for base claims. Record unknowns and whether readers would take the wrong action.
 

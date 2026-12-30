@@ -1,6 +1,6 @@
 # Metrics Leg
 
-Prepare inputs once before dispatch. [Metrics-review](../../metrics-review/SKILL.md) workers reuse them on retries.
+Prepare inputs once before dispatch. [Metrics-review](../../../skills/metrics-review/SKILL.md) workers reuse them on retries.
 
 ## 1. Choose measurement scope
 
@@ -26,7 +26,7 @@ Report checks skipped by policy in `mutation_skip_reason` separately from ranges
 
 Budget skips are advisory and leave measurement incomplete. Report surviving mutants, tool failures and required coverage failures separately.
 
-Report `omitted_measurements` separately from findings. [Proof review](../../proof-review/SKILL.md) runs tests, lint checks and builds. Skip the inspector and test setup.
+Report `omitted_measurements` separately from findings. [Proof review](../../../skills/proof-review/SKILL.md) runs tests, lint checks and builds. Skip the inspector and test setup.
 
 ## 1a. Inspect standalone tools
 
@@ -69,7 +69,7 @@ Rerun when the tool or fixture state changes. Keep the original failed result vi
 Run once per base and reviewed SHA, including PR mode. The script reads Git history and source attributes without invoking project tools.
 
 ```sh
-python3 <MEASURE_CODE_CHANGES>/scripts/find-change-coupling.py \
+python3 ~/unix-utils/configs/agents-cli/internal-skills/measure-code-changes/scripts/find-change-coupling.py \
   --repo <REPO_ROOT> --base <BASE> --head <REVIEWED>
 ```
 

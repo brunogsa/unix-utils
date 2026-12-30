@@ -51,7 +51,7 @@ This review covers weak assertions in existing tests and missing scenarios the p
 
 ## 3. Write the verdict
 
-Use [write-review-report](../write-review-report/SKILL.md) to write one Markdown report at the supplied path, even when there are no findings.
+Use [write-review-report](../../internal-skills/write-review-report/SKILL.md) to write one Markdown report at the supplied path, even when there are no findings.
 
 Use `[testing]` as the source tag. Return the verdict path and finding count or report the failure.
 

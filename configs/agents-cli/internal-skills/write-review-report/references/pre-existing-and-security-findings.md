@@ -2,7 +2,7 @@
 
 ## Automatic quality gates
 
-Apply [task standards](../../task-standards/SKILL.md) before filtering by goal or reach. Compare identical inputs on the pinned base and reviewed revision. Use the immediate PR parent for a stack. Report only the new or worsened behavior as a regression under the [anchoring rule](#anchor-regressions) below.
+Apply [task standards](../../../skills/task-standards/SKILL.md) before filtering by goal or reach. Compare identical inputs on the pinned base and reviewed revision. Use the immediate PR parent for a stack. Report only the new or worsened behavior as a regression under the [anchoring rule](#anchor-regressions) below.
 
 For unchanged in-goal defects, preserve `[Pre-Existing]` for separate selection. Keep unrelated inherited defects and uncertain origins outside the verdict. Include the off-diff count for unrelated discoveries. A count alone loses the evidence.
 

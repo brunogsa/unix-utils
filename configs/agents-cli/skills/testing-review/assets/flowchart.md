@@ -19,7 +19,7 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Flowchart
 
-See [review preparation](../../prepare-review-context/SKILL.md) and [report writing](../../write-review-report/SKILL.md).
+See [review preparation](../../prepare-review-context/SKILL.md) and [report writing](../../../internal-skills/write-review-report/SKILL.md).
 
 ```mermaid
 flowchart TD
@@ -37,7 +37,7 @@ flowchart TD
   n4["4. Step 2 · Load /code-standards"]:::skill
   n5["5. Load /test-standards"]:::skill
   n6["6. Judge each flag, test quality and coverage against the source"]
-  n7["7. Step 3 · Run /write-review-report and return the validated result or failure"]:::skill
+  n7["7. Step 3 · Follow write-review-report and return the validated result or failure"]:::skill
 
   n1 --> n2
   n2 -->|"Standalone"| n2a
@@ -88,5 +88,5 @@ def review(request):  # 1 · Request a review.
     load_skill("code-standards")  # 4 · Step 2
     load_skill("test-standards")  # 5 ·
     findings = judge_flags_tests_and_coverage(request)  # 6 ·
-    return run_skill("write-review-report", findings, request.verdict_path)  # 7 · Step 3
+    return follow_helper("../../../internal-skills/write-review-report/SKILL.md", findings, request.verdict_path)  # 7 · Step 3
 ```

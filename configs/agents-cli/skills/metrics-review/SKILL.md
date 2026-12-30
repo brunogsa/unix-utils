@@ -56,7 +56,7 @@ Collect the full PR file count before measuring source. If the PR exceeds the 32
 
 On a repeat review, limit inline findings to the patch showing changes since the last review.
 
-Call [measure-code-changes](../measure-code-changes/SKILL.md) in report-only mode with the exact commit range, execution policy, any decision and ranking from the gate, and any prior report or coverage receipts.
+Call [measure-code-changes](../../internal-skills/measure-code-changes/SKILL.md) in report-only mode with the exact commit range, execution policy, any decision and ranking from the gate, and any prior report or coverage receipts.
 
 After a repair, pass the private report from the same gate with the current decision and ranking. Check `incremental_metrics` for the origin of each measurement.
 
@@ -71,6 +71,10 @@ Give the worker [the metrics lens](references/metrics-lens.md), the prepared rep
 The worker must never repeat measurements, inspect tools again, or rescan history.
 
 ## 3. Verify and return
+
+In the rendered local report the reviewer returns, insert the [local check results](../../formats/review-report.md#local-check-results) immediately before `## Findings`. Add that heading if absent. Preserve finding numbers and leave the numeric report, judge and tooling files untouched.
+
+Account for each expected check even if measurement or review fails. Cite its raw result or explain the gap. A missing or failed required check blocks approval. Return the inventory, evidence and rendered report path to quality-gate.
 
 Check that the verdict and judge files exist and are usable. If measurements ran, the main session runs `check-metrics-judge-coverage.py` against the numeric report and judge file.
 

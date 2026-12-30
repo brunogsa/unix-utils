@@ -36,9 +36,9 @@ The [preparation script](scripts/prep-refactor-context.py) tries the explicit ba
 
 Its [tests](scripts/tests/) cover standalone preparation. It compares the merge base with the working tree. On an empty scope or preparation failure, report the reason and stop.
 
-With `--metrics`, call [measure-code-changes](../measure-code-changes/SKILL.md) with the resolved base, HEAD and session ID. Use its numeric report when available and record the reason for a missing measurement.
+With `--metrics`, call [measure-code-changes](../../internal-skills/measure-code-changes/SKILL.md) with the resolved base, HEAD and session ID. Use its numeric report when available and record the reason for a missing measurement.
 
-If the repository declares no layers, prepare the [inferred layer map](../measure-code-changes/SKILL.md) before dispatch. If no usable map or inference exists, report the gap and review observable structure.
+If the repository declares no layers, prepare the [inferred layer map](../../internal-skills/measure-code-changes/SKILL.md) before dispatch. If no usable map or inference exists, report the gap and review observable structure.
 
 Reserve a new path in the current directory named `review_refactor_<branch-slug>_<timestamp>.md`. Replace slashes in the branch name with hyphens. Keep the prefix so `address-verdicts` can find the file.
 
@@ -74,7 +74,7 @@ Propose changes within the reviewed scope that preserve behavior. Cite the exact
 
 A duplication finding can name copies outside the diff if fixing only the changed copy would leave the same maintenance problem.
 
-Write to the exact output path in English using the [report format](../../formats/review-report.md). Choose severity with the [review writer’s rubric](../write-review-report/SKILL.md). Put severity before the routing tag.
+Write to the exact output path in English using the [report format](../../formats/review-report.md). Choose severity with the [review writer’s rubric](../../internal-skills/write-review-report/SKILL.md). Put severity before the routing tag.
 
 Add `[LINTER GAP]` after those tags for gaps a lint rule could catch. When the verdict is empty, put `No findings.` under `## Findings`.
 
@@ -84,7 +84,7 @@ Return the verdict path, count, one title per finding, and one `Scout:` line per
 
 If the verdict is missing or empty, retry the reviewer once. If the retry fails, report that the findings are unavailable.
 
-Run [validate-review-report](../validate-review-report/SKILL.md) on the report file. Revise any finding text it flags and recheck at most twice.
+Run [validate-review-report](../../internal-skills/validate-review-report/SKILL.md) on the report file. Revise any finding text it flags and recheck at most twice.
 
 Read the entire verdict. Print its path, one line per finding, and any remaining violations in the finding text. Record each Scout about competing conventions in the tasklist. Stop after the report.
 

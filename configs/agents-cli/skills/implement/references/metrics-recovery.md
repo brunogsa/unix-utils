@@ -6,7 +6,7 @@
 
 The coder reports each tooling problem as an `ask` record in its Ask field. It never asks the human.
 
-Follow [measure-code-changes](../../measure-code-changes/SKILL.md) for repair and deferral. The main session fixes tools in every mode unless the user explicitly requests `defer`.
+Follow [measure-code-changes](../../../internal-skills/measure-code-changes/SKILL.md) for repair and deferral. The main session fixes tools in every mode unless the user explicitly requests `defer`.
 
 Never re-dispatch the same task. The coder committed its change to HEAD before sending the `ask`.
 

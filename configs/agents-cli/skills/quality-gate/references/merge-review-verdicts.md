@@ -15,6 +15,10 @@ Use the exact paths the main agent supplies per [Merge the legs' files](merge-an
 
 ## Layout
 
+Start `<RUN_DIR>/merged-findings.md` with the [local check results](../../../formats/review-report.md#local-check-results) immediately before `## Findings`. Follow the format’s intent-only checkpoint exception.
+
+Reconcile the prepared inventory with the local metrics rows and raw sources from every leg. Include each expected check once. Distinguish missing checks from failures. Both block approval for required checks. Exclude these rows from finding counts, confirmation and numbering.
+
 Use the [finding format](../../../formats/finding/FORMAT.md) with its four-part body and budget. Omit the template header.
 
 - Use one numbered list, `### k+1.`, `### k+2.`, ..., in the template's severity order. When `k` is 0, start at `### 1.`.
@@ -85,7 +89,7 @@ The checker below skips `[test-sdd]` findings, which follow test-sdd's own schem
 
 ## Check and return
 
-Request validation of <RUN_DIR>/merged-findings.md from [validate-review-report](../../validate-review-report/SKILL.md) and save its exit status.
+Request validation of <RUN_DIR>/merged-findings.md from [validate-review-report](../../../internal-skills/validate-review-report/SKILL.md) and save its exit status.
 
 - On exit 1, rewrite only the flagged findings, at most twice, then report any leftovers.
 

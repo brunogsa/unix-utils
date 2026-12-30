@@ -109,7 +109,7 @@ End each comment with an action the author can take. Observations like "this is 
 
 Report those failures as IMPORTANT or RECOMMENDED, following the rules shared by all reviewers.
 
-**DO** flag typos users can see, misleading names and formatting problems a checker confirms in comments retained by [docs-review](../../docs-review/SKILL.md).
+**DO** flag typos users can see, misleading names and formatting problems a checker confirms in comments retained by [docs-review](../../../skills/docs-review/SKILL.md).
 
 Leave routine formatting to the linter so reviewers can focus on issues tools miss.
 

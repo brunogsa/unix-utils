@@ -841,7 +841,7 @@ flowchart TB
 
 Review verdict files default to `review_<skill>_<branch>_<timestamp>.md` in the checkout. Caller-owned paths can also point into a scratch directory. Standard findings use a numbered heading with rank and location plus a priority tag, summary, suggestion, and trade-off.
 
-Posted threads carry provenance, source links, and quoted history. Planned-test findings carry their own test details. The applicable mark, pending verification evidence, and final outcome can be added in place. [Report writer](skills/write-review-report/SKILL.md) · [Report validator](skills/validate-review-report/SKILL.md) · [Address findings](skills/address-verdicts/SKILL.md)
+Posted threads carry provenance, source links, and quoted history. Planned-test findings carry their own test details. The applicable mark, pending verification evidence, and final outcome can be added in place. [Report writer](internal-skills/write-review-report/SKILL.md) · [Report validator](internal-skills/validate-review-report/SKILL.md) · [Address findings](skills/address-verdicts/SKILL.md)
 
 A fresh LLM judge always checks the findings and fixes, even when the user declines every optional review. For posted threads, `address-pr-comments` sends selected findings to `address-verdicts` and owns the joint check of fixes and replies.
 

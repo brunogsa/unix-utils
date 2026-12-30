@@ -26,7 +26,7 @@ The main session handles the request because subagents never start services or a
 
 7. If the build still fails, score coverage at 0% because the build failed. Name the service or step in the reason. Never report `not measured`.
 
-8. Tell the reviewer what happened in the repository’s test setup. The reviewer records it as a `[Harness]` finding ([judge file](../../metrics-review/SKILL.md)).
+8. Tell the reviewer what happened in the repository’s test setup. The reviewer records it as a `[Harness]` finding ([judge file](../../../skills/metrics-review/SKILL.md)).
    - The reviewer quotes the destructive or missing setup step with its `path:line` and names the fix to make in the repository.
    - Report every workaround for a skipped hook, even if the next measurement succeeds.
    - The main session’s workaround fixes one run. A repository fix lets future runs measure coverage without it.

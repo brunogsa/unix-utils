@@ -69,7 +69,7 @@ Use these checklists alongside `review-principles.md` for code review.
 - Outdated comments referencing removed/renamed code
 - Any TODO/FIXME/HACK comment, even if tracked. Keep deferred work in the tracker.
 - Misleading descriptions of functions or parameters in docstrings
-- Comments outside the [code-comment-standards](../../code-comment-standards/SKILL.md) keep-list
+- Comments outside the [code-comment-standards](../../../skills/code-comment-standards/SKILL.md) keep-list
 - Comments explaining unexpected behavior in our code that a rename, extraction or type could clarify
 - Side effects and critical assumptions explained only in a comment. Ask for a name, type, test or check, never for more comments.
 - Comments likely to become stale as the code changes. Prefer tests or logs.
@@ -102,7 +102,7 @@ Use these checklists alongside `review-principles.md` for code review.
 - Unused code, including imports and functions with no callers
 - Dependencies without an exact version, including version ranges
 - Loops that perform I/O without logging progress
-- Domain terms named inconsistently or missing from the repository's shared vocabulary reference. Record new domain terms there. For a document's glossary, see [Glossaries](../../doc-sections-standards/SKILL.md).
+- Domain terms named inconsistently or missing from the repository's shared vocabulary reference. Record new domain terms there. For a document's glossary, see [Glossaries](../../../skills/doc-sections-standards/SKILL.md).
 
 ---
 

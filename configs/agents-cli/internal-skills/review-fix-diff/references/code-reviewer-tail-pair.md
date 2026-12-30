@@ -24,7 +24,7 @@ Use `review_refactor_*` for `refactor`. Use `review_auto-review_*` with distinct
 
 Follow the [review rules](../../../skills/prepare-review-context/SKILL.md) for shared evidence, report format and permitted changes. Abort if anyone makes an unauthorized change.
 
-Reuse validation results for correctness and testing. The coordinator runs [validate-review-report](../../../skills/validate-review-report/SKILL.md) on the refactor report.
+Reuse validation results for correctness and testing. The coordinator runs [validate-review-report](../../validate-review-report/SKILL.md) on the refactor report.
 
 Release discovery workers. Independently confirm each new or disputed candidate once across reports. Retain IDs, reasons, duplicates and advisory results. Keep failed or missing reports and confirmations incomplete.
 
