@@ -77,7 +77,7 @@ Repeat [designated judgments](references/prepare-and-dispatch.md#dispatch-the-re
 
 Give [proof-review](../proof-review/SKILL.md) and [pr-proof-section](../pr-proof-section/SKILL.md) the tier for evidence and PR guide file/line limits.
 
-Without a PR omit the read list from verdict findings. This omission causes neither failure nor finding.
+Without a PR, omit the read list from verdict findings without triggering failures or findings.
 
 ## 1. Validate arguments and resolve the review base
 
@@ -97,7 +97,7 @@ Print paths and absent kinds. Skip `compare-plan-and-tests` without a plan.
 
 ## 3. Prepare shared inputs, then dispatch the legs
 
-Create `<RUN_DIR>` inside the session scratchpad. Its grandparent names the session.
+Create `<RUN_DIR>` in the session scratchpad. Its grandparent names the session.
 
 Follow [dispatch](../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md).
 
@@ -252,7 +252,7 @@ Use apply ledger for application time, TDD batches, units and observed RED and G
 
 Recap each finding in one line with `quality-gate#N [<lens>] (<file>:<lines>)` or fallback `<lens>#N (...)`.
 
-Give each applied SHA and each invalid finding's evidence and reason.
+List applied SHAs and each invalid finding's evidence and reason.
 
 Count applied, skipped, invalid and unresolved by severity.
 
@@ -260,7 +260,7 @@ Include confirmation results and unresolved IDs with reasons.
 
 Report-only groups non-planned-test findings under `Not judged` for selection. Explain unannotated findings stay untouched.
 
-Tell the developer they can mark findings `[AI!]` for a later `/address-verdicts` run or rerun `/quality-gate --auto`.
+Offer developers two options. Mark findings `[AI!]` for later `/address-verdicts` or rerun `/quality-gate --auto`.
 
 Report optional fixes against the shared limit. Separate inherited work and exempt mandatory repairs. Link decisions. Count dismissals or print `dismissed: not counted (no judge file)`.
 
@@ -296,4 +296,4 @@ For design background see [review dispatch and fixes](references/dispatch-and-ap
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) shows the workflow for human readers. Skip loading the diagram. Regenerate on workflow changes.
+Skip loading [`assets/flowchart.md`](assets/flowchart.md). Regenerate it for readers on workflow changes.

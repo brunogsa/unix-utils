@@ -4,9 +4,9 @@
 
 Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. Add `Prepared CI evidence: <ci-evidence.json>` or its absence reason to proof.
 
-1. Pin the repository root, merge base, reviewed SHA, and comparison start. Run [prepare-review-context](../../prepare-review-context/SKILL.md) to write the context.
+1. Pin the repository root, merge base, reviewed SHA, and comparison start. Write the context with [prepare-review-context](../../prepare-review-context/SKILL.md).
 
-   For repairs, compare against the prior revision. For separate incremental reviews, use the last valid stamp and `--exclude-through <base-tip>`.
+   Compare repairs against the prior revision. For separate incremental reviews, use the last valid stamp and `--exclude-through <base-tip>`.
 
    For full PR review, match the adapter's snapshot URL, clone, merge base, base tip and head. Then reuse its patch with `--diff-file`.
 

@@ -9,7 +9,7 @@ description: "Apply review_*.md findings and mark APPLIED/SKIPPED in place. With
 /address-verdicts [<which ones> | --marked-in <verdict-file>] [--auto] [--test-cmd <cmd>]
 ```
 
-Match `<which ones>` against the available findings in this order.
+Match `<which ones>` to available findings in order.
 
 - `all` selects every finding in every located verdict file on the current branch.
 - Select findings by review type (lens) with `refactor`, `auto-review`, `test-sdd`, `metrics` or `scout`. §1 chooses the merged or standalone file.
@@ -17,7 +17,7 @@ Match `<which ones>` against the available findings in this order.
 
 - A severity floor such as `important`, `important+`, `recommended+` or `nit+` selects every finding at or above it. The report must include severity labels as described in §2.
 
-- An explicit list selects findings by their numbers, titles, or file:line identifiers in the report.
+- An explicit list selects findings by report number, title or file:line identifier.
   - A verdict path selects that exact version. Otherwise §1 chooses the newest file for each lens.
 
 Use `--auto` and `--test-cmd` for unattended runs.

@@ -25,7 +25,7 @@ Mark eligible inherited findings `[Pre-Existing]`. Keep operational diagnostics 
 
 ## Anchor line
 
-Open each code finding's body with one **Anchor** line directly below the heading, before the four parts.
+Start each code finding with one **Anchor** line directly below its heading, before the four parts.
 
 Like a GitHub review comment, the anchor identifies the reviewed commit, line range and side.
 
@@ -39,7 +39,7 @@ Like a GitHub review comment, the anchor identifies the reviewed commit, line ra
 
 - Use `RIGHT` for lines in the reviewed commit. Use `LEFT` only for removed lines, numbered in the reviewed commit's parent.
 
-- Even if the heading omits the path, as a merged finding might, anchor the main location here. Keep the other locations in `**Sites file**`.
+- Anchor the main location even when a merged heading omits the path. Keep other locations in `**Sites file**`.
 
 - Only code findings take an anchor. Metrics, intent, proof and verification evidence findings need none.
 
@@ -67,7 +67,7 @@ Give each defect its own finding if the author can resolve or reject it independ
 
     - Bad: *"The per-client grid fills y 0-19, but widgets already sit at y=6."* Good: *"The 18 new client widgets land on top of 5 existing dashboard widgets."*
 
-  - A reader who stops after the summary must know whether the problem blocks them.
+  - The summary alone must tell readers whether the problem blocks them.
 
   - If the finding depends on an unfamiliar sequence of events, explain it before stating the problem. Use one paragraph of up to four sentences.
 
@@ -76,7 +76,7 @@ Give each defect its own finding if the author can resolve or reject it independ
 - **Sugestão** / **Suggestion**: the fix, shown as code whenever possible.
   - Prefer a `suggestion` fence when the replacement fits the commented lines. GitHub shows a before-and-after diff the author can apply, so the current state needs no explanation.
 
-  - Use a `diff` block with `-`/`+` if the change cannot fit on the lines you commented on or touches another file.
+  - Use a `diff` block with `-`/`+` if the change extends beyond the commented lines or touches another file.
 
   - Add at most one paragraph of 1 to 4 sentences or 2 to 5 bullets and sub-bullets of 1 to 2 sentences each. Omit prose if the code suffices.
 
@@ -91,7 +91,7 @@ The severity shows urgency, the summary identifies the problem, Sugestão gives 
 
 Limit each body to **≤512 characters**. An IMPORTANT finding may use **≤1024 characters and ≤16 lines**.
 
-Exclude fenced code blocks from both limits so reviewers can show the diff without sacrificing space for the explanation.
+Exclude fenced code blocks from both limits to leave room for explanations.
 
 Never pad to reach the budget.
 
