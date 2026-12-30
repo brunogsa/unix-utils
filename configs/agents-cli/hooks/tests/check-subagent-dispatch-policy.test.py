@@ -320,6 +320,35 @@ def _load_codex_model_map():
 
 
 CODEX_MODEL_MAP = _load_codex_model_map()
+
+
+@pytest.fixture(params=["claude", "codex"])
+def review_child(request, tmp_path):
+    _write_agent(tmp_path, "reviewer", "---\nname: reviewer\nallowedSubagents: spec-writer\n---\n")
+    _write_agent(tmp_path, "old-spec-writer", "---\nname: spec-writer\nmodel: sonnet\n---\n")
+    _write_agent(tmp_path, "plan-writer", "---\nname: plan-writer\nmodel: sonnet\n---\n")
+
+    def dispatch(role):
+        if request.param == "claude":
+            result = _run_guard({"subagent_type": role, "model": "sonnet"}, tmp_path, caller_agent_type="reviewer")
+        else:
+            result = _run_codex_guard(
+                {"agent_type": role, "model": CODEX_MODEL_MAP["sonnet"], "fork_turns": "none"},
+                tmp_path, caller_agent_type="reviewer",
+            )
+        assert result.returncode == 0, result.stderr
+        return _decision(result)
+
+    return dispatch
+
+
+@pytest.mark.parametrize("role", [
+    pytest.param("old-spec-writer", id="stale filename alias"),
+    pytest.param("plan-writer", id="undeclared child with the same model"),
+])
+def test_reviewer_may_only_dispatch_the_declared_child_by_its_current_name(review_child, role):
+    assert review_child("spec-writer") == "allow"
+    assert review_child(role) == "deny"
 CODEX_TURN_ID = "019a7c3e-5b21-7d40-9f8e-2c6b1a4d8e90"
 
 SONNET_ONLY_AGENT = """---

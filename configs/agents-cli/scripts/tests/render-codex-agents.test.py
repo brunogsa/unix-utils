@@ -27,6 +27,8 @@ sys.path.insert(0, str(SCRIPT.parent / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
 HARNESS = SCRIPT.parent.parent
 REAL_AGENTS = HARNESS / "agents"
+sys.path.insert(0, str(HARNESS / "lib" / "review" / "scripts"))
+operations = importlib.import_module("agent_operations")
 REAL_CODEX_AGENTS = HARNESS / "codex" / "agents"
 REAL_RENDERED = HARNESS / ".generated" / "codex-agents"
 REPO_ROOT = HARNESS.parent.parent
@@ -257,6 +259,91 @@ def load_script_module():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture(params=["claude", "codex"])
+def review_dispatch(request):
+    renderer = load_script_module()
+    source = REAL_AGENTS / "reviewer.md"
+    fields, _ = renderer.split_frontmatter(source.read_text(), source)
+    _, rendered = renderer.render_agent(source)
+    codex = tomllib.loads(rendered)
+    pins = {
+        "claude": (fields["model"], fields["effort"]),
+        "codex": (codex["model"], codex["model_reasoning_effort"]),
+    }
+    model, effort = pins[request.param]
+    policy = {
+        "role": fields["name"],
+        "operation": "inspect",
+        "mode": "review",
+        "target": "src/cart.py",
+        "model": model,
+        "effort": effort,
+        "tools": ["Read", "Grep"],
+        "children": [fields["allowedSubagents"]],
+    }
+    call = dict(policy, tools=["Read"], children=["custom-advisor"])
+    return request.param, [policy], call
+
+
+REQUIRED_LIMITS = frozenset({"mode", "target", "model", "effort", "tools", "children"})
+
+
+def test_allows_review_with_the_declared_child_and_a_subset_of_tools(review_dispatch):
+    client, policies, call = review_dispatch
+    assert operations.authorize_operation(client, policies, call, REQUIRED_LIMITS) == "dispatch"
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    pytest.param("role", "diff-reviewer", id="stale role alias"),
+    pytest.param("children", ["custom-advisor", "plan-writer"], id="undeclared child"),
+])
+def test_refuses_stale_role_aliases_or_undeclared_children(review_dispatch, field, value):
+    client, policies, call = review_dispatch
+    assert operations.authorize_operation(client, policies, {**call, field: value}, REQUIRED_LIMITS) == "deny"
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    pytest.param("operation", "publish", id="undeclared operation"),
+    pytest.param("mode", "edit", id="editing during review"),
+    pytest.param("target", "src/billing.py", id="different target"),
+    pytest.param("model", "haiku", id="different model"),
+    pytest.param("effort", "low", id="different effort"),
+    pytest.param("tools", ["Read", "Edit"], id="unapproved edit tool"),
+])
+def test_refuses_calls_outside_the_declared_operation(review_dispatch, field, value):
+    client, policies, call = review_dispatch
+    assert operations.authorize_operation(client, policies, {**call, field: value}, REQUIRED_LIMITS) == "deny"
+
+
+@pytest.mark.parametrize("missing", sorted(REQUIRED_LIMITS))
+def test_denies_an_operation_if_the_client_cannot_enforce_its_scope(review_dispatch, missing):
+    client, policies, call = review_dispatch
+    assert operations.authorize_operation(client, policies, call, REQUIRED_LIMITS - {missing}) == "deny"
+
+
+@pytest.fixture(params=["claude", "codex"])
+def specialist_calls(request):
+    return [
+        {"client": request.param, "role": "reviewer", "operation": "inspect", "call_id": "cart"},
+        {"client": request.param, "role": "reviewer", "operation": "confirm", "call_id": "finding"},
+        {"client": request.param, "role": "reviewer", "operation": "inspect", "call_id": "billing"},
+    ]
+
+
+def test_identifies_each_allowed_operation_and_its_cost_independently(specialist_calls):
+    report = {"total_usd": 0.875, "calls_usd": {"finding": 0.5, "billing": 0.25, "cart": 0.125}}
+    assert operations.operation_costs(specialist_calls, report) == {"inspect": 0.375, "confirm": 0.5}
+
+
+@pytest.mark.parametrize("report", [
+    pytest.param({"total_usd": 0.75}, id="total alone"),
+    pytest.param({"total_usd": 0.75, "calls_usd": {"cart": 0.375, "finding": 0.375}}, id="missing call"),
+])
+def test_rejects_a_report_without_the_cost_of_every_call(specialist_calls, report):
+    with pytest.raises(ValueError):
+        operations.operation_costs(specialist_calls, report)
 
 
 def test_render_succeeds_when_another_render_removes_the_same_deleted_agent_file_first(
