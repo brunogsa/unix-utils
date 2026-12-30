@@ -266,9 +266,12 @@ class RolloutEntry:
 
     @cached_property
     def cost(self):
-        if self.metadata is None:
+        if self.metadata is None or self.metadata.history_start_ordinal is None:
             return UNKNOWN_COST
-        return read_rollout_usage(self.path, start_ordinal=self.metadata.history_start_ordinal)
+        return cached_rollout_cost(
+            self.path, revision=self.revision, start_ordinal=self.metadata.history_start_ordinal,
+            usage_cache=cached_rollout_usage,
+        )
 
 
 def candidate_metadata(path, *, start_epoch, previous):
@@ -574,13 +577,16 @@ def cached_parent_usage(_cache_key):
     return CachedRolloutUsage()
 
 
-@lru_cache(maxsize=1024)
-def cached_rollout_cost(path, *, revision, start_ordinal, usage_cache):
+def rollout_cost_for_revision(path, *, revision, start_ordinal, usage_cache):
     with path.open("rb") as stream:
         file = os.fstat(stream.fileno())
         cache_key = (path, file.st_dev, file.st_ino, start_ordinal)
         cached = usage_cache(cache_key)
         return cached.read_cost(stream, start_ordinal=start_ordinal)
+
+
+cached_rollout_cost = lru_cache(maxsize=1024)(rollout_cost_for_revision)
+cached_parent_cost = lru_cache(maxsize=1)(rollout_cost_for_revision)
 
 
 def read_rollout_usage(path, *, start_ordinal, usage_cache=cached_rollout_usage):
@@ -589,7 +595,8 @@ def read_rollout_usage(path, *, start_ordinal, usage_cache=cached_rollout_usage)
     if start_ordinal is None:
         return UNKNOWN_COST
     try:
-        return cached_rollout_cost(
+        read_cost = cached_parent_cost if usage_cache is cached_parent_usage else cached_rollout_cost
+        return read_cost(
             path, revision=rollout_revision(path.stat()), start_ordinal=start_ordinal, usage_cache=usage_cache,
         )
     except OSError:
@@ -605,4 +612,8 @@ def descendant_costs(*, sessions_root, parent_thread_id, now_epoch):
         return
     records = {path: entry.metadata for path, entry in candidates.items()}
     for path, _ in descendants_by_metadata(records, parent_thread_id=parent_thread_id):
-        yield candidates[path].cost
+        try:
+            cost = candidates[path].cost
+        except OSError:
+            cost = UNKNOWN_COST
+        yield cost
