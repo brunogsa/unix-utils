@@ -9,7 +9,7 @@ from assignment_checkout import verified_directory
 from delivery_checkpoint import pause_checkpoint, read_records, run_directory
 from delivery_plan import Hold, git, read_plan, ready_base
 from heavy_capacity import claim_resources, task_estimate
-from machine.machine_capacity import WaitTimes, try_lock, worker_budget
+from machine.machine_capacity import WaitTimes, slot_environment, try_lock, worker_budget
 from machine_headroom import NoCpuCapacity, probe_headroom
 from worker_recovery import held_changes, worker_attempt
 
@@ -139,7 +139,7 @@ def start_worker(*, request, task, invocation, leases, waits):
         estimate=estimate, verdict=verdict, leases=leases, workers=workers, waits=waits,
     )
     environment = worker_environment(worker)
-    environment["UNIX_UTILS_WORKER_SLOTS"] = claims
+    environment.update(slot_environment(claims))
     directory = run_directory(request["run"])
     coordinator = try_lock(directory / "coordinator.lock")
     if coordinator is None:

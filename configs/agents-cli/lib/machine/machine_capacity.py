@@ -137,8 +137,8 @@ def worker_budget():
 
 
 def try_lock(path):
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-    slot = os.fdopen(descriptor, "a")
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    slot = os.fdopen(descriptor, "r+")
     try:
         fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -184,10 +184,11 @@ def slot_path(directory, index, depth):
     return directory / (f"{index}.{depth}" if depth else str(index))
 
 
-def task_slots(directory, offer):
-    claims = os.environ.get("UNIX_UTILS_WORKER_SLOTS")
-    if claims is None:
-        return range(offer), 0
+def slot_environment(claims):
+    return {"UNIX_UTILS_WORKER_SLOTS": claims, "UNIX_UTILS_WORKER_SLOT_DIR": str(slot_directory())}
+
+
+def validated_slots(*, directory, claims):
     if not re.fullmatch(r"[0-9]+/[a-f0-9]{32}/[0-9]+(,[0-9]+)*", claims):
         raise ValueError("Invalid inherited CPU allowance")
     level, token, seats = claims.split("/")
@@ -203,7 +204,18 @@ def task_slots(directory, offer):
         if stale is not None:
             stale.close()
             raise ValueError("Released CPU allowance")
-    return [index for index in indices if index < offer], depth + 1
+    return indices, depth + 1
+
+
+def task_slots(directory, offer):
+    claims = os.environ.get("UNIX_UTILS_WORKER_SLOTS")
+    if claims is None:
+        return range(offer), 0
+    origin = Path(os.environ.get("UNIX_UTILS_WORKER_SLOT_DIR", str(directory)))
+    indices, depth = validated_slots(directory=origin, claims=claims)
+    if origin != directory:
+        return range(offer), 0
+    return [index for index in indices if index < offer], depth
 
 
 def reserve_slots(*, directory, indices, depth, count, leases):
@@ -214,8 +226,9 @@ def reserve_slots(*, directory, indices, depth, count, leases):
         if slot is None:
             continue
         leases.enter_context(slot)
-        slot.truncate(0)
+        slot.seek(0)
         slot.write(token)
+        slot.truncate()
         slot.flush()
         slots[index] = slot.fileno()
         if len(slots) == count:

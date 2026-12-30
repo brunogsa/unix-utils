@@ -145,15 +145,15 @@ def reserve_workers(*, count, budget, locks):
         while time.monotonic() < deadline:
             allocated = reserve_standalone(count=count, budget=budget, locks=locks)
             if allocated:
-                return allocated
+                return allocated, {}
             time.sleep(0.2)
         raise pytest.UsageError("No shared pytest slots became available within 300 seconds")
     waits = capacity.WaitTimes()
     request = capacity.CpuRequest(count=count, offer=budget, partial=True)
     while True:
         try:
-            _, descriptors = capacity.admit(leases=locks, request=request, waits=waits)
-            return len(descriptors)
+            claims, descriptors = capacity.admit(leases=locks, request=request, waits=waits)
+            return len(descriptors), capacity.slot_environment(claims)
         except (BlockingIOError, capacity.DecisionBusy) as error:
             if time.monotonic() >= deadline:
                 raise pytest.UsageError(str(error)) from error
@@ -167,8 +167,9 @@ def pytest_cmdline_main(config):
     if hasattr(config, "workerinput"):
         return (yield)
     if config.option.collectonly:
-        os.environ.pop("UNIX_UTILS_WORKER_SLOTS", None)
-        return (yield)
+        with pytest.MonkeyPatch.context() as environment:
+            environment.delenv("UNIX_UTILS_WORKER_SLOTS", raising=False)
+            return (yield)
     requested = config.getoption("numprocesses", None)
     if config.getoption("tx", []):
         raise pytest.UsageError("Use -n to request local pytest workers")
@@ -177,9 +178,10 @@ def pytest_cmdline_main(config):
         raise pytest.UsageError("Two logical CPUs must stay free")
     parallel = requested and not config.option.usepdb
     count = requested_workers(requested=requested, maximum=config.option.maxprocesses, budget=budget) if parallel else 1
-    with ExitStack() as locks:
-        granted = reserve_workers(count=count, budget=budget, locks=locks)
-        os.environ.pop("UNIX_UTILS_WORKER_SLOTS", None)
+    with ExitStack() as locks, pytest.MonkeyPatch.context() as environment:
+        granted, variables = reserve_workers(count=count, budget=budget, locks=locks)
+        for name, value in variables.items():
+            environment.setenv(name, value)
         if parallel:
             config.option.numprocesses = granted
         return (yield)

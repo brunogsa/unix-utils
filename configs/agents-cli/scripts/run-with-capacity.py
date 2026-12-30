@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/implement/s
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 capacity = import_module("heavy_capacity")
 headroom = import_module("machine_headroom")
-from machine.machine_capacity import WaitTimes
+from machine.machine_capacity import WaitTimes, slot_environment
 
 
 def parse_command():
@@ -54,7 +54,7 @@ def main():
         estimate, timeout, command = parse_command()
         with ExitStack() as leases:
             claims, descriptors = wait_for_capacity(estimate=estimate, timeout=timeout, leases=leases)
-            environment = dict(os.environ, UNIX_UTILS_WORKER_SLOTS=claims)
+            environment = {**os.environ, **slot_environment(claims)}
             return subprocess.call(command, env=environment, pass_fds=descriptors)
     except (OSError, ValueError) as error:
         print(f"Capacity held. {error}", file=sys.stderr)

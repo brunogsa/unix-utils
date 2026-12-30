@@ -2,6 +2,7 @@
 
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -112,6 +113,9 @@ def refuse_to_run(headroom_gate, gate_stdout):
 
 
 def launch_pytest(command, log):
+    for option in [*shlex.split(os.environ.get("PYTEST_ADDOPTS", "")), *command]:
+        if option.partition("=")[0] in ("--noconftest", "--confcutdir"):
+            raise ValueError(f"{option} can disable pytest worker admission")
     executable = command[0]
     if shutil.which(executable) is None:
         log.write(f"{executable}: command not found\n".encode())
