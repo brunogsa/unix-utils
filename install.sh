@@ -25,6 +25,7 @@ echo "Detected OS: $OS"
 # detaching it from the repo (same caveat as settings.json).
 ln -sf ~/unix-utils/configs/git/.gitconfig ~/.gitconfig
 
+install_core_utilities() {
 # Install package manager if needed (macOS only)
 if [[ "$OS" == "macos" ]] && ! command -v brew &> /dev/null; then
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
@@ -56,7 +57,10 @@ if [[ "$OS" == "linux" ]]; then
     # paplay
     sudo apt-get install -y sound-theme-freedesktop pulseaudio-utils
 fi
+}
+install_core_utilities
 
+install_desktop_apps() {
 # macOS-specific: CPU/RAM/Disc/Network monitor
 if [[ "$OS" == "macos" ]]; then
     brew install stats
@@ -107,7 +111,10 @@ elif [[ "$OS" == "linux" ]]; then
 fi
 
 espanso restart
+}
+install_desktop_apps
 
+install_infrastructure_tools() {
 # Docker
 if [[ "$OS" == "macos" ]]; then
     if [ -d "/Applications/Docker.app" ]; then
@@ -175,6 +182,8 @@ elif [[ "$OS" == "linux" ]]; then
         sudo apt-get update && sudo apt-get install -y terraform
     fi
 fi
+}
+install_infrastructure_tools
 
 # macOS-specific: qView image viewer + set as default for
 # PNG/JPEG
@@ -191,6 +200,7 @@ if [[ "$OS" == "linux" ]]; then
     ln -sf ~/unix-utils/configs/xubuntu/xfce4-keyboard-shortcuts.xml ~/.config/xfce4/xfconf/xfce-perchannel-xml/
 fi
 
+install_development_tools() {
 # Development tools (needed for neovim)
 if [[ "$OS" == "macos" ]]; then
     brew install shellcheck luacheck lua-language-server
@@ -293,7 +303,10 @@ if ! printf 'true\n' | shfmt --to-json -ln=zsh >/dev/null 2>&1; then
     echo 'Install shfmt with Zsh JSON support and make it available on PATH.' >&2
     exit 1
 fi
+}
+install_development_tools
 
+install_node_and_agent_clis() {
 # Node 22: dependency-cruiser 18.7.2 needs Node ^22, ^24, >=26.
 # Skipped when Node on PATH is already 22 or newer.
 if ! command -v node &> /dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]; then
@@ -325,6 +338,8 @@ if command -v codex >/dev/null 2>&1; then
     codex plugin add slack@openai-curated-remote ||
         echo "[MANUAL] Install the Slack plugin with: codex plugin add slack@openai-curated-remote" >&2
 fi
+}
+install_node_and_agent_clis
 
 # Undo the OpenCode and Gemini CLI setup an earlier install.sh
 # left behind.
@@ -403,6 +418,7 @@ npm install --prefix ~/unix-utils/configs/agents-cli/scripts/quality_metrics/nod
 npm install -g ccstatusline
 npm install -g ccburn
 
+install_python_tools() {
 # Python CLI tools (pipx)
 
 # lizard: touched-function metrics (not Bash). The version
@@ -475,6 +491,8 @@ if python3 -m pip install --user 'markdown-it-py>=3,<5' &> /dev/null \
 else
     echo "WARNING: markdown-it-py install failed; check-resource-links.py will fail to import markdown_it" >&2
 fi
+}
+install_python_tools
 
 mkdir -p ~/.claude
 for resource in formats internal-skills; do
