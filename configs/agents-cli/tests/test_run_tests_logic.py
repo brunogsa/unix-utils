@@ -124,11 +124,14 @@ def test_main_reports_the_gate_and_suite_outcomes(
     fake_pytest = tmp_path / "bin" / "pytest"
     make_executable(gate)
     make_executable(fake_pytest)
+    (gate.parent / "check-test-readiness.py").touch()
     calls = []
 
     monkeypatch.setattr(runner, "worker_descriptors", lambda: (7, 8))
 
     def launch(command, *, stdin, stdout, stderr=None, pass_fds=None):
+        if gate.parent / "check-test-readiness.py" in command:
+            return FinishedChild(0)
         calls.append(command)
         assert stdin == subprocess.DEVNULL
         if command[0] == str(gate):
@@ -186,6 +189,7 @@ def test_main_reports_the_gate_and_suite_outcomes(
 def timed_main(runner, monkeypatch, tmp_path, capsys):
     gate = tmp_path / "scripts/check-machine-headroom.py"
     make_executable(gate)
+    (gate.parent / "check-test-readiness.py").touch()
     fake_pytest = tmp_path / "bin" / "pytest"
     make_executable(fake_pytest)
     suite = tmp_path / "test_invoice.py"
@@ -216,6 +220,8 @@ def timed_main(runner, monkeypatch, tmp_path, capsys):
         monkeypatch.setattr(runner, "worker_descriptors", lambda: (9,))
 
         def launch(command, *, stdin, stdout, stderr=None, pass_fds=None):
+            if gate.parent / "check-test-readiness.py" in command:
+                return FinishedChild(0)
             if command[0] == str(gate):
                 assert pass_fds is None
                 return TimedChild(0)

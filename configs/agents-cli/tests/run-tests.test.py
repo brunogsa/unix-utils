@@ -114,6 +114,9 @@ def build_sandbox(
     pytest_tool: FakeTool | None = PASSING_PYTEST,
 ):
     (root / RUNNER_NAME).symlink_to(REPO_ROOT / RUNNER_NAME)
+    checker = root / "scripts/check-test-readiness.py"
+    checker.parent.mkdir(exist_ok=True)
+    checker.write_text("raise SystemExit(0)\n")
     bin_dir = root / "bin"
     bin_dir.mkdir()
     if gate is not None:
@@ -427,7 +430,7 @@ class TestHeadroomGate:
                 gate=None,
             )
             gate_path = root / GATE_RELATIVE_PATH
-            gate_path.parent.mkdir(parents=True)
+            gate_path.parent.mkdir(parents=True, exist_ok=True)
             gate_path.symlink_to(unexecable_tool)
             return run_runner(root)
 

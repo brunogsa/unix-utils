@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -44,6 +45,12 @@ args = sys.argv[1:]
 prefix = Path(args[args.index('--prefix') + 1]) if '--prefix' in args else Path.cwd()
 with (home / 'calls').open('a') as log:
     print(prefix.resolve(), *args, file=log)
+if os.getenv('HOLD_FIRST') and len((home / 'calls').read_text().splitlines()) == 1:
+    import time
+    (home / 'installing').touch()
+    until = time.monotonic() + 20
+    while not (home / 'release').exists() and time.monotonic() < until:
+        time.sleep(0.02)
 if not os.getenv('EMPTY_INSTALL'):
     shutil.copytree(home / 'packages' / prefix.name, prefix / 'node_modules')
 """
@@ -105,7 +112,7 @@ def check(root, *args, command=CHECK):
     )
 
 
-def owned_checkout(root, **overrides):
+def owned_checkout(root, *, during_inspect="", **overrides):
     record = dict(
         path=str(root.parents[1]), run="billing", item="invoice", slot=PREPARE[-1],
         status="ready", disposable=True, identity={"device": 1, "inode": 42},
@@ -121,6 +128,7 @@ parser.add_argument('--run', required=True, choices=['billing'])
 parser.add_argument('--item', required=True, choices=['invoice'])
 parser.add_argument('--slot', required=True, choices=['{PREPARE[-1]}'])
 parser.parse_args()
+{during_inspect}
 print({json.dumps(record)!r})
 """)
 
@@ -235,11 +243,105 @@ def test_shared_installation_is_reused_without_local_writes(checkout, tmp_path):
         assert not (checkout / package / "node_modules").exists()
 
 
-def test_runner_reports_missing_metrics_before_launching_pytest(checkout, tmp_path):
+def run_with_pytest_marker(checkout, tmp_path):
     executable(checkout / "scripts/check-machine-headroom.py", "#!/bin/sh\necho HEADROOM=GO\n")
     executable(tmp_path / "pytest", "#!/usr/bin/env python3\n")
     (checkout / "lib/machine/admitted_pytest.py").write_text("from pathlib import Path\nPath('started').touch()\n")
-    result = check(checkout, METRICS_SUITE, "--", "-n0", command="run-tests.py")
+    return check(checkout, METRICS_SUITE, "--", "-n0", command="run-tests.py")
+
+
+def test_runner_reports_missing_metrics_before_launching_pytest(checkout, tmp_path):
+    result = run_with_pytest_marker(checkout, tmp_path)
     assert "pyright" in result.stdout
     assert result.returncode != 0
     assert not (checkout / "started").exists()
+
+
+class TestReadinessRepairs:
+    @pytest.mark.parametrize("name,required", [
+        ("dead-code", ("knip",)),
+        ("type-casts", ("eslint",)),
+        ("unused-code-gaps", ("eslint",)),
+        ("mutation", ("stryker",)),
+        ("type-check", ("pyright", "tsc")),
+    ])
+    def test_focused_suites_report_only_needed_missing_tools(self, checkout, name, required):
+        suite = f"scripts/tests/quality-metrics-{name}.test.py"
+        shutil.copy2(HARNESS / suite, checkout / suite)
+        result = check(checkout, suite)
+        assert result.returncode != 0, result.stdout
+        assert {tool for tool in EXECUTABLES if tool in result.stdout} == set(required), result.stdout
+        tools = checkout / METRICS / "node_modules/.bin"
+        tools.mkdir(parents=True)
+        for tool in required:
+            executable(tools / tool, "#!/bin/sh\nexit 0\n")
+        ready = check(checkout, suite)
+        assert ready.returncode == 0, ready.stdout
+
+    def test_concurrent_owned_preparations_install_absent_tools_only_once(self, checkout, tmp_path, monkeypatch):
+        owned_checkout(checkout)
+        provide_packages(tmp_path / "packages/node_tools", tmp_path / "packages/doc-format")
+        monkeypatch.setenv("HOLD_FIRST", "1")
+        command = [sys.executable, checkout / CHECK, *PREPARE, METRICS_SUITE]
+        with subprocess.Popen(command, cwd=checkout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as first:
+            try:
+                deadline = time.monotonic() + 10
+                while not (tmp_path / "installing").exists():
+                    assert first.poll() is None and time.monotonic() < deadline, "npm never started"
+                    time.sleep(0.02)
+                with subprocess.Popen(command, cwd=checkout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as second:
+                    try:
+                        second.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        pass
+                    finally:
+                        (tmp_path / "release").touch()
+                        second_output, _ = second.communicate(timeout=10)
+                assert len((tmp_path / "calls").read_text().splitlines()) == 1, second_output
+            finally:
+                (tmp_path / "release").touch()
+                output, _ = first.communicate(timeout=10)
+        assert first.returncode == 0, output
+        again = check(checkout, *PREPARE, METRICS_SUITE)
+        assert again.returncode == 0, again.stdout
+        assert len((tmp_path / "calls").read_text().splitlines()) == 1
+
+    @pytest.mark.parametrize("kind", ["directory", "symlink"])
+    def test_paths_populated_or_linked_during_inspection_are_preserved(self, checkout, tmp_path, kind):
+        modules = checkout / METRICS / "node_modules"
+        target = tmp_path / "shared"
+        target.mkdir()
+        create = f"modules.symlink_to({str(target)!r})" if kind == "symlink" else "modules.mkdir()"
+        owned_checkout(checkout, during_inspect=f"""from pathlib import Path
+modules = Path({str(modules)!r})
+{create}
+(modules / 'keep').write_text('protected')
+""")
+        result = check(checkout, *PREPARE, METRICS_SUITE)
+        assert (modules / "keep").read_text() == "protected"
+        if kind == "symlink":
+            assert modules.readlink() == target
+        assert not (tmp_path / "calls").exists(), result.stdout
+        assert result.returncode != 0
+
+    @pytest.mark.parametrize("suite,original,replacement,missing", [
+        ("tests/conftest-dotted-stem.test.py", '("conftest.py", "pytest.ini",', '("pytest.ini",', "conftest.py"),
+        ("scripts/tests/runner-config.test.py", '(helper, Path("lib/machine/machine_capacity.py"))',
+         '(Path("lib/machine/machine_capacity.py"),)', "scripts/git_ignored.py"),
+    ])
+    def test_only_files_actually_copied_into_isolated_fixtures_count(self, checkout, suite, original, replacement, missing):
+        source = checkout / suite
+        text = source.read_text()
+        assert original in text
+        source.write_text(text.replace(original, replacement))
+        result = check(checkout, suite)
+        assert result.returncode != 0, result.stdout
+        assert Path(suite).name in result.stdout
+        assert missing in result.stdout
+
+    def test_missing_readiness_script_blocks_pytest(self, checkout, tmp_path):
+        (checkout / CHECK).unlink()
+        result = run_with_pytest_marker(checkout, tmp_path)
+        assert result.returncode != 0, result.stdout
+        assert Path(CHECK).name in result.stdout
+        assert not (checkout / "started").exists()
