@@ -16,6 +16,7 @@ COMMIT_TOOL = Path(__file__).resolve().parents[2] / "skills/commit-standards/scr
 OWNED = "notes.txt"
 SIBLING = "guide.md"
 APPROVED = b"Publish the release notes.\n"
+CODEX_ATTRIBUTION = "Co-Authored-By: Codex Sol 6.2 <noreply@openai.com>"
 
 
 def git(directory, *arguments, **environment):
@@ -27,6 +28,12 @@ def git(directory, *arguments, **environment):
 
 @pytest.fixture
 def shared(repo, monkeypatch):
+    inherited_markers = (
+        "CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_VERSION", "CLAUDE_GIT_COMMIT_VENDOR", "AGENT_CLI_NESTED_DIR",
+    )
+    for name in inherited_markers:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "cli")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     (repo / SIBLING).write_bytes(b"Original guide\n")
@@ -74,9 +81,9 @@ def invoke(directory, *arguments):
     )
 
 
-def commit(directory, parent, tree, path=OWNED):
+def commit(directory, parent, tree, path=OWNED, *, attribution=ATTRIBUTION):
     return invoke(
-        directory, "commit", "--parent", parent, "--tree", tree, "-m", SUBJECT, "-m", ATTRIBUTION, "--", path,
+        directory, "commit", "--parent", parent, "--tree", tree, "-m", SUBJECT, "-m", attribution, "--", path,
     )
 
 
@@ -99,7 +106,11 @@ def test_inspection_shows_only_owned_content_in_a_separate_index_at_the_pinned_p
     assert selection(shared) == before
 
 
-def test_commit_only_verified_owned_content_while_preserving_another_staged_file(shared):
+@pytest.mark.parametrize("attribution", [ATTRIBUTION, CODEX_ATTRIBUTION], ids=["claude", "codex"])
+def test_commit_only_verified_owned_content_while_preserving_another_staged_file(shared, monkeypatch, attribution):
+    if attribution == CODEX_ATTRIBUTION:
+        monkeypatch.delenv("CLAUDE_CODE_ENTRYPOINT")
+        monkeypatch.setenv("CODEX_THREAD_ID", "release-notes")
     parent = revision(shared, "HEAD")
     tree = review_tree(shared)
     before = sibling_selection(shared)
@@ -107,7 +118,7 @@ def test_commit_only_verified_owned_content_while_preserving_another_staged_file
     hook.write_text("#!/bin/sh\ngit write-tree > .git/checked-tree\n")
     hook.chmod(0o755)
 
-    result = commit(shared, parent, tree)
+    result = commit(shared, parent, tree, attribution=attribution)
 
     assert result.returncode == 0, result.stderr
     assert revision(shared, "HEAD^{tree}") == tree
