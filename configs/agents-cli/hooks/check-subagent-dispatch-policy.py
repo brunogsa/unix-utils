@@ -107,31 +107,15 @@ def parse_agent_frontmatter(path):
 
 
 def load_agent_pins():
-    """Map every known subagent_type spelling to its
-    {model, effort} pin (if any).
-
-    Each agent file is indexed under both its frontmatter
-    `name:` and its filename stem, so a dispatch can resolve
-    either way. A subagent_type with no entry here is
-    UNPINNED by definition -- there is no local agent file
-    governing it.
-    """
     pins = {}
     for md_file in AGENTS_DIR.glob("*.md"):
         fields = parse_agent_frontmatter(md_file)
-        for key in (fields.get("name"), md_file.stem):
-            if key:
-                pins[key] = fields
+        if fields.get("name") == md_file.stem:
+            pins[md_file.stem] = fields
     return pins
 
 
 def load_codex_only_pins():
-    """Map every Codex agent TOML's name and filename stem to
-    its `model` line, an OpenAI model id.
-
-    Agents without a shared Markdown model pin use their
-    Codex TOML pin. A line regex is enough for these flat keys.
-    """
     pins = {}
     for toml_file in CODEX_AGENTS_DIR.glob("*.toml"):
         text = toml_file.read_text()
@@ -139,9 +123,8 @@ def load_codex_only_pins():
         if not model_match:
             continue
         name_match = CODEX_AGENT_NAME_LINE.search(text)
-        for key in (name_match and name_match.group(1), toml_file.stem):
-            if key:
-                pins[key] = model_match.group(1)
+        if name_match and name_match.group(1) == toml_file.stem:
+            pins[toml_file.stem] = model_match.group(1)
     return pins
 
 
@@ -352,8 +335,6 @@ def child_denial(*, caller, target, pins, codex):
         if codex and caller == "worker" and target == CUSTOM_ADVISOR:
             return None
         return f"Cannot verify child permissions for {caller}."
-    if parent.get("name", caller) != caller or pins.get(target, {}).get("name", target) != target:
-        return f"Use current agent names for {caller} and {target}."
     blocked = {name.strip() for name in parent.get("disallowedTools", "").split(",")}
     tools = {name.strip() for name in parent.get("tools", "Agent").split(",")}
     if "Agent" in blocked or "Agent" not in tools:

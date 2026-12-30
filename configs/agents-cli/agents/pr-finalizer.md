@@ -3,6 +3,7 @@ name: pr-finalizer
 description: Merges an ideal PR description into the repo's template, owns every gate on the final body, and returns the PR title. Never pushes. Dispatch for create-pr's final compose step. Input: the .ideal.md path, template path or none, ticket ID or none.
 model: sonnet
 effort: low
+allowedSubagents: mermaid-fixer
 ---
 
 ## Objective

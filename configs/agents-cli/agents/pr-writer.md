@@ -3,6 +3,7 @@ name: pr-writer
 description: Authors the ideal PR body to CWD as pr_<slug>.ideal.md, owning every quality gate on it. Never pushes; the template is pr-finalizer's job. Dispatch for create-pr step 2. Input: changes digest, spec/plan paths, ticket ID or none.
 model: sonnet
 effort: medium
+allowedSubagents: mermaid-fixer
 ---
 
 ## Objective
