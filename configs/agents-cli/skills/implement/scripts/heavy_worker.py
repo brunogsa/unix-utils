@@ -1,15 +1,17 @@
 import os
 import subprocess
 import sys
-import time
 from contextlib import ExitStack
+from dataclasses import dataclass
 from pathlib import Path
 
 from assignment_checkout import verified_directory
 from delivery_checkpoint import pause_checkpoint, read_records, run_directory
 from delivery_plan import Hold, git, read_plan, ready_base
-from heavy_capacity import claim_resources, task_estimate, try_lock
-from machine_headroom import probe_headroom
+from heavy_capacity import task_estimate
+from machine.headroom import NoCpuCapacity, probe_headroom
+from machine.machine_capacity import WaitTimes, slot_environment, try_lock, worker_budget
+from machine.resource_admission import claim_resources
 from worker_recovery import held_changes, worker_attempt
 
 
@@ -67,8 +69,8 @@ def pytest_invocation(*, command, path, estimate):
     if "--" in options:
         options = options[:options.index("--")]
     workers = parallel_count(options)
-    if workers and estimate:
-        maximum = worker_limit(options=options, reserved=estimate.cpu)
+    if workers:
+        maximum = worker_limit(options=options, reserved=estimate.cpu if estimate else worker_budget())
         if command[0] == sys.executable:
             runner = Path(__file__).with_name("reserved_pytest.py")
             command = [sys.executable, str(runner), str(maximum), *command[start:]]
@@ -120,18 +122,25 @@ def verify_launch(worker, plan, directory):
         git("merge-base", "--is-ancestor", saved["tip"], worker["tip"])
 
 
-def start_worker(request, task, kind, command, leases):
+@dataclass(frozen=True)
+class WorkerCommand:
+    kind: str
+    argv: list
+
+
+def start_worker(*, request, task, invocation, leases, waits):
     worker = requested_assignment(request, task)
     estimate = task_estimate(request, task)
     path = verified_directory(worker)
-    workers, command = pytest_invocation(command=command, path=path, estimate=estimate)
-    if kind != ("xdist" if workers else "cpu"):
+    workers, command = pytest_invocation(command=invocation.argv, path=path, estimate=estimate)
+    if invocation.kind != ("xdist" if workers else "cpu"):
         raise Hold("Worker kind must match the CPU or parallel pytest invocation")
     verdict = probe_headroom(request.get("timeout_seconds", 30))
-    slots, descriptors = claim_resources(estimate, verdict, leases, workers)
+    claims, descriptors = claim_resources(
+        estimate=estimate, verdict=verdict, leases=leases, workers=workers, waits=waits,
+    )
     environment = worker_environment(worker)
-    if workers and slots:
-        environment["UNIX_UTILS_WORKER_SLOTS"] = ",".join(f"{index}:{fd}" for index, fd in slots.items())
+    environment.update(slot_environment(claims))
     directory = run_directory(request["run"])
     coordinator = try_lock(directory / "coordinator.lock")
     if coordinator is None:
@@ -149,7 +158,6 @@ def start_worker(request, task, kind, command, leases):
 
 def worker_environment(worker):
     environment = os.environ.copy()
-    environment.pop("UNIX_UTILS_WORKER_SLOTS", None)
     if worker["helpers"]:
         environment.update(
             HARNESS_WORKTREE_RUN=worker["run"], HARNESS_WORKTREE_ITEM=worker["item"],
@@ -160,16 +168,21 @@ def worker_environment(worker):
 
 def launch(request, task, kind, command, retry_policy):
     limit, delay = retry_policy
-    reason = "No launch attempts available"
+    reason = ValueError("No launch attempts available")
+    waits = WaitTimes()
     for attempt in range(limit):
         if attempt:
-            time.sleep(delay)
+            waits.retry(reason, delay)
         with ExitStack() as leases:
             try:
-                child = start_worker(request, task, kind, command, leases)
+                child = start_worker(
+                    request=request, task=task, invocation=WorkerCommand(kind, command), leases=leases, waits=waits,
+                )
+            except NoCpuCapacity as error:
+                return {"status": "held", "exit": None, "reason": str(error)}
             except (ValueError, OSError, KeyError) as error:
-                reason = str(error)
+                reason = error
                 continue
             with child:
                 return {"status": "finished", "exit": child.wait()}
-    return {"status": "held", "exit": None, "reason": reason}
+    return {"status": "held", "exit": None, "reason": str(reason)}

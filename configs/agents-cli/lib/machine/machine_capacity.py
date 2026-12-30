@@ -1,8 +1,13 @@
 import fcntl
 import os
+import random
 import re
 import sys
+import time
+from contextlib import ExitStack
+from dataclasses import dataclass
 from pathlib import Path
+from uuid import uuid4
 
 
 def inherited_slots(claims):
@@ -125,6 +130,141 @@ def available_cpus() -> int:
 
 def worker_budget():
     cores = available_cpus()
+    ceiling = max(0, cores - 2)
     if os.environ.get("UNIX_UTILS_AWAY") == "1":
-        return max(1, cores - 1)
-    return max(1, cores * 3 // 4)
+        return ceiling
+    return min(ceiling, cores * 3 // 4)
+
+
+def try_lock(path):
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    slot = os.fdopen(descriptor, "r+")
+    try:
+        fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        slot.close()
+        return None
+    return slot
+
+
+class DecisionBusy(ValueError):
+    pass
+
+
+def slot_directory():
+    if "UNIX_UTILS_WORKER_SLOTS" in os.environ and "UNIX_UTILS_WORKER_SLOT_DIR" in os.environ:
+        return Path(os.environ["UNIX_UTILS_WORKER_SLOT_DIR"])
+    directory = Path.home() / ".unix-utils-pytest-slots"
+    directory.mkdir(mode=0o700, exist_ok=True)
+    return directory
+
+
+@dataclass
+class WaitTimes:
+    lock: float = 0
+    capacity: float = 0
+
+    def retry(self, reason, delay):
+        slot_directory()
+        start = time.monotonic()
+        time.sleep(random.uniform(delay / 2, delay))
+        elapsed = time.monotonic() - start
+        if isinstance(reason, DecisionBusy):
+            self.lock += elapsed
+        else:
+            self.capacity += elapsed
+
+    def report(self, *, offer, allowance, granted):
+        print(
+            f"CAPACITY machine_offer={offer} task_allowance={allowance} granted_workers={granted}"
+            f" lock_wait_ms={int(self.lock * 1000)} capacity_wait_ms={int(self.capacity * 1000)}",
+            file=sys.stderr, flush=True,
+        )
+
+
+def slot_path(directory, index, depth):
+    return directory / (f"{index}.{depth}" if depth else str(index))
+
+
+def slot_environment(claims):
+    return {"UNIX_UTILS_WORKER_SLOTS": claims, "UNIX_UTILS_WORKER_SLOT_DIR": str(slot_directory())}
+
+
+def validated_slots(*, directory, claims):
+    if not re.fullmatch(r"[0-9]+/[a-f0-9]{32}/[0-9]+(,[0-9]+)*", claims):
+        raise ValueError("Invalid inherited CPU allowance")
+    level, token, seats = claims.split("/")
+    indices = [int(index) for index in seats.split(",")]
+    if len(indices) != len(set(indices)):
+        raise ValueError("Repeated CPU slot")
+    depth = int(level)
+    for index in indices:
+        path = slot_path(directory, index, depth)
+        if path.read_text() != token:
+            raise ValueError("Stale CPU allowance")
+        stale = try_lock(path)
+        if stale is not None:
+            stale.close()
+            raise ValueError("Released CPU allowance")
+    return indices, depth + 1
+
+
+def task_slots(directory, offer):
+    claims = os.environ.get("UNIX_UTILS_WORKER_SLOTS")
+    if claims is None:
+        return range(offer), 0
+    indices, depth = validated_slots(directory=directory, claims=claims)
+    return indices[:offer], depth
+
+
+def reserve_slots(*, directory, indices, depth, count, leases):
+    token = uuid4().hex
+    slots = {}
+    for index in indices:
+        slot = try_lock(slot_path(directory, index, depth))
+        if slot is None:
+            continue
+        leases.enter_context(slot)
+        slot.seek(0)
+        slot.write(token)
+        slot.truncate()
+        slot.flush()
+        slots[index] = slot.fileno()
+        if len(slots) == count:
+            break
+    return slots, f"{depth}/{token}/" + ",".join(map(str, slots))
+
+
+@dataclass(frozen=True)
+class CpuRequest:
+    count: int
+    offer: int
+    partial: bool = False
+
+
+def admit(*, leases, request, waits, environment=None):
+    directory = slot_directory()
+    count = request.count
+    offer = request.offer
+    if count < 1 or offer < 1:
+        raise ValueError("Two logical CPUs must stay free")
+    decision = try_lock(directory / "allocation")
+    if decision is None:
+        raise DecisionBusy("Capacity decision busy")
+    with decision, ExitStack() as pending:
+        indices, depth = task_slots(directory, offer)
+        slots, claims = reserve_slots(
+            directory=directory, indices=indices, depth=depth, count=count, leases=pending,
+        )
+        if not slots or (not request.partial and len(slots) < count):
+            raise BlockingIOError(f"Need {count} free CPU slots")
+        descriptors = list(slots.values())
+        if environment:
+            exclusive = try_lock(environment)
+            if exclusive is None:
+                raise BlockingIOError(f"Environment {environment.name} is in use")
+            descriptors.append(pending.enter_context(exclusive).fileno())
+        leases.enter_context(pending.pop_all())
+    allowance = len(indices) if request.partial else min(count, len(indices))
+    waits.report(offer=offer, allowance=allowance, granted=len(slots))
+    return claims, tuple(descriptors)

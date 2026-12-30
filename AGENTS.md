@@ -76,11 +76,11 @@ Find affected suites by searching for the changed script or entrypoint. Check [p
 
 - Reserve a full `./configs/agents-cli/run-tests.py` run for batch completion or shared test infrastructure changes. Follow the global limits for slow commands.
 
-- Runs by the same user share the [xdist worker budget](configs/agents-cli/conftest.py) of 75% of available logical CPUs, rounded down with a minimum of one.
+- Share the [worker budget](configs/agents-cli/lib/machine/machine_capacity.py) across the user's repositories and sessions. Count nested workers once. With two or fewer available logical CPUs, hold heavy work immediately, even with `--wait`.
 
 - Only when the user explicitly says they are stepping away, run `UNIX_UTILS_AWAY=1 ./configs/agents-cli/run-tests.py` with the usual arguments. Keep it local to each command. Use the default when uncertain.
 
-  Away mode leaves one logical CPU for the OS, with at least one worker. The headroom check still applies.
+  For N available logical CPUs above two, the default limit is `min(floor(0.75 × N), N − 2)`. Away mode allows `N − 2` workers. Both modes leave two CPUs free and check headroom. Full suites can overlap when capacity allows.
 
 - Exit 1 means failure. Exit 2 means the headroom check refused the run. Check machine load before retrying.
 

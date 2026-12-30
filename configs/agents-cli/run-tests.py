@@ -2,12 +2,15 @@
 
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+from contextlib import ExitStack
 from dataclasses import dataclass
+from pathlib import Path
 
 POLL_INTERVAL_SECONDS = 0.05
 STOP_GRACE_SECONDS = 2
@@ -109,33 +112,95 @@ def refuse_to_run(headroom_gate, gate_stdout):
     return GATE_UNAVAILABLE_STATUS
 
 
+def ini_override(option, *, arguments):
+    if option in ("-o", "--override-ini"):
+        return next(arguments, "")
+    if option.startswith("--override-ini="):
+        return option.partition("=")[2]
+    if option.startswith("-o"):
+        return option[2:].removeprefix("=")
+    return ""
+
+
+def pytest_admission_options(command):
+    options = [*shlex.split(os.environ.get("PYTEST_ADDOPTS", "")), *command[1:]]
+    arguments = iter(options)
+    addopts = ""
+    for option in arguments:
+        if option == "--":
+            break
+        yield option
+        override = ini_override(option, arguments=arguments)
+        if override.startswith("addopts="):
+            addopts = override.partition("=")[2]
+    yield from shlex.split(addopts)
+
+
+def guarded_pytest_entrypoint(executable):
+    with open(executable, "rb") as launcher:
+        shebang = os.fsdecode(launcher.readline(1024)).strip()
+    interpreter = shlex.split(shebang[2:]) if shebang.startswith("#!") else []
+    if interpreter[:1] == ["/usr/bin/env"]:
+        interpreter = interpreter[1:]
+    if not interpreter or not re.fullmatch(r"python[\d.]*", os.path.basename(interpreter[0])):
+        raise ValueError(f"Worker admission requires a Python pytest launcher at {executable}")
+    entrypoint = Path(__file__).resolve().parent / "lib/machine/admitted_pytest.py"
+    return [*interpreter, str(entrypoint)]
+
+
 def launch_pytest(command, log):
+    for option in pytest_admission_options(command):
+        if option.partition("=")[0] in ("--noconftest", "--confcutdir"):
+            raise ValueError(f"{option} can disable pytest worker admission")
     executable = command[0]
-    if shutil.which(executable) is None:
+    launcher = shutil.which(executable)
+    if launcher is None:
         log.write(f"{executable}: command not found\n".encode())
         return None
     try:
-        return subprocess.Popen(
-            command,
-            pass_fds=worker_descriptors(),
-            stdin=subprocess.DEVNULL,
-            stdout=log,
-            stderr=subprocess.STDOUT,
-        )
+        with ExitStack() as leases:
+            descriptors = worker_descriptors()
+            if os.path.isfile("conftest.py"):
+                command = [*guarded_pytest_entrypoint(launcher), *command[1:]]
+            elif not descriptors and needs_serial_slot(command):
+                descriptors = reserve_serial(leases)
+            return subprocess.Popen(
+                command,
+                pass_fds=descriptors,
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
     except OSError as error:
         log.write(f"{executable}: {error.strerror}\n".encode())
         return None
 
 
-def worker_descriptors():
-    claims = os.environ.get("UNIX_UTILS_WORKER_SLOTS")
-    if not claims:
-        return ()
+def capacity_module():
     from importlib import import_module
 
     root = os.path.dirname(os.path.realpath(__file__))
     sys.path.insert(0, os.path.join(root, "lib"))
-    return import_module("machine.machine_capacity").inherited_slots(claims)
+    return import_module("machine.machine_capacity")
+
+
+def worker_descriptors():
+    claims = os.environ.get("UNIX_UTILS_WORKER_SLOTS")
+    if claims is not None:
+        capacity = capacity_module()
+        capacity.task_slots(capacity.slot_directory(), capacity.worker_budget())
+    return ()
+
+
+def needs_serial_slot(command):
+    return not any(arg in ("--collect-only", "--co") for arg in command)
+
+
+def reserve_serial(leases):
+    capacity = capacity_module()
+    request = capacity.CpuRequest(count=1, offer=capacity.worker_budget())
+    _, descriptors = capacity.admit(leases=leases, request=request, waits=capacity.WaitTimes())
+    return descriptors
 
 
 def wait_for_pytest(process, stop_request):
@@ -155,7 +220,11 @@ def run_pytest(command, stop_request):
     if stop_request.signum is not None:
         return False, b""
     with tempfile.TemporaryFile() as log:
-        process = launch_pytest(command, log)
+        try:
+            process = launch_pytest(command, log)
+        except (ValueError, OSError) as error:
+            print(f"Capacity held. {error}", file=sys.stderr)
+            return False, b""
         passed = process is not None and wait_for_pytest(process, stop_request)
         if stop_request.signum is not None:
             return False, b""
@@ -189,6 +258,10 @@ def split_pytest_flags(args):
 
 
 def report_pytest(passed, log):
+    if passed:
+        for line in log.splitlines():
+            if line.startswith(b"CAPACITY "):
+                print(line.decode(errors="replace"), file=sys.stderr)
     print("PASS  pytest" if passed else "FAIL  pytest", flush=True)
     if not passed:
         print("\n===== pytest =====", flush=True)

@@ -82,10 +82,13 @@ class DottedTestStemFinder:
 sys.meta_path.append(DottedTestStemFinder())
 
 WORKER_SLOT_WAIT_SECONDS = 300
+WORKER_SLOTS = "UNIX_UTILS_WORKER_SLOTS"
+WORKER_SLOT_DIR = "UNIX_UTILS_WORKER_SLOT_DIR"
+AVAILABLE_CLAIMS = pytest.StashKey[list[str]]()
 
 
 def worker_budget():
-    if (SHARED_LIB_DIR / "machine/machine_capacity.py").is_file():
+    if (SHARED_LIB_DIR / "machine/machine_capacity.py").is_file() or "machine.machine_capacity" in sys.modules:
         sys.path.insert(0, str(SHARED_LIB_DIR))
         return import_module("machine.machine_capacity").worker_budget()
     count = getattr(os, "process_cpu_count", os.cpu_count)
@@ -93,9 +96,10 @@ def worker_budget():
     affinity = getattr(os, "sched_getaffinity", None)
     if affinity:
         cores = min(cores, len(affinity(0)))
+    ceiling = max(0, cores - 2)
     if os.environ.get("UNIX_UTILS_AWAY") == "1":
-        return max(1, cores - 1)
-    return max(1, cores * 3 // 4)
+        return ceiling
+    return min(ceiling, cores * 3 // 4)
 
 
 def requested_workers(*, requested, maximum, budget):
@@ -119,16 +123,14 @@ def lock_worker_slot(path):
     return slot
 
 
-def reserve_workers(*, count, budget, locks):
-    claims = os.environ.pop("UNIX_UTILS_WORKER_SLOTS", "")
-    if claims:
-        slots = import_module("machine.machine_capacity").inherited_slots(claims)
-        return min(count, len(slots))
+def reserve_standalone(*, count, budget, locks):
     directory = Path.home() / ".unix-utils-pytest-slots"
     directory.mkdir(mode=0o700, exist_ok=True)
-    deadline = time.monotonic() + WORKER_SLOT_WAIT_SECONDS
-    while True:
-        allocated = 0
+    decision = lock_worker_slot(directory / "allocation")
+    if decision is None:
+        return 0
+    allocated = 0
+    with decision:
         for index in range(budget):
             slot = lock_worker_slot(directory / str(index))
             if slot is not None:
@@ -136,26 +138,86 @@ def reserve_workers(*, count, budget, locks):
                 allocated += 1
             if allocated == count:
                 break
-        if allocated:
-            return allocated
-        if time.monotonic() >= deadline:
-            raise pytest.UsageError("No shared pytest worker slots became available within 300 seconds")
-        time.sleep(0.2)
+    return allocated
+
+
+def reserve_workers(*, count, budget, locks):
+    deadline = time.monotonic() + WORKER_SLOT_WAIT_SECONDS
+    capacity = sys.modules.get("machine.machine_capacity")
+    if capacity is None:
+        while time.monotonic() < deadline:
+            allocated = reserve_standalone(count=count, budget=budget, locks=locks)
+            if allocated:
+                return allocated, {}
+            time.sleep(0.2)
+        raise pytest.UsageError("No shared pytest slots became available within 300 seconds")
+    waits = capacity.WaitTimes()
+    request = capacity.CpuRequest(count=count, offer=budget, partial=True)
+    while True:
+        try:
+            claims, descriptors = capacity.admit(leases=locks, request=request, waits=waits)
+            return len(descriptors), capacity.slot_environment(claims)
+        except (BlockingIOError, capacity.DecisionBusy) as error:
+            if time.monotonic() >= deadline:
+                raise pytest.UsageError(str(error)) from error
+            waits.retry(error, 0.2)
+        except (OSError, ValueError) as error:
+            raise pytest.UsageError(str(error)) from error
+
+
+def assign_worker_slots(*, config, variables):
+    if WORKER_SLOTS in variables:
+        prefix, indices = variables[WORKER_SLOTS].rsplit("/", 1)
+        config.stash[AVAILABLE_CLAIMS] = [f"{prefix}/{index}" for index in indices.split(",")]
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_configure_node(node):
+    if AVAILABLE_CLAIMS in node.config.stash:
+        node.workerinput[WORKER_SLOTS] = node.config.stash[AVAILABLE_CLAIMS].pop()
+        node.workerinput[WORKER_SLOT_DIR] = os.environ[WORKER_SLOT_DIR]
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node):
+    if WORKER_SLOTS in node.workerinput:
+        node.config.stash[AVAILABLE_CLAIMS].append(node.workerinput[WORKER_SLOTS])
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config):
+    worker = getattr(config, "workerinput", {})
+    if WORKER_SLOTS in worker:
+        environment = pytest.MonkeyPatch()
+        config.add_cleanup(environment.undo)
+        for name in (WORKER_SLOTS, WORKER_SLOT_DIR):
+            environment.setenv(name, worker[name])
 
 
 @pytest.hookimpl(wrapper=True, tryfirst=True)
 def pytest_cmdline_main(config):
+    if hasattr(config, "workerinput"):
+        return (yield)
+    if config.option.collectonly:
+        with pytest.MonkeyPatch.context() as environment:
+            environment.delenv(WORKER_SLOTS, raising=False)
+            environment.delenv(WORKER_SLOT_DIR, raising=False)
+            return (yield)
     requested = config.getoption("numprocesses", None)
-    should_reserve = bool(requested) and not config.option.collectonly and not config.option.usepdb
-    if not should_reserve or hasattr(config, "workerinput"):
-        return (yield)
-
+    if config.getoption("tx", []):
+        raise pytest.UsageError("Use -n to request local pytest workers")
     budget = worker_budget()
-    count = requested_workers(requested=requested, maximum=config.option.maxprocesses, budget=budget)
-    if count <= 0:
-        return (yield)
-    with ExitStack() as locks:
-        config.option.numprocesses = reserve_workers(count=count, budget=budget, locks=locks)
+    if budget <= 0:
+        raise pytest.UsageError("Two logical CPUs must stay free")
+    parallel = requested and not config.option.usepdb
+    count = requested_workers(requested=requested, maximum=config.option.maxprocesses, budget=budget) if parallel else 1
+    with ExitStack() as locks, pytest.MonkeyPatch.context() as environment:
+        granted, variables = reserve_workers(count=count, budget=budget, locks=locks)
+        for name, value in variables.items():
+            environment.setenv(name, value)
+        if parallel:
+            config.option.numprocesses = granted
+            assign_worker_slots(config=config, variables=variables)
         return (yield)
 
 SHARED_SCRIPTS_DIR = Path(__file__).resolve().parent / "scripts"

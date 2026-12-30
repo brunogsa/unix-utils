@@ -12,6 +12,7 @@ Usage:
 """
 
 import collections
+import fcntl
 import importlib.util
 import os
 import re
@@ -54,7 +55,19 @@ USAGE_LINE = 'HEADROOM=UNKNOWN reason="usage: check-machine-headroom.py [--wait 
 
 
 @pytest.fixture
-def headroom(monkeypatch):
+def headroom(monkeypatch, tmp_path):
+    read_text = Path.read_text
+
+    def read_fixture(path, *args, **kwargs):
+        if path.is_relative_to("/proc/self"):
+            path = tmp_path / path.relative_to("/")
+        return read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_fixture)
+    monkeypatch.setattr(os, "cpu_count", lambda: 8)
+    monkeypatch.setattr(os, "process_cpu_count", lambda: 8, raising=False)
+    monkeypatch.setattr(os, "sched_getaffinity", lambda pid: set(range(8)), raising=False)
+    monkeypatch.delenv("UNIX_UTILS_AWAY", raising=False)
     spec = importlib.util.spec_from_file_location("check-machine-headroom", SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -283,6 +296,34 @@ class TestCapacityRepairs:
 
 
 class TestSharedCapacity:
+    @pytest.mark.parametrize(("cores", "mode", "expected"), [
+        (1, "0", 0), (2, "0", 0), (3, "0", 1), (4, "0", 2), (5, "0", 3), (8, "0", 6), (12, "0", 9),
+        (1, "1", 0), (2, "1", 0), (3, "1", 1), (4, "1", 2), (5, "1", 3), (8, "1", 6), (12, "1", 10),
+    ])
+    @pytest.mark.parametrize("args", [[], ["--wait"]], ids=["once", "wait"])
+    def test_machine_offer_is_independent_of_active_slots(
+        self, headroom, monkeypatch, tmp_path, cores, mode, expected, args,
+    ):
+        monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.setenv("UNIX_UTILS_AWAY", mode)
+        monkeypatch.setattr(os, "cpu_count", lambda: cores)
+        monkeypatch.setattr(os, "process_cpu_count", lambda: cores)
+        monkeypatch.setattr(os, "sched_getaffinity", lambda pid: set(range(cores)))
+        directory = tmp_path / ".unix-utils-pytest-slots"
+        directory.mkdir()
+        with (directory / "0").open("a") as busy:
+            fcntl.flock(busy, fcntl.LOCK_EX)
+            before = {path: path.stat().st_mtime_ns for path in [directory, directory / "0"]}
+            session = Session(headroom)
+            machine = session.fake_machine([reading(headroom, cpu_free_pct=99.0)], quiet_offenders(headroom))
+            status = session.run(args, machine, env=dict(os.environ))
+            verdict = (1, "HEADROOM=NO-GO") if expected == 0 else (0, "HEADROOM=GO")
+            assert (status, session.out[0].split()[0]) == verdict, session.out
+            assert machine.read_count == 1
+            assert session.clock.sleeps == [1]
+            assert f"machine_offer={expected}" in session.out[0].split()
+            assert {path: path.stat().st_mtime_ns for path in [directory, *directory.iterdir()]} == before
+
     @pytest.mark.parametrize("limits", [
         (4096, 8000, 1024, 1),
         (12000, 4096, 3072, 0),
@@ -350,7 +391,7 @@ def test_go_when_sampled_cpu_available_ram_and_free_disk_are_all_above_their_flo
     status = session.run([], session.fake_machine([reading(headroom)]))
     assert (session.out, session.err, status) == (
         [
-            "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120"
+            "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120 machine_offer=6"
         ],
         [],
         0,
@@ -399,7 +440,7 @@ def test_goes_on_a_large_machine_with_3000_mb_available_though_that_is_under_10_
     status = session.run([], session.fake_machine([large]))
     assert (session.out, status) == (
         [
-            "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=32768 mem_avail_mb=3000 mem_free_pct=9.2 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120"
+            "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=32768 mem_avail_mb=3000 mem_free_pct=9.2 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120 machine_offer=6"
         ],
         0,
     )
@@ -432,19 +473,19 @@ def test_joins_every_failing_gate_reason_with_semicolons_when_cpu_ram_and_disk_a
 FLIPPED_CPU_FLOOR = (
     {"HEADROOM_MIN_FREE_CPU_PCT": "4"},
     {"cpu_free_pct": 4.397},
-    "HEADROOM=GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=4 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120",
+    "HEADROOM=GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=4 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120 machine_offer=6",
 )
 
 FLIPPED_RAM_FLOOR = (
     {"HEADROOM_MIN_FREE_MEM_MB": "1024"},
     {"mem_avail_mb": 1920},
-    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_avail_mb=1024 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120",
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_avail_mb=1024 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120 machine_offer=6",
 )
 
 FLIPPED_DISK_FLOOR = (
     {"HEADROOM_MIN_FREE_DISK_MB": "512"},
     {"disk_free_mb": 1024},
-    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=512",
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=512 machine_offer=6",
 )
 
 
@@ -469,7 +510,7 @@ def test_goes_when_cpu_free_rounds_to_exactly_16_percent_ram_is_exactly_2048_mb_
     status = session.run([], session.fake_machine([at_floor]))
     assert (session.out, status) == (
         [
-            "HEADROOM=GO cpu_busy_pct=84.0 cpu_free_pct=16.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=2048 mem_free_pct=12.8 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=5120 min_disk_mb=5120"
+            "HEADROOM=GO cpu_busy_pct=84.0 cpu_free_pct=16.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=2048 mem_free_pct=12.8 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=5120 min_disk_mb=5120 machine_offer=6"
         ],
         0,
     )
@@ -481,7 +522,7 @@ def test_reports_swap_use_and_still_goes_when_swap_is_nearly_full(headroom):
     status = session.run([], session.fake_machine([swapping]))
     assert (session.out, status) == (
         [
-            "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=11264 swap_used_mb=10356 swap_used_pct=91.9 disk_free_mb=20480 min_disk_mb=5120"
+            "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=11264 swap_used_mb=10356 swap_used_pct=91.9 disk_free_mb=20480 min_disk_mb=5120 machine_offer=6"
         ],
         0,
     )
@@ -687,7 +728,7 @@ def test_goes_on_macos_when_sampled_idle_available_memory_and_disk_are_above_the
     status = session.run([], machine)
     assert (session.out, status) == (
         [
-            "HEADROOM=GO cpu_busy_pct=37.6 cpu_free_pct=62.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=6000 mem_free_pct=36.6 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=102400 min_disk_mb=5120"
+            "HEADROOM=GO cpu_busy_pct=37.6 cpu_free_pct=62.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=6000 mem_free_pct=36.6 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=102400 min_disk_mb=5120 machine_offer=6"
         ],
         0,
     )
@@ -1116,7 +1157,7 @@ def test_runs_through_its_uv_shebang_and_prints_one_verdict_line():
         r"HEADROOM=(GO|NO-GO) cpu_busy_pct=\d+\.\d cpu_free_pct=\d+\.\d min_cpu_free_pct=16"
         r" mem_total_mb=\d+ mem_avail_mb=\d+ mem_free_pct=\d+\.\d min_mem_avail_mb=2048"
         r" swap_total_mb=\d+ swap_used_mb=\d+ swap_used_pct=\d+\.\d"
-        r" disk_free_mb=\d+ min_disk_mb=5120( reason=\".*\")?",
+        r" disk_free_mb=\d+ min_disk_mb=5120( machine_offer=\d+)?( reason=\".*\")?",
         done.stdout.strip(),
     )
     assert shape, f"stdout={done.stdout!r} stderr={done.stderr!r}"

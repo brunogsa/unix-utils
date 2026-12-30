@@ -91,7 +91,9 @@ flowchart TD
   class n1 skill
 ```
 
-Share one CPU budget across sessions and repositories. With N available logical CPUs, use `max(1, floor(0.75 × N))` workers. Only when Bruno explicitly says he is away, use `max(1, N − 1)`. Count descendants. A checkout reservation grants no CPU lease.
+Share the user's CPU budget across sessions and repositories. Count each descendant once within its parent's allocation. A checkout reservation grants no CPU lease.
+
+With two or fewer available logical CPUs, hold heavy work immediately, even with `--wait`. Otherwise, for N available logical CPUs, allow `min(floor(0.75 × N), N − 2)` workers. Use `N − 2` only when Bruno explicitly says he is away.
 
 ### Pause and resume
 

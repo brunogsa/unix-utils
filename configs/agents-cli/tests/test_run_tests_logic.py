@@ -501,7 +501,8 @@ def test_gate_refusal_preserves_the_diagnostic_bytes(runner, capsysbinary, diagn
 
 @pytest.mark.parametrize("executable_exists", [False, True], ids=["missing", "launch-error"])
 def test_failed_pytest_launch_records_its_reason(runner, monkeypatch, executable_exists):
-    monkeypatch.setattr(runner.shutil, "which", lambda command: command if executable_exists else None)
+    if not executable_exists:
+        monkeypatch.setattr(runner.shutil, "which", lambda command: None)
 
     def deny_launch(*args, **kwargs):
         raise PermissionError(errno.EACCES, "Permission denied")
@@ -525,8 +526,6 @@ def test_pytest_does_not_launch_after_a_stop_request(runner, monkeypatch):
 def test_stop_during_pytest_wait_reaps_child_and_discards_partial_log(runner, monkeypatch):
     request = runner.StopRequest()
     child = InterruptingPytest(request)
-    monkeypatch.setattr(runner.shutil, "which", lambda command: command)
-
     monkeypatch.setattr(runner, "worker_descriptors", lambda: (10,))
 
     def launch(command, *, stdin, stdout, stderr, pass_fds):

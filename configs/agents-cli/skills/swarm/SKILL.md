@@ -20,9 +20,9 @@ Use [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) for every
 
 Before each launch, count active and pending launches against client slots, including nested workers. Give the dispatcher the remaining slots and [machine headroom](../../scripts/check-machine-headroom.py). For a plan, [implement](../implement/SKILL.md) checks readiness and headroom and runs heavy work. Return capacity changes to the owner immediately.
 
-Share one CPU budget across sessions and repositories. For N available logical CPUs, allow `max(1, floor(0.75 × N))` workers. Use `max(1, N − 1)` only when Bruno explicitly says he is away.
+Share the user's [CPU budget](../../lib/machine/machine_capacity.py) across repositories and sessions. Hold heavy work immediately when N available logical CPUs is two or fewer, even with `--wait`. Otherwise leave two free. Allow `min(floor(0.75 × N), N − 2)` workers. Use `N − 2` only when Bruno explicitly says he is away.
 
-Count nested CPU workers. Require one exclusive numbered slot per worker through exit. Release unused claims on launch failure. Let [implement](../implement/SKILL.md) coordinate unix-utils xdist slots with the runner. Never add a second claim. Queue excess work and recheck capacity and dependencies before retrying.
+Count each CPU worker once through exit. Descendants share the parent's slots. Let [implement](../implement/SKILL.md) coordinate heavy commands with the runner so xdist reuses its allocation. Release unused claims on launch failure. Queue excess work and recheck capacity and dependencies before retrying.
 
 Parallel assignments solve different parts of a problem. Trying competing solutions to the same problem is a race and requires explicit permission. Do not start lateral sessions or publish as a side effect of coordination.
 

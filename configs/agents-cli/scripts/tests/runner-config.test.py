@@ -16,7 +16,9 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import fcntl
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -92,6 +94,7 @@ def worker_probe_command(home, cores, *args, away=None, hold=False):
     env = {**os.environ, "HOME": str(home), "XDG_CACHE_HOME": str(home / "cache"),
            "XDG_STATE_HOME": str(home / "state"), "PYTEST_XDIST_AUTO_NUM_WORKERS": str(cores)}
     for name in ("PYTEST_ADDOPTS", "UNIX_UTILS_AWAY", "HOLD_WORKERS",
+                 "UNIX_UTILS_WORKER_SLOTS", "UNIX_UTILS_WORKER_SLOT_DIR",
                  "PYTEST_XDIST_WORKER", "PYTEST_XDIST_WORKER_COUNT", "PYTEST_XDIST_TESTRUNUID"):
         env.pop(name, None)
     if away is not None:
@@ -140,6 +143,119 @@ def hold_worker_probe(checkout, home, cores, *args):
                 raise AssertionError(stdout)
 
 
+@pytest.mark.parametrize("cores", [1, 2])
+@pytest.mark.parametrize("away", ["0", "1"])
+@pytest.mark.parametrize("workers", ["-n0", "-n2"])
+def test_capacity_admission_refuses_execution_when_two_cpus_cannot_stay_free(tmp_path, cores, away, workers):
+    checkout = tmp_path / "checkout"
+    prepare_worker_probe(checkout)
+    result = run_worker_probe(checkout, tmp_path, cores, workers, away=away)
+    assert result.returncode != 0, result.stdout
+    assert "workers:" not in result.stdout
+
+
+def test_capacity_admission_counts_a_serial_run_as_one_worker(tmp_path):
+    checkout = tmp_path / "checkout"
+    prepare_worker_probe(checkout)
+    directory = tmp_path / ".unix-utils-pytest-slots"
+    directory.mkdir()
+    with hold_worker_probe(checkout, tmp_path, 4, "-n0") as workers:
+        assert workers == "0"
+        occupied = 0
+        for index in range(2):
+            with (directory / str(index)).open("a") as seat:
+                try:
+                    fcntl.flock(seat, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    occupied += 1
+        assert occupied == 1
+
+
+def test_capacity_admission_reports_machine_and_requested_workers_when_suites_overlap(tmp_path):
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    prepare_worker_probe(first)
+    prepare_worker_probe(second)
+    with hold_worker_probe(first, tmp_path, 5, "-n2") as allocated:
+        assert allocated == "2"
+        result = run_worker_probe(second, tmp_path, 5)
+    assert result.returncode == 0, result.stderr
+    assert "workers: 1\n" in result.stdout
+    assert re.search(
+        r"CAPACITY machine_offer=3 task_allowance=3 granted_workers=1 lock_wait_ms=\d+ capacity_wait_ms=\d+",
+        result.stderr,
+    ), result.stderr
+
+
+def run_nested_suite(tmp_path, workers, program, *, cores=3, extra_args=()):
+    home = tmp_path
+    checkout = tmp_path / "checkout"
+    prepare_worker_probe(checkout)
+    probe = home / "uv"
+    probe.write_text(
+        f"#!/bin/sh\necho 'HEADROOM=GO mem_avail_mb=2560 min_mem_avail_mb=2048 machine_offer={cores - 2}'\n"
+    )
+    probe.chmod(0o755)
+    (checkout / "sample-check.test.py").write_text(program)
+    (home / "sitecustomize.py").write_text(
+        LINUX_FILE_READS + f"\nos.cpu_count = os.process_cpu_count = lambda: {cores}\n"
+        f"os.sched_getaffinity = lambda pid: set(range({cores}))\n"
+    )
+    env = dict(os.environ, HOME=str(home), FIXTURE_LINUX=str(home), PYTHONPATH=str(home),
+               PATH=f"{home}:{os.environ['PATH']}", PYTEST_ADDOPTS="")
+    for name in ("PYTEST_XDIST_WORKER", "PYTEST_XDIST_WORKER_COUNT", "PYTEST_XDIST_TESTRUNUID",
+                 "UNIX_UTILS_WORKER_SLOTS", "UNIX_UTILS_WORKER_SLOT_DIR"):
+        env.pop(name, None)
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-n", str(workers), *extra_args, "sample-check.test.py"],
+        cwd=checkout, env=env, capture_output=True, text=True, timeout=15,
+    )
+
+
+@pytest.mark.parametrize("workers", [0, 1], ids=["serial", "xdist"])
+def test_capacity_review_nested_command_uses_the_only_slot_held_by_pytest(tmp_path, workers):
+    wrapper = HARNESS_ROOT / "scripts/run-with-capacity.py"
+    program = (
+        "import subprocess, sys\n"
+        "def test_nested_command():\n"
+        f"    subprocess.run([sys.executable, {str(wrapper)!r}, '--cpu', '1', '--memory-mib', '512',\n"
+        "                    '--wait-seconds', '0', '--', sys.executable, '-c', 'print(42)'], check=True)\n"
+    )
+    result = run_nested_suite(tmp_path, workers, program)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "1 passed" in result.stdout
+
+
+def test_capacity_round_two_each_xdist_worker_can_use_only_its_own_cpu(tmp_path):
+    wrapper = HARNESS_ROOT / "scripts/run-with-capacity.py"
+    program = f"""
+import fcntl, os, subprocess, sys
+from pathlib import Path
+
+def test_nested_command(worker_id):
+    indices = os.environ["UNIX_UTILS_WORKER_SLOTS"].rsplit("/", 1)[-1]
+    Path(worker_id + ".slots").write_text(indices)
+    with Path("turn").open("a") as turn:
+        fcntl.flock(turn, fcntl.LOCK_EX)
+        for cpu in ("1", "2"):
+            marker = worker_id + "-" + cpu
+            result = subprocess.run([
+                sys.executable, {str(wrapper)!r}, "--cpu", cpu, "--memory-mib", "512", "--wait-seconds", "0",
+                "--", sys.executable, "-c", "import pathlib, sys; pathlib.Path(sys.argv[1]).touch()", marker,
+            ], text=True, capture_output=True)
+            Path(marker + ".status").write_text(str(result.returncode))
+            if cpu == "2" and result.returncode == 2:
+                assert "Need 2 free CPU slots" in result.stderr
+"""
+    result = run_nested_suite(tmp_path, 2, program, cores=4, extra_args=("--dist=each",))
+    assert result.returncode == 0, result.stdout + result.stderr
+    checkout = tmp_path / "checkout"
+    assert {(checkout / f"{worker}.slots").read_text() for worker in ("gw0", "gw1")} == {"0", "1"}
+    statuses = {path.name: path.read_text() for path in checkout.glob("gw*.status")}
+    assert statuses == {"gw0-1.status": "0", "gw1-1.status": "0", "gw0-2.status": "2", "gw1-2.status": "2"}
+    assert {path.name for path in checkout.glob("gw?-?")} == {"gw0-1", "gw1-1"}
+
+
 class TestSharedCapacity:
     @pytest.mark.parametrize(("quota", "placement", "ancestor"), [
         ("400000 100000", "0-10", "max 100000"),
@@ -154,7 +270,7 @@ class TestSharedCapacity:
         linux_cpu_files(tmp_path, quota=quota, placement=placement, ancestor=ancestor)
         result = run_worker_probe(checkout, tmp_path, 11, "-n", "9")
         assert result.returncode == 0, result.stderr
-        assert "workers: 3\n" in result.stdout
+        assert "workers: 2\n" in result.stdout
 
 
 def test_keep_the_host_cpu_budget_when_linux_sets_no_tighter_limit(tmp_path):
@@ -188,7 +304,7 @@ class TestRunnerConfigHappy(unittest.TestCase):
             home.mkdir()
             prepare_worker_probe(checkout)
 
-            for cores, away, expected_workers in ((11, None, 8), (1, None, 1), (11, "true", 8)):
+            for cores, away, expected_workers in ((11, None, 8), (4, None, 2), (11, "true", 8)):
                 with self.subTest(cores=cores, away=away):
                     result = run_worker_probe(checkout, home, cores, away=away)
 
@@ -196,7 +312,7 @@ class TestRunnerConfigHappy(unittest.TestCase):
                     self.assertIn(f"workers: {expected_workers}\n", result.stdout, result.stdout + result.stderr)
                     self.assertIn("scheduler: worksteal\n", result.stdout)
 
-    def test_should_reserve_only_one_logical_cpu_when_away_mode_is_enabled(self):
+    def test_should_reserve_two_logical_cpus_when_away_mode_is_enabled(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             checkout = tmp_path / "checkout"
@@ -204,7 +320,7 @@ class TestRunnerConfigHappy(unittest.TestCase):
             home.mkdir()
             prepare_worker_probe(checkout)
 
-            for cores, expected_workers in ((11, 10), (1, 1)):
+            for cores, expected_workers in ((11, 9), (3, 1)):
                 with self.subTest(cores=cores):
                     result = run_worker_probe(checkout, home, cores, away="1")
 
@@ -255,10 +371,10 @@ class TestRunnerConfigHappy(unittest.TestCase):
             home.mkdir()
             prepare_worker_probe(first)
             prepare_worker_probe(second)
-            with hold_worker_probe(first, home, 1) as allocated:
+            with hold_worker_probe(first, home, 3) as allocated:
                 self.assertEqual(allocated, "1")
 
-                result = run_worker_probe(second, home, 1, "--collect-only")
+                result = run_worker_probe(second, home, 3, "--collect-only")
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn("sample-check.test.py::test_fixture_passes", result.stdout)
 
@@ -275,9 +391,9 @@ class TestRunnerConfigHappy(unittest.TestCase):
         waiter = None
 
         try:
-            with hold_worker_probe(first, home, 1) as allocated:
+            with hold_worker_probe(first, home, 3) as allocated:
                 self.assertEqual(allocated, "1")
-                command, env = worker_probe_command(home, 1)
+                command, env = worker_probe_command(home, 3)
                 waiter = subprocess.Popen(command, stdout=subprocess.PIPE,
                                           stderr=subprocess.STDOUT, cwd=second, env=env, text=True)
                 deadline = time.monotonic() + 10

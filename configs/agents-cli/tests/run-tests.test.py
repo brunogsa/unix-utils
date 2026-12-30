@@ -1,4 +1,5 @@
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -207,6 +208,123 @@ class TestPythonOnly:
         assert result.status == 1
         assert relative_path in result.output
         assert gate_call_count(result) == 0
+
+
+@pytest.fixture
+def independent_machine(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("UNIX_UTILS_WORKER_SLOTS", raising=False)
+    monkeypatch.delenv("UNIX_UTILS_WORKER_SLOT_DIR", raising=False)
+
+
+@pytest.fixture
+def worker_sandbox(tmp_path, shared_stub, independent_machine, monkeypatch):
+    sandbox = build_sandbox(tmp_path, shared_stub, pytest_tool=None)
+    real_pytest = shutil.which("pytest")
+    assert real_pytest, "real pytest is needed to check worker admission"
+    (sandbox / "bin" / "pytest").symlink_to(real_pytest)
+    shutil.copy(REPO_ROOT / "conftest.py", sandbox)
+    (sandbox / "lib").symlink_to(REPO_ROOT / "lib", target_is_directory=True)
+    monkeypatch.setenv("PYTEST_DEBUG_TEMPROOT", str(sandbox / "workers"))
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    (sandbox / "workers").mkdir()
+    (sandbox / "test_invoice.py").write_text(
+        "import os\n"
+        "from pathlib import Path\n"
+        "def test_invoice():\n"
+        "    Path('executed').write_text(os.environ.get('PYTEST_XDIST_WORKER', 'serial'))\n"
+    )
+    return sandbox
+
+
+def test_capacity_round_three_reports_the_worker_grant_for_an_ordinary_run(worker_sandbox):
+    result = run_runner(worker_sandbox, args=("test_invoice.py", "--", "-n1"))
+    assert result.status == 0, result.output
+    assert (worker_sandbox / "executed").read_text() == "gw0"
+    assert any((worker_sandbox / "workers").iterdir())
+    diagnostic = r"CAPACITY machine_offer=([1-9]\d*) task_allowance=\1 granted_workers=1"
+    assert re.search(diagnostic, result.output), result.output
+
+
+@pytest.mark.parametrize("source", ["command", "environment"])
+@pytest.mark.parametrize("flags", [
+    pytest.param(("-qo", "addopts=--noconftest", "-n3"), id="quiet"),
+    pytest.param(("-voaddopts=--noconftest", "-n3"), id="verbose"),
+    pytest.param(("-qo", "addopts=--noconftest -n3 --"), id="end-of-options"),
+    pytest.param(("-p", "no:__main__", "-qo", "addopts=--noconftest", "-n3"), id="plugin-exclusion"),
+])
+def test_capacity_round_three_rejects_combined_overrides_before_workers_start(
+    worker_sandbox, monkeypatch, source, flags,
+):
+    if flags[-1].endswith(" --"):
+        for path in (PYTEST_FLAG, *flags):
+            (worker_sandbox / path).mkdir()
+    if source == "environment":
+        monkeypatch.setenv("PYTEST_ADDOPTS", shlex.join(flags))
+        flags = ()
+    result = run_runner(worker_sandbox, args=("test_invoice.py", "--", *flags))
+    assert not any((worker_sandbox / "workers").iterdir()), result.output
+    assert not (worker_sandbox / "executed").exists(), result.output
+    assert result.status != 0, result.output
+    assert "admission" in result.output
+    assert "Traceback" not in result.output
+
+
+@pytest.mark.parametrize("source", ["command", "environment"])
+@pytest.mark.parametrize("override", [
+    ("-o", "addopts=--noconftest"),
+    ("-oaddopts=--noconftest",),
+    ("--override-ini", "addopts=--noconftest"),
+    ("--override-ini=addopts=--noconftest",),
+])
+def test_capacity_round_two_rejects_conftest_override_before_launch(
+    tmp_path, shared_stub, monkeypatch, independent_machine, source, override,
+):
+    sandbox = build_sandbox(tmp_path, shared_stub)
+    (sandbox / "conftest.py").touch()
+    monkeypatch.setenv("PYTEST_ADDOPTS", shlex.join(override) if source == "environment" else "")
+    flags = override if source == "command" else ()
+    result = run_runner(sandbox, args=("--", *flags, "-n3"))
+    assert pytest_calls(result) == []
+    assert result.status != 0
+    assert "--noconftest" in result.output
+    assert "Traceback" not in result.output
+
+
+@pytest.mark.parametrize("source", ["command", "environment"])
+def test_capacity_review_rejects_disabling_worker_admission_before_launch(
+    tmp_path, shared_stub, monkeypatch, independent_machine, source,
+):
+    sandbox = build_sandbox(tmp_path, shared_stub)
+    (sandbox / "conftest.py").touch()
+    monkeypatch.setenv("PYTEST_ADDOPTS", "--noconftest" if source == "environment" else "")
+    flags = ("--noconftest", "-n3") if source == "command" else ("-n3",)
+    result = run_runner(sandbox, args=("--", *flags))
+    assert pytest_calls(result) == []
+    assert result.status != 0
+    assert "--noconftest" in result.output
+    assert "Traceback" not in result.output
+
+
+@pytest.mark.parametrize("claims", ["broken", "0:123456"])
+def test_capacity_admission_rejects_invalid_inherited_slots_before_serial_pytest(
+    tmp_path, shared_stub, monkeypatch, independent_machine, claims,
+):
+    monkeypatch.setenv("UNIX_UTILS_WORKER_SLOTS", claims)
+    result = run_runner(build_sandbox(tmp_path, shared_stub), args=("--", "-n0"))
+    assert result.status != 0
+    assert pytest_calls(result) == []
+    assert "Traceback" not in result.output
+
+
+def test_capacity_admission_reports_serial_workers_to_the_calling_process(tmp_path, shared_stub, independent_machine):
+    sandbox = build_sandbox(tmp_path, shared_stub)
+    result = run_runner(sandbox, args=("--", "-n0"))
+    assert result.status == 0, result.output
+    assert re.search(
+        r"CAPACITY machine_offer=\d+ task_allowance=1 granted_workers=1 lock_wait_ms=\d+ capacity_wait_ms=\d+",
+        result.output,
+    ), result.output
 
 
 class TestHeadroomGate:

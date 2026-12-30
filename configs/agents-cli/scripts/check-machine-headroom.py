@@ -46,7 +46,7 @@ from pathlib import Path
 from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from machine.machine_capacity import available_memory
+from machine.machine_capacity import available_memory, worker_budget
 
 DEFAULT_WAIT_SECONDS = 540
 FIRST_WAIT_SECONDS = 8
@@ -131,6 +131,7 @@ class Check:
     settings: Optional[Settings]
     figures: Mapping[str, str]
     gates: Mapping[str, str]
+    can_retry: bool = False
 
 
 @dataclass
@@ -294,11 +295,16 @@ def evaluate(reading: Reading, settings: Settings) -> Check:
     figures = compute_figures(reading)
     gates, fail_reason = judge_gates(reading, figures, settings)
     fields = verdict_fields(reading, figures, settings)
+    offer = worker_budget()
+    if offer == 0:
+        fields += f" machine_offer={offer}"
+        gates["cpu"] = "NO-GO"
+        fail_reason = "Two logical CPUs must stay free"
     if not fail_reason:
-        line, status = f"HEADROOM=GO {fields}", 0
+        line, status = f"HEADROOM=GO {fields} machine_offer={offer}", 0
     else:
         line, status = f'HEADROOM=NO-GO {fields} reason="{fail_reason}"', 1
-    return Check(status, line, fail_reason, reading, settings, figures, gates)
+    return Check(status, line, fail_reason, reading, settings, figures, gates, can_retry=status == 1 and offer > 0)
 
 
 def unknown_check(reason: str) -> Check:
@@ -533,7 +539,7 @@ def run_wait(*, max_seconds: int, settings: Settings, env: Mapping[str, str], ru
         check = check_once(machine=runtime.machine, settings=settings)
         now = runtime.now()
         elapsed = now - start
-        if check.status != 1:
+        if not check.can_retry:
             runtime.out(check.verdict_line)
             if check.status == 0 and attempt > 1:
                 runtime.err(f"headroom: GO on attempt {attempt} after {elapsed}s")
