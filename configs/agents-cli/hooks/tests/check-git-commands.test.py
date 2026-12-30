@@ -215,11 +215,6 @@ def test_blocks_any_other_shape(repo_template, command):
     assert_blocked(run_hook(command, repo_template))
 
 
-# Commit of named paths only: git commit -- <paths> commits
-# just those paths and leaves the rest of the index alone, so a
-# commit never sweeps in files another session sharing the tree
-# staged.
-
 UNSAFE_COMMIT_PATH_RULE = "is not a named path inside the repository"
 EMPTY_COMMIT_PATHS_RULE = "git commit -- needs at least one named path"
 COMMIT_POSITIONAL_RULE = "git commit takes no pathspecs"
@@ -236,15 +231,15 @@ COMMIT_POSITIONAL_RULE = "git commit takes no pathspecs"
         ),
     ],
 )
-def test_allows_a_standalone_commit_of_only_the_named_paths(repo_template, command):
-    assert_allowed(run_hook(command, repo_template))
+def test_blocks_unreviewed_working_copies_in_named_path_commits(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
-def test_allows_a_commit_of_named_paths_in_another_repository_named_with_C(repo, tmp_path_factory):
+def test_blocks_unreviewed_working_copies_in_a_commit_with_C(repo, tmp_path_factory):
     elsewhere = tmp_path_factory.mktemp("elsewhere")
     command = f'git -C {repo} commit -m "{SUBJECT}" {TRAILER} -- notes.txt'
 
-    assert_allowed(run_hook(command, elsewhere))
+    assert_blocked(run_hook(command, elsewhere))
 
 
 @pytest.mark.parametrize(
@@ -337,12 +332,12 @@ def test_blocks_a_standalone_commit_naming_a_shebang_script_that_lacks_the_execu
     assert f"scripts/get-sync-report.py {NON_EXECUTABLE_SCRIPT_RULE}" in result.stderr
 
 
-def test_allows_a_standalone_commit_naming_a_shebang_script_that_has_the_execute_bit(repo):
+def test_blocks_unreviewed_working_copies_even_when_a_script_is_executable(repo):
     write_file(repo / "scripts/get-sync-report.py", SHEBANG_SCRIPT, EXECUTABLE_MODE)
 
     result = run_hook(f'git commit -m "{SUBJECT}" {TRAILER} -- scripts/get-sync-report.py', repo)
 
-    assert_allowed(result)
+    assert_blocked(result)
 
 
 def test_blocks_named_paths_on_the_commit_of_the_add_chain_because_the_chain_already_picks_the_files(repo):
@@ -608,20 +603,20 @@ CODE_SPAN_MESSAGES = (
 )
 
 
-def test_allows_a_named_path_commit_in_another_repository_whose_single_quoted_body_holds_code_spans(
+def test_blocks_unreviewed_working_copies_even_with_single_quoted_code_spans(
     repo, tmp_path_factory
 ):
     (repo / ".zshrc").write_text("alias ll='ls -l'\n", encoding="utf-8")
     elsewhere = tmp_path_factory.mktemp("elsewhere")
 
-    assert_allowed(run_hook(f"git -C {repo} commit -q {CODE_SPAN_MESSAGES} -- .zshrc", elsewhere))
+    assert_blocked(run_hook(f"git -C {repo} commit -q {CODE_SPAN_MESSAGES} -- .zshrc", elsewhere))
 
 
 @pytest.mark.parametrize(
     "command_shape",
     [
-        pytest.param("git commit -m 'fix(hooks): price the plan' -m {body} " + TRAILER + " -- notes.txt",
-                     id="standalone commit of a named path"),
+        pytest.param("git commit -m 'fix(hooks): price the plan' -m {body} " + TRAILER,
+                     id="standalone commit of staged content"),
         pytest.param(f"{DIFF_CHECK} && git add notes.txt && git commit -m 'fix(hooks): price the plan'"
                      " -m {body} " + TRAILER, id="commit step of the chain"),
     ],
