@@ -16,7 +16,13 @@ Check the selected tasks and external prerequisites first. Task links constrain 
 
 For each merged or squashed parent, verify its landed changes on the refreshed root. Record the result and revision as a prerequisite.
 
-Before scheduling, rebuild and validate the temporary delivery plan. Keep only direct open code parents in plan order. Preserve all other dependencies and leave the source plan intact.
+Before [initialization](supervision.md#supervise-a-run), validate a private delivery plan. Keep direct code parents in plan order unless their changes verifiably landed. Retain unpublished parents, other prerequisites and the original source plan.
+
+Use that copy for scheduling and publication. Recheck before dispatch, integration, publication and on resume. If the ordered parents change, hold the unit and descendants. Never rewrite an enrolled list or initialize twice.
+
+Reconcile any pending [draft](draft-reconciliation.md) before replacing a stale plan. A matching draft needs confirmation only. Hold unknown outcomes. For a verified unsent draft, follow [halt and restart](failure-and-halt.md#55---hold-affected-work) after clearance.
+
+In the fresh run, carry forward costs, history and evidence. Rebuild the private copy against the refreshed root. Revalidate dependencies and repeat invalidated checks and approvals before requesting a new reservation.
 
 Prepare the isolated checkout on the verified base through [layer branches](stacked-by-task.md#layer-branches) when `stack.wanted` is true or [the scheduler](scheduling.md) otherwise.
 

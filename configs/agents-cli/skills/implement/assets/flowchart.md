@@ -243,7 +243,7 @@ flowchart TD
     n16e["16e. Add a [Reminder] for re-push, opening the pull request, and the review package"]:::state
     n16a --> n16b --> n16c --> n16d --> n16e
   end
-  n17["17. Step 2.3 · Record one owner and state file per PR, plus scratchpad notes"]:::state
+  n17["17. Step 2.3 · Verify parents before enrollment. Record each PR’s owner, state and notes"]:::state
 
   n15 --> n16 --> n16a
   n16e --> n17
@@ -827,6 +827,7 @@ def implement(invocation):
     # 17 · Step 2.3 · Create JSON for every unit plus scratchpad notes.
     # Keep earlier rounds, holds, evidence and charges on restart.
     assign_one_owner_and_state_file_per_pr_or_reconcile_existing_run(units)
+    verify_and_pin_outstanding_parents_in_plan_order_or_hold_drift(units)
     persist_all_run_state(units, options, stack)
     initialize_publication_once_for_new_requested_prs_before_dispatch(units)
     # One coordinator serializes queue, plan, branch, state, integration and publication writes.

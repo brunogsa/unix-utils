@@ -167,7 +167,7 @@ Immediately create `<scratchpad>/notes.md` for §5.5 per [scratchpad](../scratch
   - Convert `Task N<TAB>Task A,Task B` to `depends_on` now, keeping every ID (`["3", "5"]` or `[]`). Scheduler checks internal IDs, §3.1 checks external IDs.
 
 - [Record order or refusal](references/multi-pr-options.md#stack-state). For stacks [declare layers](references/stacked-by-task.md#stacked-mode-is-strictly-sequential) before enrollment. Require every unit ID exactly once and no others in `stack.order`.
-- `pr_label` is `""` or `PR-N`. For requested labeled PR set top-level `publication_plan` to private validated copy's absolute path.
+- `pr_label` is `""` or `PR-N`. For requested labeled PRs, [verify parents before enrollment](references/pr-branch-creation.md#verify-every-parent). Set `publication_plan` to the validated private copy's absolute path.
 - Use `task`, `n`, `result`, `signature` and `at` for ordinary `attempts[]`. The [review writer](references/task-review.md#save-a-task-review) records review attempts.
   - Reuse interrupted state across restarts with `review_assignment`, `head` and `review_history`. Revalidate before dispatch, advancement and gates.
 - Copy §1.6 log path, failures and exact Suite inventory to `baseline.log_path`, `baseline.failures` and `baseline.inventory` respectively. Leave empty if disabled.

@@ -152,7 +152,7 @@ account confirms a worker stopped. retry clears a local failure and resume reche
 reconcile_integration records a verified interrupted fast-forward during a pause. Prepare and review again after resume.
 heavy runs an active task command and returns its status and exit code.
 Optional estimates keyed by task ID require positive integers cpu and memory_mib and may name a slot.
-Use xdist for parallel python -m pytest or ./run-tests.py SUITE -- -n COUNT.
+Use xdist for parallel python -m pytest or ./configs/agents-cli/run-tests.py SUITE -- -n COUNT.
 Exit 0 for a decision, 1 for invalid input.""")
 
 
