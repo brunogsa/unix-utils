@@ -6,7 +6,7 @@ For PR-label runs, update the branch and status in §8.1 per [the branch-record 
 
 ## Rate the tier first
 
-Create the rating file before §8.2 invokes the gate. If the gate is disabled and a PR is requested, create it at §8.4 step 3.
+Assess risk before §8.2 invokes the gate. If the gate is disabled and a PR is requested, assess it at §8.4 step 3.
 
 Use [rate-change-risk](../../rate-change-risk/SKILL.md) once for the whole branch against the base from §1.2.
 
@@ -36,7 +36,11 @@ For a requested PR, verify successful ratings with `check` against the final SHA
 
   - Name the item, required score (7/7 for mandatory production verification), owner and timing. Omit scores for unscored human actions. Also list human-owned rows in the report's Attention section.
 
-Pass the same successful rating via `--risk-tier-file` to §8.2's `/quality-gate` and, when opening a PR, to `pr-creator` and `code-review-guide`. Keep the draft policy for every outcome.
+Share the result with §8.2's `/quality-gate` and, when opening a PR, `pr-creator` and `code-review-guide`. Preserve the draft policy.
+
+- On success pass `--risk-tier-file` with the verified file.
+
+- On failure omit the file and flag. Supply `Unknown` and the cause in the handoff. Render `Não avaliado` with the cause and validate with `--risk Unknown`.
 
 ## Open the PR (opt-in)
 

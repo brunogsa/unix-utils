@@ -20,7 +20,7 @@ Persist the replacement order once before gating the new heads. Retain matching 
 
 Run one [quality gate](../../quality-gate/SKILL.md) per PR before §8.3. Resume the saved run after interruptions. Verify repairs with focused checks. Include tests from `compare-plan-and-tests` in final validation.
 
-[Rate the branch](batch-end-pr.md#rate-the-tier-first) before invoking the gate, even without a planned PR. The gate needs the shared rating file.
+[Rate the branch](batch-end-pr.md#rate-the-tier-first) before invoking the gate, even without a planned PR. Supply the file only on success. On failure omit `--risk-tier-file` and give the coordinator `Unknown` and the cause for this run.
 
 Always pass `--auto` to prevent setup prompts. Add `--report-only` when §1.2's auto-fix answer was no.
 
@@ -28,7 +28,7 @@ Invoke the skill in this session with the paths §1.1 resolved. Pass `--spec non
 
 ```text
 /quality-gate --spec <spec|none> --plan <plan> --tasks <this PR's task-ids>
-              --base-ref <PR_BASE_SHA> --risk-tier-file risk-tier_<branch-slug>.md
+              --base-ref <PR_BASE_SHA> [--risk-tier-file risk-tier_<branch-slug>.md]
               --auto [--report-only]
 ```
 

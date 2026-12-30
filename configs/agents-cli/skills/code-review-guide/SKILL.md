@@ -16,7 +16,7 @@ When asking someone to review code, limit the [read list](../pr-proof-section/SK
 - `/code-review-guide <pr> [--intent-dir <dir>] [--risk-tier-file <path>] [--metrics <path>]` prepares, verifies, and posts a discussion comment.
 - `--render-only <output>` writes only the `## Evidências` section.
 
-- In place of a PR number, an internal caller can supply the repo worktree, base, full head SHA, risk file and proof sources it has already located.
+- Internal callers can supply the repo worktree, base, full head SHA, proof sources and either a confirmed risk file or `Unknown` with the failure cause.
 
 - That caller receives a Markdown fragment to publish as part of its own text.
 - In comment mode, `--snapshot-head <sha>` specifies the exact commit expected at the head of the remote PR.
@@ -43,7 +43,9 @@ When collecting PR context, follow [the intent source order](references/intent-d
 
 Use the PR's direct base for tests and file ranking, even when the PR is part of a stack.
 
-Use `rate-change-risk` to assess this snapshot. Reuse the supplied rating for a run already in progress. Otherwise verify the evidence behind the current rating.
+Reuse the supplied outcome for this run. Without one, assess the snapshot through [rate-change-risk](../rate-change-risk/SKILL.md).
+
+On `Unknown` omit the rating file, render `Não avaliado` with the supplied cause and validate with `--risk Unknown`.
 
 Use only metrics tied to this snapshot.
 
@@ -97,7 +99,11 @@ If the PR is closed or a ref has moved, stop and tell the caller what you observ
 
 Reuse the caller's per-PR lock if it already holds one. For direct invocations use the same lock described in [PR Review](../pr-review/SKILL.md).
 
-Compute a SHA-256 digest of the exact inputs to the risk rating, the review concern and the sources describing the PR's intent.
+Compute the SHA-256 digest of UTF-8 JSON with keys `rating_inputs`, `concern`, `intent_sources`, `outcome` and `failure_cause`. Include the exact assessment inputs, review concern and sources describing the PR's intent.
+
+Use the confirmed tier with a null cause or `Unknown` with the failure cause shown in the guide.
+
+Sort object keys recursively, preserve array order and use compact separators with literal Unicode. Reuse the same bytes on identical retries. A successful assessment after a timeout needs a new digest even at the same head.
 
 Under the PR lock, call the [publisher](scripts/publish-review-guide.py) via `python3 scripts/publish-review-guide.py` with the repo, PR number, head, digest and verified draft path.
 

@@ -37,13 +37,13 @@ Before converting an item, take its [item lock](../scripts/lock-task.py) with `s
 
 ## Convert
 
-An item's second mark (`[Important]`, `[Recommended]`, `[Nit]`) becomes the finding's severity.
-- If the second mark is missing or malformed, use the [Scout mark definitions](../../task-standards/SKILL.md) to assign severity before applying any drop rule.
-  - The finding body notes "second mark missing".
-
 Compare the pinned base and reviewed revision with the same inputs and conditions. Use the immediate parent for stacked PRs. Record both results. Reuse a matching Scout finding and preserve its task ID to avoid double selection.
 
-- **New or worsened Scout or Side defect**. Write a `[scout]` finding at the marked severity for the delta only, or a `SKIPPED (<reason>)` line. Keep any inherited portion distinct.
+Classify the demonstrated behavior with the [finding rubric](../../../formats/finding/FORMAT.md#severity) before applying task priority, drop rules or repair permissions. Carry the resulting severity through triage, offload and deletion.
+
+- **New or worsened Scout or Side defect**. Report only the demonstrated regression as `[Important][scout]` regardless of a Recommended or Nit mark or repair permission. Separate inherited behavior.
+
+- **Other items**. Use the second mark when consistent with the evidence. If missing or malformed, assign severity with the rubric and note "second mark missing" in the body.
 
 - **Unchanged in-goal Scout or Side defect**. Add `[Pre-Existing][scout]` after severity for [separate selection](fix-judge.md), or write a `SKIPPED (<reason>)` line.
   - Keep the task live through triage and deferral, even when a duplicate or Nit limit removes its heading.
@@ -62,7 +62,7 @@ Use only the four drop reasons below for `SKIPPED (<reason>)` lines. Write one l
 
 - `SKIPPED (already fixed)`, `SKIPPED (duplicate of finding <n>)` and `SKIPPED (invalid: <evidence>)`.
 
-- Use `SKIPPED (pre-existing Nit)` only for an unchanged inherited `[Nit]` Scout or Side defect within the drain scope.
+- Use `SKIPPED (pre-existing Nit)` only for an unchanged inherited Scout or Side defect classified as Nit within the drain scope.
 
 Put these lines and any dropped findings that came from tasks under `## Dropped`.
 - When the Nit limit drops a task finding, name the task ID and the limit in one Dropped line. Apply the usual deletion safeguards.
@@ -88,7 +88,7 @@ Append the following items to `tasklist.md` through `offload-tasklist`'s append 
 
 - It is a work request.
 
-- It is an `[Important]` or `[Recommended]` item deleted with neither a committed fix nor a surviving finding, such as a dropped finding or a `SKIPPED (invalid: <evidence>)` line.
+- The assessed severity is Important or Recommended and the item has neither a committed fix nor a surviving finding, such as a dropped finding or a `SKIPPED (invalid: <evidence>)` line.
   - The entry carries the reason and any confidence.
 
 Verify the append by checking the success result for the new entry's name. Never read the append-only `tasklist.md`.
