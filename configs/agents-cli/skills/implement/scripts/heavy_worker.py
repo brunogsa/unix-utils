@@ -10,7 +10,7 @@ from delivery_checkpoint import pause_checkpoint, read_records, run_directory
 from delivery_plan import Hold, git, read_plan, ready_base
 from heavy_capacity import claim_resources, task_estimate
 from machine.machine_capacity import WaitTimes, try_lock, worker_budget
-from machine_headroom import probe_headroom
+from machine_headroom import NoCpuCapacity, probe_headroom
 from worker_recovery import held_changes, worker_attempt
 
 
@@ -177,6 +177,8 @@ def launch(request, task, kind, command, retry_policy):
                 child = start_worker(
                     request=request, task=task, invocation=WorkerCommand(kind, command), leases=leases, waits=waits,
                 )
+            except NoCpuCapacity as error:
+                return {"status": "held", "exit": None, "reason": str(error)}
             except (ValueError, OSError, KeyError) as error:
                 reason = error
                 continue

@@ -5,6 +5,10 @@ from pathlib import Path
 PROBE = Path(__file__).resolve().parents[3] / "scripts/check-machine-headroom.py"
 
 
+class NoCpuCapacity(ValueError):
+    pass
+
+
 def probe_headroom(timeout):
     try:
         probe = subprocess.run(
@@ -16,7 +20,10 @@ def probe_headroom(timeout):
     except (OSError, UnicodeError) as error:
         raise ValueError(f"Headroom unavailable. {error}") from error
     verdict = probe.stdout.strip()
-    if probe.returncode == 0 and verdict.split()[:1] == ["HEADROOM=GO"] and len(verdict.splitlines()) == 1:
+    fields = verdict.split()
+    if "machine_offer=0" in fields:
+        raise NoCpuCapacity(f"Headroom held. {verdict}")
+    if probe.returncode == 0 and fields[:1] == ["HEADROOM=GO"] and len(verdict.splitlines()) == 1:
         return verdict
     raise ValueError(f"Headroom held. {verdict or probe.stderr.strip() or 'Missing result'}")
 

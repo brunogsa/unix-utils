@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/implement/scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 capacity = import_module("heavy_capacity")
-probe_headroom = import_module("machine_headroom").probe_headroom
+headroom = import_module("machine_headroom")
 from machine.machine_capacity import WaitTimes
 
 
@@ -36,10 +36,12 @@ def wait_for_capacity(*, estimate, timeout, leases):
     waits = WaitTimes()
     while True:
         try:
-            verdict = probe_headroom(30)
+            verdict = headroom.probe_headroom(30)
             return capacity.claim_resources(
                 estimate=estimate, verdict=verdict, leases=leases, workers=None, waits=waits,
             )
+        except headroom.NoCpuCapacity:
+            raise
         except (OSError, ValueError) as error:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
