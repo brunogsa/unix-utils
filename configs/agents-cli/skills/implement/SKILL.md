@@ -1,7 +1,7 @@
 ---
 name: implement
 description: "Execute approved plans end-to-end using the session tasklist. Trigger: /implement [id(s)] or natural language (\"let's implement that\", \"implement this plan\") for a plan file or a plan approved in chat."
-words-budget: 4096
+words-budget: 8192
 ---
 
 ## Usage
