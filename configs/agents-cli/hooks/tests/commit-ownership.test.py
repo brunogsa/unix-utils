@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -182,6 +183,171 @@ def test_refuse_an_empty_inspection_even_with_another_file_staged(shared):
 
     assert selection(shared) == before
     assert result.returncode != 0, "Inspection accepted an empty owned diff"
+
+
+def commit_during_git_operation(shared, monkeypatch, parent, tree, after_command):
+    check_output = subprocess.check_output
+
+    def run_git_and_observe(command, **options):
+        output = check_output(command, **options)
+        if command[0] == "git":
+            after_command(command)
+        return output
+
+    monkeypatch.setattr(subprocess, "check_output", run_git_and_observe)
+    return run_python_cli(
+        COMMIT_TOOL, "commit", "--parent", parent, "--tree", tree, "-m", SUBJECT, "-m", ATTRIBUTION, "--", OWNED,
+        cwd=shared,
+    )
+
+
+def assert_preserved_selection(shared, before, expected_content):
+    assert not (shared / ".git/index.lock").exists()
+    assert selection(shared) == (*before[:3], expected_content, before[4])
+
+
+def test_save_during_pending_restore_stops_publication_and_preserves_staging(shared, monkeypatch):
+    parent = revision(shared, "HEAD")
+    tree = review_tree(shared)
+    before = selection(shared)
+    saved = b"New release date during restore\n"
+    tips = []
+
+    def save_during_restore(command):
+        if "restore" in command and "--staged" in command:
+            (shared / OWNED).write_bytes(saved)
+        if "update-ref" in command:
+            current = revision(shared, "HEAD")
+            if current != parent:
+                tips.append(current)
+
+    result = commit_during_git_operation(shared, monkeypatch, parent, tree, save_during_restore)
+
+    assert (shared / OWNED).read_bytes() == saved
+    assert tips == []
+    assert revision(shared, "HEAD") == parent
+    assert_preserved_selection(shared, before, saved)
+    assert result.returncode != 0
+
+
+@pytest.mark.parametrize("another_writer", [False, True], ids=["restore parent", "keep newer tip"])
+def test_save_after_publication_rolls_back_only_the_approved_commit(shared, monkeypatch, another_writer):
+    parent = revision(shared, "HEAD")
+    tree = review_tree(shared)
+    before = selection(shared)
+    saved = b"New release date after publication\n"
+    published = []
+    expected_head = parent
+
+    def save_after_publication(command):
+        nonlocal expected_head
+        if "update-ref" not in command or published:
+            return
+        current = revision(shared, "HEAD")
+        if current == parent:
+            return
+        published.append(current)
+        (shared / OWNED).write_bytes(saved)
+        if another_writer:
+            newer = git(shared, "commit-tree", tree, "-p", current, "-m", "Release")
+            expected_head = newer.decode().strip()
+            git(shared, "update-ref", "HEAD", expected_head, current)
+
+    result = commit_during_git_operation(shared, monkeypatch, parent, tree, save_after_publication)
+
+    assert published
+    assert revision(shared, f"{published[0]}^") == parent
+    assert revision(shared, f"{published[0]}^{{tree}}") == tree
+    assert revision(shared, "HEAD") == expected_head
+    assert_preserved_selection(shared, before, saved)
+    assert result.returncode != 0
+    if another_writer:
+        assert "HEAD" in result.stderr
+
+
+def test_branch_hook_accepts_a_detached_parent_and_vetoes_the_same_parent_on_release(
+    shared, tmp_path_factory, monkeypatch,
+):
+    git(shared, "branch", "-M", "release")
+    parent = revision(shared, "HEAD")
+    tree = review_tree(shared)
+    before = selection(shared)
+    observed = tmp_path_factory.mktemp("branch-check")
+    hook = shared / ".git/hooks/pre-commit"
+    hook.write_text(
+        "#!/bin/sh\n"
+        'branch=$(git rev-parse --abbrev-ref HEAD) || exit 1\n'
+        'echo "$branch" > "$CHECK_OUTPUT"\n'
+        'git rev-parse HEAD >> "$CHECK_OUTPUT" || exit 1\n'
+        'test "$branch" != release\n'
+    )
+    hook.chmod(0o755)
+    detached = shutil.copytree(shared, observed / "detached")
+    git(detached, "checkout", "--detach", "-q", parent)
+
+    monkeypatch.setenv("CHECK_OUTPUT", str(observed / "detached-tip"))
+    accepted = commit(detached, parent, tree)
+
+    assert accepted.returncode == 0, accepted.stderr
+    assert (observed / "detached-tip").read_text().splitlines() == ["HEAD", parent]
+    assert git(detached, "branch", "--show-current") == b""
+    assert revision(detached, "HEAD^") == parent
+    assert revision(detached, "HEAD^{tree}") == tree
+    assert revision(detached, "release") == parent
+    assert sibling_selection(detached) == before[0]
+
+    monkeypatch.setenv("CHECK_OUTPUT", str(observed / "branch-tip"))
+    refused = commit(shared, parent, tree)
+
+    assert (observed / "branch-tip").read_text().splitlines() == ["release", parent]
+    assert refused.returncode != 0
+    assert git(shared, "branch", "--show-current") == b"release\n"
+    assert revision(shared, "HEAD") == parent
+    assert_preserved_selection(shared, before, APPROVED)
+
+
+def test_switching_the_destination_to_another_branch_at_the_same_tip_stops_publication(shared, monkeypatch):
+    parent = revision(shared, "HEAD")
+    original = git(shared, "symbolic-ref", "HEAD").decode().strip()
+    git(shared, "branch", "other-release", parent)
+    tree = review_tree(shared)
+    before = selection(shared)
+    monkeypatch.setenv("CALLER_GIT_DIR", str(shared / ".git"))
+    hook = shared / ".git/hooks/pre-commit"
+    hook.write_text('#!/bin/sh\ngit --git-dir="$CALLER_GIT_DIR" symbolic-ref HEAD refs/heads/other-release\n')
+    hook.chmod(0o755)
+
+    refused = commit(shared, parent, tree)
+
+    assert git(shared, "branch", "--show-current") == b"other-release\n"
+    assert revision(shared, original) == parent
+    assert revision(shared, "HEAD") == parent
+    assert_preserved_selection(shared, before, APPROVED)
+    assert refused.returncode != 0
+
+
+@pytest.mark.parametrize(
+    "client, hint",
+    [
+        ("claude", "Co-Authored-By: Claude <model> <version> <noreply@anthropic.com>"),
+        ("codex", "Co-Authored-By: Codex <model> <version> <noreply@openai.com>"),
+    ],
+)
+def test_missing_trailer_refuses_publication_and_shows_the_callers_attribution(shared, monkeypatch, client, hint):
+    if client == "codex":
+        monkeypatch.delenv("CLAUDE_CODE_ENTRYPOINT")
+        monkeypatch.setenv("CODEX_THREAD_ID", "release-notes")
+    parent = revision(shared, "HEAD")
+    tree = review_tree(shared)
+    before = selection(shared)
+
+    result = invoke(shared, "commit", "--parent", parent, "--tree", tree, "-m", SUBJECT, "--", OWNED)
+
+    assert result.returncode == 1
+    assert revision(shared, "HEAD") == parent
+    assert_preserved_selection(shared, before, APPROVED)
+    assert hint in result.stderr
+    assert "<attribution-trailer>" not in result.stderr
 
 
 class TestOwnershipRepair:
