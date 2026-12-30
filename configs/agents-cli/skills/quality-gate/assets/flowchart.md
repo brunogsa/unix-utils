@@ -182,7 +182,7 @@ flowchart TD
 
 ~~~mermaid
 flowchart TD
-  n13(["13. Assign fresh specialists full review, focused verification or no-impact confirmation each round"]):::start --> n13m{"13m. Machine headroom gives GO?"}
+  n13(["13. Run all required specialists first, then verify repairs and effects with validated skips"]):::start --> n13m{"13m. Machine headroom gives GO?"}
   n13m -->|"Waits exhausted"| n13n["13n. Record held runs as failed"]
   n13m -->|"GO · parallel"| n13b[["13b. /refactor-check"]]:::skill
   n13m -->|"GO · parallel"| n13c[["13c. /correctness-review"]]:::skill

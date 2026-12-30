@@ -38,7 +38,7 @@ Map each original advisory ID to its local `round`, matching `revision` and inde
 
 Each reviewer has a mode. `full` covers initial or reset scope. `delta` covers affected behavior. `confirm` requires evidence of no impact.
 
-Only unaffected specialists who passed the preceding round qualify for `skip`. Always dispatch `harness-reviewer` when assigned.
+Only unaffected specialists who passed the preceding round qualify for `skip`. Always dispatch specialists who require fresh approval every round.
 
 Omit skipped reviewers from this round's `specialists` list. The previous pass retains its original round, revision and evidence.
 

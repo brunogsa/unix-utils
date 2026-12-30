@@ -1,6 +1,6 @@
 # Confirm each leg's verdict file
 
-In §4 the coordinator follows [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) in both clients. Include every leg, repeat and supplemental source regardless of patch size.
+In §4 follow [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) in both clients. Include every dispatched leg, repeat and supplemental source. Verify [skipped coverage](re-review.md#repair-rounds) against the original evidence. Never synthesize a report or resubmit earlier findings.
 
 ## Run the confirmation
 
@@ -31,6 +31,18 @@ Wait for every run, retry, supplemental source and confirmation. Reconcile alias
 Require one supported ruling per outstanding ID and all assigned confirmation results, including specialist dispositions. Recheck coverage against pinned assignments and measured revision. Hold confirmation gaps or unresolved conflicts before deduplication, merge, triage or edits.
 
 Keep discovery failures in the [failure report](failed-runs-and-multi-run-merge.md). A failed leg cannot supply an empty result or clear a required check.
+
+## Record round yield
+
+The coordinator saves `<RUN_DIR>/review-yield.json` as a JSON array. Update one row per history index on completion or resume. Reconcile against saved history and measured wall time. Preserve review limits and decisions.
+
+```json
+[{"round":1,"revision":"<SHA>","confirmed":2,"rejected":1,"regressions":1,"resolutions":0,"elapsed_seconds":null}]
+```
+
+Count each original ID once across aliases, repeats, retries and resumes. Use first independent rulings for confirmed and rejected totals. Count newly confirmed repair regressions within confirmed and independently evidenced closures within resolutions. Exclude duplicate rulings and carried findings.
+
+Use integer counts and the pinned revision. Measure elapsed seconds from round start through decision, counting overlapping work once. Use JSON null when timing is unavailable.
 
 ## Count a confirmation as failed
 

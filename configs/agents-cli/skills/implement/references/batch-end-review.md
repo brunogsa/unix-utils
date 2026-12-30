@@ -59,9 +59,11 @@ After clearance, update only §2.2's `Batch-end` reminder. The gate owns per-fin
 Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green gate)` with `mode: gate` and the repo's full lint and test commands.
 Include `baseline.failures`, `baseline.log_path` and `baseline.inventory` from the state file.
 
-Before dispatch, collect §8.2's final receipts and logs when enabled. Even without §8.2, the coordinator runs missing full lint and test commands through [check-once](../../proof-review/SKILL.md). Share the run directory and exact inputs across both gates and delivery. Pass the original evidence to the runner for independent baseline comparison.
+Run cheap checks first. Once otherwise ready, obtain one passing full lint and test run per eligible PR or milestone. Share §8.2's [validation](../../quality-gate/SKILL.md) directory, exact inputs, receipts and logs across both gates and delivery. The coordinator runs missing commands even without §8.2.
 
-On changed inputs, rerun only affected checks in a fresh directory. A new HEAD invalidates prior final receipts. After runner fixes, use its new full results and require fresh approvals before delivery. Preserve budgets and history.
+Give the runner §1.6's shared checkout, run directory and execution records. Preserve completed failures for comparison. Refresh affected checks on changed inputs. A new HEAD invalidates prior final receipts.
+
+On a repair handoff, hold publication. Preserve history, gate dispatches and attempts per signature. Independently recheck the fixes and their effects with fresh reviewers and focused tests. Resume §8.2 when enabled. Require fresh approvals before the next full run, then return its evidence to a fresh runner.
 
 Follow §4. Dispatch in the background with a 30-minute `Monitor` timeout. Call `TaskStop` on expiry. Omit the model to use the agent file's pin.
 
@@ -72,7 +74,7 @@ Increment `gate_dispatches` for repo-green. Its failures lack the task ID requir
 Never fix a failure the runner returns.
 
 **The gate requires §1.6's baseline.** §1.2 enables or disables both together. Check for missing baseline data even when enabled.
-A halted or timed-out baseline dispatch can leave both keys empty.
+Check all three keys and the underlying records. A timed-out runner can leave an empty inventory.
 
 **Return the evidence to enabled §8.2.** Require the runner's written comparison, including inventories and failure lines, for every failed command. Halt on an unclassifiable result, missing evidence or incomplete execution.
 

@@ -67,7 +67,7 @@ Follow rate-change-risk for trimming and absence. Give every leg the trimmed con
 
 If supplied focus matches no prepared changed path, add `Concern: no changed file matched` to `stamp.md`.
 
-Every required leg starts fresh each round. Review the whole diff first, then follow [repair scope](references/re-review.md#repair-rounds).
+Start all required legs fresh on the whole diff. Follow [repair scope](references/re-review.md#repair-rounds) thereafter.
 
 ### Run count by tier
 
@@ -103,7 +103,7 @@ Share [history](../../formats/review-history.md) in `<RUN_DIR>/review.json`.
 
 Use `automatic` for authorized repairs including standalone planned tests, `single` for one-off reports and read-only PRs.
 
-Pin required legs, checks, criteria and base. Verify against independent inputs and measured revision. Count repeats, confirmation and approvals together.
+Pin legs, checks, criteria and base. Verify inputs and revision independently. Count repeats, confirmation and approvals together. Record [round yield](references/confirmation-pass.md#record-round-yield).
 
 ### Record the reviewed commit
 
