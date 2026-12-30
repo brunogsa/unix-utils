@@ -126,10 +126,11 @@ def test_install_all_six_links_and_leave_them_unchanged_on_repeat(home, source, 
 
 
 @pytest.mark.parametrize("client", CLIENTS)
-@pytest.mark.parametrize("caller,target", [("to-plan", PLAN), ("address-ai-comments", HELPER)])
+@pytest.mark.parametrize("caller_and_target", [("to-plan", PLAN), ("address-ai-comments", HELPER)])
 def test_installed_callers_read_the_same_resource_through_physical_and_normalized_paths(
-    home, source, install, client, caller, target,
+    home, source, install, client, caller_and_target,
 ):
+    caller, target = caller_and_target
     result = install()
     assert result.returncode == 0, result.stderr
     entry = home / client / "skills" / caller / "SKILL.md"
