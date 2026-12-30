@@ -148,11 +148,13 @@ def fake_sudo(fake_bin, sudo_log, monkeypatch):
 
 @pytest.fixture
 def run_install(home, repo, etc, fake_sudo, codex_reply):
-    def run(*, separate_process=False):
+    def run(*, separate_process=False, check_claude=False):
         args = [
             "--home", str(home), "--repo", str(repo),
             "--etc", str(etc), "--sudo", str(fake_sudo),
         ]
+        if check_claude:
+            args.append("--check-claude-resources")
         if not separate_process:
             return run_python_cli(SCRIPT, *args)
         return subprocess.run(
@@ -213,6 +215,52 @@ def test_reinstall_keeps_each_existing_codex_resource_link(home, repo, run_insta
     expected = {path: repo / HARNESS / path.name for path in RESOURCE_LINKS}
     assert {path: link[0] if link else None for path, link in before.items()} == expected
     assert after == before
+
+
+@pytest.fixture(params=[".agents", ".codex", ".claude"])
+def client_parent(home, request):
+    return home / request.param
+
+
+@pytest.mark.parametrize("kind", ["file", "dangling-link"])
+def test_installation_rejects_an_unusable_client_parent_before_writes(
+    client_parent, repo, kind, run_install, sudo_log,
+):
+    home = client_parent.parent
+    if kind == "file":
+        client_parent.write_text("personal")
+    else:
+        client_parent.symlink_to(home / "missing")
+
+    result = run_install(check_claude=True, separate_process=True)
+
+    assert result.returncode != 0, result
+    assert str(client_parent) in result.stderr
+    assert list(home.iterdir()) == [client_parent]
+    assert not (repo / SYSTEM_CONFIG_SOURCE).exists()
+    assert not sudo_log.exists()
+    if kind == "file":
+        assert client_parent.read_text() == "personal"
+    else:
+        assert client_parent.readlink() == home / "missing"
+
+
+@pytest.mark.parametrize("kind", ["missing", "directory-link"])
+def test_installation_accepts_missing_client_parents_and_links_to_directories(
+    home, repo, client_parent, kind, run_install,
+):
+    target = home / "settings"
+    if kind == "directory-link":
+        target.mkdir()
+        client_parent.symlink_to(target)
+
+    result = run_install(check_claude=True)
+
+    assert result.returncode == 0, result.stderr
+    if kind == "directory-link":
+        assert client_parent.readlink() == target
+    for path in RESOURCE_LINKS:
+        assert (home / path).resolve(strict=True) == repo / HARNESS / path.name
 
 
 @pytest.mark.parametrize("missing", RESOURCES)
