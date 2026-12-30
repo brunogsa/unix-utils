@@ -9,6 +9,7 @@ own stderr prefix.
 
 import errno
 import os
+import re
 import stat
 
 NOTES_CAP_BYTES = 6000
@@ -58,6 +59,9 @@ def read_trusted_file(dir_fd, path, *, note_skipped):
 
 
 def notes_section(path, notes):
+    history = re.search(rb"^## History\b", notes, re.MULTILINE)
+    if history:
+        notes = notes[:history.start()]
     kept = notes[:NOTES_CAP_BYTES].decode("utf-8", errors="replace")
     section = f"Notes: {path}\n{kept}"
     if len(notes) > NOTES_CAP_BYTES:

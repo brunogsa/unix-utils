@@ -460,9 +460,37 @@ def task_row_text(heading):
     return f"{labels_after_id} {labels['title']}"
 
 
-def task_rows(markdown, *, open_only):
+def task_pr(block):
+    title = HEADING_LABELS.match(block.heading)
+    prefix = re.match(r"PR-\d+\b", title["title"]) if title else None
+    return prefix.group() if prefix else None
+
+
+def recovery_tasks(blocks, *, done_ids):
+    active = [block for block in blocks if status_priority(block.status) == IN_PROGRESS_PRIORITY]
+    selected = {block.task_id for block in active}
+    for block in active:
+        selected.update(block.prerequisite_ids)
+    active_prs = {task_pr(block) for block in active}
+    next_tasks = {}
+    for block in blocks:
+        if status_priority(block.status) != PENDING_PRIORITY or not done_ids.issuperset(block.prerequisite_ids):
+            continue
+        pr = task_pr(block)
+        if not active:
+            selected.add(block.task_id)
+            break
+        if pr is None or pr in active_prs:
+            next_tasks.setdefault(pr, block.task_id)
+    selected.update(next_tasks.values())
+    return [block for block in blocks if block.task_id in selected]
+
+
+def task_rows(markdown, *, open_only, recovery=False):
     blocks = task_blocks(tasklist_segments(markdown))
     done_ids = {block.task_id for block in blocks if status_priority(block.status) == DONE_PRIORITY}
+    if recovery:
+        blocks = recovery_tasks(blocks, done_ids=done_ids)
     rows = []
     for block in blocks:
         is_done = block.task_id in done_ids

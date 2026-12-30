@@ -1,5 +1,7 @@
 # Tasks in Claude Code
 
+On resume or after compaction, read the current progress checkpoint, active tasks, direct blockers and first ready task per active pull request. Use `TaskList` for the complete list and `TaskGet` for details as needed.
+
 - Write tasks through the Task tools (`TaskCreate`, `TaskUpdate`, `TaskList`).
   - Claude Code shows the TaskList every turn, so tasks stay visible across compactions.
 

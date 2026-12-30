@@ -14,6 +14,16 @@ For discrepancies, check [transcript selection](scripts/session_transcripts.py),
 /audit-session [sid]
 ```
 
+## Inspect a time window
+
+For a [manual breakdown](scripts/session-breakdown.py), run `python3 ~/unix-utils/configs/agents-cli/skills/audit-session/scripts/session-breakdown.py codex SID --since 5m`. Choose `codex` or `claude`. Omit `--since` for the whole session or supply an ISO timestamp, a duration ending at the last main event, `last-compaction` or Codex's `last-goal-resume`.
+
+Read the JSON as estimates. The script clips descendant activity to the main window and counts concurrent workers once for overlap. Each tool phase merges parallel calls independently, so phases can overlap. Git status and diff checks count as inspection. Missing phase, token or capacity evidence appears as `null`. Capacity shows the latest recorded worker allocation and wait times.
+
+Inspect the longest phases under `Bottlenecks`, explicit waits under `Unnecessary` and exact repeated calls under `Duplicates`. Check the evidence before calling a retry or wait wasteful. The report omits commands and tool output.
+
+For review results, pass `--review-yield FILE` with a JSON array of rounds. Include `round`, the revision hash in `revision`, integer counts for `confirmed`, `rejected`, `regressions` and `resolutions`, and a number or `null` for `elapsed_seconds`. These external rounds lack timestamps. Only a full-session report uses their combined duration for the review phase.
+
 ## Choose the session
 
 - With an explicit `sid`, run the Codex session audit with that ID first.
