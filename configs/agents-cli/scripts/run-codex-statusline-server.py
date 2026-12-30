@@ -16,8 +16,9 @@ import sys
 import threading
 import time
 import tomllib
-from functools import lru_cache
+from functools import wraps
 from pathlib import Path
+from queue import Empty, SimpleQueue
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 MUTMUT_SCRIPTS_DIR = SCRIPTS_DIR / "mutants"
@@ -75,6 +76,7 @@ MAX_TEXT_BYTES = 16 * 1024
 WIDGET_DEADLINE_SECONDS = 0.7
 ROLLOUT_WIDGET_DEADLINE_SECONDS = 3.0
 ROLLOUT_WIDGETS = {"subscription plan", "cost", "subagent cost", "agents"}
+HISTORY_WAIT_SECONDS = 0.55
 
 CODEX_SYSTEM_CONFIG_PATH = Path("/etc/codex/config.toml")
 
@@ -158,43 +160,6 @@ def plain_span(text):
     return (text, None)
 
 
-def plan_type_from_record(line):
-    if b'"plan_type"' not in line:
-        return None
-    try:
-        record = json.loads(line)
-        payload = record["payload"]
-        if record["type"] != "event_msg" or payload["type"] != "token_count":
-            return None
-        plan_type = payload["rate_limits"]["plan_type"]
-    except (KeyError, TypeError, ValueError):
-        return None
-    return plan_type if isinstance(plan_type, str) and plan_type else None
-
-
-class RolloutPlan:
-    def __init__(self):
-        self.offset = 0
-        self.plan_type = None
-        self.lock = threading.Lock()
-
-    def read_appended_records(self, stream):
-        with self.lock:
-            if os.fstat(stream.fileno()).st_size < self.offset:
-                self.offset = 0
-                self.plan_type = None
-            stream.seek(self.offset)
-            while (line := stream.readline()).endswith(b"\n"):
-                self.plan_type = plan_type_from_record(line) or self.plan_type
-                self.offset += len(line)
-            return self.plan_type
-
-
-@lru_cache(maxsize=16)
-def cached_rollout_plan(path, device, inode):
-    return RolloutPlan()
-
-
 def read_subscription_plan(state):
     thread_id = state.get("thread", {}).get("id")
     if not isinstance(thread_id, str):
@@ -203,10 +168,8 @@ def read_subscription_plan(state):
     if rollout is None:
         return None
     try:
-        with rollout.open("rb") as stream:
-            file = os.fstat(stream.fileno())
-            plan = cached_rollout_plan(rollout, file.st_dev, file.st_ino)
-            plan_type = plan.read_appended_records(stream)
+        revision = codex_subagents.rollout_revision(rollout.stat())
+        plan_type = codex_subagents.cached_rollout_plan(rollout, revision=revision)
     except OSError:
         return None
     if plan_type is None:
@@ -276,7 +239,9 @@ def session_rollout_cost(thread_id):
     if metadata is None:
         return None
     return codex_subagents.read_rollout_usage(
-        rollout, start_ordinal=metadata.history_start_ordinal,
+        rollout,
+        start_ordinal=metadata.history_start_ordinal,
+        usage_cache=codex_subagents.cached_parent_usage,
     )
 
 
@@ -285,12 +250,44 @@ def estimated_cost_text(amount, incomplete):
     return f"{ESTIMATE_MARK}${amount:.2f}{suffix}"
 
 
+def background_history(label, *, reader):
+    lock = threading.Lock()
+    loading = [plain_span(f"{label} loading")]
+
+    @wraps(reader)
+    def read(state):
+        if not lock.acquire(blocking=False):
+            return loading
+        result = SimpleQueue()
+
+        def refresh(label):
+            try:
+                result.put(reader(state))
+            except (KeyError, TypeError, ValueError, AttributeError, OSError):
+                result.put(warning_spans(label))
+            finally:
+                lock.release()
+
+        worker = threading.Thread(target=refresh, args=(label,), daemon=True)
+        worker.start()
+        try:
+            return result.get(timeout=HISTORY_WAIT_SECONDS)
+        except Empty:
+            return loading
+
+    return read
+
+
 def read_session_cost(state):
     thread = state.get("thread", {})
     usage = thread.get("usage", {})
     total_cost_usd = (usage.get("cost") or {}).get("total_cost_usd")
     if total_cost_usd is not None:
         return [(f"${total_cost_usd:.2f}", COST_COLOR)]
+    return read_historical_cost(thread)
+
+
+def read_recorded_cost(thread):
     recorded = session_rollout_cost(thread.get("id"))
     if recorded is not None:
         amount, incomplete, saw_usage = recorded
@@ -298,7 +295,10 @@ def read_session_cost(state):
             return [(f"${NOT_AVAILABLE}", COST_COLOR)]
         if saw_usage:
             return [(estimated_cost_text(amount, incomplete), COST_COLOR)]
-    return read_aggregate_cost(thread, usage)
+    return read_aggregate_cost(thread, thread.get("usage", {}))
+
+
+read_historical_cost = background_history("cost", reader=read_recorded_cost)
 
 
 def read_aggregate_cost(thread, usage):
@@ -479,15 +479,15 @@ def read_longer_window_usage(state):
 # when Codex sends no value for it, so the widget is dropped
 # instead of printing n/a.
 WIDGET_READERS = {
-    "subscription plan": read_subscription_plan,
+    "subscription plan": background_history("subscription plan", reader=read_subscription_plan),
     "model": read_model,
     "effort": read_effort,
     "advisor": read_advisor,
     "context": read_context,
     "cost": read_session_cost,
-    "subagent cost": read_subagent_cost,
+    "subagent cost": background_history("subagent cost", reader=read_subagent_cost),
     "duration": read_session_duration,
-    "agents": read_running_agents,
+    "agents": background_history("agents", reader=read_running_agents),
     "tasklist": read_tasklist,
     "short limit": read_shorter_window_usage,
     "long limit": read_longer_window_usage,

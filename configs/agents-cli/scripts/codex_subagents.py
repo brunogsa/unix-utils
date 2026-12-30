@@ -18,7 +18,8 @@ import threading
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from functools import lru_cache
+from functools import cached_property, lru_cache
+from pathlib import Path
 
 from codex_pricing import pricing_day, response_cost
 
@@ -31,6 +32,7 @@ FIRST_LINE_MAX_BYTES = 1024 * 1024
 # Codex closes a turn with one small event_msg line, so the last
 # turn event sits well inside this window of the file's end.
 TAIL_WINDOW_BYTES = 64 * 1024
+PLAN_BLOCK_BYTES = 64 * 1024
 
 # The turn events real rollouts carry: across the 219 rollouts
 # written 2026-11-20..28, 461 task_started, 403 task_complete
@@ -64,12 +66,59 @@ def rollout_revision(file):
     return (file.st_dev, file.st_ino, file.st_size, file.st_mtime_ns, file.st_ctime_ns)
 
 
+def plan_type_from_record(line):
+    if b'"plan_type"' not in line:
+        return None
+    try:
+        record = json.loads(line)
+        payload = record["payload"]
+        if record["type"] != "event_msg" or payload["type"] != "token_count":
+            return None
+        plan_type = payload["rate_limits"]["plan_type"]
+    except (KeyError, TypeError, ValueError):
+        return None
+    return plan_type if isinstance(plan_type, str) and plan_type else None
+
+
+def latest_complete_lines(stream):
+    size = stream.seek(0, os.SEEK_END)
+    fragments = None
+    while size:
+        length = min(size, PLAN_BLOCK_BYTES)
+        size -= length
+        stream.seek(size)
+        lines = stream.read(length).split(b"\n")
+        for line in reversed(lines[1:]):
+            if fragments is not None:
+                fragments.append(line)
+                yield b"".join(reversed(fragments))
+            fragments = []
+        if fragments is not None:
+            fragments.append(lines[0])
+    if fragments:
+        yield b"".join(reversed(fragments))
+
+
+@lru_cache(maxsize=16)
+def cached_rollout_plan(path, *, revision):
+    with path.open("rb") as stream:
+        for line in latest_complete_lines(stream):
+            plan = plan_type_from_record(line)
+            if plan is not None:
+                return plan
+    return None
+
+
 def read_rollout_metadata(rollout_path):
-    return cached_rollout_metadata(rollout_path, rollout_revision(rollout_path.stat()))
+    return cached_rollout_metadata(rollout_path, revision=rollout_revision(rollout_path.stat()))
 
 
-@lru_cache(maxsize=1024)
-def cached_rollout_metadata(rollout_path, revision):
+@lru_cache(maxsize=1)
+def cached_rollout_metadata(rollout_path, *, revision):
+    return load_rollout_metadata(rollout_path)
+
+
+def load_rollout_metadata(rollout_path):
     with rollout_path.open("rb") as rollout:
         line = rollout.readline(FIRST_LINE_MAX_BYTES)
     try:
@@ -163,12 +212,12 @@ def is_turn_running(rollout_path):
     return True
 
 
-def read_running_child(rollout_path, *, parent_thread_id):
+def read_running_child(entry, *, parent_thread_id):
+    metadata = entry.metadata
+    if metadata is None or metadata.parent_thread_id != parent_thread_id:
+        return None
     try:
-        metadata = read_rollout_metadata(rollout_path)
-        if metadata is None or metadata.parent_thread_id != parent_thread_id:
-            return None
-        if not is_turn_running(rollout_path):
+        if not entry.is_running:
             return None
     except FileNotFoundError:
         return None
@@ -191,28 +240,74 @@ def list_day_folders(parent_rollout, now_epoch):
     return [sessions_root / f"{day:%Y}" / f"{day:%m}" / f"{day:%d}" for day in days]
 
 
-def list_candidate_rollouts(parent_rollout, start_epoch, now_epoch):
+def list_candidate_rollouts(parent_rollout, *, now_epoch, start_epoch):
     """Rollouts written since the parent began, in its folders.
 
     A child's rollout is created after its parent's, so older
     folders, and files last written before the parent began,
     cannot hold one.
     """
-    candidates = []
-    for day_dir in list_day_folders(parent_rollout, now_epoch):
-        for path in day_dir.glob("rollout-*.jsonl"):
-            if path != parent_rollout and is_written_since(path, start_epoch):
-                candidates.append(path)
-    return candidates
+    paths = (
+        path for day_dir in list_day_folders(parent_rollout, now_epoch)
+        for path in day_dir.glob("rollout-*.jsonl") if path != parent_rollout
+    )
+    return rollout_index(parent_rollout).refresh(paths, start_epoch=start_epoch)
 
 
-def is_written_since(rollout_path, start_epoch):
+@dataclass
+class RolloutEntry:
+    path: Path
+    revision: tuple
+    metadata: RolloutMetadata | None
+
+    @cached_property
+    def is_running(self):
+        return is_turn_running(self.path)
+
+    @cached_property
+    def cost(self):
+        if self.metadata is None or self.metadata.history_start_ordinal is None:
+            return UNKNOWN_COST
+        return cached_rollout_cost(
+            self.path, revision=self.revision, start_ordinal=self.metadata.history_start_ordinal,
+            usage_cache=cached_rollout_usage,
+        )
+
+
+def candidate_metadata(path, *, start_epoch, previous):
     # Archiving a thread moves its rollout out of sessions/, so
     # a file listed a moment ago may be gone.
     try:
-        return rollout_path.stat().st_mtime >= start_epoch
-    except FileNotFoundError:
-        return False
+        file = path.stat()
+        if file.st_mtime < start_epoch:
+            return None
+        revision = rollout_revision(file)
+        if previous is not None and previous.revision == revision:
+            return previous
+        return RolloutEntry(path, revision, load_rollout_metadata(path))
+    except OSError:
+        return None
+
+
+@dataclass
+class RolloutIndex:
+    entries: dict = field(default_factory=dict)
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def refresh(self, paths, *, start_epoch):
+        with self.lock:
+            current = {}
+            for path in paths:
+                entry = candidate_metadata(path, start_epoch=start_epoch, previous=self.entries.get(path))
+                if entry is not None:
+                    current[path] = entry
+            self.entries = current
+            return current.copy()
+
+
+@lru_cache(maxsize=2)
+def rollout_index(folder_or_parent):
+    return RolloutIndex()
 
 
 def candidate_rollouts_for_thread(*, sessions_root, parent_thread_id, now_epoch, archive=None):
@@ -226,13 +321,11 @@ def candidate_rollouts_for_thread(*, sessions_root, parent_thread_id, now_epoch,
         return None
     if start_epoch is None:
         return None
-    candidates = list_candidate_rollouts(parent_rollout, start_epoch, now_epoch)
+    entries = list_candidate_rollouts(parent_rollout, start_epoch=start_epoch, now_epoch=now_epoch)
     if archive is not None:
-        candidates.extend(
-            path for path in archive.glob("rollout-*.jsonl")
-            if is_written_since(path, start_epoch)
-        )
-    return candidates
+        archived = rollout_index(archive).refresh(archive.glob("rollout-*.jsonl"), start_epoch=start_epoch)
+        entries.update(archived)
+    return entries
 
 
 def running_child_roles(*, sessions_root, parent_thread_id, now_epoch):
@@ -247,8 +340,8 @@ def running_child_roles(*, sessions_root, parent_thread_id, now_epoch):
     if candidates is None:
         return None
     running = []
-    for path in candidates:
-        child = read_running_child(path, parent_thread_id=parent_thread_id)
+    for path, entry in candidates.items():
+        child = read_running_child(entry, parent_thread_id=parent_thread_id)
         if child is not None:
             created, role = child
             sort_epoch = created if created is not None else float("inf")
@@ -257,12 +350,18 @@ def running_child_roles(*, sessions_root, parent_thread_id, now_epoch):
 
 
 def descendant_rollouts(candidates, *, parent_thread_id):
-    children = defaultdict(list)
+    records = {}
     for path in candidates:
         try:
-            metadata = read_rollout_metadata(path)
+            records[path] = read_rollout_metadata(path)
         except OSError:
             continue
+    yield from descendants_by_metadata(records, parent_thread_id=parent_thread_id)
+
+
+def descendants_by_metadata(records, *, parent_thread_id):
+    children = defaultdict(list)
+    for path, metadata in records.items():
         if metadata is not None and metadata.parent_thread_id is not None:
             children[metadata.parent_thread_id].append((path, metadata))
 
@@ -441,16 +540,30 @@ class RolloutUsage:
         )
 
 
+APPEND_CHECK_BYTES = 4096
+
+
+def preceding_bytes(stream, *, offset):
+    length = min(offset, APPEND_CHECK_BYTES)
+    stream.seek(offset - length)
+    return stream.read(length)
+
+
 @dataclass
 class CachedRolloutUsage:
     usage: RolloutUsage = field(default_factory=RolloutUsage)
     lock: threading.Lock = field(default_factory=threading.Lock)
+    size: int = 0
+    previous_tail: bytes = b""
 
     def read_cost(self, stream, *, start_ordinal):
         with self.lock:
-            if os.fstat(stream.fileno()).st_size < self.usage.offset:
+            size = os.fstat(stream.fileno()).st_size
+            if size <= self.size or self.previous_tail != preceding_bytes(stream, offset=self.usage.offset):
                 self.usage = RolloutUsage()
             self.usage.read_appended_records(stream, start_ordinal=start_ordinal)
+            self.size = size
+            self.previous_tail = preceding_bytes(stream, offset=self.usage.offset)
             return self.usage.total()
 
 
@@ -459,22 +572,33 @@ def cached_rollout_usage(_cache_key):
     return CachedRolloutUsage()
 
 
-@lru_cache(maxsize=1024)
-def cached_rollout_cost(path, _revision, start_ordinal):
+@lru_cache(maxsize=1)
+def cached_parent_usage(_cache_key):
+    return CachedRolloutUsage()
+
+
+def rollout_cost_for_revision(path, *, revision, start_ordinal, usage_cache):
     with path.open("rb") as stream:
         file = os.fstat(stream.fileno())
         cache_key = (path, file.st_dev, file.st_ino, start_ordinal)
-        cached = cached_rollout_usage(cache_key)
+        cached = usage_cache(cache_key)
         return cached.read_cost(stream, start_ordinal=start_ordinal)
 
 
-def read_rollout_usage(path, *, start_ordinal):
+cached_rollout_cost = lru_cache(maxsize=1024)(rollout_cost_for_revision)
+cached_parent_cost = lru_cache(maxsize=1)(rollout_cost_for_revision)
+
+
+def read_rollout_usage(path, *, start_ordinal, usage_cache=cached_rollout_usage):
     """Return the known USD estimate, whether it is partial, and
     whether usage was recorded."""
     if start_ordinal is None:
         return UNKNOWN_COST
     try:
-        return cached_rollout_cost(path, rollout_revision(path.stat()), start_ordinal)
+        read_cost = cached_parent_cost if usage_cache is cached_parent_usage else cached_rollout_cost
+        return read_cost(
+            path, revision=rollout_revision(path.stat()), start_ordinal=start_ordinal, usage_cache=usage_cache,
+        )
     except OSError:
         return UNKNOWN_COST
 
@@ -486,5 +610,10 @@ def descendant_costs(*, sessions_root, parent_thread_id, now_epoch):
     )
     if candidates is None:
         return
-    for path, metadata in descendant_rollouts(candidates, parent_thread_id=parent_thread_id):
-        yield read_rollout_usage(path, start_ordinal=metadata.history_start_ordinal)
+    records = {path: entry.metadata for path, entry in candidates.items()}
+    for path, _ in descendants_by_metadata(records, parent_thread_id=parent_thread_id):
+        try:
+            cost = candidates[path].cost
+        except OSError:
+            cost = UNKNOWN_COST
+        yield cost
