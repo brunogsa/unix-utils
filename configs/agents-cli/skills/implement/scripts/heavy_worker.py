@@ -8,9 +8,10 @@ from pathlib import Path
 from assignment_checkout import verified_directory
 from delivery_checkpoint import pause_checkpoint, read_records, run_directory
 from delivery_plan import Hold, git, read_plan, ready_base
-from heavy_capacity import claim_resources, task_estimate
+from heavy_capacity import task_estimate
+from machine.headroom import NoCpuCapacity, probe_headroom
 from machine.machine_capacity import WaitTimes, slot_environment, try_lock, worker_budget
-from machine_headroom import NoCpuCapacity, probe_headroom
+from machine.resource_admission import claim_resources
 from worker_recovery import held_changes, worker_attempt
 
 

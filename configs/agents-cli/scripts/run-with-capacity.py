@@ -4,14 +4,13 @@ import subprocess
 import sys
 import time
 from contextlib import ExitStack
-from importlib import import_module
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/implement/scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-capacity = import_module("heavy_capacity")
-headroom = import_module("machine_headroom")
+from machine.headroom import NoCpuCapacity, probe_headroom
 from machine.machine_capacity import WaitTimes, slot_environment
+from machine.resource_admission import claim_resources, resource_estimate
 
 
 def parse_command():
@@ -27,7 +26,10 @@ def parse_command():
     record = {"cpu": options.cpu, "memory_mib": options.memory_mib}
     if options.slot is not None:
         record["slot"] = options.slot
-    estimate = capacity.task_estimate({"estimates": {"1": record}}, 1)
+    try:
+        estimate = resource_estimate(record)
+    except ValueError as error:
+        raise ValueError(f"Command requires {error}") from error
     return estimate, options.wait_seconds, options.command[1:]
 
 
@@ -36,11 +38,11 @@ def wait_for_capacity(*, estimate, timeout, leases):
     waits = WaitTimes()
     while True:
         try:
-            verdict = headroom.probe_headroom(30)
-            return capacity.claim_resources(
+            verdict = probe_headroom(30)
+            return claim_resources(
                 estimate=estimate, verdict=verdict, leases=leases, workers=None, waits=waits,
             )
-        except headroom.NoCpuCapacity:
+        except NoCpuCapacity:
             raise
         except (OSError, ValueError) as error:
             remaining = deadline - time.monotonic()
