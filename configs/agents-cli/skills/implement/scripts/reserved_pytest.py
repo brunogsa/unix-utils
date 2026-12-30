@@ -1,8 +1,12 @@
 import os
 import sys
+from importlib import import_module
+from pathlib import Path
 
 if __name__ == "__main__":
     sys.path[0] = os.getcwd()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
+    import_module("machine.machine_capacity")
 
 import pytest
 
@@ -13,6 +17,8 @@ class WorkerLimit:
 
     @pytest.hookimpl(wrapper=True)
     def pytest_cmdline_main(self, config):
+        if config.option.tx:
+            raise pytest.UsageError("Use -n to request local pytest workers")
         configured = config.option.maxprocesses
         if not configured or configured > self.maximum:
             config.option.maxprocesses = self.maximum

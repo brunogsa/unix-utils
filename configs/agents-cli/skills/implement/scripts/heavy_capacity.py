@@ -1,16 +1,14 @@
-import fcntl
-import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from uuid import uuid4
 
 from delivery_plan import Hold
 from worktree_capacity import capacity_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
-from machine.machine_capacity import worker_budget
+from machine.machine_capacity import CpuRequest, admit, slot_directory, worker_budget
 
 
 @dataclass(frozen=True)
@@ -46,73 +44,24 @@ def memory_budget(verdict):
     return int(available) - float(floor)
 
 
-def try_lock(path):
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-    slot = os.fdopen(descriptor, "a")
+def environment_lock(name):
     try:
-        fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        slot.close()
-        return None
-    return slot
+        return capacity_path(Path.cwd()).with_name(f"heavy-{name}.lock")
+    except subprocess.CalledProcessError:
+        if any((parent / ".git").exists() for parent in (Path.cwd(), *Path.cwd().parents)):
+            raise
+        return slot_directory() / f"heavy-{name}.lock"
 
 
-def claim_cpus(directory, count, leases):
-    slots = {}
-    for index in range(worker_budget()):
-        slot = try_lock(directory / str(index))
-        if slot is not None:
-            slots[index] = leases.enter_context(slot).fileno()
-        if len(slots) == count:
-            return slots
-    if count == 1:
-        raise Hold("No free CPU slot")
-    raise Hold(f"Need {count} free CPU slots")
-
-
-def claim_environment(name, leases):
-    path = capacity_path(Path.cwd()).with_name(f"heavy-{name}.lock")
-    slot = try_lock(path)
-    if slot is None:
-        raise Hold(f"Environment {name} is in use")
-    return leases.enter_context(slot).fileno()
-
-
-def reserved_memory(directory):
-    reserved = 0
-    for path in directory.glob("memory-*"):
-        match = re.fullmatch(r"memory-([0-9]+)-[a-f0-9]{32}", path.name)
-        if not match:
-            continue
-        stale = try_lock(path)
-        if stale is None:
-            reserved += int(match[1])
-        else:
-            with stale:
-                path.unlink()
-    return reserved
-
-
-def claim_memory(directory, amount, budget, leases):
-    with (directory / "allocation").open("a") as allocation:
-        fcntl.flock(allocation, fcntl.LOCK_EX)
-        if reserved_memory(directory) + amount > budget:
-            raise Hold(f"Insufficient memory for {amount} MiB above the headroom floor")
-        path = directory / f"memory-{amount}-{uuid4().hex}"
-        lease = leases.enter_context(path.open("x"))
-        fcntl.flock(lease, fcntl.LOCK_EX)
-        return lease.fileno()
-
-
-def claim_resources(estimate, verdict, leases, workers):
-    directory = Path.home() / ".unix-utils-pytest-slots"
-    directory.mkdir(mode=0o700, exist_ok=True)
-    if estimate is None:
-        slots = {} if workers else claim_cpus(directory, 1, leases)
-        return slots, tuple(slots.values())
-    slots = claim_cpus(directory, estimate.cpu, leases)
-    descriptors = list(slots.values())
-    if estimate.slot:
-        descriptors.append(claim_environment(estimate.slot, leases))
-    memory = claim_memory(directory, estimate.memory_mib, memory_budget(verdict), leases)
-    return slots, (*descriptors, memory)
+def claim_resources(*, estimate, verdict, leases, workers, waits):
+    if estimate and estimate.memory_mib > memory_budget(verdict):
+        raise Hold(f"Insufficient memory for {estimate.memory_mib} MiB above the headroom floor")
+    environment = None
+    if estimate and estimate.slot:
+        environment = environment_lock(estimate.slot)
+    readings = dict(token.split("=", 1) for token in verdict.split() if "=" in token)
+    budget = worker_budget()
+    offer = min(budget, int(readings.get("machine_offer", budget)))
+    count = estimate.cpu if estimate else (offer if workers in ("auto", "logical") else workers or 1)
+    request = CpuRequest(count=count, offer=offer, partial=bool(workers and not estimate))
+    return admit(leases=leases, request=request, waits=waits, environment=environment)

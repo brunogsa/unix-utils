@@ -46,7 +46,7 @@ from pathlib import Path
 from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from machine.machine_capacity import available_memory
+from machine.machine_capacity import available_memory, worker_budget
 
 DEFAULT_WAIT_SECONDS = 540
 FIRST_WAIT_SECONDS = 8
@@ -295,7 +295,7 @@ def evaluate(reading: Reading, settings: Settings) -> Check:
     gates, fail_reason = judge_gates(reading, figures, settings)
     fields = verdict_fields(reading, figures, settings)
     if not fail_reason:
-        line, status = f"HEADROOM=GO {fields}", 0
+        line, status = f"HEADROOM=GO {fields} machine_offer={worker_budget()}", 0
     else:
         line, status = f'HEADROOM=NO-GO {fields} reason="{fail_reason}"', 1
     return Check(status, line, fail_reason, reading, settings, figures, gates)

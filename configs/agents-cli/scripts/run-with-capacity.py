@@ -1,8 +1,62 @@
+import argparse
+import os
+import subprocess
 import sys
+import time
+from contextlib import ExitStack
+from importlib import import_module
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/implement/scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+capacity = import_module("heavy_capacity")
+probe_headroom = import_module("machine_headroom").probe_headroom
+from machine.machine_capacity import WaitTimes
+
+
+def parse_command():
+    parser = argparse.ArgumentParser(description="Run one command within the shared CPU and memory budget.")
+    parser.add_argument("--cpu", type=int, required=True)
+    parser.add_argument("--memory-mib", "--memory-mb", type=int, required=True)
+    parser.add_argument("--slot")
+    parser.add_argument("--wait-seconds", type=int, default=300)
+    parser.add_argument("command", nargs=argparse.REMAINDER)
+    options = parser.parse_args()
+    if options.wait_seconds < 0 or options.command[:1] != ["--"] or len(options.command) < 2:
+        parser.error("Expected a nonnegative wait and -- COMMAND [ARG ...]")
+    record = {"cpu": options.cpu, "memory_mib": options.memory_mib}
+    if options.slot is not None:
+        record["slot"] = options.slot
+    estimate = capacity.task_estimate({"estimates": {"1": record}}, 1)
+    return estimate, options.wait_seconds, options.command[1:]
+
+
+def wait_for_capacity(*, estimate, timeout, leases):
+    deadline = time.monotonic() + timeout
+    waits = WaitTimes()
+    while True:
+        try:
+            verdict = probe_headroom(30)
+            return capacity.claim_resources(
+                estimate=estimate, verdict=verdict, leases=leases, workers=None, waits=waits,
+            )
+        except (OSError, ValueError) as error:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise
+            waits.retry(error, min(remaining, 0.2))
 
 
 def main():
-    return 0
+    try:
+        estimate, timeout, command = parse_command()
+        with ExitStack() as leases:
+            claims, descriptors = wait_for_capacity(estimate=estimate, timeout=timeout, leases=leases)
+            environment = dict(os.environ, UNIX_UTILS_WORKER_SLOTS=claims)
+            return subprocess.call(command, env=environment, pass_fds=descriptors)
+    except (OSError, ValueError) as error:
+        print(f"Capacity held. {error}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
