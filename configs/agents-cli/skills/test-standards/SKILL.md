@@ -320,6 +320,8 @@ it('shows the expired badge after the deadline', () => {
 - [Instruction] Run focused tests locally. Prefer CI or cloud runners for the full suite at PR completion. Get permission before opening a draft PR.
   - [Why] A long run can tie up the machine while you work. Follow project limits and explicit requests for local runs.
 
+  - [Example] When [run-tests.py](../../run-tests.py) flags a phase taking at least four seconds, optimize setup by loading fewer records or simplify the test while preserving coverage.
+
 - [Instruction] **Once tests pass, verify that they meet the limits in `metrics-review`. Fix any violations. Read each limit from its constant in `quality_metrics/`.**
   - [Why] Copied limits go stale. Coverage and mutation limits can reveal gaps even when all tests pass.
   - [Example] `grep -n '^[A-Z_]*LIMIT' ~/unix-utils/configs/agents-cli/scripts/quality_metrics/*.py` prints each limit beside its module, test-file limits included.

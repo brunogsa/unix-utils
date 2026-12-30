@@ -15,7 +15,7 @@ from pathlib import Path
 POLL_INTERVAL_SECONDS = 0.05
 STOP_GRACE_SECONDS = 2
 EXIT_STATUS_BY_STOP_SIGNAL = {signal.SIGINT: 130, signal.SIGTERM: 143}
-PYTEST_COMMAND = ["pytest", "--continue-on-collection-errors"]
+PYTEST_COMMAND = ["pytest", "--continue-on-collection-errors", "--durations=5", "--durations-min=4"]
 PYTEST_FLAGS_SEPARATOR = "--"
 PYTEST_XDIST_COUNTS = re.compile(r"^(\d+) workers? \[(\d+) items?\]\s*$", re.MULTILINE)
 
@@ -29,6 +29,11 @@ PYTEST_NO_SUMMARY_LINE = "pytest: no test summary found in its log"
 PYTEST_SHORT_SUMMARY_HEADER = " short test summary info "
 PYTEST_FAILED_ID_LINE = re.compile(r"^(FAILED|ERROR) (.+?)(?: - .*)?$", re.MULTILINE)
 PYTEST_ID_LABELS = {"FAILED": "failed", "ERROR": "error"}
+PYTEST_SLOW_PHASES = re.compile(
+    r"^=+ slowest (?:\d+ )?durations =+\n"
+    r"((?:\d+\.\d+s +(?:setup|call|teardown) +.+\n)+)",
+    re.MULTILINE,
+)
 
 HEADROOM_GATE_RELATIVE_PATH = "scripts/check-machine-headroom.py"
 HEADROOM_WAIT_SECONDS = 300
@@ -267,7 +272,13 @@ def report_pytest(passed, log):
         print("\n===== pytest =====", flush=True)
         write_stdout_bytes(log)
     print(flush=True)
-    print("\n".join(get_pytest_report_lines(log.decode(errors="replace"))), flush=True)
+    text = log.decode(errors="replace")
+    print("\n".join(get_pytest_report_lines(text)), flush=True)
+    slow_phases = PYTEST_SLOW_PHASES.search(text)
+    if slow_phases:
+        if passed:
+            print(slow_phases.group(1), end="")
+        print("Slow test warning: optimize setup or simplify slow tests while preserving coverage.", flush=True)
     print("\n1 passed, 0 failed" if passed else "\n0 passed, 1 failed", flush=True)
 
 
