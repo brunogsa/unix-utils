@@ -21,7 +21,8 @@ Paths in this table start at [`configs/agents-cli/`](configs/agents-cli/). Chang
 | What to change | Where to edit |
 | --- | --- |
 | Global instructions for both clients | `AGENTS.md` |
-| A skill's rules or workflow | `skills/<name>/SKILL.md` |
+| A discoverable skill's rules or workflow | `skills/<name>/SKILL.md` |
+| An internal helper that workflows load only through direct links | `internal-skills/<name>/SKILL.md` |
 | Resources private to one skill | Its `references/` for optional reading, `assets/` for templates and `scripts/` for tools |
 | A format with independent readers or writers | `formats/<name>.md` or `formats/<name>/FORMAT.md` with companion files |
 | Shared commands | `scripts/` |
