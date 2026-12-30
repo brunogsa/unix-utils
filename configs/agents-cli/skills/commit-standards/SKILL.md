@@ -71,11 +71,8 @@ Existing records may lack a CNPJ until the backfill finishes." -m "Co-Authored-B
   - [Why] Repeated inspections add time and context to every small commit.
   - [Example] Don't inspect `git log` or prior commits to learn the style. The format here applies across all repos.
 
-- [Instruction] When comments or docstrings need review, follow [Isolated review](#isolated-review) even with an empty index. Use the same procedure when another session has staged changes.
-  - [Why] A reviewer who reads an empty index cannot check additions. Another session can also change the index between review and commit.
-
-- [Instruction] For changes that need neither comment review nor isolation, run all staging steps and the commit in one uninterrupted chain as soon as checks pass.
-  - [Why] Another session could commit your staged files between calls.
+- [Instruction] Follow [Isolated review](#isolated-review) in shared worktrees or when comments or docstrings need review, even with an empty index. Otherwise, chain all staging steps and the commit immediately after checks pass.
+  - [Why] An empty index hides additions from reviewers. Two sessions can both see it empty and then commit each other's files.
 
 - [Example]
 ```bash
@@ -99,7 +96,7 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
   - [Why] Unstaging loses another session's selection. Naming paths in `git commit` can include edits the reviewer never saw.
 
 - [Instruction] For whole files you own outside the staged selection, run [commit-owned.py](scripts/commit-owned.py) from the worktree root. Follow the review steps below.
-  - [Why] The helper pins the parent and tree, runs Git hooks in isolation and checks the result before updating the branch and your index entries.
+  - [Why] It pins the parent and tree, isolates hooks and checks the result before updating the branch and your index entries.
 
 1. Run `python3 ~/unix-utils/configs/agents-cli/skills/commit-standards/scripts/commit-owned.py inspect -- PATH...` with literal repository-relative files.
 
