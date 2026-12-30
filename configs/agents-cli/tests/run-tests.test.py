@@ -217,6 +217,58 @@ def independent_machine(tmp_path, monkeypatch):
     monkeypatch.delenv("UNIX_UTILS_WORKER_SLOT_DIR", raising=False)
 
 
+@pytest.fixture
+def worker_sandbox(tmp_path, shared_stub, independent_machine, monkeypatch):
+    sandbox = build_sandbox(tmp_path, shared_stub, pytest_tool=None)
+    real_pytest = shutil.which("pytest")
+    assert real_pytest, "real pytest is needed to check worker admission"
+    (sandbox / "bin" / "pytest").symlink_to(real_pytest)
+    shutil.copy(REPO_ROOT / "conftest.py", sandbox)
+    (sandbox / "lib").symlink_to(REPO_ROOT / "lib", target_is_directory=True)
+    monkeypatch.setenv("PYTEST_DEBUG_TEMPROOT", str(sandbox / "workers"))
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    (sandbox / "workers").mkdir()
+    (sandbox / "test_invoice.py").write_text(
+        "import os\n"
+        "from pathlib import Path\n"
+        "def test_invoice():\n"
+        "    Path('executed').write_text(os.environ.get('PYTEST_XDIST_WORKER', 'serial'))\n"
+    )
+    return sandbox
+
+
+def test_capacity_round_three_reports_the_worker_grant_for_an_ordinary_run(worker_sandbox):
+    result = run_runner(worker_sandbox, args=("test_invoice.py", "--", "-n1"))
+    assert result.status == 0, result.output
+    assert (worker_sandbox / "executed").read_text() == "gw0"
+    assert any((worker_sandbox / "workers").iterdir())
+    diagnostic = r"CAPACITY machine_offer=([1-9]\d*) task_allowance=\1 granted_workers=1"
+    assert re.search(diagnostic, result.output), result.output
+
+
+@pytest.mark.parametrize("source", ["command", "environment"])
+@pytest.mark.parametrize("flags", [
+    pytest.param(("-qo", "addopts=--noconftest", "-n3"), id="quiet"),
+    pytest.param(("-voaddopts=--noconftest", "-n3"), id="verbose"),
+    pytest.param(("-qo", "addopts=--noconftest -n3 --"), id="end-of-options"),
+])
+def test_capacity_round_three_rejects_combined_overrides_before_workers_start(
+    worker_sandbox, monkeypatch, source, flags,
+):
+    if flags[-1].endswith(" --"):
+        for path in (PYTEST_FLAG, *flags):
+            (worker_sandbox / path).mkdir()
+    if source == "environment":
+        monkeypatch.setenv("PYTEST_ADDOPTS", shlex.join(flags))
+        flags = ()
+    result = run_runner(worker_sandbox, args=("test_invoice.py", "--", *flags))
+    assert not any((worker_sandbox / "workers").iterdir()), result.output
+    assert not (worker_sandbox / "executed").exists(), result.output
+    assert result.status != 0, result.output
+    assert "admission" in result.output
+    assert "Traceback" not in result.output
+
+
 @pytest.mark.parametrize("source", ["command", "environment"])
 @pytest.mark.parametrize("override", [
     ("-o", "addopts=--noconftest"),
