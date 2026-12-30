@@ -31,7 +31,7 @@ PYTEST_FAILED_ID_LINE = re.compile(r"^(FAILED|ERROR) (.+?)(?: - .*)?$", re.MULTI
 PYTEST_ID_LABELS = {"FAILED": "failed", "ERROR": "error"}
 PYTEST_SLOW_PHASES = re.compile(
     r"^=+ slowest (?:\d+ )?durations =+\n"
-    r"((?:\d+\.\d+s +(?:setup|call|teardown) +.+\n)+)",
+    r"((?:\d+\.\d+s +(?:setup|call|teardown) +.+\n)*)",
     re.MULTILINE,
 )
 
@@ -274,10 +274,10 @@ def report_pytest(passed, log):
     print(flush=True)
     text = log.decode(errors="replace")
     print("\n".join(get_pytest_report_lines(text)), flush=True)
-    slow_phases = PYTEST_SLOW_PHASES.search(text)
-    if slow_phases:
+    duration_reports = PYTEST_SLOW_PHASES.findall(text)
+    if duration_reports and duration_reports[-1]:
         if passed:
-            print(slow_phases.group(1), end="")
+            print(duration_reports[-1], end="")
         print("Slow test warning: optimize setup or simplify slow tests while preserving coverage.", flush=True)
     print("\n1 passed, 0 failed" if passed else "\n0 passed, 1 failed", flush=True)
 
