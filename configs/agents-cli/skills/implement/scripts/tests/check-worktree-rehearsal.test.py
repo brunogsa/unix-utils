@@ -43,6 +43,7 @@ HELPERS = (
     "scripts/quality_metrics/atomic_write.py",
     "skills/implement/scripts/worker_recovery.py",
     "skills/implement/scripts/machine_headroom.py",
+    "lib/machine/headroom.py",
 )
 ROOT = "configs/agents-cli"
 CODEX = "codex-all"
