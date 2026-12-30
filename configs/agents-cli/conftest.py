@@ -82,6 +82,9 @@ class DottedTestStemFinder:
 sys.meta_path.append(DottedTestStemFinder())
 
 WORKER_SLOT_WAIT_SECONDS = 300
+WORKER_SLOTS = "UNIX_UTILS_WORKER_SLOTS"
+WORKER_SLOT_DIR = "UNIX_UTILS_WORKER_SLOT_DIR"
+AVAILABLE_CLAIMS = pytest.StashKey[list[str]]()
 
 
 def worker_budget():
@@ -162,13 +165,43 @@ def reserve_workers(*, count, budget, locks):
             raise pytest.UsageError(str(error)) from error
 
 
+def assign_worker_slots(*, config, variables):
+    if WORKER_SLOTS in variables:
+        prefix, indices = variables[WORKER_SLOTS].rsplit("/", 1)
+        config.stash[AVAILABLE_CLAIMS] = [f"{prefix}/{index}" for index in indices.split(",")]
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_configure_node(node):
+    if AVAILABLE_CLAIMS in node.config.stash:
+        node.workerinput[WORKER_SLOTS] = node.config.stash[AVAILABLE_CLAIMS].pop()
+        node.workerinput[WORKER_SLOT_DIR] = os.environ[WORKER_SLOT_DIR]
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node):
+    if WORKER_SLOTS in node.workerinput:
+        node.config.stash[AVAILABLE_CLAIMS].append(node.workerinput[WORKER_SLOTS])
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config):
+    worker = getattr(config, "workerinput", {})
+    if WORKER_SLOTS in worker:
+        environment = pytest.MonkeyPatch()
+        config.add_cleanup(environment.undo)
+        for name in (WORKER_SLOTS, WORKER_SLOT_DIR):
+            environment.setenv(name, worker[name])
+
+
 @pytest.hookimpl(wrapper=True, tryfirst=True)
 def pytest_cmdline_main(config):
     if hasattr(config, "workerinput"):
         return (yield)
     if config.option.collectonly:
         with pytest.MonkeyPatch.context() as environment:
-            environment.delenv("UNIX_UTILS_WORKER_SLOTS", raising=False)
+            environment.delenv(WORKER_SLOTS, raising=False)
+            environment.delenv(WORKER_SLOT_DIR, raising=False)
             return (yield)
     requested = config.getoption("numprocesses", None)
     if config.getoption("tx", []):
@@ -184,6 +217,7 @@ def pytest_cmdline_main(config):
             environment.setenv(name, value)
         if parallel:
             config.option.numprocesses = granted
+            assign_worker_slots(config=config, variables=variables)
         return (yield)
 
 SHARED_SCRIPTS_DIR = Path(__file__).resolve().parent / "scripts"

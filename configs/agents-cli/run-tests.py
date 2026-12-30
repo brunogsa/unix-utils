@@ -9,7 +9,6 @@ import subprocess
 import sys
 import tempfile
 from contextlib import ExitStack
-from pathlib import Path
 from dataclasses import dataclass
 
 POLL_INTERVAL_SECONDS = 0.05
@@ -112,8 +111,32 @@ def refuse_to_run(headroom_gate, gate_stdout):
     return GATE_UNAVAILABLE_STATUS
 
 
+def ini_override(option, *, arguments):
+    if option in ("-o", "--override-ini"):
+        return next(arguments, "")
+    if option.startswith("--override-ini="):
+        return option.partition("=")[2]
+    if option.startswith("-o"):
+        return option[2:].removeprefix("=")
+    return ""
+
+
+def pytest_admission_options(command):
+    options = [*shlex.split(os.environ.get("PYTEST_ADDOPTS", "")), *command[1:]]
+    arguments = iter(options)
+    addopts = ""
+    for option in arguments:
+        if option == "--":
+            break
+        yield option
+        override = ini_override(option, arguments=arguments)
+        if override.startswith("addopts="):
+            addopts = override.partition("=")[2]
+    yield from shlex.split(addopts)
+
+
 def launch_pytest(command, log):
-    for option in [*shlex.split(os.environ.get("PYTEST_ADDOPTS", "")), *command]:
+    for option in pytest_admission_options(command):
         if option.partition("=")[0] in ("--noconftest", "--confcutdir"):
             raise ValueError(f"{option} can disable pytest worker admission")
     executable = command[0]
@@ -149,7 +172,7 @@ def worker_descriptors():
     claims = os.environ.get("UNIX_UTILS_WORKER_SLOTS")
     if claims is not None:
         capacity = capacity_module()
-        capacity.task_slots(Path.home() / ".unix-utils-pytest-slots", capacity.worker_budget())
+        capacity.task_slots(capacity.slot_directory(), capacity.worker_budget())
     return ()
 
 

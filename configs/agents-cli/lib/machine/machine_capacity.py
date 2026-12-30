@@ -152,6 +152,8 @@ class DecisionBusy(ValueError):
 
 
 def slot_directory():
+    if "UNIX_UTILS_WORKER_SLOTS" in os.environ and "UNIX_UTILS_WORKER_SLOT_DIR" in os.environ:
+        return Path(os.environ["UNIX_UTILS_WORKER_SLOT_DIR"])
     directory = Path.home() / ".unix-utils-pytest-slots"
     directory.mkdir(mode=0o700, exist_ok=True)
     return directory
@@ -211,11 +213,8 @@ def task_slots(directory, offer):
     claims = os.environ.get("UNIX_UTILS_WORKER_SLOTS")
     if claims is None:
         return range(offer), 0
-    origin = Path(os.environ.get("UNIX_UTILS_WORKER_SLOT_DIR", str(directory)))
-    indices, depth = validated_slots(directory=origin, claims=claims)
-    if origin != directory:
-        return range(offer), 0
-    return [index for index in indices if index < offer], depth
+    indices, depth = validated_slots(directory=directory, claims=claims)
+    return indices[:offer], depth
 
 
 def reserve_slots(*, directory, indices, depth, count, leases):
