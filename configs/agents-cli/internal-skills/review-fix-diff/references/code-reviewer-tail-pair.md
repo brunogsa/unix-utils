@@ -2,29 +2,29 @@
 
 Read the caller's saved [review choices](../SKILL.md#review-choices). If `selected_reviews` is empty, return before preparing the diff.
 
-Use [prepare-review-context](../../prepare-review-context/SKILL.md) to reuse the caller's supplied context. Report missing or mismatched inputs before dispatch.
+Use [prepare-review-context](../../../skills/prepare-review-context/SKILL.md) to reuse the caller's supplied context. Report missing or mismatched inputs before dispatch.
 
 If the caller supplies only a batch range, prepare it once. Use the pinned starting commit for both base and comparison start. Default the end commit to HEAD.
 
 Include tracked uncommitted edits only if the caller selected the working-tree option. Supply the caller's resolved spec and plan when available.
 
-If `testing` is selected, request assertion evidence only from [testing-review](../../testing-review/SKILL.md) once for the pinned diff. Pass the result or failure to the testing reviewer.
+If `testing` is selected, request assertion evidence only from [testing-review](../../../skills/testing-review/SKILL.md) once for the pinned diff. Pass the result or failure to the testing reviewer.
 
-Use [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) with a separate `single` assignment. Pin the saved keys and measured diff. Save one pending round before parallel discovery, one fresh background `reviewer` per selected key. Skip every declined key.
+Use [shared dispatch](../../../skills/dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../../../skills/reviewer-standards/SKILL.md) with a separate `single` assignment. Pin the saved keys and measured diff. Save one pending round before parallel discovery, one fresh background `reviewer` per selected key. Skip every declined key.
 
 | Key | Review skill |
 |---|---|
-| `correctness` | [correctness-review](../../correctness-review/SKILL.md) |
-| `testing` | [testing-review](../../testing-review/SKILL.md) |
-| `refactor` | [refactor-check](../../refactor-check/SKILL.md) |
+| `correctness` | [correctness-review](../../../skills/correctness-review/SKILL.md) |
+| `testing` | [testing-review](../../../skills/testing-review/SKILL.md) |
+| `refactor` | [refactor-check](../../../skills/refactor-check/SKILL.md) |
 
 Give each reviewer the shared context and an exact, timestamped verdict path.
 
 Use `review_refactor_*` for `refactor`. Use `review_auto-review_*` with distinct suffixes for `correctness` and `testing`. Keep the reports for human review.
 
-Follow the [review rules](../../prepare-review-context/SKILL.md) for shared evidence, report format and permitted changes. Abort if anyone makes an unauthorized change.
+Follow the [review rules](../../../skills/prepare-review-context/SKILL.md) for shared evidence, report format and permitted changes. Abort if anyone makes an unauthorized change.
 
-Reuse validation results for correctness and testing. The coordinator runs [validate-review-report](../../validate-review-report/SKILL.md) on the refactor report.
+Reuse validation results for correctness and testing. The coordinator runs [validate-review-report](../../../skills/validate-review-report/SKILL.md) on the refactor report.
 
 Release discovery workers. Independently confirm each new or disputed candidate once across reports. Retain IDs, reasons, duplicates and advisory results. Keep failed or missing reports and confirmations incomplete.
 
@@ -34,7 +34,7 @@ Return the reports to the caller. A Yes authorizes only the review.
 
 ## Report-only preamble
 
-Give each reviewer this preamble with the exact verdict path. [compare-plan-and-tests](../../compare-plan-and-tests/SKILL.md) uses the same preamble with its own verdict format.
+Give each reviewer this preamble with the exact verdict path. [compare-plan-and-tests](../../../skills/compare-plan-and-tests/SKILL.md) uses the same preamble with its own verdict format.
 
 ```
 REPORT-ONLY MODE - STRICT CONTRACT

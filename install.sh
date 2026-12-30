@@ -336,7 +336,7 @@ python3 ~/unix-utils/configs/agents-cli/scripts/run-legacy-cli-cleanup.py
 # missing or wrong
 python3 ~/unix-utils/configs/agents-cli/scripts/render-codex-agents.py
 python3 ~/unix-utils/configs/agents-cli/scripts/run-codex-link-install.py \
-  --home "$HOME" --repo ~/unix-utils
+  --home "$HOME" --repo ~/unix-utils --check-claude-resources || exit 1
 npm install -g trash-cli
 npm install -g beautiful-mermaid
 npm install -g @ast-grep/cli@0.38.2
@@ -477,6 +477,22 @@ else
 fi
 
 mkdir -p ~/.claude
+for resource in formats internal-skills; do
+    source_dir="$HOME/unix-utils/configs/agents-cli/$resource"
+    destination="$HOME/.claude/$resource"
+    if [ ! -d "$source_dir" ]; then
+        echo "Missing resource directory $source_dir" >&2
+        exit 1
+    fi
+    if [ -L "$destination" ] && [ "$destination" -ef "$source_dir" ]; then
+        continue
+    fi
+    if [ -e "$destination" ] || [ -L "$destination" ]; then
+        echo "Unmanaged resource $destination" >&2
+        exit 1
+    fi
+    ln -s "$source_dir" "$HOME/.claude/" || exit 1
+done
 
 # commands/ has no matching `ln -sf` below by design: it was
 # migrated into skills/ (see git log), so this only cleans up

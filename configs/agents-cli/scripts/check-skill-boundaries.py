@@ -47,7 +47,7 @@ def path_owner(path, names):
     for index, name in enumerate(parts[:-1]):
         if name in names:
             target = "/".join(parts[index + 1:])
-            explicit = index > 0 and parts[index - 1] in {"skills", ".."}
+            explicit = index > 0 and parts[index - 1] in {"skills", "internal-skills", ".."}
             known_surface = re.match(rf"^(?:SKILL\.md|{PRIVATE_DIR})(?:$|[/#])", target)
             if (explicit or known_surface) and target != "SKILL.md":
                 return name
@@ -166,14 +166,15 @@ def main():
     parser.add_argument("skills", type=Path)
     parser.add_argument("--show-data", action="store_true", help="also list historical and fixture references")
     args = parser.parse_args()
-    directory = args.skills
-    skills = sorted(path.parent for path in directory.glob("*/SKILL.md"))
+    directory = args.skills.resolve()
+    roots = (directory, directory.parent / "internal-skills")
+    skills = sorted(path.parent for root in roots for path in root.glob("*/SKILL.md"))
     if not skills:
         parser.error(f"no skill entry points in {directory}")
     boundary = PublicBoundary({skill.name for skill in skills})
     count = 0
     for skill in skills:
-        for kind, issue in inspect_skill(skill, directory, boundary, args.show_data):
+        for kind, issue in inspect_skill(skill, skill.parent, boundary, args.show_data):
             print(issue)
             if not kind:
                 count += 1

@@ -4,6 +4,7 @@ built from them."""
 import os
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from perf_check.budgets import (
     SKILL_DESC_BUDGET,
@@ -43,6 +44,7 @@ TOOL_SCOPED_TEXT = (
 @dataclass(frozen=True)
 class Skill:
     name: str
+    internal: bool
     size_issues: str
     label_issues: str
     desc_chars: int
@@ -63,7 +65,7 @@ class Skill:
 
     @property
     def is_standards(self):
-        return self.name.endswith("-standards")
+        return not self.internal and self.name.endswith("-standards")
 
 
 def _frontmatter_error(lines, frontmatter):
@@ -131,6 +133,7 @@ def measure_skill(path, *, full_inventory):
         invocation_error = None
     return Skill(
         name=name,
+        internal=Path(path).parent.parent.name == "internal-skills",
         size_issues=size_issues(
             name=name,
             line_count=non_blank_count(lines),

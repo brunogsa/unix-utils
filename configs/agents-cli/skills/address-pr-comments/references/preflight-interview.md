@@ -14,7 +14,7 @@ With `--auto`, save `selected_reviews: []` and use the other defaults without as
 
 In manual mode, ask only the questions that apply. Use the [client question tool](../../personal-environment/SKILL.md).
 
-Include the [shared judge notice](../../review-fix-diff/SKILL.md) with every group containing row 5a, 5b or 5c. Ask each review question as written, including the skill name.
+Include the [shared judge notice](../../../internal-skills/review-fix-diff/SKILL.md) with every group containing row 5a, 5b or 5c. Ask each review question as written, including the skill name.
 
 Explain that the judge also checks the exact replies before publication. Each optional review covers the batch's changes after the push.
 

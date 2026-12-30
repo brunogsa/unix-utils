@@ -21,7 +21,7 @@ For `--check-completion`, check that the live PR and refs match the saved ones, 
 
 Skip checkout validation and optional gates for this read-only operation.
 
-Show the [shared judge notice](../review-fix-diff/SKILL.md). Explain that the judge checks each batch and its corrections, including the exact draft replies before publication.
+Show the [shared judge notice](../../internal-skills/review-fix-diff/SKILL.md). Explain that the judge checks each batch and its corrections, including the exact draft replies before publication.
 
 In manual mode, use the [preflight interview](references/preflight-interview.md) to offer correctness, test quality and refactoring reviews separately. Save the choices as `selected_reviews`.
 

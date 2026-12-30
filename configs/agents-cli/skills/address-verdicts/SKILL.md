@@ -55,7 +55,7 @@ For other selections, locate current-branch files via [`references/locate-lens-f
 
 ## 2. Preflight
 
-Show the [shared judge notice](../review-fix-diff/SKILL.md).
+Show the [shared judge notice](../../internal-skills/review-fix-diff/SKILL.md).
 
 For local fixes, ask each review question separately as written during setup.
 
@@ -220,7 +220,7 @@ Submit the [learning record](../../formats/learning-record.md) to [record-learni
 
 [`references/design-rationale.md`](references/design-rationale.md) explains why there are two marks.
 
-After local fixes, call [review-fix-diff](../review-fix-diff/SKILL.md) once per changed checkout with only `selected_reviews` and the diff from its saved base. Skip empty selections. Report returned paths, findings and failures in §6.
+After local fixes, call [review-fix-diff](../../internal-skills/review-fix-diff/SKILL.md) once per changed checkout with only `selected_reviews` and the diff from its saved base. Skip empty selections. Report returned paths, findings and failures in §6.
 
 ## 6. Close with a report
 

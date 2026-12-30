@@ -48,6 +48,9 @@ Keep skills in a flat list. Classify each by what a caller expects by default.
 
 ## Shared and private material
 
+- Put a helper that only other workflows load in [internal-skills/](../../../internal-skills/). Link to its `SKILL.md` directly from each caller. Keep the helper's own references and assets in its package.
+  - Both clients can follow the link without listing the helper as a command.
+
 - Create a skill for an independent task that lacks a public entry point.
   - Callers needing only validation can skip the full review.
 
