@@ -11,7 +11,7 @@ Read the spec, plan entry for this PR, PR title, description's `## Context` sect
 
 - With `--intent-dir <dir>`, read the saved `.md` sources, `failed-sources.json`, and `broken-refs.md` from that directory. The latter two record gaps. Reuse the completed fetch so every leg sees the same inputs.
 
-- Without it, use the shared [intent fetch](../../collect-review-intent/SKILL.md) under `<RUN_DIR>`. Build its manifest from the available PR text, parent PR text and cited tickets.
+- Without it, use the shared [intent fetch](../../../internal-skills/collect-review-intent/SKILL.md) under `<RUN_DIR>`. Build its manifest from the available PR text, parent PR text and cited tickets.
 
 - Retry each failed attempt to read optional PR text or discover references once. If the retry fails, save the source's role, reference, and diagnostic.
 

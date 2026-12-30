@@ -131,14 +131,14 @@ Record a broken reference if an authenticated request confirms a missing ticket.
 flowchart TD
   n6(["6. Resolved inputs"]):::start --> n7["7. Step 3 · Create run directory"]:::state
   n7 --> n8["8. Pin commit and validate cumulative history"]:::state
-  n8 --> n10["10. Read intent sources, retry failed fetches once"]
+  n8 --> n10["10. Reuse saved intent or use collect-review-intent for PR sources. Retry failed fetches once"]
   n10 --> n10a{"10a. Expected source unavailable or usable intent missing?"}
   n10a -->|"Yes"| n10b["10b. Add one Important context finding"]
   n10b --> n9{"9. Choose review scope"}
   n10a -->|"No"| n9
   n9 -->|"Current approvals, settled IDs and unchanged inputs"| n9a["9a. Print reviewed commit and exit"]
   n9 -->|"Skip code legs, new context finding"| n9c["9c. Send context finding to verdict"]
-  n9 -->|"Compare commits"| n11[["11. /prepare-review-context · prepare pinned context"]]:::skill
+  n9 -->|"Compare commits"| n11[["11. Prepare pinned inputs with prepare-review-context"]]:::skill
   n11 --> n11a{"11a. Any code changes in the comparison?"}
   n11a -->|"Yes or active repair review"| n12["12. Prepare inputs and prior dispositions"]
   n11a -->|"No · new context finding"| n9c
@@ -174,7 +174,7 @@ flowchart TD
 
 [Preparation and dispatch](../references/prepare-and-dispatch.md) lists the inputs and when each skill runs. Preparation finishes before reviewers start in parallel. One headroom check returning GO covers all legs started together.
 
-[Review preparation](../../prepare-review-context/SKILL.md) and [proof](../../proof-review/SKILL.md) define the shared inputs.
+[Review preparation](../../../internal-skills/prepare-review-context/SKILL.md), [intent collection](../../../internal-skills/collect-review-intent/SKILL.md) and [proof](../../proof-review/SKILL.md) define the shared inputs.
 
 [Correctness](../../correctness-review/SKILL.md), [testing](../../testing-review/SKILL.md), [security](../../security-review/SKILL.md), and [docs](../../docs-review/SKILL.md) each own a separate rubric.
 

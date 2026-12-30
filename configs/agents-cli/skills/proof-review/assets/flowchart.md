@@ -23,7 +23,7 @@ The [skill steps](../SKILL.md) govern execution. The pseudo-code comments match 
 flowchart TD
   n1["1. Start /proof-review"]:::start
   n2{"2. Caller supplied pinned scope and risk?"}:::gate
-  n2a["2a. Run /prepare-review-context to pin scope"]:::skill
+  n2a["2a. Use prepare-review-context to pin scope"]:::skill
   n2b["2b. Run /rate-change-risk"]:::skill
   n3["3. List declared checks and tier-required proof"]
   n4{"4. Reviewing a GitHub PR?"}:::gate
@@ -57,7 +57,7 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-[Review context](../../prepare-review-context/SKILL.md). [Risk rating](../../rate-change-risk/SKILL.md). [Proof standards](../../proof-standards/SKILL.md).
+[Review context](../../../internal-skills/prepare-review-context/SKILL.md). [Risk rating](../../rate-change-risk/SKILL.md). [Proof standards](../../proof-standards/SKILL.md).
 
 ### Run one check without a review
 
@@ -92,7 +92,7 @@ def proof_review(caller):
     # 2 · Use pinned inputs supplied by the caller
     review, risk = caller.review, caller.risk
     if not review or not risk:
-        # 2a · Pin the scope through /prepare-review-context
+        # 2a · Pin the scope through prepare-review-context
         review = review_common(caller)
         # 2b · Classify risk through /rate-change-risk
         risk = review_risk(review)

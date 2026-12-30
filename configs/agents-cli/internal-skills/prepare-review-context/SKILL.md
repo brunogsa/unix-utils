@@ -8,7 +8,7 @@ user-invocable: false
 
 Return the pinned comparison, report path and missing inputs to the caller. The coordinator prepares evidence and dispatches reviewers after this skill returns.
 
-Pin the assignment under [reviewer standards](../reviewer-standards/SKILL.md). Keep prior findings and repair evidence with the comparison.
+Pin the assignment under [reviewer standards](../../skills/reviewer-standards/SKILL.md). Keep prior findings and repair evidence with the comparison.
 
 ## Reuse a prepared context
 
@@ -60,9 +60,9 @@ Share the context once before starting reviewers. A standalone review follows th
 
 ### Shared checks and permissions
 
-- The coordinator completes shared checks and baselines once through [proof-review](../proof-review/SKILL.md) in preparation mode. Supply the results and explain any missing outputs.
+- The coordinator completes shared checks and baselines once through [proof-review](../../skills/proof-review/SKILL.md) in preparation mode. Supply the results and explain any missing outputs.
 
-- When testing review is selected, request [assertion evidence](../testing-review/SKILL.md) once for the pinned diff. Pass the result to every testing reviewer.
+- When testing review is selected, request [assertion evidence](../../skills/testing-review/SKILL.md) once for the pinned diff. Pass the result to every testing reviewer.
 
 - Run `/check-doc-format comments --skip-unknown` once on the source paths under local review. Send the result or failure to the documentation reviewer.
 
@@ -70,7 +70,7 @@ Share the context once before starting reviewers. A standalone review follows th
 
 - For PRs, workers use trusted tools to read Git objects, metadata, source and prepared evidence.
 
-  Only the coordinator may run checks permitted by the [local fallback](../pr-review/SKILL.md). Run them in a separate test clone.
+  Only the coordinator may run checks permitted by the [local fallback](../../skills/pr-review/SKILL.md). Run them in a separate test clone.
 
 - A working-tree diff needs separate evidence for uncommitted edits.
 
@@ -108,7 +108,7 @@ Assign one owner to each underlying defect. Correctness owns runtime failures, t
 
 One reviewer's measurements can support another reviewer's finding. Merge similar symptoms at different sites only when a single fix addresses them.
 
-For reviews using [write-review-report](../write-review-report/SKILL.md), the writer checks candidates, records rejections and validates the report. Quality-gate separately confirms findings and validates the merged report.
+For reviews using [write-review-report](../../skills/write-review-report/SKILL.md), the writer checks candidates, records rejections and validates the report. Quality-gate separately confirms findings and validates the merged report.
 
 ## Workflow diagram
 

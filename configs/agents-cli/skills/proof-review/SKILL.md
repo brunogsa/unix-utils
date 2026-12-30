@@ -77,7 +77,7 @@ Read the receipt and log. Return the status, check exit code, receipt and log pa
 
 Run [proof preparation](references/prepare-proof.md) in the coordinating session before dispatching reviews. When called by quality-gate, use its pinned review scope, risk tier, check requirements, and run directory.
 
-For a standalone run, pin the local evidence with [prepare-review-context](../prepare-review-context/SKILL.md) and classify the change with [rate-change-risk](../rate-change-risk/SKILL.md).
+For a standalone run, pin the local evidence with [prepare-review-context](../../internal-skills/prepare-review-context/SKILL.md) and classify the change with [rate-change-risk](../rate-change-risk/SKILL.md).
 
 For a PR review, follow the GitHub proof preparation steps with the caller's pinned CI evidence.
 

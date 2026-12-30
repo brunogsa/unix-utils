@@ -2,7 +2,7 @@
 
 Read the caller's saved [review choices](../SKILL.md#review-choices). If `selected_reviews` is empty, return before preparing the diff.
 
-Use [prepare-review-context](../../../skills/prepare-review-context/SKILL.md) to reuse the caller's supplied context. Report missing or mismatched inputs before dispatch.
+Use [prepare-review-context](../../prepare-review-context/SKILL.md) to reuse the caller's supplied context. Report missing or mismatched inputs before dispatch.
 
 If the caller supplies only a batch range, prepare it once. Use the pinned starting commit for both base and comparison start. Default the end commit to HEAD.
 
@@ -22,7 +22,7 @@ Give each reviewer the shared context and an exact, timestamped verdict path.
 
 Use `review_refactor_*` for `refactor`. Use `review_auto-review_*` with distinct suffixes for `correctness` and `testing`. Keep the reports for human review.
 
-Follow the [review rules](../../../skills/prepare-review-context/SKILL.md) for shared evidence, report format and permitted changes. Abort if anyone makes an unauthorized change.
+Follow the [review rules](../../prepare-review-context/SKILL.md) for shared evidence, report format and permitted changes. Abort if anyone makes an unauthorized change.
 
 Reuse validation results for correctness and testing. The coordinator runs [validate-review-report](../../../skills/validate-review-report/SKILL.md) on the refactor report.
 
