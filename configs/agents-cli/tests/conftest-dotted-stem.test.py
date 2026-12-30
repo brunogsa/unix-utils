@@ -15,6 +15,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REAL_PYTEST = Path.home() / ".local" / "bin" / "pytest"
 GIT_IGNORED_HELPER = "scripts/git_ignored.py"
+MACHINE_CAPACITY = "lib/machine/machine_capacity.py"
 OPERAND_DIFF_LINE = "At index 0 diff"
 PASSING_TEST_BODY = "def test_should_pass():\n    assert True\n"
 FAILING_TEST_BODY = (
@@ -46,7 +47,7 @@ def run_pytest_on(rootdir, relative_test_path, *extra_args):
 
 @pytest.fixture
 def rootdir(tmp_path):
-    for name in ("conftest.py", "pytest.ini", GIT_IGNORED_HELPER):
+    for name in ("conftest.py", "pytest.ini", GIT_IGNORED_HELPER, MACHINE_CAPACITY):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / name, tmp_path / name)
     return tmp_path

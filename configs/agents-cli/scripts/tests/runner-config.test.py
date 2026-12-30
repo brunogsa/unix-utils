@@ -58,14 +58,18 @@ def run_fixture_pytest(tmp_path, *extra_args, auto_workers=1):
     )
 
 
-def prepare_worker_probe(checkout):
-    checkout.mkdir()
+def copy_pytest_config(checkout):
     (checkout / "pytest.ini").write_text(PYTEST_INI.read_text())
     (checkout / "conftest.py").write_text((HARNESS_ROOT / "conftest.py").read_text())
     helper = Path("scripts/git_ignored.py")
     for source in (helper, Path("lib/machine/machine_capacity.py")):
         (checkout / source).parent.mkdir(parents=True)
         (checkout / source).write_text((HARNESS_ROOT / source).read_text())
+
+
+def prepare_worker_probe(checkout):
+    checkout.mkdir()
+    copy_pytest_config(checkout)
     (checkout / "sample-check.test.py").write_text(FIXTURE_PY_BODY)
     (checkout / "worker_probe.py").write_text(
         "import os\n"
@@ -484,14 +488,7 @@ class TestAssertionIntrospection(unittest.TestCase):
     def test_should_show_both_operands_of_a_failed_comparison_in_a_dotted_stem_test_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
-            (tmp_path / "pytest.ini").write_text(PYTEST_INI.read_text())
-            conftest = HARNESS_ROOT / "conftest.py"
-            if conftest.is_file():
-                (tmp_path / "conftest.py").write_text(conftest.read_text())
-                helper = HARNESS_ROOT / "scripts/git_ignored.py"
-                helper_copy = tmp_path / "scripts/git_ignored.py"
-                helper_copy.parent.mkdir(parents=True)
-                helper_copy.write_text(helper.read_text())
+            copy_pytest_config(tmp_path)
             (tmp_path / "sample-check.test.py").write_text(
                 "def test_mismatch():\n"
                 "    expected_total = 1058\n"
