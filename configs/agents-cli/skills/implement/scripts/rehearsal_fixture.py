@@ -79,8 +79,10 @@ def delivery_fixture(root):
 def install_probe(delivery):
     checker = delivery.repo.parent / "uv"
     SCHEDULE["executable"](checker, SCHEDULE["FAKE_MACHINE"])
-    delivery.env.update(PYTHONPATH=str(checker.parent), FIXTURE_CPUS="2")
-    (checker.parent / "sitecustomize.py").write_text(SCHEDULE["CPU_COUNTS"])
+    delivery.env.update(PYTHONPATH=str(checker.parent), FIXTURE_CPUS="3", FIXTURE_LINUX=str(checker.parent))
+    (checker.parent / "sitecustomize.py").write_text(
+        SCHEDULE["CPU_COUNTS"] + SCHEDULE["linux_capacity"].LINUX_FILE_READS
+    )
     return checker
 
 
