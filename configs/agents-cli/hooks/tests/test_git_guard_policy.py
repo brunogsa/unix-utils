@@ -24,7 +24,7 @@ def git_guard_shell(monkeypatch):
     shell = import_module("lib.git_guard_shell")
     shell_file = shell.__file__
     assert shell_file is not None
-    assert Path(shell_file).resolve() == HOOKS_DIR / SHELL_MODULE_PATH
+    assert Path(shell_file).resolve() == (HOOKS_DIR / SHELL_MODULE_PATH).resolve()
     return shell
 
 
@@ -38,7 +38,7 @@ def guard(git_guard_shell, monkeypatch):
     stock_hooks_dir = path.resolve().parent
     shell_file = module.shell.__file__
     assert shell_file is not None
-    assert Path(shell_file).resolve() == stock_hooks_dir / SHELL_MODULE_PATH
+    assert Path(shell_file).resolve() == (stock_hooks_dir / SHELL_MODULE_PATH).resolve()
     stock_forms_file = module.forms.__file__
     assert stock_forms_file is not None
     assert Path(stock_forms_file).resolve() == (stock_hooks_dir / FORMS_MODULE_PATH).resolve()
