@@ -1,4 +1,5 @@
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -207,6 +208,27 @@ class TestPythonOnly:
         assert result.status == 1
         assert relative_path in result.output
         assert gate_call_count(result) == 0
+
+
+@pytest.mark.parametrize("claims", ["broken", "0:123456"])
+def test_capacity_admission_rejects_invalid_inherited_slots_before_serial_pytest(tmp_path, shared_stub, monkeypatch, claims):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("UNIX_UTILS_WORKER_SLOTS", claims)
+    result = run_runner(build_sandbox(tmp_path, shared_stub), args=("--", "-n0"))
+    assert result.status != 0
+    assert pytest_calls(result) == []
+    assert "Traceback" not in result.output
+
+
+def test_capacity_admission_reports_serial_workers_to_the_calling_process(tmp_path, shared_stub, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    sandbox = build_sandbox(tmp_path, shared_stub)
+    result = run_runner(sandbox, args=("--", "-n0"))
+    assert result.status == 0, result.output
+    assert re.search(
+        r"CAPACITY machine_offer=\d+ task_allowance=1 granted_workers=1 lock_wait_ms=\d+ capacity_wait_ms=\d+",
+        result.output,
+    ), result.output
 
 
 class TestHeadroomGate:

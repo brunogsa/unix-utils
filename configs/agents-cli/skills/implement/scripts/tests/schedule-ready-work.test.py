@@ -437,21 +437,21 @@ def test_share_three_cpu_workers_across_sessions_on_five_logical_cpus_by_default
     assert occupy_other_sessions(delivery, 3) == ("held", False)
 
 
-def test_allow_four_cpu_workers_on_five_logical_cpus_only_when_bruno_explicitly_says_he_is_away(delivery):
-    delivery.tick()
-    assert occupy_other_sessions(delivery, 3) == ("held", False)
-    delivery.env["UNIX_UTILS_AWAY"] = "1"
-    assert occupy_other_sessions(delivery, 3) == ("finished", True)
-    (delivery.home / "worker-1").unlink()
-    assert occupy_other_sessions(delivery, 4) == ("held", False)
-
-
 @pytest.mark.parametrize("away", ["0", "1"])
-def test_allow_one_cpu_worker_on_a_single_logical_cpu_in_either_mode(delivery, away):
-    delivery.env.update(FIXTURE_CPUS="1", UNIX_UTILS_AWAY=away)
+@pytest.mark.parametrize("cores", ["1", "2"])
+def test_capacity_admission_holds_heavy_work_on_small_hosts(delivery, away, cores):
+    delivery.env.update(FIXTURE_CPUS=cores, UNIX_UTILS_AWAY=away)
     delivery.tick()
-    assert occupy_other_sessions(delivery, 1) == ("held", False)
-    assert launch_probe(delivery, 1) == ("finished", True)
+    assert launch_probe(delivery, 1) == ("held", False)
+
+
+@pytest.mark.parametrize(("away", "workers"), [("0", 6), ("1", 6)])
+def test_capacity_admission_keeps_two_logical_cpus_free_across_sessions(delivery, away, workers):
+    delivery.env.update(FIXTURE_CPUS="8", UNIX_UTILS_AWAY=away)
+    delivery.tick()
+    assert occupy_other_sessions(delivery, workers - 1) == ("finished", True)
+    (delivery.home / "worker-1").unlink()
+    assert occupy_other_sessions(delivery, workers) == ("held", False)
 
 
 @pytest.mark.parametrize("result", [NO_GO, UNKNOWN, "unreadable", "failed"])
@@ -545,7 +545,7 @@ with Path(sys.argv[1]).open("a") as gate:
 
 
 def test_grant_the_last_cpu_slot_to_exactly_one_of_two_racing_sessions_and_reuse_it_only_after_worker_exit(delivery):
-    delivery.env["FIXTURE_CPUS"] = "1"
+    delivery.env["FIXTURE_CPUS"] = "3"
     delivery.tick()
     start = Barrier(2)
     release = delivery.home / "release"
@@ -598,7 +598,7 @@ def test_pause_during_a_headroom_check_prevents_the_waiting_worker_from_starting
 
 def test_pause_and_account_for_a_peer_while_a_running_worker_keeps_the_last_cpu_slot_until_exit(delivery):
     delivery.describe({1: [1, 2]})
-    delivery.env["FIXTURE_CPUS"] = "1"
+    delivery.env["FIXTURE_CPUS"] = "3"
     worker, peer = delivery.start()["started"]
     git(worker["path"], "commit", "--allow-empty", "-qm", "Task progress")
     delivery.request["active"] = [{**worker, "tip": git(worker["path"], "rev-parse", "HEAD")}, peer]
@@ -853,7 +853,6 @@ fcntl.flock = observe_lock
 
 @pytest.mark.parametrize("competitor", [
     pytest.param(estimate(cpu=3), id="cpu"),
-    pytest.param(estimate(memory_mib=2048), id="memory"),
     pytest.param(estimate(slot="postgres"), id="exclusive-environment"),
 ])
 def test_keep_worker_reservations_after_launcher_exit_until_make_finishes(estimated, competitor):
@@ -944,8 +943,90 @@ class TestSharedCapacity:
     def test_serialize_checks_sharing_an_environment_and_overlap_independent_checks(self, delivery):
         verify_overlap(delivery, estimate(slot="postgres"), estimate(slot="postgres"), estimate(slot="redis"))
 
-    def test_share_requested_memory_across_overlapping_commands(self, delivery):
-        verify_overlap(delivery, estimate(memory_mib=1536), estimate(memory_mib=1024), estimate(memory_mib=512))
+    def test_capacity_admission_uses_live_memory_for_each_overlapping_command(self, estimated):
+        estimated.request["estimates"] = {"1": estimate(memory_mib=1536), "2": estimate(memory_mib=1024)}
+        marker = estimated.home / "running"
+        gate = estimated.home / "release"
+        with ThreadPoolExecutor(1) as pool, lease(estimated.home, "release"):
+            job = pool.submit(estimated.heavy, 1, sys.executable, "-c", WAIT_FOR_RELEASE, str(gate), str(marker))
+            wait_for_marker(marker=marker, job=job)
+            estimated.headroom(f"{GO} mem_avail_mb=3071 min_mem_avail_mb=2048")
+            expect_unstarted(estimated, 2)
+            estimated.headroom(f"{GO} mem_avail_mb=3072 min_mem_avail_mb=2048")
+            assert launch_probe(estimated, 2) == ("finished", True)
+            assert not list((estimated.home / ".unix-utils-pytest-slots").glob("memory-*"))
+        assert job.result() == {"status": "finished", "exit": 0}
+
+    def test_capacity_admission_releases_all_slots_when_the_decision_lock_is_busy(self, estimated):
+        directory = estimated.home / ".unix-utils-pytest-slots"
+        estimated.request["estimates"]["1"] = estimate(cpu=3, slot="postgres")
+        with ThreadPoolExecutor(1) as pool, lease(directory, "allocation"):
+            contender = pool.submit(launch_probe, estimated, 1)
+            completed, _ = wait([contender], timeout=4)
+            assert completed == {contender}
+            assert contender.result() == ("held", False)
+            with lease(directory, 0), lease(directory, 1), lease(directory, 2):
+                assert not (estimated.home / "worker-1").exists()
+        assert launch_probe(estimated, 1) == ("finished", True)
+
+    def test_capacity_admission_sleeps_with_bounded_jitter_outside_the_decision_lock(self, estimated, tmp_path):
+        estimated.request.update(attempts=3, retry_seconds=0.2, timeout_seconds=15)
+        low = f"{GO} mem_avail_mb=2048 min_mem_avail_mb=2048"
+        estimated.headroom(low, low, f"{GO} mem_avail_mb=4096 min_mem_avail_mb=2048")
+        startup = tmp_path / "sitecustomize.py"
+        startup.write_text(startup.read_text() + """
+import fcntl
+import json
+import random
+import time
+
+sleep = time.sleep
+fractions = iter((0.25, 0.75))
+
+def draw_delay(low, high):
+    return low + (high - low) * next(fractions)
+
+def observe_retry(seconds):
+    if seconds < 0.1:
+        return sleep(seconds)
+    directory = Path.home() / ".unix-utils-pytest-slots"
+    with (directory / "allocation").open("a") as decision:
+        try:
+            fcntl.flock(decision, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            free = True
+        except BlockingIOError:
+            free = False
+        with (Path.home() / "retry").open("a") as log:
+            print(json.dumps([seconds, free]), file=log)
+    sleep(seconds)
+
+random.uniform = draw_delay
+time.sleep = observe_retry
+""")
+        assert launch_probe(estimated, 1) == ("finished", True)
+        retry = estimated.home / "retry"
+        assert retry.is_file()
+        waits = [json.loads(line) for line in retry.read_text().splitlines()]
+        assert [free for _, free in waits] == [True, True]
+        durations = [seconds for seconds, _ in waits]
+        assert all(0.1 <= seconds <= 0.2 for seconds in durations)
+        assert durations[0] != durations[1]
+
+    def test_capacity_admission_leaves_no_cpu_or_environment_locked_during_a_retry(self, estimated):
+        directory = estimated.home / ".unix-utils-pytest-slots"
+        estimated.request["estimates"]["1"] = estimate(cpu=3, slot="postgres")
+        estimated.request.update(attempts=2, retry_seconds=0.1, timeout_seconds=15)
+        estimated.env.update(PROBE_PYTHON=sys.executable, WAIT_AT_PROBE=WAIT_FOR_RELEASE)
+        estimated.headroom(f"{GO} mem_avail_mb=2048 min_mem_avail_mb=2048", "waiting")
+        with ThreadPoolExecutor(1) as pool, lease(estimated.home, "release"):
+            job = pool.submit(launch_probe, estimated, 1)
+            wait_for_marker(marker=estimated.home / "checking", job=job)
+            with lease(directory, "allocation"), lease(estimated.repo / ".git", "heavy-postgres.lock"):
+                with lease(directory, 0), lease(directory, 1), lease(directory, 2):
+                    assert not (estimated.home / "worker-1").exists()
+        assert job.result() == ("held", False)
+        estimated.headroom(f"{GO} mem_avail_mb=4096 min_mem_avail_mb=2048")
+        assert launch_probe(estimated, 1) == ("finished", True)
 
     def test_keep_all_requested_cpu_slots_until_the_child_exits(self, delivery):
         verify_overlap(delivery, estimate(cpu=2), estimate(cpu=2), estimate(cpu=1))
@@ -974,7 +1055,7 @@ class TestSharedCapacity:
     ):
         estimated.env["FIXTURE_CPUS"] = "11"
         linux_capacity.linux_cpu_files(estimated.home.parent, quota=quota, placement=placement, ancestor=ancestor)
-        assert occupy_other_sessions(estimated, 3) == ("held", False)
+        assert occupy_other_sessions(estimated, 2) == ("held", False)
 
 
 @pytest.mark.parametrize("change", ["scope", "authorization", "attempt"])
@@ -1031,7 +1112,7 @@ def test_run_a_named_environment_in_another_repository_during_an_active_check(es
 
 
 def test_share_cpu_slots_with_xdist_across_repositories_without_reserving_twice_for_a_test_worker(delivery):
-    delivery.env["FIXTURE_CPUS"] = "1"
+    delivery.env["FIXTURE_CPUS"] = "3"
     delivery.tick()
     other = repository(delivery.repo.parent / "invoices")
     shutil.copyfile(HARNESS_ROOT / "conftest.py", other / "conftest.py")
