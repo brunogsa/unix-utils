@@ -22,6 +22,8 @@ Each new repair round includes a `focus` object. Older rounds without it remain 
 
 - `affected_reviewers` lists required reviewers covering those changes, affected callers and assigned IDs. Include uncertain matches.
 
+- On a `delta` with unchanged scope and criteria, optional `unchanged_inputs` maps skipped specialists to nonblank explanations of why their inputs stayed the same.
+
 - `applied_advisories` lists original IDs of confirmed suggestions addressed by authorized work. Keep them separate from attempted blockers. These IDs grant no repair authority.
 
 - `disputes` maps original IDs to material reasons for reassessment. Wording, shifts in line numbers and a new revision alone do not change evidence.
@@ -35,6 +37,10 @@ Selected IDs include attempted blockers and applied advisories. On `pass` or `fa
 Map each original advisory ID to its local `round`, matching `revision` and independent `evidence` of the outcome. Hold unverified work.
 
 Each reviewer has a mode. `full` covers initial or reset scope. `delta` covers affected behavior. `confirm` requires evidence of no impact.
+
+Only unaffected specialists who passed the preceding round qualify for `skip`. Always dispatch `harness-reviewer` when assigned.
+
+Omit skipped reviewers from this round's `specialists` list. The previous pass retains its original round, revision and evidence.
 
 `judge_ids` lists submitted IDs requiring independent rulings. Every pending delta, including one without `focus`, excludes unchanged claims under their original ID or an alias unless a material dispute applies.
 
@@ -54,7 +60,7 @@ Each round contains the following fields.
 
 - The `specialists` and `checks` lists contain entries with `round`, matching `revision`, required `name`, `evidence` and `outcome` (`pass`, `fail`, `blocked`, `baseline` or `pending`). Specialist names come from `reviewers`.
 
-  Both `pass` and `fail` verdicts require a ruling for every candidate. Approval requires current passes from every check and specialist, with no open defects.
+  Both `pass` and `fail` verdicts require a ruling for every candidate. Approval requires current passes from every check and every specialist assigned to run, with no open defects.
 
 - For a `fail` verdict, specialists may pass or fail. A failed check can support repair only when its `finding_ids` list identifies the confirmed blockers that explain the whole failure.
 

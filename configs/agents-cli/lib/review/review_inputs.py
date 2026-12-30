@@ -158,6 +158,7 @@ class Focus(NamedTuple):
     affected_reviewers: tuple[str, ...]
     applied_advisories: tuple[str, ...]
     disputes: Mapping[str, str]
+    unchanged_inputs: Mapping[str, str]
 
 
 def _validate_advisory_evidence(*, data, applied) -> None:
@@ -181,6 +182,10 @@ def _focus(*, data, assignment, prior: Mapping[str, Candidate]) -> Focus | None:
     reviewers = _items(focus.get("affected_reviewers"), "affected_reviewers")
     applied = _ids(focus, "applied_advisories", {})
     disputes = _object(focus.get("disputes"), "disputes")
+    unchanged = _object(focus.get("unchanged_inputs", {}), "unchanged_inputs")
+    for name, reason in unchanged.items():
+        _choice(name, "unchanged_inputs", assignment.reviewers)
+        _text(reason, f"unchanged_inputs for {name}")
     for key in applied:
         suggestion = prior.get(key)
         if not suggestion or suggestion.category != "suggestion" or suggestion.ruling != _CONFIRMED:
@@ -193,7 +198,7 @@ def _focus(*, data, assignment, prior: Mapping[str, Candidate]) -> Focus | None:
     return Focus(
         _unique([_text(path, "changed_paths") for path in paths], "changed_paths"),
         _unique([_choice(name, "affected_reviewers", assignment.reviewers) for name in reviewers], "affected_reviewers"),
-        applied, MappingProxyType(disputes.copy()),
+        applied, MappingProxyType(disputes.copy()), MappingProxyType(unchanged.copy()),
     )
 
 

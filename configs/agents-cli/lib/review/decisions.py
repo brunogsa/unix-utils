@@ -29,6 +29,8 @@ def dispatch(*, history: History, decision: Decision) -> dict:
         reviewers = {name: "delta" if name in affected else "confirm" for name in reviewers}
         if focus is None:
             changed_paths = None
+        else:
+            reviewers.update(dict.fromkeys(focus.unchanged_inputs, "skip"))
     prior = {claim.id: claim for review in history.rounds[:-1] for claim in review.candidates}
     return {
         "assignment": history.assignment._asdict(),
