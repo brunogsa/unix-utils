@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from runpy import run_path
 
@@ -97,8 +98,11 @@ def inspect(paths, shared):
 def message_options(messages):
     options = [arg for message in messages for arg in ("-m", message)]
     command = shlex.join(["git", "commit", *options])
-    vendor = subprocess.check_output([sys.executable, TOOLS / "scripts/get-agent-vendor.py"], text=True)
-    GUARD["check_commit_content"](command, os.getcwd(), vendor.strip())
+    vendor = subprocess.check_output([sys.executable, TOOLS / "scripts/get-agent-vendor.py"], text=True).strip()
+    try:
+        GUARD["check_commit_content"](command, os.getcwd(), vendor)
+    except GUARD["Blocked"] as error:
+        raise ValueError(GUARD["format_refusal"](error, vendor)) from error
     return options
 
 
@@ -130,7 +134,11 @@ def configure_hooks(common, metadata):
     git("config", "--file", metadata / "config", "core.hooksPath", str(hooks))
 
 
-def hook_checkout(args, directory):
+def head_destination():
+    return os.fsdecode(git("rev-parse", "--symbolic-full-name", "--verify", "HEAD").strip())
+
+
+def hook_checkout(args, directory, destination):
     common = repository_path("--git-common-dir")
     metadata = directory / ".git"
     (metadata / "refs").mkdir(parents=True)
@@ -138,6 +146,9 @@ def hook_checkout(args, directory):
     info.mkdir(parents=True)
     (info / "alternates").write_bytes(os.fsencode(common / "objects") + b"\n")
     (metadata / "HEAD").write_text(args.parent + "\n")
+    if destination != "HEAD":
+        git("update-ref", destination, args.parent, directory=metadata, worktree=directory)
+        git("symbolic-ref", "HEAD", destination, directory=metadata, worktree=directory)
     shutil.copyfile(common / "config", metadata / "config")
     worktree_config = repository_path("--absolute-git-dir") / "config.worktree"
     if worktree_config.exists():
@@ -147,11 +158,11 @@ def hook_checkout(args, directory):
     return metadata
 
 
-def checked_commit(args, directory):
-    if selection_tree(args.parent, args.paths, directory / "selection") != args.tree:
+def checked_commit(args, destination):
+    checkout = destination.checkout
+    if selection_tree(args.parent, args.paths, checkout.parent / "selection") != args.tree:
         raise ValueError("The working files differ from the approved tree.")
-    checkout = directory / "review"
-    metadata = hook_checkout(args, checkout)
+    metadata = hook_checkout(args, checkout, destination.ref)
     location = dict(directory=metadata, worktree=checkout)
     git("commit", "-q", *message_options(args.messages), **location)
     candidate = revision("HEAD", **location)
@@ -178,13 +189,12 @@ def sibling_changes(parent, index, paths):
     return staged, working
 
 
-def prepare_selection(args, shared, directory):
+def prepare_selection(args, destination):
+    shared = destination.shared
     validate_selection(args.parent, args.paths, shared)
     before = sibling_changes(args.parent, shared, args.paths)
-    candidate = checked_commit(args, directory)
-    if selection_tree(args.parent, args.paths, directory / "recheck") != args.tree:
-        raise ValueError("The selected files changed while Git ran checks.")
-    pending = directory / "pending"
+    candidate = checked_commit(args, destination)
+    pending = destination.checkout.parent / "pending"
     shutil.copyfile(shared, pending)
     git("restore", "--staged", "--source", args.tree, "--", *args.paths, index=pending)
     if sibling_changes(candidate, pending, args.paths) != before:
@@ -192,9 +202,23 @@ def prepare_selection(args, shared, directory):
     return candidate, pending.read_bytes()
 
 
-def update_head(shared, checkout, target, expected, reason):
-    git("update-ref", "-m", reason, "HEAD", target, expected,
-        directory=shared.parent, worktree=checkout, index=checkout / ".git/index")
+@dataclass(frozen=True)
+class Destination:
+    ref: str
+    shared: Path
+    checkout: Path
+
+    def update(self, target, expected, reason):
+        if self.ref == "HEAD" and head_destination() != self.ref:
+            raise ValueError("HEAD switched branches. Inspect the detached commit before retrying.")
+        git("update-ref", "--no-deref", "-m", reason, self.ref, target, expected,
+            directory=self.shared.parent, worktree=self.checkout, index=self.checkout / ".git/index")
+
+    def verify(self, args, expected):
+        if selection_tree(args.parent, args.paths, self.checkout.parent / "recheck") != args.tree:
+            raise ValueError("The selected files changed while Git ran checks.")
+        if head_destination() != self.ref or revision("HEAD") != expected:
+            raise ValueError("HEAD changed. Inspect the selection again.")
 
 
 def owns_lock(stream):
@@ -204,19 +228,20 @@ def owns_lock(stream):
         return False
 
 
-def install_index(shared, stream, checkout, candidate, parent):
+def install_index(destination, stream, candidate, args):
     try:
+        destination.verify(args, candidate)
         if not owns_lock(stream):
             raise ValueError("The index lock changed while updating HEAD.")
-        Path(stream.name).replace(shared)
-    except (OSError, ValueError) as error:
+        Path(stream.name).replace(destination.shared)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
         try:
-            update_head(shared, checkout, parent, candidate, "Restore HEAD after index failure")
-        except (OSError, subprocess.CalledProcessError) as failure:
+            destination.update(args.parent, candidate, "Restore HEAD after index failure")
+        except (OSError, ValueError, subprocess.CalledProcessError) as failure:
             raise ValueError(
                 f"Index installation failed after publishing {candidate}. Inspect HEAD before retrying."
             ) from failure
-        raise ValueError(f"Index installation failed. Restored HEAD to {parent}.") from error
+        raise ValueError(f"Index installation failed. Restored {destination.ref} to {args.parent}. {error}") from error
 
 
 def commit(args, shared):
@@ -224,14 +249,15 @@ def commit(args, shared):
     with tempfile.TemporaryDirectory() as directory, lock.open("xb") as stream:
         try:
             original = shared.read_bytes()
-            candidate, updated = prepare_selection(args, shared, Path(directory))
+            destination = Destination(head_destination(), shared, Path(directory) / "review")
+            candidate, updated = prepare_selection(args, destination)
             stream.write(updated)
             stream.flush()
+            destination.verify(args, args.parent)
             if shared.read_bytes() != original or not owns_lock(stream):
                 raise ValueError("The shared index or its lock changed during checks.")
-            checkout = Path(directory) / "review"
-            update_head(shared, checkout, candidate, args.parent, f"commit: {args.messages[0]}")
-            install_index(shared, stream, checkout, candidate, args.parent)
+            destination.update(candidate, args.parent, f"commit: {args.messages[0]}")
+            install_index(destination, stream, candidate, args)
         finally:
             if owns_lock(stream):
                 lock.unlink()
