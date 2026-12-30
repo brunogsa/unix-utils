@@ -301,6 +301,72 @@ def test_should_reuse_unchanged_costs_after_more_than_128_rollouts_are_read(
     assert parsed == [updated]
 
 
+def test_should_reuse_unchanged_parent_usage_after_pricing_1024_descendants(
+    subagents, sessions_root, monkeypatch,
+):
+    context = cost_context("gpt-6.2-sol", turn_id="turn")
+    parent_usage = recorded_usage("turn", "parent", tokens={
+        "input_tokens": 95_244, "cached_input_tokens": 81_877, "output_tokens": 209,
+    })
+    parent = write_rollout(sessions_root, PARENT_THREAD_ID, [
+        session_meta(PARENT_THREAD_ID), context, parent_usage,
+    ])
+    child_usage = recorded_usage("turn", "child", tokens={
+        "input_tokens": 51_099, "cached_input_tokens": 37_128, "output_tokens": 341,
+    })
+    for number in range(1024):
+        child_id = child_thread_id(number)
+        write_rollout(sessions_root, child_id, [
+            session_meta(child_id, PARENT_THREAD_ID), context, child_usage,
+        ])
+
+    parent_parses = []
+    read_appended_records = subagents.RolloutUsage.read_appended_records
+
+    def record_parse(usage, stream, *, start_ordinal):
+        if Path(stream.name) == parent:
+            parent_parses.append(stream.name)
+        read_appended_records(usage, stream, start_ordinal=start_ordinal)
+
+    monkeypatch.setattr(subagents.RolloutUsage, "read_appended_records", record_parse)
+    for _ in range(2):
+        assert subagents.read_rollout_usage(
+            parent, start_ordinal=0, usage_cache=subagents.cached_parent_usage,
+        ) == (pytest.approx(0.0370117), False, True)
+        costs = list(subagents.descendant_costs(
+            sessions_root=sessions_root, parent_thread_id=PARENT_THREAD_ID, now_epoch=NOW,
+        ))
+        assert costs == [(pytest.approx(0.0350648), False, True)] * 1024
+
+    assert parent_parses == [str(parent)]
+
+
+def test_should_retry_an_unchanged_child_cost_on_the_next_poll_after_a_read_error(
+    subagents, sessions_root, monkeypatch,
+):
+    child_id = child_thread_id(7)
+    child = write_rollout(sessions_root, child_id, [
+        session_meta(child_id, PARENT_THREAD_ID), cost_context("gpt-6.2-sol", turn_id="turn"),
+        recorded_usage("turn", "child", tokens={
+            "input_tokens": 51_099, "cached_input_tokens": 37_128, "output_tokens": 341,
+        }),
+    ])
+    session = dict(sessions_root=sessions_root, parent_thread_id=PARENT_THREAD_ID, now_epoch=NOW)
+    assert subagents.running_child_roles(**session) == ["direct-coder"]
+    original_open = Path.open
+
+    def fail_child_read(path, *args, **kwargs):
+        if path == child:
+            raise OSError("temporary child rollout read failure")
+        return original_open(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", fail_child_read)
+        assert list(subagents.descendant_costs(**session)) == [subagents.UNKNOWN_COST]
+
+    assert list(subagents.descendant_costs(**session)) == [(pytest.approx(0.0350648), False, True)]
+
+
 def test_should_flag_an_unknown_response_price_and_preserve_the_known_cost(
     subagents, sessions_root,
 ):
