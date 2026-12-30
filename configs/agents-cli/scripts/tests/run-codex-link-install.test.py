@@ -26,6 +26,8 @@ HARNESS = Path("configs/agents-cli")
 INSTRUCTIONS_SOURCE = HARNESS / "AGENTS.md"
 AGENTS_SOURCE = HARNESS / ".generated" / "codex-agents"
 SKILLS_SOURCE = HARNESS / "skills"
+RESOURCES = ("formats", "internal-skills")
+RESOURCE_LINKS = [Path(folder) / name for folder in (".agents", ".codex") for name in RESOURCES]
 SYSTEM_CONFIG_SOURCE = HARNESS / ".generated" / "codex-config" / "config.toml"
 SYSTEM_HOOKS_SOURCE = HARNESS / "codex" / "hooks.json"
 CONFIG_TEMPLATE = HARNESS / "codex" / "config.toml"
@@ -58,6 +60,8 @@ def repo(tmp_path):
     (root / INSTRUCTIONS_SOURCE).write_text("# Shared instructions\n")
     (root / AGENTS_SOURCE).mkdir(parents=True)
     (root / SKILLS_SOURCE).mkdir(parents=True)
+    for name in RESOURCES:
+        (root / HARNESS / name).mkdir()
     (root / CONFIG_TEMPLATE).parent.mkdir(parents=True)
     (root / CONFIG_TEMPLATE).write_text(CONFIG_TEMPLATE_TEXT)
     (root / SYSTEM_HOOKS_SOURCE).write_text("{}\n")
@@ -167,6 +171,91 @@ def link_state(home):
         home / ".agents" / "skills",
     ]
     return {str(p): (p.is_symlink(), p.readlink() if p.is_symlink() else None) for p in paths}
+
+
+def test_codex_links_formats_and_internal_helpers_beside_skills_and_instructions_and_preserves_local_skills(
+    home, repo, run_install,
+):
+    local = home / ".codex/skills/local/SKILL.md"
+    local.parent.mkdir(parents=True)
+    local.write_text("personal")
+    before = local.stat().st_mtime_ns
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    assert local.read_text() == "personal"
+    assert local.stat().st_mtime_ns == before
+    assert (home / ".agents/skills").resolve() == repo / SKILLS_SOURCE
+    assert (home / ".codex/AGENTS.md").resolve() == repo / INSTRUCTIONS_SOURCE
+    for path in RESOURCE_LINKS:
+        assert (home / path).is_symlink()
+        assert (home / path).resolve(strict=True) == repo / HARNESS / path.name
+
+
+def resource_snapshot(home):
+    return {
+        path: ((home / path).resolve(), (home / path).lstat().st_ctime_ns)
+        if (home / path).is_symlink() else None
+        for path in RESOURCE_LINKS
+    }
+
+
+def test_reinstall_keeps_each_existing_codex_resource_link(home, repo, run_install):
+    first = run_install()
+    before = resource_snapshot(home)
+
+    second = run_install()
+    after = resource_snapshot(home)
+
+    assert first.returncode == 0, first.stderr
+    assert second.returncode == 0, second.stderr
+    expected = {path: repo / HARNESS / path.name for path in RESOURCE_LINKS}
+    assert {path: link[0] if link else None for path, link in before.items()} == expected
+    assert after == before
+
+
+@pytest.mark.parametrize("missing", RESOURCES)
+def test_missing_resource_source_stops_codex_before_user_and_system_links(
+    home, repo, missing, run_install, sudo_log,
+):
+    source = repo / HARNESS / missing
+    source.rmdir()
+
+    result = run_install()
+
+    assert result.returncode != 0
+    assert str(source) in result.stderr
+    assert list(home.iterdir()) == []
+    assert not sudo_log.exists()
+
+
+@pytest.mark.parametrize("destination", RESOURCE_LINKS)
+@pytest.mark.parametrize("kind", ["directory", "wrong-link"])
+def test_codex_refuses_unmanaged_resources_before_installing_other_links(
+    home, destination, kind, run_install, sudo_log,
+):
+    path = home / destination
+    path.parent.mkdir()
+    if kind == "directory":
+        path.mkdir()
+        (path / "mine").write_text("personal")
+    else:
+        path.symlink_to(home / "wrong")
+    before = path.lstat().st_ctime_ns
+
+    result = run_install()
+
+    assert result.returncode != 0
+    assert str(path) in result.stderr
+    assert path.lstat().st_ctime_ns == before
+    if kind == "directory":
+        assert (path / "mine").read_text() == "personal"
+    else:
+        assert path.readlink() == home / "wrong"
+    assert list(home.iterdir()) == [path.parent]
+    assert list(path.parent.iterdir()) == [path]
+    assert not sudo_log.exists()
 
 
 def test_should_link_the_codex_instructions_agents_and_skills_to_the_harness_folder(home, repo, run_install):
@@ -324,7 +413,9 @@ def test_should_never_write_the_codex_user_config_or_add_files_beyond_the_named_
     assert user_config.read_bytes() == before_bytes
     assert user_config.stat().st_mtime_ns == before_mtime
     assert not user_config.is_symlink()
-    assert sorted(p.name for p in codex_folder.iterdir()) == ["AGENTS.md", "agents", "config.toml"]
+    assert sorted(p.name for p in codex_folder.iterdir()) == [
+        "AGENTS.md", "agents", "config.toml", "formats", "internal-skills",
+    ]
 
 
 def test_should_exit_non_zero_naming_the_check_and_its_summary_when_config_load_fails_while_unrelated_checks_warn(
