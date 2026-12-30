@@ -19,13 +19,13 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Flowchart
 
-See [review preparation](../../prepare-review-context/SKILL.md) and [report writing](../../write-review-report/SKILL.md).
+See [review preparation](../../../internal-skills/prepare-review-context/SKILL.md) and [report writing](../../write-review-report/SKILL.md).
 
 ```mermaid
 flowchart TD
   n1(["1. Request correctness review"]):::start
   n2{"2. Step 1 · Caller assigned a review leg?"}
-  n2a["2a. Run /prepare-review-context for the comparison and report path"]:::skill
+  n2a["2a. Use prepare-review-context for the comparison and report path"]:::skill
   n2b["2b. Coordinate shared evidence for the pinned diff"]
   n2c["2c. Dispatch reviewer · agent-pinned · background · serial"]:::dispatch
   n2d(["2d. Return the validated result or failure"])
@@ -59,7 +59,7 @@ Function names describe coordinator actions.
 ```python
 def review(request):  # 1 · Request a review.
     if not request.is_assigned_leg():  # 2 · Step 1
-        inputs = run_skill("prepare-review-context", request)  # 2a ·
+        inputs = prepare_review_context(request)  # 2a ·
         prepare_shared_evidence(inputs)  # 2b ·
         result = dispatch_reviewer(inputs)  # 2c ·
         return result  # 2d ·

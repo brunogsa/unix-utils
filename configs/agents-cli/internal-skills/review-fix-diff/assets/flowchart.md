@@ -45,13 +45,13 @@ flowchart TD
 
 ### Selected reviewers share the same diff and return separate reports
 
-Each skill links to its own diagram. See [review preparation](../../../skills/prepare-review-context/SKILL.md), [correctness](../../../skills/correctness-review/SKILL.md), [testing](../../../skills/testing-review/SKILL.md) and [refactoring](../../../skills/refactor-check/SKILL.md).
+Each skill links to its own diagram. See [review preparation](../../prepare-review-context/SKILL.md), [correctness](../../../skills/correctness-review/SKILL.md), [testing](../../../skills/testing-review/SKILL.md) and [refactoring](../../../skills/refactor-check/SKILL.md).
 
 ```mermaid
 flowchart TD
   n7{"7. Did the caller save any optional reviews?"}:::start
   n7a["7a. Skip optional reports and preserve mandatory verification"]
-  n8["8. Run /prepare-review-context once with the caller's range and rules for local edits"]:::skill
+  n8["8. Use prepare-review-context once with the caller's range and rules for local edits"]:::skill
   n9["9. Report missing or mismatched inputs and assign distinct verdict paths"]
   n10["10. Dispatch one fresh reviewer per selection · agent-pinned · background · ∥"]:::dispatch
   n10a["10a. Run /correctness-review"]:::skill

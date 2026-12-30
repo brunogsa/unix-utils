@@ -13,7 +13,7 @@ Apply [reviewer standards](../reviewer-standards/SKILL.md) before proposing a fi
 
 Reuse the current CLI, session ID, run directory, reviewed changes, intent, and Scout snapshot that quality-gate supplies. If the caller reports an empty snapshot, return that result.
 
-For a standalone review, create a new scratchpad run directory. Prepare the base, reviewed changes, and intent with [prepare-review-context](../prepare-review-context/SKILL.md). Read [tasklist rules](../tasklist/SKILL.md) for the running CLI.
+For a standalone review, create a new scratchpad run directory. Prepare the base, reviewed changes, and intent with [prepare-review-context](../../internal-skills/prepare-review-context/SKILL.md). Read [tasklist rules](../tasklist/SKILL.md) for the running CLI.
 
 Export pending Scouts once. Use the session ID from the active CLI and specify its vendor explicitly.
 

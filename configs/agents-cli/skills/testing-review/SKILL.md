@@ -11,9 +11,9 @@ Apply [reviewer standards](../reviewer-standards/SKILL.md) to test gaps and evid
 
 For an evidence-only request, use the supplied pinned diff and run directory. Prepare assertion evidence below, return its path, failure or reason to skip, then stop.
 
-If assigned this review, check the supplied context and report path against the [review leg contract](../prepare-review-context/SKILL.md). Report missing or unusable inputs as a failure. Otherwise continue at step 2.
+If assigned this review, check the supplied context and report path against the [review leg contract](../../internal-skills/prepare-review-context/SKILL.md). Report missing or unusable inputs as a failure. Otherwise continue at step 2.
 
-For a standalone review, act as coordinator. Run /prepare-review-context for the scope and report path. Follow its coordinator instructions for shared evidence, including the assertion check below.
+For a standalone review, act as coordinator. Use [prepare-review-context](../../internal-skills/prepare-review-context/SKILL.md) for the scope and report path. Follow its coordinator instructions for shared evidence, including the assertion check below.
 
 Give the prepared inputs and path to one reviewer with a fresh context. Return the reviewer's validated result or failure and stop.
 

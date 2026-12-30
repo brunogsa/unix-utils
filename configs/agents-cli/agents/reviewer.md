@@ -33,7 +33,9 @@ If evidence cannot support a decision, identify the gap and leave the batch inco
 
 For other modes, use the caller's question and artifacts.
 
-- **Prepared review** requires a skill name, pinned repo root, context directory and report path. Use `prepare-review-context` with that snapshot and follow the [report format](~/unix-utils/configs/agents-cli/formats/review-report.md).
+- **Prepared review** requires a skill name, pinned repo root, context directory and report path.
+
+  Use [prepare-review-context](~/unix-utils/configs/agents-cli/internal-skills/prepare-review-context/SKILL.md) with that snapshot and follow the [report format](~/unix-utils/configs/agents-cli/formats/review-report.md).
 
 - **Direct review** uses the caller's diff, file, or commit range and its review question or rubric.
 

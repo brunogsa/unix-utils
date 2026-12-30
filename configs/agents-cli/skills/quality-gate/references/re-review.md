@@ -8,7 +8,7 @@ Resume [shared review history](../../../formats/review-history.md) before consul
 
 Bypass stamp shortcuts. Preserve the initial reviewed SHA. Resume [preparation](prepare-and-dispatch.md#prepare-once) on the repaired revision, including fast checks.
 
-Use [shared context](../../prepare-review-context/SKILL.md) to build the [dispatch](../../../formats/review-history.md#dispatch).
+Use [shared context](../../../internal-skills/prepare-review-context/SKILL.md) to build the [dispatch](../../../formats/review-history.md#dispatch).
 
 Use `delta` for unchanged scope and criteria. Keep every required leg and repeat. Obtain current approvals and explicit ID outcomes even with no diff. Recover missing prior coverage or hold.
 
@@ -55,7 +55,7 @@ Print `head <short SHA> already reviewed` only if no Important context finding i
 
 ## 3. The new diff
 
-Give [shared context preparation](../../prepare-review-context/SKILL.md) the reviewed stamp as the comparison start and the pinned base tip as `--exclude-through`. The resulting `diff.patch` excludes commits imported from the base branch and retains conflict-resolution edits.
+Give [shared context preparation](../../../internal-skills/prepare-review-context/SKILL.md) the reviewed stamp as the comparison start and the pinned base tip as `--exclude-through`. The resulting `diff.patch` excludes commits imported from the base branch and retains conflict-resolution edits.
 
 For `has_changes: false` with no open work, skip code legs. Carry new intent findings to §4.1 and require current evidence before advancing the stamp.
 
