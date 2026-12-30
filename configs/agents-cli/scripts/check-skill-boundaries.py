@@ -171,8 +171,14 @@ def main():
     if not skills:
         parser.error(f"no skill entry points in {directory}")
     internal = directory.parent / "internal-skills"
-    skills.extend(sorted(path.parent for path in internal.glob("*/SKILL.md")))
-    boundary = PublicBoundary({skill.name for skill in skills})
+    helpers = sorted(path.parent for path in internal.glob("*/SKILL.md"))
+    public_names = {skill.name for skill in skills}
+    helper_names = {helper.name for helper in helpers}
+    duplicates = public_names & helper_names
+    if duplicates:
+        parser.error("public and internal skills must have unique names: " + ", ".join(sorted(duplicates)))
+    skills.extend(helpers)
+    boundary = PublicBoundary(public_names | helper_names)
     count = 0
     for skill in skills:
         for kind, issue in inspect_skill(skill, skill.parent, boundary, args.show_data):

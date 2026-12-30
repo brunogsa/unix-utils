@@ -109,17 +109,24 @@ def is_resource_link(link: Path, source: Path) -> bool:
     return link.is_symlink() and link.is_dir() and link.samefile(source)
 
 
+def check_resource_destination(link: Path, source: Path) -> None:
+    if is_resource_link(link, source):
+        return
+    if link.is_symlink() or link.exists():
+        raise ValueError(f"unmanaged resource: {link}")
+
+
 def check_resources(home: Path, repo: Path, clients: tuple[str, ...]) -> None:
+    for client in clients:
+        parent = home / client
+        if (parent.is_symlink() or parent.exists()) and not parent.is_dir():
+            raise ValueError(f"expected a client directory: {parent}")
     for name in RESOURCES:
         source = repo / HARNESS / name
         if not source.is_dir():
             raise ValueError(f"missing resource directory: {source}")
         for client in clients:
-            link = home / client / name
-            if is_resource_link(link, source):
-                continue
-            if link.is_symlink() or link.exists():
-                raise ValueError(f"unmanaged resource: {link}")
+            check_resource_destination(home / client / name, source)
 
 
 def link_system_layer(*, etc: Path, repo: Path, sudo: str) -> None:

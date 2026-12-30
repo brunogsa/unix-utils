@@ -12,6 +12,7 @@ HARNESS = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(HARNESS / "scripts"))
 drop_ignored = import_module("git_ignored").drop_ignored
 refs = import_module("check-refs")
+manifest = import_module("gen-shard-manifest")
 
 SKILL = "SKILL.md"
 EXCLUDED = {".git", ".pytest_cache", "__pycache__", "node_modules", ".venv"}
@@ -42,6 +43,11 @@ Use check-refs.py to validate anchors and links across skills.
 exit: 0 all reachable, 1 findings, 2 invalid input or read error""")
 
 
+def has_manifest_files(skills):
+    files = [path for skill in skills for path in manifest.list_tree_files(str(skill))]
+    return any(not manifest.is_data_file(path) for path in drop_ignored(files))
+
+
 def select_skills(root, names):
     if not root.is_dir():
         raise ValueError(f"not a skills directory: {root}")
@@ -53,7 +59,9 @@ def select_skills(root, names):
     if not available:
         raise ValueError(f"no skills in {root}")
     selected = set(names) or available.keys()
-    return [(name, available[name]) for name in sorted(selected)], selected == available.keys()
+    omitted = [available[name] for name in available.keys() - selected]
+    is_full_audit = not has_manifest_files(omitted)
+    return [(name, available[name]) for name in sorted(selected)], is_full_audit
 
 
 def raise_error(error):
@@ -179,12 +187,12 @@ def is_workflow_document(document, skill):
     return not any(re.match(r"^(?:flowchart|diagrams?|examples?)(?:-|$)", part) for part in parts)
 
 
-def local_targets(document, skill, calls):
+def local_targets(document, skill, calls, *, is_workflow):
     if document.is_symlink() or document.suffix.lower() not in refs.MARKDOWN_SUFFIXES:
         return
     for path in markdown_targets(document):
         target = Path(os.path.abspath(document.parent / path))
-        if target.parent in calls and target.name == SKILL and is_workflow_document(document, skill):
+        if is_workflow and target.parent in calls and target.name == SKILL:
             calls[skill].add(target.parent)
         if target.is_relative_to(skill):
             yield path, target
@@ -197,24 +205,33 @@ def unreachable_files(skill, unvisited, groups):
     }
 
 
+def is_broken_target(path, target):
+    if path.endswith("/"):
+        return not target.is_dir()
+    return not target.exists()
+
+
 def audit(skill, files, calls):
-    pending = [skill / SKILL]
-    visited = set()
+    pending = [(skill / SKILL, True)]
+    routes = set()
     groups = set()
     dangling = {file for file in files if file.is_symlink() and not file.exists()}
     broken = {f"symlink {path.relative_to(skill)}" for path in dangling}
     while pending:
-        document = pending.pop()
-        if document in visited:
+        document, via_workflow = pending.pop()
+        is_workflow = via_workflow and is_workflow_document(document, skill)
+        route = (document, is_workflow)
+        if route in routes:
             continue
-        visited.add(document)
-        for path, target in local_targets(document, skill, calls):
-            if not target.exists() or (path.endswith("/") and not target.is_dir()):
+        routes.add(route)
+        for path, target in local_targets(document, skill, calls, is_workflow=is_workflow):
+            if is_broken_target(path, target):
                 broken.add(f"{document.relative_to(skill)} -> {path}")
             elif target in files:
-                pending.append(target)
+                pending.append((target, is_workflow))
             elif target != skill and target.is_dir():
                 groups.add(target)
+    visited = {document for document, _ in routes}
     missing = unreachable_files(skill, files - visited, groups)
     return missing | dangling, broken
 
