@@ -58,6 +58,8 @@ On a repeat review, limit inline findings to the patch showing changes since the
 
 Call [measure-code-changes](../../internal-skills/measure-code-changes/SKILL.md) in report-only mode with the exact commit range, execution policy, any decision and ranking from the gate, and any prior report or coverage receipts.
 
+If the command exits with 2 because the gate input is invalid, fail the gate immediately. Any other exit 2 fails the measurement. Preserve static and coupling results.
+
 After a repair, pass the private report from the same gate with the current decision and ranking. Check `incremental_metrics` for the origin of each measurement.
 
 Local quality gates and PRs use source-only measurement. Give the reviewer the measurements, command failures, and change coupling results.
@@ -72,15 +74,15 @@ The worker must never repeat measurements, inspect tools again, or rescan histor
 
 ## 3. Verify and return
 
-In the rendered local report the reviewer returns, insert the [local check results](../../formats/review-report.md#local-check-results) immediately before `## Findings`. Add that heading if absent. Preserve finding numbers and leave the numeric report, judge and tooling files untouched.
+As coordinator, verify that the verdict and judge files exist and are usable. If measurements ran, run `check-metrics-judge-coverage.py` against the numeric report and judge file.
 
-Account for each expected check even if measurement or review fails. Cite its raw result or explain the gap. A missing or failed required check blocks approval. Return the inventory, evidence and rendered report path to quality-gate.
+If either file is unusable or coverage fails, retry the review once with the same inputs and repeat verification. This counts as the quality gate's retry. If verification fails again, record `metrics: FAIL - leg failed (<reason>)`.
 
-Check that the verdict and judge files exist and are usable. If measurements ran, the main session runs `check-metrics-judge-coverage.py` against the numeric report and judge file.
+After verification and any retry, use the final verified local verdict. If neither attempt passed, write a separate local failure report in the run directory with the failure status and reason. Keep the leg failed and use this report only as evidence.
 
-If the judge output is unusable, retry the judgment once with the same inputs. Report a second failure as `metrics: FAIL - leg failed (<reason>)`.
+In either report, add or replace the [local check results](../../formats/review-report.md#local-check-results) immediately before `## Findings`. Add that heading if absent. Preserve finding numbers and leave the numeric report, judge and tooling files untouched.
 
-If the command exits with 2 because the gate input is invalid, fail the gate immediately. Any other exit 2 fails the measurement. Preserve static and coupling results.
+Reconcile the table with the expected checks and raw outcomes, even when measurement or review fails. Cite each result once or explain the gap. Verify the saved table against those inputs and apply [reviewer standards](../reviewer-standards/SKILL.md) before deciding approval.
 
 In PR mode, require the report to list every unavailable measurement. If the metrics review fails, merge the other reviews with k = 0.
 
@@ -90,7 +92,7 @@ Treat change coupling as advice. Never include it in the list of fixes to apply.
 
 Keep raw measurements as unnumbered evidence. Only add findings the reviewer confirmed to the list of fixes. Number tooling problems first and metrics findings after them.
 
-When quality-gate requests this review, return the files to the caller.
+When quality-gate requests this review, return the final rendered report path, check inventory, raw evidence and leg status after verifying the table.
 
 ## Flowchart (human-facing)
 

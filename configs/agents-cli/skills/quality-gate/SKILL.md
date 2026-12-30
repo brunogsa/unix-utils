@@ -159,7 +159,7 @@ Collect [artifacts](references/prepare-and-dispatch.md#collect-the-artifacts) an
 
 Retry each failed run alone once including missing or empty files. Count failures once, flag still-missing files and record losses in `<RUN_DIR>/leg-failures.md`.
 
-Follow [retry, counting and failure rules](references/failed-runs-and-multi-run-merge.md). Hold reviews missing mandatory legs, approvals or checks even after merge.
+Follow [retry, counting and failure rules](references/failed-runs-and-multi-run-merge.md). Count any retry by [metrics-review](../metrics-review/SKILL.md) toward this limit. A coordinator's failure report leaves the run failed. Apply [reviewer standards](../reviewer-standards/SKILL.md) even after merge.
 
 ### 4.1. Merge the legs' files into one verdict
 

@@ -17,7 +17,7 @@ Use the exact paths the main agent supplies per [Merge the legs' files](merge-an
 
 Start `<RUN_DIR>/merged-findings.md` with the [local check results](../../../formats/review-report.md#local-check-results) immediately before `## Findings`. Follow the format’s intent-only checkpoint exception.
 
-Reconcile the prepared inventory with the local metrics rows and raw sources from every leg. Include each expected check once. Distinguish missing checks from failures. Both block approval for required checks. Exclude these rows from finding counts, confirmation and numbering.
+Reconcile the prepared inventory with the local metrics rows and raw sources from every leg. Include each expected check once. Distinguish missing checks from failures. Exclude these rows from finding counts, confirmation and numbering.
 
 Use the [finding format](../../../formats/finding/FORMAT.md) with its four-part body and budget. Omit the template header.
 

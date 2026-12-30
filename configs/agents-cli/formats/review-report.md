@@ -29,7 +29,7 @@ In local metrics and final quality gate reports, put this section before `## Fin
 | <check> | Excluded | <why it does not apply and who or what permits the exclusion> |
 | <check> | Missing | <expected result that was never recorded> |
 
-A required check blocks approval when it fails or its result is missing. A skipped check without an authorized exclusion counts as missing.
+Record a skipped check as Missing unless an authorized exclusion applies.
 
 ## Merged quality gate report
 

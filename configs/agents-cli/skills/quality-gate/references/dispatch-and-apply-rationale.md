@@ -50,7 +50,7 @@ The approved plan authorizes these tests. PR review and colleague reviews only r
 
 ## Why the metrics tooling problems go first
 
-After the stamp, the merged file copies `tooling_metrics_*.md` verbatim. Readers can see which measurements are unavailable. Advisory gaps leave the decision unchanged. [Missing required results](../../../formats/review-report.md#local-check-results) block approval.
+After the stamp, the merged file copies `tooling_metrics_*.md` verbatim. Readers can see which measurements are unavailable. The coordinator uses [reviewer standards](../../reviewer-standards/SKILL.md) to decide approval.
 
 Only deferred metrics, requests to fix tooling and accepted exceptions get numbers `1` to `k` without severity tags. Renumbering them would break the links between exceptions and their split diffs.
 

@@ -77,10 +77,10 @@ flowchart TD
   n10 --> n11{"11. Verdict and required judge coverage pass?"}:::gate
   n11 -->|"No"| n11a["11a. Retry reviewer once with the same prepared inputs"]:::dispatch
   n11a --> n11b{"11b. Retry output passes?"}:::gate
-  n11b -->|"No"| n11b1["11b1. Report the metrics failure and retain measurement status"]
+  n11b -->|"No"| n11b1["11b1. Write a local failure report and keep the leg failed"]
   n11 -->|"Yes"| n12
-  n11b -->|"Yes"| n12["12. Report verdict paths, availability, findings, and advisory coupling"]
-  n11b1 --> n13
+  n11b -->|"Yes"| n12["12. Finalize and verify local check results in the verified verdict or failure report"]
+  n11b1 --> n12
   n12 --> n13{"13. Standalone run?"}:::gate
   n13 -->|"Yes"| n13a(["13a. Print the standalone done marker"])
   n13 -->|"No"| n14(["14. Return findings and status to the caller"])
@@ -123,9 +123,9 @@ def judge_metrics(inputs, standalone):
     if not outputs_and_required_coverage_pass(reports):            # 11 ·
         reports = retry_reviewer_once(inputs)                      # 11a ·
         if not outputs_and_required_coverage_pass(reports):        # 11b ·
-            reports = report_judgment_failure(inputs)              # 11b1 ·
-    if reports.usable:
-        report_results_with_advisory_coupling(reports, inputs)     # 12 ·
+            reports = write_failure_report(inputs, reports)        # 11b1 ·
+    finalize_and_verify_local_checks(reports, inputs)              # 12 ·
+    report_results_with_advisory_coupling(reports, inputs)         # 12 ·
 
     if standalone:                                                 # 13 ·
         emit_done_marker(inputs.scope)                            # 13a ·
