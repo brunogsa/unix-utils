@@ -30,6 +30,10 @@ def git(directory, *arguments, **environment):
 
 @pytest.fixture
 def shared(repo, monkeypatch):
+    return prepare_shared_repo(repo, monkeypatch=monkeypatch)
+
+
+def prepare_shared_repo(repo, *, monkeypatch):
     inherited_markers = (
         "CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_VERSION", "CLAUDE_GIT_COMMIT_VENDOR", "AGENT_CLI_NESTED_DIR",
     )
@@ -134,6 +138,29 @@ def test_commit_only_verified_owned_content_while_preserving_another_staged_file
     assert git(shared, "show", f":{OWNED}") == APPROVED
     assert (shared / OWNED).read_bytes() == APPROVED
     assert git(shared, "diff", "--cached", "--raw", "--", OWNED) == b""
+
+
+def test_sha256_branch_commits_only_approved_content_and_preserves_sibling_edits(tmp_path, monkeypatch):
+    git(tmp_path, "init", "--object-format=sha256", "--initial-branch=release", "--template=")
+    git(tmp_path, "config", "user.name", "Ada Lovelace")
+    git(tmp_path, "config", "user.email", "ada@example.com")
+    (tmp_path / OWNED).write_bytes(b"First draft\n")
+    repo = prepare_shared_repo(tmp_path, monkeypatch=monkeypatch)
+    parent = revision(repo, "HEAD")
+    tree = review_tree(repo)
+    before = sibling_selection(repo)
+
+    result = commit(repo, parent, tree)
+
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "symbolic-ref", "HEAD") == b"refs/heads/release\n"
+    assert revision(repo, "HEAD^") == parent
+    assert revision(repo, "HEAD^{tree}") == tree
+    assert git(repo, "show", f"HEAD:{OWNED}") == APPROVED
+    assert git(repo, "show", f"HEAD:{SIBLING}") == git(repo, "show", f"{parent}:{SIBLING}")
+    assert git(repo, "show", f":{OWNED}") == APPROVED
+    assert (repo / OWNED).read_bytes() == APPROVED
+    assert sibling_selection(repo) == before
 
 
 @pytest.mark.parametrize(
