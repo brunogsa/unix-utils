@@ -55,8 +55,6 @@ ATTRIBUTION_RULE = (f"git commit needs {TRAILER_PLACEHOLDER} as its own last -m,
 
 FORMS = {
     "commit": [f"git commit [-q] -m '<subject>' [-m '<body>'] -m '{TRAILER_PLACEHOLDER}'",
-               f"git commit [-q] -m '<subject>' ... -m '{TRAILER_PLACEHOLDER}' -- <paths>"
-               "   (commits only the named paths and leaves other staged files alone)",
                COMMIT_CHAIN,
                "(git-hunk has no -C and stages in the cwd's repository: a chain with a git-hunk step"
                " runs from the repository it commits)"],
@@ -118,7 +116,8 @@ def get_commit_paths_rule(paths, base_dir):
     if unsafe_path:
         return f"{unsafe_path} is not a named path inside the repository"
     return (chain_checks.get_gitignored_operand_rule(paths, base_dir)
-            or chain_checks.get_non_executable_script_rule(paths, base_dir))
+            or chain_checks.get_non_executable_script_rule(paths, base_dir)
+            or "git commit with paths reads working copies. Inspect and commit with commit-owned.py")
 
 
 def check_commit(args, base_dir):

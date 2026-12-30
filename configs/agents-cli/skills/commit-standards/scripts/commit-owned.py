@@ -1,4 +1,182 @@
+import argparse
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from runpy import run_path
+
+
+TOOLS = Path(__file__).resolve().parents[3]
+GUARD = run_path(str(TOOLS / "hooks/check-git-commands.py"))
+
+
+def print_help():
+    print("""Run at the repository root with whole files you own.
+  commit-owned.py inspect -- PATH...
+  commit-owned.py commit --parent OID --tree OID -m SUBJECT -m TRAILER -- PATH...
+Inspect prints JSON with the isolated index, parent, tree and paths for review.
+Commit prints the verified commit ID. Exit 1 on refusal, 2 on invalid arguments.""")
+
+
+def arguments():
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("action", choices=["inspect", "commit"])
+    parser.add_argument("--parent")
+    parser.add_argument("--tree")
+    parser.add_argument("-m", action="append", dest="messages")
+    parser.add_argument("paths", nargs="+")
+    args = parser.parse_intermixed_args()
+    approval = (args.parent, args.tree, args.messages)
+    if args.action == "commit" and not all(approval):
+        parser.error("Supply the reviewed parent, tree and messages.")
+    if args.action == "inspect" and any(approval):
+        parser.error("Inspection takes only file names.")
+    return args
+
+
+def git(*args, index=None, directory=None):
+    environment = os.environ.copy()
+    if index:
+        environment["GIT_INDEX_FILE"] = str(index)
+    if directory:
+        environment.update(GIT_DIR=str(directory), GIT_WORK_TREE=str(Path.cwd()))
+    return subprocess.check_output(["git", "--literal-pathspecs", *args], env=environment)
+
+
+def revision(name, **location):
+    return git("rev-parse", "--verify", name, **location).decode().strip()
+
+
+def staged_paths(parent, index):
+    output = git("diff", "--cached", "--no-renames", "--name-only", "-z", parent, index=index)
+    return {os.fsdecode(path) for path in output.split(b"\0") if path}
+
+
+def validate_selection(parent, paths, shared):
+    if revision("HEAD") != parent:
+        raise ValueError("HEAD changed. Inspect the selection again.")
+    if len(paths) != len(set(paths)) or set(paths) & staged_paths(parent, shared):
+        raise ValueError("Each file must be owned in full and separate from staged changes.")
+    GUARD["check_form"]("add", ["--", *paths], os.getcwd())
+    rule = GUARD["chain_checks"].get_staging_step_rule(
+        staged=paths, is_git_add=True, cwd=os.getcwd(), chain_dir=os.getcwd(),
+    )
+    if rule:
+        raise ValueError(rule)
+
+
+def selection_tree(parent, paths, index):
+    git("read-tree", parent, index=index)
+    git("add", "--", *paths, index=index)
+    if staged_paths(parent, index) != set(paths):
+        raise ValueError("Every path must name one changed file. Inspect the selection again.")
+    return git("write-tree", index=index).decode().strip()
+
+
+def inspect(paths, shared):
+    parent = revision("HEAD")
+    validate_selection(parent, paths, shared)
+    descriptor, filename = tempfile.mkstemp(prefix="owned-", dir=shared.parent)
+    os.close(descriptor)
+    index = Path(filename)
+    try:
+        tree = selection_tree(parent, paths, index)
+        print(json.dumps(dict(parent=parent, tree=tree, paths=paths, index=str(index))))
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        index.unlink(missing_ok=True)
+        raise
+
+
+def message_options(messages):
+    options = [arg for message in messages for arg in ("-m", message)]
+    command = shlex.join(["git", "commit", *options])
+    vendor = subprocess.check_output([sys.executable, TOOLS / "scripts/get-agent-vendor.py"], text=True)
+    GUARD["check_commit_content"](command, os.getcwd(), vendor.strip())
+    return options
+
+
+def checked_commit(args, directory):
+    index = directory / "index"
+    if selection_tree(args.parent, args.paths, index) != args.tree:
+        raise ValueError("The working files differ from the approved tree.")
+    common = git("rev-parse", "--path-format=absolute", "--git-common-dir")
+    (directory / "commondir").write_bytes(common)
+    (directory / "HEAD").write_text(args.parent + "\n")
+    git("commit", "-q", *message_options(args.messages), index=index, directory=directory)
+    candidate = revision("HEAD", directory=directory)
+    actual = git("show", "-s", "--format=%P %T", candidate).decode().split()
+    if actual != [args.parent, args.tree]:
+        raise ValueError("A hook changed the approved parent or tree.")
+    if git("write-tree", index=index).decode().strip() != args.tree:
+        raise ValueError("A hook changed the approved index.")
+    return candidate
+
+
+def sibling_changes(parent, index, paths):
+    exclusions = [f":(exclude,literal){path}" for path in paths]
+    options = ["--binary", "--no-renames", "--no-ext-diff", "--no-textconv"]
+    staged = git("diff", "--cached", *options, parent, index=index)
+    working = subprocess.check_output(
+        ["git", "diff", *options, "--", *exclusions],
+        env={**os.environ, "GIT_INDEX_FILE": str(index)},
+    )
+    return staged, working
+
+
+def prepare_selection(args, shared, directory):
+    validate_selection(args.parent, args.paths, shared)
+    before = sibling_changes(args.parent, shared, args.paths)
+    candidate = checked_commit(args, directory)
+    if selection_tree(args.parent, args.paths, directory / "recheck") != args.tree:
+        raise ValueError("The selected files changed while Git ran checks.")
+    pending = directory / "pending"
+    shutil.copyfile(shared, pending)
+    git("restore", "--staged", "--source", args.tree, "--", *args.paths, index=pending)
+    if sibling_changes(candidate, pending, args.paths) != before:
+        raise ValueError("Another staged selection or working copy changed.")
+    return candidate, pending.read_bytes()
+
+
+def commit(args, shared):
+    lock = shared.with_name("index.lock")
+    with lock.open("xb") as stream:
+        try:
+            original = shared.read_bytes()
+            with tempfile.TemporaryDirectory(dir=shared.parent) as directory:
+                candidate, updated = prepare_selection(args, shared, Path(directory))
+                stream.write(updated)
+                stream.flush()
+            if shared.read_bytes() != original or not os.path.samestat(lock.stat(), os.fstat(stream.fileno())):
+                raise ValueError("The shared index or its lock changed during checks.")
+            git("update-ref", "-m", f"commit: {args.messages[0]}", "HEAD", candidate, args.parent)
+        except BaseException:
+            if lock.exists() and os.path.samestat(lock.stat(), os.fstat(stream.fileno())):
+                lock.unlink()
+            raise
+        lock.replace(shared)
+    print(candidate)
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--help"]:
+        print_help()
+        return 0
+    args = arguments()
+    try:
+        if git("rev-parse", "--show-prefix").strip() or "GIT_INDEX_FILE" in os.environ:
+            raise ValueError("Run from the worktree root with its default index.")
+        shared = Path(os.fsdecode(git("rev-parse", "--absolute-git-dir").rstrip(b"\n"))) / "index"
+        if args.action == "inspect":
+            inspect(args.paths, shared)
+        else:
+            commit(args, shared)
+    except (OSError, ValueError, subprocess.CalledProcessError, GUARD["Blocked"]) as error:
+        print(error, file=sys.stderr)
+        return 1
     return 0
 
 

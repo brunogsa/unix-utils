@@ -71,7 +71,7 @@ Existing records may lack a CNPJ until the backfill finishes." -m "Co-Authored-B
   - [Why] Repeated inspections add time and context to every small commit.
   - [Example] Don't inspect `git log` or prior commits to learn the style. The format here applies across all repos.
 
-- [Instruction] Before reading the Git index and acting on it, confirm that you own the current staged changes or abort.
+- [Instruction] Use the chain only with an empty index or changes you staged yourself. For someone else's staged work, follow [Shared index](#shared-index).
   - [Why] When sessions share an index, another session can change it after you inspect it.
 
 - [Instruction] As soon as checks pass, commit without asking. Run all staging steps, including `git-hunk stage <id>`, and the commit in one uninterrupted chain.
@@ -81,7 +81,7 @@ Existing records may lack a CNPJ until the backfill finishes." -m "Co-Authored-B
 ```bash
 # Start each staging chain with git diff --cached --quiet.
 # If changes are already staged, it exits 1 and stops the chain.
-# Follow the wait and retry rule below.
+# Follow the shared index procedure below.
 git diff --cached --quiet && git add configs/foo.txt && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 
 # Use git-hunk instead of git add to stage one hunk.
@@ -93,10 +93,29 @@ git diff --cached --quiet && git-hunk stage a1b2c3 && git commit -q -m "fix(sync
 git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 4-11 && git-hunk stage d4e5f6 -l 2,5 && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 ```
 
-- [Instruction] If files you didn't stage stop the chain, wait 4 seconds. Run `git restore --staged <those paths>` for any still staged, then retry the chain.
-  - [Why] Sessions can wait for each other indefinitely. Unstaging preserves edits so the owner can stage them again.
+### Shared index
 
-  - [Example] Wait with a standalone background `sleep 4` when Claude Code blocks foreground sleep. Then run `git diff --cached --name-only` in its own call.
+- [Instruction] Leave other sessions' selections staged. Use a separate worktree or pause this commit if ownership is unclear, files overlap or you own only some hunks.
+  - [Why] Unstaging loses another session's selection. Naming paths in `git commit` can include edits the reviewer never saw.
+
+- [Instruction] For whole files you own outside the staged selection, run [commit-owned.py](scripts/commit-owned.py) from the worktree root. Follow the review steps below.
+  - [Why] The helper pins the parent and tree, runs Git hooks in isolation and checks the result before updating the branch and your index entries.
+
+1. Run `python3 ~/unix-utils/configs/agents-cli/skills/commit-standards/scripts/commit-owned.py inspect -- PATH...` with literal repository-relative files.
+
+2. Give the comment reviewer the repo path, `parent` and `tree`. Run every check against those objects.
+
+3. Review `git diff --no-renames PARENT TREE`. Stop on an empty diff, a failed check or a mismatch.
+
+4. After approval, use the reviewed values and files. Add any body with `-m` before the trailer.
+
+   ```bash
+   python3 ~/unix-utils/configs/agents-cli/skills/commit-standards/scripts/commit-owned.py commit --parent PARENT --tree TREE -m SUBJECT -m TRAILER -- PATH...
+   ```
+
+5. Remove only the temporary index file returned by inspection, even on refusal. Repeat inspection if the parent, paths, modes or content change.
+
+6. Pause this commit or use a separate worktree if the guard blocks an index check or you cannot preserve the shared index.
 
 ## Guarded Git commands
 

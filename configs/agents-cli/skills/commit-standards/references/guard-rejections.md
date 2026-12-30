@@ -12,8 +12,7 @@ The guard prevents lost work, protects other sessions' staged files and blocks p
 | Broad `git add` (`-A`, `.`, root), chained or not | Named paths |
 | `git-hunk stage` in a chain where `-C <dir>` targets another repo or worktree | Run inside `<dir>` without `-C`. If the subagent returns to the main repo, stage whole files with `git add <paths>` or leave line staging to a session in that worktree. |
 | An unquoted `*`, `?`, `[` or `{` in any guarded command or chain step, e.g. `git add configs/*`, `-l {1,2}`, `git push origin {feat/a,main}`, `git reset -- configs/*` | Literal paths and hunk ids, or a quoted pattern such as `--include-matching "foo*"` |
-| `git commit -a`, `--amend`, `--no-edit`, a pathspec before `--` | A new commit on named paths through the chain, or `git commit -m ... -- <paths>` |
-| `git commit -m ... --` with no path, or a `.`, `:/`, glob or outside path after `--` | `git commit -m ... -- <named paths>` |
+| `git commit -a`, `--amend`, `--no-edit` or any pathspec | Stage named paths through the chain. Follow [Shared index](../SKILL.md#shared-index) if another session has staged changes. |
 | `git commit -m ... -- <paths>` names an ignored runtime file or a `#!` script without execute permission | Exclude the runtime file. Run `chmod +x` on the script first. The same checks apply as for `git add` in a chain. |
 | A chain whose `git commit` names paths after `--` | The chain's commit with no paths, since its staging steps already pick the files |
 | `git commit --no-verify`, `--no-gpg-sign` | Never use these through the guard. If the user requests either option, tell them to run it themselves. |

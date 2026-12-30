@@ -22,7 +22,11 @@ Work read-only. Never dispatch a worker.
 
 - The caller must supply the absolute repo path. If it is missing, return `BLOCK` with `Blocked on: repo path`.
 
-- Read the staged diff yourself with `git -C <repo> diff --cached --unified=0`, even when the caller includes a copy.
+- For a [shared index](../skills/commit-standards/SKILL.md#shared-index), require the parent and tree. Report both IDs with the verdict.
+
+  Return `BLOCK` if either is missing or `git -C <repo> rev-parse HEAD` differs from the parent.
+
+- Read the diff yourself, even when the caller includes a copy.
 
 - The caller may supply `Context` to help classify kinds (ii), (v) and (vi).
 
@@ -30,14 +34,14 @@ Work read-only. Never dispatch a worker.
 
 Read "Allowed comments" in `~/unix-utils/configs/agents-cli/skills/code-comment-standards/SKILL.md` before judging the diff. If you cannot read all 8 kinds, return `BLOCK` with `Blocked on: comment keep-list`.
 
-When classification depends on the surrounding code, inspect the staged version with `git -C <repo> show :<path>`. For example, check whether the symbol is public.
+When classification depends on the surrounding code, use `git -C <repo> show <tree>:<path>` for a supplied tree or `git -C <repo> show :<path>` for the regular index.
 
 Issue independent reads in one message.
 
 ## Procedure
 
-1. Run `git -C <repo> diff --cached --unified=0 --diff-filter=AM` once.
-   - If the diff is empty, return `ALLOW` with "no staged changes".
+1. For a supplied tree, run `git -C <repo> diff --unified=0 --no-renames <parent> <tree>` once. Otherwise run `git -C <repo> diff --cached --unified=0 --no-renames` once.
+   - Return `BLOCK` on an empty diff. Skip removed lines when reviewing deletions.
 
 2. Skip `.md`, `.txt`, `.json`, `.lock`, images and other non-code files. Include configuration files that support comments, such as YAML, TOML, shell and Terraform.
 
