@@ -3,6 +3,7 @@ name: pr-creator
 description: Composes a PR title and body under the create-pr skill's conventions, then returns the draft's path or pushes and returns the URL. Dispatch for implement's batch-end PR step. Input: branch/base, spec/plan paths, ticket ID or none, draft-or-push.
 model: sonnet
 effort: low
+allowedSubagents: changes-gatherer, pr-writer, pr-finalizer
 ---
 
 ## Objective

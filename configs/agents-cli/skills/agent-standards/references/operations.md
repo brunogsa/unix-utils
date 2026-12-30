@@ -2,7 +2,7 @@
 
 Use the [dispatch guard](../../../hooks/check-subagent-dispatch-policy.py) with `--check-operation`. Supply one JSON object on stdin. Dispatch only on exit 0 with `"dispatch"`. On denial or invalid input, stop the call. The coordinator may perform a separately authorized step within its own permissions.
 
-Create `policies` from the approved operations for the selected client. Each entry names the current role, operation, mode, target, model, effort, tools and children. Use the client's actual model ID or pin. Keep each operation's permissions together. A call must match one entry and may request fewer tools or children.
+Create `policies` from the approved operations for the selected client. Each entry names the current role, operation, mode, target, model, effort, tools and children. Use the client's actual model ID or pin. Keep each operation's permissions together. A call must match one entry and may request fewer tools or children. Verify each role and child against the [active definitions](../../../agents/) and the caller's `allowedSubagents` list.
 
 Derive `enforceable` from verified runtime controls. Keep the policy and this list under coordinator control. A worker's request or prompt supplies no proof of enforcement. The following example assumes an isolated runner that can enforce all six limits.
 
@@ -21,7 +21,7 @@ Derive `enforceable` from verified runtime controls. Keep the policy and this li
 
 Both clients check model pins on supported spawn calls. The dispatch guard checks declared children when the hook receives the caller's identity. Claude Code also checks `Agent` and `Workflow` permissions. Codex renders tool restrictions as comments.
 
-Neither spawn hook confines a worker to a file or mode or checks every effort override. Omit each limit you cannot verify. The check denies the call if any limit is missing.
+The guard rejects effort overrides that conflict with a shared effort pin. File and mode limits need independent enforcement. Omit each limit you cannot verify. The check denies the call if any limit is missing.
 
 ## Record each call and its operation
 

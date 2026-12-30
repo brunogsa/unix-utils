@@ -90,7 +90,7 @@ For S5 (Recommendations), supply the inputs in step 6b in place of selected JSON
 
 Every run divides the audit into exactly these five assignments (D3).
 
-Use the plan’s fixed `model` and `effort` for each row. This file specifies `effort:` because `check-subagent-dispatch-policy.py` checks `model` and ignores `effort`.
+Use the plan’s fixed `model` and `effort` for each row.
 
 The `general-purpose` agent has no preset model in its frontmatter. The guard hook blocks calls without an explicit `model`. Never use `fable`, which `deniedModels:` forbids.
 

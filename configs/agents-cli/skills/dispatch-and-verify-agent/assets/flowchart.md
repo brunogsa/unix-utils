@@ -13,6 +13,13 @@ This diagram is for human readers. [The skill](../SKILL.md) takes precedence if 
   - For launch, set `authorized` from authority and prerequisites and `capacity` from available slots and machine headroom. Compare proposed `writes` with `writes_allowed`.
   - Set `action` to `work` for ordinary tasks. For `race`, `lateral` or `publish`, list explicit grants in top-level `permissions`.
   - For acceptance, mark checked evidence `verified`. Other outcomes include `running`, `failed_launch`, `stopped`, `unconfirmed` and `missing_evidence`. Omit unknown observations.
+
+- Before each top-level or nested launch in both clients, run `--check-operation` per operation. Verify the role and require exit 0 with `"dispatch"`.
+
+- Hold calls if the client cannot enforce mode, target, model, effort, tools or child limits. The coordinator needs separate authorization for each step it performs.
+
+- Give each attempt a unique `call_id`. Pass every charge by ID to `--operation-costs`. Save calls and operation subtotals. Missing charges block acceptance.
+
 - Agent-pinned means the role sets the model and effort. Background workers can run in parallel (∥). The coordinator waits for each foreground worker.
 - An ID identifies one assignment attempt in dispatch checks or one defect across repairs in review.
 - A pending round has saved work that the caller can resume under the same index.
@@ -54,7 +61,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   n1["1. Verify caller, role, scope and prerequisites<br/>Reserve owner and child slots within machine capacity"]:::start
-  n1 --> n2{"2. check-subagent-dispatch-policy.py --check-scope<br/>All prior attempts, observed outcomes, fresh launch ID and applicable grants"}:::hook
+  n1 --> n2{"2. Run --check-scope for the launch and --check-operation per operation<br/>Require both checks to pass"}:::hook
   n2 -->|"Exit 1"| n2a["2a. Preserve work and report the hold"]
   n2 -->|"Other error"| n2b["2b. Correct inputs or restore the check before retrying"]
   n2 -->|"Exit 0"| n3["3. Register the ID before launch<br/>Keep every attempt for launch and pause checks"]:::state
@@ -65,7 +72,7 @@ flowchart TD
   n5b -->|"No or uncertain"| n2a
   n5b -->|"Yes"| n5c["5c. Link retry scope outside JSON<br/>Transfer stopped owner's task and history to one replacement"]:::state
   n5c -->|"Recheck with fresh ID and full history"| n1
-  n5 -->|"Result"| n6["6. Check claims, evidence and writes against scope<br/>Recheck findings independently"]
+  n5 -->|"Result"| n6["6. Independently verify claims, evidence and writes<br/>Save --operation-costs per call and operation"]:::hook
   n6 --> n7["7. Acceptance only: independently verify replacements cover failed scope exactly once<br/>Retain descendants unless separately replaced"]
   n7 --> n8{"8. --check-scope with paused=false, required assignments including descendants and known observed outcomes<br/>Omit launch and permissions"}:::hook
   n8 -->|"Exit 1 or missing evidence, permissions violated or reviews outstanding"| n2a
@@ -163,6 +170,8 @@ def check_launches_replacements_and_results(assignments):
         verify_caller_role_scope_prerequisites_and_reserve_capacity(attempt)  # 1
         status = check_scope(paused=False, assignments=all_attempts, observed=known_outcomes,  # 2
                              launch=fresh_launch(attempt), permissions=applicable_grants)  # 2
+        if status == 0:  # 2
+            status = check_each_operation_against_enforced_limits(attempt)  # 2
         if status == 1:
             return preserve_work_and_report_hold()  # 2a
         if status != 0:
@@ -176,6 +185,8 @@ def check_launches_replacements_and_results(assignments):
             link_smaller_retry_and_transfer_stopped_owner_history_once(attempt)  # 5c
             continue
         verify_scope_writes_evidence_and_recheck_findings(result)  # 6
+        if not save_verified_costs_per_call_and_operation(all_attempts):  # 6
+            return preserve_work_and_report_hold()  # 2a
     required = substitute_independently_verified_scope_once_and_keep_unreplaced_descendants(assignments)  # 7
     status = check_scope(paused=False, assignments=required, observed=known_outcomes_for(required))  # 8
     if status == 1 or evidence_missing_or_writes_prohibited_or_reviews_outstanding():

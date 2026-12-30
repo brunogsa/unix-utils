@@ -3,6 +3,7 @@ name: consistency-shard-orchestrator
 description: Owns one shard of the consistency-check ensemble - spawns 3 consistency-ensemble-child samples, keeps the deduplicated union of findings, persists the full report, returns a digest. Dispatched by harness-consistency-check, once per shard per wave.
 model: sonnet
 effort: medium
+allowedSubagents: consistency-ensemble-child
 maxTurns: 64
 disallowedTools: Edit, NotebookEdit, Artifact, ExitPlanMode
 ---

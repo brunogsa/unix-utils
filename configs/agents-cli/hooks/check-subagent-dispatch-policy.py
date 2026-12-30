@@ -1,175 +1,4 @@
 #!/usr/bin/env python3
-"""check-subagent-dispatch-policy - PreToolUse hard-deny gate
-for Agent tool model pins and custom-advisor dispatch.
-
-Usage (Claude Code PreToolUse hook, matcher "Agent"; Codex
-PreToolUse hook, matchers "spawn_agent" and
-"collaborationspawn_agent"):
-  Reads the tool-call JSON from stdin, decides allow/deny for
-  the dispatched subagent, and prints a deny decision to
-  stdout when it fires. Exits 0 in every case (both tools
-  read a PreToolUse "deny" from JSON on stdout, not from the
-  exit code).
-
-Policy:
-  The shared advisor policy checks eligibility before
-  model selection. A denied consultation stops here even
-  if its model is valid.
-
-  Both tools deny custom-advisor dispatch when the shared HUD
-  policy is off or cannot load, including calls from workers.
-
-  Every agent-frontmatter file under ~/.claude/agents/*.md is
-  the single source of truth for pins -- this hook carries no
-  allowlist of its own, so it can never drift out of sync with
-  the frontmatter.
-
-  - PINNED subagent_type (frontmatter has `model:`): the
-    dispatched tool_input.model must be absent or match the
-    pin (aliases sonnet/opus/haiku/fable match any full model
-    ID of that family, e.g. claude-sonnet-5).
-    A present-but-mismatched model is denied -- the
-    frontmatter outranks any skill or reference instructing a
-    caller to override the pin, so such a doc is a conflict to
-    surface rather than grounds to allow the dispatch.
-    Only `model` is gated; `effort` is reported in the deny
-    reason for context but never enforced, so overriding a
-    pinned effort is legal.
-  - PINNED WITH DECLARED OVERRIDES (frontmatter also has
-    `allowedModelOverrides:`): the pin still binds when the
-    caller names no model, but a model matching any listed
-    family is allowed too. This is how an agent whose default
-    tier fits most dispatches opts into a second tier for the
-    minority that need it, without the escape hatch leaking to
-    every other pinned agent. Declaring it in frontmatter
-    keeps this hook free of an allowlist of its own -- the
-    agent file stays the single source of truth.
-  - UNPINNED subagent_type (no matching agent file, or a file
-    without `model:`): tool_input.model must be present -- an
-    omitted model on an unpinned type silently inherits the
-    session's (possibly expensive) model, so it is denied.
-    Any explicit model is accepted; the invoker decides --
-    unless the file declares `deniedModels:` (see below),
-    which still binds.
-  - UNPINNED WITH DECLARED DENIALS (frontmatter has
-    `deniedModels:` but no `model:`): the type stays otherwise
-    unpinned -- any named model not on the list is accepted --
-    but a model matching a listed family is denied.
-    This is how a type whose whole point is inheriting the
-    caller's model (general-purpose) can still rule out
-    specific expensive/lower-precision tiers without becoming
-    pinned to a single one. Same reasoning as
-    `allowedModelOverrides:`: declaring it in frontmatter
-    keeps this hook free of an allowlist of its own.
-  - A DISPATCH WITH NO `subagent_type` AT ALL resolves to
-    `general-purpose`, mirroring the Agent tool's own
-    documented default ("omitting it starts a fresh agent --
-    general-purpose by default"). It is not a fail-open case:
-    treating it as unresolvable let a caller dodge every check
-    below -- including `general-purpose`'s own `deniedModels:`
-    -- just by leaving the field out, which defeats the ban
-    rather than being neutral to it.
-  - THE `fork` TYPE is exempt from all of the above. A
-    conversation fork has no agent file to pin and always runs
-    the main session's model, so the unpinned branch's
-    rationale -- that an omitted model silently inherits the
-    session tier -- never applied to it: inheriting IS a
-    fork's contract.
-    Denying it merely forced callers to name a model the
-    harness then ignored.
-    This is a narrow exception for one literal type, not a
-    loosened threshold, so every other unpinned type still has
-    to name its tier.
-
-  ON CODEX: the model pin rules apply to the "spawn_agent"
-  matcher. Both Codex spawn tool names require a fresh
-  custom-advisor and deny it spawning itself. Bare spawn_agent
-  covers both legacy and V2, so the call must explicitly use
-  fork_turns="none" in V2 or fork_context=false in legacy.
-  Codex flattens the collaboration namespace into the V2 tool
-  name.
-  - `agent_type` stands in for `subagent_type`, and `model`
-    is an OpenAI model id.
-  - An id counts as a Claude family when the agent renderer's
-    MODEL_MAP (scripts/render-codex-agents.py) maps that
-    family to it. The map is many-to-one, fable and opus
-    sharing one id, so an id is allowed when any family it
-    stands for is the pin or a declared override, and denied
-    by `deniedModels:` only when every family it stands for
-    is listed there.
-  - A Codex-only agent (codex/agents/*.toml) has no .md, so
-    the `model` line of its TOML under ~/.codex/agents is its
-    pin.
-  - A spawn with no `agent_type` is allowed: Codex then spawns
-    its built-in default agent, by default forked from the
-    whole parent history, which is the Codex counterpart of
-    the fork exemption below. Codex's own spawn_agent schema
-    tells the model to omit agent_type unless asked, so
-    requiring a model there would deny Codex's normal spawn.
-
-  Fail-closed when a dispatch dependency cannot load: the
-  dispatch is denied with a reason naming that file and the
-  install.sh link step that restores it. A broken
-  ~/.claude/hooks or ~/.claude/scripts symlink would
-  otherwise switch the pin guard off with no sign.
-  When the adapter itself is what failed, the deny is
-  printed in the PreToolUse JSON shape both tools read, the
-  same one the adapter builds.
-
-  Fail-open on anything else unexpected (malformed stdin,
-  unreadable agents dir, unreadable agent file): exit 0 with
-  no output, so a hook bug never bricks every subagent
-  dispatch. A pinned type with a present-but-unparseable
-  tool_input.model is NOT an "unexpected error" -- it is a
-  normal mismatch, so it still denies (see PINNED case above).
-
-Examples:
-  # allowed (omitted model, pinned)
-  echo '{"tool_name":"Agent","tool_input":'\
-  '{"subagent_type":"reviewer"}}' \
-    | check-subagent-dispatch-policy.py
-
-  # denied (wrong model for the pin)
-  echo '{"tool_name":"Agent","tool_input":'\
-  '{"subagent_type":"reviewer","model":"haiku"}}' \
-    | check-subagent-dispatch-policy.py
-
-  # allowed (declared override tier)
-  echo '{"tool_name":"Agent","tool_input":'\
-  '{"subagent_type":"tdd-green-coder","model":"opus"}}' \
-    | check-subagent-dispatch-policy.py
-
-  # denied (unpinned, no model named)
-  echo '{"tool_name":"Agent","tool_input":'\
-  '{"subagent_type":"general-purpose"}}' \
-    | check-subagent-dispatch-policy.py
-
-  # allowed (opus is not on general-purpose's deniedModels)
-  echo '{"tool_name":"Agent","tool_input":'\
-  '{"subagent_type":"general-purpose","model":"opus"}}' \
-    | check-subagent-dispatch-policy.py
-
-  # allowed (sonnet is not denied)
-  echo '{"tool_name":"Agent","tool_input":'\
-  '{"subagent_type":"general-purpose","model":"sonnet"}}' \
-    | check-subagent-dispatch-policy.py
-
-  # allowed (no subagent_type resolves to general-purpose,
-  # which allows opus)
-  echo '{"tool_name":"Agent","tool_input":{"model":"opus"}}' \
-    | check-subagent-dispatch-policy.py
-
-  # allowed (a fork takes the session's model)
-  echo '{"tool_name":"Agent","tool_input":'\
-  '{"subagent_type":"fork"}}' \
-    | check-subagent-dispatch-policy.py
-
-  echo '{"turn_id":"t1","tool_name":"spawn_agent",'\
-  '"tool_input":{"agent_type":"tdd-green-coder",'\
-  '"model":"gpt-6.1-terra"}}' \
-    | check-subagent-dispatch-policy.py
-"""
-
 import json
 import re
 import dataclasses
@@ -454,8 +283,7 @@ def find_pin_denial(dispatch):
     )
     return (
         f"subagent '{dispatch.agent_type}' is pinned to model={dispatch.pinned_model} "
-        f"(effort={dispatch.pinned_effort}, which this guard does not gate - "
-        f"override effort freely). {override_note}That frontmatter is the "
+        f"(effort={dispatch.pinned_effort}). {override_note}That frontmatter is the "
         f"only place a model tier is decided, so it outranks any skill or "
         f"reference telling you to override the pin. Either omit the model "
         f"param and take the pin, or dispatch a different agent type when "
@@ -493,6 +321,7 @@ def find_unpinned_denial(dispatch):
 DISPATCH_READERS = {
     CLAUDE_AGENT_TOOL: read_claude_dispatch,
     CODEX_SPAWN_TOOL: read_codex_dispatch,
+    CODEX_COLLABORATION_SPAWN_TOOL: read_codex_dispatch,
 }
 
 
@@ -515,24 +344,23 @@ def find_advisor_denial(codex_caller):
     return policy.dispatch_denial(codex_caller)
 
 
-def child_denial(*, caller, target):
+def child_denial(*, caller, target, pins, codex):
     if not caller:
         return None
-    try:
-        pins = load_agent_pins()
-    except (OSError, UnicodeError):
+    parent = pins.get(caller)
+    if parent is None:
+        if codex and caller == "worker" and target == CUSTOM_ADVISOR:
+            return None
         return f"Cannot verify child permissions for {caller}."
-    parent = pins.get(caller, {})
     if parent.get("name", caller) != caller or pins.get(target, {}).get("name", target) != target:
         return f"Use current agent names for {caller} and {target}."
     blocked = {name.strip() for name in parent.get("disallowedTools", "").split(",")}
     tools = {name.strip() for name in parent.get("tools", "Agent").split(",")}
     if "Agent" in blocked or "Agent" not in tools:
         return f"{caller} cannot delegate through Agent."
-    if "allowedSubagents" in parent:
-        children = [name.strip() for name in parent["allowedSubagents"].split(",")]
-        if "" in children or target not in children:
-            return f"{caller} must declare {target!r} in allowedSubagents."
+    children = [name.strip() for name in parent.get("allowedSubagents", "").split(",")]
+    if "" in children or target not in children:
+        return f"{caller} must declare {target!r} in allowedSubagents."
     return None
 
 
@@ -544,25 +372,47 @@ def find_role_denial(payload):
     tool_input = payload.get("tool_input") or {}
     target_key = "agent_type" if is_codex_spawn else "subagent_type"
     target = (tool_input.get(target_key) or "").strip()
-    denial = child_denial(caller=caller, target=target)
-    if denial:
-        return denial
     if target == CUSTOM_ADVISOR:
         denial = find_advisor_denial(caller if is_codex_spawn else None)
         if denial:
             return denial
-    if is_codex_spawn and target in (CUSTOM_ADVISOR, HARNESS_REVIEWER):
-        if not starts_fresh(payload):
-            return (
-                f'{target} needs a fresh context. Retry with fork_turns="none", '
-                "or fork_context=false on the legacy tool."
-            )
+    pins = load_agent_pins()
+    denial = child_denial(caller=caller, target=target, pins=pins, codex=is_codex_spawn)
+    if denial:
+        return denial
+    denial = target_denial(target=target, pins=pins, tool_input=tool_input, codex=is_codex_spawn)
+    if denial:
+        return denial
+    if is_codex_spawn and target in (CUSTOM_ADVISOR, HARNESS_REVIEWER) and not starts_fresh(payload):
+        return (
+            f'{target} needs a fresh context. Retry with fork_turns="none", '
+            "or fork_context=false on the legacy tool."
+        )
+    return None
+
+
+def target_denial(*, target, pins, tool_input, codex):
+    if not target or (not codex and target == FORK_SUBAGENT_TYPE):
+        return None
+    fields = pins.get(target)
+    if fields is None:
+        if target == CUSTOM_ADVISOR:
+            return None
+        if codex and target in load_codex_only_pins():
+            return None
+        return f"Choose a currently declared role instead of {target!r}."
+    effort = fields.get("effort")
+    for key in ("reasoning_effort", "effort", "model_reasoning_effort"):
+        if effort and key in tool_input and tool_input[key] != effort:
+            return f"{target} requires effort={effort}."
     return None
 
 
 def find_dispatch_denial(read_dispatch, tool_input):
     dispatch = read_dispatch(tool_input)
     if dispatch is None:
+        return None
+    if dispatch.agent_type == CUSTOM_ADVISOR and not dispatch.pinned_families and read_dispatch == read_codex_dispatch:
         return None
     find_denial = find_pin_denial if dispatch.pinned_families else find_unpinned_denial
     return find_denial(dispatch)
@@ -703,7 +553,7 @@ def main():
         read_dispatch = DISPATCH_READERS.get(tool_name)
     except Exception:
         return  # fail open: malformed stdin
-    if read_dispatch is None and tool_name not in CODEX_SPAWN_TOOLS:
+    if read_dispatch is None:
         return  # not our matcher's concern; allow silently
     try:
         adapter = load_module("hook_vendor_adapter", VENDOR_ADAPTER_PATH)
@@ -714,13 +564,12 @@ def main():
     try:
         tool_input = payload.get("tool_input") or {}
         reason = find_role_denial(payload)
-        if reason is None and read_dispatch is not None:
+        if reason is None:
             reason = find_dispatch_denial(read_dispatch, tool_input)
     except DependencyLoadError as error:
         reason = str(error)
     except Exception:
-        # fail open: unreadable agents dir or agent file
-        return
+        reason = "Cannot verify the requested agent and its permissions."
     if reason:
         print(json.dumps(call.answer(adapter.DECISION_DENY, reason)))
 

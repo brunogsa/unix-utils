@@ -40,7 +40,9 @@ List prior IDs in `assignments`. Register the new ID after the check passes and 
 
 Set `writes` from proposed work and `writes_allowed` from granted scope. For `race`, `lateral` or `publish`, specify that action and list explicit grants in top-level `permissions`. The check grants no rights.
 
-Proceed only on exit 0. On 1 preserve work and report the hold. Otherwise correct inputs or restore the check before retrying.
+Before each top-level or nested call in Claude Code and Codex, run the [agent standards](../agent-standards/SKILL.md) check (`--check-operation`) for each proposed operation. Verify the current role, mode, target, model, effort, tools and permitted children against the assignment and controls the client can enforce. Give each call and retry a unique `call_id`.
+
+Require both checks to exit 0 and the operation check to return `"dispatch"`. On exit 1, preserve work and report the hold. The coordinator may perform a separately authorized step within its own permissions. For other errors, correct the inputs or restore the check before retrying.
 
 ## Session budget
 
@@ -66,9 +68,11 @@ At the turn cap or after 16 minutes of silence across the worker and descendants
 
 ## Verify the result
 
+Run the [agent standards](../agent-standards/SKILL.md) cost check (`--operation-costs`) with the measured charge for each dispatched `call_id` across both clients. Save the itemized calls and operation subtotals with the evidence. Reject a total alone or any missing charge. Report unavailable costs until verified.
+
 Verify every claim against outputs and scope. Recheck findings at higher tier or effort, or compare two independent assessments in main. Missing results, prohibited writes and unsupported claims block acceptance.
 
-For individual or group verification, send the same command only `paused` set to false, `assignments` listing every required ID and descendant, and `observed` mapping those IDs to known outcomes. Omit `launch` and `permissions` even after races. Require exit 0 and all required reviews before acceptance.
+For individual or group verification, rerun `--check-scope` with `paused` set to false, `assignments` listing every required ID and descendant, and `observed` mapping those IDs to known outcomes. Omit `launch` and `permissions` even after races. Require exit 0 and all required reviews before acceptance.
 
 Use `verified` only with checked evidence. Otherwise use `running`, `failed_launch`, `stopped`, `unconfirmed` or `missing_evidence`. Omit unknown observations.
 

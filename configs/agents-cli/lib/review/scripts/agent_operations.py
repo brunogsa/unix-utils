@@ -1,10 +1,13 @@
 import math
+import re
 from collections import defaultdict
+from pathlib import Path
 
 
 REQUIRED_LIMITS = frozenset({"mode", "target", "model", "effort", "tools", "children"})
 EXACT_FIELDS = ("role", "operation", "mode", "target", "model", "effort")
 CLIENTS = ("claude", "codex")
+AGENTS = Path(__file__).resolve().parents[3] / "agents"
 
 
 def _is_name(value):
@@ -29,10 +32,35 @@ def _matches(*, policy, call):
     return True
 
 
+def _current_children(role):
+    if not isinstance(role, str) or not re.fullmatch(r"[\w-]+", role):
+        return None
+    source = AGENTS / f"{role}.md"
+    if not source.is_file():
+        return None
+    header, end, _ = source.read_text().partition("\n---\n")
+    if not end or f"name: {role}" not in header.splitlines():
+        return None
+    grants = re.findall(r"^allowedSubagents:[ \t]*(.*)$", header, re.MULTILINE)
+    if len(grants) != 1:
+        return set()
+    return {child.strip() for child in grants[0].split(",")}
+
+
+def _current_assignment(call):
+    allowed = _current_children(call["role"])
+    children = call["children"]
+    if allowed is None or not _is_name_list(children):
+        return False
+    return all(child in allowed and _current_children(child) is not None for child in children)
+
+
 def authorize_operation(client: str, policies: list[dict], call: dict, enforceable: frozenset[str]) -> str:
     if client not in CLIENTS or not REQUIRED_LIMITS.issubset(enforceable):
         return "deny"
     if not isinstance(call, dict) or call.keys() != REQUIRED_LIMITS | {"role", "operation"}:
+        return "deny"
+    if not _current_assignment(call):
         return "deny"
     if isinstance(policies, list) and any(_matches(policy=policy, call=call) for policy in policies):
         return "dispatch"

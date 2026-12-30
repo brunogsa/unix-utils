@@ -1,86 +1,4 @@
 #!/usr/bin/env python3
-"""check-subagent-tool-permissions - PreToolUse hard-deny gate
-that evaluates a subagent's disallowedTools/allowedSubagents
-frontmatter at call time.
-
-Usage (Claude Code PreToolUse hook, matcher "Agent|Workflow"):
-  Reads the tool-call JSON from stdin, resolves the CALLING
-  agent's file (not the dispatch target named in tool_input),
-  and denies the call when the invoked tool_name appears in that
-  caller's disallowedTools list, or (for Agent calls
-  specifically) when the requested subagent_type is absent from
-  that caller's allowedSubagents list, if declared. Exits 0 in
-  every case (Claude Code's PreToolUse "deny" is expressed via
-  JSON on stdout, not via exit code -- see the deny() calls
-  below).
-
-Why this hook exists:
-  Claude Code reads and caches an agent file's frontmatter at
-  SESSION START. Editing disallowedTools mid-session (e.g.
-  adding Agent to tdd-green-coder.md to prevent nested
-  dispatch) takes effect only in a new session. Until
-  then the restriction reads as enforced but silently does
-  nothing. This hook re-evaluates the restriction from the file
-  on every call, so an edit binds immediately.
-
-Policy:
-  - No calling-agent context (agent_type absent -- a
-    main-session call): allow. There is no agent file to
-    restrict a top-level session.
-  - agent_type present but resolves to no agent file under
-    ~/.claude/agents/*.md: allow. Absence of a file is not a
-    restriction -- most agent types have no file at all.
-  - agent_type resolves to a file that reads and parses cleanly:
-    deny iff tool_name is one of the comma-separated names in
-    its disallowedTools: field; allow otherwise.
-  - That same file additionally declares allowedSubagents: for
-    Agent calls (never Workflow, which carries no
-    subagent_type): deny unless the call's subagent_type is
-    one of the comma-separated names in that list.
-    subagent_type missing entirely, and allowedSubagents
-    present-but-empty, both fail closed for the same reason as
-    the frontmatter-parse-failure case below: a carve-out that
-    can be silently bypassed by omitting a value would defeat
-    the reason this hook exists. No allowedSubagents: key at
-    all leaves this axis unrestricted, same as no
-    disallowedTools: key.
-  - agent_type resolves to a file that CANNOT be read or whose
-    frontmatter cannot be parsed (I/O error, decode error,
-    truncated frontmatter that never closes): DENY, failing
-    closed. This is unlike the "no file" case above -- here a
-    candidate file exists, so there is positive reason to think
-    a restriction might apply that we simply could not confirm.
-    This hook exists specifically so a real restriction is never
-    silently inert; treating an unreadable file as
-    "unrestricted" would reproduce that exact bug at the parsing
-    layer instead of the session-cache layer.
-
-  Fail-open only on hook mechanics we cannot recover from at
-  all: unparseable stdin, or an unreadable/nonexistent agents
-  directory (no candidate file was ever found, so there is
-  nothing to fail closed on) -- exit 0 with no output, so a hook
-  bug never bricks every Agent/Workflow dispatch.
-
-Examples:
-  Denied (tdd-green-coder disallows Agent):
-  echo '{"tool_name":"Agent","agent_type":"tdd-green-coder"}' \
-    | check-subagent-tool-permissions.py
-  Denied (tdd-green-coder disallows Workflow):
-  echo '{"tool_name":"Workflow",
-  "agent_type":"tdd-green-coder"}' \
-    | check-subagent-tool-permissions.py
-  Allowed (Explore has no disallowedTools pin):
-  echo '{"tool_name":"Agent","agent_type":"Explore"}' \
-    | check-subagent-tool-permissions.py
-  Allowed (main session, no calling agent):
-  echo '{"tool_name":"Agent"}' \
-    | check-subagent-tool-permissions.py
-  Denied when tdd-green-coder allows only Explore:
-  echo '{"tool_name":"Agent","agent_type":"tdd-green-coder",
-  "tool_input":{"subagent_type":"Grep"}}' \
-    | check-subagent-tool-permissions.py
-"""
-
 import json
 import re
 import sys
@@ -191,10 +109,11 @@ def main():
     try:
         agent_file = resolve_agent_file(agent_type)
     except Exception:
-        return  # fail open: can't even enumerate the agents dir
+        agent_file = None
 
     if agent_file is None:
-        # allow: absence of an agent file is not a restriction
+        if tool_name == "Agent":
+            deny(f"Cannot verify allowedSubagents for {agent_type}.")
         return
 
     try:
@@ -227,29 +146,11 @@ def main():
         )
         return
 
-    # else: allow -- tool_name isn't in disallowedTools
-
-    if tool_name == "Agent" and "allowedSubagents" in fields:
-        allowed_subagents = parse_comma_list(fields["allowedSubagents"])
+    if tool_name == "Agent":
+        allowed_subagents = parse_comma_list(fields.get("allowedSubagents", ""))
         requested_subagent_type = (payload.get("tool_input") or {}).get("subagent_type")
         if requested_subagent_type not in allowed_subagents:
-            deny(
-                f"'{agent_type}' ({agent_file}) declares "
-                f"allowedSubagents in its frontmatter, restricting "
-                f"which subagent_type it may dispatch via Agent. The "
-                f"requested subagent_type "
-                f"({requested_subagent_type!r}) is not in that list "
-                f"-- this includes the case where subagent_type is "
-                f"missing entirely, since an unnamed target can never "
-                f"be confirmed as permitted. Failing closed rather "
-                f"than assuming permitted mirrors this hook's posture "
-                f"on unparseable disallowedTools. Report this block "
-                f"instead of retrying: only the caller that owns this "
-                f"agent's frontmatter can widen allowedSubagents to "
-                f"permit this dispatch."
-            )
-
-        # else: allow -- subagent_type is in allowedSubagents
+            deny(f"{agent_type} must declare {requested_subagent_type!r} in allowedSubagents in {agent_file}.")
 
 
 if __name__ == "__main__":

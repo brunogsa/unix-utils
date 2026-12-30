@@ -10,7 +10,7 @@ Claude Code uses the shared Markdown definitions directly. The [settings](../../
 
 The [dispatch guard](../../../hooks/check-subagent-dispatch-policy.py) checks the target model on `Agent` calls. For example, [tdd-green-coder](../../../agents/tdd-green-coder.md) normally uses its `sonnet` pin. Its `allowedModelOverrides` permits an explicit `opus` for work that needs that tier.
 
-The [permission hook](../../../hooks/check-subagent-tool-permissions.py) reads the caller's file. A `disallowedTools` entry for `Agent` blocks every child. When the caller declares `allowedSubagents`, the hook checks `tool_input.subagent_type` against that list. An absent list leaves this check inactive.
+The [permission hook](../../../hooks/check-subagent-tool-permissions.py) reads the caller's file. A `disallowedTools` entry for `Agent` blocks every child. Nested calls require an explicit `allowedSubagents` entry for the requested `tool_input.subagent_type`.
 
 For example, `tdd-green-coder` permits `Explore`, `custom-advisor` and `comment-gatekeeper`. The source checker rejects an empty list or a list combined with a ban on `Agent`.
 
