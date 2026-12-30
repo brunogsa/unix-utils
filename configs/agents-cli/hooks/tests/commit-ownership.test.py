@@ -1,0 +1,168 @@
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from git_guard_test_support import ATTRIBUTION, SUBJECT
+from git_guard_test_support import repo as repo
+from git_guard_test_support import repo_template as repo_template
+
+COMMIT_TOOL = Path(__file__).resolve().parents[2] / "skills/commit-standards/scripts/commit-owned.py"
+OWNED = "notes.txt"
+SIBLING = "guide.md"
+APPROVED = b"Publish the release notes.\n"
+
+
+def git(directory, *arguments, **environment):
+    return subprocess.run(
+        ["git", *arguments], cwd=directory, capture_output=True, check=True,
+        env={**os.environ, **environment},
+    ).stdout
+
+
+@pytest.fixture
+def shared(repo, monkeypatch):
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    (repo / SIBLING).write_bytes(b"Original guide\n")
+    git(repo, "add", OWNED, SIBLING)
+    git(repo, "commit", "-qm", "Start release documentation")
+    (repo / SIBLING).write_bytes(b"Another contributor's staged wording\n")
+    git(repo, "add", SIBLING)
+    (repo / SIBLING).write_bytes(b"Unstaged follow-up\n")
+    (repo / OWNED).write_bytes(APPROVED)
+    return repo
+
+
+def revision(directory, name):
+    return git(directory, "rev-parse", name).decode().strip()
+
+
+def review_tree(directory):
+    isolated = {"GIT_INDEX_FILE": str(directory / ".git" / "review-index")}
+    git(directory, "read-tree", "HEAD", **isolated)
+    git(directory, "add", "--", OWNED, **isolated)
+    return git(directory, "write-tree", **isolated).decode().strip()
+
+
+def sibling_selection(directory):
+    return (
+        git(directory, "ls-files", "--stage", "-z", "--", SIBLING),
+        git(directory, "show", f":{SIBLING}"),
+        (directory / SIBLING).read_bytes(),
+    )
+
+
+def selection(directory):
+    return (
+        sibling_selection(directory),
+        git(directory, "ls-files", "--stage", "-z"),
+        git(directory, "show", f":{OWNED}"),
+        (directory / OWNED).read_bytes(),
+        (directory / OWNED).stat().st_mode,
+    )
+
+
+def invoke(directory, *arguments):
+    return subprocess.run(
+        [sys.executable, str(COMMIT_TOOL), *arguments], cwd=directory, capture_output=True, text=True,
+    )
+
+
+def commit(directory, parent, tree, path=OWNED):
+    return invoke(
+        directory, "commit", "--parent", parent, "--tree", tree, "-m", SUBJECT, "-m", ATTRIBUTION, "--", path,
+    )
+
+
+def test_inspection_shows_only_owned_content_in_a_separate_index_at_the_pinned_parent(shared):
+    before = selection(shared)
+    parent = revision(shared, "HEAD")
+    tree = review_tree(shared)
+
+    result = invoke(shared, "inspect", "--", OWNED)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip(), "Inspection must identify the staged tree for review"
+    review = json.loads(result.stdout)
+    assert review["parent"] == parent
+    assert review["tree"] == tree
+    assert review["paths"] == [OWNED]
+    index = Path(review["index"])
+    assert index.resolve() != (shared / ".git/index").resolve()
+    assert git(shared, "write-tree", GIT_INDEX_FILE=str(index)) == f"{tree}\n".encode()
+    assert selection(shared) == before
+
+
+def test_commit_only_verified_owned_content_while_preserving_another_staged_file(shared):
+    parent = revision(shared, "HEAD")
+    tree = review_tree(shared)
+    before = sibling_selection(shared)
+    hook = shared / ".git/hooks/pre-commit"
+    hook.write_text("#!/bin/sh\ngit write-tree > .git/checked-tree\n")
+    hook.chmod(0o755)
+
+    result = commit(shared, parent, tree)
+
+    assert result.returncode == 0, result.stderr
+    assert revision(shared, "HEAD^{tree}") == tree
+    assert revision(shared, "HEAD^") == parent
+    assert (shared / ".git/checked-tree").read_text().strip() == tree
+    assert sibling_selection(shared) == before
+    assert git(shared, "show", f":{OWNED}") == APPROVED
+    assert (shared / OWNED).read_bytes() == APPROVED
+    assert git(shared, "diff", "--cached", "--raw", "--", OWNED) == b""
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["partial overlap", "empty inspection", "edited bytes", "different mode", "different parent",
+     "different path", "hook changes index"],
+)
+def test_refuse_partial_overlap_an_empty_inspection_or_edits_after_approval(shared, change):
+    parent = revision(shared, "HEAD")
+    tree = review_tree(shared)
+    path = OWNED
+    if change == "partial overlap":
+        (shared / OWNED).write_bytes(b"Another contributor's selection\n")
+        git(shared, "add", OWNED)
+        (shared / OWNED).write_bytes(APPROVED)
+    elif change == "empty inspection":
+        tree = revision(shared, "HEAD^{tree}")
+    elif change == "edited bytes":
+        (shared / OWNED).write_bytes(b"New wording after review\n")
+    elif change == "different mode":
+        (shared / OWNED).chmod(0o755)
+    elif change == "different parent":
+        sibling_index = {"GIT_INDEX_FILE": str(shared / ".git/sibling-index")}
+        git(shared, "read-tree", "HEAD", **sibling_index)
+        git(shared, "commit", "--allow-empty", "-qm", "Advance release", **sibling_index)
+    elif change == "different path":
+        path = SIBLING
+    elif change == "hook changes index":
+        hook = shared / ".git/hooks/pre-commit"
+        hook.write_text("#!/bin/sh\ngit update-index --chmod=+x notes.txt\n")
+        hook.chmod(0o755)
+    head = revision(shared, "HEAD")
+    before = selection(shared)
+
+    result = commit(shared, parent, tree, path)
+
+    assert revision(shared, "HEAD") == head
+    assert selection(shared) == before
+    assert result.returncode != 0, f"Commit accepted despite {change}"
+
+
+def test_refuse_an_empty_inspection_even_with_another_file_staged(shared):
+    (shared / OWNED).write_bytes(git(shared, "show", f"HEAD:{OWNED}"))
+    before = selection(shared)
+
+    result = invoke(shared, "inspect", "--", OWNED)
+
+    assert selection(shared) == before
+    assert result.returncode != 0, "Inspection accepted an empty owned diff"

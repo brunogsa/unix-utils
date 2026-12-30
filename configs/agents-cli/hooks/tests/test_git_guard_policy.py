@@ -139,12 +139,13 @@ def commit_message_file(tmp_path):
 
 
 @pytest.mark.parametrize("message_option", ["-F", "--file"])
-def test_allows_committing_named_paths_with_a_message_file(inspect_git_command, commit_message_file, message_option):
+def test_blocks_unreviewed_working_copies_with_a_message_file(inspect_git_command, commit_message_file, message_option):
     command = shlex.join(["git", "commit", "-q", message_option, commit_message_file, "--", "draft notes.txt", "guide.md"])
 
     status, error = inspect_git_command(command)
 
-    assert status == 0, error
+    assert status == 2, error
+    assert "commit-owned.py" in error
 
 
 @pytest.mark.parametrize(
