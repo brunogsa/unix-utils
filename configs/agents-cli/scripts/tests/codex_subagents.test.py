@@ -226,6 +226,29 @@ def test_should_keep_legacy_turn_cost_when_a_later_turn_records_responses(
     )
 
 
+def test_should_charge_a_completed_append_once_and_replace_costs_after_a_same_size_rewrite(
+    subagents, sessions_root,
+):
+    context = cost_context("gpt-6.2-sol", turn_id="turn")
+    first = {"input_tokens": 51_099, "cached_input_tokens": 37_128, "output_tokens": 341}
+    second = {"input_tokens": 95_244, "cached_input_tokens": 81_877, "output_tokens": 209}
+    usage = recorded_usage("turn", "response", tokens=first)
+    rollout = write_rollout(sessions_root, child_thread_id(7), [context], raw_tail=json.dumps(usage))
+    assert subagents.read_rollout_usage(rollout, start_ordinal=0) == (0, False, False)
+
+    with rollout.open("a") as stream:
+        stream.write("\n" + json.dumps(usage) + "\n")
+    assert subagents.read_rollout_usage(rollout, start_ordinal=0) == (pytest.approx(0.0350648), False, True)
+
+    before = rollout.stat()
+    replacement = recorded_usage("turn", "response", tokens=second)
+    write_rollout(sessions_root, child_thread_id(7), [context, replacement, replacement])
+    os.utime(rollout, (NOW, NOW))
+    assert rollout.stat().st_ino == before.st_ino
+    assert rollout.stat().st_size == before.st_size
+    assert subagents.read_rollout_usage(rollout, start_ordinal=0) == (pytest.approx(0.0370117), False, True)
+
+
 def test_should_count_an_appended_response_after_its_rollout_record_is_complete(
     subagents, sessions_root,
 ):
@@ -341,6 +364,62 @@ def test_should_retain_the_cost_of_an_archived_subagent_and_its_own_subagent(
     assert sorted(costs) == [
         (pytest.approx(0.0350648), False, True), (pytest.approx(0.0370117), False, True),
     ]
+
+
+def test_should_share_large_history_reads_and_refresh_running_roles_and_descendant_costs(
+    subagents, sessions_root, monkeypatch,
+):
+    unrelated = set()
+    for number in range(1025):
+        thread_id = child_thread_id(number)
+        metadata = session_meta(thread_id)
+        del metadata["payload"]["base_instructions"]
+        unrelated.add(write_rollout(sessions_root, thread_id, [metadata]))
+
+    child_id = child_thread_id(2001)
+    grandchild_id = child_thread_id(2002)
+    context = cost_context("gpt-6.2-sol", turn_id="turn")
+    usage = recorded_usage("turn", "first", tokens={
+        "input_tokens": 51_099, "cached_input_tokens": 37_128, "output_tokens": 341,
+    })
+    child = write_rollout(sessions_root, child_id, [
+        session_meta(child_id, PARENT_THREAD_ID), context, usage, event("task_started"),
+    ])
+    grandchild = write_rollout(sessions_root, grandchild_id, [
+        session_meta(grandchild_id, child_id), context, usage, event("task_started"),
+    ])
+    original_open = Path.open
+    opened = []
+
+    def watch_open(path, *args, **kwargs):
+        if path in unrelated:
+            opened.append(path)
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", watch_open)
+    session = dict(sessions_root=sessions_root, parent_thread_id=PARENT_THREAD_ID, now_epoch=NOW)
+
+    def check_history(roles, prices):
+        assert subagents.running_child_roles(**session) == roles
+        costs = sorted(subagents.descendant_costs(**session))
+        assert costs == [(pytest.approx(price), False, True) for price in prices]
+
+    check_history(["direct-coder"], [0.0350648, 0.0350648])
+    cold_opens = len(opened)
+    opened.clear()
+    check_history(["direct-coder"], [0.0350648, 0.0350648])
+    with child.open("a") as stream:
+        stream.write(json.dumps(event("task_complete")) + "\n")
+        stream.write(json.dumps(recorded_usage("turn", "second", tokens=usage["payload"]["usage"])) + "\n")
+    check_history([], [0.0350648, 0.0701296])
+    archive = sessions_root.parent / "archived_sessions"
+    archive.mkdir()
+    child.rename(archive / child.name)
+    check_history([], [0.0350648, 0.0701296])
+    grandchild.unlink()
+    check_history([], [0.0701296])
+    assert cold_opens <= len(unrelated)
+    assert opened == []
 
 
 def test_should_count_a_rollout_as_its_metadata_becomes_readable_and_changes(

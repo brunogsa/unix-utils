@@ -319,6 +319,56 @@ def test_should_prefix_the_first_hud_line_with_the_latest_subscription_plan(tmp_
     assert text == f"[Pro 100] {LINE_ONE}\n{LINE_TWO}"
 
 
+def test_should_find_the_latest_complete_plan_near_the_end_and_follow_appends_and_rewrites(
+    tmp_path, monkeypatch,
+):
+    server = load_server_with_fixed_clock(tmp_path)
+    rollout = server.codex_subagents.find_thread_rollout(server.CODEX_SESSIONS_ROOT, THREAD_ID)
+
+    def plan(name):
+        return json.dumps({
+            "type": "event_msg",
+            "payload": {"type": "token_count", "rate_limits": {"plan_type": name}},
+        })
+
+    with rollout.open("a") as stream:
+        stream.write(plan("free") + "\n")
+        stream.write(json.dumps({"text": "x" * (8 * 1024**2)}) + "\n")
+        stream.write(plan("plus") + "\n")
+        stream.write('{"plan_type":' + "x" * (128 * 1024) + "\n")
+        stream.write(plan("prolite"))
+
+    bytes_read = []
+    original_open = Path.open
+
+    class MeasuredFile(io.FileIO):
+        def readinto(self, buffer):
+            size = super().readinto(buffer)
+            bytes_read.append(size)
+            return size
+
+    def measure_reads(path, mode="r", *args, **kwargs):
+        if path == rollout and mode == "rb":
+            return io.BufferedReader(MeasuredFile(path, mode))
+        return original_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", measure_reads)
+    assert server.read_subscription_plan(STATE) == [("[Plus]", None)]
+    cold_bytes = sum(bytes_read)
+    with rollout.open("a") as stream:
+        stream.write("\n")
+    assert server.read_subscription_plan(STATE) == [("[Pro 100]", None)]
+    original = rollout.stat()
+    with rollout.open("r+b") as stream:
+        stream.seek(-len(plan("prolite")) - 1, os.SEEK_END)
+        stream.write((plan("free").ljust(len(plan("prolite"))) + "\n").encode())
+    os.utime(rollout, (NOW, NOW))
+    assert rollout.stat().st_ino == original.st_ino
+    assert rollout.stat().st_size == original.st_size
+    assert server.read_subscription_plan(STATE) == [("[Free]", None)]
+    assert 0 < cold_bytes <= 1024**2
+
+
 def test_should_show_the_percentage_of_the_shared_compaction_limit(tmp_path):
     (tmp_path / "config.toml").write_text("model_auto_compact_token_limit = 200000\n")
     state = build_state(thread={"usage": {"context": {
@@ -686,6 +736,57 @@ def test_should_answer_inside_codex_one_second_read_deadline_with_a_warning_for_
     tree = json.loads(reply["result"]["contents"][0]["text"])
     assert "⚠ long limit" in flatten_text(tree)
     assert elapsed < CODEX_READ_DEADLINE_SECONDS
+
+
+def test_should_keep_live_widgets_visible_while_pricing_loads_once_then_show_the_recorded_cost(
+    tmp_path, monkeypatch,
+):
+    server = load_server_with_fixed_clock(tmp_path)
+    rollout = server.codex_subagents.find_thread_rollout(server.CODEX_SESSIONS_ROOT, THREAD_ID)
+    with rollout.open("a") as stream:
+        for record in fast_astra_usage_records():
+            stream.write(json.dumps(record) + "\n")
+    state = subscription_state()
+    started = threading.Event()
+    release = threading.Event()
+    reads = []
+    session_cost = server.session_rollout_cost
+
+    def blocked_cost(thread_id):
+        reads.append(thread_id)
+        started.set()
+        release.wait(timeout=5)
+        return session_cost(thread_id)
+
+    monkeypatch.setattr(server, "session_rollout_cost", blocked_cost)
+    try:
+        first_started = time.monotonic()
+        first = flatten_text(server.build_widget_tree(state))
+        assert time.monotonic() - first_started < CODEX_READ_DEADLINE_SECONDS
+        assert started.wait(timeout=1)
+        assert "loading" in first.lower()
+        assert "⚠" not in first
+        assert "$" not in first
+        assert "GPT-6.2 Astra high" in first
+        assert "7d 9%" in first
+        state["thread"]["usage"]["context"]["used_tokens"] = 120_000
+        second_started = time.monotonic()
+        second = flatten_text(server.build_widget_tree(state))
+        assert time.monotonic() - second_started < CODEX_READ_DEADLINE_SECONDS
+        assert "Ctx 120.0k" in second
+        assert "loading" in second.lower()
+        assert reads == [THREAD_ID]
+    finally:
+        release.set()
+
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline:
+        text = flatten_text(server.build_widget_tree(state))
+        if "loading" not in text.lower():
+            break
+    assert "~$2.31" in text
+    assert "~$7.44" not in text
+    assert "⚠" not in text
 
 
 def test_should_allow_cold_rollout_reads_longer_than_live_widget_reads(tmp_path):
