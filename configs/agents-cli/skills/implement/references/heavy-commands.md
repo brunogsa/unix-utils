@@ -2,11 +2,29 @@
 
 Use the [current scheduler and snapshot](scheduling.md) for each launch. Run cheap checks first. Use the [task estimate](../../../formats/plan/references/plan-task-details-and-decisions.md#task-fields) for the next heavy command. In `estimates`, key each entry by task number and use positive whole numbers for CPU workers and memory in MiB. Estimate older tasks from similar work.
 
-Add `"slot": "payments-db"` only for a check that needs exclusive access to that database. Use one [slot name](../scripts/heavy_capacity.py) across the repository’s worktrees. Unrelated checks can run together.
+Keep estimates separate from `tasks` so a revised estimate leaves the assignment intact. Add `"slot": "payments-db"` only for exclusive access to that database. Use one [slot name](../scripts/heavy_capacity.py) across the repository's worktrees. Even full unix-utils suites can overlap when resources permit.
 
-Keep estimates separate from `tasks` so a revised estimate leaves the assignment intact. Leave the memory floor free after accounting for other reservations. The scheduler checks [host and Linux container limits](../../../lib/machine/machine_capacity.py).
+## Check capacity
 
-For scheduled unix-utils work, verify the assignment and [run the project tests](../../../run-tests.py) through `xdist` with an explicit worker count. The scheduler reserves slots before launch. The runner checks headroom and [pytest verifies and reuses the same slots](../../../conftest.py). Standalone runs and older snapshots without estimates let pytest claim its own slots. Set `UNIX_UTILS_AWAY=1` per command only when Bruno explicitly says he is away.
+Include baseline and final checks in the user's shared budget across repositories and sessions. Use [run-tests.py](../../../run-tests.py) for unix-utils tests. For other standalone commands, [request capacity](../../../scripts/run-with-capacity.py) with estimates for the whole process tree. Adjust both numbers to the command.
+
+```sh
+python3 ~/unix-utils/configs/agents-cli/scripts/run-with-capacity.py --cpu 1 --memory-mib 512 -- COMMAND
+```
+
+The [headroom probe](../../../scripts/check-machine-headroom.py) reports a stateless ceiling in `machine_offer`. It grants no slots. With N available logical CPUs, hold heavy work immediately at N ≤ 2, even with `--wait`.
+
+Otherwise leave two CPUs free. Allow `min(floor(0.75 × N), N − 2)` workers. Set `UNIX_UTILS_AWAY=1` per command only when Bruno explicitly says he is away. This allows `N − 2` workers.
+
+Check live available RAM against the memory floor plus the command estimate. The [capacity check](../../../lib/machine/machine_capacity.py) accounts for Linux container limits. It reserves no memory.
+
+Read `task_allowance` for the task limit and `granted_workers` for the actual allocation. Compare `lock_wait_ms` for contention on the decision lock with `capacity_wait_ms` for other retries.
+
+The user-wide decision lock is nonblocking. Probe, wait and launch outside it. Release partial claims before retrying with bounded random delays. The OS releases locks after a crash when the last holder closes its descriptor.
+
+## Launch scheduled commands
+
+For scheduled unix-utils tests, verify the assignment and pass an explicit worker count to xdist. Count descendants once. [Pytest reuses the scheduler's slots](../../../conftest.py) within the task allowance.
 
 For `heavy`, keep the request’s `prs` with active PRs marked `pending`. Keep all task scopes. For each active ID in the `status` response, copy `prs[label].workers[str(id)]` into `active` once. Verify and refresh only its task tip. Include any other active workers.
 
@@ -26,3 +44,7 @@ Check `status: finished` and the child's `exit`. Command output goes to stderr. 
 If the task outgrows its estimate, pause at the next safe checkpoint. Keep the worktree and edits, release idle resources and record the revised estimate in the tasklist. Refresh the snapshot and retry with the same assignment when capacity allows. Check the previous result before retrying any interrupted command.
 
 For `heavy` only, optional `attempts` allows 1 to 20 tries. Use positive `retry_seconds` up to 60 and `timeout_seconds` up to 120 for the headroom probe. Recheck readiness when capacity changes.
+
+## Design references
+
+[Bazel local resources](https://bazel.build/reference/command-line-reference#flag--local_resources) and [Ninja pools](https://ninja-build.org/manual.html#_pools) describe resource limits. See [pytest-xdist](https://pytest-xdist.readthedocs.io/en/stable/distribution.html) for worker counts and the [Linux](https://man7.org/linux/man-pages/man2/flock.2.html) and [Apple](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/flock.2.html) manuals for file locks.
