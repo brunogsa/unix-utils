@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from git_guard_test_support import ATTRIBUTION, SUBJECT
 from git_guard_test_support import repo as repo
 from git_guard_test_support import repo_template as repo_template
+from hook_cli import run_python_cli
 
 COMMIT_TOOL = Path(__file__).resolve().parents[2] / "skills/commit-standards/scripts/commit-owned.py"
 OWNED = "notes.txt"
@@ -107,7 +108,9 @@ def test_inspection_shows_only_owned_content_in_a_separate_index_at_the_pinned_p
 
 
 @pytest.mark.parametrize("attribution", [ATTRIBUTION, CODEX_ATTRIBUTION], ids=["claude", "codex"])
-def test_commit_only_verified_owned_content_while_preserving_another_staged_file(shared, monkeypatch, attribution):
+def test_commit_only_verified_owned_content_while_preserving_another_staged_file(
+    shared, monkeypatch, attribution, tmp_path_factory,
+):
     if attribution == CODEX_ATTRIBUTION:
         monkeypatch.delenv("CLAUDE_CODE_ENTRYPOINT")
         monkeypatch.setenv("CODEX_THREAD_ID", "release-notes")
@@ -115,7 +118,9 @@ def test_commit_only_verified_owned_content_while_preserving_another_staged_file
     tree = review_tree(shared)
     before = sibling_selection(shared)
     hook = shared / ".git/hooks/pre-commit"
-    hook.write_text("#!/bin/sh\ngit write-tree > .git/checked-tree\n")
+    checked_tree = tmp_path_factory.mktemp("hook-output") / "checked-tree"
+    monkeypatch.setenv("CHECKED_TREE", str(checked_tree))
+    hook.write_text('#!/bin/sh\ngit write-tree > "$CHECKED_TREE"\n')
     hook.chmod(0o755)
 
     result = commit(shared, parent, tree, attribution=attribution)
@@ -123,7 +128,7 @@ def test_commit_only_verified_owned_content_while_preserving_another_staged_file
     assert result.returncode == 0, result.stderr
     assert revision(shared, "HEAD^{tree}") == tree
     assert revision(shared, "HEAD^") == parent
-    assert (shared / ".git/checked-tree").read_text().strip() == tree
+    assert checked_tree.read_text().strip() == tree
     assert sibling_selection(shared) == before
     assert git(shared, "show", f":{OWNED}") == APPROVED
     assert (shared / OWNED).read_bytes() == APPROVED
@@ -177,3 +182,79 @@ def test_refuse_an_empty_inspection_even_with_another_file_staged(shared):
 
     assert selection(shared) == before
     assert result.returncode != 0, "Inspection accepted an empty owned diff"
+
+
+class TestOwnershipRepair:
+    def test_failing_hook_reads_the_reviewed_files_and_leaves_the_callers_edits_intact(
+        self, shared, monkeypatch, tmp_path_factory,
+    ):
+        parent = revision(shared, "HEAD")
+        tree = review_tree(shared)
+        before = selection(shared)
+        observed = tmp_path_factory.mktemp("hook-output") / "hook-input"
+        monkeypatch.setenv("HOOK_INPUT", str(observed))
+        hook = shared / ".git/hooks/pre-commit"
+        hook.write_text(
+            "#!/bin/sh\n"
+            'cat notes.txt guide.md > "$HOOK_INPUT"\n'
+            'cat "$(git rev-parse --show-toplevel)/guide.md" >> "$HOOK_INPUT"\n'
+            "echo reformatted > guide.md\n"
+            "echo reformatted > notes.txt\n"
+            "exit 1\n"
+        )
+        hook.chmod(0o755)
+
+        result = commit(shared, parent, tree)
+
+        assert result.returncode != 0
+        assert revision(shared, "HEAD") == parent
+        assert observed.read_bytes() == APPROVED + b"Original guide\nOriginal guide\n"
+        assert selection(shared) == before
+
+    @pytest.mark.parametrize("concurrent_commit", [False, True], ids=["alone", "another writer advances HEAD"])
+    def test_failed_index_installation_preserves_staging_and_reports_the_commit_outcome(
+        self, shared, monkeypatch, concurrent_commit,
+    ):
+        parent = revision(shared, "HEAD")
+        tree = review_tree(shared)
+        before = selection(shared)
+        index = shared / ".git/index"
+        replace = os.replace
+        failed_at = []
+        expected_head = parent
+
+        def fail_first_install(source, destination, **options):
+            nonlocal expected_head
+            if Path(destination).resolve() != index.resolve() or failed_at:
+                return replace(source, destination, **options)
+            current = revision(shared, "HEAD")
+            failed_at.append(current)
+            if concurrent_commit:
+                release = git(shared, "commit-tree", f"{parent}^{{tree}}", "-p", current, "-m", "Release")
+                expected_head = release.decode().strip()
+                git(shared, "update-ref", "HEAD", expected_head, current)
+            raise OSError("Cannot install the shared index")
+
+        monkeypatch.setattr(os, "replace", fail_first_install)
+        result = run_python_cli(
+            COMMIT_TOOL, "commit", "--parent", parent, "--tree", tree, "-m", SUBJECT, "-m", ATTRIBUTION, "--", OWNED,
+            cwd=shared,
+        )
+
+        assert failed_at, "The shared index installation must encounter the filesystem error"
+        assert not (shared / ".git/index.lock").exists()
+        if result.returncode == 0:
+            assert not concurrent_commit
+            assert result.stdout.strip() == revision(shared, "HEAD")
+            assert revision(shared, "HEAD^") == parent
+            assert revision(shared, "HEAD^{tree}") == tree
+            assert sibling_selection(shared) == before[0]
+            assert git(shared, "show", f":{OWNED}") == APPROVED
+            assert (shared / OWNED).read_bytes() == APPROVED
+            return
+
+        assert revision(shared, "HEAD") == expected_head
+        assert selection(shared) == before
+        assert "index" in result.stderr.lower()
+        if concurrent_commit:
+            assert "HEAD" in result.stderr
