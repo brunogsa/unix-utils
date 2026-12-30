@@ -593,7 +593,7 @@ def test_an_attempted_repair_that_fails_again_counts_one_stall_without_a_new_con
     decision = decide(history)
     assert decision.result == FAILED
     assert decision.stalls == {DEPENDENCIES: 1}
-    assert decision.actions == {DEPENDENCIES: "repair"}
+    assert decision.actions == {DEPENDENCIES: "challenge"}
 
 
 @pytest.mark.parametrize("change", [
@@ -610,9 +610,9 @@ def test_a_prior_confirmation_cannot_explain_an_untouched_closed_or_disputed_fai
 
 def test_a_linked_failure_spends_the_last_available_round():
     record = failed_install_review()
-    record["legacy_attempts"] = [{"result": FAILED, "signature": f"batch failure {i}"} for i in range(7)]
+    record["legacy_attempts"] = [{"result": FAILED, "signature": f"batch failure {i}"} for i in range(3)]
     decision = decide(saved_review(record))
-    assert decision.round == 8
+    assert decision.round == 4
     assert decision.result == BLOCKED
     assert not decision.can_review
     assert not decision.actions
