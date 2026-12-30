@@ -90,9 +90,9 @@ Include applicable checks from [skill standards](../skill-standards/SKILL.md), [
 
 Keep all required [quality gates](../quality-gate/SKILL.md) and independent checks. For follow-ups, send cumulative rulings, selected repairs and current checks. Use the full diff as context for the [focused review](../reviewer-standards/SKILL.md).
 
-If the client has yet to load the role, give a fresh `reviewer` the full definition and inputs. Its permissions can be broader.
+If the client hasn't loaded the role, give a fresh `reviewer` the full definition and inputs. Its permissions can be broader.
 
-Accept that fallback only if its tool history confirms fresh context, no writes and no child calls. Without that evidence, keep the task open until the dedicated role is available.
+Accept that fallback only if its tool history confirms fresh context, no writes and no child calls. Otherwise keep the task open until the dedicated role is available.
 
 Require PASS covering the final change before completion or merge. At integration, carry PASS forward only after verifying the same scope, patch and still-valid evidence.
 
@@ -104,7 +104,7 @@ Apply the [proof standards](../proof-standards/SKILL.md) masking rule at collect
 
 In both clients, the authorized coordinator owns the round under [reviewer standards](../reviewer-standards/SKILL.md). Workers return evidence to that coordinator. If a worker can dispatch only `comment-gatekeeper`, the parent handles judgment. Keep explicit one-off reviews report-only unless their workflow authorizes edits.
 
-For every worker whose tools or read scope restrict access, include the applicable reviewer standards and proof masking rule verbatim as instructions in the initial prompt. Keep them separate from criteria and evidence. These workers cannot open policy links.
+Workers with tool or read restrictions cannot open policy links. In each such worker's initial prompt, quote applicable reviewer standards and the proof masking rule verbatim as instructions separate from criteria and evidence.
 
 For each consistency shard in either wave, give the orchestrator the rules for merging and for its children. Respect each grader's assigned evidence. Keep variant identities and prior verdicts out of blind comparisons.
 
@@ -118,9 +118,9 @@ Before dispatch and after each result, run the installed [decision command](../.
 python3 -I ~/unix-utils/configs/agents-cli/scripts/review-state.py "$record" --expected-assignment "$expected_assignment" --actual-revision "$revision"
 ```
 
-Supply the expected assignment object from the intended work and measure the actual artifact revision, including uncommitted changes. The command reads the record and prints a JSON decision on exit zero. A nonzero exit stops work for reconciliation.
+Supply the expected assignment object from the intended work and measure the actual artifact revision, including uncommitted changes. The command reads the record and prints a JSON decision on exit zero. Otherwise stop for reconciliation.
 
-Serialize updates per review. Under lock compare the saved version with the one read, validate the proposed replacement and atomically rename it into place. On conflict reload and reconcile. Reuse identical deliveries once. Hold on incompatible evidence or failed writes.
+Serialize updates per review. Under lock compare saved and previously read versions, validate the proposed replacement and atomically rename it into place. On conflict reload and reconcile. Reuse identical deliveries once. Hold on incompatible evidence or failed writes.
 
 Recover missing or corrupt history from trustworthy records. Retain originals and [legacy attempts](../../formats/review-history.md#legacy-attempts) supported by the [validator](../../lib/review/history.py). Preserve rounds spent and open IDs across scope changes or recovery. Repeat full coverage when authorized. Stop if identity, allowance or evidence remains uncertain.
 
@@ -193,4 +193,4 @@ After an interruption, reread the record. Never reuse a reservation.
 3. On `reserve_repair`, confirm a verification round remains. Reserve one repair before sending the approved approach to the fixer.
 4. Check the change in the next round of the same review. Require independent closure and current checks before approval. A failed repair, recurrence or exhausted allowance leaves the defect on hold.
 
-The [workflow diagram](assets/flowchart.md) is for human readers. Never load it during dispatch.
+The [workflow diagram](assets/flowchart.md) is for humans. Never load it during dispatch.
