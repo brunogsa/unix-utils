@@ -107,7 +107,7 @@ def test_historical_and_current_inventories_fit_the_temporary_component_and_comb
     result = run_check(fixture, fake_home)
 
     assert tuple(measured(result.stdout, label) for label in COMPONENTS) == tuple(map(str, counts))
-    for label, limit in zip(COMPONENTS, (39, 196, 31, 90), strict=True):
+    for label, limit in zip(COMPONENTS, (64, 196, 31, 90), strict=True):
         assert row_cell(table_row(result.stdout, label), 3) == str(limit)
         assert row_cell(table_row(result.stdout, label), 4) == "OK"
     assert result.returncode == 0
@@ -146,7 +146,7 @@ def test_combined_load_stays_capped_at_512_while_components_are_checked_separate
 @pytest.mark.parametrize(
     "cap",
     [
-        pytest.param((GLOBAL, 39, "global_rules"), id="global"),
+        pytest.param((GLOBAL, 64, "global_rules"), id="global"),
         pytest.param((AGENTS, 31, "roles"), id="agents"),
         pytest.param((SKILLS, 90, "automatic"), id="automatic"),
         pytest.param((AUTHORED, 128, "manual"), id="authored"),

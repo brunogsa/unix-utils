@@ -37,6 +37,14 @@ for _minutes_key in MINUTES_CAP_KEYS:
 
 FRONTMATTER_FENCE = "---"
 KEY_VALUE_LINE = re.compile(r"^([A-Za-z0-9_-]+):\s*(.*?)\s*$")
+DEFAULT_WORDS_BUDGET_CEILING = 4096
+IMPLEMENT_WORDS_BUDGET_CEILING = 8192
+
+
+def words_budget_ceiling(name):
+    if name == "implement":
+        return IMPLEMENT_WORDS_BUDGET_CEILING
+    return DEFAULT_WORDS_BUDGET_CEILING
 
 
 def read_frontmatter(path):

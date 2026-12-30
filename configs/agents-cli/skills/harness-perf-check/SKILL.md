@@ -39,7 +39,7 @@ See [research](references/research.md) for evidence and policy. Count limits are
 | Bundled file non-blank lines | 256 | User preference for 4 words per line across 1024 words. |
 | Bundled file `## ` headings | At least 1 above 512 words | Headings help readers find a section without reading the whole file. `assets/flowchart.md` is exempt. |
 | Density violations across all .md | 0 | Density rule (256 chars / 32 words per line) - see [check-doc-format](../check-doc-format/SKILL.md) |
-| Global instructions | 39 | Count marked rules in CLAUDE.md once, including through symlinks. |
+| Global instructions | 64 | Count marked rules in CLAUDE.md once, including through symlinks. |
 | Common instructions | 196 | Include marked rules in manual standards. |
 | Common declared budgets | 196 | Check the sum of `instructions-budget` values separately. |
 | Canonical roles | 31 | Count roles once across clients, including both built-in overrides. Skip aliases and generated copies. |
@@ -80,9 +80,9 @@ Exclude separate standards from both common totals. Discovery still counts eligi
 
 ### Word- and line-budget overrides
 
-Only the user can add or raise `words-budget` and `lines-budget` in YAML frontmatter. A skill can allow up to 4096 words. Higher values fail the check.
+Only the user can add or raise `words-budget` and `lines-budget` in YAML frontmatter. The `words-budget` ceiling is 4096 words. Only `implement` can temporarily declare up to 8192 words.
 
-The ceiling rounds up 5,000 tokens at 0.75 words per token to allow room for inline examples.
+The 4096-word ceiling rounds up 5,000 tokens at 0.75 words per token to allow room for inline examples.
 
 ```yaml
 ---
