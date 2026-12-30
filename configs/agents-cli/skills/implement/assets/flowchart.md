@@ -396,7 +396,7 @@ flowchart TD
 ~~~mermaid
 flowchart TD
   n27["27. Step 5.1 · Verify results via dispatch-and-verify-agent and commits with git cat-file"]:::hook
-  n28{"28. At least one reported commit, and all resolve?"}
+  n28{"28. Did result verification pass, with at least one reported commit and all commits resolving?"}
   n28r{"28r. Does the completed task change the harness?"}
   n28s["28s. Pin assignment and head, save pending via implement-loop-state.py --save-review"]:::state
   n28t["28t. Use /dispatch-and-verify-agent to coordinate harness review and obtain independent rulings"]:::skill
