@@ -292,7 +292,10 @@ class TestSharedCapacity:
         (1, "0", 0), (2, "0", 0), (3, "0", 1), (4, "0", 2), (5, "0", 3), (8, "0", 6), (12, "0", 9),
         (1, "1", 0), (2, "1", 0), (3, "1", 1), (4, "1", 2), (5, "1", 3), (8, "1", 6), (12, "1", 10),
     ])
-    def test_machine_offer_is_independent_of_active_slots(self, headroom, monkeypatch, tmp_path, cores, mode, expected):
+    @pytest.mark.parametrize("args", [[], ["--wait"]], ids=["once", "wait"])
+    def test_machine_offer_is_independent_of_active_slots(
+        self, headroom, monkeypatch, tmp_path, cores, mode, expected, args,
+    ):
         monkeypatch.setenv("HOME", str(tmp_path))
         monkeypatch.setenv("UNIX_UTILS_AWAY", mode)
         monkeypatch.setattr(os, "cpu_count", lambda: cores)
@@ -304,8 +307,12 @@ class TestSharedCapacity:
             fcntl.flock(busy, fcntl.LOCK_EX)
             before = {path: path.stat().st_mtime_ns for path in [directory, directory / "0"]}
             session = Session(headroom)
-            status = session.run([], session.fake_machine([reading(headroom)]), env=dict(os.environ))
-            assert status == 0, session.out
+            machine = session.fake_machine([reading(headroom, cpu_free_pct=99.0)], quiet_offenders(headroom))
+            status = session.run(args, machine, env=dict(os.environ))
+            verdict = (1, "HEADROOM=NO-GO") if expected == 0 else (0, "HEADROOM=GO")
+            assert (status, session.out[0].split()[0]) == verdict, session.out
+            assert machine.read_count == 1
+            assert session.clock.sleeps == [1]
             assert f"machine_offer={expected}" in session.out[0].split()
             assert {path: path.stat().st_mtime_ns for path in [directory, *directory.iterdir()]} == before
 

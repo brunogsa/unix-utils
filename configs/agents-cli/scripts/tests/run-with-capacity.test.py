@@ -39,8 +39,8 @@ def capacity_command(tmp_path):
                PATH=f"{tmp_path}:{os.environ['PATH']}")
     env.pop("UNIX_UTILS_WORKER_SLOTS", None)
 
-    def run(*, cpu=1, memory=512, slot=None, command=None):
-        options = ["--cpu", str(cpu), "--memory-mib", str(memory), "--wait-seconds", "0"]
+    def run(*, cpu=1, memory=512, slot=None, command=None, wait_seconds=0):
+        options = ["--cpu", str(cpu), "--memory-mib", str(memory), "--wait-seconds", str(wait_seconds)]
         if slot:
             options += ["--slot", slot]
         if command is None:
@@ -54,6 +54,14 @@ def capacity_command(tmp_path):
 
 
 class TestCapacityAdmission:
+    def test_zero_cpu_offer_holds_the_command_after_one_probe_even_with_time_to_retry(self, capacity_command, tmp_path):
+        home = tmp_path / "home"
+        (home / "reading").write_text("HEADROOM=NO-GO machine_offer=0\n")
+        result = capacity_command(wait_seconds=1)
+        assert result.returncode == 2, result.stderr
+        assert not (tmp_path / "started").exists()
+        assert (home / "checks").read_text().splitlines() == ["checked"]
+
     @pytest.mark.parametrize(("cpu", "expected"), [(1, 0), (2, 2)])
     def test_nested_checks_stay_within_the_parent_allowance(self, capacity_command, tmp_path, cpu, expected):
         marker = tmp_path / "nested"
