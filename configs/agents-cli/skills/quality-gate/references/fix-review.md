@@ -18,6 +18,6 @@ Require explicit closure evidence and current approvals. The record grants no ad
 
 Report `failed` for unresolved fixes, `passed` or `corrected` for verified batches and `fix verification: not applicable` without commits. Preserve original and corrective SHAs and reasons. Missing verification of commits fails.
 
-Set `Publication gate` to `held (<reason>)` unless the review passes, every committed repair verifies and [final validation](shared-validation.md#final-commit) passes on final HEAD. Otherwise report `clear`. Check authority and PR state separately.
+Report `Publication gate: clear` when review passes, every committed repair verifies and [final validation](shared-validation.md#final-commit) passes on final HEAD. Otherwise report `held (<reason>)` unless the [draft PR exception](shared-validation.md#draft-pr-exception) applies. Check authority and PR state separately.
 
 File returned Scouts in the session TaskList and report IDs separately. Keep them outside the verdict and the closed Scout leg.

@@ -44,11 +44,11 @@ Use the main session for the `compare-plan-and-tests` permission prompt and metr
 
 - Forbid edits in read-only runs. Preserve report-only and planned-test restrictions on resume. Count review calls separately in `review_gate_dispatches`, outside the ordinary batch budget.
 
-- Store only verdict paths in `.quality_gate.reports` and the `Publication gate` result in `.quality_gate.publication_gate`. Explain applied and skipped findings in §8.4. Link unapplied findings. Never file Scouts for them.
+- Store verdict paths in `.quality_gate.reports` and the exact `Publication gate` result in `.quality_gate.publication_gate`. Restore them together. Explain applied and skipped findings in §8.4. Link unapplied findings. Never file Scouts for them.
 
 - Require `clear` after verified repairs and final validation, including on resume. Hold publication without approval. Link verdict and missing or failed proof and list local SHAs. Preserve commits.
 
-  If a required full command completed with failures and §8.3 is enabled, continue under hold for independent classification. Otherwise halt (§5.5) on hold.
+  Whenever §8.3 is enabled, continue under hold for classification and repairs after completed full-command failures, even without a PR. Pass the base, final HEAD, operation and original receipts. Halt (§5.5) on other holds.
 
 After clearance, update only §2.2's `Batch-end` reminder. The gate owns per-finding entries.
 
@@ -74,12 +74,14 @@ Never fix a failure the runner returns.
 **The gate requires §1.6's baseline.** §1.2 enables or disables both together. Check for missing baseline data even when enabled.
 A halted or timed-out baseline dispatch can leave both keys empty.
 
-**Follow the runner's verdict.** Before advancing on either green verdict, resume any held §8.2 validation with current evidence. Require explicit clearance or halt (§5.5). Even `GREEN-WITH-EXCEPTIONS` cannot clear §8.2.
+**Return the evidence to enabled §8.2.** Require the runner's written comparison, including inventories and failure lines, for every failed command. Halt on an unclassifiable result, missing evidence or incomplete execution.
 
-- `GREEN` proceeds to Finalize (§8.4).
-- `GREEN-WITH-EXCEPTIONS` proceeds to §8.4. Include both Scout and Unclassifiable lists so the package identifies every unfixed or unclassified failure.
+- On `GREEN`, resume held §8.2 validation and refresh it after any repairs.
+- On `GREEN-WITH-EXCEPTIONS`, require enabled §8.2. Resume the saved `/quality-gate` run with current evidence for its [draft PR decision](../../quality-gate/SKILL.md). Include both lists in the report.
 
 - `HALT` stops the affected unit per [`failure-and-halt.md`](failure-and-halt.md) §5.5. Name every remaining failure. Only the human can clear this halt.
+
+When §8.2 is enabled, hold publication until it explicitly clears the operation. A runner verdict alone grants no publication authority. Halt (§5.5) on missing clearance.
 
 Then call `implement-loop-state.py --budget <state-file>`. Halt at §5.5 on `exhausted: true` unless the verdict is `GREEN` or `GREEN-WITH-EXCEPTIONS`.
 

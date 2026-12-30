@@ -72,7 +72,7 @@ Without that guarantee, this skill handles final validation.
 
 - Treat the manifest as missing if any worker is unaccounted for or its suite handoff is unreadable. Record the failure for the caller.
 
-  The gate blocks publication until every deferred suite has evidence of passing on final HEAD.
+  Return every deferred requirement for [final validation and the publication decision](../../quality-gate/SKILL.md).
 
 - Send the full §2 test command to the gate to run once on final HEAD. Report the handoff in §6.
 
