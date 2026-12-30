@@ -14,15 +14,17 @@ Resume only a recorded assignment after reconciling its owner and checkout. An e
 
 Check the selected tasks and external prerequisites first. Task links constrain readiness. Only PR links under Dependencies or legacy Depends on supply parents. Recheck the recorded draft bases, live branch tips and verified results before using them.
 
-For each merged or squashed parent, verify its landed changes on the refreshed root. Record the result and revision as a prerequisite.
+Check each merged or squashed parent against the source plan and refreshed root. Record the landed revision, task IDs and evidence as external prerequisites. Hold affected work if any proof is missing.
 
-Before [initialization](supervision.md#supervise-a-run), validate a private delivery plan. Keep direct code parents in plan order unless their changes verifiably landed. Retain unpublished parents, other prerequisites and the original source plan.
+In a private copy only, remove verified landed parents and the corresponding task links whose owning PR is no longer an ancestor. Preserve all other dependencies and parent order. Validate both graphs under §1.3 before [initialization](supervision.md#supervise-a-run).
 
 Use that copy for scheduling and publication. Recheck before dispatch, integration, publication and on resume. If the ordered parents change, hold the unit and descendants. Never rewrite an enrolled list or initialize twice.
 
 Reconcile any pending [draft](draft-reconciliation.md) before replacing a stale plan. A matching draft needs confirmation only. Hold unknown outcomes. For a verified unsent draft, follow [halt and restart](failure-and-halt.md#55---hold-affected-work) after clearance.
 
-In the fresh run, carry forward costs, history and evidence. Rebuild the private copy against the refreshed root. Revalidate dependencies and repeat invalidated checks and approvals before requesting a new reservation.
+Restart the same unit in an authorized new client session. The old session stays bound to its original parents. Hold if no handoff is available.
+
+Keep prior charges, assignments, history and evidence separate while rebuilding the private copy and enrolling the new session. Restore them before any dispatch. Repeat invalidated checks and approvals before requesting a new reservation.
 
 Prepare the isolated checkout on the verified base through [layer branches](stacked-by-task.md#layer-branches) when `stack.wanted` is true or [the scheduler](scheduling.md) otherwise.
 
