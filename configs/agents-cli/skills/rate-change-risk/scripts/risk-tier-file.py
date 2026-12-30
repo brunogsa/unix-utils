@@ -1,17 +1,6 @@
 #!/usr/bin/env python3
 # risk-tier-file.py - write and match-check a risk-tier file.
 #
-# Usage:
-#   risk-tier-file.py write --file <path> --tier <T> --sha <SHA>
-#       [--concern <text>] [--basis <digest>]
-#       [--reason <text> ...]
-#
-#   risk-tier-file.py check [--file <path>] --sha <SHA>
-#       [--concern <text>] [--basis <digest>]
-#
-#   risk-tier-file.py score --likelihood <1-3>
-#       --consequence <1-3>
-#
 # stdin: none.
 #
 # stdout: check prints the file's tier when the sha and the
@@ -67,8 +56,7 @@ def _render(*, tier, sha, concern, basis, reasons):
         "## Reasons",
         "",
     ]
-    if reasons:
-        lines.append("\n\n".join(f"- {reason}" for reason in reasons))
+    lines.append("\n\n".join(f"- {reason}" for reason in reasons))
     return "\n".join(lines) + "\n"
 
 
@@ -126,9 +114,9 @@ def _read_text(file):
         raise ReRateNeeded(f"the file is unreadable: {file} ({error})") from None
 
 
-def _read_fields(file):
+def _read_fields(text):
     fields = {}
-    for line in _read_text(file).split("\n"):
+    for line in text.split("\n"):
         key, separator, value = line.partition(": ")
         if separator and key in ("tier", "sha", "concern", "basis"):
             fields.setdefault(key, value)
@@ -149,7 +137,8 @@ def _parse_concern(line):
 
 
 def _matching_tier(args):
-    fields = _read_fields(args.file)
+    metadata, _, reasons = _read_text(args.file).partition("\n## Reasons\n")
+    fields = _read_fields(metadata)
     tier = _require_line(fields, "tier")
     sha = _require_line(fields, "sha")
     if tier not in TIERS:
@@ -161,6 +150,10 @@ def _matching_tier(args):
         raise ReRateNeeded("the file's concern differs from the caller's")
     if args.basis is not None and fields.get("basis") != args.basis:
         raise ReRateNeeded("the evidence basis differs from the caller\'s")
+    bullets = reasons.partition("\n## ")[0].splitlines()
+    has_reason = any(line.startswith("- ") and line[2:].strip() for line in bullets)
+    if not has_reason:
+        raise ReRateNeeded("the file needs a nonblank reason")
     return tier
 
 
@@ -184,6 +177,13 @@ def _run_check(args):
     return 0
 
 
+def _nonblank_reason(value):
+    reason = value.strip()
+    if not reason:
+        raise argparse.ArgumentTypeError("expected a nonblank reason")
+    return reason
+
+
 def _build_parser():
     parser = argparse.ArgumentParser(
         description="Write and match-check a risk-tier file."
@@ -196,7 +196,7 @@ def _build_parser():
     write.add_argument("--sha", required=True, type=_full_sha)
     write.add_argument("--concern", default="")
     write.add_argument("--basis", type=_evidence_digest)
-    write.add_argument("--reason", action="append", default=[])
+    write.add_argument("--reason", action="append", required=True, type=_nonblank_reason)
     write.set_defaults(run=_run_write)
 
     check = modes.add_parser("check")

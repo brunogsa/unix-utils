@@ -4,20 +4,20 @@ import json
 import sys
 from pathlib import Path
 
-LIMITS = {"Low": 1, "Medium": 3, "High": 5}
+LIMITS = {"Low": 1, "Medium": 3, "High": 5, "Unknown": 0}
 
 
 def print_help():
     print("""Check the optional fix budget before applying patches.
 
-Usage: check-fix-budget.py --tier Low|Medium|High --selection PATH --selected-ids PATH
+Usage: check-fix-budget.py --tier Low|Medium|High|Unknown --selection PATH --selected-ids PATH
 
 --selection     JSON array of findings with a positive integer id, a nonblank
                 patch name without surrounding whitespace and a kind of
                 required, regression or inherited. Use one kind per patch.
 --selected-ids  Matching finding IDs, one positive decimal integer per line.
                 Each ID must appear once in each file.
---tier          Low allows 1 optional patch, Medium 3 and High 5.
+--tier          Low allows 1 optional patch, Medium 3, High 5 and Unknown 0.
 
 Print the tier, distinct regression and inherited patch count and limit.
 Exit 0 within budget, 1 over budget or 2 for invalid input.""")

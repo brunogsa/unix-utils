@@ -9,7 +9,12 @@ from pathlib import Path
 
 EVIDENCE_SECTION_CHECKER = Path(__file__).resolve().parents[3] / "scripts" / "check-proof-section.py"
 
-RISK_LABELS = {"Low": ("Low", "Baixo"), "Medium": ("Medium", "Médio"), "High": ("High", "Alto")}
+RISK_LABELS = {
+    "Low": ("Low", "Baixo"),
+    "Medium": ("Medium", "Médio"),
+    "High": ("High", "Alto"),
+    "Unknown": ("Unknown", "Não avaliado"),
+}
 SHARED_SECTION_LINES = ("## Evidências", "### Nível de risco")
 FINISHED_CONCLUSIONS = ("success", "failure")
 
@@ -66,10 +71,10 @@ Usage:
 
 Each option adds checks that exit 3 on a miss.
 
-  --risk <Low|Medium|High>
+  --risk <Low|Medium|High|Unknown>
       A collapsed `<details>` whose summary reads
       `Risk: <tier>`, in the English or PT-BR label of
-      the tier stored with the reviewed commit.
+      the assessment. Use Unknown when the assessment fails.
 
       Its body gives a reason.
 
@@ -174,7 +179,7 @@ def validate(options):
     if options.ci_badges and not Path(options.ci_badges).is_file():
         raise UsageError(f"CI badges file not found: {options.ci_badges}")
     if options.risk and options.risk not in RISK_LABELS:
-        raise UsageError(f"--risk takes Low, Medium or High, got: {options.risk}")
+        raise UsageError(f"--risk takes Low, Medium, High or Unknown, got: {options.risk}")
     if not options.file:
         raise UsageError("missing <file> argument")
 

@@ -9,7 +9,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 
-RISK = {"Low": ("Baixo", 0), "Medium": ("Médio", 2), "High": ("Alto", 4)}
+RISK = {
+    "Low": ("Baixo", 0),
+    "Medium": ("Médio", 2),
+    "High": ("Alto", 4),
+    "Unknown": ("Não avaliado", 4),
+}
 COMMIT = re.compile(r"Commit: (\x60[0-9a-f]{40}\x60|desconhecido)")
 LEVEL = re.compile(r"\bNível [1-7]\b")
 TITLE = re.compile(r"^- (\x60+).+\1(?=\s|$)")
