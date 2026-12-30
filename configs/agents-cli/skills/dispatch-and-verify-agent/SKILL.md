@@ -136,31 +136,31 @@ Recover missing or corrupt history from trustworthy records. Retain originals an
 
    For null `changed_paths`, reconstruct `focus` from pinned evidence before dispatch. Preserve saved submissions. Hold on missing evidence.
 
-   Require an outcome for each assigned open ID and applied repair. Discovery returns evidence and candidates only. Hold unexplained edits.
+   Require outcomes for assigned open IDs and applied repairs. Hold unexplained edits.
 
-3. Save submissions and release workers. Match repeated behavior by evidence. Preserve original IDs and verified aliases.
+   Discovery returns only candidates and evidence. Reuse valid [proof receipts](../proof-review/SKILL.md). For gaps, ask an authorized collector to run a narrow reproduction when feasible. Record observations, limits and unverified claims.
 
-   Reuse the original evidence when only wording, whitespace or line numbers change.
+3. Save masked submissions separately and release discovery workers. Match recurrences by evidence. Preserve original IDs and verified aliases.
 
-   Preview the proposed record using `-` for stdin. Append only new candidates in `dispatch.judge_ids`. Keep skipped submissions separately.
+   Reuse evidence when only wording, whitespace or line numbers change.
 
-4. Judge only `dispatch.judge_ids`. Reuse confirmations for identical ID, round, revision, criteria and evidence. Skip empty batches.
+   Preview via stdin with `-`. Append only new candidates in `dispatch.judge_ids`. Preserve skipped submissions separately.
 
-   Otherwise dispatch one fresh sibling [reviewer](../../agents/reviewer.md) in **confirmation** mode. Keep discovery and judgment independent even at full capacity.
+4. Judge only `dispatch.judge_ids`. Skip empty batches. Reuse requires identical ID, claim, severity, round, revision, criteria and evidence.
 
-   Include the applicable reviewer standards in the confirmation prompt as instructions. Supply only applicable criteria, outstanding candidates with IDs, round and revision, and pinned evidence as review material. Include repair comparisons and contrary evidence. Keep author identity, private reasoning and fix preferences out.
+   After confirmed release, the authorized coordinator dispatches a fresh sibling [reviewer](../../agents/reviewer.md) in **confirmation** mode.
 
-   Use a new Claude Code `Agent` or Codex `spawn_agent` with `fork_turns="none"` (legacy `fork_context=false`). Wait for a free slot. Keep existing permissions. If dispatch fails, leave judgment pending.
+   Include reviewer standards as instructions. Supply only criteria, round, revision and per-ID claims, proposed severity and relevant pinned excerpts, including repair comparisons and contrary evidence. Omit author identity, private reasoning and fix preferences.
 
-5. Require one supported ruling per submitted ID. Hold missing, stale, conflicting or extra results. Record rejections and duplicates with reasons.
+   Wait for capacity. Use Claude Code `Agent` or Codex `spawn_agent` with `fork_turns="none"` (legacy `fork_context=false`). Preserve permissions. Failed dispatch leaves judgment pending.
 
-   Never judge judges. Revisit rejections only for changed evidence or material disputes.
+5. Each round, require one supported ruling on claim and severity per submitted ID. Hold missing, stale, conflicting or extra results.
 
-   Keep masked submissions separate. Record one candidate per defect. Preserve earlier advisories for reference.
+   Require independent resolution of claim and severity disputes before merging. Never judge judges. Revisit rejections only for changed evidence or material disputes.
 
-   Leave unsupported candidates pending.
+   Save all rulings and reasons, including rejections and duplicates. Retain prior advisories and one candidate per defect. Hold unsupported candidates.
 
-6. Collect missing specialist approvals for cumulative rulings and current evidence this round. Reuse valid approvals. Keep disputes pending. Verify checks even for an empty batch.
+6. Reuse valid specialist approvals. Collect missing approvals for cumulative rulings and current evidence this round. Hold disputes. Verify checks even for empty batches.
 
 Use the [review history format](../../formats/review-history.md#findings-and-repairs) for each update. Retain earlier scope, criteria and disposition evidence. Include legacy attempts when deciding coverage.
 
@@ -172,7 +172,7 @@ Map specialist BLOCK with confirmed defects to `fail` and missing evidence to `p
 
 ### Act on the saved decision
 
-Save the completed round and decision before editing. Return `round`, `result`, `open_ids`, `closed_ids`, `stalls`, `recurrences`, `actions`, `reasons`, `pending_checks`, `pending_work` and `can_review` to the owning workflow.
+Save the completed round and decision before editing. Return only confirmed findings with severity, new evidence or limits, pending IDs, artifact paths and `round`, `result`, `open_ids`, `closed_ids`, `stalls`, `recurrences`, `actions`, `reasons`, `pending_checks`, `pending_work` and `can_review`.
 
 - Resume `pending` in place. Stop on `blocked` and report outstanding work. Accept only `pass` with complete evidence.
 
