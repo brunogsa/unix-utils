@@ -67,21 +67,21 @@ Existing records may lack a CNPJ until the backfill finishes." -m "Co-Authored-B
 
 ## How to commit
 
-- [Instruction] Inspect once with separate `git status` and `git diff` calls, then run the stage-and-commit chain.
+- [Instruction] Inspect once with separate `git status` and `git diff` calls. Choose the commit procedure below.
   - [Why] Repeated inspections add time and context to every small commit.
   - [Example] Don't inspect `git log` or prior commits to learn the style. The format here applies across all repos.
 
-- [Instruction] Use the chain only with an empty index or changes you staged yourself. For someone else's staged work, follow [Shared index](#shared-index).
-  - [Why] When sessions share an index, another session can change it after you inspect it.
+- [Instruction] When comments or docstrings need review, follow [Isolated review](#isolated-review) even with an empty index. Use the same procedure when another session has staged changes.
+  - [Why] A reviewer who reads an empty index cannot check additions. Another session can also change the index between review and commit.
 
-- [Instruction] As soon as checks pass, commit without asking. Run all staging steps, including `git-hunk stage <id>`, and the commit in one uninterrupted chain.
+- [Instruction] For changes that need neither comment review nor isolation, run all staging steps and the commit in one uninterrupted chain as soon as checks pass.
   - [Why] Another session could commit your staged files between calls.
 
 - [Example]
 ```bash
 # Start each staging chain with git diff --cached --quiet.
 # If changes are already staged, it exits 1 and stops the chain.
-# Follow the shared index procedure below.
+# Follow the isolated review procedure below.
 git diff --cached --quiet && git add configs/foo.txt && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 
 # Use git-hunk instead of git add to stage one hunk.
@@ -93,7 +93,7 @@ git diff --cached --quiet && git-hunk stage a1b2c3 && git commit -q -m "fix(sync
 git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 4-11 && git-hunk stage d4e5f6 -l 2,5 && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 ```
 
-### Shared index
+### Isolated review
 
 - [Instruction] Leave other sessions' selections staged. Use a separate worktree or pause this commit if ownership is unclear, files overlap or you own only some hunks.
   - [Why] Unstaging loses another session's selection. Naming paths in `git commit` can include edits the reviewer never saw.
@@ -103,7 +103,7 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
 
 1. Run `python3 ~/unix-utils/configs/agents-cli/skills/commit-standards/scripts/commit-owned.py inspect -- PATH...` with literal repository-relative files.
 
-2. Give the comment reviewer the repo path, `parent` and `tree`. Run every check against those objects.
+2. Run every check against the returned `parent` and `tree`. For added comments or docstrings, give `comment-gatekeeper` the absolute repo path and both IDs. Require `ALLOW` for that exact pair.
 
 3. Review `git diff --no-renames PARENT TREE`. Stop on an empty diff, a failed check or a mismatch.
 
@@ -115,7 +115,7 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
 
 5. Remove only the temporary index file returned by inspection, even on refusal. Repeat inspection if the parent, paths, modes or content change.
 
-6. Pause this commit or use a separate worktree if the guard blocks an index check or you cannot preserve the shared index.
+6. Pause this commit or use a separate worktree if a check needs partial hunks, ownership is unclear or the guard blocks a required check.
 
 ## Guarded Git commands
 

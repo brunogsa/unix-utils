@@ -38,13 +38,14 @@ def arguments():
     return args
 
 
-def git(*args, index=None, directory=None):
+def git(*args, index=None, directory=None, worktree=None, data=None):
     environment = os.environ.copy()
     if index:
         environment["GIT_INDEX_FILE"] = str(index)
     if directory:
-        environment.update(GIT_DIR=str(directory), GIT_WORK_TREE=str(Path.cwd()))
-    return subprocess.check_output(["git", "--literal-pathspecs", *args], env=environment)
+        environment.pop("GIT_COMMON_DIR", None)
+        environment.update(GIT_DIR=str(directory), GIT_WORK_TREE=str(worktree))
+    return subprocess.check_output(["git", "--literal-pathspecs", *args], cwd=worktree, env=environment, input=data)
 
 
 def revision(name, **location):
@@ -57,6 +58,8 @@ def staged_paths(parent, index):
 
 
 def validate_selection(parent, paths, shared):
+    if os.access(repository_path("--git-path", "hooks/post-index-change"), os.X_OK):
+        raise ValueError("Use a separate checkout for a post-index-change hook that can run during inspection.")
     if revision("HEAD") != parent:
         raise ValueError("HEAD changed. Inspect the selection again.")
     if len(paths) != len(set(paths)) or set(paths) & staged_paths(parent, shared):
@@ -99,20 +102,59 @@ def message_options(messages):
     return options
 
 
+def repository_path(*options):
+    return Path(os.fsdecode(git("rev-parse", "--path-format=absolute", *options).rstrip(b"\n")))
+
+
+def configure_hooks(common, metadata):
+    hooks = repository_path("--git-path", "hooks")
+    if hooks == common / "hooks":
+        if hooks.is_dir():
+            shutil.copytree(hooks, metadata / "hooks")
+        hooks = metadata / "hooks"
+    elif hooks.is_relative_to(Path.cwd()):
+        isolated = metadata.parent / hooks.relative_to(Path.cwd())
+        for hook in hooks.glob("*"):
+            if os.access(hook, os.X_OK) and not os.access(isolated / hook.name, os.X_OK):
+                raise ValueError(f"The reviewed tree lacks the executable hook {hook.name}.")
+        hooks = isolated
+    git("config", "--file", metadata / "config", "core.hooksPath", str(hooks))
+
+
+def hook_checkout(args, directory):
+    common = repository_path("--git-common-dir")
+    metadata = directory / ".git"
+    (metadata / "refs").mkdir(parents=True)
+    info = metadata / "objects/info"
+    info.mkdir(parents=True)
+    (info / "alternates").write_bytes(os.fsencode(common / "objects") + b"\n")
+    (metadata / "HEAD").write_text(args.parent + "\n")
+    shutil.copyfile(common / "config", metadata / "config")
+    worktree_config = repository_path("--absolute-git-dir") / "config.worktree"
+    if worktree_config.exists():
+        shutil.copyfile(worktree_config, metadata / "config.worktree")
+    git("read-tree", "--reset", "-u", args.tree, directory=metadata, worktree=directory)
+    configure_hooks(common, metadata)
+    return metadata
+
+
 def checked_commit(args, directory):
-    index = directory / "index"
-    if selection_tree(args.parent, args.paths, index) != args.tree:
+    if selection_tree(args.parent, args.paths, directory / "selection") != args.tree:
         raise ValueError("The working files differ from the approved tree.")
-    common = git("rev-parse", "--path-format=absolute", "--git-common-dir")
-    (directory / "commondir").write_bytes(common)
-    (directory / "HEAD").write_text(args.parent + "\n")
-    git("commit", "-q", *message_options(args.messages), index=index, directory=directory)
-    candidate = revision("HEAD", directory=directory)
-    actual = git("show", "-s", "--format=%P %T", candidate).decode().split()
+    checkout = directory / "review"
+    metadata = hook_checkout(args, checkout)
+    location = dict(directory=metadata, worktree=checkout)
+    git("commit", "-q", *message_options(args.messages), **location)
+    candidate = revision("HEAD", **location)
+    actual = git("show", "-s", "--format=%P %T", candidate, **location).decode().split()
     if actual != [args.parent, args.tree]:
         raise ValueError("A hook changed the approved parent or tree.")
-    if git("write-tree", index=index).decode().strip() != args.tree:
+    if git("write-tree", **location).decode().strip() != args.tree:
         raise ValueError("A hook changed the approved index.")
+    git("diff-files", "--quiet", **location)
+    content = git("cat-file", "commit", candidate, **location)
+    if git("hash-object", "-w", "-t", "commit", "--stdin", data=content).decode().strip() != candidate:
+        raise ValueError("The stored commit differs from the checked commit.")
     return candidate
 
 
@@ -141,23 +183,49 @@ def prepare_selection(args, shared, directory):
     return candidate, pending.read_bytes()
 
 
+def update_head(shared, checkout, target, expected, reason):
+    git("update-ref", "-m", reason, "HEAD", target, expected,
+        directory=shared.parent, worktree=checkout, index=checkout / ".git/index")
+
+
+def owns_lock(stream):
+    try:
+        return os.path.samestat(os.lstat(stream.name), os.fstat(stream.fileno()))
+    except FileNotFoundError:
+        return False
+
+
+def install_index(shared, stream, checkout, candidate, parent):
+    try:
+        if not owns_lock(stream):
+            raise ValueError("The index lock changed while updating HEAD.")
+        Path(stream.name).replace(shared)
+    except (OSError, ValueError) as error:
+        try:
+            update_head(shared, checkout, parent, candidate, "Restore HEAD after index failure")
+        except (OSError, subprocess.CalledProcessError) as failure:
+            raise ValueError(
+                f"Index installation failed after publishing {candidate}. Inspect HEAD before retrying."
+            ) from failure
+        raise ValueError(f"Index installation failed. Restored HEAD to {parent}.") from error
+
+
 def commit(args, shared):
     lock = shared.with_name("index.lock")
-    with lock.open("xb") as stream:
+    with tempfile.TemporaryDirectory() as directory, lock.open("xb") as stream:
         try:
             original = shared.read_bytes()
-            with tempfile.TemporaryDirectory(dir=shared.parent) as directory:
-                candidate, updated = prepare_selection(args, shared, Path(directory))
-                stream.write(updated)
-                stream.flush()
-            if shared.read_bytes() != original or not os.path.samestat(lock.stat(), os.fstat(stream.fileno())):
+            candidate, updated = prepare_selection(args, shared, Path(directory))
+            stream.write(updated)
+            stream.flush()
+            if shared.read_bytes() != original or not owns_lock(stream):
                 raise ValueError("The shared index or its lock changed during checks.")
-            git("update-ref", "-m", f"commit: {args.messages[0]}", "HEAD", candidate, args.parent)
-        except BaseException:
-            if lock.exists() and os.path.samestat(lock.stat(), os.fstat(stream.fileno())):
+            checkout = Path(directory) / "review"
+            update_head(shared, checkout, candidate, args.parent, f"commit: {args.messages[0]}")
+            install_index(shared, stream, checkout, candidate, args.parent)
+        finally:
+            if owns_lock(stream):
                 lock.unlink()
-            raise
-        lock.replace(shared)
     print(candidate)
 
 

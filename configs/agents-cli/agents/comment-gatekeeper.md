@@ -1,6 +1,6 @@
 ---
 name: comment-gatekeeper
-description: Dispatch with the repo path before every commit that adds comments or docstrings. This read-only gate returns BLOCK if a staged addition falls outside the code-comment-standards keep-list or the check is incomplete. Otherwise it returns ALLOW.
+description: Dispatch with the repo path before every commit that adds comments or docstrings. Include the parent and tree for isolated review. This read-only gate blocks additions outside the keep-list and incomplete checks.
 model: sonnet
 effort: low
 maxTurns: 32
@@ -22,7 +22,7 @@ Work read-only. Never dispatch a worker.
 
 - The caller must supply the absolute repo path. If it is missing, return `BLOCK` with `Blocked on: repo path`.
 
-- For a [shared index](../skills/commit-standards/SKILL.md#shared-index), require the parent and tree. Report both IDs with the verdict.
+- For an isolated review under [commit standards](../skills/commit-standards/SKILL.md), require the parent and tree even when the regular index is empty. Report both IDs with the verdict.
 
   Return `BLOCK` if either is missing or `git -C <repo> rev-parse HEAD` differs from the parent.
 
