@@ -131,9 +131,11 @@ def money_findings(cost):
     for name, tokens in sorted(cost["unpriced_tokens"].items()):
         findings.append(f"Excluded from the dollar estimate: {name} ({tokens:,} tokens).")
     skills = cost["by_skill"]
-    for name, count in cost["skill_loads"].most_common():
-        findings.append(f"Skill {name} · ${skills[name]:.4f} estimated across {count} observed loads.")
-    if skills:
+    loads = cost["skill_loads"]
+    for name, count in loads.most_common():
+        estimate = f"${skills[name]:.4f} estimated across" if name in skills else "cost unavailable for"
+        findings.append(f"Skill {name} · {estimate} {count} observed load{'s' if count != 1 else ''}.")
+    if loads:
         findings.append("Skill costs overlap with model and subagent totals. Coverage follows recorded skill loads.")
     else:
         findings.append("No skill loads were found in the available records.")

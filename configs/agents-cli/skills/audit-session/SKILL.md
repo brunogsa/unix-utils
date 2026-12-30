@@ -22,7 +22,7 @@ Read the JSON as estimates. The script clips descendant activity to the main win
 
 Inspect the longest phases under `Bottlenecks`, explicit waits under `Unnecessary` and exact repeated calls under `Duplicates`. Check the evidence before calling a retry or wait wasteful. The report omits commands and tool output.
 
-For review results, pass `--review-yield FILE` with a JSON array of rounds. Include `round`, the revision hash in `revision`, integer counts for `confirmed`, `rejected`, `regressions` and `resolutions`, and a number or `null` for `elapsed_seconds`. These external rounds lack timestamps. Only a full-session report uses their combined duration for the review phase.
+For review results, pass `--review-yield FILE` with a JSON array of rounds. Include `round`, the revision hash in `revision`, integer counts for `confirmed`, `rejected`, `regressions` and `resolutions`, and a number or `null` for `elapsed_seconds`. The report keeps these rounds in `review_yield` because they lack timestamps. Only timed transcript calls contribute to the review phase.
 
 ## Choose the session
 

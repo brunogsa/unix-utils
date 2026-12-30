@@ -12,7 +12,7 @@ from pathlib import Path
 
 from audit_time import merge_intervals
 from session_transcripts import require_session
-from usage_report_core import billing_id, cache_writes, iter_records, parse_ts
+from usage_report_core import billing_id, cache_writes, iter_records, iter_text_payloads, parse_ts
 
 SCRIPTS = Path(__file__).resolve().parent
 CODEX = runpy.run_path(str(SCRIPTS / "audit-codex-session.py"))
@@ -68,9 +68,10 @@ class Trace:
         call = self.pending.pop(key, None)
         if call and epoch >= call[0]:
             self.calls.append((*call, epoch))
-        for match in CAPACITY.finditer(str(output).replace("\\n", "\n")):
-            fields = ("machine_offer", "task_allowance", "granted_workers", "lock_wait_ms", "capacity_wait_ms")
-            self.capacity.append((epoch, dict(zip(fields, map(int, match.groups())))))
+        fields = ("machine_offer", "task_allowance", "granted_workers", "lock_wait_ms", "capacity_wait_ms")
+        for text in iter_text_payloads(output):
+            for match in CAPACITY.finditer(text.replace("\\n", "\n")):
+                self.capacity.append((epoch, dict(zip(fields, map(int, match.groups())))))
 
 
 def codex_tool(trace, *, epoch, item):
@@ -241,7 +242,7 @@ def work_summary(calls, *, start, end):
         else:
             seen[signature] = f"{phase} call {len(seen) + 1}"
     durations = {phase: seconds(phases[phase]) if phase in phases else None for phase in (*PHASES, "execution")}
-    waits = {"explicit waits": phases["waits"]} if phases["waits"] else {}
+    waits = {"explicit waits": phases["waits"]} if "waits" in phases else {}
     return {
         "phase_seconds": durations,
         "Bottlenecks": ranked(phases),
@@ -260,9 +261,6 @@ def breakdown(*, root, children, since, reviews):
     capacity = [(epoch, data) for trace in traces for epoch, data in trace.capacity if start <= epoch <= end]
     calls = (call for trace in traces for call in trace.calls)
     report = work_summary(calls, start=start, end=end)
-    if reviews and since is None:
-        elapsed = [row["elapsed_seconds"] for row in reviews]
-        report["phase_seconds"]["review"] = sum(elapsed) if None not in elapsed else None
     report.update({
         "wall_seconds": end - start,
         "overlap_seconds": seconds(clipped(spans, start=start, end=end)),
