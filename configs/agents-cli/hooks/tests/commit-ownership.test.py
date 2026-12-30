@@ -185,6 +185,44 @@ def test_refuse_an_empty_inspection_even_with_another_file_staged(shared):
 
 
 class TestOwnershipRepair:
+    def test_commit_requires_the_reviewed_pre_commit_hook_to_match_the_active_hook(
+        self, shared, monkeypatch, tmp_path_factory,
+    ):
+        hook = shared / ".githooks/pre-commit"
+        hook.parent.mkdir()
+        reviewed = '#!/bin/sh\ngit write-tree > "$CHECKED_TREE"\nexit 0\n'
+        hook.write_text(reviewed)
+        hook.chmod(0o755)
+        setup = {"GIT_INDEX_FILE": str(shared / ".git/hook-index")}
+        git(shared, "read-tree", "HEAD", **setup)
+        git(shared, "add", ".githooks/pre-commit", **setup)
+        git(shared, "commit", "-qm", "Install release check", **setup)
+        git(shared, "restore", "--staged", ".githooks/pre-commit")
+        git(shared, "config", "core.hooksPath", ".githooks")
+        checked_tree = tmp_path_factory.mktemp("hook-output") / "checked-tree"
+        monkeypatch.setenv("CHECKED_TREE", str(checked_tree))
+        parent = revision(shared, "HEAD")
+        tree = review_tree(shared)
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        before = selection(shared)
+
+        refused = commit(shared, parent, tree)
+
+        assert refused.returncode != 0, "Commit used an outdated pre-commit hook"
+        assert revision(shared, "HEAD") == parent
+        assert selection(shared) == before
+        assert not checked_tree.exists()
+
+        hook.write_text(reviewed)
+        accepted = commit(shared, parent, tree)
+
+        assert accepted.returncode == 0, accepted.stderr
+        assert checked_tree.read_text().strip() == tree
+        assert revision(shared, "HEAD^{tree}") == tree
+        assert sibling_selection(shared) == before[0]
+        assert git(shared, "show", f":{OWNED}") == APPROVED
+        assert (shared / OWNED).read_bytes() == APPROVED
+
     def test_failing_hook_reads_the_reviewed_files_and_leaves_the_callers_edits_intact(
         self, shared, monkeypatch, tmp_path_factory,
     ):
