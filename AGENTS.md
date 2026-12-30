@@ -12,7 +12,45 @@ Keep shared scripts and configuration portable. Prefer OS-independent paths. If 
 
 ## Setup and repository layout
 
-Run [`./install.sh`](install.sh) to set up or update the workstation. It detects the OS and needs no companion repos. It replaces `~/.config/copyq`, so check for local data before running it.
+Run [`./install.sh`](install.sh) only for workstation setup or refresh. It changes system packages and home directory links, replaces `~/.config/copyq` and runs `npm install` for both local tool directories. Back up local CopyQ data first.
+
+### Prepare a fresh clone for tests
+
+On macOS or Linux, use Python 3, pipx, Node.js 22.x from 22.22.2 onward and npm. From the trusted clone root, check readiness without writing files.
+
+```bash
+python3 configs/agents-cli/scripts/check-test-readiness.py
+```
+
+Install pipx with `brew install pipx` on macOS or `sudo apt install pipx` on Ubuntu. Run `pipx ensurepath` and reopen the shell. Follow [install.sh](install.sh) for missing quality and lint tools such as ShellCheck, shfmt and shellmetrics.
+
+Both Python 3 and pytest's pipx environment need PyYAML and markdown-it-py. If the OS manages Python, activate a virtual environment and omit `--user`.
+
+```bash
+python3 -m pip install --user PyYAML 'markdown-it-py>=3,<5'
+pipx install pytest
+pipx inject pytest PyYAML 'markdown-it-py>=3,<5' pytest-xdist
+pipx install 'lizard>=1.26.0'
+pipx install ruff
+pipx install import-linter==2.16
+```
+
+For the quality tools and TypeScript scanner, run the corresponding command for each absent private `node_modules` directory. Never run these commands over existing or shared installs. `npm ci` removes installed packages before restoring the pinned versions.
+
+```bash
+npm ci --ignore-scripts --prefix configs/agents-cli/scripts/quality_metrics/node_tools
+npm ci --ignore-scripts --prefix configs/agents-cli/tools/doc-format
+```
+
+For a newly created, trusted, private disposable worktree, follow [git-worktrees](configs/agents-cli/skills/git-worktrees/SKILL.md). Immediately after lifecycle `inspect` succeeds, run this command from that worktree's root with its reservation values.
+
+```bash
+python3 configs/agents-cli/scripts/check-test-readiness.py --prepare-owned RUN ITEM SLOT
+```
+
+Rerun the read-only check before [testing](#testing).
+
+### Repository layout
 
 [`configs/`](configs/) holds the shared CopyQ and Espanso configurations and Xubuntu's XFCE shortcuts.
 
