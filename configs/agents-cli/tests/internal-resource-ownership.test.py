@@ -12,9 +12,9 @@ CALLERS = ("address-ai-comments", "address-pr-comments", "address-verdicts")
 LINK = re.compile(r"\]\(([^)#]+\.md)(?:#[^)]*)?\)")
 
 
-def audit(root):
+def audit(root, *names):
     return subprocess.run(
-        [sys.executable, str(CHECKERS / "check-resource-links.py"), str(root / "skills")],
+        [sys.executable, str(CHECKERS / "check-resource-links.py"), str(root / "skills"), *names],
         capture_output=True, text=True,
     )
 
@@ -32,6 +32,56 @@ def shared_reader(tmp_path):
     write(tmp_path, "internal-skills/inspect/SKILL.md", "[Sample](references/sample.md)")
     write(tmp_path, "internal-skills/inspect/references/sample.md", "Example")
     return tmp_path
+
+
+def test_naming_all_public_skills_reports_the_same_orphan_even_with_ignored_directories(shared_reader):
+    subprocess.run(["git", "init", "-q", str(shared_reader)], check=True)
+    write(shared_reader, ".gitignore", "skills/local/\n")
+    write(shared_reader, "skills/local/SKILL.md", "Local")
+    write(shared_reader, "skills/second/SKILL.md", "Public")
+    write(shared_reader, "internal-skills/unused/SKILL.md", "Unused")
+
+    full = audit(shared_reader)
+    named = audit(shared_reader, "second", "read")
+
+    assert full.returncode == 1, full
+    assert "internal-skills/unused/SKILL.md: unreachable from public skills" in full.stdout
+    assert named.returncode == 1, named
+    assert named.stdout == full.stdout
+
+
+def test_partial_audit_allows_a_helper_used_by_an_unselected_skill(shared_reader):
+    write(shared_reader, "skills/second/SKILL.md", "Public")
+
+    result = audit(shared_reader, "second")
+
+    assert result.returncode == 0, result
+    assert "read:" not in result.stdout
+
+
+@pytest.mark.parametrize("asset", ["assets/flowchart.md", "references/example-guide.md"])
+def test_diagrams_and_examples_report_broken_links_but_cannot_call_a_helper(shared_reader, asset):
+    write(shared_reader, "skills/read/SKILL.md", f"[Illustration]({asset})")
+    write(
+        shared_reader, "skills/read/" + asset,
+        "[Guide](../../../internal-skills/inspect/SKILL.md) [Missing](missing.md)",
+    )
+
+    result = audit(shared_reader)
+
+    assert result.returncode == 1, result
+    assert f"read: broken {asset} -> missing.md" in result.stdout
+    assert "internal-skills/inspect/SKILL.md: unreachable from public skills" in result.stdout
+
+
+def test_nested_workflow_reference_can_call_a_helper_even_when_a_diagram_mentions_it(shared_reader):
+    write(shared_reader, "skills/read/SKILL.md", "[Steps](references/steps.md) [Diagram](assets/flowchart.md)")
+    for path in ("references/steps.md", "assets/flowchart.md"):
+        write(shared_reader, "skills/read/" + path, "[Inspect](../../../internal-skills/inspect/SKILL.md)")
+
+    result = audit(shared_reader)
+
+    assert result.returncode == 0, result
 
 
 @pytest.mark.parametrize("orphan", ["unused/SKILL.md", "inspect/references/unused.md"])

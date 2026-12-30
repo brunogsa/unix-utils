@@ -67,6 +67,23 @@ def test_owner_public_calls_and_a_quoted_fixture(skills, scan):
     assert scan(skills) == 0
 
 
+@pytest.mark.parametrize("public_root", ["missing", "skills", "agents"])
+def test_internal_helpers_cannot_replace_a_missing_or_empty_public_skill_inventory(tmp_path, public_root):
+    helper = tmp_path / "internal-skills/inspect/SKILL.md"
+    helper.parent.mkdir(parents=True)
+    helper.write_text("# Inspect\n")
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "agents/reviewer.md").write_text("# Reviewer\n")
+
+    result = subprocess.run(
+        [sys.executable, str(CHECKER), str(tmp_path / public_root)], text=True, capture_output=True,
+    )
+
+    assert result.returncode == 2, result
+    assert str(tmp_path / public_root) in result.stderr
+
+
 def test_empty_skill_tree_is_an_error(tmp_path):
     result = subprocess.run(
         [sys.executable, str(CHECKER), str(tmp_path)], text=True, capture_output=True,

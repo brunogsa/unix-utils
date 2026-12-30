@@ -258,6 +258,29 @@ def test_codex_refuses_unmanaged_resources_before_installing_other_links(
     assert not sudo_log.exists()
 
 
+@pytest.mark.parametrize("destination", RESOURCE_LINKS)
+def test_codex_rejects_a_broken_link_that_normalizes_to_the_source_before_any_writes(
+    home, repo, destination, run_install, sudo_log,
+):
+    path = home / destination
+    path.parent.mkdir()
+    target = repo / HARNESS / "missing" / ".." / destination.name
+    path.symlink_to(target)
+    before = path.lstat().st_ctime_ns
+    assert not path.exists()
+
+    result = run_install()
+
+    assert result.returncode != 0, result
+    assert str(path) in result.stderr
+    assert path.readlink() == target
+    assert path.lstat().st_ctime_ns == before
+    assert list(home.iterdir()) == [path.parent]
+    assert list(path.parent.iterdir()) == [path]
+    assert not (repo / SYSTEM_CONFIG_SOURCE).exists()
+    assert not sudo_log.exists()
+
+
 def test_should_link_the_codex_instructions_agents_and_skills_to_the_harness_folder(home, repo, run_install):
     result = run_install(separate_process=True)
 

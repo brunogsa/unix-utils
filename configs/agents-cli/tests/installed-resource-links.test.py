@@ -191,6 +191,40 @@ def test_codex_preflight_failure_exits_before_changing_claude_files(home, instal
     assert conflict.read_text() == "unmanaged"
 
 
+def test_install_preserves_usable_relative_links_to_the_same_resource_directories(home, source, install):
+    for location in LINKS:
+        destination = home / location
+        destination.parent.mkdir(exist_ok=True)
+        destination.symlink_to(os.path.relpath(source / location.name, destination.parent))
+    before = resource_snapshot(home)
+
+    result = install()
+
+    assert result.returncode == 0, result
+    assert resource_snapshot(home) == before
+    for location in LINKS:
+        assert (home / location).samefile(source / location.name)
+
+
+@pytest.mark.parametrize("location", LINKS)
+def test_broken_links_that_normalize_to_a_resource_stop_the_install_before_either_client_changes(
+    home, source, install, location,
+):
+    conflict = home / location
+    conflict.parent.mkdir()
+    conflict.symlink_to(source / "missing" / ".." / location.name)
+    assert not conflict.exists()
+    before = state(home)
+
+    result = install()
+
+    assert result.returncode != 0, result
+    assert str(conflict) in result.stderr
+    assert state(home) == before
+    assert not (home / "etc").exists()
+    assert not (source / ".generated/codex-config/config.toml").exists()
+
+
 @pytest.mark.parametrize("location", LINKS)
 @pytest.mark.parametrize("kind", ["file", "directory", "wrong-link"])
 def test_preserve_unmanaged_files_directories_and_wrong_links_at_every_destination(home, install, location, kind):
