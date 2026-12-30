@@ -1,14 +1,24 @@
 # Shared validation
 
+## Heavy commands
+
+Run cheap checks first. Claim shared CPU for every authorized heavy command. In check-once, supply this argv after `--`.
+
+- For unix-utils tests, `./configs/agents-cli/run-tests.py` claims capacity itself.
+
+- Otherwise use `python3 ~/unix-utils/configs/agents-cli/scripts/run-with-capacity.py --cpu 1 --memory-mib 512 -- COMMAND...`. Size both estimates for peak demand including children.
+
+For exclusive resources only, add `--slot NAME` before the wrapper's `--`. Use one name per resource across sessions and worktrees. Omit `--slot` for unix-utils. Hold and report refusals.
+
 ## Reviewed commit
 
-Complete [proof review preparation](../../proof-review/SKILL.md) before dispatch. Give everyone the final inventory with receipts, CI evidence or reasons for missing results. The coordinator runs shared checks.
+The coordinator runs [shared checks](../../proof-review/SKILL.md). Before dispatch share inventory, receipts, CI evidence and gaps.
 
-Run cheap checks first. Share one run directory per pinned revision and input set across review, repo-green and delivery. Keep one clean detached checkout and run directory per pinned base. Serialize identical requests through [proof-review](../../proof-review/SKILL.md).
+Review, repo-green and delivery share one run directory per pinned revision and input set. Keep one clean detached checkout and run directory per pinned base. Serialize identical requests through [proof-review](../../proof-review/SKILL.md).
 
-Compare final and base with separate check-once calls. Avoid automatic `--base-cwd`. Assign distinct output paths, including JUnit reports, per revision, command and fresh attempt. Reuse paths within each attempt.
+Run check-once separately for final and base. Avoid automatic `--base-cwd`. Give each revision, command and attempt distinct, stable output paths including JUnit reports.
 
-Retain prior logs and reports. Share base receipts and keep the detached checkout until all consumers finish.
+Share base receipts. Retain logs and reports. Keep the checkout until all consumers finish.
 
 ```sh
 python3 <proof-review-dir>/scripts/run-check-once.py \
@@ -16,28 +26,27 @@ python3 <proof-review-dir>/scripts/run-check-once.py \
   --scope <scope> --environment <environment> -- <exact argv>
 ```
 
-For [result reuse](https://bazel.build/remote/caching), verify identical repository, checkout, commit, working directory, command, scope, environment key and inherited environment hash. Check tools, fixtures, dependencies, configuration and the intact log. Preserve failed receipts for diagnosis. Refresh affected checks in a fresh directory on changed or uncertain inputs.
+For [reuse](https://bazel.build/remote/caching), verify identical repository, checkout, commit, working directory, command, scope, environment key and inherited environment hash. Check tools, fixtures, dependencies, configuration and log integrity. Preserve failed receipts. Rerun affected checks in a fresh directory for changed or uncertain inputs.
 
-For unix-utils use `./configs/agents-cli/run-tests.py`. For other heavy commands put `python3 ~/unix-utils/configs/agents-cli/scripts/run-with-capacity.py --cpu 1 --memory-mib 512 -- COMMAND...` inside the runner's argv. Adjust estimates to peak demand.
-
-Save discovery and execution reports outside the repo. Where authorized, wrap `pytest --collect-only -q -n 0` in the capacity command from `configs/agents-cli`. Retain complete stdout with every collected ID. Run `run-tests.py -- --junitxml=<absolute-report-path>`. Verify each outcome against the manifest.
+Save reports outside the repo. Where authorized, wrap `pytest --collect-only -q -n 0` from `configs/agents-cli` with the capacity command. Keep complete stdout including every ID. Run `run-tests.py -- --junitxml=<absolute-report-path>`. Verify each outcome against the manifest.
 
 ## Repair checks
 
-For repairs and corrections, require [repair check selection](../../proof-review/SKILL.md) per original ID before worker handoff, rerun or reuse. Check the returned plan and current proof against each authorized behavior and affected callers.
+For repairs and corrections, [select checks](../../proof-review/SKILL.md) per original ID before handoff, rerun or reuse. Verify the returned plan and current proof against each authorized behavior and affected callers.
 
 ## Final commit
 
-Keep focused verification per ID. Once otherwise ready, require one passing full run per PR or milestone at the integrated final SHA where mandated. Share identical final receipts across gates.
+Verify each ID. Once otherwise ready, require one passing full run per PR or milestone at the integrated final SHA where mandated. Share identical receipts across gates.
 
 Reconcile base and final inventories with execution reports. Hold unexplained losses, including prior passes, skips and missing targets.
 
-After full-run failure, preserve evidence and finish focused repairs. Before scheduling another full run, the coordinator requires fresh independent verification of selected fixes and their effects. Retain attempts and review budgets. Each new SHA needs fresh final proof.
+After full-run failure, preserve evidence and finish focused repairs. Before rescheduling, the coordinator requires fresh independent verification of selected fixes and their effects. Retain attempts and review budgets. Each SHA needs fresh final proof.
 
 For §6, pass `quality-gate-run-dir: <RUN_DIR>` in this session. The main agent handles the final `--test-cmd` and named integration proofs accepted from `/address-verdicts`.
-Give workers the exact commands and scopes for any lint or type checks the gate accepts for final validation.
 
-Before validation, record the full final HEAD as `<FINAL_HEAD>`. At that SHA, use [proof-review's shared runner](../../proof-review/SKILL.md) for the supplied test command and accepted lint or type checks.
+Give workers exact commands and scopes for accepted lint and type checks.
+
+Record the full final HEAD as `<FINAL_HEAD>`. Validate that SHA through [proof-review's runner](../../proof-review/SKILL.md) for the supplied test command and accepted lint or type checks.
 
 Each accepted check needs a passing receipt with `exit_code: 0`, `problem: null` and a readable log. Reuse only on a full execution identity match.
 If one command covers multiple accepted checks, use its receipt and output for each.

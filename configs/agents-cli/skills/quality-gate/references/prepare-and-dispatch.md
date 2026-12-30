@@ -2,6 +2,8 @@
 
 ## Prepare once
 
+Apply [shared capacity](shared-validation.md#heavy-commands) throughout preparation, including proof, baselines and checker retries.
+
 Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. Add `Prepared CI evidence: <ci-evidence.json>` or its absence reason to proof.
 
 1. Pin the repository root, merge base, reviewed SHA, and comparison start. Write the context with [prepare-review-context](../../prepare-review-context/SKILL.md).
@@ -61,25 +63,13 @@ Workers record evidence gaps and check available artifacts.
 
 ## Machine headroom before each leg
 
-Before starting each leg, retry or checker run, run `~/unix-utils/configs/agents-cli/scripts/check-machine-headroom.py --wait && <start the leg>`.
+Before each leg, retry or checker run, require GO from `~/unix-utils/configs/agents-cli/scripts/check-machine-headroom.py --wait`. GO covers simultaneous starts. It reserves no CPU.
 
-- Wait for exit 0 (GO), valid turn-wide. Allow three consecutive calls over 30 minutes with increasing backoff (540s default, foreground Bash limit 10 minutes).
+- Wait for exit 0 (GO). Allow three consecutive calls over 30 minutes with increasing backoff (540s default, foreground Bash limit 10 minutes).
+
 - After three calls without GO count one failed leg or run in §4. Waiting workers report stderr retry lines for the coordinator to show the user.
 
-- Tell every leg to serialize heavy commands (tests, types, lint, builds) under one shared lock. Use one Bash call and lock per command.
-
-  ```sh
-  until mkdir <RUN_DIR>/heavy.lock 2>/dev/null; do sleep 15; done
-  trap 'rm -rf <RUN_DIR>/heavy.lock' EXIT
-  printf '%s %s ' '<leg label>' $$ > <RUN_DIR>/heavy.lock/owner; date -u +%Y-%m-%dT%H:%M:%SZ >> <RUN_DIR>/heavy.lock/owner
-  <cmd> > <out> 2>&1
-  ```
-
-- Tell each leg to wait for others' locks and report stalls on return after waiting 30 minutes. Never take over or remove locks by age.
-
-  Only the coordinator may clear one after `kill -0 <pid>` fails for the `owner` PID.
-
-  A worker once deleted a 13-minute-old lock Jest still held, forcing a machine reset.
+Give every leg and retry the [heavy command rules](shared-validation.md#heavy-commands) for permitted checks. Keep reviewers report-only. The coordinator runs shared checks. Report stalls of 30 minutes on return. Never take over or remove locks by age.
 
 ## What to tell each leg about writes
 

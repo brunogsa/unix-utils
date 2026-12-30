@@ -46,7 +46,7 @@ Use [git-worktrees](../../git-worktrees/SKILL.md) with delegated slots for fresh
 
 Create and inspect clean detached worktrees at pinned commits in the same repository. Store logs and receipts outside disposable worktrees.
 
-Follow the gate's [headroom and heavy-command rules](../../quality-gate/SKILL.md) for checks.
+Apply [`/quality-gate shared-validation`](../../quality-gate/SKILL.md) and §3 headroom before checks and retries.
 
 Skip mutation testing during proof preparation for quality-gate. The coordinator handles mutation testing separately under its metrics policy.
 
