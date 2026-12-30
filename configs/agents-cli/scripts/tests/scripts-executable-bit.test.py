@@ -25,6 +25,7 @@ GIT_EXECUTABLE_MODE = "100755"
 SHEBANG = "#!"
 
 SKILLS_DIR = SCRIPTS_DIR.parent / "skills"
+INTERNAL_SKILLS_DIR = SCRIPTS_DIR.parent / "internal-skills"
 
 # synced/ holds vendored third-party skills and .trash/
 # holds discarded ones - neither is a skill this repo
@@ -59,7 +60,7 @@ def _shebang_carrying_script_names():
     return sorted(names)
 
 
-def _shebang_carrying_skill_script_paths():
+def _shebang_carrying_skill_script_paths(skills_dir):
     """Return the repo-relative paths of the files git tracks
     directly in a skill's `scripts/` directory
     (`skills/<skill>/scripts/<file>`) whose first line is a
@@ -71,7 +72,7 @@ def _shebang_carrying_skill_script_paths():
     `.trash/` is discarded, so neither is a skill this repo
     ships."""
     listed = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "ls-files", "--", str(SKILLS_DIR.relative_to(REPO_ROOT))],
+        ["git", "-C", str(REPO_ROOT), "ls-files", "--", str(skills_dir.relative_to(REPO_ROOT))],
         capture_output=True,
         text=True,
         check=True,
@@ -81,7 +82,7 @@ def _shebang_carrying_skill_script_paths():
     for relative_path in listed.stdout.splitlines():
         path = REPO_ROOT / relative_path
         skill_dir = path.parent.parent
-        if path.parent.name != "scripts" or skill_dir.parent != SKILLS_DIR:
+        if path.parent.name != "scripts" or skill_dir.parent != skills_dir:
             continue
 
         if skill_dir.name in EXCLUDED_SKILL_DIRS:
@@ -148,15 +149,17 @@ class TestClaudeScriptsExecutableBit(unittest.TestCase):
         self.assertEqual(non_executable, [])
 
     def test_should_record_every_shebang_carrying_script_directly_under_a_skill_scripts_directory_as_executable_in_git(self):
-        paths = _shebang_carrying_skill_script_paths()
+        public_paths = _shebang_carrying_skill_script_paths(SKILLS_DIR)
+        internal_paths = _shebang_carrying_skill_script_paths(INTERNAL_SKILLS_DIR)
 
         # Anti-vacuity: an empty discovery would pass
         # the loop below while proving nothing at all
         # about the skills' scripts directories.
-        self.assertGreater(len(paths), 1, "no runnable skill scripts discovered")
+        self.assertGreater(len(public_paths), 1, "expected multiple runnable public skill scripts")
+        self.assertTrue(internal_paths, "no runnable internal skill scripts discovered")
 
         modes = _index_modes()
         non_executable = [
-            path for path in paths if _git_recorded_mode(path, modes) != GIT_EXECUTABLE_MODE
+            path for path in public_paths + internal_paths if _git_recorded_mode(path, modes) != GIT_EXECUTABLE_MODE
         ]
         self.assertEqual(non_executable, [])
