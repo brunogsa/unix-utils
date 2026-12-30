@@ -109,7 +109,6 @@ class TestReinjection:
             f"Tasklist: {deploy_chain_tasklist}\n"
             "Open tasks:\n"
             "#2 [in_progress] [Task] Write the CLI\n"
-            "#3 [pending] [Task] Deploy 🔒 blocked by #2\n"
             f"{EDIT_LINE}\n"
             f"{SKILL_LINE}\n"
             "\n"
@@ -160,6 +159,59 @@ class TestReinjection:
             f"{EDIT_LINE}\n"
             f"{SKILL_LINE}\n"
         )
+
+    @pytest.mark.parametrize("source", ["compact", "resume"])
+    def test_recovery_slice_keeps_current_decisions_and_the_notes_path(self, scratchpad, session_id, source):
+        notes = scratchpad / "notes.md"
+        current = "## Decisions\n\n- Pause deployment until Ana approves.\n"
+        original = current + "\n## History through 30 December\n\n- Deploy immediately.\n"
+        notes.write_text(original, encoding="utf-8")
+
+        context = additional_context(run_hook(session_start(source, session_id)))
+
+        assert f"Notes: {notes}\n{current}" in context
+        assert "Deploy immediately" not in context
+        assert notes.read_text(encoding="utf-8") == original
+
+    def test_recovery_slice_keeps_progress_active_tasks_direct_blockers_and_first_ready_task_per_pr(
+        self, scratchpad, session_id
+    ):
+        tasklist = scratchpad / "tasklist.md"
+        backlog = "".join(
+            f"### {i}. [#{i}][Task] PR-7 · Backlog item {i}\n\n**Status**: pending\n\n"
+            for i in range(11, 211)
+        )
+        original = (
+            "<!-- tasklist last-id: 210 -->\n\n"
+            "<!-- tasklist progress -->\n## Progress\n\n"
+            "**Tasks** 1 completed · 2 in progress · 207 pending · 0 canceled\n\n"
+            "**Verified** Dependencies installed\n\n**Remaining** Check fixtures\n\n"
+            "**Next** Check migration safety\n"
+            "<!-- /tasklist progress -->\n\n"
+            "### ◼ 1. [#1][Task][Important] PR-7 · M03 · T9 · Move intake\n\n"
+            "**Status**: in_progress\n\n**Blocked by**: #3, #4\n\n"
+            "### ◼ 2. [#2][Task] PR-8 · Verify checkout\n\n**Status**: in_progress\n\n"
+            "### 🔒 3. [#3][Task] Rebuild fixture\n\n**Status**: pending\n\n**Blocked by**: #8\n\n"
+            "### ✓ 4. [#4][Task] Install dependencies\n\n**Status**: completed\n\n"
+            "### 🔒 5. [#5][Task] PR-7 · Publish\n\n**Status**: pending\n\n**Blocked by**: #1\n\n"
+            "### 6. [#6][Task] PR-7 · Test parser\n\n**Status**: pending\n\n"
+            "### 7. [#7][Task] PR-8 · Test hooks\n\n**Status**: pending\n\n"
+            "### 8. [#8][Task] Prepare fixtures\n\n**Status**: pending\n\n"
+            "### 9. [#9][Task] More fixtures\n\n**Status**: pending\n\n"
+            "### 10. [#10][Task] PR-9 · Future work\n\n**Status**: pending\n\n"
+            + backlog
+        )
+        tasklist.write_text(original, encoding="utf-8")
+
+        context = additional_context(run_hook(session_start("compact", session_id)))
+
+        assert f"Tasklist: {tasklist}" in context
+        assert "**Next** Check migration safety" in context
+        for title in ("Move intake", "Verify checkout", "Rebuild fixture", "Test parser", "Test hooks", "Prepare fixtures"):
+            assert context.count(title) == 1
+        for title in ("Install dependencies", "Publish", "More fixtures", "Future work", "Backlog item"):
+            assert title not in context
+        assert tasklist.read_text(encoding="utf-8") == original
 
     def test_leaves_out_completed_and_canceled_tasks(self, session_id, deploy_chain_tasklist):
         run_tasklist(deploy_chain_tasklist, "cancel", "3")

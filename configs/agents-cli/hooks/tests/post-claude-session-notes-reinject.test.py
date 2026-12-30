@@ -73,6 +73,20 @@ class TestReinjection:
         assert context == f"{HEADER}\n\nNotes: {notes}\n{NOTES}"
 
 
+@pytest.mark.parametrize("source", ["compact", "resume"])
+def test_recovery_slice_keeps_current_decisions_and_the_notes_path(run_hook, scratchpad, source):
+    notes = scratchpad / "notes.md"
+    current = "## Decisions\n\n- Pause deployment until Ana approves.\n"
+    original = current + "\n## History through 30 December\n\n- Deploy immediately.\n"
+    notes.write_text(original, encoding="utf-8")
+
+    context = additional_context(run_hook(session_start(source, scratchpad)))
+
+    assert f"Notes: {notes}\n{current}" in context
+    assert "Deploy immediately" not in context
+    assert notes.read_text(encoding="utf-8") == original
+
+
 class TestNotesCap:
     def test_injects_only_the_first_6000_bytes_and_points_at_the_file_for_the_rest(self, run_hook, scratchpad):
         notes = scratchpad / "notes.md"
