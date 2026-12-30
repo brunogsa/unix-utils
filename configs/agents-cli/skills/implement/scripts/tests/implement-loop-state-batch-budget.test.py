@@ -128,9 +128,9 @@ def test_dispatch_reports_share_the_budget_boundary(run_script, gate_dispatches)
         assert eligible_set == {"tasks": [], "in_progress": 0, "exhausted": True, "reason": reason}
 
 
-def test_admits_eight_review_rounds_without_spending_the_batch_allowance_for_unrelated_failures_and_gates(run_script):
+def test_admits_four_review_rounds_without_spending_the_batch_allowance_for_unrelated_failures_and_gates(run_script):
     attempts = [failing_attempt(SIG_DB), failing_attempt(SIG_LINT)]
-    for index in range(1, 9):
+    for index in range(1, 5):
         finding = f"missing-package-{index}"
         attempts.append({
             **failing_attempt(finding),
@@ -139,7 +139,7 @@ def test_admits_eight_review_rounds_without_spending_the_batch_allowance_for_unr
                 "resolved": [f"missing-package-{index - 1}"] if index > 1 else [],
             },
         })
-    dispatches = {"gate_dispatches": 3, "review_gate_dispatches": 8}
+    dispatches = {"gate_dispatches": 3, "review_gate_dispatches": 4}
     assert run_script(attempts[:-1], **dispatches)["action"] == "retry"
     assert run_script(attempts, **dispatches)["action"] == "stuck"
     budget = run_script(attempts, **dispatches, flag="--budget")
@@ -153,12 +153,13 @@ def test_admits_eight_review_rounds_without_spending_the_batch_allowance_for_unr
 
 
 @pytest.mark.parametrize("flag", ["--next-eligible", "--eligible-set"])
-def test_no_ninth_review_is_dispatchable_even_with_batch_capacity(run_script, flag):
+@pytest.mark.parametrize("spent", [4, 8], ids=["no fifth review", "no ninth review"])
+def test_exhausted_reviews_cannot_dispatch_even_with_batch_capacity(run_script, flag, spent):
     attempts = [
         {**failing_attempt("lost-update"), "review": {"head": f"{index:040x}", "open": ["lost-update"], "resolved": []}}
-        for index in range(1, 9)
+        for index in range(1, spent + 1)
     ]
-    report = run_script(attempts, flag=flag, status="pending", review_gate_dispatches=8)
+    report = run_script(attempts, flag=flag, status="pending", review_gate_dispatches=spent)
     if flag == "--next-eligible":
         assert report["task"] == "none"
         assert "review" in report["reason"].lower()
