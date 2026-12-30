@@ -8,6 +8,7 @@ import runpy
 import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 
 from audit_time import merge_intervals
@@ -54,6 +55,7 @@ class Trace:
     turns: list = field(default_factory=list)
     compactions: list = field(default_factory=list)
     resumes: list = field(default_factory=list)
+    pauses: list = field(default_factory=list)
     tokens: list = field(default_factory=list)
     calls: list = field(default_factory=list)
     capacity: list = field(default_factory=list)
@@ -103,22 +105,48 @@ def codex_tool(trace, *, epoch, item):
                     data=data if isinstance(data, dict) else {"input": data})
 
 
+def user_resume(item):
+    match item:
+        case {
+            "type": "message",
+            "role": "user",
+            "internal_chat_message_metadata_passthrough": {"content_item_kinds": ["user.goal"]},
+            "content": [{"type": "input_text", "text": str(text)}],
+        }:
+            return re.fullmatch(
+                r'\s*<codex_internal_context source="user_goal">\s*'
+                r'User set goal status: "active"\.\s*</codex_internal_context>\s*',
+                text,
+            ) is not None
+    return False
+
+
 class AuditReader(RolloutReader):
     def __init__(self, *, path, record):
         super().__init__(path=path, record=record)
         self.trace = Trace(self.rollout.spawned, self.rollout.spawned)
-        self.goal_status = None
+        self.goal = {}
+        self.resume_requested = False
 
     def add_record(self, *, epoch, record):
         super().add_record(epoch=epoch, record=record)
         payload = record["payload"]
         if record["type"] == "response_item":
             codex_tool(self.trace, epoch=epoch, item=payload)
-        if record["type"] == "event_msg" and payload.get("type") == "thread_goal_updated":
-            status = (payload.get("goal") or {}).get("status")
-            if self.goal_status == "paused" and status == "active":
-                self.trace.resumes.append(epoch)
-            self.goal_status = status
+        elif record["type"] == "event_msg" and payload.get("type") == "thread_goal_updated":
+            self.update_goal(epoch=epoch, goal=payload.get("goal") or {})
+        self.resume_requested = record["type"] == "response_item" and user_resume(payload)
+
+    def update_goal(self, *, epoch, goal):
+        if goal.get("threadId", self.rollout.thread) != self.rollout.thread:
+            return
+        same_goal = self.goal.get("createdAt") == goal.get("createdAt")
+        was_paused = same_goal and self.goal.get("status") == "paused"
+        if goal.get("status") == "active" and (self.resume_requested or was_paused):
+            self.trace.resumes.append(epoch)
+        elif goal.get("status") == "paused" and same_goal:
+            self.trace.pauses.append(epoch)
+        self.goal = goal
 
 
 def codex_trace(path):
@@ -264,9 +292,15 @@ def work_summary(calls, *, start, end):
     }
 
 
+def utc_timestamp(epoch):
+    return datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def breakdown(*, root, children, since, reviews):
     start = window_start(root, since=since)
     end = root.end
+    if since == "last-goal-resume":
+        end = min((pause for pause in root.pauses if pause > start), default=end)
     children = [child for child in children if child.start <= end and child.end >= start]
     traces = [root, *children]
     spans = [span for child in children for span in child.turns]
@@ -275,6 +309,8 @@ def breakdown(*, root, children, since, reviews):
     calls = (call for trace in traces for call in trace.calls)
     report = work_summary(calls, start=start, end=end)
     report.update({
+        "window_start_utc": utc_timestamp(start),
+        "window_end_utc": utc_timestamp(end),
         "wall_seconds": end - start,
         "overlap_seconds": seconds(clipped(spans, start=start, end=end)),
         "compactions": sum(start <= epoch <= end for trace in traces for epoch in trace.compactions),
