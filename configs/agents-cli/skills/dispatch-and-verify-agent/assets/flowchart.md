@@ -83,16 +83,18 @@ flowchart TD
 ```mermaid
 flowchart TD
   n1["1. Resume missing work for the pinned round"]:::start --> n2["2. Fresh specialists verify assigned scope · agent-pinned · ∥ · background"]:::dispatch
-  n2 --> n3["3. Save redacted submissions separately from rulings and release workers"]:::state
-  n3 --> n4{"4. Any new, changed or materially disputed claims awaiting judgment?"}:::gate
-  n4 -->|"Yes"| n4a["4a. Fresh sibling reviewer · agent-pinned · serial · foreground<br/>Supply rules separately from evidence"]:::dispatch
-  n4a --> n4b["4b. Validate one supported ruling per ID and release judge"]
-  n4b -->|"Incomplete"| n4b1["4b1. Hold pending evidence"]:::state
+  n2 --> n2a["2a. Reuse valid receipts or seek authorized reproduction<br/>Record observations, limits and gaps"]
+  n2a --> n3["3. Save masked submissions separately from rulings and confirm worker release"]:::state
+  n3 --> n4{"4. Outstanding IDs after matching claims, severity and other pinned inputs?"}:::gate
+  n4 -->|"Yes"| n4a["4a. Fresh sibling reviewer · agent-pinned · serial · foreground<br/>Separate rules from per-ID excerpts"]:::dispatch
+  n4a --> n4b["4b. Release judge and check one supported ruling per ID on claim and severity"]
+  n4b -->|"Incomplete or disputed"| n4b1["4b1. Hold for evidence or independent resolution before merge"]:::state
   n4b -->|"Complete"| n5{"5. Missing specialist sign-off?"}:::gate
   n4 -->|"No"| n5
   n5 -->|"Yes"| n5a["5a. Fresh specialist · agent-pinned · serial · foreground<br/>Use full diff as context on follow-up"]:::dispatch
   n5a --> n6["6. Link failed checks to confirmed findings<br/>Save current results with review-state.py"]:::state
   n5 -->|"No"| n6
+  n6 --> n7["7. Send only confirmed findings, severity, evidence or limits, pending IDs, paths and decision fields"]
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
@@ -187,14 +189,19 @@ def check_launches_replacements_and_results(assignments):
 def collect_evidence():
     resume_missing_steps()  # 1
     workers = dispatch_missing_specialists_in_parallel(pending_round.reviewers)  # 2
-    save_redacted_submissions_separately_and_release_slots(workers)  # 3
-    if preview_dispatch().judge_ids:  # 4
-        batch = dispatch_fresh_sibling_reviewer_once(instructions=applicable_rules, evidence=pinned_evidence)  # 4a
-        if not validate_rulings_and_release_judge(batch):  # 4b
-            return hold_pending_evidence()  # 4b1
+    reuse_receipts_or_seek_authorized_reproduction_and_record_limits(workers)  # 2a
+    save_masked_submissions_separately_and_confirm_release(workers)  # 3
+    ids = preview_dispatch().judge_ids
+    if outstanding_after_matching_claim_severity_and_pinned_inputs(ids):  # 4
+        batch = dispatch_fresh_sibling_reviewer(instructions=applicable_rules, evidence=pinned_excerpts_by_id(ids))  # 4a
+        if not release_judge_and_verify_one_claim_and_severity_ruling_per_id(batch):  # 4b
+            return hold_for_proof_or_independent_resolution_before_merge()  # 4b1
     if missing_sign_off():  # 5
         request_sign_off_with_full_diff_as_context_for_focused_follow_ups()  # 5a
-    return save_checks_with_confirmed_findings()  # 6
+    decision = save_checks_with_confirmed_findings()  # 6
+    findings = confirmed_only_with_severity_and_new_evidence_or_limits()  # 7
+    send_to_owner(findings, pending_ids, artifact_paths, required_fields(decision))  # 7
+    return decision
 
 def act_on_saved_decision(decision):
     read_saved_decision(decision)  # 1
