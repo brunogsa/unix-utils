@@ -8,7 +8,7 @@ As each source arrives, save its path, leg, run, evidence and explicit empty out
 
 Continue collecting results during confirmation. Include findings from intent-only reviews and failed legs as soon as their evidence is ready.
 
-Match source numbers to stable IDs by evidence. Save aliases, earlier rulings, repairs and counterevidence. Reuse an independent ruling once only for identical ID, round, reviewed SHA, criteria and evidence, including metrics.
+Match source numbers to stable IDs by evidence. Save aliases, earlier rulings, repairs and counterevidence. Apply [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) every round. Reuse an independent ruling once only for identical ID, claim, severity, round, reviewed SHA, criteria and evidence, including metrics.
 
 Use [dispatch](../../../formats/review-history.md#dispatch) before forming each batch. Include only its outstanding `judge_ids`. Keep settled IDs, prior advisories and exclusions in history. Verify actual repairs separately.
 
@@ -26,7 +26,7 @@ Use chunks of 32 findings, or 20 without measurements. Track each assignment sep
 
 ## Reconcile before merging
 
-Wait for every run, retry, supplemental source and confirmation. Reconcile aliases across legs with the original IDs. Send disputed matches and changed evidence for independent resolution within the retry rules. Never vote by run count.
+Wait for every run, retry, supplemental source and confirmation. Reconcile aliases across legs with the original IDs. Send disputed matches, claims, severity and changed evidence for independent resolution within the retry rules. Never vote by run count.
 
 Require one supported ruling per outstanding ID and all assigned confirmation results, including specialist dispositions. Recheck coverage against pinned assignments and measured revision. Hold confirmation gaps or unresolved conflicts before deduplication, merge, triage or edits.
 
