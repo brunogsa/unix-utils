@@ -845,7 +845,7 @@ Posted threads carry provenance, source links, and quoted history. Planned-test 
 
 A fresh LLM judge always checks the findings and fixes, even when the user declines every optional review. For posted threads, `address-pr-comments` sends selected findings to `address-verdicts` and owns the joint check of fixes and replies.
 
-At preflight, the user can choose [optional reviews](skills/review-fix-diff/SKILL.md#review-choices) of behavior, tests and code structure independently. Each defaults to No. Reviewers report findings only. The user can select additional fixes separately.
+At preflight, the user can choose [optional reviews](internal-skills/review-fix-diff/SKILL.md#review-choices) of behavior, tests and code structure independently. Each defaults to No. Reviewers report findings only. The user can select additional fixes separately.
 
 ```mermaid
 flowchart TB

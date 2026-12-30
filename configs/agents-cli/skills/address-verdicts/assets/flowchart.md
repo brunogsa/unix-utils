@@ -315,6 +315,8 @@ flowchart TD
 
 ### 9. Judge findings and fixes
 
+Follow the [review choices](../../../internal-skills/review-fix-diff/SKILL.md) after the required judge checks.
+
 After the initial batches in each checkout, have a fresh judge check the committed diff, proof and any decisions without edits. Follow the recorded decision, independently confirm gaps and recheck every authorized correction. Stack mode and quality-gate block publication if any fix remains unresolved.
 
 [Fix verification](../references/fix-verification.md#resume-pending-fixes) preserves rulings, attempts and evidence on resume.
@@ -336,7 +338,7 @@ flowchart TD
   n57 -->|"Append failed"| n57a["57a. Save finding and append error for the report"]
   n57a --> n58{"58. Local fixes and selected reviews?"}
   n57 -->|"Recorded or no record due"| n58
-  n58 -->|"Yes"| n58a["58a. Run /review-fix-diff with selected_reviews and the saved base"]:::skill
+  n58 -->|"Yes"| n58a["58a. Follow the linked review steps with selected_reviews and the saved base"]:::skill
   n58a --> n58b(["58b. Return to branch validation or close the run"])
   n58 -->|"No"| n58b
 

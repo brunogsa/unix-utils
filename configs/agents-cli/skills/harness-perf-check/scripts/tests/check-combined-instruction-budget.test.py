@@ -143,6 +143,28 @@ def test_combined_load_stays_capped_at_512_while_components_are_checked_separate
 
 
 @pytest.mark.parametrize("offset", [-1, 0, 1])
+@pytest.mark.parametrize("component", [GLOBAL, STANDARDS, AGENTS])
+def test_global_rules_shared_standards_and_roles_each_move_the_combined_load_across_512(
+    tmp_path, fake_home, component, offset,
+):
+    counts = InventoryCounts(
+        global_rules=64 + (offset if component == GLOBAL else 0),
+        common=(54, 55, 14 + (offset if component == STANDARDS else 0), 14, 14, 13, 13, 10, 9),
+        roles=31 + (offset if component == AGENTS else 0),
+        automatic=221,
+    )
+    fixture = inventory(tmp_path, fake_home, counts)
+
+    result = run_check(fixture, fake_home)
+
+    status = "OVER" if offset > 0 else "OK"
+    assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | {512 + offset} | 512 | {status} |"
+    assert row_cell(table_row(result.stdout, component), 4) == status
+    assert table_row(result.stdout, SKILLS) == f"| {SKILLS} | 221 | 90 | OVER |"
+    assert result.returncode == 1
+
+
+@pytest.mark.parametrize("offset", [-1, 0, 1])
 @pytest.mark.parametrize(
     "cap",
     [

@@ -45,7 +45,7 @@ flowchart TD
 
 ### Selected reviewers share the same diff and return separate reports
 
-Each skill links to its own diagram. See [review preparation](../../prepare-review-context/SKILL.md), [correctness](../../correctness-review/SKILL.md), [testing](../../testing-review/SKILL.md) and [refactoring](../../refactor-check/SKILL.md).
+Each skill links to its own diagram. See [review preparation](../../../skills/prepare-review-context/SKILL.md), [correctness](../../../skills/correctness-review/SKILL.md), [testing](../../../skills/testing-review/SKILL.md) and [refactoring](../../../skills/refactor-check/SKILL.md).
 
 ```mermaid
 flowchart TD

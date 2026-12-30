@@ -20,6 +20,46 @@ def write(root, path, content=""):
     destination.write_text(content)
 
 
+def test_an_empty_public_directory_cannot_hide_an_orphan_in_a_full_named_audit(tmp_path):
+    skills = tmp_path / "skills"
+    write(skills, "read/SKILL.md", "Read")
+    write(skills, "edit/SKILL.md", "Edit")
+    (skills / "empty").mkdir()
+    write(tmp_path, "internal-skills/inspect/SKILL.md", "Inspect")
+
+    partial = run_check(skills, "read")
+    full = run_check(skills, "read", "edit")
+
+    assert partial.returncode == 0, partial
+    assert "edit:" not in partial.stdout
+    assert full.returncode == 1, full
+    assert "internal-skills/inspect/SKILL.md: unreachable from public skills" in full.stdout
+
+
+def test_a_helper_called_only_through_diagram_steps_is_unreachable_from_workflows(tmp_path):
+    skills = tmp_path / "skills"
+    entry = skills / "read/SKILL.md"
+    diagram = "[Diagram](assets/flowchart.md)"
+    write(skills, "read/SKILL.md", diagram)
+    write(skills, "read/assets/flowchart.md", "[Steps](../references/steps.md) [Missing](missing.md)")
+    write(skills, "read/references/steps.md", "[Inspect](../../../internal-skills/inspect/SKILL.md)")
+    write(tmp_path, "internal-skills/inspect/SKILL.md", "Inspect")
+
+    diagram_only = run_check(skills)
+    entry.write_text("[Steps](references/steps.md) " + diagram)
+    mixed = run_check(skills)
+
+    broken = "read: broken assets/flowchart.md -> missing.md"
+    orphan = "internal-skills/inspect/SKILL.md: unreachable from public skills"
+    assert mixed.returncode == 1, mixed
+    assert broken in mixed.stdout
+    assert orphan not in mixed.stdout
+    assert diagram_only.returncode == 1, diagram_only
+    assert broken in diagram_only.stdout
+    assert "unreachable references/steps.md" not in diagram_only.stdout
+    assert orphan in diagram_only.stdout
+
+
 def test_reaches_resources_through_nested_links_and_a_cycle(tmp_path):
     root = tmp_path / "example"
     write(root, "SKILL.md", "[Guide](./references/guide.md#start)")

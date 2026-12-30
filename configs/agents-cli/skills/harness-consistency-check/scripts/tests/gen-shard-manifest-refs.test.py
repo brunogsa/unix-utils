@@ -12,11 +12,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from gen_shard_manifest_support import (
     CLAUDE_CONFIG,
+    SCRIPT,
     claude_root,
     new_fixture,
     run_gen,
     run_gen_process,
     run_on_fixture,
+    run_python_cli,
     shard_files,
     write_agent,
     write_file,
@@ -85,6 +87,27 @@ class TestDispatchedAgents:
 
 
 class TestCrossReferences:
+    def test_caller_shard_reports_broken_links_in_nested_helper_references_once_even_with_a_cycle(self, tmp_path):
+        repo = new_fixture(tmp_path)
+        write_skill(repo, "read", "[Inspect](../../internal-skills/inspect/SKILL.md)\n")
+        write_skill(repo, "other", "Independent workflow.\n")
+        helper = repo / CLAUDE_CONFIG / "internal-skills/inspect"
+        write_file(helper / "SKILL.md", "[Steps](references/steps.md)\n")
+        write_file(helper / "references/steps.md", "[Details](details.md)\n")
+        write_file(helper / "references/details.md", "[Steps](steps.md)\n[Missing](../../../formats/missing.md)\n")
+        write_file(helper / "references/unused.md", "[Missing](unknown.md)\n")
+        (repo / CLAUDE_CONFIG / "formats").mkdir()
+
+        output = run_on_fixture(tmp_path, repo).stdout
+        caller = shard_files(output, "read")
+        result = run_python_cli(SCRIPT.with_name("check-refs.py"), *caller)
+
+        assert result.returncode == 1, result
+        details = helper.resolve() / "references/details.md"
+        assert result.stdout.splitlines() == [f"{details}:2 -> ../../../formats/missing.md"]
+        assert files_matching(output, "other", "internal-skills/") == []
+        assert "[SHARD] inspect" not in output
+
     def test_should_include_a_backtick_quoted_file_of_another_skill(self, tmp_path):
         repo = new_fixture(tmp_path)
         write_skill_file(repo, "other-skill", "references/shared.md", "Shared reference content.\n")

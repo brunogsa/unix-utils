@@ -142,15 +142,17 @@ def _status_table(targets, claude, skills, bundled, marker_findings):
     )
     standards = [skill for skill in skills if skill.is_standards]
     total_rows, common_findings = standards_rows(standards, targets.full_inventory)
+    catalog = [skill for skill in skills if not skill.internal]
     invocation_errors = [
         f"- {skill.name}: {skill.frontmatter_error or skill.invocation_error}"
-        for skill in skills if skill.frontmatter_error or skill.invocation_error
+        for skill in catalog if skill.frontmatter_error or skill.invocation_error
     ]
     combined_rows, findings = _combined_instruction_rows(
         invocation_errors=invocation_errors,
-        claude=claude, standards=standards, skills=skills, agent_count=agent_count
+        claude=claude, standards=standards, skills=catalog, agent_count=agent_count
     )
     findings.extend(common_findings)
+    findings.extend(count_overages([("Skill count", len(skills), SKILLS_COUNT_BUDGET)]))
     findings.extend(standard_violations(standards))
     if findings:
         contract_section += ["## Instruction budget failures", "", *findings, ""]
@@ -195,10 +197,7 @@ def _combined_instruction_rows(*, claude, standards, skills, agent_count, invoca
         if count is not None else f"| {label} | N/A | {limit} | INVALID |"
         for label, count, limit in limits
     ]
-    limits.extend([
-        ("CLAUDE.md [Instruction] count", global_count, CLAUDE_INSTRUCTIONS_BUDGET),
-        ("Skill count", len(skills), SKILLS_COUNT_BUDGET),
-    ])
+    limits.append(("CLAUDE.md [Instruction] count", global_count, CLAUDE_INSTRUCTIONS_BUDGET))
     measured = [entry for entry in limits if entry[1] is not None]
     return rows, invocation_errors + count_overages(measured)
 

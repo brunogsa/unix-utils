@@ -67,6 +67,40 @@ def test_owner_public_calls_and_a_quoted_fixture(skills, scan):
     assert scan(skills) == 0
 
 
+@pytest.mark.parametrize("public_root", ["missing", "skills", "agents"])
+def test_internal_helpers_cannot_replace_a_missing_or_empty_public_skill_inventory(tmp_path, public_root):
+    helper = tmp_path / "internal-skills/inspect/SKILL.md"
+    helper.parent.mkdir(parents=True)
+    helper.write_text("# Inspect\n")
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "agents/reviewer.md").write_text("# Reviewer\n")
+
+    result = subprocess.run(
+        [sys.executable, str(CHECKER), str(tmp_path / public_root)], text=True, capture_output=True,
+    )
+
+    assert result.returncode == 2, result
+    assert str(tmp_path / public_root) in result.stderr
+
+
+def test_a_public_skill_cannot_use_the_private_resources_of_a_namesake_internal_helper(tmp_path):
+    public = tmp_path / "skills/read"
+    internal = tmp_path / "internal-skills/read"
+    public.mkdir(parents=True)
+    (internal / "references").mkdir(parents=True)
+    (internal / "SKILL.md").write_text("# Read")
+    (internal / "references/private.md").write_text("Private notes")
+    (public / "SKILL.md").write_text("[Notes](../../internal-skills/read/references/private.md)")
+
+    result = subprocess.run(
+        [sys.executable, str(CHECKER), str(tmp_path / "skills")], text=True, capture_output=True,
+    )
+
+    assert result.returncode != 0, result
+    assert "read" in result.stderr + result.stdout
+
+
 def test_empty_skill_tree_is_an_error(tmp_path):
     result = subprocess.run(
         [sys.executable, str(CHECKER), str(tmp_path)], text=True, capture_output=True,

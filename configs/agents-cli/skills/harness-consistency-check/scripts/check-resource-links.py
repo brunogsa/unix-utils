@@ -12,6 +12,7 @@ HARNESS = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(HARNESS / "scripts"))
 drop_ignored = import_module("git_ignored").drop_ignored
 refs = import_module("check-refs")
+manifest = import_module("gen-shard-manifest")
 
 SKILL = "SKILL.md"
 EXCLUDED = {".git", ".pytest_cache", "__pycache__", "node_modules", ".venv"}
@@ -26,7 +27,7 @@ WORKFLOW_CALL = re.compile(
 WORKFLOW_OWNER = re.compile(
     r"(?i)\b([\w-]+)[`*]*\s+(?:owns|writes|reads|checks|runs|validates|handles|provides)\b"
 )
-LOCAL_PATH = re.compile(r"(?<![\w-])(?:(?:skills|agents|scripts)/[\w./-]+|AGENTS\.md\b)")
+LOCAL_PATH = re.compile(r"(?<![\w-])(?:(?:skills|internal-skills|agents|scripts)/[\w./-]+|AGENTS\.md\b)")
 
 
 def print_help():
@@ -42,6 +43,11 @@ Use check-refs.py to validate anchors and links across skills.
 exit: 0 all reachable, 1 findings, 2 invalid input or read error""")
 
 
+def has_manifest_files(skills):
+    files = [path for skill in skills for path in manifest.list_tree_files(str(skill))]
+    return any(not manifest.is_data_file(path) for path in drop_ignored(files))
+
+
 def select_skills(root, names):
     if not root.is_dir():
         raise ValueError(f"not a skills directory: {root}")
@@ -52,7 +58,10 @@ def select_skills(root, names):
         raise ValueError("unknown skill: " + ", ".join(sorted(unknown)))
     if not available:
         raise ValueError(f"no skills in {root}")
-    return [(name, available[name]) for name in sorted(set(names) or available)]
+    selected = set(names) or available.keys()
+    omitted = [available[name] for name in available.keys() - selected]
+    is_full_audit = not has_manifest_files(omitted)
+    return [(name, available[name]) for name in sorted(selected)], is_full_audit
 
 
 def raise_error(error):
@@ -156,6 +165,7 @@ def format_findings(skills_root):
     if not formats.is_dir():
         return
     names = {file.parent.name for file in skills_root.glob("*/SKILL.md")}
+    names.update(file.parent.name for file in (root / "internal-skills").glob("*/SKILL.md"))
     names.update(file.stem for file in (root / "agents").glob("*.md"))
     for document in sorted(drop_ignored(resource_paths(formats))):
         source = document.relative_to(root)
@@ -172,47 +182,100 @@ def format_findings(skills_root):
             yield f"{source}:{number}: forbidden dependency -> {name}"
 
 
-def audit(skill, files):
-    pending = [skill / SKILL]
-    visited = set()
+def is_workflow_document(document, skill):
+    parts = document.relative_to(skill).with_suffix("").parts
+    return not any(re.match(r"^(?:flowchart|diagrams?|examples?)(?:-|$)", part) for part in parts)
+
+
+def local_targets(document, skill, calls, *, is_workflow):
+    if document.is_symlink() or document.suffix.lower() not in refs.MARKDOWN_SUFFIXES:
+        return
+    for path in markdown_targets(document):
+        target = Path(os.path.abspath(document.parent / path))
+        if is_workflow and target.parent in calls and target.name == SKILL:
+            calls[skill].add(target.parent)
+        if target.is_relative_to(skill):
+            yield path, target
+
+
+def unreachable_files(skill, unvisited, groups):
+    return {
+        path for path in unvisited
+        if not (groups.intersection(path.parents) and can_group(path, skill))
+    }
+
+
+def is_broken_target(path, target):
+    if path.endswith("/"):
+        return not target.is_dir()
+    return not target.exists()
+
+
+def audit(skill, files, calls):
+    pending = [(skill / SKILL, True)]
+    routes = set()
     groups = set()
     dangling = {file for file in files if file.is_symlink() and not file.exists()}
     broken = {f"symlink {path.relative_to(skill)}" for path in dangling}
     while pending:
-        document = pending.pop()
-        if document in visited:
+        document, via_workflow = pending.pop()
+        is_workflow = via_workflow and is_workflow_document(document, skill)
+        route = (document, is_workflow)
+        if route in routes:
             continue
-        visited.add(document)
-        if document.is_symlink() or document.suffix.lower() not in refs.MARKDOWN_SUFFIXES:
-            continue
-        for path in markdown_targets(document):
-            target = Path(os.path.abspath(document.parent / path))
-            if not target.is_relative_to(skill):
-                continue
-            if not target.exists() or (path.endswith("/") and not target.is_dir()):
+        routes.add(route)
+        for path, target in local_targets(document, skill, calls, is_workflow=is_workflow):
+            if is_broken_target(path, target):
                 broken.add(f"{document.relative_to(skill)} -> {path}")
             elif target in files:
-                pending.append(target)
+                pending.append((target, is_workflow))
             elif target != skill and target.is_dir():
                 groups.add(target)
-    missing = {
-        path for path in files - visited
-        if not (groups.intersection(path.parents) and can_group(path, skill))
-    }
+    visited = {document for document, _ in routes}
+    missing = unreachable_files(skill, files - visited, groups)
     return missing | dangling, broken
 
 
-def report(name, skill, files):
+def report(name, skill, files, calls):
     if skill / SKILL not in files:
         print(f"{name}: missing {SKILL}")
         return 1
-    missing, broken = audit(skill, files)
+    missing, broken = audit(skill, files, calls)
     for link in sorted(broken):
         print(f"{name}: broken {link}")
     for path in sorted(missing):
         print(f"{name}: unreachable {path.relative_to(skill)}")
     print(f"{name}: {len(files) - len(missing)}/{len(files)} files reachable")
     return len(missing) + len(broken)
+
+
+def orphaned_packages(calls, internal):
+    pending = [skill for skill in calls if skill.parent != internal]
+    reached = set()
+    while pending:
+        skill = pending.pop()
+        if skill not in reached:
+            reached.add(skill)
+            pending.extend(calls[skill])
+    return calls.keys() - reached
+
+
+def audit_packages(root, names):
+    skills, is_full_audit = select_skills(root, names)
+    internal = root.parent / "internal-skills"
+    packages = sorted(path for path in internal.glob("*") if path.is_dir())
+    skills.extend((f"internal-skills/{path.name}", path) for path in packages)
+    files = inventories(skills)
+    selected = [(name, skill) for name, skill in skills if files[name]]
+    if not selected:
+        raise ValueError("no skill resources found")
+    calls = {skill: set() for _, skill in selected}
+    findings = sum(report(name, skill, files[name], calls) for name, skill in selected)
+    if is_full_audit:
+        for package in sorted(orphaned_packages(calls, internal)):
+            print(f"{package.relative_to(root.parent)}/{SKILL}: unreachable from public skills")
+            findings += 1
+    return findings
 
 
 def main(args):
@@ -224,12 +287,7 @@ def main(args):
         return 2
     try:
         root = Path(args[0]).resolve()
-        skills = select_skills(root, args[1:])
-        files = inventories(skills)
-        skills = [(name, skill) for name, skill in skills if files[name]]
-        if not skills:
-            raise ValueError("no skill resources found")
-        findings = sum(report(name, skill, files[name]) for name, skill in skills)
+        findings = audit_packages(root, args[1:])
         for issue in sorted(set(format_findings(root))):
             print(issue)
             findings += 1

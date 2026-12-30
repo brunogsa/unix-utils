@@ -219,14 +219,14 @@ flowchart TD
 
 ### 6. Run selected reviews after publication
 
-[Review choices](../../review-fix-diff/SKILL.md)
+[Review choices](../../../internal-skills/review-fix-diff/SKILL.md)
 
 ```mermaid
 flowchart TD
   n1(["1. Replies processed"]):::start
   n2{"2. Any selected reviews?"}
   n2a{"2a. Did the batch push fixes?"}
-  n2a1[["2a1. Run /review-fix-diff with selected_reviews on the pushed range"]]:::skill
+  n2a1[["2a1. Follow the linked review steps with selected_reviews on the pushed range"]]:::skill
   n2a2["2a2. Record results for selected reviews only"]
   n2a3["2a3. Record that selected reviews had no changes to check"]
   n3(["3. Continue to optional merge and watch, then report"])

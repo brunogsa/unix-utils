@@ -24,7 +24,7 @@ Ask each question separately with **No** as the default and **Yes** to opt in. I
 
 Save `selected_reviews` in the caller's run state. Include only the keys the user chose, for example `["testing", "refactor"]`. With `--auto`, show the notice and use the defaults without prompting.
 
-Reuse saved choices on resume or handoff so the user never answers twice. An empty list skips all optional reviews. The caller still verifies repairs under [shared dispatch](../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md).
+Reuse saved choices on resume or handoff so the user never answers twice. An empty list skips all optional reviews. The caller still verifies repairs under [shared dispatch](../../skills/dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../../skills/reviewer-standards/SKILL.md).
 
 ## Run the selected reviews
 
@@ -32,6 +32,6 @@ Use the caller's repository, comparison range, rules for local changes and any s
 
 Run the [selected reviews](references/code-reviewer-tail-pair.md) together in one report-only round on the final fix diff. Skip the rest. Return report paths, findings and any failed or skipped checks.
 
-Reviewers never apply fixes. For new findings, offer a separate [address-verdicts](../address-verdicts/SKILL.md) run on findings the user selects. Never prompt in `--auto`.
+Reviewers never apply fixes. For new findings, offer a separate [address-verdicts](../../skills/address-verdicts/SKILL.md) run on findings the user selects. Never prompt in `--auto`.
 
 The [flowchart](assets/flowchart.md) is for human readers. Do not load it during execution.

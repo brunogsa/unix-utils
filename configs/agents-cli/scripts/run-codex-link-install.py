@@ -20,12 +20,15 @@ from datetime import datetime
 from pathlib import Path
 
 HARNESS = Path("configs/agents-cli")
+RESOURCES = ("formats", "internal-skills")
+CODEX_CLIENTS = (".agents", ".codex")
 
 # (path under the home folder, source under the repo root)
 USER_LINKS = (
     (Path(".codex/AGENTS.md"), HARNESS / "AGENTS.md"),
     (Path(".codex/agents"), HARNESS / ".generated" / "codex-agents"),
     (Path(".agents/skills"), HARNESS / "skills"),
+    *((Path(client) / name, HARNESS / name) for client in CODEX_CLIENTS for name in RESOURCES),
 )
 
 CONFIG_RENDERED = HARNESS / ".generated" / "codex-config" / "config.toml"
@@ -77,21 +80,53 @@ def back_up(path: Path) -> Path:
     return backup
 
 
-def ensure_link(*, link: Path, target: Path) -> None:
-    if is_linked(link=link, target=target):
-        return
-    link.parent.mkdir(parents=True, exist_ok=True)
+def clear_managed_link(link: Path) -> None:
     if link.is_symlink():
         link.unlink()
     elif link.exists():
         backup = back_up(link)
         print(f"backed up {link} to {backup}")
+
+
+def ensure_link(*, link: Path, target: Path) -> None:
+    resource = link.name in RESOURCES
+    if resource and is_resource_link(link, target):
+        return
+    if is_linked(link=link, target=target):
+        return
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if not resource:
+        clear_managed_link(link)
     link.symlink_to(target)
     print(f"linked {link} -> {target}")
 
 
 def is_linked(*, link: Path, target: Path) -> bool:
     return link.is_symlink() and link.readlink() == target
+
+
+def is_resource_link(link: Path, source: Path) -> bool:
+    return link.is_symlink() and link.is_dir() and link.samefile(source)
+
+
+def check_resource_destination(link: Path, source: Path) -> None:
+    if is_resource_link(link, source):
+        return
+    if link.is_symlink() or link.exists():
+        raise ValueError(f"unmanaged resource: {link}")
+
+
+def check_resources(home: Path, repo: Path, clients: tuple[str, ...]) -> None:
+    for client in clients:
+        parent = home / client
+        if (parent.is_symlink() or parent.exists()) and not parent.is_dir():
+            raise ValueError(f"expected a client directory: {parent}")
+    for name in RESOURCES:
+        source = repo / HARNESS / name
+        if not source.is_dir():
+            raise ValueError(f"missing resource directory: {source}")
+        for client in clients:
+            check_resource_destination(home / client / name, source)
 
 
 def link_system_layer(*, etc: Path, repo: Path, sudo: str) -> None:
@@ -149,7 +184,16 @@ def main() -> int:
     parser.add_argument("--repo", type=Path, required=True)
     parser.add_argument("--etc", type=Path, default=Path("/etc"))
     parser.add_argument("--sudo", default="sudo")
+    parser.add_argument("--check-claude-resources", action="store_true",
+                        help="Also preflight Claude resource destinations before linking.")
     args = parser.parse_args()
+
+    clients = (*CODEX_CLIENTS, ".claude") if args.check_claude_resources else CODEX_CLIENTS
+    try:
+        check_resources(args.home, args.repo, clients)
+    except (ValueError, OSError, RuntimeError) as error:
+        print(error, file=sys.stderr)
+        return 1
 
     template = args.repo / CONFIG_TEMPLATE
     if not template.exists():

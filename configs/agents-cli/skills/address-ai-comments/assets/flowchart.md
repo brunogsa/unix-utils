@@ -54,7 +54,7 @@ flowchart TD
 
 ### Check flags and save the run settings
 
-Use [Review choices](../../review-fix-diff/SKILL.md) for the user-facing questions. The required judge also checks answers that need no edit.
+Use [Review choices](../../../internal-skills/review-fix-diff/SKILL.md) for the user-facing questions. The required judge also checks answers that need no edit.
 
 ```mermaid
 flowchart TD
@@ -172,13 +172,13 @@ If the record append fails, keep the marker. If you already pushed the fix, name
 
 ### Run selected reviews and report once
 
-Follow [review-fix-diff](../../review-fix-diff/SKILL.md) to enforce the write restrictions, check the reports and offer to fix findings with the user's consent. If a review fails, use the other reports.
+Follow [review-fix-diff](../../../internal-skills/review-fix-diff/SKILL.md) to enforce the write restrictions, check the reports and offer to fix findings with the user's consent. If a review fails, use the other reports.
 
 ```mermaid
 flowchart TD
   n21(["21. Resolved clusters and recorded holds or failures"]):::start
   n21 --> n22{"22. Did files change and is selected_reviews nonempty?"}
-  n22 -->|"Yes"| n22a[["22a. Step 5 · Call /review-fix-diff with selected_reviews and the saved base"]]:::skill
+  n22 -->|"Yes"| n22a[["22a. Step 5 · Follow the linked review steps with selected_reviews and the saved base"]]:::skill
   n22a --> n22b{"22b. Did a reviewer change protected files?"}
   n22b -->|"Yes"| n22b1(["22b1. Abort and report the contract violation"])
   n22b -->|"No"| n22c["22c. Collect usable findings and note failed reviews"]

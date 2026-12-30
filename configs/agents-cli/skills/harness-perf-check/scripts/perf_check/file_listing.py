@@ -26,7 +26,16 @@ def without_ignored(paths):
     return shared_script("git_ignored").drop_ignored(paths)
 
 
+def skill_roots(skills_dir):
+    internal = Path(skills_dir).resolve().parent / "internal-skills"
+    return (skills_dir, str(internal)) if internal.is_dir() else (skills_dir,)
+
+
 def skill_dirs(skills_dir):
+    return [path for root in skill_roots(skills_dir) for path in _package_dirs(root)]
+
+
+def _package_dirs(skills_dir):
     entries = sorted(os.scandir(skills_dir), key=lambda entry: entry.name)
     dirs = [
         entry.path
@@ -39,24 +48,28 @@ def skill_dirs(skills_dir):
 def top_level_skill_files(skills_dir):
     """Each skills/<name>/SKILL.md, hidden dirs left out like a
     shell glob does."""
-    paths = sorted(glob.glob(f"{glob.escape(skills_dir)}/*/SKILL.md"))
+    paths = sorted(
+        path for root in skill_roots(skills_dir)
+        for path in glob.glob(f"{glob.escape(root)}/*/SKILL.md")
+    )
     paths = [path for path in paths if Path(path).parent.name != "synced"]
     return without_ignored([path for path in paths if os.path.isfile(path)])
 
 
 def has_top_level_skill(skills_dir):
-    return bool(glob.glob(f"{glob.escape(skills_dir)}/*/SKILL.md"))
+    return any(glob.glob(f"{glob.escape(root)}/*/SKILL.md") for root in skill_roots(skills_dir))
 
 
 def bundled_files(skills_dir):
-    files = [path for path in _tree_files(skills_dir) if _is_bundled(path)]
+    files = [path for root in skill_roots(skills_dir) for path in _tree_files(root) if _is_bundled(path)]
     return sorted(without_ignored(files))
 
 
 def density_skill_files(skills_dir):
     files = [
         path
-        for path in _tree_files(skills_dir)
+        for root in skill_roots(skills_dir)
+        for path in _tree_files(root)
         if os.path.basename(path) == "SKILL.md" or _is_bundled(path)
     ]
     return sorted(without_ignored(files))

@@ -21,7 +21,7 @@ The skill also recognizes requests like "raise/gather/check/find/see the AI? / A
 
 ## Preflight
 
-Show the [shared judge notice](../review-fix-diff/SKILL.md). For a pending PR review, show only its first paragraph.
+Show the [shared judge notice](../../internal-skills/review-fix-diff/SKILL.md). For a pending PR review, show only its first paragraph.
 
 Use the supplied target. If missing, ask for files, folders or a PR URL. With `--auto`, stop on a missing target without asking.
 
@@ -45,7 +45,7 @@ Keep local resolution in the main session. Delegate independent judgment and, fo
 
 For a single file, reading and grouping the markers yourself avoids a second read to verify another agent's interpretation.
 
-1. **Local preflight.** Show the judge notice with the [review choices](../review-fix-diff/SKILL.md). Ask each question as written, including the skill name.
+1. **Local preflight.** Show the judge notice with the [review choices](../../internal-skills/review-fix-diff/SKILL.md). Ask each question as written, including the skill name.
 
    Default each read-only review to No. With `--auto`, ask nothing and select none.
 
@@ -96,7 +96,7 @@ For a single file, reading and grouping the markers yourself avoids a second rea
      - Write the `INVALID` record before stripping anything. Remove only the marker and preserve the record.
      - If an `INVALID (` line appears directly above the marker, skip that marker and never add a second `INVALID`.
 
-5. **Optional follow-up reviews.** Only if this batch changed files and `selected_reviews` is nonempty, call [review-fix-diff](../review-fix-diff/SKILL.md) with exactly that selection.
+5. **Optional follow-up reviews.** Only if this batch changed files and `selected_reviews` is nonempty, call [review-fix-diff](../../internal-skills/review-fix-diff/SKILL.md) with exactly that selection.
    - Set `<BASE_REF>` = `BATCH_BASE_SHA`, diffing against the working tree since this batch may be uncommitted.
    - Omit `<SPEC_PLAN_PATHS>` because this workflow has no spec or plan.
    - These reviews only produce reports. This skill adds no lint or test gate.

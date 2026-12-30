@@ -83,7 +83,7 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/agents
 
 ## What to tell each leg about writes
 
-Enforce [report-only restrictions](../../review-fix-diff/SKILL.md) through `check-reviewer-writes.py`. Tell each leg where to save its `/tmp` state and `review_*` verdict. Hold refused writes.
+Enforce [report-only restrictions](../../../internal-skills/review-fix-diff/SKILL.md) through `check-reviewer-writes.py`. Tell each leg where to save its `/tmp` state and `review_*` verdict. Hold refused writes.
 
 ## Shell portability
 
