@@ -39,6 +39,7 @@ chain_checks = load_lib_module("commit_chain_checks")
 review_policy = load_lib_module("git_review_policy")
 shell = load_lib_module("git_guard_shell")
 forms = load_lib_module("git_guard_forms")
+adapter = load_lib_module("hook_vendor_adapter")
 parse_args = shell.parse_args
 FOOTER = "See the commit-standards skill."
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
@@ -47,16 +48,12 @@ COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}
 COMMIT_CHAIN = ("git diff --cached --quiet && <step> [&& <step> ...] && git commit ...,"
                 " each <step> one of: git add <paths> | git-hunk stage <ids> | git-hunk stage <id> -l <lines>")
 
-# Deny texts name the trailer through this placeholder, which
-# main() swaps for the calling tool's own trailer.
 TRAILER_PLACEHOLDER = "<attribution-trailer>"
 ATTRIBUTION_RULE = (f"git commit needs {TRAILER_PLACEHOLDER} as its own last -m,"
                     " or as the last paragraph of the -F file")
 
 FORMS = {
     "commit": [f"git commit [-q] -m '<subject>' [-m '<body>'] -m '{TRAILER_PLACEHOLDER}'",
-               f"git commit [-q] -m '<subject>' ... -m '{TRAILER_PLACEHOLDER}' -- <paths>"
-               "   (commits only the named paths and leaves other staged files alone)",
                COMMIT_CHAIN,
                "(git-hunk has no -C and stages in the cwd's repository: a chain with a git-hunk step"
                " runs from the repository it commits)"],
@@ -90,7 +87,11 @@ OTHER_DIRECTORY_FORM = "git -C <dir> <any form above>   (for another directory; 
 
 
 class Blocked(Exception):
-    """Raised by block(); main() adds the trailer, exits 2."""
+    pass
+
+
+def format_refusal(blocked, vendor):
+    return str(blocked).replace(TRAILER_PLACEHOLDER, adapter.ATTRIBUTION_TRAILER_HINTS[vendor])
 
 
 def block(rule, subcommand: str | None = "commit"):
@@ -118,7 +119,8 @@ def get_commit_paths_rule(paths, base_dir):
     if unsafe_path:
         return f"{unsafe_path} is not a named path inside the repository"
     return (chain_checks.get_gitignored_operand_rule(paths, base_dir)
-            or chain_checks.get_non_executable_script_rule(paths, base_dir))
+            or chain_checks.get_non_executable_script_rule(paths, base_dir)
+            or "git commit with paths reads working copies. Inspect and commit with commit-owned.py")
 
 
 def check_commit(args, base_dir):
@@ -421,7 +423,6 @@ def main():
         payload = json.loads(raw)
     except ValueError:
         return 0
-    adapter = load_lib_module("hook_vendor_adapter")
     vendor = adapter.vendor_of(payload) if isinstance(payload, dict) else adapter.VENDOR_CLAUDE
     tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
@@ -429,8 +430,7 @@ def main():
         try:
             check(command, payload.get("cwd"), vendor)
         except Blocked as blocked:
-            trailer_hint = adapter.ATTRIBUTION_TRAILER_HINTS[vendor]
-            print(str(blocked).replace(TRAILER_PLACEHOLDER, trailer_hint), file=sys.stderr)
+            print(format_refusal(blocked, vendor), file=sys.stderr)
             return 2
     return 0
 

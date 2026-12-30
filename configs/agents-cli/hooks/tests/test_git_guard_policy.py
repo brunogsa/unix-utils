@@ -24,7 +24,7 @@ def git_guard_shell(monkeypatch):
     shell = import_module("lib.git_guard_shell")
     shell_file = shell.__file__
     assert shell_file is not None
-    assert Path(shell_file).resolve() == HOOKS_DIR / SHELL_MODULE_PATH
+    assert Path(shell_file).resolve() == (HOOKS_DIR / SHELL_MODULE_PATH).resolve()
     return shell
 
 
@@ -38,7 +38,7 @@ def guard(git_guard_shell, monkeypatch):
     stock_hooks_dir = path.resolve().parent
     shell_file = module.shell.__file__
     assert shell_file is not None
-    assert Path(shell_file).resolve() == stock_hooks_dir / SHELL_MODULE_PATH
+    assert Path(shell_file).resolve() == (stock_hooks_dir / SHELL_MODULE_PATH).resolve()
     stock_forms_file = module.forms.__file__
     assert stock_forms_file is not None
     assert Path(stock_forms_file).resolve() == (stock_hooks_dir / FORMS_MODULE_PATH).resolve()
@@ -139,12 +139,13 @@ def commit_message_file(tmp_path):
 
 
 @pytest.mark.parametrize("message_option", ["-F", "--file"])
-def test_allows_committing_named_paths_with_a_message_file(inspect_git_command, commit_message_file, message_option):
+def test_blocks_unreviewed_working_copies_with_a_message_file(inspect_git_command, commit_message_file, message_option):
     command = shlex.join(["git", "commit", "-q", message_option, commit_message_file, "--", "draft notes.txt", "guide.md"])
 
     status, error = inspect_git_command(command)
 
-    assert status == 0, error
+    assert status == 2, error
+    assert "commit-owned.py" in error
 
 
 @pytest.mark.parametrize(
