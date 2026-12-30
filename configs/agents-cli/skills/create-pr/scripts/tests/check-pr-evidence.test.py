@@ -277,18 +277,18 @@ def test_should_exit_1_and_say_so_when_an_option_names_a_file_that_does_not_exis
     assert run.err_starts(message) == 1
 
 
-def test_should_exit_1_and_name_the_rejected_tier_when_risk_is_not_low_medium_or_high(check, write):
+def test_should_exit_1_and_name_the_rejected_tier_when_risk_is_not_low_medium_high_or_unknown(check, write):
     body = write("usage-risk-bogus.md", evidences(COVERAGE_LINE))
     run = check("--risk", "Bogus", body)
     assert run.code == 1
-    assert run.err_starts("error: --risk takes Low, Medium or High, got: Bogus") == 1
+    assert run.err_starts("error: --risk takes Low, Medium, High or Unknown, got: Bogus") == 1
 
 
 def test_should_print_the_usage_with_every_option_on_stdout_and_exit_0_when_asked_for_help(check_process):
     run = check_process("--help")
     assert run.code == 0
     assert "Usage:" in run.out
-    for option in ("--risk <Low|Medium|High>", "--evidence-file <path>", "--flow-order <flow,flow,...>", "--ci-badges <path>"):
+    for option in ("--risk <Low|Medium|High|Unknown>", "--evidence-file <path>", "--flow-order <flow,flow,...>", "--ci-badges <path>"):
         assert option in run.out
 
 
@@ -342,6 +342,21 @@ def test_should_fail_when_the_coverage_line_comes_before_the_risk_block_under_ev
 def test_should_pass_a_pt_br_evidence_section_with_a_risk_level_heading_that_the_shared_evidence_checker_accepts(check, write):
     body = write("ptbr-shared-section.md", ptbr_evidence_section())
     assert check("--risk", "Medium", body).code == 0
+
+
+def test_unknown_risk_accepts_a_draft_labeled_nao_avaliado(check, write):
+    body = write("draft.md", ptbr_evidence_section().replace("Risco: Médio", "Risco: Não avaliado"))
+
+    assert check("--risk", "Unknown", body).code == 0
+
+
+def test_unknown_risk_rejects_a_draft_labeled_alto(check, write):
+    body = write("draft.md", ptbr_evidence_section().replace("Risco: Médio", "Risco: Alto"))
+
+    run = check("--risk", "Unknown", body)
+
+    assert run.code == 3
+    assert run.out_hits(f"  {body}: expected collapsed Risco: Não avaliado") == 1
 
 
 def test_should_report_the_shared_evidence_checkers_finding_as_bad_structure_when_the_pt_br_risk_tier_differs(check, write):

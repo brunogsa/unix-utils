@@ -49,7 +49,8 @@ def test_rating_expires_when_verified_proof_changes_with_same_head(tmp_path):
     identity = ("--file", str(path), "--sha", FULL_SHA, "--concern", CONCERN)
     first_basis = "a" * 64
     updated_basis = "b" * 64
-    assert _run_process("write", *identity, "--tier", "High", "--basis", first_basis).returncode == 0
+    written = _run_process("write", *identity, "--tier", "High", "--basis", first_basis, "--reason", REASONS[0])
+    assert written.returncode == 0
     match = _run_process("check", *identity, "--basis", first_basis)
     stale = _run("check", *identity, "--basis", updated_basis)
     assert match.returncode == 0 and match.stdout.strip() == "High"
@@ -215,6 +216,23 @@ def _hand_written(tmp_path, lines):
     return risk_file
 
 
+@pytest.mark.parametrize("reasons", [[], ["-  \t "]], ids=["empty-section", "blank-bullet"])
+def test_check_requests_a_new_rating_when_a_matching_file_lacks_a_nonblank_reason(tmp_path, reasons):
+    risk_file = _hand_written(tmp_path, [
+        "---",
+        "tier: Medium",
+        f"sha: {FULL_SHA}",
+        f"concern: {json.dumps(CONCERN)}",
+        "---",
+        "",
+        "## Reasons",
+        "",
+        *reasons,
+    ])
+
+    _assert_re_rate(_check(risk_file), "reason")
+
+
 def test_should_ask_for_a_re_rating_naming_the_missing_line_when_the_file_has_no_sha_line(tmp_path):
     risk_file = _hand_written(tmp_path, ["tier: Medium", f"concern: {json.dumps(CONCERN)}"])
 
@@ -346,6 +364,18 @@ def _assert_nothing_written(result, directory, target):
     assert result.stdout == ""
     assert not target.exists()
     assert list(directory.iterdir()) == []
+
+
+@pytest.mark.parametrize("reason_args", [[], ["--reason", " \t "]], ids=["missing", "whitespace-only"])
+def test_write_rejects_a_rating_without_a_nonblank_reason_and_leaves_no_file(tmp_path, reason_args):
+    risk_file = tmp_path / "risk-tier.md"
+
+    result = _run(
+        "write", "--file", str(risk_file), "--tier", "Medium", "--sha", FULL_SHA, "--concern", CONCERN, *reason_args
+    )
+
+    _assert_nothing_written(result, tmp_path, risk_file)
+    assert "reason" in result.stderr
 
 
 @pytest.mark.parametrize("tier", ["Critical", "Médio"])

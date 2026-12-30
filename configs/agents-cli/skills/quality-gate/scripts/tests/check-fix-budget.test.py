@@ -38,7 +38,8 @@ def assert_invalid(result, detail):
     assert "Traceback" not in result.stderr
 
 
-@pytest.mark.parametrize("tier, limit", [("Low", 1), ("Medium", 3), ("High", 5)], ids=["Low", "Medium", "High"])
+@pytest.mark.parametrize("tier, limit", [("Low", 1), ("Medium", 3), ("High", 5), ("Unknown", 0)],
+                         ids=["Low", "Medium", "High", "Unknown"])
 def test_accepts_exact_optional_limit_with_extra_required_fixes_in_any_order(tmp_path, tier, limit):
     rows = [
         finding(19, "restore totals", "required"),
@@ -69,8 +70,8 @@ def test_charges_one_optional_fix_for_two_findings_sharing_a_patch(tmp_path, kin
     assert_usage(result.stdout, "Low", 1, 1)
 
 
-@pytest.mark.parametrize("tier, used, limit", [("Low", 2, 1), ("Medium", 4, 3), ("High", 6, 5)],
-                         ids=["Low", "Medium", "High"])
+@pytest.mark.parametrize("tier, used, limit", [("Low", 2, 1), ("Medium", 4, 3), ("High", 6, 5), ("Unknown", 1, 0)],
+                         ids=["Low", "Medium", "High", "Unknown"])
 def test_rejects_one_over_the_combined_regression_and_inherited_limit(tmp_path, tier, used, limit):
     rows = [
         finding(1, "sort receipts", "regression"),

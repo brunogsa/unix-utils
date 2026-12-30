@@ -1,5 +1,7 @@
 import json
 import runpy
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -103,6 +105,46 @@ def recommendation_error(evidence, tier):
     except ValueError as error:
         return str(error)
     return None
+
+
+@pytest.fixture
+def check_draft(tmp_path):
+    def run(evidence):
+        body = tmp_path / "draft.md"
+        body.write_text(evidence, encoding="utf-8")
+        return subprocess.run(
+            [sys.executable, str(SCRIPTS / "check-proof-section.py"), "--risk", "Unknown", str(body)],
+            capture_output=True,
+            encoding="utf-8",
+        )
+
+    return run
+
+
+def test_unknown_risk_accepts_four_production_files_labeled_nao_avaliado(check_draft):
+    paths = ["checkout.ts", "provider.ts", "orders.ts", "billing.py"]
+    evidence = guide_with_recommendations("Não avaliado", [recommend_file(path) for path in paths])
+
+    result = check_draft(evidence)
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_unknown_risk_rejects_a_fifth_production_file(check_draft):
+    paths = ["checkout.ts", "provider.ts", "orders.ts", "billing.py", "payments.py"]
+    evidence = guide_with_recommendations("Não avaliado", [recommend_file(path) for path in paths])
+
+    result = check_draft(evidence)
+
+    assert result.returncode == 1
+    assert "cap of 4 files" in result.stderr
+
+
+def test_unknown_risk_rejects_a_draft_labeled_alto(check_draft):
+    result = check_draft(EVIDENCE.replace("Risco: Médio", "Risco: Alto"))
+
+    assert result.returncode == 1
+    assert "Risco: Não avaliado" in result.stderr
 
 
 @pytest.mark.parametrize(
