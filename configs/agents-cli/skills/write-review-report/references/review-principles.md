@@ -39,27 +39,11 @@ Use the [finding format](../../../formats/finding/FORMAT.md#body-parts) for the 
 
 The tag sets the tone and gives the severity level. A filter such as `/address-verdicts` §2's `important` or `important+` compares that level with the minimum required.
 
-Classify by the kind of finding so two reviewers can assign the same tag independently.
+Use the [local severity rubric](../../../formats/finding/FORMAT.md#severity). In Portuguese prose use IMPORTANTE, RECOMENDADO and NIT. Keep English tags. State defects directly, explain the evidence for improvements and make preferences easy to decline.
 
-- **IMPORTANT** (`IMPORTANTE`) - code behavior is wrong or unguarded (correctness, security, data loss, contract break). Must fix before merge. Direct, assertive tone.
-  - A defect that ships or persists is the one kind of finding that must be fixed first.
+Cite both copies by `path:line` if a diff changes one copy of shared logic or adds another. Explain how the copies can drift. For example, the diff copies a tax formula from `billing/tax.py:20` into `cart/total.py:8`.
 
-- **RECOMMENDED** (`RECOMENDADO`) - a doc, code comment or PR text is outdated or wrong, or a test is missing or flaky.
-  - Wrong text misleads the next reader and a test gap hides the next regression, though behavior is right today.
-
-- **RECOMMENDED** also covers a structure, duplication or readability finding that breaks a written rule, such as a repo CLAUDE.md line or a metrics limit.
-  - Example. The repo requires enums over open string types and the diff adds an open string type.
-
-- **RECOMMENDED** also covers a diff that changes one copy of duplicated logic and leaves another unchanged, or adds a new copy of existing logic.
-  - Cite each copy by `path:line`, even if no rule or automated check covers it.
-  - An unchanged copy drifts from the changed one, so the next fix lands in only one place.
-
-  - Example. The diff copies a tax formula from `billing/tax.py:20` into `cart/total.py:8`. Cite both locations.
-
-- **NIT** (`NIT`) - behavior stays unchanged and nothing is outdated. A preference about structure, naming or readability violates no written rule or metric limit. Stay friendly and avoid nitpicking.
-  - A change that alters no behavior and breaks no rule costs nothing if left undone, so it never outranks a defect.
-  - Example. A local variable name that could read better, with no rule behind it.
-  - Drop comments of the [low-value kinds](#skip-low-value-comments) entirely. These cover formatting, linting and subjective refactors.
+Drop [low-value comments](#skip-low-value-comments) entirely.
 
 Use exactly three severities. Questions have no severity of their own. If confirmation puts a candidate in the old 60-80% range, record it on a Dropped line in the report.
 
@@ -103,17 +87,9 @@ End each comment with an action the author can take. Observations like "this is 
 
 ## Skip low-value comments
 
-**Skip**: formatting/style, linting errors, test failures, minor naming preferences, subjective refactoring.
+Skip routine formatting, minor naming preferences and subjective refactoring. Flag visible typos, misleading names and checker-confirmed formatting problems in comments retained by [docs-review](../../docs-review/SKILL.md).
 
-**UNLESS** the check results from Wave 1 show the lint error or test failure **inside the diff**.
-
-Report those failures as IMPORTANT or RECOMMENDED, following the rules shared by all reviewers.
-
-**DO** flag typos users can see, misleading names and formatting problems a checker confirms in comments retained by [docs-review](../../docs-review/SKILL.md).
-
-Leave routine formatting to the linter so reviewers can focus on issues tools miss.
-
-A check failing inside the diff suggests the author never ran it. Relying on that tool alone would leave the failure unreported.
+Record failed required checks with command, revision, output and exit status. Keep the gate blocked. Open a separate behavior finding when the evidence establishes a defect.
 
 ## Reference format: file:line or file:line-range
 

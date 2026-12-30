@@ -27,7 +27,7 @@ The caller gives you an INPUT naming the output path to write, plus:
 
   - None resolved → the manual block records any verifiable published proof or its absence. Do not turn recollection into recorded proof.
 
-- The stored risk tier, as Low, Medium or High, read as the `rate-change-risk` skill defines; High when none is stored.
+- The confirmed tier from `rate-change-risk` or `Unknown` with the assessment failure reason.
 
 - The resolved ticket ID, or "none".
 - The appendix section titles to extract.
@@ -81,7 +81,7 @@ The format has to stay stable, because the page-fit script can only hold a secti
    ```bash
    ~/unix-utils/configs/agents-cli/scripts/check-doc-format.py density <file>
    ~/.claude/skills/create-pr/scripts/check-pr-page-fit.py <file>
-   ~/.claude/skills/create-pr/scripts/check-pr-evidence.py --risk <stored tier> [--evidence-file <evidence path>] [--flow-order "<riskiest flow>,<next flow>,..."] <file>
+   ~/.claude/skills/create-pr/scripts/check-pr-evidence.py --risk <Low|Medium|High|Unknown> [--evidence-file <evidence path>] [--flow-order "<riskiest flow>,<next flow>,..."] <file>
    ~/unix-utils/configs/agents-cli/scripts/check-pr-mermaid.py <file>
    ```
 

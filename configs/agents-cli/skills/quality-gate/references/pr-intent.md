@@ -47,7 +47,7 @@ Give [correctness-review](../../correctness-review/SKILL.md) these rules when re
 
   - A missing field in the plan is never plan drift.
 
-  - Only for Medium or High risk, raise a finding asking whether to ship behind a flag or start with a smaller change.
+  - For Medium, High or `Unknown`, ask whether to ship behind a flag or start with a smaller change.
 
 The plan-less rules judge the diff so that missing fields in older plans never count as defects.
 

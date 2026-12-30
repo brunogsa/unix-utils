@@ -5,84 +5,49 @@ description: "Rate a change as Low, Medium or High using its full diff and optio
 
 # Rate change risk
 
-Rate the branch as Low, Medium or High and write the accompanying concern text line. All skills that display or use the tier read this rating.
+Assess the full branch once. Share the confirmed tier and concern text or the failed assessment and its cause with every consumer.
 
 Apply [reviewer standards](../reviewer-standards/SKILL.md) to findings that inform the rating. Always assess the full branch for risk.
 
-The [Anthropic scale](https://claude.dev/blog/solving-code-review-at-anthropic/) sets the number of human approvals for Low, Medium and High risk.
-
-The tier sets review depth and determines whether production verification is mandatory. Keep every agreed check and the [category minimums](../proof-standards/SKILL.md) at every tier.
-
-## Risk tiers
-
-| Tier | Examples | Guide label | Require 7/7 immediately after deployment? |
-|---|---|---|---|
-| Low | Docs, copy, internal-only features, additive changes behind a flag | Baixo | No |
-| Medium | Ordinary product changes, and changes to sensitive areas such as caching, the auto-updater or system prompts | Médio | Only when `Prod check after deploy: yes` |
-| High | Code that handles money, enforces security boundaries, risks data loss (including migrations) or affects shared infrastructure | Alto | Yes |
-
-## Scope and safeguards
-
-- Rate the full branch diff against the base, including on re-review.
-  - Rating only a small follow-up commit can hide risk in the rest of the branch.
-
-- Judge which parts of the diff are critical without relying on a repository-specific sensitivity list.
-  - Manual lists can go stale, and repositories without one still need a rating.
-
-- Consider the diff, how the changed files interact with callers and the concern text together. Exclude the author's identity from the rating.
-  - Who wrote the change says nothing about what it can break.
-
-- Use [the rating rubric](#scoring-failure-scenarios) to score what can still go wrong after accounting for safeguards you verified.
-  - Proof and rollout controls affect how likely a failure is and what recovery costs.
-
-- Always return exactly one of `Low`, `Medium` or `High`.
-  - Downstream skills can map only these three values to a label and proof requirements.
+Use [likelihood and impact](https://csrc.nist.gov/glossary/term/risk) to assess each failure scenario. [Anthropic](https://claude.dev/blog/solving-code-review-at-anthropic/) varies review depth by change risk. The scores, thresholds and checks below are local policy.
 
 ## Scoring failure scenarios
 
-The [rating tool](scripts/risk-tier-file.py) scores scenarios and checks saved ratings. Its [tests](scripts/tests/) cover both operations.
+Assess the full branch diff against its base, including on re-review. Trace changed behavior through callers. Use repository sensitivity lists and developer concerns as leads. Exclude the author's identity.
 
-Rate the full PR diff against its base. A docs-only change that affects neither runtime nor harness behavior is Low.
+For each scenario, name the input or event, trace the failure path and identify who experiences which effect. Cite evidence at the reviewed revision for both scores. Count a flag only where its setting limits exposure and a rollback only where it restores behavior or data.
 
-For other changes, describe each failure scenario and score its likelihood and consequences.
-
-| Score | Likelihood after verified mitigations | Consequence with available recovery |
+| Score | Likelihood after verified safeguards | Consequence with available recovery |
 | --- | --- | --- |
-| 1 | Simple code with few interactions or strong evidence covering both success and failure | Contained and readily reversible |
-| 2 | Several interactions, complex logic, unclear behavior or missing evidence | Disruption requiring operator action or coordinated rollback |
-| 3 | Failures remain plausible because code paths depend on one another, are complex or lack verification | Broad disruption, hard-to-repair writes, or difficult or unproven recovery |
+| 1 | Verified safeguards prevent or isolate the trigger under ordinary conditions | Contained effect that the affected person can readily reverse |
+| 2 | A specific credible trigger can bypass the safeguards under identified conditions | Recovery requires operator intervention or coordinated rollback |
+| 3 | A realistic failure has been demonstrated or the ordinary path is expected to fail | Widespread disruption or recovery that requires costly repairs or cannot restore lost data |
 
-- Assess likelihood using the full PR file count from [metrics-review](../metrics-review/SKILL.md), dependencies between components, change history, foundational code, CRAP scores where measured and tests you verified.
+Use size, complexity, interactions, history, metrics and missing tests to locate paths worth checking. Each score needs evidence about the path itself. If evidence cannot support either score, report the [assessment failure](#missing-or-failed-ratings).
 
-  Small, focused changes can make failure less likely. In large diffs, distinguish interacting behaviors from supporting fixtures, setup and tests. Explain when size changes the likelihood of failure.
+Run the [rating tool](scripts/risk-tier-file.py) with `score --likelihood <1-3> --consequence <1-3>` per scenario. The [tests](scripts/tests/) cover scoring and reuse. Take the highest tier. Apply repository defaults and caps. Record any cap alongside the calculated result.
 
-- Count a feature flag only if its actual setting limits the failure. Count rollback only if the documented steps restore the affected behavior or data.
+For docs alone, assign Low when you verify that runtime and harness behavior stay the same. Cite the diff and the checks that establish this in `--reason`.
 
-  A clear description helps verify these safeguards. Never lower the risk rating for safeguards without measurements or proof.
+## Risk tiers
 
-- Compute each scenario tier with `risk-tier-file.py score --likelihood <1-3> --consequence <1-3>`. Use the highest tier for the PR.
+Keep every agreed check and the [category minimums](../proof-standards/SKILL.md). The product of the two scores determines the tier.
 
-  Explain the scenario behind that tier, missing evidence and the cost of failure and recovery.
+| Tier | Product | Guide label | Require 7/7 immediately after deployment? |
+|---|---|---|---|
+| Low | 1 or 2 | Baixo | No |
+| Medium | 3 or 4 | Médio | Only when `Prod check after deploy: yes` |
+| High | 6 or 9 | Alto | Yes |
 
-An optional diagnostic field is Low risk if you verify that no current consumer reads it and behavior stays the same.
-
-Score the rest of the diff to determine the PR tier.
+For example, verify that an optional diagnostic field has no current readers and removal restores the previous output. That scenario scores 1 × 1. Score the rest of the diff separately.
 
 ## Evidence basis
 
-At the start of a run, collect evidence before deciding how much proof to require. Create a sorted list of the base SHA and dated, verifiable inputs used in the rating.
+Before choosing proof requirements, sort the base SHA, the literal `failure-scenarios-v2` and dated, verifiable rating inputs. The version invalidates old assessments, including cached failure defaults.
 
-Include hashes of proof files or run IDs and outcomes, the full PR file count (or note its absence), relevant metrics and documentation of flag and rollback behavior.
+Include proof hashes or run IDs and outcomes, full PR file count or its absence, relevant metrics, flag settings and recovery instructions. Omit fetch timestamps. Hash the list with SHA-256 and pass the digest as `--basis` to both `check` and `write`.
 
-Omit timestamps that only show when you fetched the inputs. Hash the list with SHA-256 and pass the digest as `--basis` to both `check` and `write`.
-
-If an older file lacks an evidence basis, rate the change again on the first new run. The caller and all reviewers share the file unchanged.
-
-Never use an expected review result to decide how much evidence that review must require.
-
-If a rating fails, write High with the current basis and failure reason. Reuse that fallback for every consumer in the run.
-
-A later run can rate new evidence without changing the proof already agreed for the delivery.
+Keep the rating fixed for everyone in the run. Expected review outcomes cannot determine their own evidence requirements. A later run may assess new evidence while preserving agreed proof.
 
 ## Concern text
 
@@ -90,7 +55,7 @@ Concern text is optional text the developer passes when running a review, such a
 
 - Read concern text as context for the rating and never let it force a tier.
   - The developer may overstate or understate the risk. The diff provides the evidence.
-  - Example. A docs-only change with the concern "touches invoice totals" stays Low. A High diff with the concern "cosmetic only" stays High.
+  - Example. A verified prose-only change stays Low even with the concern "touches invoice totals". A High diff with the concern "cosmetic only" stays High.
 
 - Treat empty or whitespace-only concern text as no concern text.
   - A stray space must not count as a new concern and trigger a re-rating.
@@ -105,10 +70,11 @@ Concern text is optional text the developer passes when running a review, such a
 
 The caller names the risk-tier file. On each explicit new run, compute the [evidence basis](#evidence-basis) before checking the rating. Every skill in the run uses that same rating.
 
-- Write the rating using `risk-tier-file.py write` with the full SHA, optional concern, evidence basis and reasons.
+- Supply at least one nonblank `--reason` to `risk-tier-file.py write` with the full SHA, optional concern, tier and evidence basis.
+  - Cite paths and lines, tests or run IDs for the trigger, likelihood score, effect, consequence score, reversibility and recovery cost. Identify missing evidence.
   - The review check and the tool that displays the result must use the same initial rating.
 
-- Check the stored rating using `risk-tier-file.py check` with the full SHA, optional concern and evidence basis.
+- Run `risk-tier-file.py check` with the full SHA, optional concern and evidence basis. The tool checks for nonblank reasons. Inspect their substance before accepting the rating.
   - A different commit, concern or evidence can change the tier.
 
 - Re-rate on exit 1.
@@ -119,21 +85,8 @@ The caller names the risk-tier file. On each explicit new run, compute the [evid
 
 ## Missing or failed ratings
 
-- Rate the tier from the diff and available evidence when the repo has no sensitivity list.
-  - A sensitivity list is optional and may be missing even when the evidence supports a rating.
+If assessment fails, produces no rating within 30 minutes or returns an invalid tier, report `Unknown` and record the cause for this run. Only successful assessments belong in the three-tier file. Retry on a new run.
 
-- Treat the PR as High when the rating is missing, failed, or returns nothing for 30 minutes.
-  - Defaulting to Low would skip review when the rater failed.
+Keep the deepest review, required proof, mandatory production verification and draft policy. A failed assessment authorizes zero optional fixes and no mutation testing. Hold delivery if mandatory verification remains incomplete.
 
-- If the rating falls outside Low, Medium and High, treat it as a failure and the PR as High. This includes "Critical" and the PT-BR "Médio".
-  - Guessing hides a failed rating. An invalid English tier makes `write` exit 2 without storing it.
-
-- Show High in the create-pr risk section when its own re-rating fails.
-  - A failed re-rating leaves no tier to show, and Low would skip review where the rater broke.
-
-- If the guide's own re-rating fails, show High and explain that the failure caused the High rating.
-  - Readers can distinguish the fallback from an assessment of the change.
-
-## Skills that reuse the rating
-
-- `quality-gate`, `code-review-guide` and `create-pr` reuse the rating fixed for this run or check the new evidence basis before rating again.
+Give PR and guide consumers the failure reason and `--risk Unknown`. Display `Não avaliado` with the cause so readers can distinguish a failed assessment from a measured risk.

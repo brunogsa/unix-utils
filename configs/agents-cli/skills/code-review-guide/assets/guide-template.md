@@ -8,7 +8,7 @@ Remove HTML comments. Keep headings and PT-BR sentences verbatim, in order. Fill
 - {SOURCES_READ}: link every source read.
 - {STACK_PR_NUMBER}, {STACK_PR_TITLE}: base first. {PARENT_BRIEF} summarizes the parent in 1-2 sentences.
 - {DELIVERABLE}: technical deliverable.
-- {RISK_LEVEL}: Baixo, Médio, Alto. {RISK_EVIDENCE}: one sentence (≤200 characters).
+- {RISK_LEVEL}: Baixo, Médio, Alto or Não avaliado. {RISK_EVIDENCE}: one sentence (≤200 characters).
 - {CHANGE_SUMMARY}: what changes. {CHANGE_FACT}: one count.
 - {ENTRADA_SAIDA}: HTTP, DB, queue, topic, cache touched, or "nenhum".
 - {TERM}, {CODE_NAME}, {DEFINITION}, {DETAIL}: PT-BR term, code name, meaning, detail.

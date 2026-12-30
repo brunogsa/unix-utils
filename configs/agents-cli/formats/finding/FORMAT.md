@@ -10,6 +10,19 @@ The ranked severity tag precedes routing tags.
 
 See [variants](finding-variants.md) for merged headings, selections, outcomes, posted threads and planned tests. Use the [TAC proof finding](tac-proof-finding.md) for proof on another person’s PR.
 
+## Severity
+
+Classify findings independently of branch risk and repair permission. These tags are local policy. [GitLab](https://docs.gitlab.com/development/code_review/) distinguishes nonblocking suggestions. [Google](https://google.github.io/eng-practices/review/reviewer/comments.html) uses Nit for minor preferences.
+
+- **Important** covers every proved behavior defect, even a one-character error. Fix new or worsened defects before merge.
+  - Cite the trigger, expected contract, reachable path and actual effect. Compare the same input at base and head to show what the change introduced or worsened.
+
+- **Recommended** covers a documented improvement without demonstrated incorrect behavior. Cite a test gap, stale text, violated rule or duplicated logic with both locations. Investigate suspected defects before reporting them.
+
+- **Nit** expresses an optional preference such as a clearer name. Explain what the reader gains.
+
+Mark eligible inherited findings `[Pre-Existing]`. Keep operational diagnostics distinct from proved behavior defects. For [TAC proof on a colleague's PR](tac-proof-finding.md), preserve the proof status and missing observation.
+
 ## Anchor line
 
 Open each code finding's body with one **Anchor** line directly below the heading, before the four parts.
@@ -107,11 +120,11 @@ Fees come out 100x too high because `ratePercent` (e.g. `3.11`) is multiplied as
   - [-] Every invoice built since this change carries the same factor.
 - [+] None - a one-line fix with no caller change.
 
-### 2. 🟢 [Nit] `src/orders/validate.ts:18-31`
+### 2. 🟡 [Recommended] `src/orders/validate.ts:18-31`
 
 **Anchor**: 3f9c2a7e5b1d4c8f6a0e2b9d7c5a3f1e8b6d4c2a src/orders/validate.ts:18-31 RIGHT
 
-**🟢 [Nit]**
+**🟡 [Recommended]**
 
 `validateOrder` re-implements the postal-code check that `isValidPostalCode` in `src/shared/address.ts:12` already owns.
 

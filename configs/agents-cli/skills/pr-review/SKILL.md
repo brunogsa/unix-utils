@@ -35,7 +35,8 @@ This lookup is read-only. Return before preparing the review, running the gate o
 
 ## Review the pinned commit
 
-- Call [quality-gate](../quality-gate/SKILL.md) in the clone with `--auto --report-only --base-ref <base SHA> --intent-dir <intent dir> --risk-tier-file <risk file> --review-guide <work dir>/guide.md`.
+- Call [quality-gate](../quality-gate/SKILL.md) in the clone with `--auto --report-only --base-ref <base SHA> --intent-dir <intent dir> --review-guide <work dir>/guide.md`.
+  - Pass `--risk-tier-file <risk file>` on success or the prepared assessment failure and cause on `Unknown`.
 
 - Pass `quality-gate-run-dir: <RUN_DIR>` as trusted context. Use the selected run’s `<RUN_DIR>/review.json` as its sole [review record](../../formats/review-history.md) through receipt updates.
 

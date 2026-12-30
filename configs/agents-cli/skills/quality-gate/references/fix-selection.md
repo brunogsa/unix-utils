@@ -7,6 +7,7 @@ Apply the caller's repair permissions first. Record the evidence and decision fo
 | Low | 1 | 0 |
 | Medium | 3 | 0 |
 | High | 5 | 0 |
+| Unknown | 0 | 0 |
 
 ## Classify each patch
 

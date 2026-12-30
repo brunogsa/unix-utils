@@ -4,15 +4,15 @@
 
 Apply [task standards](../../task-standards/SKILL.md) before filtering by goal or reach. Compare identical inputs on the pinned base and reviewed revision. Use the immediate PR parent for a stack. Report only the new or worsened behavior as a regression under the [anchoring rule](#anchor-regressions) below.
 
-For unchanged in-goal defects, preserve `[Pre-Existing]` for separate selection. Keep unrelated inherited defects and uncertain origins outside the verdict. Include the off-diff count for unrelated discoveries. A count alone loses the evidence.
+For unchanged in-goal defects preserve `[Pre-Existing]` for separate selection. Keep unrelated inherited defects and uncertain origins outside the verdict. Include the off-diff count for unrelated discoveries. Preserve pending Scouts with their evidence.
 
 Return discovery evidence separately to the coordinator, including discoveries after the snapshot. Give both revisions, inputs, results, location, impact, goal and any missing evidence. The coordinator files or updates pending Scouts, preserving unrelated inherited behavior even when the change worsens it. Reviewers stay read-only within their output contract. Preserve all publication restrictions.
 
 ## Other callers
 
-A defect already on the default branch gets the tag `[<severity>][Pre-Existing][<lens>]`, such as `[Recommended][Pre-Existing][auto-review]`.
+Mark inherited findings `[<severity>][Pre-Existing][<lens>]`. Apply the [severity rubric](../../../formats/finding/FORMAT.md#severity) and the caller's publication rules.
 
-- Recommend a ticket and a separate small PR from the default branch. State in the body that the defect never blocks delivery.
+- Recommend a ticket and a separate small PR from the default branch. Explain that inherited behavior alone leaves delivery eligibility intact. Mandatory check failures still block.
   - Fixing an unrelated defect in this change ties the fix to its release.
 
 - Report only Important or Recommended defects in code that the change modifies or calls, or in code that calls the changed code.
@@ -26,8 +26,8 @@ A defect already on the default branch gets the tag `[<severity>][Pre-Existing][
 
 - Apply this rule about affected code only to defects a reviewer finds independently. Always convert TaskList items, wherever they occur.
 
-- Count each unrelated defect a reviewer finds on the Dropped section's off-diff count line, such as `1 off-diff issues not raised`. File no Scout.
-  - The count shows the review looked, and a Scout would pull unrelated work into this change's TaskList.
+- Count each unrelated defect on the Dropped section's off-diff count line, such as `1 off-diff issues not raised`.
+  - Return evidence to the coordinator for pending Scouts. Keep local tracking separate from publication.
 
 ## Anchor regressions
 

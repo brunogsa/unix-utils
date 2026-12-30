@@ -8,20 +8,17 @@ For PR-label runs, update the branch and status in §8.1 per [the branch-record 
 
 Create the rating file before §8.2 invokes the gate. If the gate is disabled and a PR is requested, create it at §8.4 step 3.
 
-Use `rate-change-risk` once to rate the whole branch. Compare it with the base from §1.2.
+Use [rate-change-risk](../../rate-change-risk/SKILL.md) once for the whole branch against the base from §1.2.
 
-- Store the rating with its `write` mode in `risk-tier_<branch-slug>.md` in CWD, with `git rev-parse HEAD` as the full SHA and the evidence basis from `rate-change-risk`.
-  - Store High if the rating is missing, failed or out of range.
-
-  - All consumers read this file so they cannot assign different ratings independently.
+Store a successful assessment with `write` in `risk-tier_<branch-slug>.md` in CWD. Supply the full SHA from `git rev-parse HEAD`, evidence basis and verified reasons. On failure share `Unknown` and the cause with all consumers for this run.
 
 ## Prepare PR evidence before the report
 
-Only for a requested PR, run `check` on the file with the final SHA at §8.4 step 3. A changed HEAD or evidence basis triggers a new rating.
+For a requested PR, verify successful ratings with `check` against the final SHA at §8.4 step 3. A changed HEAD or evidence basis triggers a new rating. Keep `Unknown` on unchanged inputs.
 
 - Reconcile the rows below with the final tier and proof before writing the report. Remove generated rows only when their tier or proof gap no longer warrants them. Preserve agreed rows.
 
-- Add a production check when [the risk tier](../../rate-change-risk/SKILL.md) requires one.
+- Add a production check when the assessment requires one or failed.
 
   - Specify what to read back in production as an `After deploy: ` item in the criterion's `Proofs` tree.
     - Name AI as owner and "once deploy succeeds" as timing, with Planned Evidence Score 7/7 and method.
@@ -39,7 +36,7 @@ Only for a requested PR, run `check` on the file with the final SHA at §8.4 ste
 
   - Name the item, required score (7/7 for mandatory production verification), owner and timing. Omit scores for unscored human actions. Also list human-owned rows in the report's Attention section.
 
-Pass the same file via `--risk-tier-file` to §8.2's `/quality-gate` and, when opening a PR, to `pr-creator` and `code-review-guide`.
+Pass the same successful rating via `--risk-tier-file` to §8.2's `/quality-gate` and, when opening a PR, to `pr-creator` and `code-review-guide`. Keep the draft policy for every outcome.
 
 ## Open the PR (opt-in)
 

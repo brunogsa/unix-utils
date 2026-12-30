@@ -71,10 +71,10 @@ The main agent merges this file. Use `date +%Y-%m-%d_%H:%M` for `<ts>`.
 
 Start with `## Findings`. Write one [finding](../../formats/finding/FORMAT.md) per regression or verified in-goal inherited defect. For code findings, put the `**Anchor**` line before the four body parts to preserve the reviewed location.
 
-- Use `[Recommended][scout]` for a regression or `[Recommended][Pre-Existing][scout]` for inherited behavior, substituting the assigned severity.
+- Use `[Important][scout]` for a proved regression or `[Important][Pre-Existing][scout]` for a verified inherited behavior defect.
 
-- Use the [review writer’s rubric](../write-review-report/SKILL.md) to choose `Important`, `Recommended` or `Nit` by finding type. Never choose by perceived severity.
-  - A shared scale gives `/address-verdicts` the same severity threshold across all reviews in the merged file.
+- Choose the tag with the [finding rubric](../../formats/finding/FORMAT.md#severity). Keep inherited repairs subject to separate selection and authorization.
+  - The mark identifies the defect. The coordinator checks who may repair it and which limit applies.
 
 - Put `**Scout task**: #<id>` last, at column 0, after a blank line. The settlement planner uses it to match the live task.
 

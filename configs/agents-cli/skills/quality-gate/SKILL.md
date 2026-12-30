@@ -53,13 +53,13 @@ Read only the local body. Skip review and GitHub writes.
 
 ### Risk tier
 
-Follow [rate-change-risk](../rate-change-risk/SKILL.md) for ratings, re-rating and missing ratings. Run `check` on `--risk-tier-file` against reviewed SHA, concern and evidence basis. Reuse pinned PR basis.
+Follow [rate-change-risk](../rate-change-risk/SKILL.md). For a supplied rating file run `check` against reviewed SHA, concern and evidence basis. Reuse the pinned PR basis.
 
-On exit 0 use the printed tier. Otherwise, including absent flag, re-rate the entire branch diff and `write` it.
+Reuse a caller's failed assessment as `Unknown` for this run. Otherwise accept a verified `check` result or re-rate the entire diff on a cache miss. Write only successful ratings.
 
-On failure or 30 minutes without results use High and explain in the verdict.
+On assessment failure or timeout report `Unknown` and the cause in the verdict. Keep strict checks. Permit zero optional fixes and no mutation testing.
 
-Stamp `<REVIEWED>` in `stamp.md` with `Tier: <Low|Medium|High>` immediately followed by actual `Runs: <N>`. Reuse the tier in §6.2 for matching published heads.
+Stamp `<REVIEWED>` in `stamp.md` with `Tier: <Low|Medium|High|Unknown>` immediately followed by actual `Runs: <N>`. Reuse this result in §6.2 for matching published heads.
 
 ### Concern text
 
@@ -177,7 +177,7 @@ On Pass follow [item handling](references/item-lifecycle.md) for Scouts, Side an
 
 After verified merge, run [one triage](references/fix-judge.md) only for authorized local auto-solve. Skip fallback, colleagues and `/pr-review`.
 
-Cap optional fixes at 1 Low, 3 Medium or 5 High. Count separately authorized goal-related inherited patches against that same limit. Exempt mandatory repairs. Verify batch authorization before edits.
+Apply the [optional limits](references/fix-selection.md) across authorized new and inherited patches. Exempt mandatory repairs. Verify batch authorization before edits.
 
 ## 5. Select required planned tests
 
@@ -260,7 +260,7 @@ Report-only groups non-planned-test findings under `Not judged` for selection. E
 
 Tell the developer they can mark findings `[AI!]` for a later `/address-verdicts` run or rerun `/quality-gate --auto`.
 
-Report optional fixes against hard limits of 1/3/5 by tier. Separate inherited work and exempt mandatory repairs. Link decisions. Count dismissals or print `dismissed: not counted (no judge file)`.
+Report optional fixes against the shared limit. Separate inherited work and exempt mandatory repairs. Link decisions. Count dismissals or print `dismissed: not counted (no judge file)`.
 
 Use `judge: not run (no eligible findings)` for empty success, `judge: FAIL (<reason>)` for errors or `judge: not run (merge fell back)`.
 

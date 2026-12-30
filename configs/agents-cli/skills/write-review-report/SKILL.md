@@ -14,11 +14,13 @@ Use the [review report](../../formats/review-report.md) and [finding format](../
 
 For proof findings on another person’s PR, use the [TAC proof format](../../formats/finding/tac-proof-finding.md). Follow the [TAC format](../../formats/tac.md) to find user criteria in the spec or plan and delivery criteria in the plan.
 
-Copy the actual score, evidence and requirement from [proof-review](../proof-review/SKILL.md). Cite the [proof scale](../proof-standards/SKILL.md) for each score.
+Copy the status, actual score, evidence and requirement from [proof-review](../proof-review/SKILL.md). Cite the [proof scale](../proof-standards/SKILL.md) for each score. Report the missing observation for each proof gap.
 
 For a review, use the scope and evidence fixed for that review, the proposed findings, their routing tags and the exact output path.
 
 Rank severity with the [review principles](references/review-principles.md). Apply the [candidate checks](references/validator.md) once per proposed finding for this report.
+
+Preserve mandatory check, intent and review diagnostics. Return inherited evidence to the coordinator for [task routing](../task-standards/SKILL.md). Severity alone grants no repair or publication permission.
 
 Use the [review checklists](references/review-checklists.md) or [reliability checklist](references/reliability-checklist.md) for those concerns.
 

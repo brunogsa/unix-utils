@@ -9,7 +9,7 @@ Ask [proof-review](../../proof-review/SKILL.md) for this PR's proof inventory. F
 | Complete CI evidence, any tier | Skip. |
 | Gap, Low risk | Report the gap with source and CI evidence. |
 | Gap, Medium risk | Run only when the reviewer names a finding or risk judgment the result could change. |
-| Gap, High risk | Attempt every supported check relevant to the affected code. |
+| Gap, High risk or failed assessment (`Unknown`) | Attempt every supported check relevant to the affected code. |
 
 Keep the original evidence requirements even if a local test covers only part of a scenario. A targeted unit test cannot replace a missing integration run.
 

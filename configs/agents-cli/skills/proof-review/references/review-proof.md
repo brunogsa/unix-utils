@@ -48,7 +48,7 @@ Match failures by file and test name or by lint rule and file. Count each kind o
 | --- | --- |
 | Low | CI badges for the checkers CI runs and verbatim results for any other checker. |
 | Medium | One real run of the changed path with verbatim results. |
-| High | A production-like end-to-end run of every scenario with external services mocked and verbatim results. |
+| High or failed assessment (`Unknown`) | A production-like end-to-end run of every scenario with external services mocked and verbatim results. |
 
 Check every agreed item, including Low risk items. A run that meets the tier requirement can still fall short of the agreed proof. Report each gap once.
 

@@ -25,9 +25,9 @@ Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. 
 
    Require a successful `risk-tier-file.py check` for the exact reviewed SHA, concern and evidence basis before confirming the assessment.
 
-   Only the coordinator determines trust and full-diff risk from verified caller context. Failed assessments including fallback High cannot authorize mutation.
+   Only the coordinator determines trust and full-diff risk from verified caller context. On `Unknown` retain the failed assessment and cause separately. Omit the gate decision and mutation. Hold a mandatory gate pending confirmation.
 
-   Save the exact metrics decision outside the repository in a regular, user-owned 0600 file without symlinks.
+   For confirmed assessments save the metrics decision outside the repository in a regular, user-owned 0600 file without symlinks.
 
    `{"base":"<resolved SHA>","head":"<resolved SHA>","checkout":"<absolute root>","scope":"source-only","trusted":true,"risk":"Medium","assessment":"confirmed"}`.
 
@@ -39,7 +39,7 @@ Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. 
 
    For PRs prefer the pinned CI bundle and fill eligible gaps through the [targeted local fallback](../../pr-review/SKILL.md).
 
-   Prepare [source metrics](../../metrics-review/SKILL.md) once with the private decision path. Include full PR file count and coupling. Reuse PR coverage receipts without rerunning tests.
+   Prepare [source metrics](../../metrics-review/SKILL.md) once. Supply the private decision path only on confirmation. Include full PR file count and coupling. Reuse PR coverage receipts without rerunning tests.
 
    For trusted, confirmed Medium or High gates, [rank mutation candidates](mutation-evidence.md) before measurement.
 

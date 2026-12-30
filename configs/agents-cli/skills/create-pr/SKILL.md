@@ -72,7 +72,7 @@ Wait for the digest before step 2.
 
 **CRITICAL: The main session coordinates. Only the writer composes prose.** Dispatch `agent(subAgent=pr-writer, title=Compose ideal PR description)` in the background. Wait for its checked file before step 3.
 
-- Pass digest, public spec/plan paths, proof paths, delivery report, ticket, appendix sections, output path, parent, exact base and head commits and risk-tier file. Mark missing inputs "none".
+- Pass digest, public spec/plan paths, proof paths, delivery report, ticket, appendix sections, output path, parent, exact base and head commits and risk result. Mark missing inputs "none".
 
 - Require reading resolved proof sources and applying [rendering rules](#verification-evidence) even without manual evidence. Use render-only mode. Omit source loading, extraction and checking procedures from the prompt.
 
@@ -100,7 +100,7 @@ Continue immediately without chat review. Check `.github/` for `pull_request_tem
 
 With or without a template, dispatch a fresh background `agent(subAgent=pr-finalizer, title=Compose repo PR description)`. Wait for the file and exact title before step 4. The finalizer prefixes resolved tickets with `[<ID>] `.
 
-- Supply `pr_<slug>_pr<N>.ideal.md`, template path or explicit absence, `./pr_<slug>_pr<N>.final.md`, ticket ID and resolved risk tier.
+- Supply `pr_<slug>_pr<N>.ideal.md`, template path or explicit absence, `./pr_<slug>_pr<N>.final.md`, ticket ID and resolved risk result including `Unknown`.
 
 - Follow [template merge](references/template-merge.md) including unmatched content. Without a template the finalizer copies verbatim. Never copy it yourself because that bypasses final checks.
 
@@ -175,7 +175,7 @@ Use the same ticket ID for the title and body.
 
 Read before rendering `## Evidências`. Use the [pr-proof-section](../pr-proof-section/SKILL.md) for the shared section.
 
-Run `rate-change-risk` at the intended PR head. Give the renderer the base, head, risk file, delivery report and manual evidence.
+Use [rate-change-risk](../rate-change-risk/SKILL.md) at the intended PR head. Reuse a supplied result for the run. Give the renderer the base, head, risk file or `Unknown` with the cause, delivery report and manual evidence.
 
 On refresh, also pass the published body and available CI results. The renderer uses the exact head and keeps earlier execution SHAs.
 

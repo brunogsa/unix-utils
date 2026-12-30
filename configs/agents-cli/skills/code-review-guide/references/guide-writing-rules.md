@@ -51,7 +51,7 @@ Follow these rules alongside the template and example.
 
 - **Entregável.** Describe what the code does in one sentence.
 
-- **Risco de mudança.** Choose Baixo, Médio or Alto. Give up to 4 evidence bullets in template order.
+- **Risco de mudança.** Use the [assessed label](../../rate-change-risk/SKILL.md) and up to four evidence bullets in template order. On `Unknown` show `Não avaliado` and explain the failure.
   - Use grep to find callers at the head commit. Even "Nenhum chamador" needs a link.
 
 - **O que muda.** Count files, lines added and removed, and tests.

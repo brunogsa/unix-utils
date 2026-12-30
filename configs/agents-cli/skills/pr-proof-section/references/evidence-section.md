@@ -102,7 +102,7 @@ Uma resposta fora do prazo pode atrasar a finalização da compra. Reverter a ve
 - Stamp manual claim bullets with commits. Collapse each run under `Scenario N - <fluxo>: <verificação>` with its anchor when the body links to it.
   - Inside, precede evidence with a separate `Commit: \`<sha>\` · Nível N` line. Match checker stamps and levels.
 
-- Explain stored risk tier, likelihood, impact, recovery and missing evidence's influence in one short paragraph. Explain High on rating failure.
+- Summarize the stored scenario, both scores, effect, recovery cost and evidence gaps. On assessment failure show `<summary>Risco: Não avaliado</summary>` and explain the cause.
 
 - Use the [read list](#read-list). Without files write `- Nenhum.` and required attention notes.
 
@@ -115,11 +115,11 @@ Use this **Guia de review** block in bodies and comments.
 
 ### Inputs
 
-- Use the tier `SKILL.md` obtained from the [risk tier](../../rate-change-risk/SKILL.md) file through `rate-change-risk`. Apply its concern trimming rules. Failed re-rating means High.
+- Use the [risk assessment](../../rate-change-risk/SKILL.md) and its concern trimming rules. Pass `--risk Unknown` on assessment failure.
 
 ### File cap by tier
 
-- Cap code files at Low 0, Medium 2, High 4.
+- Cap code files at Low 0, Medium 2, High 4 and Unknown 4.
 
 - Rank changed hunks by direct effect on unresolved PR scenarios, then consequence and likelihood. Break ties by matching files first, then diff order. Rank files by best hunk.
 

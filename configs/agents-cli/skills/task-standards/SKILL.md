@@ -75,8 +75,4 @@ Small tasks help agents do good work without the original conversation. Agents c
 - [Instruction] Give every `[Scout]`, `[Harness]` and `[Side]` task subject a priority mark right after its category.
   - [Why] I triage by impact, `[Important]` first, and the mark lets me do that without opening each entry.
 
-  - [Example] `[Important]` when code behavior is wrong or unguarded.
-
-  - [Example] `[Recommended]` when a doc, code comment or PR text is outdated or wrong, or a test is missing or flaky.
-
-  - [Example] Use `[Nit]` for improvements to structure, naming, duplication, readability, or wording when behavior stays the same and nothing is outdated.
+  - [Example] Apply the [finding rubric](../../formats/finding/FORMAT.md#severity). An inherited wrong total stays `[Scout][Important]` pending authorization. A documented test gap earns `[Recommended]`. An optional wording preference earns `[Nit]`.

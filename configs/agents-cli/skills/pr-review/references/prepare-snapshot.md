@@ -79,8 +79,8 @@
 
   If you need to establish whether this PR caused a failure, collect published CI results for the merge base separately.
 
-- Rate the whole PR with [rate-change-risk](../../rate-change-risk/SKILL.md) from the pinned full patch and write its receipt to `<work dir>/risk-tier_pr-<n>.md`.
+- Rate the whole PR with [rate-change-risk](../../rate-change-risk/SKILL.md) from the pinned full patch. Save successful ratings to `<work dir>/risk-tier_pr-<n>.md`.
 
-- Pass this receipt to quality-gate and code-review-guide.
+- Pass the receipt or `Unknown` and its diagnostic to quality-gate and code-review-guide for this run.
 
 - Keep the PR's base commit distinct from the merge base used for its full patch.
