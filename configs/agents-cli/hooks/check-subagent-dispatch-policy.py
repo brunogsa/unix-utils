@@ -193,7 +193,10 @@ HARNESS_REVIEWER = "harness-reviewer"
 FORK_SUBAGENT_TYPE = "fork"
 MODEL_ALIASES = ("sonnet", "opus", "haiku", "fable")
 DEFAULT_SUBAGENT_TYPE = "general-purpose"
-FRONTMATTER_KEYS = ("name", "model", "effort", "allowedModelOverrides", "deniedModels")
+FRONTMATTER_KEYS = (
+    "name", "model", "effort", "allowedModelOverrides", "deniedModels",
+    "allowedSubagents", "disallowedTools", "tools",
+)
 CODEX_AGENT_NAME_LINE = re.compile(r'^name\s*=\s*"([^"]*)"\s*$', re.MULTILINE)
 CODEX_AGENT_MODEL_LINE = re.compile(r'^model\s*=\s*"([^"]*)"\s*$', re.MULTILINE)
 LINK_FIX_HINT = (
@@ -267,7 +270,9 @@ def parse_agent_frontmatter(path):
         if not match:
             continue
         key, value = match.group(1), match.group(2).strip()
-        if key in FRONTMATTER_KEYS and key not in fields:
+        if key == "allowedSubagents" and key in fields:
+            fields[key] = ""
+        elif key in FRONTMATTER_KEYS and key not in fields:
             fields[key] = value
     return fields
 
@@ -510,6 +515,27 @@ def find_advisor_denial(codex_caller):
     return policy.dispatch_denial(codex_caller)
 
 
+def child_denial(*, caller, target):
+    if not caller:
+        return None
+    try:
+        pins = load_agent_pins()
+    except (OSError, UnicodeError):
+        return f"Cannot verify child permissions for {caller}."
+    parent = pins.get(caller, {})
+    if parent.get("name", caller) != caller or pins.get(target, {}).get("name", target) != target:
+        return f"Use current agent names for {caller} and {target}."
+    blocked = {name.strip() for name in parent.get("disallowedTools", "").split(",")}
+    tools = {name.strip() for name in parent.get("tools", "Agent").split(",")}
+    if "Agent" in blocked or "Agent" not in tools:
+        return f"{caller} cannot delegate through Agent."
+    if "allowedSubagents" in parent:
+        children = [name.strip() for name in parent["allowedSubagents"].split(",")]
+        if "" in children or target not in children:
+            return f"{caller} must declare {target!r} in allowedSubagents."
+    return None
+
+
 def find_role_denial(payload):
     caller = payload.get("agent_type")
     if caller == HARNESS_REVIEWER:
@@ -518,6 +544,9 @@ def find_role_denial(payload):
     tool_input = payload.get("tool_input") or {}
     target_key = "agent_type" if is_codex_spawn else "subagent_type"
     target = (tool_input.get(target_key) or "").strip()
+    denial = child_denial(caller=caller, target=target)
+    if denial:
+        return denial
     if target == CUSTOM_ADVISOR:
         denial = find_advisor_denial(caller if is_codex_spawn else None)
         if denial:
@@ -696,9 +725,23 @@ def main():
         print(json.dumps(call.answer(adapter.DECISION_DENY, reason)))
 
 
+def check_operations(action):
+    path = HOOKS_DIR.parent / "lib/review/scripts/agent_operations.py"
+    try:
+        operations = load_module("agent_operations", path)
+        request = json.load(sys.stdin, object_pairs_hook=unique_scope_fields)
+        result = operations.check_request(action=action, request=request)
+    except (DependencyLoadError, ValueError, TypeError, KeyError, OverflowError, RecursionError) as error:
+        print(f"Invalid operation request: {error}", file=sys.stderr)
+        return 2
+    print(json.dumps(result))
+    return 1 if result == "deny" else 0
+
+
 def print_help():
     print("Run without arguments as a PreToolUse hook or use --check-scope with JSON on stdin. "
           "Supply paused, assignments and observed. Add launch and permissions to check a proposed launch. "
+          "Use --check-operation before dispatch and --operation-costs for itemized billing. "
           "Exit 0 when ready, 1 for holds or 2 for invalid input. See stderr for details.")
 
 
@@ -710,6 +753,8 @@ if __name__ == "__main__":
         print_help()
     elif args == ["--check-scope"]:
         sys.exit(check_scope())
+    elif args in (["--check-operation"], ["--operation-costs"]):
+        sys.exit(check_operations(args[0]))
     else:
-        print("Expected no arguments, --help or --check-scope.", file=sys.stderr)
+        print("Use --help for supported dispatch checks.", file=sys.stderr)
         sys.exit(2)

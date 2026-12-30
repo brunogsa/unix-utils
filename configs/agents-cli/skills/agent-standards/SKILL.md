@@ -79,6 +79,8 @@ Every agent that defines behavior uses these sections.
 
 ## Dispatch and handoff
 
+Before each specialist operation, follow the [operation checks](references/operations.md) to verify client limits and record the cost of each call.
+
 Use [dispatch-and-verify-agent](../dispatch-and-verify-agent/SKILL.md) for one assignment and [swarm](../swarm/SKILL.md) to coordinate multiple workers.
 
 - [Instruction] Specify a model when the agent has no definition or no model pin. Otherwise omit it to use the pin.

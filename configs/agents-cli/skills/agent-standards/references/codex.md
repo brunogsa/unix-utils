@@ -16,4 +16,4 @@ The [dispatch guard](../../../hooks/check-subagent-dispatch-policy.py) checks `s
 
 The [configuration](../../../codex/config.toml) sets `max_depth` to 4.
 
-The renderer records `tools` and `disallowedTools` as comments and omits `allowedSubagents`. The [registered hooks](../../../codex/hooks.json) include the model guard but lack the general child permission hook. Check the caller's shared definition before delegating. If a required restriction needs runtime enforcement and you cannot verify it, keep the operation with the orchestrator.
+The renderer records `tools` and `disallowedTools` as comments and omits `allowedSubagents`. The [registered dispatch guard](../../../codex/hooks.json) reads the caller's shared definition when the event identifies the caller. It checks declared child names and delegation restrictions on spawn. Other tool restrictions need independent enforcement. Follow the [operation checks](operations.md) before dispatch.
