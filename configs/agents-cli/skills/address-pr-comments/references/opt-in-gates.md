@@ -36,17 +36,19 @@ Dispatch a fresh background `repo-green-runner` in `mode: baseline` with those i
 
 Save failure signatures, log path and inventory under `repo_green.baseline`. Preserve separate execution records for measured outcomes. Keep the base available through comparison.
 
-### Step 7. Check provisional commits before drafting replies and judging the batch
+### Step 7. Validate the independently reviewed batch
 
-Skip when the batch created no commits. After focused checks, pin clean provisional HEAD. Run full lint and tests once through the shared runner in the final revision's run directory. Keep complete results, including failures.
+Skip full checks when the batch created no commits. Wait for focused proof and [independent verification](verify-thread-fixes.md) of committed behavior and exact draft replies. Pin the verified clean HEAD and draft fingerprint.
 
-Dispatch a fresh background `repo-green-runner` in `mode: gate`. Supply both pinned checkouts, both run directories, exact commands, baseline records, final receipts, logs, execution reports and cumulative attempts. Limit general repairs to three cycles per signature across handoffs. The runner alone repairs batch regressions.
+The main session runs each authorized full lint and test command once through check-once at that HEAD. Preserve complete results, including failures. Reuse matching evidence when only draft text changes.
 
-On pending repairs, hold publication. Save commits and updated counts. Run focused checks and obtain fresh independent verification of the repairs and their effects before repeating full checks on the new clean HEAD.
+On pending repairs, hold publication. Save commits and updated counts. Refresh focused checks, exact drafts, links and claims. Require fresh independent review of repairs, affected behavior and revised replies before another full run.
 
-Return updated evidence and counts to a fresh runner. Preserve all review limits.
+Return updated evidence and counts to a fresh runner. Preserve review limits.
 
-Require `GREEN` at the exact committed HEAD. Verify receipts, execution coverage and checkout before drafting. Hold publication on exceptions, missing evidence, drift or halt. Report inherited failures and uncertain comparisons. Record the verified SHA and close general repairs.
+On pending repairs, hold publication. Save commits and updated counts. Refresh focused checks, exact drafts, links and claims. Require a fresh independent review of repairs, affected behavior and revised replies before another full run. Return updated evidence and counts to a fresh runner. Preserve review limits.
+
+Require `GREEN` at the exact reviewed HEAD. Verify receipts, execution coverage, checkout and drafts before final approval. Hold publication on exceptions, missing evidence, drift or halt. Report inherited failures and uncertain comparisons. Record the verified SHA and close general repairs.
 
 After later code corrections, follow [independent reassessment](verify-thread-fixes.md) before full validation. Require `GREEN` for the corrected SHA under the same comparison rules. Keep general repairs closed. Hold failures and recheck HEAD before publication.
 

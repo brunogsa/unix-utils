@@ -57,7 +57,7 @@ Use this handoff only when quality-gate calls the skill in-session with `quality
 
 Pass that guarantee and the caller's accepted final lint and typecheck commands and scopes to each TDD worker, including corrections in §4.1.
 
-Without that guarantee, this skill handles final validation.
+Without that guarantee, this skill handles final validation for quality-gate calls.
 
 - Workers must run a named integration suite before committing if it's the unit's only proof, a later unit needs its result or the gate cannot run it on final HEAD.
 

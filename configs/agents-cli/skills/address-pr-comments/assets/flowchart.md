@@ -161,20 +161,21 @@ flowchart TD
 flowchart TD
   n1(["1. Selected fixes and reply decisions"]):::start
   n2["2. Run /address-verdicts only if there are selected fixes"]:::skill
-  n3["3. Run full-repo checks if selected. Draft signed replies in Markdown"]:::state
+  n3["3. Gather focused proof and draft signed replies in Markdown"]:::state
   n4["4. Dispatch fresh reviewer for fixes and drafts · agent-pinned · serial · background"]:::dispatch
   n5{"5. After independent confirmation, what does the saved decision permit?"}
   n5a(["5a. Hold publication and report the gap"])
   n6["6. Batch authorized repairs, revise drafts and run focused checks"]
-  n7{"7. After fresh review, do required full checks on corrected HEAD and final approvals pass?"}
+  n7{"7. Do caller checks pass at the reviewed HEAD with current approvals?"}
   n8(["8. Finalize verdict and continue to publication"])
 
   n1 --> n2 --> n3 --> n4 --> n5
   n5 -->|"Authorized repair"| n6 --> n4
-  n5 -->|"Pass"| n7
+  n5 -->|"Independently verified"| n7
+  n7 -->|"Pending runner repairs"| n6
   n5 -->|"Otherwise"| n5a
   n7 -->|"Yes"| n8
-  n7 -->|"No"| n5a
+  n7 -->|"Failure"| n5a
 
   classDef skill fill:#dbeafe,stroke:#2563eb,color:#111827
   classDef state fill:#f3f4f6,stroke:#6b7280,color:#111827
@@ -306,20 +307,25 @@ def address_selected_batch(pr, selection, options, auto):
     capture_enabled_repo_gate_baseline(options)
     applied = empty_fix_results(options)
     if clustered_fixes:
-        applied = apply_exact_verdict_fixes(verdict, clustered_fixes, options)
-    applied = run_enabled_repo_gate(options, applied)
+        applied = apply_exact_verdict_fixes(verdict, clustered_fixes, focused_inputs(options))
     draft = write_signed_reply_draft(verdict, selected, applied)
     while True:
         rows = fresh_reviewer_check_actual_fixes_and_exact_drafts(verdict, selected, applied, draft)  # 4 ·
         review = validate_confirm_once_and_replay(rows)  # 5 ·
-        if review.passed:
+        if review.verified_fixes_and_drafts:
+            gate = caller_check_verified_head_once_if_enabled(applied, draft, options)  # 7 ·
+            if gate.pending_repairs and general_repairs_open(options):
+                applied = save_repair_commits_and_attempts(gate)
+                refresh_focused_proof_and_exact_drafts(applied, draft)
+            if gate.pending_repairs or not gate.clear:
+            if not gate.clear:
+                return hold_publication(verdict, draft, gate.errors)
             break
         if not review.permits_selected_repairs:
             return hold_publication(verdict, draft, review.errors)  # 5a ·
         applied = correct_exact_authorized_fixes(verdict, applied, review)  # 6 ·
         revise_exact_reply_draft(draft, applied, review)
         run_focused_checks_and_queue_fresh_review(applied, draft, review)
-    require_green_for_corrected_head_if_enabled(applied, options)  # 7 · Final checks
     final = check_final_batch(applied, draft, options)
     if not final.can_publish:
         return hold_publication(verdict, draft, final.errors)
