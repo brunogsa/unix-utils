@@ -83,6 +83,36 @@ def test_current_codex_session_reports_priced_descendants_skills_time_and_last_u
     assert "5m TTL" not in report
 
 
+def test_audit_repair_unpriced_load(tmp_path):
+    home = tmp_path / "codex"
+    write_rollout(home, SESSION, [
+        row("00", "event_msg", type="task_started", turn_id="previous"),
+        row("00", "turn_context", turn_id="previous", model="gpt-6.2-sol"),
+        usage("01", turn="previous", response_id="before-load"),
+        row("01", "event_msg", type="task_complete", turn_id="previous"),
+        row("02", "event_msg", type="task_started", turn_id="main"),
+        row("02", "turn_context", turn_id="main", model="gpt-6.2-sol"),
+        row("02", "event_msg", type="user_message"),
+        row("02", "response_item", type="message", role="user",
+            internal_chat_message_metadata_passthrough={
+                "turn_id": "main", "content_item_kinds": [
+                    "user_text", "skills.selected_skill_instructions"]},
+            content=[{"type": "input_text", "text": "$audit-session"},
+                     {"type": "input_text",
+                      "text": "<skill>\n<name>audit-session</name>\n"
+                              "<path>/skills/audit-session/SKILL.md</path>\n</skill>"}]),
+        row("03", "event_msg", type="task_complete", turn_id="main"),
+    ])
+
+    result = audit(home, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    report = (tmp_path / f"audit_session-{SESSION}.html").read_text()
+    assert "Skill audit-session" in report
+    assert "1 observed load" in report
+    assert "No skill loads" not in report
+
+
 def test_explicit_archived_session_exposes_unpriced_usage_and_missing_id(tmp_path):
     home = tmp_path / "codex"
     write_rollout(home, "archived", [

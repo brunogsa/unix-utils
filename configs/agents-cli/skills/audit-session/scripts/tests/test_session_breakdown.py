@@ -131,4 +131,56 @@ def test_breakdown_reports_review_time_and_findings_by_round_and_revision(tmp_pa
     report = breakdown(tmp_path, "codex", "--review-yield", str(reviews))
 
     assert report["review_yield"] == rounds
-    assert report["phase_seconds"]["review"] == 90
+    assert report["phase_seconds"]["review"] is None
+    assert report["phase_seconds"]["waits"] is None
+
+
+def test_audit_repair_overlapping_reviews(tmp_path):
+    write_rollout(tmp_path / ".codex", SESSION, [
+        row("00", "event_msg", type="task_started", turn_id="main"),
+        row("01", "response_item", type="function_call", name="exec_command", call_id="first",
+            arguments=json.dumps({"cmd": "review parser"})),
+        row("03", "response_item", type="function_call", name="exec_command", call_id="second",
+            arguments=json.dumps({"cmd": "review renderer"})),
+        row("05", "response_item", type="function_call_output", call_id="first", output="ok"),
+        row("06", "response_item", type="function_call_output", call_id="second", output="ok"),
+        row("10", "event_msg", type="task_complete", turn_id="main"),
+    ])
+    reviews = tmp_path / "review.json"
+    rounds = [dict(round=1, revision="abc1234", confirmed=1, rejected=0, regressions=0,
+                   resolutions=0, elapsed_seconds=70)]
+    reviews.write_text(json.dumps(rounds))
+
+    report = breakdown(tmp_path, "codex", "--review-yield", str(reviews))
+
+    assert report["review_yield"] == rounds
+    assert report["phase_seconds"]["review"] == 300
+    assert report["Bottlenecks"] == [{"label": "review", "seconds": 300}]
+
+
+@pytest.mark.parametrize("client", ["claude", "codex"])
+def test_audit_repair_structured_capacity(tmp_path, client):
+    output = [{"type": "text", "text": "CAPACITY machine_offer=6 task_allowance=3 granted_workers=2 "
+                                       "lock_wait_ms=0 capacity_wait_ms=1500"}]
+    if client == "claude":
+        result = _tool_result_record(1002, "tests")
+        result["message"]["content"][0]["content"] = output
+        _make_session(tmp_path / ".claude/projects", SESSION, [
+            _human_record(1000),
+            _tool_use_record(1001, "tests", "Bash", "python3 run-tests.py parser.test.py"),
+            result,
+            _turn_duration_record(1003, 3000),
+        ])
+    else:
+        write_rollout(tmp_path / ".codex", SESSION, [
+            row("00", "event_msg", type="task_started", turn_id="main"),
+            row("01", "response_item", type="function_call", name="exec_command", call_id="tests",
+                arguments=json.dumps({"cmd": "python3 run-tests.py parser.test.py"})),
+            row("02", "response_item", type="function_call_output", call_id="tests", output=output),
+            row("03", "event_msg", type="task_complete", turn_id="main"),
+        ])
+
+    report = breakdown(tmp_path, client)
+
+    assert report["capacity"] == dict(machine_offer=6, task_allowance=3, granted_workers=2,
+                                      lock_wait_ms=0, capacity_wait_ms=1500)
