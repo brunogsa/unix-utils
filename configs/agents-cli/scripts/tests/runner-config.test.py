@@ -94,6 +94,7 @@ def worker_probe_command(home, cores, *args, away=None, hold=False):
     env = {**os.environ, "HOME": str(home), "XDG_CACHE_HOME": str(home / "cache"),
            "XDG_STATE_HOME": str(home / "state"), "PYTEST_XDIST_AUTO_NUM_WORKERS": str(cores)}
     for name in ("PYTEST_ADDOPTS", "UNIX_UTILS_AWAY", "HOLD_WORKERS",
+                 "UNIX_UTILS_WORKER_SLOTS", "UNIX_UTILS_WORKER_SLOT_DIR",
                  "PYTEST_XDIST_WORKER", "PYTEST_XDIST_WORKER_COUNT", "PYTEST_XDIST_TESTRUNUID"):
         env.pop(name, None)
     if away is not None:
@@ -186,35 +187,73 @@ def test_capacity_admission_reports_machine_and_requested_workers_when_suites_ov
     ), result.stderr
 
 
-@pytest.mark.parametrize("workers", [0, 1], ids=["serial", "xdist"])
-def test_capacity_review_nested_command_uses_the_only_slot_held_by_pytest(tmp_path, workers):
+def run_nested_suite(tmp_path, workers, program, *, cores=3, extra_args=()):
     home = tmp_path
     checkout = tmp_path / "checkout"
     prepare_worker_probe(checkout)
     probe = home / "uv"
-    probe.write_text("#!/bin/sh\necho 'HEADROOM=GO mem_avail_mb=2560 min_mem_avail_mb=2048 machine_offer=1'\n")
+    probe.write_text(
+        f"#!/bin/sh\necho 'HEADROOM=GO mem_avail_mb=2560 min_mem_avail_mb=2048 machine_offer={cores - 2}'\n"
+    )
     probe.chmod(0o755)
+    (checkout / "sample-check.test.py").write_text(program)
+    (home / "sitecustomize.py").write_text(
+        LINUX_FILE_READS + f"\nos.cpu_count = os.process_cpu_count = lambda: {cores}\n"
+        f"os.sched_getaffinity = lambda pid: set(range({cores}))\n"
+    )
+    env = dict(os.environ, HOME=str(home), FIXTURE_LINUX=str(home), PYTHONPATH=str(home),
+               PATH=f"{home}:{os.environ['PATH']}", PYTEST_ADDOPTS="")
+    for name in ("PYTEST_XDIST_WORKER", "PYTEST_XDIST_WORKER_COUNT", "PYTEST_XDIST_TESTRUNUID",
+                 "UNIX_UTILS_WORKER_SLOTS", "UNIX_UTILS_WORKER_SLOT_DIR"):
+        env.pop(name, None)
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-n", str(workers), *extra_args, "sample-check.test.py"],
+        cwd=checkout, env=env, capture_output=True, text=True, timeout=15,
+    )
+
+
+@pytest.mark.parametrize("workers", [0, 1], ids=["serial", "xdist"])
+def test_capacity_review_nested_command_uses_the_only_slot_held_by_pytest(tmp_path, workers):
     wrapper = HARNESS_ROOT / "scripts/run-with-capacity.py"
-    (checkout / "sample-check.test.py").write_text(
+    program = (
         "import subprocess, sys\n"
         "def test_nested_command():\n"
         f"    subprocess.run([sys.executable, {str(wrapper)!r}, '--cpu', '1', '--memory-mib', '512',\n"
         "                    '--wait-seconds', '0', '--', sys.executable, '-c', 'print(42)'], check=True)\n"
     )
-    (home / "sitecustomize.py").write_text(
-        LINUX_FILE_READS + "\nos.cpu_count = os.process_cpu_count = lambda: 3\n"
-        "os.sched_getaffinity = lambda pid: set(range(3))\n"
-    )
-    env = dict(os.environ, HOME=str(home), FIXTURE_LINUX=str(home), PYTHONPATH=str(home),
-               PATH=f"{home}:{os.environ['PATH']}", PYTEST_ADDOPTS="")
-    for name in ("PYTEST_XDIST_WORKER", "PYTEST_XDIST_WORKER_COUNT", "PYTEST_XDIST_TESTRUNUID"):
-        env.pop(name, None)
-    result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-n", str(workers), "sample-check.test.py"],
-        cwd=checkout, env=env, capture_output=True, text=True, timeout=15,
-    )
+    result = run_nested_suite(tmp_path, workers, program)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "1 passed" in result.stdout
+
+
+def test_capacity_round_two_each_xdist_worker_can_use_only_its_own_cpu(tmp_path):
+    wrapper = HARNESS_ROOT / "scripts/run-with-capacity.py"
+    program = f"""
+import fcntl, os, subprocess, sys
+from pathlib import Path
+
+def test_nested_command(worker_id):
+    indices = os.environ["UNIX_UTILS_WORKER_SLOTS"].rsplit("/", 1)[-1]
+    Path(worker_id + ".slots").write_text(indices)
+    with Path("turn").open("a") as turn:
+        fcntl.flock(turn, fcntl.LOCK_EX)
+        for cpu in ("1", "2"):
+            marker = worker_id + "-" + cpu
+            result = subprocess.run([
+                sys.executable, {str(wrapper)!r}, "--cpu", cpu, "--memory-mib", "512", "--wait-seconds", "0",
+                "--", sys.executable, "-c", "import pathlib, sys; pathlib.Path(sys.argv[1]).touch()", marker,
+            ], text=True, capture_output=True)
+            Path(marker + ".status").write_text(str(result.returncode))
+            if cpu == "2" and result.returncode == 2:
+                assert "Need 2 free CPU slots" in result.stderr
+"""
+    result = run_nested_suite(tmp_path, 2, program, cores=4, extra_args=("--dist=each",))
+    assert result.returncode == 0, result.stdout + result.stderr
+    checkout = tmp_path / "checkout"
+    assert {(checkout / f"{worker}.slots").read_text() for worker in ("gw0", "gw1")} == {"0", "1"}
+    statuses = {path.name: path.read_text() for path in checkout.glob("gw*.status")}
+    assert statuses == {"gw0-1.status": "0", "gw1-1.status": "0", "gw0-2.status": "2", "gw1-2.status": "2"}
+    assert {path.name for path in checkout.glob("gw?-?")} == {"gw0-1", "gw1-1"}
 
 
 class TestSharedCapacity:

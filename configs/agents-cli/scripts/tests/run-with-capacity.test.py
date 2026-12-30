@@ -38,6 +38,7 @@ def capacity_command(tmp_path):
     env = dict(os.environ, HOME=str(home), FIXTURE_LINUX=str(tmp_path), PYTHONPATH=str(tmp_path),
                PATH=f"{tmp_path}:{os.environ['PATH']}")
     env.pop("UNIX_UTILS_WORKER_SLOTS", None)
+    env.pop("UNIX_UTILS_WORKER_SLOT_DIR", None)
 
     def run(*, cpu=1, memory=512, slot=None, command=None, wait_seconds=0):
         options = ["--cpu", str(cpu), "--memory-mib", str(memory), "--wait-seconds", str(wait_seconds)]
@@ -54,6 +55,22 @@ def capacity_command(tmp_path):
 
 
 class TestCapacityAdmission:
+    @pytest.mark.parametrize(("cpu", "expected"), [(1, 0), (2, 2)])
+    def test_capacity_round_two_changing_home_keeps_the_parent_grant(self, capacity_command, tmp_path, cpu, expected):
+        other_home = tmp_path / "other"
+        other_home.mkdir()
+        (other_home / "reading").write_text(HEADROOM + "\n")
+        child = [
+            "/usr/bin/env", f"HOME={other_home}", sys.executable, str(WRAPPER),
+            "--cpu", str(cpu), "--memory-mib", "512", "--wait-seconds", "0",
+            "--", sys.executable, "-c", "from pathlib import Path; Path('nested').touch()",
+        ]
+        result = capacity_command(cpu=1, command=child)
+        assert (result.returncode, (tmp_path / "nested").exists()) == (expected, expected == 0), result.stderr
+        assert not list((other_home / ".unix-utils-pytest-slots").glob("[0-9]*"))
+        if cpu == 1:
+            assert (tmp_path / "home/.unix-utils-pytest-slots/0.1").is_file()
+
     def test_zero_cpu_offer_holds_the_command_after_one_probe_even_with_time_to_retry(self, capacity_command, tmp_path):
         home = tmp_path / "home"
         (home / "reading").write_text("HEADROOM=NO-GO machine_offer=0\n")

@@ -210,11 +210,40 @@ class TestPythonOnly:
         assert gate_call_count(result) == 0
 
 
+@pytest.fixture
+def independent_machine(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("UNIX_UTILS_WORKER_SLOTS", raising=False)
+    monkeypatch.delenv("UNIX_UTILS_WORKER_SLOT_DIR", raising=False)
+
+
 @pytest.mark.parametrize("source", ["command", "environment"])
-def test_capacity_review_rejects_disabling_worker_admission_before_launch(tmp_path, shared_stub, monkeypatch, source):
+@pytest.mark.parametrize("override", [
+    ("-o", "addopts=--noconftest"),
+    ("-oaddopts=--noconftest",),
+    ("--override-ini", "addopts=--noconftest"),
+    ("--override-ini=addopts=--noconftest",),
+])
+def test_capacity_round_two_rejects_conftest_override_before_launch(
+    tmp_path, shared_stub, monkeypatch, independent_machine, source, override,
+):
     sandbox = build_sandbox(tmp_path, shared_stub)
     (sandbox / "conftest.py").touch()
-    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("PYTEST_ADDOPTS", shlex.join(override) if source == "environment" else "")
+    flags = override if source == "command" else ()
+    result = run_runner(sandbox, args=("--", *flags, "-n3"))
+    assert pytest_calls(result) == []
+    assert result.status != 0
+    assert "--noconftest" in result.output
+    assert "Traceback" not in result.output
+
+
+@pytest.mark.parametrize("source", ["command", "environment"])
+def test_capacity_review_rejects_disabling_worker_admission_before_launch(
+    tmp_path, shared_stub, monkeypatch, independent_machine, source,
+):
+    sandbox = build_sandbox(tmp_path, shared_stub)
+    (sandbox / "conftest.py").touch()
     monkeypatch.setenv("PYTEST_ADDOPTS", "--noconftest" if source == "environment" else "")
     flags = ("--noconftest", "-n3") if source == "command" else ("-n3",)
     result = run_runner(sandbox, args=("--", *flags))
@@ -225,8 +254,9 @@ def test_capacity_review_rejects_disabling_worker_admission_before_launch(tmp_pa
 
 
 @pytest.mark.parametrize("claims", ["broken", "0:123456"])
-def test_capacity_admission_rejects_invalid_inherited_slots_before_serial_pytest(tmp_path, shared_stub, monkeypatch, claims):
-    monkeypatch.setenv("HOME", str(tmp_path))
+def test_capacity_admission_rejects_invalid_inherited_slots_before_serial_pytest(
+    tmp_path, shared_stub, monkeypatch, independent_machine, claims,
+):
     monkeypatch.setenv("UNIX_UTILS_WORKER_SLOTS", claims)
     result = run_runner(build_sandbox(tmp_path, shared_stub), args=("--", "-n0"))
     assert result.status != 0
@@ -234,8 +264,7 @@ def test_capacity_admission_rejects_invalid_inherited_slots_before_serial_pytest
     assert "Traceback" not in result.output
 
 
-def test_capacity_admission_reports_serial_workers_to_the_calling_process(tmp_path, shared_stub, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path))
+def test_capacity_admission_reports_serial_workers_to_the_calling_process(tmp_path, shared_stub, independent_machine):
     sandbox = build_sandbox(tmp_path, shared_stub)
     result = run_runner(sandbox, args=("--", "-n0"))
     assert result.status == 0, result.output
