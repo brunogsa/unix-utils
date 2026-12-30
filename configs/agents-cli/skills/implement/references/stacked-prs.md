@@ -95,8 +95,7 @@ Read [the history rewrite procedure](rewrite-stack-history.md) only for an expli
 
 When §1.5 selects `Mode: native` in the plan's PR Breakdown per `pr-awareness.md`, GitHub handles every sync above.
 
-GitHub restacks descendants on the server, retargets and rebases after a parent merges, and shows a stack map on each PR.
-One click merges a layer and everything below it.
+GitHub shows a stack map on each PR and restacks descendants on the server. When a parent merges, GitHub retargets and rebases its descendants. A single merge action can include every PR below the selected one.
 
 Native mode requires a linear chain and the `gh-stack` extension. Diamonds always use `merge`. Never mix modes in a linked stack.
 

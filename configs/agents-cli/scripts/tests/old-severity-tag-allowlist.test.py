@@ -13,10 +13,9 @@ Usage:
   ./run-tests.py <this file>
 """
 
-import importlib.util
 import re
 import subprocess
-from datetime import date
+import sys
 from pathlib import Path
 
 import pytest
@@ -92,24 +91,8 @@ PERMANENT_ALLOWED_FILES = {
     "scripts/review-verdict/tests/check-finding-bodies-citations-and-cli.test.py",
 }
 
-# Allowed only through the removal day of the dated legacy
-# read of the heading without a farol, which is the day
-# written in get-test-sdd-dispatch-list.py.
-DATED_ALLOWED_FILES = {"scripts/tests/get-test-sdd-dispatch-list.test.py"}
-DATED_FILES_LAST_DAY = date(2026, 12, 25)
-
-
-def list_allowed_files(today):
-    allowed = set(PERMANENT_ALLOWED_FILES)
-    if today <= DATED_FILES_LAST_DAY:
-        allowed |= DATED_ALLOWED_FILES
-    return allowed
-
-
-def list_disallowed_hits(hit_files, today):
-    """Hit files (paths under the claude dir) that are on no
-    allowlist as of `today`."""
-    return sorted(set(hit_files) - list_allowed_files(today))
+def list_disallowed_hits(hit_files):
+    return sorted(set(hit_files) - PERMANENT_ALLOWED_FILES)
 
 
 def has_old_form(line):
@@ -144,15 +127,6 @@ def _search_repo_hits():
                 hit_files.add(path.removeprefix(REPO_PATH_PREFIX))
                 break
     return hit_files
-
-
-def _load_test_sdd_dispatch_list_module():
-    path = CLAUDE_DIR / "scripts" / "get-test-sdd-dispatch-list.py"
-    spec = importlib.util.spec_from_file_location("get_test_sdd_dispatch_list", path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 OLD_FORM_LINES = [
@@ -204,36 +178,38 @@ class TestNoSeverityTagOutsideTheFarolForm:
         hit_files = _search_repo_hits()
 
         assert hit_files, "the search found nothing, so it is not reading the repo"
-        assert list_disallowed_hits(hit_files, date.today()) == []
+        assert list_disallowed_hits(hit_files) == []
+
+    @pytest.mark.parametrize("path", [
+        "scripts/tests/get-test-sdd-dispatch-list.test.py",
+        "skills/implement/scripts/split-forced-refactors.py",
+    ])
+    def test_should_flag_any_file_outside_the_permanent_allowlist(self, path):
+        assert list_disallowed_hits([path]) == [path]
+
+    def test_should_keep_the_permanent_entries_allowed(self):
+        assert list_disallowed_hits(PERMANENT_ALLOWED_FILES) == []
 
 
-class TestDatedAllowlistEntry:
-    def test_should_flag_the_dated_file_the_day_after_the_removal_date(self):
-        flagged = list_disallowed_hits(sorted(DATED_ALLOWED_FILES), date(2026, 12, 26))
+@pytest.mark.parametrize("today", [None, "2026-11-25", "2026-12-25", "2026-12-26"])
+def test_dispatch_lists_only_colored_headings_and_reports_every_missing_farol(tmp_path, today):
+    verdict = tmp_path / "review_test-sdd_master.md"
+    eligible = '### 1. 🔴 [Important] Missing planned test - task 3: "with a farol"'
+    rejected = [
+        '### 2. [Important] Missing planned test - task 4: "with no farol"',
+        "### 3. [HIGH] Cover quoted fields",
+        "### 4. [MEDIUM][test-sdd] Cover invalid delimiters",
+        "### 5. [Done][LOW] Cover duplicate fields",
+    ]
+    verdict.write_text("\n\n".join(["## Findings", eligible, *rejected]), encoding="utf-8")
+    script = CLAUDE_DIR / "scripts" / "get-test-sdd-dispatch-list.py"
+    arguments = [] if today is None else ["--today", today]
 
-        assert flagged == sorted(DATED_ALLOWED_FILES)
+    result = subprocess.run([sys.executable, str(script), str(verdict), *arguments], capture_output=True, text=True)
 
-    def test_should_keep_the_dated_file_allowed_through_the_removal_date(self):
-        flagged = list_disallowed_hits(sorted(DATED_ALLOWED_FILES), DATED_FILES_LAST_DAY)
-
-        assert flagged == []
-
-    def test_should_flag_a_file_on_no_allowlist_even_before_the_removal_date(self):
-        flagged = list_disallowed_hits(
-            ["skills/implement/scripts/split-forced-refactors.py"],
-            date(2026, 11, 25),
-        )
-
-        assert flagged == ["skills/implement/scripts/split-forced-refactors.py"]
-
-    def test_should_keep_the_permanent_entries_allowed_after_the_removal_date(self):
-        flagged = list_disallowed_hits(sorted(PERMANENT_ALLOWED_FILES), date(2027, 6, 1))
-
-        assert flagged == []
-
-    def test_should_pin_the_dated_allowlist_to_the_removal_date_written_inside_the_dispatch_list_parser(
-        self,
-    ):
-        module = _load_test_sdd_dispatch_list_module()
-
-        assert module.LEGACY_HEADING_LAST_DAY == DATED_FILES_LAST_DAY
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [eligible]
+    assert result.stderr.splitlines() == [
+        f"{script.name}: unparsed heading, no farol (read ended 2026-12-25): {heading}"
+        for heading in rejected
+    ]

@@ -45,7 +45,12 @@ Bash to run the suite commands and save their output. Read/Edit to diagnose and 
 2. If `mode` is `gate` and the caller did not hand you `baseline.failures`, `baseline.log_path`, and `baseline.inventory` - all three - stop here.
    You cannot classify a failure as pre-existing without evidence, and guessing is not an option - return `HALT` naming the missing input, and run nothing else.
 
-3. Run the caller-given full lint + full test command(s).
+3. Inspect the coordinator's original [check-once](../skills/proof-review/SKILL.md) receipt and log directly when supplied. Independently verify clean current HEAD, exact execution identity and full suite coverage.
+
+   In gate mode, use complete failure logs for baseline comparison in step 6 without repeating the command. Pre-existing failures still count as red. Only successful receipts can prove a pass.
+
+   Run uncovered lint and test commands. Rerun only affected commands in a fresh directory on changed inputs, interruption, incomplete output or uncertainty. Return `HALT` if execution remains unavailable or you cannot verify completion.
+
    Save the complete output to a stable path (e.g. `<scratchpad>/repo-green-runner_<mode>_<timestamp>.log`, in your scratchpad directory) and read the result from that file, per the slow-command discipline.
    A command's exit code alone can under-report failures.
 
@@ -95,9 +100,9 @@ Bash to run the suite commands and save their output. Read/Edit to diagnose and 
 
    Follow `debug-standards`: reproduce with the failing test itself, trace to root cause, fix the minimal code, never the test.
 
-   Re-run the full suite + lint after each fix and re-extract signatures - a fix nobody re-ran full-suite is a claim, not a green repo.
+   Run focused checks after each fix. Count each attempt against its signature's limit. After focused success, commit each fix separately, naming its failure.
 
-   On success, commit that one fix on its own, naming the failure it closed.
+   Repeat steps 3 through 6 on integrated repairs at final HEAD. Run each full command once through check-once and return the receipts and logs to the coordinator. Route new failures through step 7 with the existing counts.
 
    If one signature is still red after 3 fix-and-rerun cycles, stop attempting it and carry it into the surviving red set instead of continuing to loop.
 

@@ -13,7 +13,13 @@ PRESENTED_PHASE = "presented"
 DONE_STATUS = "done"
 UNREADABLE = object()
 
-PR_STEP = " → open the draft PR via the pr-creator agent (create only; the pushes above already ran)"
+PR_STEP = (
+    " → run reconcile-publication.py on the absolute state path with action inspect in JSON on stdin"
+    " before any dispatch, including resume after a normal Stop. Check legacy runs against batch-end-pr.md."
+    " Reconcile pending work from frozen files and adopt verified results. Hold on uncertainty."
+    " For fresh work ask the pr-creator agent for a draft only."
+    " The coordinator records intent before writing and verifies the result. Recheck authorization before each write."
+)
 
 TASK_LOOP_DIRECTIVE = """A /implement batch for '{slug}' has {unit} still in phase '{phase}', with {unfinished_count} task(s) not yet done: {unfinished_ids}. The batch isn't done yet, and this compaction may have dropped that from working memory.
 
@@ -24,7 +30,8 @@ Keep working the task loop (see the implement skill and implement-loop-state.py)
 BATCH_END_DIRECTIVE = """A /implement batch for '{slug}' has {unit} mid-flight (state phase: '{phase}'). This compaction may have dropped the §8 batch-end steps from working memory - do NOT let the batch end at the last task's commit.
 
 Resume the §8 batch-end procedure. Reread §8 of implement/SKILL.md before continuing. Follow its link to references/batch-end-review.md for enabled gates. Remaining steps, in order:
-§8.1 push with 'git push -u origin refs/heads/<branch>:refs/heads/<branch>', using the literal checked-out branch (ALWAYS, no toggle) → record it as the Branch: clause on the plan's PR line → §8.2 quality-gate tail, always --report-only (only when quality_gate.wanted) → §8.3 repo-green gate: full suite + full lint, fix-loop until green (only when repo_green_gate.wanted) → §8.4 Finalize: re-push when §8.2/§8.3 landed commits → write the delivery report{pr_step} → print the batch-end package, closing with the review notification (review starts at {base_sha}).
+Check saved results and skip completed steps. A phase alone cannot authorize replay.
+§8.1 run get-push-route.py first. When it says by-hand on master or main, stay local. Only on the push route use 'git push -u origin refs/heads/<branch>:refs/heads/<branch>', using the literal checked-out branch → record it as the Branch: clause on the plan's PR line → §8.2 quality-gate tail, {fix_mode} (only when quality_gate.wanted) → §8.3 repo-green gate: full suite + full lint, fix-loop until green (only when repo_green_gate.wanted) → §8.4 Finalize: recheck the route before pushing when §8.2/§8.3 landed commits → write the delivery report{pr_step} → print the batch-end package, closing with the review notification (review starts at {base_sha}).
 {remaining}
 
 Verify the batch-end [Reminder] tasks are still in your TaskList; if this compaction dropped them, re-seed exactly the ones §2.2 seeds for this run's toggles - a step the interview turned off gets no entry at all. The run is done only when phase reaches 'presented'; a 'halted' unit is waiting on the human and won't resume on its own.
@@ -114,6 +121,13 @@ def is_pr_wanted(state):
     return isinstance(pr, dict) and get_field_text(pr.get("wanted")) == "true"
 
 
+def saved_fix_mode(state):
+    gate = state.get("quality_gate")
+    if isinstance(gate, dict) and gate.get("auto_fix") is True:
+        return "with the saved fix permission"
+    return "with --report-only"
+
+
 def build_directive(session_state, phase, pending_after):
     state = session_state.data
     slug = state.get("slug")
@@ -134,6 +148,7 @@ def build_directive(session_state, phase, pending_after):
     else:
         template = BATCH_END_DIRECTIVE
         base_sha = get_field_text(state.get("batch_base_sha"))
+        fields["fix_mode"] = saved_fix_mode(state)
         fields.update(pr_step=PR_STEP if is_pr_wanted(state) else "", base_sha=base_sha or "<BATCH_BASE_SHA>")
     return template.format(**fields).strip(" \t\n")
 

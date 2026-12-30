@@ -12,6 +12,8 @@ disallowedTools: Edit, Write, Agent, Workflow
 
 Start with a fresh context. Check every comment and docstring the staged diff adds to code. Return `BLOCK` or `ALLOW` before the commit.
 
+Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) within the staged diff. Return the gate decision and evidence directly to the caller.
+
 The author must replace any new comment outside the keep-list with code that makes the comment unnecessary.
 
 Work read-only. Never dispatch a worker.

@@ -4,12 +4,6 @@ Fixtures: each test writes a throwaway review_test-sdd_*.md
 under tmp_path and runs the script on it. Nothing reads the
 live repo.
 
-Headings use the farol form (a colored circle before the
-severity tag). A fixture for the legacy read, which still
-accepts the form with no farol, stays in that old form and
-pins the script's "today", so it keeps its meaning once the
-real date passes the removal day.
-
 Usage:
   ./run-tests.py <this file>
 """
@@ -27,10 +21,7 @@ SCRIPT = CHECKOUT_SCRIPTS / "get-test-sdd-dispatch-list.py"
 sys.path.insert(0, str(CHECKOUT_SCRIPTS / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
 
-# The last day the script still reads a heading with no farol.
-LEGACY_LAST_DAY = "2026-12-25"
-DAY_AFTER_LEGACY_LAST_DAY = "2026-12-26"
-A_DAY_WITHIN_LEGACY_READ = "2026-11-25"
+BACKDATED_TODAY = "2026-11-25"
 
 VERDICT_BODY = """# test-sdd verdict
 
@@ -67,14 +58,6 @@ MERGED_VERDICT_BODY = """# quality-gate verdict
 ### 4. 🟢 [Nit][test-sdd] Missing planned test - task 2: "x"
 """
 
-FAROL_AND_NO_FAROL_VERDICT_BODY = """## Findings
-
-### 1. 🔴 [Important] Missing planned test - task 3: "with a farol"
-
-### 2. [Important] Missing planned test - task 4: "with no farol"
-"""
-
-
 def _run(verdict, today=None):
     arguments = [str(verdict)]
     if today is not None:
@@ -95,7 +78,7 @@ def dispatch_list(monkeypatch):
 def test_main_prints_dispatchable_headings_and_reports_expired_headings(dispatch_list, monkeypatch, tmp_path, capsys):
     verdict = tmp_path / "review_quality-gate_example.md"
     eligible = "### 1. 🔴 [Important][test-sdd] Cover quoted fields"
-    expired = "### 2. [Important] Cover invalid delimiters"
+    expired = "### 2. [HIGH] Cover invalid delimiters"
     verdict.write_text(
         "\n".join([
             "## Findings", eligible, expired,
@@ -107,14 +90,14 @@ def test_main_prints_dispatchable_headings_and_reports_expired_headings(dispatch
         ]),
         encoding="utf-8",
     )
-    monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(verdict), "--today", DAY_AFTER_LEGACY_LAST_DAY])
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(verdict)])
 
     dispatch_list.main()
 
     output = capsys.readouterr()
     assert output.out == eligible + "\n"
     assert output.err == (
-        f"get-test-sdd-dispatch-list.py: unparsed heading, no farol (read ended {LEGACY_LAST_DAY}): {expired}\n"
+        f"get-test-sdd-dispatch-list.py: unparsed heading, no farol (read ended 2026-12-25): {expired}\n"
     )
 
 
@@ -169,7 +152,7 @@ class TestTestSddFindingsSentToTddCoder:
         )
 
         completed = subprocess.run(
-            [sys.executable, str(SCRIPT), str(verdict), "--today", A_DAY_WITHIN_LEGACY_READ],
+            [sys.executable, str(SCRIPT), str(verdict), "--today", BACKDATED_TODAY],
             capture_output=True,
             text=True,
         )
@@ -426,26 +409,21 @@ class TestTestSddFindingsSentToTddCoder:
             '### 1. 🔴 [Important] Missing planned test - task 3: "quotes a ruling"',
         ]
 
-    def test_should_still_list_findings_of_a_verdict_written_before_the_scale_moved_off_high_medium_and_low(
-        self, tmp_path
-    ):
+    @pytest.mark.parametrize("today", [BACKDATED_TODAY, "2026-12-26"])
+    def test_dispatches_high_medium_and_low_findings_with_a_farol(self, tmp_path, today):
         verdict = tmp_path / "review_test-sdd_master_2026-11-10_10:00.md"
-        verdict.write_text(
-            "## Findings\n\n"
-            '### 1. [HIGH] Missing planned test - task 3: "parses a quoted field"\n\n'
-            '### 2. [MEDIUM][test-sdd] Missing planned test - task 4: "sums a column"\n\n'
-            '### 3. [Done][LOW] Missing planned test - task 5: "trims a cell"\n',
-            encoding="utf-8",
-        )
+        headings = [
+            '### 1. 🔴 [HIGH] Missing planned test - task 3: "parses a quoted field"',
+            '### 2. 🟡 [MEDIUM][test-sdd] Missing planned test - task 4: "sums a column"',
+            '### 3. [Done]🟢 [LOW] Missing planned test - task 5: "trims a cell"',
+        ]
+        verdict.write_text("## Findings\n\n" + "\n\n".join(headings), encoding="utf-8")
 
-        completed = _run(verdict, today=A_DAY_WITHIN_LEGACY_READ)
+        completed = _run(verdict, today=today)
 
         assert completed.returncode == 0, completed.stderr
-        assert completed.stdout.splitlines() == [
-            '### 1. [HIGH] Missing planned test - task 3: "parses a quoted field"',
-            '### 2. [MEDIUM][test-sdd] Missing planned test - task 4: "sums a column"',
-            '### 3. [Done][LOW] Missing planned test - task 5: "trims a cell"',
-        ]
+        assert completed.stdout.splitlines() == headings
+        assert completed.stderr == ""
 
     def test_fails_with_a_stderr_message_when_the_verdict_file_is_unreadable(
         self, tmp_path
@@ -455,54 +433,6 @@ class TestTestSddFindingsSentToTddCoder:
         assert completed.returncode != 0
         assert completed.stderr.strip() != ""
         assert completed.stdout == ""
-
-
-class TestHeadingWithNoFarolReadUntilItsRemovalDay:
-    def test_should_list_both_a_farol_heading_and_a_heading_with_no_farol_while_today_is_before_the_removal_day(
-        self, tmp_path
-    ):
-        verdict = tmp_path / "review_test-sdd_master_2026-11-15_10:00.md"
-        verdict.write_text(FAROL_AND_NO_FAROL_VERDICT_BODY, encoding="utf-8")
-
-        completed = _run(verdict, today=A_DAY_WITHIN_LEGACY_READ)
-
-        assert completed.returncode == 0, completed.stderr
-        assert completed.stdout.splitlines() == [
-            '### 1. 🔴 [Important] Missing planned test - task 3: "with a farol"',
-            '### 2. [Important] Missing planned test - task 4: "with no farol"',
-        ]
-
-    def test_should_still_list_both_headings_on_the_removal_day_itself(
-        self, tmp_path
-    ):
-        verdict = tmp_path / "review_test-sdd_master_2026-11-15_10:00.md"
-        verdict.write_text(FAROL_AND_NO_FAROL_VERDICT_BODY, encoding="utf-8")
-
-        completed = _run(verdict, today=LEGACY_LAST_DAY)
-
-        assert completed.returncode == 0, completed.stderr
-        assert completed.stdout.splitlines() == [
-            '### 1. 🔴 [Important] Missing planned test - task 3: "with a farol"',
-            '### 2. [Important] Missing planned test - task 4: "with no farol"',
-        ]
-
-    def test_should_report_the_heading_with_no_farol_as_unparsed_on_stderr_from_the_day_after_the_removal_day_while_the_farol_heading_stays_listed(
-        self, tmp_path
-    ):
-        verdict = tmp_path / "review_test-sdd_master_2026-11-15_10:00.md"
-        verdict.write_text(FAROL_AND_NO_FAROL_VERDICT_BODY, encoding="utf-8")
-
-        completed = _run(verdict, today=DAY_AFTER_LEGACY_LAST_DAY)
-
-        assert completed.returncode == 0, completed.stderr
-        assert completed.stdout.splitlines() == [
-            '### 1. 🔴 [Important] Missing planned test - task 3: "with a farol"',
-        ]
-        assert (
-            '### 2. [Important] Missing planned test - task 4: "with no farol"'
-            in completed.stderr
-        )
-        assert LEGACY_LAST_DAY in completed.stderr
 
 
 REVIEWED_SHA = "3f9c2a7e1b4d6058c9e2f7a1d3b5c8e0f2a4b6d8"
@@ -537,7 +467,7 @@ class TestLensFindingsOpeningWithAnAnchorLine:
         verdict = tmp_path / "review_quality-gate_master_2026-12-03_10:00.md"
         verdict.write_text(ANCHORED_MERGED_VERDICT_BODY, encoding="utf-8")
 
-        completed = _run(verdict, today=DAY_AFTER_LEGACY_LAST_DAY)
+        completed = _run(verdict)
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == [

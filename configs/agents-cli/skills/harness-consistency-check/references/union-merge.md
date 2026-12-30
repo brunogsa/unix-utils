@@ -85,7 +85,7 @@ Remove every `[KEY]` line before returning the merged report. Readers no longer 
 
 Keep findings even if only one child reported them. Keep false positives repeated by all children too. Filtering comes after the merge.
 
-The `--auto` judge filters findings in [auto review](auto-review.md). In report mode the human decides.
+Both modes [confirm the merged findings](auto-review.md). In report mode the human chooses fixes.
 
 If a finding persists across fixes and reruns, include this note in the report.
 

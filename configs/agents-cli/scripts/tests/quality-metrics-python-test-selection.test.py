@@ -16,7 +16,7 @@ from quality_metrics.mutation_workload import MUTMUT_COMMAND, MUTMUT_READBACK
 from quality_metrics.python_test_selection import ImportedFile, copy_into_mutants, imported_file
 
 CHECKOUT_SCRIPTS = python_test_selection.checkout_scripts_dir()
-CHECKOUT_PYTEST_CONFIG = CHECKOUT_SCRIPTS.parents[2] / "pytest.ini"
+CHECKOUT_PYTEST_CONFIG = CHECKOUT_SCRIPTS.parent / "pytest.ini"
 
 
 @pytest.mark.parametrize("script, accepted, rejected", [

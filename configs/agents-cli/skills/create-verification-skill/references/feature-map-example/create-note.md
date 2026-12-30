@@ -24,12 +24,26 @@ Preconditions:
 - `control-notes doctor` reports the expected URL and disposable data directory.
 
 - **Open editor.** Choose `New note`. Run `control-notes browser click --role button --name "New note"`. A form named `Note editor` appears with focus in the `Title` textbox.
-- **Enter content.** Type the title and body. Run `control-notes browser fill --role textbox --name "Title" --value "Release checklist"` and `control-notes browser fill --role textbox --name "Body" --value "Tag and publish"`. The `Save note` button becomes enabled.
+- **Enter content.** Fill both fields. The `Save note` button becomes enabled.
+  - Run `control-notes browser fill --role textbox --name "Title" --value "Release checklist"`.
+  - Run `control-notes browser fill --role textbox --name "Body" --value "Tag and publish"`.
+
 - **Save note.** Choose `Save note`. Run `control-notes browser click --role button --name "Save note"`. A status named `Note saved` appears and the heading reads `Release checklist`.
-- **Confirm persistence.** Return to the note list and reopen the note. Run `control-notes browser click --role link --name "All notes"` and `control-notes browser click --role link --name "Release checklist"`. The editor shows both saved values.
-- **Cancel draft.** Open a new note, enter `Discard me`, and choose `Cancel`. Run `control-notes browser click --role button --name "New note"`, `control-notes browser fill --role textbox --name "Title" --value "Discard me"`, and `control-notes browser click --role button --name "Cancel"`. The note list returns and has no `Discard me` link.
-- **CLI entry.** Create a second note. Run `control-notes cli -- notes create --title "CLI note" --body "Created from terminal" --format json`. Exit code `0` and stdout contain the new note ID and title.
-- **Proof.** Reopen both saved notes from `All notes`. Run `control-notes browser snapshot --aria --path artifacts/create-note/list.aria.txt` and `control-notes browser screenshot --path artifacts/create-note/list.png`. The artifacts show `Release checklist` and `CLI note`.
+- **Confirm persistence.** Reopen the note from the list. The editor shows both saved values.
+  - Run `control-notes browser click --role link --name "All notes"`.
+  - Run `control-notes browser click --role link --name "Release checklist"`.
+
+- **Cancel draft.** Open a draft, enter `Discard me` and cancel. The list returns without a `Discard me` link.
+  - Run `control-notes browser click --role button --name "New note"`.
+  - Run `control-notes browser fill --role textbox --name "Title" --value "Discard me"`.
+  - Run `control-notes browser click --role button --name "Cancel"`.
+
+- **CLI entry.** Create a second note. Expect exit code `0` and the new note ID and title on stdout.
+  - Run `control-notes cli -- notes create --title "CLI note" --body "Created from terminal" --format json`.
+
+- **Proof.** Reopen both saved notes from `All notes`. The artifacts show `Release checklist` and `CLI note`.
+  - Run `control-notes browser snapshot --aria --path artifacts/create-note/list.aria.txt`.
+  - Run `control-notes browser screenshot --path artifacts/create-note/list.png`.
 
 ## Gotchas
 

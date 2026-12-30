@@ -1,34 +1,42 @@
 # Confirm each leg's verdict file
 
-Read this in §4.1 after a leg finishes its verdict file and before merging. It explains how to confirm findings, size chunks and handle failed confirmations.
+In §4 the coordinator follows [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) in both clients. Include every leg, repeat and supplemental source regardless of patch size.
 
 ## Run the confirmation
 
-For each leg's verdict file, assign one background confirmation per attempt to an agent who did not raise the findings.
+As each source arrives, save its path, leg, run, evidence and explicit empty outcome or finding IDs. Release each finished worker, including failed attempts. Reclaim the slot after confirmed release.
 
-Use the [report writer's candidate evaluation rubric](../../write-review-report/SKILL.md) against the prepared diff and evidence. This is the independent confirmation pass for quality-gate.
+Continue collecting results during confirmation. Include findings from intent-only reviews and failed legs as soon as their evidence is ready.
 
-- Give every finding in the file a verdict, evidence and a confidence score between 0.0 and 1.0.
+Match source numbers to stable IDs by evidence. Save aliases, earlier rulings, repairs and counterevidence. Reuse an independent ruling once only for identical ID, round, reviewed SHA, criteria and evidence, including metrics.
 
-- Confirm every leg's file regardless of diff size, even for a diff with 90 added lines.
+Use [dispatch](../../../formats/review-history.md#dispatch) before forming each batch. Include only its outstanding `judge_ids`. Keep settled IDs, prior advisories and exclusions in history. Verify actual repairs separately.
 
-- If a check has less than 80% confidence in a finding, drop it and write one Dropped line. Never turn it into a question.
+Start each ready batch as headroom and slots allow. Queue excess work. Keep discovery and judgment independent. Keep the same pending round and pinned SHA throughout.
 
-- For findings about a previous base branch, cite PR metadata for the exact target, default branch and cited parent PR's merge status. Mark unavailable evidence unknown.
+Send each nonempty batch of outstanding IDs to a fresh sibling `reviewer` in confirmation mode with the [report rubric](../../write-review-report/SKILL.md), pinned evidence and applicable instructions.
 
-  Record whether the reference directs readers to the wrong diff or action.
+Include exact PR target, default branch and parent merge status for base claims. Record unknowns and whether readers would take the wrong action.
 
-Split the file into chunks of 32 findings per confirmation dispatch.
+Require evidence, reasons and confidence from 0.0 to 1.0 per ID. Drop supported rejections and sub-80% claims with reasons. Never turn them into questions. Hold unsupported or conflicting rulings.
 
-- One confirmation agent judged 39 findings in 35 tool calls and 138.6k tokens. The context limit came before the turn cap.
+On focused follow-up, require independent confirmation of Important severity and an eligible [repair finding](../../reviewer-standards/SKILL.md) before admitting a new finding. Exclude all others from merge and selection.
 
-- Use 20 findings per chunk when no measurement exists.
+Use chunks of 32 findings, or 20 without measurements. Track each assignment separately. Record a valid empty batch without dispatching a judge. Require checks and approvals even then.
+
+## Reconcile before merging
+
+Wait for every run, retry, supplemental source and confirmation. Reconcile aliases across legs with the original IDs. Send disputed matches and changed evidence for independent resolution within the retry rules. Never vote by run count.
+
+Require one supported ruling per outstanding ID and all assigned confirmation results, including specialist dispositions. Recheck coverage against pinned assignments and measured revision. Hold confirmation gaps or unresolved conflicts before deduplication, merge, triage or edits.
+
+Keep discovery failures in the [failure report](failed-runs-and-multi-run-merge.md). A failed leg cannot supply an empty result or clear a required check.
 
 ## Count a confirmation as failed
 
 Count any of the following as a failed confirmation. Merge nothing from a failed confirmation.
 
-- A partial confirmation with fewer verdicts than findings.
+- Missing, extra, duplicate, stale, conflicting, unsupported or malformed rulings.
 
 - A verdict with no confidence.
 
@@ -40,9 +48,7 @@ Count any of the following as a failed confirmation. Merge nothing from a failed
 
 ## Retry and diagnose
 
-Retry a failed confirmation once. While any file is unconfirmed, no merged verdict exists.
-
-- If the retry succeeds, merge the leg's findings using the retry's verdicts. File no `[Harness]` item.
+Retry outstanding IDs once in this round. Retain valid chunks. Discard malformed chunks atomically. Require exact coverage, current approvals and checks before completion.
 
 - If the first attempt hit the turn cap, split the findings in half for the retry so each gets a verdict.
   - If the file has only one finding, count the retry as failed without splitting and proceed to diagnosis.
@@ -55,14 +61,14 @@ If the retry also fails, diagnose the failure before deciding how to proceed.
 - If the diagnosis finds no defect, as with a network disconnect during a call, retry once more without filing a `[Harness]` item.
   - When that retry succeeds, the merge goes ahead with no `review FAIL` line.
 
-- If you find a defect, such as an error in the confirmation prompt, file a `[Harness]` item and fix it per [`harness-fixes.md`](harness-fixes.md). Retry the confirmation once.
+- On a defect, file a `[Harness]` item per [harness fixes](harness-fixes.md). Retry once after an authorized correction. Revalidate changed inputs. Withhold fixes in PR, colleague and report-only runs. Otherwise report the blocker.
 
 ## When the fix and its retry fail
 
 The `[Harness]` fix itself can fail, for example if tests still fail.
 
 - If the final retry succeeds, raise an `[Important][Harness][scout]` finding in the verdict file. Include the failure reason and log path.
-  - Exclude it from the Nit limit and skip confirmation for it.
+  - Exclude it from the Nit limit. Keep it diagnostic only.
   - Omit it from run-failure reports.
 
 - If the final retry also fails, end the run as `review FAIL: confirmation of <leg> failed`, with no merged verdict.

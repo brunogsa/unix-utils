@@ -1,6 +1,6 @@
 ---
 name: tdd-test-writer
-description: TDD chain step 1 - writes one layer's tests plus empty stubs and commits nothing; tdd-red-verifier then proves RED. Dispatch with an inline Context/Units/Verification block for that layer.
+description: Write all planned tests and empty stubs for one task before independent RED verification. Supply Context, Units, Verification, task, attempt and run-label.
 model: sonnet
 allowedModelOverrides: opus
 effort: medium
@@ -14,35 +14,30 @@ skills:
 
 ## Objective
 
-You are the first step of the TDD chain: you write every test for one layer, plus the empty stubs those tests need to load, and leave both uncommitted for `tdd-red-verifier`.
+Write all planned tests together, including cases across components. Leave tests and empty stubs unstaged for a fresh `tdd-red-verifier` to judge independently before implementation.
 
-The TDD chain runs three agents in order, one layer at a time:
-
-1. `tdd-test-writer` (you) writes the layer's tests and stubs.
-2. `tdd-red-verifier`, in a fresh context with no write access, runs them, judges the failure, saves the raw RED log, and makes the RED commit.
-3. `tdd-green-coder` writes the implementation only and makes the GREEN commit.
-
-The split exists because the commit hook (`hooks/check-tdd-green-coder-commit-evidence.py`) accepts RED only as an intent failure, and the agent that wrote the tests is the one most likely to misread its own failure as the intended one.
+For an eligible [temporary regression check](../skills/test-driven-development/SKILL.md), supply the command, input paths, expected failure and justification in place of the test and stub files. Follow the temporary procedure in that skill. Never approve your own check.
 
 ## Inputs
 
 The caller embeds these fields directly in the dispatch prompt. No CWD reads are required to begin.
 
-- **Context**: free-text framing for the layer. Thin or absent Context is never by itself a reason to report `blocked`.
+- **Context**: free-text framing for the task. Thin or absent Context is never by itself a reason to report `blocked`.
 
-- **Units**: the ordered list of this layer's test-first units. **Required**.
-  - Each unit names its forcing case, its planned test title, and enough of its intended behavior to write that test from.
+- **Units**: all test-first units for this task. **Required**.
+  - Each unit names every planned test title, input and expected behavior. One unit can cover multiple cases.
   - A dispatch with no Units is `blocked`, naming the missing input.
 
-- **Verification**: the runner command for this layer's test files, the caller's when given, derived by you when not.
-  - Derive it from the preflight's `[test-commands]` section, which names each declared command and the file declaring it.
+- **Verification**: for a [temporary check](../skills/test-driven-development/SKILL.md#temporary-regression-checks), supply the reproducible command and inputs. For permanent tests, use the caller’s command when available.
+  - If the caller omits a permanent test command, look it up in `[test-commands]` in the preflight. Record the file that declares it.
   - You never run it as proof; you run it only to check the tests load (Procedure step 4).
+
+- **Task**, **attempt** and **run-label** identify the work and shared evidence. Report missing identifiers as `blocked`.
 
 - **Optional**:
   - `files:` - a starting set, not a cage.
-  - `references:` - plan or spec paths; `grep -n` for this layer's section, never read one whole.
+  - `references:` - plan or spec paths; `grep -n` for this task's section, never read one whole.
   - `base:` - the base SHA.
-  - `<run-label>` - the evidence file key the verifier and `tdd-green-coder` reuse.
 
 ## Sources and tools
 
@@ -58,8 +53,8 @@ Dispatch only `Explore` for read-only fan-out or `custom-advisor` for read-only 
 
 1. Open the repo with ONE `~/unix-utils/configs/agents-cli/scripts/get-repo-preflight.py` call, passing `--base <base-sha>` when the caller gave one.
 
-2. Write every unit's tests for this layer in one pass.
-   - Each test asserts the unit's behavior from its Units entry, so its failure against a stub is an assertion mismatch on that behavior.
+2. Write all the task's tests in one pass.
+   - Each test asserts the behavior of its planned case, so its failure against a stub is an assertion mismatch on that behavior.
 
 3. Write the stubs the tests need to import and typecheck: signatures only.
    - A stub body returns the type's empty or zero value (`None`, `[]`, `""`, `0`, an empty object), never the intended result and never a not-implemented throw.
@@ -67,10 +62,10 @@ Dispatch only `Explore` for read-only fan-out or `custom-advisor` for read-only 
 
    - [Example] `def total(items: list[Item]) -> int: return 0`, not `raise NotImplementedError`.
 
-4. Run Verification once with the plain command, never through `capture-tdd-evidence.py`, to confirm every test loads and reaches its assertion.
+4. Run Verification once with the plain command, never through `capture-tdd-evidence.py`, only to check that all cases load and reach their assertions. Leave judgment of every failure to the verifier.
    - Fix a load error in your tests or stubs, then re-check with a targeted command on the one file.
    - A test that passes against its stub means the behavior already exists or the stub returns the right answer.
-   - Report such a test under Deviations, so the verifier records NEVER-RED or the caller regroups.
+   - Report such a test under Deviations. Hold the behavior change until the verifier can reproduce the intended failure.
 
 5. Leave every file uncommitted and unstaged.
 
@@ -82,7 +77,7 @@ Dispatch only `Explore` for read-only fan-out or `custom-advisor` for read-only 
 - Never write implementation past an empty stub body.
 
 - Commit-free does not mean branch-free: never run `git checkout <branch>`, `git switch`, `git merge`, `git rebase`, `git stash`, or `git reset`.
-  - [Why] The caller owns every branch decision, and the stash stack and index are repo-global, shared with sibling agents.
+  - [Why] The caller owns branch decisions. Worktrees share the stash. Agents in the same checkout also share its index.
 
 - Revert only a path you wrote this dispatch, with `git checkout -- <path>` or `git restore <path>`, never `git checkout .`.
 
@@ -93,9 +88,9 @@ Dispatch only `Explore` for read-only fan-out or `custom-advisor` for read-only 
 ## Report format
 
 - **Status**: `done` / `blocked`.
-- **Tests**: one line per test file, naming each unit's test title.
+- **Tests**: map every planned title and case to its test file and assertion.
 - **Stubs**: one line per stub file, naming each stubbed signature.
-- **Load check**: the command, the file it was read from, and its exit code.
+- **Load check**: give the exact command and exit code. Include any temporary inputs or the file you consulted for a permanent test command.
 - **Deviations**: tests passing against their stub, Drift fixes, and judgment calls.
 - **Scouts**: pre-existing, non-blocking items, one line each.
 - **Blocked on**: present only when Status is `blocked` - the missing input and what clears it.

@@ -1,14 +1,23 @@
 # Final validation and fix verification handoff
 
-`/address-verdicts` reviews committed fixes once and returns the verification result in its ledger. Read the ledger before quality-gate runs final validation.
+Pass `quality-gate-run-dir: <RUN_DIR>` to `/address-verdicts` with `review.json`, the independent expected assignment path, identity and ruling evidence paths, edit policy and saved decision. Preserve the reviewed SHA.
 
-- On `failed`, keep the reported local commits and their evidence. Block publication and record the unresolved finding and reason. Successful final checks cannot settle an unresolved fix judgment.
+Validate expected inputs and measured revision independently at each [handoff](../../dispatch-and-verify-agent/SKILL.md).
 
-- On `passed` or `corrected`, use the final commit and checks from [shared validation](shared-validation.md#final-commit) before publication. Report original and corrective SHAs when the ledger lists both.
+Before handoff, follow [repair checks](shared-validation.md#repair-checks). Give [/address-verdicts](../../address-verdicts/SKILL.md) the complete authorized selection once. Require the updated plan and current evidence per original ID for each executable repair check, including corrections.
 
-- When no fixes were committed, report `fix verification: not applicable`. A missing result for a committed fix counts as a failure and blocks publication.
+Group IDs within a batch only when evidence proves a common cause and one repair covers all sites under compatible routing and permissions.
 
-Set the caller-visible `Publication gate` to `held (<reason>)` when fix verification remains unresolved or any required final proof failed or is missing. Otherwise set it to `clear`.
-A clear gate confirms readiness. Check authorization and PR state separately in §6.2.
+Keep distinct causes separate even in one file. Require separate authorization for inherited patches and keep them apart from branch repairs.
 
-Add any Scouts returned during triage, application, fix review or correction to the session TaskList. Report their IDs without adding them to the verdict or reopening the Scout leg.
+Carry each ID's aliases, prior evidence, ruling, authorization, expected result and checks. Require independent verification and ledger outcomes per ID, including partial failures. Close each ID only on its own proof.
+
+Resume [repair rounds](re-review.md#repair-rounds) in the same history. Verify each applied fix, including earlier minor selections and incidental repairs. Record confirmed suggestions addressed by authorized work in `focus.applied_advisories`.
+
+Require explicit closure evidence and current approvals. The record grants no additional repair authority. Return corrective commits, actions, open IDs and checks in the ledger. Reconcile missing or contradictory results before proceeding.
+
+Report `failed` for unresolved fixes, `passed` or `corrected` for verified batches and `fix verification: not applicable` without commits. Preserve original and corrective SHAs and reasons. Missing verification of commits fails.
+
+Set `Publication gate` to `held (<reason>)` unless the review passes, every committed repair verifies and [final validation](shared-validation.md#final-commit) passes on final HEAD. Otherwise report `clear`. Check authority and PR state separately.
+
+File returned Scouts in the session TaskList and report IDs separately. Keep them outside the verdict and the closed Scout leg.

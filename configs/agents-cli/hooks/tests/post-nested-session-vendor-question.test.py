@@ -4,10 +4,6 @@ hook.
 Each test runs the real hook as a subprocess with a SessionStart
 JSON payload on stdin and a child env scrubbed of agent markers,
 so results do not depend on which tool runs the suite.
-
-Usage:
-  ./run-tests.py configs/agents-cli/hooks/tests/\
-post-nested-session-vendor-question.test.py
 """
 
 import json

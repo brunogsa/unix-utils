@@ -2,7 +2,7 @@
 name: logging-standards
 description: Use when adding, changing or reviewing logs, progress updates or traces. Covers what to log, which level to use and how to protect sensitive data.
 user-invocable: false
-instructions-budget: 15
+instructions-budget: 13
 ---
 
 # Logging standards
@@ -29,7 +29,7 @@ See [code standards](../code-standards/SKILL.md) for runtime messages and [docum
   - [Example] `error` covers a call that fails after all retries or a payload no mapper can process.
 
 - [Instruction] When `info` reports counts, IDs or status, pair it with a `debug` entry containing the full permitted payload. Sort copies of arrays for the log.
-  - [Why] Short summaries cost less to write and scan. Engineers can enable details without changing the order of the original data.
+  - [Why] Short logs cost less to write and scan. Engineers can inspect details without reordering the data.
 
 ## What to record
 

@@ -44,7 +44,11 @@
 
    Keep other decisions about the mark in the reply when the parent is outside the pending review or the mark has no staged finding.
 
-   Dispatch a fresh read-only `reviewer` to check every finding, answer and planned change against the original mark, pinned evidence, live bodies and exact proposed operations.
+   Use [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../../reviewer-standards/SKILL.md) for a fresh read-only review of each finding, answer and operation. Pin the original mark, evidence, live bodies and exact plan.
+
+   Save one history by PR, review, comment and occurrence. Measure the bodies and ordered operations together. Preserve preimages, intended edits, attribution, rulings, captures and receipts. Reconcile completed writes on readback before resuming.
+
+   Independently confirm gaps after discovery. Follow the saved decision only for authorized plan repairs. Recheck revised operations with a fresh reviewer before capture. Require a current pass for the exact plan.
 
    Require evidence per mark, even for answers without a fix. Hold the affected operation if a ruling is missing, stale, unsupported or identifies a gap. Preserve the mark and report the reason.
 
@@ -59,7 +63,7 @@
 
    Stop a write if any required capture fails. Capture held feedback and verify the mark remains before completing it as held.
 
-   If the mark remains on a later run, reassess it and capture a changed plan before editing.
+   If the mark remains, resume its history and verify and capture any changed plan before editing.
 
 7. Send the prepared operations through pending-pr-review. Read the draft back before completing each outcome. Verify the response and confirm that only the processed mark was removed.
 

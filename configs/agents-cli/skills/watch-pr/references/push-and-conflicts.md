@@ -29,13 +29,14 @@ Run every step in the watch clone described in [the polling instructions](../SKI
 ## Pushing and a rejected push
 
 - Push from the watch's clone using the [fast-forward push form](../../commit-standards/SKILL.md).
+  - Recheck authority, live refs, deadline and allowances before every attempt. Save intended SHAs and compare remote history on resume to avoid duplicate pushes.
 
-- When origin rejects the push because the branch moved on origin, fetch, merge origin's branch into the clone's branch and push again.
+- When origin rejects the push because the remote branch moved, fetch, check the anchor and merge an intact branch. Refresh affected evidence and exact drafts before retrying.
   - A force push or rebase would erase the commit a teammate pushed after the watch's last fetch.
 
   - For example, a teammate pushes after the last fetch and origin rejects the fix. Merge origin's branch and push without force to keep the teammate's commit.
 
-- This rejection counts as neither a call failure nor a fix round. For failed calls, use the [retry rules](poll-call-failures.md).
+- Preserve [review history](review-threads.md#saving-review-progress). The rejection spends no call retry, review or fix round. For failed calls, use the [retry rules](poll-call-failures.md).
 
 - If origin's head lacks the PR's recorded anchor commit, treat the branch as rewritten. Do not merge. Report the PR red "branch rewritten".
   - For example, a teammate rebases and force-pushes. After origin rejects your push, you find that the anchor commit is missing from origin.

@@ -54,6 +54,35 @@ def test_should_measure_coverage_of_a_repo_whose_pytest_config_runs_tests_with_n
     assert result.hits_by_file["pricing.py"][2] > 0
 
 
+@pytest.fixture
+def nested_harness(tmp_path):
+    repo = write_repo(tmp_path, {"pricing.py": MODULE_SOURCE})
+    harness = repo / "configs/agents-cli"
+    harness.mkdir(parents=True)
+    (harness / "pytest.ini").write_text(
+        "[pytest]\npythonpath = ../..\npython_files = *.test.py\naddopts = --import-mode=importlib -n 1\n"
+    )
+    (harness / "price.test.py").write_text(PASSING_TEST)
+    return repo
+
+
+def test_global_coverage_finds_dotted_harness_tests_from_the_git_root(nested_harness):
+    from quality_metrics.collection import collect_python
+
+    result = collect_python(nested_harness)
+
+    assert not result.has_failed_tests, result.failure_reason
+    assert result.hits_by_file["pricing.py"][2] > 0
+
+
+def test_repo_coverage_finds_dotted_harness_tests_from_the_git_root(nested_harness):
+    from quality_metrics.sourcing import run_repo_pytest_cov
+
+    result = run_repo_pytest_cov(nested_harness)
+
+    assert result["hits_by_file"]["pricing.py"][2] > 0
+
+
 @pytest.fixture(scope="module")
 def failed_pytest_source(tmp_path_factory):
     tmp_path = tmp_path_factory.mktemp("failed-pytest-source")

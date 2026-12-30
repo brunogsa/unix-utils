@@ -2,6 +2,8 @@
 
 Choose which output better satisfies the original task. Keep the variants anonymous until you save the comparison. If the inputs disclose which variant produced an output, stop and request a new blind comparison.
 
+Use [reviewer standards](../../reviewer-standards/SKILL.md) within the blind rubric. Keep the same evidence limits for both variants.
+
 ## Inputs
 
 Read `eval_prompt` and the files at `output_a_path` and `output_b_path`. Inspect every relevant file when a path names a directory. Judge only the submitted work. The caller may supply `expectations`.

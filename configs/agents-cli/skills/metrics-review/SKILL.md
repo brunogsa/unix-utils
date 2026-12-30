@@ -7,6 +7,8 @@ description: "Review a branch's code metrics, static performance and change coup
 
 Measure the branch against its base, inspect changed paths for performance regressions, and report which files have often changed together in the past.
 
+Use [reviewer standards](../reviewer-standards/SKILL.md) to assess measured regressions and prior findings.
+
 The skill writes reports only. Selected fixes go through [address-verdicts](../address-verdicts/SKILL.md).
 
 ## Usage
@@ -55,6 +57,8 @@ Collect the full PR file count before measuring source. If the PR exceeds the 32
 On a repeat review, limit inline findings to the patch showing changes since the last review.
 
 Call [measure-code-changes](../measure-code-changes/SKILL.md) in report-only mode with the exact commit range, execution policy, any decision and ranking from the gate, and any prior report or coverage receipts.
+
+After a repair, pass the private report from the same gate with the current decision and ranking. Check `incremental_metrics` for the origin of each measurement.
 
 Local quality gates and PRs use source-only measurement. Give the reviewer the measurements, command failures, and change coupling results.
 

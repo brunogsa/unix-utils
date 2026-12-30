@@ -7,7 +7,7 @@ Read this when §1.2 enables a watch for eligible PRs or when §2.3 finds a stat
 - Start one watch per run, after the run's last push and after the last unit's review package prints.
   - The developer can read the package while checks run. Watching between units would delay the next unit.
 
-- Watch every PR the run opened or updated, including each stacked layer and earlier units in PR-label runs.
+- Watch every PR the run opened or updated, including every PR in a stack and earlier units in PR-label runs.
   - Record each PR number under `## Artifacts` in `notes.md` as §8.4 opens it. Earlier units' state files are gone by the end of the last unit.
 
 - Apply this rule even if the run halts.
@@ -20,7 +20,7 @@ Read this when §1.2 enables a watch for eligible PRs or when §2.3 finds a stat
   - `watch-pr`'s own first message says that closing the session ends the watch.
 
 - Set the last unit's `phase` to `watching` before the first poll.
-  - The Stop hook releases on any phase other than `tasks`, `gates` and `tails`, and a watch ends with its session anyway.
+  - A watch ends with its session. The supervisor cannot restart it.
 
 - Write `presented` (or `halted`, on a halted run) only after `watch-pr` prints its CI outcome block.
   - Then dispose of the state file as §8.4 step 7 does.

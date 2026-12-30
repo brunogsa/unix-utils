@@ -2,14 +2,14 @@
 
 ## What to write
 
-- **CRITICAL: Write the shortest version that still teaches.** Cut sentences that add nothing for the reviewer.
+- **CRITICAL: Write the shortest version that still teaches.** Cut filler.
 
-- Focus the PR summary on behavior that matters to reviewers, risks and evidence. Leave the full list of cases in the tests and the spec appendix when present.
+- Summarize relevant behavior, risks and evidence. Keep exhaustive cases in tests and any spec appendix.
 
 - **Never repeat what the diff shows.** Omit file names, line counts and statements like "added X function".
   - Explain the reasoning, trade-offs and rejected alternatives the diff cannot show.
 
-- Follow [`pr-template.md`](pr-template.md) for the required sections and their order. Omit a section only if it does not apply.
+- Follow [`pr-template.md`](pr-template.md) in order, omitting only inapplicable sections.
 
 - **Organize the Context section by business topic. Never write one paragraph per ticket.** Use the spec’s Background or commits.
   1. Explain the problem users face.
@@ -17,8 +17,7 @@
   3. Report related dependencies’ status.
   4. Use bullets and sub-bullets to show this PR's scope for each ticket.
 
-- **CRITICAL: Write Changes as a changelog.** Use one flat line per change. Omit narrative, sub-bullets and the `**Topic** --` prefix.
-  - Readers should see every change by scanning the list.
+- **CRITICAL: Write Changes as a changelog.** Use one flat, scannable line per change. Skip narrative, nesting and `**Topic** --` prefixes.
 
 - **Separate planned from incidental changes** using the two groups `**Planejado:**` and `**Descobertas durante o desenvolvimento, também endereçadas:**`.
   - Keep only incidental changes to shared documentation, conventions or infrastructure. Omit this group when Architecture and Decisions cover each ticket’s scope.

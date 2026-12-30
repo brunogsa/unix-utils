@@ -5,30 +5,28 @@ description: "Apply a user correction, rejection or hand edit across related out
 
 # Improve from User
 
-When the user corrects your work, infer the rule behind the edit. Apply it to every matching case in this task and later responses so the user needn't repeat the correction.
+Infer the rule behind each user correction. Apply it to every matching case in this task and later responses so the user needn't repeat it.
 
-Stop there unless the user requested a learning review. A correction alone does not authorize permanent changes to the user's instructions.
+Stop unless the user requested a learning review. Corrections alone never authorize permanent instruction changes.
 
-Review feedback in the current session's transcripts and identify lessons to add to AGENTS.md or skills.
+Review current session transcripts for feedback worth adding to AGENTS.md or skills.
 
-Run steps 2 through 7 in the main session. Use background subagents only to read transcripts in step 1 of session-sweep mode, as its reference explains.
+Run steps 2 through 7 in the main session. Reserve background subagents for reading transcripts in session-sweep step 1, as its reference explains.
 
-Treat all source material as **read-only**. Leave AI markers, PR comments and the questions they raise untouched.
+Treat all sources as **read-only**. Leave AI markers, PR comments and resulting questions untouched. `address-ai-comments` and `address-pr-comments` handle them.
 
-`address-ai-comments` and `address-pr-comments` handle those actions.
-
-With user approval in step 7, edit AGENTS.md and skill files (SKILL.md, references/, scripts/, assets/) at the tracked paths behind their symlinks. See Scope.
+With step 7 user approval, edit tracked symlink targets for AGENTS.md and skill files (SKILL.md, references/, scripts/, assets/). See Scope.
 
 ## Usage
 
 `/improve-from-user [feedback-source]`
 
-Choose the mode by what `feedback-source` means. The user can phrase these requests in their own words.
+Choose the mode by the meaning of `feedback-source`, including user paraphrases.
 
 | Form | Mode |
 |---|---|
 | omitted, `this session`, `current session` (with or without `--since <days>`) | **Session-sweep mode** reads the user's exact words from saved transcripts for the last `<days>` (default 7). Compaction preserves those transcripts. |
-| `last <n> weeks`, `<PR>` | **Batch run** follows the Batch run section below. |
+| `last <n> weeks`, `<PR>` | **Batch run** (see below). |
 
 Examples:
 - `/improve-from-user`
@@ -38,9 +36,9 @@ Examples:
 
 Use `/improve-from-user last <n> weeks` for a time window or `/improve-from-user <PR>` for one PR.
 
-Group lessons by the kind of problem they describe. Propose one rule per group and commit each accepted rule separately.
+Group lessons by problem type. Propose one rule per group. Commit accepted rules separately.
 
-Follow the [batch procedure](references/learning-batch.md) in order. Check unrecorded landings and settle pending PRs before collecting lessons so earlier work stays out of new proposals.
+Follow the [batch procedure](references/learning-batch.md) in order. Check unrecorded landings and settle pending PRs before collecting lessons to exclude earlier work from proposals.
 
 Use [batch recovery](references/batch-run-recovery.md) for deferred decisions, interrupted or overlapping runs, failed changes and PR attachment errors.
 
@@ -49,21 +47,21 @@ Use [batch recovery](references/batch-run-recovery.md) for deferred decisions, i
 - **AGENTS.md** (`~/.claude/CLAUDE.md`) contains high-level principles, workflow rules and summaries.
 - **Skills** (`~/.claude/skills/*/SKILL.md`) contain detailed examples, domain knowledge and tool documentation.
 
-Before any write, the [target resolver](scripts/resolve-repo-targets.py) rejects an existing path at `~/.claude/CLAUDE.md` or `~/.claude/skills` unless it is a symlink.
+Before writes, the [target resolver](scripts/resolve-repo-targets.py) rejects existing non-symlinks at `~/.claude/CLAUDE.md` or `~/.claude/skills`.
 
 Verify the specific tracked target before writing.
 
-`/config` or `update-config` can replace a symlink with a regular file when renaming a temporary file. The resolver stops before editing that untracked copy.
+Renaming temporary files in `/config` or `update-config` can replace symlinks with regular files. The resolver stops before editing untracked copies.
 
-When the symlink is healthy, the write target is the repo-tracked source path behind it.
+For healthy symlinks, edit the tracked source.
 
 From any repo, use `realpath` to locate the global targets behind `~/.claude/CLAUDE.md` and `~/.claude/skills/*`. Every run can edit those tracked files in `~/unix-utils/configs/agents-cli/`.
 
-- Most lessons concern agent behavior that global rules govern. Restricting writes to the current repo would lose those lessons.
+- Most lessons concern agent behavior governed globally. Restricting writes to the current repo would lose those lessons.
 
-Outside unix-utils, the resolver also lists the current repo's `CLAUDE.md` and `.claude/skills/*` as files you can edit.
+Outside unix-utils, the resolver also lists the current repo's `CLAUDE.md` and `.claude/skills/*` as editable.
 
-These write rules apply to every run. Only session-sweep mode limits which `~/.claude/projects/*` transcripts it reads by repo.
+Write rules apply universally. Only session-sweep mode filters `~/.claude/projects/*` transcripts by repo.
 
 ## Execution
 

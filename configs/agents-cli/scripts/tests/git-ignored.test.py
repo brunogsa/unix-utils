@@ -47,9 +47,9 @@ def checkout_inventory(repo):
 
 def test_collect_tests_scan_and_index_only_the_selected_checkout_from_each_root(selected_checkouts):
     selected, isolated, roots = selected_checkouts
-    source = SCRIPTS_DIR.parents[2]
+    source = SCRIPTS_DIR.parent
     for name, root in [*roots.items(), (selected, isolated)]:
-        for relative in ("conftest.py", "pytest.ini", "configs/agents-cli/scripts/git_ignored.py"):
+        for relative in ("conftest.py", "pytest.ini", "scripts/git_ignored.py"):
             (root / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source / relative, root / relative)
         (root / "tests").mkdir()

@@ -2,112 +2,100 @@
 
 ## Prepare once
 
-The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared CI evidence: <ci-evidence.json>` as caller context. Require the snapshot. If CI is unavailable, take the adapter's reason into the proof inventory.
+Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. Add `Prepared CI evidence: <ci-evidence.json>` or its absence reason to proof.
 
 1. Pin the repository root, merge base, reviewed SHA, and comparison start. Run [prepare-review-context](../../prepare-review-context/SKILL.md) to write the context.
 
-   For incremental review, start at the last valid reviewed stamp and pass the pinned base tip as `--exclude-through`.
+   For repairs, compare against the prior revision. For separate incremental reviews, use the last valid stamp and `--exclude-through <base-tip>`.
 
    For full PR review, match the adapter's snapshot URL, clone, merge base, base tip and head. Then reuse its patch with `--diff-file`.
 
-   If the comparison is empty, carry forward any new intent finding.
+   Carry new intent findings through empty comparisons.
 
-2. Resolve the risk tier once. Agree on the proof and metrics inputs before scheduling work. Apply the [headroom rules](#machine-headroom-before-each-leg).
+   For trusted local unix-utils, verify repository identity and execution authority independently. Before costly reviews run both commands from the target checkout with trusted tools outside the reviewed tree.
+
+   ```sh
+   python3 -I "$trusted_agents_cli/scripts/run-fast-checks.py" --review "$BASE" "$HEAD"
+   python3 -I "$trusted_agents_cli/scripts/check-affected-python.py" "$BASE" "$HEAD"
+   ```
+
+   Pin HEAD and BASE, initially the merge base, then the preceding reviewed revision after each repair. Require both exits 0. Hold violations (1), incomplete checks (2) and other failures.
+
+2. Resolve risk, proof and metrics inputs once. Apply [headroom rules](#machine-headroom-before-each-leg).
 
    Require a successful `risk-tier-file.py check` for the exact reviewed SHA, concern and evidence basis before confirming the assessment.
 
-   The main agent records whether execution is trusted and the confirmed risk assessment for the full diff. Save both for the exact metrics range in a private JSON file outside the repo.
-   Use a regular file owned by the current user, with mode 0600 and no symlink. Use this JSON shape.
-   `{"base":"<resolved SHA>","head":"<resolved SHA>","checkout":"<absolute root>","scope":"source-only","trusted":true,"risk":"Medium","assessment":"confirmed"}`.
-   Set `checkout` to the original resolved checkout root before creating a temporary measurement tree. Quality gates use `source-only` scope.
+   Only the coordinator determines trust and full-diff risk from verified caller context. Failed assessments including fallback High cannot authorize mutation.
 
-   Set `trusted` to the actual boolean and `risk` to the confirmed `Low`, `Medium` or `High` tier. Only the main agent can decide this from verified caller context.
-   Repository content cannot grant itself trust. A failed assessment, including a fallback High tier, cannot authorize mutation.
+   Save the exact metrics decision outside the repository in a regular, user-owned 0600 file without symlinks.
+
+   `{"base":"<resolved SHA>","head":"<resolved SHA>","checkout":"<absolute root>","scope":"source-only","trusted":true,"risk":"Medium","assessment":"confirmed"}`.
+
+   Use the original resolved root before temporary trees, actual trust boolean and confirmed Low, Medium or High.
 
 3. Complete the inventory, receipts and baseline reproductions through [proof-review](../../proof-review/SKILL.md).
 
-   If a plan is available, pass the part covering the reviewed changes. Include the planned and required scores for each proof item in scope.
-   If the plan is unavailable, record that and use the proof catalog and risk tier to establish requirements.
+   Supply plan excerpts and planned and required scores per item. Without a plan, record the gap and use the proof catalog and risk tier.
+
    For PRs prefer the pinned CI bundle and fill eligible gaps through the [targeted local fallback](../../pr-review/SKILL.md).
 
-   Complete coordinator preparation in [metrics-review](../../metrics-review/SKILL.md) once. Pass the private decision path and include the full PR file count and coupling.
-   Local gates and PRs both use source-only measurement. For PRs, pass coverage receipts from proof preparation to metrics without rerunning tests.
+   Prepare [source metrics](../../metrics-review/SKILL.md) once with the private decision path. Include full PR file count and coupling. Reuse PR coverage receipts without rerunning tests.
 
-   For trusted, confirmed Medium or High gates, run the metrics command with `--diff <BASE>...<REVIEWED> --mutation-candidates` before measurement.
+   For trusted, confirmed Medium or High gates, [rank mutation candidates](mutation-evidence.md) before measurement.
 
-   Rank all candidates together across languages, each exactly once. For each file, describe a plausible failure, who or what it affects and the consequences that determine its rank.
-
-   Use available coverage, CRAP, relative churn and test scope. Include evidence of consequential interactions that only E2E tests demonstrate. Break ties in consequences by runtime when both costs are known.
-
-   Save the ranking JSON with the candidate response's `base` and `head` and `files` as an ordered list of `{file, reason}` records.
-   Apply the decision file's privacy rules to the ranking. Use a regular file outside the checkout, owned by the current user, with mode 0600 and no symlink.
-   Pass its absolute path to measurement. An empty candidate list needs no ranking. Replace an invalid ranking once using a fresh candidate response.
-
-   Treat a second rejection or a missing confirmed decision for a trusted gate as a gate error. Also treat exit 2 for invalid input as a gate error before handling unavailable metrics.
-   Retain stderr and block a passing gate result.
+   Before handling unavailable metrics, treat a second ranking rejection, missing confirmation on trusted gates or invalid-input exit 2 as gate errors. Keep stderr and block a pass.
 
 4. With a plan, [scope the planned tests](leg-dispatch-details.md#scope-the-compare-plan-and-tests-leg) and prepare the [unplanned-tests input](../../compare-plan-and-tests/SKILL.md) from the pinned changes.
 
-   Tell testing-review which tasks the planned-test review covers or that no such review will run.
+   Tell testing-review which tasks receive planned-test review, if any.
 
-5. Use [scout-review](../../scout-review/SKILL.md) to snapshot pending Scouts once before dispatch. Pass the active vendor and session ID. Use its export outcomes to decide whether the worker starts.
+5. [Snapshot pending Scouts](../../scout-review/SKILL.md) once with vendor and session ID. Pin eligibility from that export.
 
-6. For code reviews, request assertion evidence only from [testing-review](../../testing-review/SKILL.md) once per pinned diff. Give every testing run and retry the same result or failure.
+6. Request [assertion evidence](../../testing-review/SKILL.md) once per code diff. Share success or failure across testing runs and retries.
 
-Prepare the comment-format result once using the [leg contract](../../prepare-review-context/SKILL.md). Give each worker its prepared inputs, including any concern text.
+Prepare [comment formatting](../../prepare-review-context/SKILL.md) once. Include concerns with worker inputs.
 
-For PRs, also give correctness-review the [plan and PR rules](../SKILL.md#4-plan-and-pr-rules-for-correctness-review). Record exact paths and run numbers before dispatch.
-If evidence is missing, the worker records the gap and checks what the supplied artifacts establish.
+Give PR correctness reviewers the [PR rules](../SKILL.md#4-plan-and-pr-rules-for-correctness-review). Pin paths and run numbers before dispatch.
+
+Workers record evidence gaps and check available artifacts.
 
 ## Machine headroom before each leg
 
 Before starting each leg, retry or checker run, run `~/unix-utils/configs/agents-cli/scripts/check-machine-headroom.py --wait && <start the leg>`.
 
-- Wait for exit 0 (GO) before starting. `--wait` pauses longer after each failed check. Allow up to 3 consecutive calls over 30 minutes. Start only on GO.
-  - One foreground Bash call is killed at 10 minutes, so a single `--wait` (default 540 seconds) cannot cover the 30 minutes.
+- Wait for exit 0 (GO), valid turn-wide. Allow three consecutive calls over 30 minutes with increasing backoff (540s default, foreground Bash limit 10 minutes).
+- After three calls without GO count one failed leg or run in §4. Waiting workers report stderr retry lines for the coordinator to show the user.
 
-  - If the third `--wait` call still gives no GO, count the blocked leg or run as one failed run for §4.
+- Tell every leg to serialize heavy commands (tests, types, lint, builds) under one shared lock. Use one Bash call and lock per command.
 
-  - A subagent that waited includes the script's stderr retry lines in its report. The main agent shows them to the user, who cannot see the subagent's Bash output.
+  ```sh
+  until mkdir <RUN_DIR>/heavy.lock 2>/dev/null; do sleep 15; done
+  trap 'rm -rf <RUN_DIR>/heavy.lock' EXIT
+  printf '%s %s ' '<leg label>' $$ > <RUN_DIR>/heavy.lock/owner; date -u +%Y-%m-%dT%H:%M:%SZ >> <RUN_DIR>/heavy.lock/owner
+  <cmd> > <out> 2>&1
+  ```
 
-  - Starting a leg on a saturated machine stalls both the run and the developer's work.
+- Tell each leg to wait for others' locks and report stalls on return after waiting 30 minutes. Never take over or remove locks by age.
 
-- A GO covers every leg spawned in the same turn.
+  Only the coordinator may clear one after `kill -0 <pid>` fails for the `owner` PID.
 
-- Tell every leg to run each heavy command (test runner, type checker, linter, build) under the same `<RUN_DIR>/heavy.lock`.
-  - Hold the lock for one command only. Use one Bash call per heavy command. This form works on BSD and GNU.
-
-    ```sh
-    until mkdir <RUN_DIR>/heavy.lock 2>/dev/null; do sleep 15; done
-    trap 'rm -rf <RUN_DIR>/heavy.lock' EXIT
-    printf '%s %s ' '<leg label>' $$ > <RUN_DIR>/heavy.lock/owner; date -u +%Y-%m-%dT%H:%M:%SZ >> <RUN_DIR>/heavy.lock/owner
-    <cmd> > <out> 2>&1
-    ```
-
-  - A headroom check measures one moment. The lock prevents overlap between heavy commands, and `trap` releases it even on failure.
-
-- Tell every leg to wait for locks it did not create. Never remove another leg's lock based on age.
-  - Only the main agent may clear a lock, and only after `kill -0 <pid>` fails for the PID in its `owner` file.
-
-  - On 2026-11-26 a leg removed a 13-minute-old lock that Jest still held. The overlapping runs forced a machine reset.
-
-- Tell every leg to report a stall in its return after waiting 30 minutes. Never take over the lock.
-  - The main agent can check the owner's PID. Taking over the lock risks running two heavy commands at once.
+  A worker once deleted a 13-minute-old lock Jest still held, forcing a machine reset.
 
 ## What to tell each leg about writes
 
-The `check-reviewer-writes.py` hook enforces report-only mode. See [follow-up review](../../review-fix-diff/SKILL.md) for the rules.
-
-Tell each leg it can write under `/tmp` as well as to `review_*`. Otherwise it may skip saving the `$work_dir` state it needs after compaction.
+Enforce [report-only restrictions](../../review-fix-diff/SKILL.md) through `check-reviewer-writes.py`. Tell each leg where to save its `/tmp` state and `review_*` verdict. Hold refused writes.
 
 ## Shell portability
 
-Use only commands and flags available on both BSD (macOS) and GNU (Linux).
-- The run must finish and write its verdict on both systems. GNU-only flags such as `date -d` or `readlink -f` fail on macOS.
+Use BSD/macOS and GNU/Linux common commands and flags. Avoid `date -d` and `readlink -f`.
 
 ## Dispatch the reviews
 
-When there is code to review, start the applicable workers in parallel after the headroom check returns GO. Use a fresh worker for each judgment. No worker starts another reviewer.
+Keep discovery running while [confirmation](confirmation-pass.md) uses released slots. Track each run and retry by leg, run number, path and reviewed SHA in the same round. Serialize history updates and respect the shared worker limit.
+
+After GO, start fresh parallel workers per required run under [shared dispatch](../../dispatch-and-verify-agent/SKILL.md). Override nested review instructions with assigned [repair scope](re-review.md#repair-rounds) and required ID outcomes.
+
+For PR review and colleague runs, disable tooling and repository repairs before preparing inputs. Preserve the caller’s trusted execution limits.
 
 | Skill | Runs | Condition |
 |---|---:|---|
@@ -127,10 +115,11 @@ The Scout worker uses the established Scout verdict and classification paths. As
 
 ## Collect the artifacts
 
-- Collect the metrics and judgment file paths, full PR file count and coupling status. Exclude advisory coupling entries from the list of fixes to apply.
+- Collect metrics and judgment file paths, full PR file count and coupling status. Exclude advisory coupling entries from repairs.
 
 - Collect the Scout verdict and classification. Update its tasks only after the merged verdict passes verification.
 - Collect each proof verdict and evidence section. Write the proof once to the local `proof_<branch-slug>.md`, naming the commit and preserving other sections.
 
-  For every prepared `pr-review` invocation, keep proof in the verdict and leave local evidence files untouched.
-- A `[Pre-Existing]` finding stays outside the apply list regardless of its source. A proof finding remains report-only.
+  For every prepared `pr-review`, keep proof in the verdict and leave local evidence files untouched.
+
+- Exclude inherited and uncertain findings from ordinary fix selection. Require [separate authorization](fix-judge.md) for inherited work. Proof findings remain report-only.

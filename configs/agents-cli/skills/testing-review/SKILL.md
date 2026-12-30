@@ -7,6 +7,8 @@ description: "Review changed tests and behavioral coverage for /testing-review o
 
 ## 1. Accept or prepare the review inputs
 
+Apply [reviewer standards](../reviewer-standards/SKILL.md) to test gaps and evidence of repaired coverage.
+
 For an evidence-only request, use the supplied pinned diff and run directory. Prepare assertion evidence below, return its path, failure or reason to skip, then stop.
 
 If assigned this review, check the supplied context and report path against the [review leg contract](../prepare-review-context/SKILL.md). Report missing or unusable inputs as a failure. Otherwise continue at step 2.
@@ -25,7 +27,9 @@ Load /code-standards and /test-standards. Start with the diff for the specified 
 
 Use the supplied evidence for claims about what happens when the code runs.
 
-Trace each changed behavior to the tests that would fail if it regressed. Use the `test-standards` checklist to find gaps, then look for cases specific to this change. Check observable results and the effect of behavior-preserving refactors.
+After GREEN, apply the [assertion review](../test-standards/SKILL.md) to the final diff, including edits since RED. Trace each changed behavior to the tests that would fail if it regressed.
+
+Use the `test-standards` checklist to find gaps, then look for cases specific to this change. Cite a concrete counterexample for each assertion defect.
 
 Check that a reader can verify each case and that assertions cover exactly what the title promises. Beyond two enclosing groups (JavaScript `describe`, Python classes or Go `t.Run`), flag nesting only when it obscures the behavior. Exclude the test itself.
 

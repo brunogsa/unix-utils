@@ -7,6 +7,8 @@ description: "Review pending Scouts and write a verdict. Settlement updates the 
 
 Review pending Scouts. Record actionable findings that serve the branch's goal in a verdict. Use the running CLI and its current session tasklist.
 
+Apply [reviewer standards](../reviewer-standards/SKILL.md) before proposing a finding for the verdict.
+
 ## 1. Prepare the inputs
 
 Reuse the current CLI, session ID, run directory, reviewed changes, intent, and Scout snapshot that quality-gate supplies. If the caller reports an empty snapshot, return that result.
@@ -30,7 +32,7 @@ python3 ~/unix-utils/configs/agents-cli/scripts/export-open-scouts.py \
 
 For a standalone run, dispatch one fresh `reviewer` to review the prepared snapshot. In quality-gate, the assigned reviewer performs this step directly.
 
-Use the prepared snapshot to judge which pending `[Scout]` tasks serve the reviewed change and turn those into findings.
+Check pending Scouts for regressions before judging whether inherited work serves the reviewed change.
 
 The caller supplies the run directory, reviewed revision and diff, intent sources, and `<RUN_DIR>/open-scouts.md`. The snapshot holds one `## #<id> <subject>` section per pending Scout.
 
@@ -45,35 +47,21 @@ The caller supplies the run directory, reviewed revision and diff, intent source
 
 - Read the whole export file, never a summary of it.
 
-### The binding rule
+### Check origin before goal
 
-Apply the [scout routing rules](../task-standards/SKILL.md).
+Apply [Scout routing](../task-standards/SKILL.md). Leave other repos' and branches' tasks untouched. Compare every relevant Scout in this repo and branch, including older off-goal Scouts without a run ID. A prior classification can hide a new regression.
 
-- **In-goal** Scouts serve the branch's goal. Write a `[scout]` finding if the issue still reproduces. Quality-gate may settle the task after verifying its merged verdict.
-  - The LLM judge may decide whether to accept the finding and apply the fix, even in auto-solve mode.
+Compare the exact reviewed revision with the pinned base under identical conditions. Use the immediate PR parent for a stack. Record both revisions, inputs and results in the classification reason.
 
-- **Off-goal** Scouts stay in the tasklist. Never include them in a findings report. The human judges them unless they ask otherwise.
+- Mark new or worsened behavior in-goal. Report only the regression. Identify the inherited portion in the reason so settlement keeps its task pending.
 
-### Classify each scout
+- Classify unchanged defects by the spec, plan or PR goal. File overlap alone cannot establish relevance. Keep unrelated or doubtful cases off-goal and pending outside the verdict.
 
-Read the prepared review diff and supplied intent. Mark each exported Scout in-goal or off-goal.
+- For an unchanged in-goal defect, keep the task pending. Write a `[Pre-Existing][scout]` finding for separate consideration under the gate's shared optional limit.
 
-- Mark a Scout **in-goal** if fixing it serves the branch's stated goal in the spec, plan or PR description.
-  - A fix in a file the branch changes supports this classification but cannot justify it alone.
-  - A Scout can concern unrelated work in the same file. The workflow applies in-goal fixes automatically.
+- If origin is uncertain, keep the task pending and omit the finding. Identify the missing evidence.
 
-- Mark every other Scout **off-goal**.
-
-- **When in doubt, off-goal.**
-  - A mistaken in-goal decision applies a fix and deletes the task. A mistaken off-goal decision only delays the fix until human review.
-
-### Verify each in-goal scout
-
-Before writing a finding, read the code the Scout names at the exact revision under review.
-
-- If the issue still reproduces, write a finding.
-
-- If the issue no longer reproduces, omit the finding. List the Scout as in-goal and already fixed, with `path:line` evidence at the reviewed revision.
+- If a verified fix explains why the issue stopped reproducing, omit the finding. List the Scout as in-goal and already fixed, with `path:line` evidence at the reviewed revision.
 
 ### Output
 
@@ -81,27 +69,27 @@ Before writing a finding, read the code the Scout names at the exact revision un
 
 The main agent merges this file. Use `date +%Y-%m-%d_%H:%M` for `<ts>`.
 
-Start with `## Findings`. For each in-goal Scout that still reproduces, write one finding using the [finding format](../../formats/finding/FORMAT.md). For code findings, include the `**Anchor**` line before the four body parts so the merged verdict retains the reviewed location.
+Start with `## Findings`. Write one [finding](../../formats/finding/FORMAT.md) per regression or verified in-goal inherited defect. For code findings, put the `**Anchor**` line before the four body parts to preserve the reviewed location.
 
-- Put `[scout]` immediately after the severity tag in the heading, as in `[Recommended][scout]`.
+- Use `[Recommended][scout]` for a regression or `[Recommended][Pre-Existing][scout]` for inherited behavior, substituting the assigned severity.
 
 - Use the [review writer’s rubric](../write-review-report/SKILL.md) to choose `Important`, `Recommended` or `Nit` by finding type. Never choose by perceived severity.
   - A shared scale gives `/address-verdicts` the same severity threshold across all reviews in the merged file.
 
-- Put `**Scout task**: #<id>` last, at column 0, after a blank line. The main agent uses this exact format to delete the task.
+- Put `**Scout task**: #<id>` last, at column 0, after a blank line. The settlement planner uses it to match the live task.
 
 - Never write `[scout #<id>]` in the heading. The apply scripts match tags as an exact set.
 
 - Order findings by severity and start numbering at `### 1.`. The merge agent renumbers them.
 
-- With no in-goal scout that reproduces, still write `## Findings`, then the line `No in-goal scout still reproduces among <N> pending scouts.`, with `<N>` the exported count.
+- With no eligible finding, still write `## Findings`, then the line `No eligible findings among <N> pending scouts.`, with `<N>` the exported count.
   - An empty file triggers another dispatch.
 
 - The caller's shared report validation checks finding bodies. When standalone, request validation of <RUN_DIR>/scout-leg_<ts>.md from [validate-review-report](../validate-review-report/SKILL.md) and report any failures.
 
 #### `<RUN_DIR>/scout-classification.md`
 
-Write one line for every exported Scout ID using `#<id> - in-goal|off-goal - <one-line reason>`.
+Write one line per exported Scout ID using `#<id> - in-goal|off-goal - <one-line reason>`. Mark other reviews' tasks off-goal with only the scope exclusion as the reason.
 
 For an already-fixed Scout, write `#<id> - in-goal, already fixed - <path:line at the reviewed revision that shows the fix>` and omit the finding.
 

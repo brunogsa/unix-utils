@@ -2,6 +2,8 @@
 
 Use the [verdict outcome rules](../SKILL.md#verdict-selection-and-reopening) to reopen a finding. Send the [learning record](../../../formats/learning-record.md) to [record-learning](../../record-learning/SKILL.md).
 
+Preserve IDs, decisions, outcomes and attempts on [resume](fix-verification.md#resume-pending-fixes). Reconcile pending evidence before retrying an edit. A new mark changes selection only within the caller's authority.
+
 ## Reopening and missing evidence
 
 - Writing an outcome line removes the finding's mark. A mark beside an outcome line came later.
@@ -32,12 +34,12 @@ Use the [verdict outcome rules](../SKILL.md#verdict-selection-and-reopening) to 
 - Write no verdict file and no record for a run with zero inputs, and say the run found no inputs.
   - An empty file or record would claim a decision nobody made.
 
-- When an apply fails, write no record, keep the finding's mark, name it as failed in the run report, and retry it on the next run.
+- When an apply fails, write no record, keep the finding's mark, name it as failed in the run report, and resume the saved decision next run.
   - A failed apply is not an outcome, and the kept mark is what lets the next run find it.
 
-  - Example. Red tests, a coder that stalls or hits its turn cap, code that moved, and fix verification saying "not solved" each count as a failed apply.
+  - Example. Red tests, a coder that stalls or hits its turn cap, code that moved, and verification with an unresolved gap each count as a failed apply.
 
-- If the judge errors, stalls or runs out of turns, write no record. Keep the mark, report the failure and retry next run.
+- If the judge errors, stalls or runs out of turns, write no record. Keep the mark, report the failure and resume missing work in the same round.
   - No ruling came back, so nothing can be recorded.
 
 ## Sites file missing

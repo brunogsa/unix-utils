@@ -4,7 +4,7 @@ When a gate fix advances the final integrated commit, use the approved [`resume`
 
 For an authorized draft at [batch end](../SKILL.md), send [`publish`](../scripts/draft_publication.py) with the final candidate fields, fresh [approval fields](scheduling.md#approval-fields), destination `branch` and draft `base`. A new `handoff` records intent. Keep this PR `pending` in the request through confirmation.
 
-The push at §8.1 needs separate permission. Only the coordinator authorizes PR creation. Without a new handoff, do not repeat publication.
+The push at §8.1 needs separate permission. Only the coordinator may publish. A scheduler handoff never authorizes a send. Require the [publication reservation](failure-and-halt.md#pending-publication) and [checked draft procedure](batch-end-pr.md#publish-the-checked-draft) for every send.
 
 Read back the live branch and draft. Refresh origin. For `confirm`, copy the handoff fields into the event and add the observed `draft` number and `verified: true`. On interruption, reconcile first. A matching draft needs confirmation only. Hold unknown or mismatched results.
 

@@ -49,7 +49,7 @@ flowchart TD
 
 ~~~mermaid
 flowchart TD
-  n1(["1. Invoke brag, log an achievement, or request a calendar review"]):::start
+  n1(["1. User invokes /brag or $brag for an achievement or calendar review"]):::start
   n1 --> n2{"2. Calendar review requested?"}
   n2 -->|"No"| n2a["2a. Step 1 · Read brag.md to reuse tags"]
   n2a --> n2b["2b. Step 2 · Extract the supplied STAR fields"]
@@ -129,8 +129,7 @@ flowchart TD
 Function names represent orchestrator actions. Numbered comments match nodes in the flowchart.
 
 ~~~python
-# 1 · Entry: the user says "brag ..." / "log this" / "add win" / "brag from calendar ...".
-def brag(user_input):
+def brag(user_input):                                     # 1 · /brag or $brag
     # 2 · Which input format? Formats 1-3 (raw dump, full STAR, freeform) log
     #     ONE entry; Format 4 (calendar review) is the weekly ritual.
     if not user_input.is_calendar_review:                  # 2 ·

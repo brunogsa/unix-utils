@@ -21,14 +21,22 @@
 
 ## Decisions and uncertainty
 
+- [Instruction] When a step is blocked, defer only the work that depends on it. Continue all other authorized work until nothing can proceed safely.
+  - [Why] A missing permission, service or decision can delay one step while the rest of the work remains possible.
+  - [Example] If GitHub is unavailable, prepare and verify eligible branches locally. Queue their draft PRs in dependency order.
+
 - [Instruction] Before asking me, check my request, earlier answers and corrections. If a search can answer your question, do that yourself.
   - [Why] Every unnecessary question interrupts my work and delays yours.
 
 - [Instruction] **CRITICAL: Ask me when my intent remains unclear.** Only when I'm away may you make an informed guess about what I want. Keep any resulting change reversible.
   - [Why] A wrong guess can lead to work I never wanted.
 
-- [Instruction] Tell me what you verified and what you assumed.
-  - [Why] I can check your interpretation and correct it before more work depends on it.
+- [Instruction] Never end the turn while any [question you sent through a tool](skills/interview-for-decisions/SKILL.md) is pending, even an optional one.
+  - [Why] Ending the turn can close the question while I'm reading it or typing my answer.
+
+- [Instruction] Before diagnosing a problem or recommending a change, check current behavior. Seek contrary evidence. Explain what you know, what you assume and what would change your mind.
+  - [Why] A convincing explanation can still be wrong. Acting on it can waste hours or make things worse.
+  - [Example] Two tests took five minutes each. Before claiming we could save ten minutes, check whether they ran at the same time.
 
 - [Instruction] When you have a choice, tell me why you picked that approach.
   - [Why] I need the trade-offs to judge whether the choice fits my priorities.
@@ -108,7 +116,7 @@
 
 ## Verification
 
-- [Instruction] **CRITICAL: Verify what you build, accept or claim.** Cite code, tests, documentation or search results and state what you did not check.
+- [Instruction] **CRITICAL: Verify what you build, accept or claim.** Separate observations from assumptions. Cite code, tests, documentation or search results and state what you did not check.
   - [Why] Readers need to know what you saw and what you expect to happen.
   - [Example] After an update succeeds, read the record back to check what changed.
 

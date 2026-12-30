@@ -1,35 +1,27 @@
-# Auto review
+# Confirm findings and select automatic repairs
 
-Main reads this procedure only after a complete round with `--auto` produces findings. If the round is incomplete, report the failed shards or pairs and leave audited files untouched.
+Main keeps [one review record](../../../formats/review-history.md) across both waves and all repairs. Save the manifest, digests, citations, resource results and merged report each round. Keep incomplete audits pending without edits.
 
-Without `--auto`, the human reviews the merged report. No judge runs.
+## Confirm the merged findings
 
-## Get one fresh-eyes verdict
+Release discovery workers before shared confirmation in both clients. Give a fresh sibling judge outstanding IDs, citations, pinned excerpts and verification results in the same round. Reuse equivalent independent rulings. Keep incomplete or malformed batches pending without edits.
 
-After merging both waves, dispatch one fresh-context `reviewer` with its configured model and effort.
+Record rejections and aliases. Keep suggestions visible. Require current approvals and checks even for zero findings. Save the decision. For `single`, return the report with rulings and open IDs. Only authorized `--auto` runs may proceed to edit selection.
 
-Pass the numbered blocking and advisory findings from the merged report, including source citations and evidence from the verification checks.
+## Choose edits
 
-The reviewer reads the cited source and returns its verdict to main. It writes nothing to the audited files and delegates no work.
+After confirmation, use [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) for one fresh read-only `reviewer` with configured model and effort. For each confirmed blocker, require APPLY with reason, citations, exact source and replacement or SKIP with evidence. Preserve rulings.
 
-Require one entry per finding ID. Each entry must give one of these decisions.
+Hold missing, duplicate or invalid decisions. Record subjective and false claims as SKIP. Keep advisory findings unchanged.
 
-- **APPLY** includes the reason, source path and line citations, the exact text to replace, and the exact replacement for each affected path.
+Main verifies text, scope and compatibility for authorized repairs. Apply identical replacements once. Skip stale or unauthorized edits and both sides of conflicts.
 
-- **SKIP** includes the reason and the evidence behind it. A SUBJECTIVE or FALSE finding is a SKIP.
+Keep skipped blockers open. Save challenges and recovery before continuing independent work. Explain each decision by round.
 
-A missing or malformed entry counts as SKIP.
+## Verify repairs
 
-## Apply
+Require `fail`, `can_review` and action `repair` for each batched edit. Resume on the measured revision with prior verdict, attempts and repair delta.
 
-Main checks that the cited text still matches, the changes fit the audit scope and the edits work together. It applies every verified APPLY edit without asking the human.
+Focus follow-ups within the original manifest on open IDs, affected shards and overlapping pairs. Keep three isolated samples each. Rerun required checks and restore full scope when shared dispatch requires it.
 
-Skip stale or out-of-scope edits and skip both edits if they conflict. Apply identical edits once.
-
-## Report and rerun
-
-Keep the merged report. Add the decision to apply or skip each finding and explain why. Include all earlier decisions in the final report, grouped by round.
-
-If main applied a blocking edit and fewer than five rounds have run, repeat the audit at the original scope with `--auto`.
-
-Otherwise, return the report. If the last round included edits, make clear that the remaining counts describe the files before those edits.
+Return the latest report and history. Label counts by revision. Report incomplete evidence, exhausted allowance and unresolved IDs. Only a passing decision clears the audit.

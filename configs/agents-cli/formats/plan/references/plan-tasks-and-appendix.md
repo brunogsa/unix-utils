@@ -8,7 +8,7 @@ Follow [testable acceptance criteria](../../tac.md) for EARS titles and criterio
 
 Use domain language and omit class, constant and field names because implementers copy titles verbatim.
 
-**Integration tests (outer layer)** check behavior users rely on. Include common edge cases, failures and any cases the spec adds. Map each expected outcome to a test. Prefer a property test for a clear invariant. Group the titles by scenario.
+**Integration tests** check behavior users rely on. Include common edge cases, failures and any cases the spec adds. Map each expected outcome to a test. Prefer a property test for a clear invariant. Group the titles by scenario.
 
 - **Happy cases** cover expected success paths.
 - **Corner cases** check behavior at input boundaries and across unusual combinations.
@@ -22,6 +22,8 @@ The criterion names the behavior. The task tag identifies who tests it.
 The format and coverage checks use the syntax in the [shared criterion parser](../../../scripts/plan_tasks/criterion_grammar.py).
 
 For prose criteria, record review of the diff as proof. Test any executable behavior the same task delivers.
+
+Use existing permanent automated tests first. Fill gaps with ordinary tests in the project's test suite. Before planning a new verification tool, name the required outcome those tests cannot prove.
 
 Plan unit tests for pure helpers only when they are already known, such as a normalizer, parser or validator the design needs.
 
@@ -37,9 +39,7 @@ Start with the [task dependency diagram grouped by PR](../FORMAT.md#task-depende
 
 Keep one appendix entry per task.
 
-Group each TDD task's units by layer in the optional `**Layers (innermost first)**:` field. List the innermost layer first and name each layer's units on one line.
-
-An ungrouped task has one layer. Each layer’s commit sketch separates RED tests from GREEN code, infrastructure and docs. Trivial deviations fit in GREEN. Substantial additions and refactors have separate tasks.
+For a test-driven task, sketch one RED commit for all planned cases and one GREEN commit for the implementation. Include supporting infrastructure, docs and trivial deviations in GREEN. Give substantial additions and refactors separate tasks.
 
 ### Clarify task
 
@@ -59,7 +59,7 @@ Use `### N. [Clarify] <question to settle>` for a question only an external part
 
 ### Gate task
 
-A task without code is the other exception to "Each task produces, per layer, a RED commit and then a GREEN commit".
+A gate task checks an outcome without changing code. It needs no RED or GREEN commit.
 
 Examples include a Stage proof of concept, a read-only query, a team notice and a production check.
 

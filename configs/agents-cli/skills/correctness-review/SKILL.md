@@ -7,6 +7,8 @@ description: "Review a branch for behavior that diverges from intent or breaks a
 
 ## 1. Accept or prepare the review inputs
 
+Use [reviewer standards](../reviewer-standards/SKILL.md) when tracing failures through affected callers.
+
 If assigned this review, check the supplied context and report path against the [review leg contract](../prepare-review-context/SKILL.md). Report missing or unusable inputs as a failure. Otherwise continue at step 2.
 
 For a standalone review, act as coordinator. Run /prepare-review-context for the scope and report path. Follow its coordinator instructions for shared evidence.

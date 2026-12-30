@@ -48,6 +48,7 @@ from quality_metrics.debt_delta import branch_debt_delta
 from quality_metrics.dependency_trees import clean_checkout_of
 from quality_metrics.failures import holds_commit
 from quality_metrics.functions import is_over_limit, reuse_pinned_functions
+from quality_metrics.incremental import IncrementalMetrics
 from quality_metrics.leaked_processes import reclaim_leaked_processes
 from quality_metrics.measuring import (
     COVERAGE_MODULE,
@@ -153,7 +154,7 @@ def _measure(options, head_ref, user_checkout):
     judged_against = _judged_against_ref(options)
     if not options.diff:
         return _measure_against(options, head_ref, user_checkout, judged_against)
-    with reuse_pinned_file_texts((judged_against, head_ref)), reuse_pinned_functions():
+    with reuse_pinned_file_texts((judged_against, head_ref)):
         return _measure_against(options, head_ref, user_checkout, judged_against)
 
 
@@ -167,11 +168,10 @@ def _measure_against(options, head_ref, user_checkout, judged_against):
     if options.mutation_candidates:
         print(json.dumps(report_inputs))
         return EXIT_CLEAN
-    reused = matching_report(options.reuse_report, user_checkout, report_inputs)
+    reused, previous = matching_report(options.reuse_report, user_checkout, report_inputs)
     if reused is not None:
         print(json.dumps(reused, indent=2))
         return _report_exit_code(reused)
-    should_mutate = deadline is not None and skip_reason is None
     refs = dependencies.RefRange(judged_against, head_ref)
     if options.source_only:
         setup = _source_only_setup(options, declaration, refs, changed_files)
@@ -181,10 +181,22 @@ def _measure_against(options, head_ref, user_checkout, judged_against):
             requested_ref=options.requested_head_ref,
         )
         setup = _full_measurement_setup(options, declaration, refs, changed_files, user_checkout)
+    metrics = IncrementalMetrics(previous, report_inputs, judged_against)
+    setup.coverage_run.incremental = metrics
+    with reuse_pinned_functions(metrics):
+        return _collect_results(options, setup, touched_by_file, refs, (deadline, skip_reason))
+
+
+def _collect_results(options, setup, touched_by_file, refs, schedule):
+    deadline, skip_reason = schedule
+    metrics = setup.coverage_run.incremental
+    report_inputs = metrics.inputs
+    judged_against, head_ref = refs.base_ref, refs.head_ref
+    should_mutate = deadline is not None and skip_reason is None
     try:
         measurements, unclaimed = measure_files(setup, touched_by_file, head_ref)
         mutated = (
-            run_mutation(setup, touched_by_file, changed_files, report_inputs["budget_seconds"],
+            run_mutation(setup, touched_by_file, setup.coverage_run.changed_files, report_inputs["budget_seconds"],
                          order=tuple(row["file"] for row in report_inputs["ranking"]), deadline=deadline)
             if should_mutate and report_inputs is not None else None
         )
@@ -206,7 +218,7 @@ def _measure_against(options, head_ref, user_checkout, judged_against):
     if options.source_only:
         found.update(_omitted_metrics_of_source_only(setup, measurements, should_mutate))
     found.update(_report_metadata(report_inputs, skip_reason if options.mutation else None))
-    delta = branch_debt_delta(judged_against, head_ref or "HEAD", declaration, changes=changes)
+    delta = branch_debt_delta(judged_against, head_ref or "HEAD", setup.declaration, changes=changes)
     return _print_report(measurements, found, setup.coverage_run, delta)
 
 
@@ -276,7 +288,7 @@ def _source_only_setup(options, declaration, refs, changed_files):
     or coverage run: coverage comes only from imported LCOV."""
     imported = imported_lcov_hits(options.coverage_lcov) if options.coverage_lcov else None
     return MeasureSetup(
-        declaration, _mode_for(options), CoverageRun(Path.cwd()),
+        declaration, _mode_for(options), CoverageRun(Path.cwd(), changed_files=changed_files),
         _dependency_run_for(options, declaration, refs),
         _static_run_for(options, refs.base_ref, refs.head_ref, changed_files),
         source_only=True, imported_coverage=imported,
@@ -315,6 +327,8 @@ def _anchor_at_repo_root(options, requested_refs):
 
 def _print_report(measurements, found, coverage_run, delta):
     report = _build_report(measurements, found, coverage_run, delta)
+    if coverage_run.incremental:
+        coverage_run.incremental.attach(report)
     print(json.dumps(report, indent=2))
     return _report_exit_code(report)
 

@@ -6,6 +6,8 @@ Use [proof-standards](../../proof-standards/SKILL.md) for every agreed proof ite
 
 Match each receipt to the inventory's repository, commit, command, working directory, scope and environment. Inspect the full log and exit status.
 
+For [earlier deterministic evidence](prepare-proof.md#focused-checks), verify applicability independently. Require current execution when coverage is uncertain or a receipt must match the reviewed SHA.
+
 For GitHub PRs, use CI evidence pinned to the reviewed commit.
 
 - Raise one Recommended finding when the repository declares no lint, type, or unit check. First read how the coordinator searched for checks in the inventory.

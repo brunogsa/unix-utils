@@ -21,7 +21,7 @@ For `--check-completion`, check that the live PR and refs match the saved ones, 
 
 Skip checkout validation and optional gates for this read-only operation.
 
-Show the [shared judge notice](../review-fix-diff/SKILL.md). Explain that the judge checks each batch once, including the exact draft replies before publication.
+Show the [shared judge notice](../review-fix-diff/SKILL.md). Explain that the judge checks each batch and its corrections, including the exact draft replies before publication.
 
 In manual mode, use the [preflight interview](references/preflight-interview.md) to offer correctness, test quality and refactoring reviews separately. Save the choices as `selected_reviews`.
 
@@ -39,7 +39,7 @@ Read the live state and refs with `gh pr view <n> --json state,baseRefName,baseR
 
 Verify the local branch and HEAD with separate Git calls.
 
-Create a unique scratchpad directory for the run. Save the source snapshot and artifact paths there.
+Create a unique scratchpad directory for the run. Save the source snapshot and artifact paths there. With `--in-watch`, reuse the supplied [watch history](../watch-pr/SKILL.md) across fresh verdicts and return updates before each effect.
 
 Record decisions, applied SHAs, proof, reviewed head and delivery status as you go so you can resume where you stopped.
 
@@ -113,7 +113,7 @@ For `--auto`, apply the [legacy reply judgments](references/auto-completion.md) 
 
 Follow [the marks round](references/mark-round.md) in both modes. In manual mode, ask the developer to confirm when their marks are ready.
 
-In auto mode, a fresh `reviewer` judges the verdict. The main session records the marks the reviewer supports.
+In auto mode, use the [triage contract](references/candidate-and-judge-contracts.md). Preserve each selection and its evidence for verification.
 
 Skip fixes and replies for findings without a valid mark. If no finding has a valid mark, report the verdict. In auto mode, also verify [thread completion](references/auto-completion.md) before returning.
 
@@ -129,7 +129,7 @@ If the developer chose the full-repo check, run it before drafting replies.
 
 Write the exact signed GitHub replies in a local Markdown file using [reply patterns](references/reply-patterns.md).
 
-Follow [batch judgment and repair](references/verify-thread-fixes.md) with a fresh judge independent of triage. Make at most one round of corrections and record the final proof.
+Follow [batch judgment and repair](references/verify-thread-fixes.md) with a fresh judge independent of triage. Recheck authorized corrections against the final code and exact replies.
 
 Finalize only outcomes the recorded evidence supports. Hold the rest.
 

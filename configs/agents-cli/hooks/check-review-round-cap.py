@@ -1,125 +1,138 @@
 #!/usr/bin/env python3
-"""check-review-round-cap - PreToolUse gate capping
-spec-reviewer and plan-reviewer rounds per document between
-user messages."""
-
+import hashlib
 import json
+from collections.abc import Iterator
+from pathlib import Path
 import re
 import sys
-from collections import Counter
+
+from lib.hook_vendor_adapter import DECISION_DENY, hook_call_of, read_payload_or_empty
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from review.decisions import decide, round_limit
+from review.history import parse_json, validate_record
 
 CLAUDE_AGENT_TOOL = "Agent"
-ROUND_CAP = 2
+CONTEXT_PREFIX = "Review context:"
 REVIEWED_DOCUMENT_PATTERNS = {
     "spec-reviewer": re.compile(r"(?<![\w.-])spec_[\w.-]+\.md"),
     "plan-reviewer": re.compile(r"(?<![\w.-])plan_[\w.-]+\.md"),
 }
-HUMAN_ORIGIN_KIND = "human"
+DOCUMENT_END = re.compile(r"""[`'")\]}>]|[.,;:!?]?(?:\s|$)""")
 
 
-def reviewed_document(tool_input):
-    """Return the (reviewer, document file name) a capped review
-    dispatch covers, or None when the cap does not apply."""
-    if not isinstance(tool_input, dict):
-        return None
-    reviewer = tool_input.get("subagent_type")
-    if not isinstance(reviewer, str):
-        return None
-    pattern = REVIEWED_DOCUMENT_PATTERNS.get(reviewer)
-    prompt = tool_input.get("prompt")
-    if pattern is None or not isinstance(prompt, str):
-        return None
-    match = pattern.search(prompt)
-    return (reviewer, match.group(0)) if match else None
+def review_context(prompt: str) -> tuple[dict, str]:
+    lines = prompt.splitlines()
+    indices = [index for index, line in enumerate(lines) if line.strip().startswith(CONTEXT_PREFIX)]
+    if len(indices) != 1:
+        raise ValueError("Supply one Review context line for the requested document.")
+    context = parse_json(lines.pop(indices[0]).strip().removeprefix(CONTEXT_PREFIX))
+    if type(context.get("round")) is not int:
+        raise ValueError("Supply the reserved round number.")
+    return context, "\n".join(lines)
 
 
-def is_genuine_user_message(record):
-    """True for a message the user typed or queued; tool
-    results, task notifications, skill loads and compaction
-    summaries are user records the user never wrote."""
-    if record.get("isMeta") or record.get("isCompactSummary") or record.get("isSidechain"):
+def context_strings(value: object) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from context_strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from context_strings(item)
+
+
+def evidence_path(context, field):
+    value = context.get(field)
+    if not isinstance(value, str) or not Path(value).is_absolute():
+        raise ValueError(f"Supply an absolute path for {field}.")
+    path = Path(value)
+    if not path.is_file():
+        raise ValueError(f"Missing file for {field}.")
+    return path
+
+
+def matches_assigned_path(match, assigned_path):
+    prompt = match.string
+    start = match.end() - len(assigned_path)
+    if start < 0 or prompt[start:match.end()] != assigned_path:
         return False
-    origin = record.get("origin")
-    return isinstance(origin, dict) and origin.get("kind") == HUMAN_ORIGIN_KIND
+    has_boundary = start == 0 or prompt[start - 1].isspace() or prompt[start - 1] in "`'\"([{<:="
+    return has_boundary and DOCUMENT_END.match(prompt, match.end()) is not None
 
 
-def capped_reviews_dispatched(record):
-    """List the (reviewer, document) pairs an assistant record's
-    Agent calls dispatched for review."""
-    message = record.get("message")
-    content = message.get("content") if isinstance(message, dict) else None
-    if not isinstance(content, list):
-        return []
-    agent_inputs = [
-        block.get("input")
-        for block in content
-        if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == CLAUDE_AGENT_TOOL
-    ]
-    reviews = [reviewed_document(tool_input) for tool_input in agent_inputs]
-    return [review for review in reviews if review is not None]
+def matches_target(prompt, pattern, document):
+    if "\x00" in prompt or not pattern.fullmatch(document.name):
+        return False
+    assigned_path = str(document)
+    return all(matches_assigned_path(match, assigned_path) for match in pattern.finditer(prompt))
 
 
-def transcript_records(transcript_path):
-    with open(transcript_path, encoding="utf-8") as transcript:
-        for line in transcript:
-            try:
-                record = json.loads(line)
-            except json.JSONDecodeError:
-                continue  # a partially written last line
-            if isinstance(record, dict):
-                yield record
+def document_history(context, document):
+    expected = evidence_path(context, "expected_assignment").read_text(encoding="utf-8")
+    record = evidence_path(context, "record").read_text(encoding="utf-8")
+    revision = hashlib.sha256(document.read_bytes()).hexdigest()
+    return validate_record(parse_json(record), expected_assignment=parse_json(expected), actual_revision=revision)
 
 
-def count_rounds_since_user_message(transcript_path):
-    rounds = Counter()
-    for record in transcript_records(transcript_path):
-        if record.get("type") == "user" and is_genuine_user_message(record):
-            rounds.clear()
-        elif record.get("type") == "assistant" and not record.get("isSidechain"):
-            rounds.update(capped_reviews_dispatched(record))
-    return rounds
-
-
-def round_cap_reason(reviewer, document, rounds):
-    return (
-        f"{reviewer} already reviewed {document} {rounds} times since the user's last message, "
-        f"which reaches the round cap of {ROUND_CAP}. Do not start another round: report the open "
-        "findings to the user and let them decide whether another review round is worth it. "
-        "Rule: dispatch-and-verify-agent skill, section Review loops."
-    )
-
-
-def find_round_cap_denial(payload):
-    review = reviewed_document(payload.get("tool_input"))
-    transcript_path = payload.get("transcript_path")
-    if review is None or not isinstance(transcript_path, str):
+def round_denial(*, history, reviewer, requested_round):
+    denial = "Dispatch only an outstanding reviewer in the authorized pending round."
+    decision = decide(history)
+    if decision.round != requested_round or not history.rounds:
+        return denial
+    current = history.rounds[-1]
+    _, reviewers = current.outstanding_results(history.assignment)
+    if reviewer not in reviewers:
+        return denial
+    if decision.result == "pending":
         return None
-    rounds = count_rounds_since_user_message(transcript_path)[review]
-    if rounds < ROUND_CAP:
-        return None
-    return round_cap_reason(*review, rounds)
+    limit = round_limit(history)
+    is_over_limit = decision.result == "blocked" and decision.round > limit
+    if current.verdict == "pending" and is_over_limit:
+        document = Path(history.assignment.scope).name
+        return (
+            f"{reviewer} cannot review {document} because round {decision.round} exceeds the limit of {limit}. "
+            "Report unresolved findings and preserve pending work for handoff."
+        )
+    return denial
+
+
+def dispatch_denial(reviewer, prompt, pattern):
+    try:
+        context, instructions = review_context(prompt)
+        document = evidence_path(context, "document")
+        targets = (instructions, *context_strings(context))
+        if not all(matches_target(text, pattern, document) for text in targets):
+            return "Specify one review target that matches the assigned document."
+        history = document_history(context, document)
+    except (OSError, ValueError, RecursionError):
+        return "Supply a valid Review context with the current document, review record and expected assignment."
+    if history.assignment.scope != str(document) or history.assignment.review_id != context.get("review_id"):
+        return "Use the document and review ID from the original assignment."
+    return round_denial(history=history, reviewer=reviewer, requested_round=context["round"])
 
 
 def main():
-    try:
-        payload = json.load(sys.stdin)
-
-        # Codex spawn_agent calls pass through:
-        # codex_records_as_claude in lib/hook_vendor_adapter.py
-        # maps no spawn_agent call or user turn from a rollout,
-        # so there are no rounds to count.
-        if not isinstance(payload, dict) or payload.get("tool_name") != CLAUDE_AGENT_TOOL:
-            return
-        from lib.hook_vendor_adapter import DECISION_DENY, hook_call_of
-
-        call = hook_call_of(payload)
-        reason = find_round_cap_denial(payload)
-    except Exception:
-
-        # Allow dispatch if the cap cannot read its inputs.
+    payload = read_payload_or_empty(sys.stdin.buffer)
+    if payload.get("tool_name") != CLAUDE_AGENT_TOOL:
         return
+    tool_input = payload.get("tool_input")
+    if not isinstance(tool_input, dict):
+        return
+    reviewer = tool_input.get("subagent_type")
+    if not isinstance(reviewer, str):
+        return
+    pattern = REVIEWED_DOCUMENT_PATTERNS.get(reviewer)
+    prompt = tool_input.get("prompt")
+    if pattern is None or not isinstance(prompt, str):
+        return
+    if CONTEXT_PREFIX not in prompt and not pattern.search(prompt):
+        return
+    reason = dispatch_denial(reviewer, prompt, pattern)
     if reason:
-        print(json.dumps(call.answer(DECISION_DENY, reason)))
+        print(json.dumps(hook_call_of(payload).answer(DECISION_DENY, reason)))
 
 
 if __name__ == "__main__":

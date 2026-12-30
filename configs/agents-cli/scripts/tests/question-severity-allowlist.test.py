@@ -5,10 +5,11 @@ Usage:
   ./run-tests.py <this file>
 """
 
-import importlib.util
+import datetime
 import subprocess
-from datetime import date
 from pathlib import Path
+
+import pytest
 
 CLAUDE_DIR = Path(__file__).resolve().parents[2]
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -38,25 +39,11 @@ ALLOWED_FILES = (
     OPEN_QUESTION_MARKER_FILES | OTHER_PROSE_FILES | TOOL_NAME_FILES
 )
 
-# Allowed only through the removal day of the legacy
-# `[QUESTION]` heading exclusion, which is the day written in
-# get-fix-apply-list.py.
-DATED_FILES = {
-    "scripts/get-fix-apply-list.py",
-    "scripts/tests/get-fix-apply-list.test.py",
-}
-DATED_FILES_LAST_DAY = date(2026, 12, 25)
-
 REPO_PATH_PREFIX = "configs/agents-cli/"
 
 
-def list_disallowed_hits(hit_files, today):
-    """Hit files (paths under the claude dir) that are on no
-    allowlist as of `today`."""
-    allowed = set(ALLOWED_FILES)
-    if today <= DATED_FILES_LAST_DAY:
-        allowed |= DATED_FILES
-    return sorted(set(hit_files) - allowed)
+def list_disallowed_hits(hit_files):
+    return sorted(set(hit_files) - ALLOWED_FILES)
 
 
 def _search_repo_hits():
@@ -79,15 +66,6 @@ def _search_repo_hits():
     return hit_files
 
 
-def _load_fix_apply_list_module():
-    path = CLAUDE_DIR / "scripts" / "get-fix-apply-list.py"
-    spec = importlib.util.spec_from_file_location("get_fix_apply_list", path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 class TestSeverityEnumHoldsNoQuestion:
     def test_should_find_question_or_pergunta_only_in_an_allowlisted_file_so_pr_review_posts_no_question_finding(
         self,
@@ -95,31 +73,41 @@ class TestSeverityEnumHoldsNoQuestion:
         hit_files = _search_repo_hits()
 
         assert hit_files, "the search found nothing, so it is not reading the repo"
-        assert list_disallowed_hits(hit_files, date.today()) == []
+        assert list_disallowed_hits(hit_files) == []
 
-    def test_should_flag_the_two_dated_files_the_day_after_the_removal_date(self):
-        day_after = date(2026, 12, 26)
+    @pytest.mark.parametrize("path", [
+        "scripts/get-fix-apply-list.py",
+        "scripts/tests/get-fix-apply-list.test.py",
+        "skills/write-review-report/references/validator.md",
+    ])
+    def test_should_flag_any_file_outside_the_permanent_allowlist(self, path):
+        assert list_disallowed_hits([path]) == [path]
 
-        flagged = list_disallowed_hits(sorted(DATED_FILES), day_after)
+    def test_should_keep_the_permanent_entries_allowed(self):
+        assert list_disallowed_hits(ALLOWED_FILES) == []
 
-        assert flagged == sorted(DATED_FILES)
 
-    def test_should_keep_the_two_dated_files_allowed_through_the_removal_date(self):
-        flagged = list_disallowed_hits(sorted(DATED_FILES), DATED_FILES_LAST_DAY)
+@pytest.mark.parametrize("clock", ["2026-11-25", "2026-12-25", "2026-12-26"])
+def test_fix_step_lists_the_judged_finding_even_with_a_retired_question_tag(tmp_path, monkeypatch, clock):
+    class FixedDate(datetime.date):
+        @classmethod
+        def today(cls):
+            return cls.fromisoformat(clock)
 
-        assert flagged == []
+    verdict = tmp_path / "review_quality-gate_master.md"
+    verdict.write_text(
+        "## Findings\n\n"
+        "### 9. [QUESTION][Recommended][auto-review] src/billing/tax.py\n\n"
+        "### 10. [QUESTION][Recommended][test-sdd] Test tax rounding\n",
+        encoding="utf-8",
+    )
+    scripts = CLAUDE_DIR / "scripts"
+    monkeypatch.syspath_prepend(str(scripts / "tests"))
+    monkeypatch.setattr(datetime, "date", FixedDate)
+    from python_cli import run_python_cli
 
-    def test_should_flag_a_file_on_no_allowlist_even_before_the_removal_date(self):
-        flagged = list_disallowed_hits(
-            ["skills/write-review-report/references/validator.md"],
-            date(2026, 11, 25),
-        )
+    result = run_python_cli(scripts / "get-fix-apply-list.py", verdict)
 
-        assert flagged == ["skills/write-review-report/references/validator.md"]
-
-    def test_should_pin_the_dated_allowlist_to_the_removal_date_written_inside_get_fix_apply_list(
-        self,
-    ):
-        module = _load_fix_apply_list_module()
-
-        assert module.LEGACY_QUESTION_LAST_DAY == DATED_FILES_LAST_DAY
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["9"]
+    assert result.stderr == ""

@@ -82,6 +82,58 @@ def read_receipt(result):
     return reply, json.loads(path.read_text())
 
 
+def repair_request(checkout, *flags, **fields):
+    args = request(checkout)
+    plan = checkout.parent / "repair.json"
+    plan.write_text(json.dumps({
+        "id": "R1", "revision": git(checkout, "rev-parse", "HEAD"),
+        "expensive": [*CHECK, "0"], **fields,
+    }))
+    index = args.index("--")
+    args[index:index] = [str(plan) if flag == "PLAN" else flag for flag in flags]
+    return args
+
+
+REPAIR_FLAGS = ("--repair-plan", "PLAN", "--repair-id", "R1")
+GAP = {"unproved": "Cross-suite ordering", "reason": "Only the full run shares the fixture."}
+
+
+@pytest.mark.parametrize(
+    "flags, fields",
+    [
+        pytest.param(REPAIR_FLAGS, {}, id="missing-gap"),
+        pytest.param(REPAIR_FLAGS, {"existing": [*CHECK, "00"], "gap": GAP}, id="cheaper-command"),
+        pytest.param(REPAIR_FLAGS, {"revision": "stale", "gap": GAP}, id="stale-revision"),
+        pytest.param(REPAIR_FLAGS, {"id": "R2", "gap": GAP}, id="another-finding"),
+        pytest.param(("--repair-plan", "PLAN"), {"gap": GAP}, id="missing-id"),
+        pytest.param(("--repair-id", "R1"), {"gap": GAP}, id="missing-plan"),
+    ],
+)
+def test_refuses_unapproved_repair_commands_before_dispatch(checkout, flags, fields):
+    result = run(repair_request(checkout, *flags, **fields))
+
+    assert result.returncode == 125
+    assert not (checkout / "invocations").exists()
+
+
+def test_runs_a_justified_expensive_repair_and_reports_its_kind(checkout):
+    result = run(repair_request(checkout, *REPAIR_FLAGS, gap=GAP))
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout).get("repair_kind") == "expensive"
+    assert (checkout / "invocations").read_text() == "ran\n"
+
+
+def test_rechecks_the_repair_plan_before_reusing_an_expensive_result(checkout):
+    args = repair_request(checkout, *REPAIR_FLAGS, gap=GAP)
+    assert run(args).returncode == 0
+
+    retry = run(repair_request(checkout, *REPAIR_FLAGS, focused=[*CHECK, "00"], gap=GAP))
+
+    assert retry.returncode == 125
+    assert (checkout / "invocations").read_text() == "ran\n"
+
+
 def test_should_run_concurrent_requests_once_and_preserve_full_failure_output(checkout):
     args = request(checkout, command=[*CHECK, "7"])
     with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as first:

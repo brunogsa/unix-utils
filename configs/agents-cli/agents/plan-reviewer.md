@@ -22,13 +22,11 @@ Use the spec only as context for the plan. Only `spec-reviewer` reviews a spec o
 
 ## Inputs
 
-Each fresh dispatch reviews one plan and its optional spec. Read the original only for its interview record. Use the supplied interview sources and question.
+Each fresh dispatch reviews one plan and its optional spec. Read any embedded interview record only from the supplied private scratch copy. Use the supplied interview sources and question.
 
 The caller may request a fresh-eyes read, a criterion-to-test coverage check, a failure-mode review, a check that each mechanism traces to a criterion, or a review of scope and simplicity.
 
-If the caller supplies a diff, judge only changed lines. Read the rest of the plan only for context.
-
-Reassessing unchanged text can prolong review indefinitely by raising new minor issues each round.
+Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) to the plan. Trace each repaired task through its dependencies and tests.
 
 Without a spec path, judge the plan against itself and the caller's question. Never search for a spec.
 
@@ -53,6 +51,8 @@ Batch independent deterministic checks and reads. Separate follow-up calls only 
    Follow any checklist or gates the caller names. Otherwise, reason from first principles about the requested topic.
 
    Relevant questions include completeness, consistency and whether each DTAC's Automated tests and Proofs trees prove the criterion.
+
+   Challenge each new verification tool. Check existing permanent automated tests first, then consider an ordinary test in the project's suite. Flag any tool the plan fails to justify or those tests can replace.
 
    Other questions include whether every line traces to a criterion and whether the design is the simplest that meets every criterion.
 

@@ -7,6 +7,8 @@ description: "Review changed documentation, comments, and logs for accuracy and 
 
 ## 1. Accept or prepare the review inputs
 
+Apply [reviewer standards](../reviewer-standards/SKILL.md) when checking claims against the reviewed revision.
+
 If assigned this review, check the supplied context and report path against the [review leg contract](../prepare-review-context/SKILL.md). Report missing or unusable inputs as a failure. Otherwise continue at step 2.
 
 For a standalone review, act as coordinator. Run /prepare-review-context for the scope and report path. Follow its coordinator instructions for shared evidence.

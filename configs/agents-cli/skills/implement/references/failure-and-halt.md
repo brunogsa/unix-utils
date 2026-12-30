@@ -1,88 +1,102 @@
 # Failure, stuck & halt - detail for /implement's §5.2, §5.3 and §5.5
 
-Load this when acceptance fails (§5.1), on a §4 timeout, a self-reported `blocked` (§4.4), or any route to a halt. An accepted `done` skips this file (§5.4).
+Load before harness review or on failure, timeout, block or halt.
 
-## §5.2 - On failure or a block: record the attempt, obey the verdict
+## Supervise a run
 
-### The full verdict set - for orientation
+For supervised recovery or missing ownership, follow [run supervision](supervision.md#supervise-a-run). Only installation operators may change approval.
 
-Handle `retry`, `stuck` and `halt-budget` here. The other five verdicts require a `pass` (§5.4).
+## Installation handoff
 
-| Verdict | When | Routes to |
-|---|---|---|
-| `retry` | a `fail`/`timeout` attempt, within the attempt limit and below the threshold for consecutive identical failures | re-dispatch the same task (§4) |
-| `stuck` | a `blocked` attempt (first try), or `fail`/`timeout` attempts that exceed the limit or reach the threshold for consecutive identical failures | §5.3 below |
-| `next-chunk` | a `pass` attempt on a task still `in_progress` - more of its chunks remain | §4 - dispatch that task's next chunk |
-| `next-task` | a `pass` attempt, with another non-terminal task still pending | §3.4 - activate that task |
-| `wait` | a `pass` attempt, no pending task eligible yet, another task still `in_progress` | §5.4 - dispatch nothing until its report lands |
-| `gates` | a `pass` attempt, every task now `done`, none `blocked` | [the implementation workflow](../SKILL.md), §8.1 |
-| `halted` | a `pass` attempt, either every task terminal with at least one `blocked`, or pending tasks remain with none `depends_on`-eligible | §5.5 below |
-| `halt-budget` | non-pass dispatches (`attempts` not `pass`, + `gate_dispatches`) hit the batch cap, checked before anything else | §5.5 below |
+Only for activation, upgrade or rollback, follow the [installation handoff](supervision.md#installation-handoff).
+
+### Activate supervision
+
+For activation follow [the operator procedure](supervision.md#activate-supervision).
+
+### Revoke approval
+
+For rollback follow [the revocation procedure](supervision.md#revoke-approval).
+
+## §5.2 - Record the attempt and obey the verdict
+
+### Save a task review
+
+Before harness review, use [the review writer](task-review.md#save-a-task-review).
+
+### After approval
+
+On recheck or edits after PASS, [verify approval and handle successors](task-review.md#after-approval).
+
+### Review decisions
+
+For review verdicts, follow [the decision procedure](task-review.md#review-decisions).
 
 ### Record the attempt
 
-Record one attempt for each outcome. Only `result` and `signature` differ.
+Record each ordinary attempt separately with one outcome and signature.
 
-- **A reported commit that doesn't resolve, or a `done` reporting none** (§5.1) → `result: "fail"`, `signature` the literal string `no-commits`.
+- `fail` with `no-commits` for missing or unresolved commits.
+- `timeout` with `timeout` for expired dispatches.
+- `blocked` with the agent's exact blocker. Refer it directly to the human.
 
-  - The subagent reported success without verifiable commits and supplied no failure text.
-
-- **Harness review** → `result: "fail"`. Use the unresolved finding as the signature or `missing-harness-review` for an absent or incomplete verdict.
-  - Retry a missing review on the same task diff. For findings, pass the full set to the coder and recheck fixes before acceptance.
-- **Timeout** → `result: "timeout"`, `signature` the literal string `timeout` - the subagent never reported back.
-- **Self-reported block** → `result: "blocked"`, `signature` the subagent's own blocker statement verbatim, so the batch-end package can quote what needs clearing.
+Each validated assessment spends one round. Exclude matched reviews from repeated signatures, task retries and batch charges. Retain unmatched charges and ordinary failures across restarts.
 
 ### Obey the verdict
 
-Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` and follow its verdict. Only this script sets the retry count.
+After each attempt, run [implement-loop-state.py](../scripts/implement-loop-state.py) with `<state-file>`. Serialize parallel reports so it judges the latest attempt's task. Verify the target on replay.
 
-- **`retry`** → After a timeout, require [swarm](../../swarm/SKILL.md) to confirm the worker, descendants and subprocesses stopped before reassigning their work. Preserve edits and hold overlapping work while any stop remains uncertain.
+| Verdict | Next step |
+|---|---|
+| Ordinary `retry` | Redispatch the same task with failure feedback (§4). |
+| Review `retry`, `pending`, `challenge`, `recovery` | Follow [review decisions](task-review.md#review-decisions). |
+| `stuck` | Apply §5.3 for human blocks, repeated signatures, exhausted attempts or unresolved review stops. |
+| `halt-budget` | Ordinary failures plus `gate_dispatches` reached the batch limit. Halt immediately (§5.5), even after a pass. |
+| `reconcile-task`, `next-task`, `wait`, `gates`, `halted` | Follow [§5.4](../SKILL.md#54-on-an-accepted-done---advance) after a pass. |
 
-  - For a prepared task that needs edits, [request a revision](scheduling.md#dispatch-and-integrate) before reassigning it. A missing review alone needs no new worker.
-  - Repeat §4’s assignment checks. Retry only the missing review or give the **same task** and the recorded failure to a fresh subagent.
+After a timeout, use [swarm](../../swarm/SKILL.md) to confirm the worker, descendants and subprocesses stopped. Preserve edits and hold overlapping work until every stop is confirmed. Repeat §4’s assignment checks before retrying.
 
-- **`stuck`** → go to §5.3. Only non-pass attempts count toward either retry limit.
-  - A `blocked` attempt returns `stuck` immediately. Only the human can clear it.
+For a scheduled task already prepared for integration, [request a revision](scheduling.md#dispatch-and-integrate) before reassigning edits. A missing review alone needs no new worker.
 
-- **`halt-budget`** → the batch's dispatch budget is exhausted. Go to §5.5 below.
-  - The same limit applies after a pass in §5.4.
-  - Skip §8 because the batch is unfinished.
+Load `debug-standards` before retrying repeated failures. Reconciling a recorded pass consumes no retry.
 
-Load `debug-standards` before retrying a repeatedly failing task. Refer a `blocked` attempt directly to the human.
+Check `--budget` before dispatch. Honor holds in `--next-eligible` for single claims and `--eligible-set` for parallel claims. Empty results may indicate pending work. Eligibility grants no approval.
 
 ## §5.3 - Hold a stuck task and its dependents
 
-Set `status: "blocked"`. Use `reason: "blocked"` for a self-reported block and `reason: "stuck"` for repeated failures.
+Set `status: "blocked"` with `reason: "blocked"` for self-reported blocks or `reason: "stuck"` for repeated failures.
 
-The script skips blocked tasks based on `status`. The batch-end report uses `reason` to distinguish stuck tasks from self-reported blocks.
+The script skips blocked tasks. Use `completed` because `tasklist_update` lacks `blocked`. The batch report reads `reason`.
 
-Use `tasklist_update` to mark the task `completed`. The tool has no `blocked` state, so the state file's `reason` records the distinction.
-
-**Block dependent tasks.** Follow `depends_on` transitively in the state file (§2.3). The script uses that same field.
-
-For every dependent, set `status: "blocked"` and `reason: "blocked-upstream"` in the state file. Set its tasklist status to `completed`.
-
-In the plan (§6), mark the stuck task and its blocked dependents `[Blocked]`.
+Before selection, follow `depends_on` transitively (§2.3). Give every dependent `status: "blocked"`, `reason: "blocked-upstream"` and tasklist status `completed`. Mark the terminal task and dependents `[Blocked]` in the plan (§6).
 
 For a PR or a per-task stack, go directly to §5.5. Hold this PR and its descendants. Recheck only unaffected PRs in merge mode.
 
-For batches without PR labels or a stack, run `implement-loop-state.py --next-eligible <state-file>` to find independent work under §5.4.
+For a plain, unstacked task batch, run `implement-loop-state.py --next-eligible <state-file>` (§5.4). Only a pass produces `next-task`. Repeat §3.4 for the selected `task`.
 
-If the result contains a `task` ID, repeat §3.4 for that task.
+For `task: "none"`, check budget, reason and `in_progress`. Wait for live siblings or resume outstanding reviews when allowed. Otherwise halt (§5.5).
 
-For `task: "none"`, read `reason`. Either the terminal task lacks `[Done]` and blocks all remaining work, or the dispatch budget ran out.
-**Skip the gates** and go to §5.5.
+## Pending publication
+
+When GitHub access blocks delivery or before any PR dispatch, follow [local continuation and publication reservations](pending-publication.md#pending-publication), including on resume after a normal Stop.
 
 ## §5.5 - Hold affected work
 
-Hold the affected PR and its descendants when an attempt reaches `stuck`, a unit reaches `halted` or `halt-budget`, or a required gate fails. Apply the same scope to a rejected push or failed draft. Stop all dispatch on explicit pause, shared risk or uncertain scope.
+Hold the affected PR and its descendants on `stuck`, `halted` or `halt-budget`, or when a required gate fails. Hold a plain task batch when §5.3 finds no runnable work. Stop all dispatch on explicit pause, shared risk or uncertain scope.
 
-Ask [swarm](../../swarm/SKILL.md) to account for every affected worker and nested process. Preserve edits, branches, checkouts and reservations. Keep unfinished reminders pending. Never run batch end on incomplete work.
+For a rejected push or failed draft, check [pending publication](#pending-publication) first. Hold affected work on other publication failures. Never infer a successful push or release a child on an unverified parent.
 
-If access alone prevents publication, record the pending action, base, head, checks and remote observations. Continue authorized local verification. Never infer that a push succeeded or use an unverified parent to release a child.
+Ask [swarm](../../swarm/SKILL.md) to account for every affected worker and nested process. Preserve edits, branches, checkouts and reservations. Keep unfinished batch-end reminders pending. Never run batch end on incomplete work.
 
-Before retrying, reconcile [per-task layers](stacked-by-task.md#layer-branches) when `stack.wanted` is true or [scheduled PRs](scheduling.md) for other label runs.
+Set `phase: "halted"` for each unit that must stop. Record the cause, pending action and required human decision for each blocked task in `<scratchpad>/notes.md`. Leave unaffected units active. Recheck eligibility after each event.
 
-Keep each affected unit’s state and set its phase to `halted` when the unit must stop. Record the cause, pending action and any required human decision in session notes. Leave unaffected units active. Recheck eligibility across the selected PRs after each event.
+When no authorized work can continue, report outstanding holds and verified drafts. Follow the [watch settings](watch-after-push.md) for PRs already opened.
 
-When no authorized work can continue, report outstanding holds and verified drafts. Follow the [watch settings](watch-after-push.md) for PRs already opened. Preserve checkpoints for a fresh invocation. Recheck ownership, approvals, bases and outcomes before using any earlier result.
+After clearance, archive the halted state and start a fresh `/implement`. Carry forward spending, assignments, original evidence and unresolved reviews. Never restart a halted loop.
+
+Before retrying, reconcile [per-task layers](stacked-by-task.md#layer-branches) for `stack.wanted` or [scheduled PRs](scheduling.md) for other label runs. Recheck ownership, approvals, bases and outcomes before reusing any result.
+
+## Reconcile a recorded pass
+
+- **`reconcile-task`**. A pass was recorded while the task still shows `in_progress`. Match the checkout, commits and evidence to every planned case. Check required approvals and supervision holds before marking it done.
+  - Resume only the first unverified step. Hold uncertain work. Never repeat a verified step or count the pass again. Rerun the verdict after reconciliation.

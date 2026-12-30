@@ -36,7 +36,7 @@ Use the [finding format](../../../formats/finding/FORMAT.md) with its four-part 
   - The merged file lists findings. The judge ruled out the dismissed records.
 
 - A `scout` finding keeps its `[scout]` tag, and its `**Scout task**: #<id>` line stays in the body, at column 0 after a blank line.
-  - The main agent reads that line to delete the task. Keep `[scout]`, never `[scout #<id>]`, because the apply scripts match the exact set of tags.
+  - [Scout settlement](../../scout-review/SKILL.md) matches the live task by that line. Keep `[scout]`, never `[scout #<id>]`, because the apply scripts match the exact set of tags.
 
 - Never copy `scout-classification.md`. Only the main agent reads it. Exclude it from the merge sources.
 
@@ -73,7 +73,7 @@ Findings duplicate each other when they describe the same defect on overlapping 
 
 - Tag it `refactor` when the fix is structure-only.
 
-Merge duplicate `scout` findings into one. If a `scout` finding duplicates another leg's finding, including metrics, merge it into that finding.
+Merge duplicate `scout` findings into one. If a `scout` finding duplicates another leg's finding, including metrics, merge it into that finding. Preserve `[Pre-Existing]` for inherited findings. Keep any regression distinct from its inherited cause.
 
 Keep every `**Scout task**: #<id>` line so the main agent can still locate each task.
 

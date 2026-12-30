@@ -7,6 +7,8 @@ description: "Rate a change as Low, Medium or High using its full diff and optio
 
 Rate the branch as Low, Medium or High and write the accompanying concern text line. All skills that display or use the tier read this rating.
 
+Apply [reviewer standards](../reviewer-standards/SKILL.md) to findings that inform the rating. Always assess the full branch for risk.
+
 The [Anthropic scale](https://claude.dev/blog/solving-code-review-at-anthropic/) sets the number of human approvals for Low, Medium and High risk.
 
 The tier sets review depth and determines whether production verification is mandatory. Keep every agreed check and the [category minimums](../proof-standards/SKILL.md) at every tier.

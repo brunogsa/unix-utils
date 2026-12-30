@@ -5,7 +5,7 @@ lines-budget: off
 
 # Create or update a draft pull request
 
-Gather branch context, write and check the description, then publish it to GitHub. The [owning skill](../SKILL.md) defines the workflow.
+These diagrams cover standalone requests. The [owning skill](../SKILL.md) takes precedence. For [implement](../../implement/SKILL.md), return the checked files before the push phase. Only its coordinator can submit a reserved draft or a separately approved update.
 
 ## Glossary
 

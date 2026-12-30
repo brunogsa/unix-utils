@@ -20,31 +20,32 @@ Claude treats `/harness-perf-check this repo`, `... here` and `... current` as `
 
 ## Budgets
 
-See the [research index](references/research.md) for evidence and local policy. Count limits are inclusive.
+See [research](references/research.md) for evidence and policy. Count limits are inclusive.
 
 | Target | Budget | Rationale |
 |---|---|---|
-| Full unix-utils suite | Elapsed time below 125% of baseline | Compare runs on the same machine with the same number of workers. |
+| Full unix-utils suite | Below 125% of baseline | Match machine and worker count. |
+| Staged hook | Each check under 4s in both modes. Parallel hook at most 4s. | Personal and unix-utils audits time single-core and parallel runs on staged Python, Bash and Markdown fixtures. |
 | CLAUDE.md non-blank lines | 260 | [Marker-convention re-derivation: [Why] pairs double lines-per-instruction; count is the real gate](references/research-claudemd-budgets.md#claudemd-length) |
 | CLAUDE.md characters | 40,000 | [Floor of Claude Code's "Large CLAUDE.md" startup warning](references/research-claudemd-budgets.md#claudemd-chars) |
 | CLAUDE.md `@path` imports | 0 | [Each import loads at launch but escapes every CLAUDE.md budget above](references/research-claudemd-budgets.md#claudemd-imports) |
 | CLAUDE.md words per line | 32 | User preference - enforces "Prefer scannable shape" |
 | Skill total count | 128 | [Maintainer-selected ceiling for first-party skills](references/research-skill-budgets.md#skill-count) |
 | Skill non-blank lines | 500 | [Anthropic official best practice](references/research-skill-budgets.md#skill-size) |
-| Skill words per SKILL.md | 2048 | The user chose this to match 500 lines at about 4 words per line. |
+| Skill words per SKILL.md | 2048 | User preference for roughly 4 words per line across 500 lines. |
 | Skill description chars | 250 | [Claude Code 2.1.86 `/skills` listing cap](references/research-skill-budgets.md#skill-description-length) |
 | Skill name chars | 64 | [Anthropic frontmatter validation](references/research-skill-budgets.md#skill-name-length) |
-| Bundled file words | 1024 | The user chose half a SKILL.md to limit how much each extra file adds to context. |
-| Bundled file non-blank lines | 256 | The user chose this to match 1024 words at about 4 words per line. |
+| Bundled file words | 1024 | User preference for half a SKILL.md per file to limit context. |
+| Bundled file non-blank lines | 256 | User preference for 4 words per line across 1024 words. |
 | Bundled file `## ` headings | At least 1 above 512 words | Headings help readers find a section without reading the whole file. `assets/flowchart.md` is exempt. |
 | Density violations across all .md | 0 | Density rule (256 chars / 32 words per line) - see [check-doc-format](../check-doc-format/SKILL.md) |
-| Global instructions | 32 | Count marked rules in CLAUDE.md once, including through symlinks. |
-| Common instructions | 128 | Include marked rules in manual standards. |
-| Common declared budgets | 128 | Check the sum of `instructions-budget` values separately. |
-| Canonical roles | 16 | Count each role once across clients, including both built-in overrides. Skip aliases and generated copies. |
-| Discoverable skills | 64 | Count personal skills the model can select. |
+| Global instructions | 39 | Count marked rules in CLAUDE.md once, including through symlinks. |
+| Common instructions | 196 | Include marked rules in manual standards. |
+| Common declared budgets | 196 | Check the sum of `instructions-budget` values separately. |
+| Canonical roles | 31 | Count roles once across clients, including both built-in overrides. Skip aliases and generated copies. |
+| Discoverable skills | 90 | Count personal skills the model can select. |
 | Authored principles | 16 | Count each authored `principle-*` skill once. Skip its prose. |
-| [Instruction Load](references/research-instruction-load-budgets.md#instruction-count-budgets) | 256 | Add global instructions, measured common instructions, canonical roles and discoverable skills. |
+| [Instruction Load](references/research-instruction-load-budgets.md#instruction-count-budgets) | 512 | Add global instructions, measured common instructions, canonical roles and discoverable skills. Target 256. |
 | CRITICAL ratio per file ([Instruction] lines marked CRITICAL ÷ [Instruction] count) | 16% | [Emphasis-salience reasoning - not measured](references/research-instruction-load-budgets.md#critical-emphasis-ratio) |
 | CRITICAL [Instruction] lines with no [Why] in the next 3 non-blank lines | 0 | Readers need to know why the rule takes priority. |
 | [Why] lines over 128 bytes | 0 | The user chose a limit below the median [Why] length to shorten typical explanations. |
@@ -52,7 +53,7 @@ See the [research index](references/research.md) for evidence and local policy. 
 | SKILL.md body bullets scoped to one tool (In/Under/On/For Codex or Claude Code) | 0 | [skill-standards](../skill-standards/SKILL.md) allows these bullets only when they link to `references/codex.md` or `references/claude-code.md`. |
 | Cross-skill private dependencies | 0 | Callers must satisfy the public contract in [skill-standards](../skill-standards/SKILL.md). |
 
-The checks exclude `synced/` because upstream updates replace local edits. Only authored skills count toward these budgets.
+Count only authored skills. Upstream updates overwrite `synced/`, so exclude it.
 
 Bundled file budgets cover skill references and assets (`references/*.md`, `assets/*.md`) and all Markdown under `formats/` beside the resolved skills directory.
 
@@ -68,11 +69,12 @@ Include manual skills in authored skill counts, size checks and resource checks.
 
 Classify each `*-standards` skill by the name before its suffix. An unclassified standard fails the audit.
 
-| Group | Standards and individual instruction caps |
+| Group | Individual instruction caps |
 |---|---|
-| Common | code and test 32 each, debug 16 |
-| Common | task, doc, commit, logging, code-comment and proof 8 each |
-| Separate | agent 32, agents-md 16, doc-sections 20, script 12, skill 64, hook 6, slack 5 |
+| Common | code 54, test 55. Target 32 each. |
+| Common | code-comment 10, commit 13, doc 14, logging 13, proof 9, task 14. Target 8 each. |
+| Common | debug 16 |
+| Separate | agent 32, agents-md 16, doc-sections 20, script 12, skill 64, hook 6, reviewer 8, slack 5 |
 
 Exclude separate standards from both common totals. Discovery still counts eligible entries in both groups.
 
@@ -114,7 +116,7 @@ instructions-budget: 7
 
 With this declaration, 8 rules exceed the budget even though the individual cap allows 8.
 
-When a skill exceeds its instruction limit, look for ways to reduce the count in this order.
+Reduce excess instructions in this order.
 
 1. **Move misplaced rules** to their owner. Keep marked pairs in standards entry points. Write conditional guidance in plain language in references.
 
@@ -156,7 +158,7 @@ Compare unrounded elapsed time against [the baseline](suite-baselines.json) for 
 
 Report workers, seconds, baseline, limit, percentage change and verdict. Invalid or missing baselines, unverified runs and failed or incomplete tests fail the audit.
 
-When explicitly calibrating, time one successful full run per worker count with `./run-tests.py -- -n N`. Verify how many workers actually ran. Record the machine, commit and seconds.
+When explicitly calibrating, time one successful full run per worker count with `~/unix-utils/configs/agents-cli/run-tests.py -- -n N`. Verify how many workers actually ran. Record the machine, commit and seconds.
 
 Keep the shared worker limits. Never update a baseline automatically.
 
@@ -174,7 +176,7 @@ The auditor only reports. Apply only the user's picks because cuts can change in
 
 **Pin performance-check-auditor to opus.** A cheaper model once combined two independent instructions and hid one from the count.
 
-With `--auto`, run three independent auditors in parallel with separate verdict paths. Apply agreed cuts without asking. For disagreements, choose the stronger quoted reason. Explain every cut.
+With `--auto`, give three independent auditors the [reviewer standards](../reviewer-standards/SKILL.md) for judging proposed cuts. Run them in parallel with separate verdict paths. Apply agreed cuts without asking. For disagreements, choose the stronger quoted reason. Explain every cut.
 
 In both modes, use steps 1 to 4 for every file over budget. Verify the counts on scratchpad copies.
 

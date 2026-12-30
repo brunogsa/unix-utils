@@ -22,18 +22,18 @@ Assign **judged checks** to `spec-reviewer` for specs or `plan-reviewer` for pla
 
 - These include the qualitative review, whether tests prove their criteria, "proofs are readable and sufficient", "how would this break?" and both optional checks.
 
-- For plans, supply available interview brief paths alongside the public spec. Require independent [decision coverage](../../../formats/plan/references/plan-writing.md#testable-acceptance-criteria) before approval.
+- For plans, supply [private brief copies](../SKILL.md#check-a-spec-and-plan) and any public spec. Require independent [decision coverage](../../../formats/plan/references/plan-writing.md#testable-acceptance-criteria) before approval.
 
 - Read [the optional checks](self-review-toggle-checks.md) only for enabled checks.
 - Use `effort=high` for each reviewer. `xhigh` and `max` take longer without improving accuracy.
 
-Finish automated checks and fixes before review.
+[Authorize the specialist](../SKILL.md#authorize-a-document-review) after automated checks pass. Bundle all applicable criteria in that assignment.
 
 ## Qualitative pass
 
-Assign both documents to the reviewer (`title=Qualitative review of spec and plan`). Only PR size blocks approval here.
+Use the companion as context only. Only PR size blocks approval here.
 
-**Skip and report this checklist when `qualitative_pass` is false** (SKILL.md toggles). Dispatch the always-on checks.
+**Skip and report this checklist when `qualitative_pass` is false** (SKILL.md toggles). Keep all mandatory checks in the assignment.
 
 - **Placeholders**. Look for TBD, TODO, XXX or vague requirements.
 
@@ -81,13 +81,13 @@ Each plan UTAC and DTAC in `## Testable Acceptance Criteria` needs at least one 
   - With a spec, check every spec UTAC appears verbatim in the plan.
 
 - Start the review only after the script passes.
-  - Ask `agent(subAgent=plan-reviewer, title=Judge criterion-to-test coverage)` whether each listed test *proves* its criterion.
+  - Ask the assigned `plan-reviewer` whether each listed test *proves* its criterion.
 
 - List uncovered criteria and tests that fail to prove their criterion. Both block approval.
 
 ## Proofs are readable and sufficient
 
-Dispatch the document's reviewer. Check for the exact collapsed scoring legend from the authoring template immediately after `## Testable Acceptance Criteria`, before any criterion.
+Check for the exact collapsed scoring legend from the authoring template immediately after `## Testable Acceptance Criteria`, before any criterion.
 
 Review each proof bullet independently with `bro` and `unslop`. Each must name one concrete artifact and what the reader should see in at most two short sentences.
 
@@ -95,7 +95,7 @@ Check that the method supports the planned score, the required score matches the
 
 Report every planned score below required. Never lower required scores to match the plan.
 
-Return failed items to the editor and re-check them before approval.
+Confirm failures independently. Verify repairs before approval.
 
 ## Every template section is written
 
@@ -122,8 +122,6 @@ Unmatched tests block approval.
 Read tests through `/read-plan-tasks design-tests` only.
 
 ## How would this break?
-
-Assign the documents to the reviewer (`title=Judge failure-mode coverage`).
 
 With a spec, `scripts/check-coverage-checklists.py <spec>` verifies the appendix's `## Coverage Checklists` are complete. Exit 1 blocks approval.
 

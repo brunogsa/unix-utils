@@ -1,11 +1,13 @@
 ---
 name: brag
-description: "Log wins as BRAG/STAR entries, from the user's words or a calendar week crossed with Slack, Linear/Jira, GitHub, Drive. Use on 'brag', 'log this', 'add win', 'brag from calendar', 'weekly brag', 'backfill brag', 'perf review', or an achievement."
+description: "On explicit request, log an achievement as a STAR entry or review a week of calendar events against Slack, Linear, Jira, GitHub and Drive."
+user-invocable: true
+disable-model-invocation: true
 ---
 
 # BRAG - Log Work Accomplishments
 
-Record accomplishments in `~/brag/brag.md` using STAR (Situation, Task, Action, Result).
+Start only when the user invokes `/brag` in Claude Code or [`$brag` in Codex](agents/openai.yaml). Record accomplishments in `~/brag/brag.md` using STAR (Situation, Task, Action, Result).
 
 ## Input Formats
 

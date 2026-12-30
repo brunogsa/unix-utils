@@ -14,7 +14,7 @@ from quality_metrics.coverage_result import (
     read_produced_lcov,
     report_start_ns,
 )
-from quality_metrics.python_test_deps import declared_test_dependency_args
+from quality_metrics.python_test_deps import declared_test_dependency_args, pytest_command_for_tree
 from quality_metrics.sourcing import PYTEST_NO_TESTS_EXIT
 from quality_metrics.tools import PYTHON_MODULE_COMMAND, run_command
 
@@ -244,8 +244,9 @@ def collect_python(repo_dir):
             config_file = Path(data_dir) / "coveragerc"
             config_file.write_text(SUBPROCESS_COVERAGE_CONFIG)
             env["COVERAGE_RCFILE"] = str(config_file)
+        command = _with_declared_test_deps(PYTHON_TEST_COMMAND, repo_dir)
         test_run = run_command(
-            _with_declared_test_deps(PYTHON_TEST_COMMAND, repo_dir),
+            pytest_command_for_tree(repo_dir, command),
             cwd=repo_dir, env=env,
         )
         if test_run.returncode == PYTEST_NO_TESTS_EXIT:

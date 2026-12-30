@@ -9,19 +9,17 @@ cap-harness-minutes-runs: 7
 
 # Quality Gate
 
-Review the branch in parallel. Each review is a leg. §3 defines each leg's scope. §4.1 merges findings into `review_quality-gate_<branch>_<ts>.md` in the current directory, with metrics first.
+§3 runs parallel reviews called legs. §4.1 writes `review_quality-gate_<branch>_<ts>.md` locally, metrics first.
 
-Time each §3 leg, §4.1, §4.2 and each dispatch to apply fixes in §6 using `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end`.
-Use distinct labels such as `3-refactor` and `6-apply-1`. Pair each end with its start or the command exits 2.
+Pair `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end` marks for each leg, confirmation, consolidation, selection and fix dispatch. Use [distinct labels](references/phase-timing-rationale.md).
 
-Aim to complete §3 in 30 minutes. Finish every leg even if it takes longer. The target excludes time to judge or apply fixes and does not limit total runtime.
-
-§7 reports timing without a phase mark.
+Target 30 minutes for §3. Finish all legs. Leave §7 untimed.
 
 ## Render a review stamp
 
 For `/quality-gate render-review-stamp <body-file> [--reviewed <full SHA>]`, run `python3 scripts/pr-review-stamp.py render <body-file>` with the optional reviewed SHA and return stdout.
-This operation reads the local body without running a review or writing to GitHub.
+
+Read only the local body. Skip review and GitHub writes.
 
 ## Usage
 
@@ -31,399 +29,265 @@ This operation reads the local body without running a review or writing to GitHu
               [--risk-tier-file <path>] [--auto] [--report-only]
 ```
 
-- `--spec` and `--plan` are optional. Pass `none` to skip discovery for that kind. Positional `spec_` and `plan_` paths work in either order.
+- Pass `none` to skip spec or plan discovery. Positional `spec_` and `plan_` paths work in either order.
+- `--tasks` selects comma-separated `compare-plan-and-tests` IDs (`1,2,5`), defaulting to the current branch's plan entry.
+- `--base-ref` selects a branch, tag or SHA.
+- `--auto` requires setup defaults and selects auto-solve unless paired with `--report-only`.
+- Standalone `--report-only` writes only missing planned tests. For `/pr-review`, colleagues' PRs or uncertain authorship, forbid every fix including tooling and tests regardless of flags or choices. Report everything.
 
-- `--tasks <ids>` supplies comma-separated plan task IDs (`1,2,5`) for the `compare-plan-and-tests` leg.
-  - If omitted, §3 derives the IDs from the plan's PR entry for the current branch.
-
-- `--base-ref <ref>` overrides automatic Git base detection with a branch, tag, or commit SHA.
-
-- Validate `--intent-dir`, `--review-guide`, `--runs`, `--risk-tier-file` and unknown flags against [Extra flags](#extra-flags).
-
-- When `--review-guide` is supplied, pass the verified guide to every worker as context. Workers verify its claims against source and proof.
-
-- `--auto` uses setup defaults and fails if any are missing. It selects auto-solve unless paired with `--report-only`.
-
-- `--report-only` adds only missing planned tests. For `/pr-review`, report all missing tests without adding any, regardless of author.
-  - Example. `/quality-gate --auto --report-only` skips prompts and adds only missing planned tests.
-
-- Reject `--auto-solve` before any work with `--auto-solve is retired; use --auto`.
+- Enforce permissions before preparation, retries, fallback and handoffs.
+- Reject `--auto-solve` immediately with `--auto-solve is retired; use --auto`.
 
 ## Review options and risk
 
 ### Extra flags
 
-- `--intent-dir <dir>` reuses available intent and failed-source records from an earlier fetch, such as `/pr-review`'s `<work dir>/intent`. See [Intent sources](#intent-sources).
-  - Fetching twice doubles tracker calls. The second fetch could fail even if the first succeeded.
+- Reuse [saved intent](#intent-sources) from `--intent-dir`, e.g. `/pr-review`'s `<work dir>/intent`.
+- Before dispatch require the posted pre-review comment's verified local `--review-guide` copy to match `<REVIEWED>` at its full `Snapshot do PR` stamp.
 
-- `--review-guide <path>` supplies a verified local copy of the posted pre-review comment. Require its full `Snapshot do PR` stamp to match `<REVIEWED>` before dispatch.
+  Each worker and lens receives the path and checks claims against source and proof.
 
-  Give every review worker and lens the path for context. Use the same risk file the caller specified.
-
-- `--runs <n>` sets how often each repeating review leg runs. The default is 1.
-  - Pass it only when the developer explicitly requests multiple runs. Never raise N based on tier.
-  - `<n>` must be an integer from 1 to 3. Never adjust an out-of-range value to fit.
-    - Anything else (`-1`, `0`, `4`, `2.5`, `two`) exits non-zero with an error naming the allowed range 1-3.
-
-    - It does so before any leg starts.
-
-  - With N 1 at every tier, the 1-3 range check is the only rejection.
-
-- `--risk-tier-file <path>` supplies the file to read as described in "Risk tier".
-
-- Any flag named in neither the main skill's Usage section nor this list exits non-zero with an error before any leg starts.
-  - A flag the skill does not know is never dropped silently, since the developer would believe it took effect.
+  Keep the caller's risk file.
+- Use `--runs` only on explicit developer requests for repeats. Default to 1. Accept integers 1-3 only, without clamping.
+- Before starting legs, exit nonzero for unknown flags or invalid counts (`-1`, `0`, `4`, `2.5`, `two`). Name the error and allowed range for counts.
 
 ### Risk tier
 
-Use the `rate-change-risk` skill as the tier source. Its "When to rate and re-rate" section defines `check`, `write` and re-rating.
+Follow [rate-change-risk](../rate-change-risk/SKILL.md) for ratings, re-rating and missing ratings. Run `check` on `--risk-tier-file` against reviewed SHA, concern and evidence basis. Reuse pinned PR basis.
 
-Its "Missing or failed ratings" section defines the High default.
+On exit 0 use the printed tier. Otherwise, including absent flag, re-rate the entire branch diff and `write` it.
 
-- Check the rating against the reviewed SHA, concern, and evidence basis. Reuse the pinned PR basis when supplied.
-  - On exit 0 use the printed tier.
+On failure or 30 minutes without results use High and explain in the verdict.
 
-  - On any other exit, or with no flag, re-rate through `rate-change-risk` over the whole branch diff and store it with `write`.
-
-  - A rating for a different commit or concern could set the wrong evidence requirements for this run.
-
-- When the re-rating fails or returns nothing for 30 minutes, count the tier as High and say why in the verdict.
-
-- Add the line `Tier: <Low|Medium|High>` to `stamp.md`, the tier used for `<REVIEWED>`, and use it in the §6.2 refresh when the published head matches. Never invent a tier here.
-
-- Add `Runs: <N>` to `stamp.md` immediately after the tier line. Use the count the repeating legs ran.
-  - Readers need N to interpret `found by <m> of <N> runs`.
+Stamp `<REVIEWED>` in `stamp.md` with `Tier: <Low|Medium|High>` immediately followed by actual `Runs: <N>`. Reuse the tier in §6.2 for matching published heads.
 
 ### Concern text
 
-Follow the `rate-change-risk` skill's "Concern text" rules for trimming concern text and deciding when to treat it as absent.
+Follow rate-change-risk for trimming and absence. Give every leg the trimmed concern or omit `Focus`.
 
-- Pass the trimmed concern text to every leg in the prepared inputs.
-  - Each leg still reviews the whole diff. The focus changes only what it reviews first.
+If supplied focus matches no prepared changed path, add `Concern: no changed file matched` to `stamp.md`.
 
-- With no concern text, omit `Focus` for every leg.
-  - A reviewer might mistake a blank focus for a concern to investigate.
-
-- When the prepared changed-path list has no match for the focus, add the line `Concern: no changed file matched` to `stamp.md`.
-  - Reviewers still received the focus. It can affect what they check first even when no file matches.
+Every required leg starts fresh each round. Review the whole diff first, then follow [repair scope](references/re-review.md#repair-rounds).
 
 ### Run count by tier
 
-The [dispatch table](references/prepare-and-dispatch.md#dispatch-the-reviews) identifies which skills run N times. N defaults to 1 at every tier. Only `--runs <n>` changes it. Repeat the judgment and reuse the prepared proof and context.
+Repeat [designated judgments](references/prepare-and-dispatch.md#dispatch-the-reviews) N times with shared proof and context for `found by <m> of <N> runs`.
 
-Pass the risk tier to [proof-review](../proof-review/SKILL.md) for required evidence and [pr-proof-section](../pr-proof-section/SKILL.md) for the PR guide's file and line limits.
+Give [proof-review](../proof-review/SKILL.md) and [pr-proof-section](../pr-proof-section/SKILL.md) the tier for evidence and PR guide file/line limits.
 
-- For a branch without a PR, write the findings in the verdict without a read list. This omission is neither a failure nor a finding.
-  - The read list belongs to the shared PR evidence renderer.
+Without a PR omit the read list from verdict findings. This omission causes neither failure nor finding.
 
 ## 1. Validate arguments and resolve the review base
 
-Validate the arguments and require a Git worktree with a committed HEAD. Use `--base-ref` if given. Otherwise run `~/unix-utils/configs/agents-cli/scripts/resolve-base-ref.py`.
+Validate flags against [Extra flags](#extra-flags). Require a Git worktree with committed HEAD. Resolve `--base-ref` or run `~/unix-utils/configs/agents-cli/scripts/resolve-base-ref.py`.
 
-Verify that the base resolves to a commit with a common ancestor with HEAD. Stop on failure before asking questions or dispatching review legs. Use the [base error messages](references/resolve-spec-plan-base.md#base-ref).
+Require a commit sharing ancestry with HEAD. Stop with [base errors](references/resolve-spec-plan-base.md#base-ref) before questions or dispatch on failure.
 
 ## 2. Resolve documents and choose a fix policy
 
-Use at most one spec and one plan. For each kind without an explicit selection, search only the current directory's top level for `spec_*.md` or `plan_*.md`.
-Use a sole match. If nothing matches, leave that kind absent.
+For each unspecified kind take the sole top-level CWD `spec_*.md` or `plan_*.md` match, otherwise leave absent or resolve ambiguity.
 
-Use the fix policy selected by the flags. If neither flag was passed, ask how to handle the review findings.
+Bundle ambiguous choices and unset policy in one prompt. Auto-solve selects independently confirmed fixes. Report-only reserves other choices for humans.
 
-- **Auto-solve** is the recommended default. A judge with fresh context assesses eligible findings. The main agent marks the verdict, and `/address-verdicts` handles those marks.
+With `--auto`, stop on ambiguity listing choices and flags. Follow [selection errors](references/resolve-spec-plan-base.md#spec-and-plan).
 
-- **Report only** applies only missing planned tests. The human decides the rest by hand or by tagging headings `[AI!]` for `/address-verdicts`.
-
-If either kind has multiple matches, ask which to use. Bundle open document choices and the fix-policy question into one prompt.
-With `--auto`, stop on ambiguity and list the choices and flags. Follow [Spec and plan](references/resolve-spec-plan-base.md#spec-and-plan) for selection errors.
-
-Print the selected paths and name any absent kind. A missing plan skips `compare-plan-and-tests`.
+Print paths and absent kinds. Skip `compare-plan-and-tests` without a plan.
 
 ## 3. Prepare shared inputs, then dispatch the legs
 
-Create `<RUN_DIR>` in the session scratchpad. The directory above `scratchpad` names the parent session ID.
+Create `<RUN_DIR>` inside the session scratchpad. Its grandparent names the session.
+
+Follow [dispatch](../dispatch-and-verify-agent/SKILL.md) and [reviewer standards](../reviewer-standards/SKILL.md).
+
+Share [history](../../formats/review-history.md) in `<RUN_DIR>/review.json`.
+
+Use `automatic` for authorized repairs including standalone planned tests, `single` for one-off reports and read-only PRs.
+
+Pin required legs, checks, criteria and base. Verify against independent inputs and measured revision. Count repeats, confirmation and approvals together.
 
 ### Record the reviewed commit
 
-Record the full SHA with `REVIEWED=$(git rev-parse HEAD)` before any leg or fix can move HEAD. §4.1 stamps it and §6.2 reads it.
-- Every §6 fix commit moves HEAD. Reading the SHA later could stamp a commit the legs never reviewed.
+For §4.1 and §6.2 pin `REVIEWED=$(git rev-parse HEAD)` before legs or fixes move HEAD.
 
 ### Intent sources
 
-Collect intent once. Retry each failed fetch once and include any Important context finding in the verdict.
+Collect intent once per review and re-review. Without PR read available local spec and plan. Skip optional unreferenced sources.
 
-#### 1. Read every intent source the PR has
+For PRs follow [PR intent collection](references/pr-intent.md) including ticket, stack and retries.
 
-Read the spec, plan entry for this PR, PR title, description's `## Context` section, linked ticket and PR's place in its stack. Read them again on each re-review.
+Continue through gaps. Require exact colleague PR head and base. Reuse prepared intent and selected paths across legs and retries.
 
-- Skip any spec or plan that §2 could not resolve. Read the remaining sources.
-  - A quick fix with neither still reads its title, description and ticket, and writes its verdict.
+Retry failed fetches once. If expected sources remain unavailable or readable sources lack purpose and completion criteria, the main agent writes one change-wide finding in `<RUN_DIR>/intent-context.md`.
 
-- If the PR names no ticket, skip that source and continue.
+Use `### 1. 🔴 [Important][auto-review][Intent] Review intent incomplete` with standard body naming unavailable sources, diagnostics, preparation errors and unverifiable intent.
 
-- With `--intent-dir <dir>`, read the saved `.md` sources, `failed-sources.json`, and `broken-refs.md` from that directory. The latter two record gaps. Reuse the completed fetch so every leg sees the same inputs.
+Ask why and how to verify completion when unexplained. Include confirmed broken references. Merge once.
 
-- Without it, use the shared [intent fetch](../collect-review-intent/SKILL.md) under `<RUN_DIR>`. Build its manifest from the available PR text, parent PR text and cited tickets.
-
-- Retry each failed attempt to read optional PR text or discover references once. If the retry fails, save the source's role, reference, and diagnostic.
-
-- With no open PR, read the available local spec and plan. Optional sources with no document or reference are simply absent.
-
-The fetcher retries tracker errors once and retains successful reads. Continue reviewing after a failed fetch or absent intent.
-
-If a linked ticket returns a not-found response while authenticated, still report a broken reference.
-
-#### 2. Record missing or unavailable intent
-
-Write one `[Important][auto-review][Intent]` finding in `<RUN_DIR>/intent-context.md` if any expected source remains unavailable after retry or no readable source explains the need and completion criteria.
-
-- Use the heading `### 1. 🔴 [Important][auto-review][Intent] Review intent incomplete` and the standard finding body. The scope is the change as a whole.
-
-- Name each unavailable source, its failure reason and what intent could not be checked.
-
-- When no source explains the change, ask why it is needed and how to tell when it is complete. Include confirmed broken references in the supporting context.
-
-- Include any intent preparation or read errors when the verdict can still be written. A colleague review still requires the exact PR head and base.
-
-- Have the main agent write this finding once and include it in the merged verdict. For teammate PRs, `/pr-review` posts it using its [context anchor and duplicate rules](../pr-review/SKILL.md).
-
-- For standalone runs, also bring confirmed broken-reference entries into `intent-context.md`, with numbered headings tagged `[Recommended][auto-review][Intent]` and standard finding bodies. Colleague review posts those entries separately.
-
-The diff and available sources can support a review, but the reviewer cannot verify whether the change satisfies missing intent.
-
-#### 3. Give the legs the intent
-
-Give the review legs the prepared intent and selected document paths. Reuse these inputs when a worker retries.
+For colleague reviews or confirmed broken references follow [intent reporting](references/pr-intent.md#report-broken-references).
 
 #### 4. Plan and PR rules for correctness-review
 
-Give [correctness-review](../correctness-review/SKILL.md) these rules when reviewing a PR and use its usual routing and source tags.
-
-- **Plan drift**. Raise separate findings for work outside the plan entry's deliverable and for missing revert steps the plan entry requires in the PR description.
-
-- **Branch with no plan entry**. Review it as a plan-less PR.
-
-- **Self-contained**. If a PR needs a later PR to be usable, raise a finding unless its plan entry names an accepted exception.
-  - One exception is a PR that only defines a contract so each team can develop against mocks.
-
-  - If the PR does not fit the named exception, explain why in a finding. For example, a contract PR might also ship a feature.
-
-- **Plan-less PR**. Apply these rules if there is no plan or the entry has no revert or flag fields.
-  - Raise a finding asking whether the PR is self-contained.
-
-  - Raise a revert finding only if the revert steps create-pr derived from the diff are missing or inconsistent with it, or if create-pr cannot derive them.
-
-  - A missing field in the plan is never plan drift.
-
-  - Only for Medium or High risk, raise a finding asking whether to ship behind a flag or start with a smaller change.
-
-The plan-less rules judge the diff so that missing fields in older plans never count as defects.
+For PRs give [correctness-review](../correctness-review/SKILL.md) the [plan and independence rules](references/pr-intent.md#judge-the-pr) with usual routing and source tags.
 
 ### Determine review scope
 
-The stamp is a `Reviewed commit: <sha>` line.
+Before legs read open PR descriptions using `python3 scripts/pr-review-stamp.py read <body-file>` (hidden marker then legacy section).
 
-For an open PR, read the description's completion stamp with `python3 scripts/pr-review-stamp.py read <body-file>` before the legs start. Accept only 40 lowercase hex characters. Treat other values as missing.
+Accept only 40 lowercase hex characters. Without stamp or PR on your branch use the newest complete branch verdict in CWD.
 
-- **Your own branch with an open PR.** Run `python3 scripts/pr-review-stamp.py read <body-file>` on the PR description. It reads the hidden completion marker, with the legacy section as fallback.
+For colleagues follow [remote checkpoints](references/pr-intent.md#restore-colleague-checkpoints).
 
-  Fall back to the newest complete verdict for the branch in CWD if there is no stamp or open PR.
+Require `Reviewed commit: <sha>` and final `## Unreviewed commits` for complete verdicts.
 
-- **A colleague's PR.** [PR review's checkpoint discovery](../pr-review/SKILL.md) restores a complete verdict from a previous run for the same repository and PR.
+Use complete `Review scope: intent only` for range and intent fingerprint, latest earlier complete code verdict for findings and receipts.
 
-  If the remote review includes a completion marker, it can supply a signed stamp identifying the reviewer. If no complete verdict matches the remote stamp, follow the [missing-verdict rule](references/re-review.md).
-
-  Suppress duplicate comments for posted findings.
-
-Require both the stamp and a final `## Unreviewed commits` section to exclude interrupted runs.
-
-Use a complete `Review scope: intent only` verdict for the range and intent fingerprint.
-
-Read the latest earlier complete code verdict for code findings and receipts.
-
-PR review restores both files when available.
-
-Without a stamp, run the full review in §3 through §6.2.
-
-With a stamp, [classify it and choose the review range](references/re-review.md). With no code legs, continue to §4.1 with any new intent finding.
+Resume [pending work and repairs](references/re-review.md) before shortcuts. Without stamp review fully. Otherwise [classify and choose range](references/re-review.md). Without code legs continue to §4.1 with any new intent finding.
 
 ### Prepare the code reviews
 
-Finish [shared preparation](references/prepare-and-dispatch.md#prepare-once) before dispatching any reviewer. It fixes the comparison range, prepares the proof, copies pending Scouts and selects which planned tests to review.
+Before reviewers [prepare once](references/prepare-and-dispatch.md#prepare-once) for range, proof, Scouts and planned tests.
 
-For PRs, the adapter supplies CI evidence for the exact revision and the pre-review guide.
+PR adapters supply exact-revision CI and guide.
 
-Check that the machine has enough resources before dispatching the [applicable skills](references/prepare-and-dispatch.md#dispatch-the-reviews) as independent, report-only workers with unique output paths.
-Each worker runs its assigned skill in its own context. Reuse the same prepared inputs for retries and repeated judgments.
+Check headroom, then dispatch [independent report-only legs](references/prepare-and-dispatch.md#dispatch-the-reviews) with distinct paths. Reuse inputs on retries.
 
 ## 4. Collect the reports
 
-Verify each declared output path exists and contains its expected verdict or explicit no-findings result. Collect the extra Scout, metrics, and proof artifacts listed in [preparation and dispatch](references/prepare-and-dispatch.md#collect-the-artifacts).
+As each run finishes, verify its verdict or explicit empty result and start [independent confirmation](references/confirmation-pass.md) alongside unfinished legs at `<REVIEWED>`.
 
-- If **a leg's file is missing or empty**, re-dispatch once. If the file is still missing, flag it in the summary and keep the other legs' results.
+Collect [artifacts](references/prepare-and-dispatch.md#collect-the-artifacts) and partial files. Ignore worker messages for reporting.
 
-- Count each failed leg run once. Re-dispatch it once on its own and record any lost run in `<RUN_DIR>/leg-failures.md`.
-  - For retry rules, what to report if no run finishes and how to count `found by <m> of <N> runs`, see [`references/failed-runs-and-multi-run-merge.md`](references/failed-runs-and-multi-run-merge.md) under "A failed leg run".
+Retry each failed run alone once including missing or empty files. Count failures once, flag still-missing files and record losses in `<RUN_DIR>/leg-failures.md`.
 
-- **Never report from a leg's return message** because it can be truncated.
+Follow [retry, counting and failure rules](references/failed-runs-and-multi-run-merge.md). Hold reviews missing mandatory legs, approvals or checks even after merge.
 
 ### 4.1. Merge the legs' files into one verdict
 
-If [re-review](references/re-review.md#3-the-new-diff) finds only base merges and no new intent finding, write a new verdict with the [intent-only stamp](references/merge-and-verify-verdict.md#write-the-stamp-file) and an empty `## Findings` section.
+For [base merges alone](references/re-review.md#3-the-new-diff) without new intent findings or pending work, verify coverage and approvals before advancing the [intent-only stamp](references/merge-and-verify-verdict.md#write-the-stamp-file).
 
-Go straight to §6.2 with that file, then §7. This advances the checkpoint without claiming a new code review.
+Write empty `## Findings` and continue to §6.2 and §7.
 
-For any leg file, new intent finding or failed leg, [merge and verify the verdict](references/merge-and-verify-verdict.md).
+Require [confirmation](references/confirmation-pass.md) including repeats and empty batches. Resolve disagreements before [merge and verification](references/merge-and-verify-verdict.md).
 
-On Pass, follow [`references/item-lifecycle.md`](references/item-lifecycle.md) for the lock, offload and deletion rules. Convert the run's Scout, Side and Harness TaskList items to findings or `SKIPPED (<reason>)` lines.
+Replay decisions. Hold incomplete reviews before triage, edits or publication.
+
+On Pass follow [item handling](references/item-lifecycle.md) for Scouts, Side and Harness tasks. Retain inherited and uncertain Scouts until resolved.
 
 ### 4.2. Triage the verdict in auto-solve
 
-After verifying the merge, follow [`references/fix-judge.md`](references/fix-judge.md) to select eligible headings. Have one judge with fresh context read the user-facing verdict and propose markers.
+After verified merge, run [one triage](references/fix-judge.md) only for authorized local auto-solve. Skip fallback, colleagues and `/pr-review`.
 
-The main agent validates the entire proposal and edits only the headings.
-
-Skip triage in report-only mode, when the merge falls back or when the caller reviews a colleague's PR.
+Cap optional fixes at 1 Low, 3 Medium or 5 High. Count separately authorized goal-related inherited patches against that same limit. Exempt mandatory repairs. Verify batch authorization before edits.
 
 ## 5. Select required planned tests
 
-Run `~/unix-utils/configs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` on the merged file. If the merge falls back, use the original `compare-plan-and-tests` verdict.
-Follow [Required planned tests](references/fix-judge.md#required-planned-tests) for automatic marks and explicit fallback selection. Apply nothing, including planned tests, for colleague-PR callers or /pr-review callers regardless of PR author.
+Report all findings before filtering IDs. Run `~/unix-utils/configs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` on merged verdict or original `compare-plan-and-tests` on fallback.
+
+Follow [automatic marks and fallback](references/fix-judge.md#required-planned-tests). Preserve permissions across handoffs.
 
 ## 6. Apply through `/address-verdicts`
 
-When selected findings exist, resolve the repo's test command and invoke `/address-verdicts` once in this session.
+Require `fail` with `can_review` and confirmed blocker action `repair` per selected ID. Enforce permissions and [challenge or recovery](../dispatch-and-verify-agent/SKILL.md).
 
-- Auto-solve with verified triage (including an empty candidate list) uses `/address-verdicts --marked-in <merged> --auto --test-cmd <cmd>`.
+Resolve the test command and [repair checks](references/shared-validation.md#repair-checks) before invoking in-session for authorized selections.
 
-- Report-only and fallback use explicit planned-test IDs pinned to their exact file, with `--auto --test-cmd <cmd>`.
+- Verified auto-solve triage including empty lists uses `/address-verdicts --marked-in <merged> --auto --test-cmd <cmd>`. Check mark permissions individually.
+- Report-only or fallback uses explicit file-pinned planned-test IDs with `--auto --test-cmd <cmd>`. Repeat pinned IDs in `quality-gate required planned-test IDs: <ids>`.
 
-  Pass `quality-gate required planned-test IDs: <ids>` with the same pinned IDs.
-
-Pass `quality-gate-run-dir: <RUN_DIR>` for [final validation](references/shared-validation.md#final-commit). Use [the fix verification handoff](references/fix-review.md) for the outcome and publication checks.
+Pass `quality-gate-run-dir: <RUN_DIR>` for [final validation](references/shared-validation.md#final-commit) and [fix verification](references/fix-review.md).
 
 ### 6.2. List the fix commits as unreviewed and refresh the description
 
-After §6, complete every verdict with a recorded `<REVIEWED>`. Use [final validation](references/shared-validation.md#final-commit)'s SHA as `<FINAL_HEAD>`, or `<REVIEWED>` when nothing applied.
+Complete every stamped verdict after §6. Require [final validation](references/shared-validation.md#final-commit) even without edits.
 
-List `git log --format='%h %s' <REVIEWED>..<FINAL_HEAD>` or `none` if empty. Later commits still need review.
+Set `<FINAL_HEAD>` to validated SHA or `<REVIEWED>` without applied fixes.
 
-Check the current file ending and append `## Unreviewed commits` with that list last in one Edit or apply_patch operation.
+Check file ending. Append final `## Unreviewed commits` with `git log --format='%h %s' <REVIEWED>..<FINAL_HEAD>` or `none` in one Edit or apply_patch.
 
-Only for a direct developer invocation with an open PR, follow the [description refresh](references/unreviewed-commits-and-refresh.md). Require final validation and a clear [publication gate](references/fix-review.md) before publishing.
+Require a clear [publication gate](references/fix-review.md) even without edits.
 
-If publication stays pending, insert the reason before `## Unreviewed commits` so that section stays last. Warn about every unpushed fix in §7.
+Only direct developer runs with open PRs can [confirm publication and refresh descriptions](references/unreviewed-commits-and-refresh.md). Insert pending reasons before the final section. Warn about all unpushed fixes in §7.
 
 ## 7. Close with a report
 
-**Start with the merged-or-closed warning when applicable, then the timing report. Otherwise start with timing.**
-Mark the last open phase's `end` first, then paste the output of `scripts/quality-gate-clock.py report <RUN_DIR> --repo <repo name> --branch <branch>` verbatim.
-On a nonzero exit, report `timing: not measured`. An empty table could make a missing measurement look like a fast run.
+Lead with [merged-or-closed warning](references/unreviewed-commits-and-refresh.md#report-publication) if applicable, then timing. Otherwise lead with timing.
 
-Point the user to `scripts/quality-gate-clock.py history` for cross-run timings.
+End open phases. Paste `scripts/quality-gate-clock.py report <RUN_DIR> --repo <repo name> --branch <branch>` output verbatim or `timing: not measured` on failure.
 
-At §7, build the report from the ledger returned by `/address-verdicts`.
+Point to `scripts/quality-gate-clock.py history`.
+
+Report saved decision, hold reasons and every verdict path including moved sources, rendered metrics verdict, judge in `<RUN_DIR>` and fallback.
+
+Name missing legs including `compare-plan-and-tests` without plan. Show each `<RUN_DIR>/leg-failures.md` line as `<leg> run <n>: FAIL (<reason>)` or `leg failures: none` without file.
+
+On verdict write failure print findings to stdout, report `verdict file: FAIL (write failed: <reason>)` and exit nonzero.
 
 ### Timing, files and measured results
 
-- List every verdict path, including the merged file, the rendered metrics verdict and judge file in `<RUN_DIR>`, the source paths §4.1 moved and any fallback.
-  - Name any leg that produced no file. Include `compare-plan-and-tests` if §2 found no plan.
+Report local source metrics and omissions. Give full PR file count even on re-review or explain gaps. For colleagues give static performance and coupling and mark numeric measurement unavailable.
 
-- **A failed metrics leg reads `metrics: FAIL - leg failed (<reason>)`, never as clean.**
+Report `metrics: FAIL - leg failed (<reason>)` on failure.
 
-- **Each line of `<RUN_DIR>/leg-failures.md` reads `<leg> run <n>: FAIL (<reason>)`, never as clean.**
-  - Without that file it reads `leg failures: none`.
+For mutation runs or skips report [workload and gaps](references/mutation-evidence.md#report-measurements).
 
-- **A verdict file write that failed reads `verdict file: FAIL (write failed: <reason>)`, with the findings printed to stdout and the run's exit code non-zero, never as clean.**
+List fixed `[metrics]` findings with SHAs and open records including rejected exceptions. Score each deferred request as failing with `pessimistic, tooling deferred` or `not measured: no language entry`.
 
-- For each deferred tooling request, report `pessimistic, tooling deferred` or `not measured: no language entry` as a failing score. Never score either as neutral.
+Name validation inventory and receipt directory.
 
-- List each `[metrics]` finding from the judge that received a fix, with its commit SHA. List each record still open, including rejected exceptions.
+Count checks run/reused per commit. Link failed/unavailable results.
 
-- Name the validation inventory and receipt directory. Count checks run and reused per commit. Link every failed or unavailable result.
+Name deferred integration suites with final commit, outcome and receipt.
 
-- Report each file that ran and its estimated workload from `mutation_estimates`. Separate policy exemptions in `mutation_skip_reason` from budget skips in `mutants_not_run`.
+Give `Publication gate: clear` or `Publication gate: held (<reason>)` linking failing findings or proof, missing evidence and available final local SHA.
 
-  Budget skips are advisory and leave measurements incomplete. Include reasons, test times and mutant counts when available. Report survivors and tool failures separately.
-
-- Name each deferred integration suite with its final commit, outcome and receipt. Report blocked publication with the missing or failing proof.
-
-- Report `Publication gate: clear` or `Publication gate: held (<reason>)`, with each failing finding or proof linked and the final local SHA when available.
-
-- Use the apply ledger to report time spent applying fixes, TDD batches, units and observed RED and GREEN rounds. Mark missing measurements as unavailable.
-
-- Count the judge's dismissed records and link its file. If absent, print `dismissed: not counted (no judge file)`.
-
-- Report the full PR file count or explain why it is unavailable, even on re-review. Report local source metrics and omissions.
-
-  For colleagues' PRs, report static performance and coupling, and mark numeric measurement unavailable.
+Use apply ledger for application time, TDD batches, units and observed RED and GREEN rounds. Mark missing measurements unavailable.
 
 ### Findings
 
-- **Give each finding a one-line recap and its `quality-gate#N [<lens>] (<file>:<lines>)` reference, or `<lens>#N (...)` on fallback. Never give only an ID, count or SHA.**
+Recap each finding in one line with `quality-gate#N [<lens>] (<file>:<lines>)` or fallback `<lens>#N (...)`.
 
-- Give the commit SHA for each applied finding.
+Give each applied SHA and each invalid finding's evidence and reason.
 
-- Count applied, skipped, invalid and unresolved findings per severity. Link the triage judge's reasons for exceeding a soft target.
+Count applied, skipped, invalid and unresolved by severity.
 
-- On report-only runs, list findings outside the planned-test review under `Not judged`.
+Include confirmation results and unresolved IDs with reasons.
 
-  To act on them, mark `[AI!]` and run `/address-verdicts`, or re-run `/quality-gate --auto`.
+Report-only groups non-planned-test findings under `Not judged` for selection. Explain unannotated findings stay untouched.
 
-- If selection succeeds with no candidates, report `judge: not run (no eligible findings)`. For failure or fallback, report `judge: FAIL (<reason>)` or `judge: not run (merge fell back)` as applicable.
+Tell the developer they can mark findings `[AI!]` for a later `/address-verdicts` run or rerun `/quality-gate --auto`.
 
-- Report the apply ledger's `Fix verification` status and original or corrective SHAs with their evidence. If nothing landed, report `fix verification: not applicable`.
+Report optional fixes against hard limits of 1/3/5 by tier. Separate inherited work and exempt mandatory repairs. Link decisions. Count dismissals or print `dismissed: not counted (no judge file)`.
 
-- List the tests in the `compare-plan-and-tests` finding `Unplanned tests added by the branch`. Never dispatch it. Only the human can mark it `[Done]`.
+Use `judge: not run (no eligible findings)` for empty success, `judge: FAIL (<reason>)` for errors or `judge: not run (merge fell back)`.
 
-- Explain each `/address-verdicts` skip and what each failed fix needs for a retry.
+Explain each `/address-verdicts` skip and retry needs per failure. Give ledger `Fix verification` status, original or corrective SHAs and evidence, or `fix verification: not applicable` if nothing landed.
 
-- Give the reason and evidence for each finding ruled invalid.
+List `compare-plan-and-tests` tests under `Unplanned tests added by the branch`. Never dispatch that finding. Only humans mark it `[Done]`.
 
-- If the review raised an Important intent finding, include it with the unavailable sources and errors or the missing statement of intent.
+Include Important intent findings with unavailable sources and errors or missing intent.
 
-- Report the §6.2 description refresh using the applicable outcome below.
-  - `pushed <old SHA>..<new SHA> to <branch>; description written (completed review: <REVIEWED>)`, after publication succeeds.
-
-  - `description refresh: pending (<reason>)` if held with no local-only fix commits. Name the reason, including when an unattended report-only run leaves it pending.
-
-  - `WARNING: <n> fix commits exist only on the local branch; merging the PR now ships without them (<reason>)`.
-    - Reasons include a skill caller's run, an unattended report-only run, a declined prompt, a failed push, or an absent PR.
-
-  - `WARNING: PR #<pr> merged (or closed) at <sha> without these <n> fix commits, which exist only on the local branch; offer: a follow-up PR from the base branch`.
-    - It is §7's first line, used when §6.2's re-read finds the PR merged or closed.
-
-  - The developer uses this report to decide whether to merge. A neutral "pending" can hide fixes missing from the PR.
-
-  - The developer's own `--auto` on an auto-solve run authorizes publication, so this line records what reached the PR.
-
-- State that unannotated findings remain untouched. A later `/address-verdicts` run handles any you tag `[AI!]`.
+For publication attempts or local-only fixes use [§6.2 outcomes](references/unreviewed-commits-and-refresh.md#report-publication). Otherwise report `description refresh: pending (<reason>)` including unattended report-only.
 
 ### Scout leg
 
-Report the run outcome and each nonempty group of IDs. Read IDs from `<RUN_DIR>/scout-outcomes.md` each time.
+Report outcomes from `<RUN_DIR>/scout-outcomes.md` afresh.
+- `scout leg: not run (no pending scout)`.
+- `scout leg: not run (no tasklist for session <SESSION_ID>)`.
+- `scout leg: FAIL (export exited <rc>: <stderr>)`, a failure.
+- `scout leg: merge fell back, no scout task deleted`.
+- `compare-plan-and-tests: every plan task (no PR entry names <branch>)`.
+- `compare-plan-and-tests leg: FAIL (task scoping exited <rc>: <stderr>)`, a failure.
 
-- Use the applicable run outcome below.
-  - `scout leg: not run (no pending scout)`.
-  - `scout leg: not run (no tasklist for session <SESSION_ID>)`.
-  - `scout leg: FAIL (export exited <rc>: <stderr>)`, a failing outcome, never a clean one.
-  - `scout leg: merge fell back, no scout task deleted`.
-  - `compare-plan-and-tests: every plan task (no PR entry names <branch>)`.
-  - `compare-plan-and-tests leg: FAIL (task scoping exited <rc>: <stderr>)`, a failing outcome, never a clean one.
+After a successful merge list deleted in-goal IDs with merged verdict path, already-fixed completed IDs with evidence, retained IDs with merge omission or ID check reasons and off-goal IDs alone.
 
-- After a successful merge, report each nonempty group below.
-  - List deleted in-goal IDs with the merged verdict path where their findings appear.
-  - List in-goal IDs completed as already fixed, with their evidence. Never report them as dropped by the merge.
-  - List IDs kept because the merge dropped them or they failed the ID check. Give each reason.
-  - For off-goal items left in the tasklist for the human, list only IDs. Omit the finding text.
-
-- List TaskList IDs for new Scouts from triage, application, fix review or correction. Keep the details in the TaskList.
+List only TaskList IDs for Scouts from triage, application, fix review or correction. Keep details in TaskList.
 
 ## Tools and background
 
-The [phase clock](scripts/quality-gate-clock.py) records timings. The [stamp tool](scripts/pr-review-stamp.py) reads and renders PR checkpoints. See the [tests](scripts/tests/) when maintaining these tools.
+See the [phase clock](scripts/quality-gate-clock.py), [PR stamp tool](scripts/pr-review-stamp.py) and [tests](scripts/tests/) for maintenance.
 
-For background on the design, see [phase timing](references/phase-timing-rationale.md) and [review dispatch and fixes](references/dispatch-and-apply-rationale.md).
+For design background see [review dispatch and fixes](references/dispatch-and-apply-rationale.md).
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) shows the workflow for human readers. Use the steps above without loading the diagram. Regenerate it when the workflow changes.
+[`assets/flowchart.md`](assets/flowchart.md) shows the workflow for human readers. Skip loading the diagram. Regenerate on workflow changes.

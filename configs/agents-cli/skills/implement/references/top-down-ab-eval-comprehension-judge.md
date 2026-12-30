@@ -1,6 +1,9 @@
 # A/B eval comprehension judge prompt
 
 Read this only after all four readers reply, when dispatching the comprehension judge for one [top-down A/B eval](top-down-ab-eval.md) pack.
+
+Follow [shared dispatch](../../dispatch-and-verify-agent/SKILL.md). In the first message, paste the applicable [reviewer standards](../../reviewer-standards/SKILL.md) and masking rule as separate instructions alongside the verbatim prompt. Keep them out of the evidence.
+
 Paste the prompt verbatim. Replace `<pack>` with the pack's absolute path and `<key>` with the fixture's `answer-key.md` path. Never share `key.json` with the judge.
 
 ## Prompt

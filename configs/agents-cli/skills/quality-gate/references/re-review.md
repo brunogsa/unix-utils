@@ -2,7 +2,21 @@
 
 Use this after [checking for a stamp](../SKILL.md#determine-review-scope).
 
-When you find a stamp, use the table to decide what to review.
+Resume [shared review history](../../../formats/review-history.md) before consulting the stamp. A stamp records coverage. It cannot close defects, replace current checks or reset allowances.
+
+## Repair rounds
+
+Bypass stamp shortcuts. Preserve the initial reviewed SHA. Resume [preparation](prepare-and-dispatch.md#prepare-once) on the repaired revision, including fast checks.
+
+Use [shared context](../../prepare-review-context/SKILL.md) to build the [dispatch](../../../formats/review-history.md#dispatch).
+
+Use `delta` for unchanged scope and criteria. Keep every required leg and repeat. Obtain current approvals and explicit ID outcomes even with no diff. Recover missing prior coverage or hold.
+
+Apply [reviewer standards](../../reviewer-standards/SKILL.md) across discovery, confirmation, merge and triage. Exclude new non-Important findings on focused reviews. Carry prior findings in history. Never reselect unchanged items.
+
+## Separate repeat requests
+
+Apply the following stamp and reporting rules only to a separate review request.
 
 | State | Check | Run |
 |---|---|---|
@@ -11,12 +25,12 @@ When you find a stamp, use the table to decide what to review.
 | Left the history | The commit exists but `git merge-base --is-ancestor` fails, as after a rebase or history rewrite | Run a full first review. In `## Unreviewed commits`, say `<stamp>` left the history and list the whole branch as unreviewed with `git log --format='%h %s' <BASE_REF>..<REVIEWED>`. |
 | Verdict missing | The previous verdict file is gone and the stamp came from elsewhere | Run a full first review. Name the missing verdict file in the new verdict. |
 
-- For a full review from this table, report the missing input and suppress findings already posted.
-  Posted comments survive history rewrites.
+- Report missing inputs and suppress posted duplicates.
 
 ## 2. Nothing to review
 
-If `<REVIEWED>` matches the stamp, intent is unchanged and no writes are pending, skip code legs and a second guide.
+If `<REVIEWED>` matches the stamp, intent is unchanged, the policy and checks still match and no outstanding work or pending writes remain, skip code legs and a second guide.
+
 Print `head <short SHA> already reviewed` only if no Important context finding is new. Pending writes include description refreshes and finding posts.
 
 - For `pr-review`, check the previous verdict's proof inventory and metric availability against the current policy.
@@ -31,7 +45,7 @@ Print `head <short SHA> already reviewed` only if no Important context finding i
 
   - When those inputs are unavailable or there is no open PR, skip the digest comparison. A source retrieval error alone is insufficient evidence of an intent change.
 
-- If you can skip code legs but have a new Important context finding, include it in the verdict and report. Use normal duplicate checks on a colleague's PR.
+- Report new Important context findings using colleague duplicate rules.
 
   - Compare the finding's fingerprint with `Intent context: <digest>` from the prior complete verdict.
     Compute SHA-256 of compact ASCII JSON with no trailing line break in the form `[missing_need, [[role, ref], ...]]`. Use a Boolean for `missing_need`.
@@ -43,7 +57,7 @@ Print `head <short SHA> already reviewed` only if no Important context finding i
 
 Give [shared context preparation](../../prepare-review-context/SKILL.md) the reviewed stamp as the comparison start and the pinned base tip as `--exclude-through`. The resulting `diff.patch` excludes commits imported from the base branch and retains conflict-resolution edits.
 
-When the prepared context records `has_changes: false`, skip code legs. Carry any new intent finding to the verdict and let §6.2 advance the stamp.
+For `has_changes: false` with no open work, skip code legs. Carry new intent findings to §4.1 and require current evidence before advancing the stamp.
 
 ## 4. What the legs report
 
@@ -58,11 +72,11 @@ Give every leg `<RUN_DIR>/context/diff.patch` as the code to review, with `<BASE
 - Never report a Recommended or Nit issue outside the new diff.
   - Nitpicking old lines turns a re-review into a second full review.
 
-- Keep earlier findings and posted PR comments out of the new-finding count.
-  - Give the merge agent the previous complete verdict, any earlier code verdict it needs and the posted comment bodies. Match findings by defect, ignoring line or wording differences.
+- Exclude earlier findings and posted comments from new counts.
+  - Supply the latest complete verdict, earlier code verdict and posted bodies. Match by defect.
 
   - If a defect persists at `<REVIEWED>`, report it once as `not fixed` and name the earlier finding. Exclude it from the repeat count.
 
   - A finding the previous verdict records as posted counts as reported even when its comment was deleted.
 
-- Apply the same rules on every re-review. Use the new diff to set the scope each time.
+- Preserve IDs across posts. Report suggestions separately.

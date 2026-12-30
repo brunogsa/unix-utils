@@ -16,9 +16,9 @@ Make both edits in one pass in this PR's entry in the plan's PR Breakdown.
 
   Record the verified name once inside the PR's collapsed body as `` **Branch**: `<branch-name>` ``.
 
-- **PR-level status marker**. Mark this PR's heading **`[Done]`** as in §6. All tasks must already be `[Done]`. Unfinished units halt at §5.5.
-
-  The marker records completed code. Failure to open the PR holds the affected unit (§5.5).
+- **PR-level status marker**. Mark this PR's heading **`[Done]`** as in §6.
+  All tasks must already be `[Done]`. Unfinished units halt at §5.5.
+  The marker records completed code. Track [pending publication](failure-and-halt.md#pending-publication) separately.
 
 Edit both fields inline as for task markers. Never script the edits.
 

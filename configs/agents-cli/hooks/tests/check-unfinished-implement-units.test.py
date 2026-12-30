@@ -60,70 +60,69 @@ def arm(session_id):
     marker_path(session_id).write_text("", encoding="utf-8")
 
 
-def reason_of(result):
-    decision = json.loads(result.stdout)
-    assert decision["decision"] == "block"
-    return decision["reason"]
+def hold_of(result):
+    reply = json.loads(result.stdout)
+    assert set(reply) == {"systemMessage"}
+    return reply["systemMessage"]
 
 
 def assert_silent(result):
     assert (result.returncode, result.stdout) == (ALLOWED, ""), result.stderr
 
 
-class TestMidFlightBlock:
+class TestMidFlightHold:
     @pytest.mark.parametrize("phase", ["tasks", "gates", "tails"])
-    def test_blocks_a_plain_run_still_in_a_working_phase_naming_it_and_its_phase(self, gate, session_id, phase):
+    def test_withholds_continuation_when_only_the_working_phase_is_known(self, gate, session_id, phase):
         write_state(session_id, {"phase": phase})
 
-        reason = reason_of(gate(stop_payload(session_id)))
+        message = hold_of(gate(stop_payload(session_id)))
 
-        assert reason == (
-            f"Implement run (session {session_id}): the plain run is still in phase '{phase}' - the batch "
-            "isn't done yet. Keep working the task loop (see the implement skill and implement-loop-state.py) "
-            "instead of stopping; each unit finishes on its own once its phase reaches presented, or halts "
-            "for the human (halted/blocked)."
-        )
+        assert session_id in message
+        assert "plain run" in message
+        assert f"phase '{phase}'" in message
+        assert "verif" in message.lower()
+        assert "Keep working" not in message
 
-    def test_prints_the_block_as_indented_json_on_one_trailing_newline(self, gate, session_id):
+    def test_prints_the_hold_as_indented_json_on_one_trailing_newline(self, gate, session_id):
         write_state(session_id, {"phase": "tasks"})
 
         result = gate(stop_payload(session_id), real_process=True)
 
         assert result.returncode == ALLOWED
-        assert result.stdout.startswith('{\n  "decision": "block",\n  "reason": "Implement run')
+        assert result.stdout.startswith('{\n  "systemMessage": "Implement run')
         assert result.stdout.endswith('"\n}\n')
 
-    def test_blocks_naming_the_first_mid_flight_pr_and_how_many_more_remain(self, gate, session_id):
+    def test_reports_the_first_mid_flight_pr_and_how_many_more_remain(self, gate, session_id):
         write_state(session_id, {"phase": "tasks", "pr_label": "PR-1"}, "pr1")
         write_state(session_id, {"phase": "gates", "pr_label": "PR-2"}, "pr2")
         write_state(session_id, {"phase": "tails", "pr_label": "PR-3"}, "pr3")
 
-        reason = reason_of(gate(stop_payload(session_id)))
+        reason = hold_of(gate(stop_payload(session_id)))
 
-        assert "PR 'PR-1' is still in phase 'tasks' (2 more unit(s) still mid-flight) - the batch" in reason
+        assert "PR 'PR-1' is still in phase 'tasks' (2 more unit(s) still mid-flight)" in reason
 
-    def test_blocks_naming_the_second_pr_when_only_it_is_mid_flight(self, gate, session_id):
+    def test_reports_the_second_pr_when_only_it_is_mid_flight(self, gate, session_id):
         write_state(session_id, {"phase": "presented", "pr_label": "PR-1"}, "pr1")
         write_state(session_id, {"phase": "gates", "pr_label": "PR-2"}, "pr2")
 
-        reason = reason_of(gate(stop_payload(session_id)))
+        reason = hold_of(gate(stop_payload(session_id)))
 
-        assert "PR 'PR-2' is still in phase 'gates' - the batch" in reason
+        assert "PR 'PR-2' is still in phase 'gates'" in reason
         assert "PR-1" not in reason
 
-    def test_skips_a_corrupt_unit_and_still_blocks_on_a_valid_mid_flight_unit(self, gate, session_id):
+    def test_skips_a_corrupt_unit_and_still_reports_a_valid_mid_flight_unit(self, gate, session_id):
         write_state(session_id, "{not valid json", "pr1")
         write_state(session_id, {"phase": "tasks", "pr_label": "PR-2"}, "pr2")
 
-        assert "PR 'PR-2'" in reason_of(gate(stop_payload(session_id)))
+        assert "PR 'PR-2'" in hold_of(gate(stop_payload(session_id)))
 
     @pytest.mark.parametrize("background_tasks", [[], [{"type": "shell", "id": "bg_01JQZ5"}]],
                              ids=["empty list", "only a shell task"])
-    def test_blocks_a_mid_flight_unit_when_no_background_agent_will_wake_the_session(
+    def test_reports_a_mid_flight_unit_when_no_background_agent_will_wake_the_session(
             self, gate, session_id, background_tasks):
         write_state(session_id, {"phase": "tails"})
 
-        assert "phase 'tails'" in reason_of(gate(stop_payload(session_id, background_tasks=background_tasks)))
+        assert "phase 'tails'" in hold_of(gate(stop_payload(session_id, background_tasks=background_tasks)))
 
 
 class TestStopsThatAreAllowed:
@@ -173,39 +172,35 @@ class TestStopsThatAreAllowed:
 
 
 class TestSkippedStateFileGuard:
-    def test_blocks_naming_the_missing_state_file_and_the_marker_escape(self, gate, session_id):
+    def test_reports_the_missing_state_file_without_requesting_another_turn(self, gate, session_id):
         arm(session_id)
 
-        reason = reason_of(gate(stop_payload(session_id)))
+        reason = hold_of(gate(stop_payload(session_id)))
 
-        assert reason == (
-            f"Implement run (session {session_id}): /implement was invoked in this session, but no state "
-            f"file exists at /tmp/implement_{session_id}.json (nor any /tmp/implement_{session_id}_pr<N>.json). "
-            "The implement skill's §2.3 was skipped, so implement-loop-state.py, this Stop gate and the "
-            "compact reminder are all blind and the batch can run to the end unrecorded. Write the §2.3 "
-            "state file now - its version-4 shape is in the implement skill - before doing anything else. "
-            "If /implement is NOT running here (pre-flight aborted at §1.1 or §1.3, or the invocation never "
-            f"started the skill), clear the guard instead with: trash /tmp/implement_{session_id}.expected"
-        )
+        assert "no state file exists" in reason
+        assert f"/tmp/implement_{session_id}.json" in reason
+        assert f"/tmp/implement_{session_id}_pr<N>.json" in reason
+        assert str(marker_path(session_id)) in reason
+        assert "Write the" not in reason
 
-    def test_leaves_the_marker_armed_after_blocking_so_a_later_stop_still_blocks(self, gate, session_id):
+    def test_leaves_the_marker_armed_after_reporting_the_missing_state(self, gate, session_id):
         arm(session_id)
 
         gate(stop_payload(session_id))
 
         assert marker_path(session_id).is_file()
 
-    def test_still_blocks_when_only_a_tmp_notes_file_exists_since_notes_are_no_witness(self, gate, session_id):
+    def test_still_reports_missing_state_when_only_a_tmp_notes_file_exists_since_notes_are_no_witness(self, gate, session_id):
         arm(session_id)
         Path(f"/tmp/implement_{session_id}.md").write_text("# notes\n", encoding="utf-8")
 
-        assert "no state file exists" in reason_of(gate(stop_payload(session_id)))
+        assert "no state file exists" in hold_of(gate(stop_payload(session_id)))
 
     def test_disarms_the_marker_once_a_real_state_file_exists(self, gate, session_id):
         arm(session_id)
         write_state(session_id, {"phase": "tasks"})
 
-        assert "phase 'tasks'" in reason_of(gate(stop_payload(session_id)))
+        assert "phase 'tasks'" in hold_of(gate(stop_payload(session_id)))
         assert not marker_path(session_id).exists()
 
     def test_allows_the_stop_with_the_marker_armed_once_the_state_file_says_presented(self, gate, session_id):

@@ -11,10 +11,6 @@ link to this checkout's scripts directory, the layout the hook
 resolves the checker through, and HOME holds no .claude/scripts.
 A stub that always reports a violation would assert the filters
 away.
-
-Usage:
-  ./run-tests.py configs/agents-cli/hooks/tests/\
-check-agent-contracts-before-stop.test.py
 """
 
 import importlib

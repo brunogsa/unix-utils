@@ -20,6 +20,24 @@ Record why any checks or inputs are missing.
 For each entry in `<RUN_DIR>/validation-inventory.md`, give the result and full paths to the receipt and log, or explain why proof is unavailable.
 Give every worker that inventory, including on retries and repeated reviews.
 
+## Focused checks
+
+For [PR reviews](#github-pr), use pinned CI first. Limit local work to [authorized targeted fallback](../../pr-review/SKILL.md) for remaining gaps. Never expand fallback to a full suite.
+
+Before dispatch, run permitted cheap checks for affected behavior. On [repair rounds](../../reviewer-standards/SKILL.md), [choose a repair check](../SKILL.md#choose-a-repair-check) per original ID before each rerun or reuse. Account for every required check on the current revision before approval.
+
+Share current results through one inventory. Apply [the reuse rules](../SKILL.md#before-each-check-or-retry) before every check or retry. Record the revision, exact command, status, log and artifacts.
+
+Borrow the comparison from [Bazel remote caching](https://bazel.build/remote/caching). Explain how you verified transitive dependencies and artifact integrity.
+
+Before launch, one coordinator groups enabled gates' requirements. Skip disabled [repo-green gates](../../implement/SKILL.md), including developer opt-outs. When [local full-suite policy](../../test-standards/SKILL.md) rules out a full run, use focused local tests and PR CI for the suite when available.
+
+When required and locally eligible, run the full suite once on the final integrated revision before delivery through [check-once](../SKILL.md#run-one-check-with-check-once). Share its original receipt and complete log directly with each consumer.
+
+Each gate independently checks the runner's pinned execution identity against its requirements and verifies coverage in the log. Separate tool calls can change the environment hash. Never strip inputs or relabel receipts to force a match.
+
+On changed inputs, uncertain coverage or missing revision-specific proof, rerun through the authorized route. If blocked, report the gap. Preserve mandatory earlier checks, baseline comparisons and retries. Revalidate after edits.
+
 ## Local checkout
 
 Use the assigned clean checkout at the pinned SHA. If the review includes uncommitted edits, state that receipts cover only committed files. Never change a caller's checkout to obtain a clean tree.
@@ -34,7 +52,7 @@ Skip mutation testing during proof preparation for quality-gate. The coordinator
 
 Mark proof as unavailable if the machine lacks capacity or another problem prevents the run.
 
-Use the [check-once procedure](../SKILL.md#run-one-check-with-check-once) for each distinct check at the reviewed SHA. Record the returned status and evidence paths in the inventory.
+For each distinct execution required at the reviewed SHA, use [check-once](../SKILL.md#run-one-check-with-check-once). Record its status and evidence paths in the inventory.
 
 For receipt maintenance, see the [atomic writer](../scripts/atomic_write.py) and [runner tests](../scripts/tests/).
 
@@ -63,7 +81,7 @@ Fetch the log of a successful job if the result alone leaves its command or scop
 Verify the actual checkout SHA because a workflow can override the checkout ref.
 For a GitHub merge commit, confirm that it includes the reviewed head and record the merge SHA as the execution SHA.
 
-Use that check for behavior the merge still exercises. Flag any relevant differences from the reviewed tree.
+Credit the check only for its execution SHA. Flag any relevant differences from the reviewed tree and record missing head-specific proof.
 
 For each LCOV report, verify the workflow, checkout SHA, suite, working directory, and shard scope before using it.
 

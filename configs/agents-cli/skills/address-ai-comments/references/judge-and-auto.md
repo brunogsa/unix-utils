@@ -22,12 +22,13 @@ Hold the finding when evidence suggests the marker is wrong and the AI applied n
 
 `/address-ai-comments --auto [<path(s)>]` runs without prompting the developer.
 
-- Have the AI judge rule on every held finding. Record APPLIED, SKIPPED (<reason>) or INVALID with `ai_judge` as decider. Remove the marker only after the record exists.
+- Have the AI judge rule on every held finding. Keep the proposal and evidence under the original ID.
+  - After [verification](marker-lifecycle.md), record APPLIED, SKIPPED (<reason>) or INVALID with `ai_judge` as decider. Remove the marker only after the record exists.
   - With `--auto`, no developer marks held findings. Waiting would block the run indefinitely.
 
   - Example: for `# AI!: drop the lock here` on a function that two threads call, list both callers as evidence in the finding. Send it to the judge for a ruling.
 
-- Take the default for a setup question that has one, so `selected_reviews` is empty. The judge still checks every finding.
+- Take the default for a setup question that has one, so `selected_reviews` is empty. Keep mandatory verification and the developer's selection through repairs.
   - Why: the skill's own default is what the developer gets by pressing enter.
 
 - Stop the run with an error naming any setup question that has no default, such as `target path` when none was given.

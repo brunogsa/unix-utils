@@ -1,58 +1,58 @@
 # Metrics Lens
 
-Read the prepared report or the exact reason it is unavailable, the diff for the reviewed revisions, and the change coupling results. Use the layer map and proof logs when supplied.
+Read the report or its unavailability reason, pinned diff and change coupling results. Use any supplied layer map and proof logs.
 
-Write only to the run directory. The coordinator sets up tools and runs measurements.
+Write only in the run directory. The coordinator handles tooling and measurement.
 
 ## 1. Read the measurement status
 
-Use the prepared JSON for a numeric report. Include omitted measurements in the availability summary.
+Report numeric results from the prepared JSON. List omitted measurements in the availability summary.
 
-If the report is unavailable, write `<RUN_DIR>/review_metrics_<timestamp>.md` with the reviewed scope, reason, and change-coupling status.
+If unavailable, write scope, reason and change-coupling status to `<RUN_DIR>/review_metrics_<timestamp>.md`.
 
-Write the judge file below in both cases. Unmeasured values never count as passes.
+Always write the judge file. Unmeasured values never pass.
 
 ## 2. Judge PR size and static performance
 
-Report the full PR file count or its unavailability reason in the metrics verdict regardless of source measurement status. Above 32 files, explain what drives the count.
+Always report the full PR file count or explain its absence, even without source measurements. Explain counts above 32.
 
-A Recommended `[metrics]` finding needs a specific split into independently reviewable changes or duplicated logic worth consolidating.
+A Recommended `[metrics]` finding needs a specific independently reviewable split or duplication worth consolidating.
 
-A large count may be justified by code connecting related components, files that group and re-export symbols, or related tests.
+Related tests, integration code and re-exports can justify large counts.
 
-In the verdict, treat issues outside the incremental review patch as advice only.
+Keep issues outside the incremental patch advisory.
 
-Use the prepared diff to trace the affected code and estimate its likely workload. Flag performance problems the change introduces or makes significantly worse.
+Trace the prepared diff and estimate workload. Flag new or substantially worse performance problems.
 
-Cite the operation and the input size, rate, or resource lifetime that makes it costly.
+Cite the operation and relevant input size, frequency or resource lifetime.
 
 ### What to inspect
 
-- Look for one database or API call per item when an existing batch interface can provide equivalent results.
+- Per-item database or API calls with an equivalent batch interface.
 
-- Look for a full-collection scan repeated for each item when an index built once would avoid repeated work.
+- Repeated full scans that a single index could replace.
 
-- Check for synchronous I/O on busy request paths and large objects serialized all at once when streaming would help.
+- Synchronous I/O on busy request paths or large objects serialized together where streaming would help.
 
-- Look for buffers, caches, listeners or subscriptions that keep growing without limits or cleanup.
+- Buffers, caches, listeners or subscriptions growing without limits or cleanup.
 
-- Check whether the change bypasses an existing cache or sends more work to another resource, such as a database or service.
+- Bypassed caches or extra load on other resources such as a database or service.
 
 ### How to route findings
 
-Report a performance finding only when the operation and workload support it. Send incorrect behavior under large inputs to correctness review.
+Require evidence of the operation and workload. Route incorrect behavior on large inputs to correctness review.
 
-Send architecture or naming suggestions to refactor-check. If a measured finding has the same root cause, add the performance evidence to that finding.
+Route architecture and naming to refactor-check. Attach performance evidence to any measured finding with the same cause.
 
-Base findings on inspection. Cite shared measurements when they establish the effect. Do not run a benchmark or a command from a PR checkout.
+Inspect code and cite relevant shared measurements. Never benchmark or run commands from a PR checkout.
 
-If the diff leaves workload or impact unclear, describe the uncertainty without claiming a measured regression.
+Describe uncertain workload or impact without claiming a measured regression.
 
-For a distinct performance issue, write one `[metrics]` finding with no record key. Include change coupling only as advice in the rendered report. Leave it out of the reviewer’s findings.
+Give each distinct performance issue one `[metrics]` finding without a record key. Keep change coupling advisory, only in the rendered report.
 
 ## 3. Render numeric results
 
-Apply [split-exception rules](split-exceptions.md) to any claimed exception before generating the report. Run the supplied renderer from the root of the reviewed worktree using the prepared report.
+Apply [split-exception rules](split-exceptions.md) to claimed exceptions first. Run the supplied renderer on the prepared report from the reviewed worktree root.
 
 ```sh
 ~/unix-utils/configs/agents-cli/scripts/render-metrics-verdict.py \
@@ -60,15 +60,15 @@ Apply [split-exception rules](split-exceptions.md) to any claimed exception befo
   [--exceptions <RUN_DIR>/metrics-exceptions.json] --out-dir <RUN_DIR>
 ```
 
-Run the renderer only when numeric measurements exist. An exit code of 2 means the renderer failed. Add the coupling status to the final report through the coordinator, leaving numeric output untouched.
+Render only numeric measurements. Exit 2 means failure. Have the coordinator add coupling status to the final report without changing numeric output.
 
 ## 4. Rule measured records
 
-- Check whether someone split a function into empty helpers or helpers called only once just to lower its score.
+- Check for empty or single-use helpers extracted solely to lower a function's score.
 
-- Check coverage and CRAP records against each uncovered path and its triggering scenario. Preserve the record key when merging with a testing finding about the same missing behavior.
+- Check coverage and CRAP against each uncovered path and trigger. Preserve the key when merging into a matching testing finding.
 
-- Inspect every copy of duplicated code over the limit. Apply the code-standards rule for extracting helpers. Cite the record when a helper improves readability and gives readers less to remember.
+- Inspect every over-limit duplicate. Apply code-standards to helper extraction. Cite the record when a helper improves readability and reduces what readers must remember.
 
 - Violations of hard limits block the commit. These cover `dead_code`, `dependency_direction`, `unused_code`, `type_errors`, and function limits.
   - Confirm and cite each real violation. Never dismiss a real violation as acceptable.
@@ -77,7 +77,7 @@ Run the renderer only when numeric measurements exist. An exit code of 2 means t
 - Review the advisory metrics `code_duplication`, `test_duplication`, `type_casts`, `mutation`, and `entangled_tests`.
   - Each gets a finding or a dismissal with the evidence that settles it.
 
-- If any record reports a missing tool, crash or timeout, write a failing finding. Never count it as a pass.
+- Report missing tools, crashes and timeouts as failures.
 
 - For `dead_code` (hard), follow [metrics candidates](metrics-candidates.md) to confirm no caller exists.
   - Always report confirmed dead code as a finding. If a refactor finding names the same symbol, use the record as evidence for it.
@@ -105,17 +105,17 @@ Run the renderer only when numeric measurements exist. An exit code of 2 means t
 
   - Running out of the allotted time leaves the measurement incomplete and warrants only an advisory note. Genuine tool failures and missing required coverage still fail.
 
-- When dismissing a record, cite the evidence that makes a fix unnecessary. Leave decisions about proposed changes to declared limits or opt-outs to the human.
+- Justify every dismissal with evidence. Only the human decides changes to declared limits or opt-outs.
 
 ## 5. Return advisory observations
 
-Return the coupling output and exit status unchanged. The coordinator reports them even when numerical measurement or judgment failed.
+Return coupling output and exit status unchanged. The coordinator reports both even if measurement or judgment fails.
 
 ## 6. Judge file
 
 Write `<RUN_DIR>/metrics-judge_<timestamp>.md` with a `## Findings` section. A result without findings says `No metrics findings.` beneath that heading.
 
-Every applicable numeric record gets one finding or one dismissal. Use the [finding format](../../../formats/finding/FORMAT.md) and list the record keys after the finding heading.
+Give each applicable numeric record one finding or dismissal. Follow the [finding format](../../../formats/finding/FORMAT.md). List record keys after the heading.
 
 ```markdown
 ### N. <farol> [<Severity>][metrics] <title>
@@ -124,6 +124,6 @@ Every applicable numeric record gets one finding or one dismissal. Use the [find
 
 Write each dismissal under `## Dismissed records` as ``- `<key>`: <reason>``. Any supplied observation about the repository’s tooling may become a `[metrics][Harness]` finding.
 
-Static findings and observations need a key only when a record in the prepared report supports them.
+Static findings and observations need keys only for matching records in the report.
 
-Return both verdict paths. The main session runs the record-coverage checker once per candidate judge file. If it fails, correct the judgment using the same numeric report.
+Return both verdict paths. The main session checks record coverage once per candidate judge file. Correct failures against the same numeric report.

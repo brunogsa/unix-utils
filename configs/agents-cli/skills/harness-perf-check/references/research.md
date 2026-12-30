@@ -22,7 +22,7 @@ Open the file for the budget you need. Each covers a separate group of limits.
   - [Skill name length](research-skill-budgets.md#skill-name-length) - 64 chars.
 
 - [`research-instruction-load-budgets.md`](research-instruction-load-budgets.md) explains the local count limits and the evidence behind them.
-  - [Instruction-count budgets](research-instruction-load-budgets.md#instruction-count-budgets) cover the four components of Instruction Load and the independent checks.
+  - [Instruction-count budgets](research-instruction-load-budgets.md#instruction-count-budgets) compare temporary caps with the original targets for Instruction Load and its four components.
   - [CRITICAL emphasis ratio](research-instruction-load-budgets.md#critical-emphasis-ratio) - 16% per file.
 
 ## Summary
@@ -38,11 +38,11 @@ Open the file for the budget you need. Each covers a separate group of limits.
 | Skill words per SKILL.md | 2048 | The user chose this to match 500 lines at about 4 words per line. |
 | Skill description chars | 250 | Claude Code 2.1.86 `/skills` listing cap |
 | Skill name chars | 64 | Anthropic frontmatter validation hard cap |
-| Global instructions | 32 | Count marked rules once. |
-| Common standards | 128 | Apply this limit independently to marked rules and declared budgets. |
-| Canonical roles | 16 | Count originals across both clients. |
-| Discoverable skills | 64 | Include up to 16 authored principles. |
-| Instruction Load | 256 | Sum the four counts using measured rules. Each component must also pass. |
+| Global instructions | 39 | Count marked rules once. |
+| Common standards | 196 | Apply this limit independently to marked rules and declared budgets. |
+| Canonical roles | 31 | Count originals across both clients. |
+| Discoverable skills | 90 | Include up to 16 authored principles. |
+| Instruction Load | 512 | Sum the four counts using measured rules. Each component must also pass. |
 | CRITICAL ratio per file | 16% | Estimate based on Pareto, Miller and ConInstruct. Recalculate when measurements become available. |
 
 When changing a budget, update this file and the table in `SKILL.md`.

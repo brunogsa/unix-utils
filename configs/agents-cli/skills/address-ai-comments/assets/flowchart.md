@@ -89,8 +89,9 @@ flowchart TD
 flowchart TD
   n4c1["4c1. Read the authenticated user's draft with /pending-pr-review"]:::skill
   n4c1 --> n4c2["4c2. Match staged originals, recover pending records and prepare precise operations"]
-  n4c2 --> n4c3["4c3. Dispatch reviewer on marks, answers and edits · agent-pinned · serial · foreground"]:::dispatch
-  n4c3 --> n4c4["4c4. Hold unsupported operations and capture each plan with /record-learning"]:::skill
+  n4c2 --> n4c3["4c3. Review each exact plan with reviewer · agent-pinned · serial · foreground"]:::dispatch
+  n4c3 -->|"Independently confirmed, authorized repair"| n4c2
+  n4c3 -->|"Pass or hold"| n4c4["4c4. Hold unsupported operations and capture each plan with /record-learning"]:::skill
   n4c4 -->|"Capture succeeded"| n4c5["4c5. Apply supported edits in safe order through /pending-pr-review"]:::skill
   n4c5 -->|"Concurrent change"| n4c2
   n4c5 -->|"Readback verified"| n4c6["4c6. Complete verified outcomes and report remaining markers without submitting"]:::state
@@ -139,13 +140,15 @@ Reuse existing findings for duplicates. Act only on findings without an outcome.
 flowchart TD
   n16(["16. Recorded findings and complete tasklist"]):::start
   n16 --> n17{"17. Step 4 · Does any AI? question remain?"}
-  n17 -->|"Yes"| n17a["17a. Dispatch reviewer on all proposed answers · agent-pinned · serial · foreground"]:::dispatch
-  n17a --> n17b["17b. Close supported answers, record them, then strip. Keep unresolved marks"]:::state
+  n17 -->|"Yes"| n17a["17a. Recheck all proposed answers with reviewer · agent-pinned · serial · foreground"]:::dispatch
+  n17a -->|"Confirmed repair permitted"| n17a
+  n17a -->|"Pass or hold"| n17b["17b. Close supported answers, record them, then strip. Keep unresolved marks"]:::state
   n17b --> n18["18. Report all answers and gaps with cluster and file locations"]
   n17 -->|"No"| n18
   n18 --> n19{"19. Does a cluster still have an action or note to resolve?"}
   n19 -->|"Yes"| n19a["19a. Prepare decisions and actual changes using developer marks and hold rules"]
-  n19a --> n19b["19b. Dispatch reviewer on the cluster and its diff · agent-pinned · serial · foreground"]:::dispatch
+  n19a --> n19b["19b. Review the cluster and diff with reviewer · agent-pinned · serial · foreground"]:::dispatch
+  n19b -->|"Confirmed repair permitted"| n19a
   n19b -->|"Held or unsupported"| n19b1["19b1. Keep the marker and report the reason"] --> n19
   n19b -->|"Supported"| n19c["19c. Commit each applied change alone and record its outcome"]:::state
   n19c --> n19d["19d. Append the learning record for the closed finding"]:::state
@@ -223,7 +226,7 @@ def check_pending_review(url):
     draft = read_authenticated_draft(url)                         # 4c1 ·
     while True:
         plans = recover_and_prepare_operations(draft)             # 4c2 ·
-        judgments = dispatch_reviewer_for_new_or_changed_plans(plans)  # 4c3 ·
+        judgments = independently_confirm_and_recheck_permitted_plan_repairs(plans)  # 4c3 ·
         if not hold_unsupported_and_capture(plans, judgments):    # 4c4 ·
             return stop_before_writing("capture failed")          # 4c7 ·
         draft = apply_supported_operations_and_read_back(plans)   # 4c5 ·
@@ -249,13 +252,13 @@ def gather_findings_from_persisted_setup(state):
 def resolve_clusters(findings):
     answers = []
     if findings.has_unanswered_questions():                       # 17 · Step 4
-        rulings = dispatch_reviewer_for_answers(findings.questions)  # 17a ·
+        rulings = confirm_and_recheck_authorized_answer_repairs(findings.questions)  # 17a ·
         answers = record_supported_answers_then_strip(rulings)    # 17b ·
     report_answers_and_gaps_with_locations(answers)               # 18 ·
 
     for cluster in findings.action_and_note_clusters():           # 19 ·
         changes = prepare_decisions_and_changes(cluster)          # 19a ·
-        rulings = dispatch_reviewer_for_changes(changes)          # 19b ·
+        rulings = confirm_and_recheck_permitted_changes_with_fresh_reviewers(changes)          # 19b ·
         for finding, outcome in rulings:
             if outcome.held_or_unsupported:
                 retain_marker_and_report_hold(finding)           # 19b1 ·

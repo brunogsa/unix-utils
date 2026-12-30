@@ -8,15 +8,15 @@ Run `~/unix-utils/configs/agents-cli/scripts/prune-runtime.py skills/quality-gat
 
 ## The drain scope
 
-The drain is the set of tasks this run processes together. Include Scout, Side and Harness items if they meet either condition.
+Limit the drain to this repo and branch. Before filtering by goal, [check origin](../../scout-review/SKILL.md) for every relevant pending Scout, including older off-goal Scouts without a run ID. Process Scout, Side and Harness items together if either condition holds.
 
-- The TaskList metadata includes a review run ID, the item predates this drain and it belongs to this run's repo and branch.
+- The item predates this drain and carries a review run ID.
 
-- The item is an older in-goal item with no run ID. Apply [the Scout classification rules](../../scout-review/SKILL.md) to all three kinds.
+- An older item without a run ID serves the goal or records a confirmed regression.
 
 Exclude Harness items whose metadata records the kind as `confirmation-path`.
 
-Leave out-of-scope items untouched. Report other repos' or branches' items only as `left: <n> items from other reviews`.
+Report only the regression. Keep any unrelated inherited portion pending as a Scout outside the verdict and drain. Hold uncertain origin pending and record missing evidence in the ledger. Leave other excluded items untouched. Report other repos' or branches' items only as `left: <n> items from other reviews`.
 
 List other items filed after the drain starts by ID in the verdict file. The next gate identifies them by run ID.
 
@@ -41,15 +41,12 @@ An item's second mark (`[Important]`, `[Recommended]`, `[Nit]`) becomes the find
 - If the second mark is missing or malformed, use the [Scout mark definitions](../../task-standards/SKILL.md) to assign severity before applying any drop rule.
   - The finding body notes "second mark missing".
 
-Decide how to handle each item based on its kind and where the defect arose.
+Compare the pinned base and reviewed revision with the same inputs and conditions. Use the immediate parent for stacked PRs. Record both results. Reuse a matching Scout finding and preserve its task ID to avoid double selection.
 
-- **Scout about an issue this change introduced**. Write a finding at the marked severity without `[Pre-Existing]`, or a `SKIPPED (<reason>)` line.
+- **New or worsened Scout or Side defect**. Write a `[scout]` finding at the marked severity for the delta only, or a `SKIPPED (<reason>)` line. Keep any inherited portion distinct.
 
-- **Side about a defect this change introduced**. Write a finding at the marked severity and tag it `[scout]`. The fix step selects it for this PR.
-
-- **Scout or Side defect already on the default branch**. Write a `[Pre-Existing]` finding, such as `[Important][Pre-Existing][scout]`, or a `SKIPPED (<reason>)` line.
-  - When it is unclear whether the defect is already on the default branch, the finding gets no marker.
-  - Still convert an `[Important]` Scout even if the diff never reaches its module. Reach alone never justifies dropping an item.
+- **Unchanged in-goal Scout or Side defect**. Add `[Pre-Existing][scout]` after severity for [separate selection](fix-judge.md), or write a `SKIPPED (<reason>)` line.
+  - Keep the task live through triage and deferral, even when a duplicate or Nit limit removes its heading.
 
 - **Side that requests work without identifying a defect**. Never write a finding. Append the request to `tasklist.md` through `offload-tasklist` and report `offloaded: work request #<id>`.
 
@@ -65,10 +62,10 @@ Use only the four drop reasons below for `SKIPPED (<reason>)` lines. Write one l
 
 - `SKIPPED (already fixed)`, `SKIPPED (duplicate of finding <n>)` and `SKIPPED (invalid: <evidence>)`.
 
-- Use `SKIPPED (pre-existing Nit)` only for a `[Nit]` Scout or `[Nit]` Side defect already on the default branch and within the drain scope.
+- Use `SKIPPED (pre-existing Nit)` only for an unchanged inherited `[Nit]` Scout or Side defect within the drain scope.
 
 Put these lines and any dropped findings that came from tasks under `## Dropped`.
-- If the Nit limit drops a finding that came from a task, delete the item and leave one Dropped line naming its task ID and the Nit limit as the reason.
+- When the Nit limit drops a task finding, name the task ID and the limit in one Dropped line. Apply the usual deletion safeguards.
 
 ## Write each outcome
 
@@ -82,9 +79,11 @@ Put done entries under `## Items done` after all findings.
 
 ## Offload before deleting
 
-In the following cases, append the item to `tasklist.md` through `offload-tasklist`'s append path before deleting it.
+Keep inherited tasks until an approved separate repair passes verification or an authorized offload succeeds. Reacquire the lock and recheck the live entry before a later update.
 
-- It became a `[Pre-Existing]` finding, with a pointer to the verdict file, the finding number, and the finding's `finding_id` and `catch_position`.
+Append the following items to `tasklist.md` through `offload-tasklist`'s append path before deleting them.
+
+- An authorized offload of an unresolved inherited defect. Include the verdict path, number, `finding_id` and `catch_position` when available.
   - The run that later fixes the issue reuses these identifiers in `record-learning`.
 
 - It is a work request.

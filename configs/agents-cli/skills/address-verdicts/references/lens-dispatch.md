@@ -2,7 +2,9 @@
 
 ## Routes
 
-The [test-driven-development skill](../../test-driven-development/SKILL.md) runs three agents in order. The TDD chain starts with `tdd-test-writer`, followed by `tdd-red-verifier` (RED commit) and `tdd-green-coder` (GREEN commit).
+Before dispatching §4 workers to run repair checks, including corrections, [choose a repair check](../../proof-review/SKILL.md) per authorized original ID. Pass the reviewed plan, revision and selected command to the worker. Repeat before reruns. Preserve each route's required checks.
+
+The [test-driven-development skill](../../test-driven-development/SKILL.md) runs three agents in order. The TDD chain starts with `tdd-test-writer`, followed by `tdd-red-verifier` (RED proof) and `tdd-green-coder` (GREEN commit).
 
 - **`test-sdd`** → the TDD chain.
   - Dispatch only findings from `~/unix-utils/configs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>`. Leave the omitted unplanned-tests finding unannotated.
@@ -36,7 +38,7 @@ The [test-driven-development skill](../../test-driven-development/SKILL.md) runs
   - Lenses can identify one defect. Sharing a file, symptom or runner alone does not prove both fixes.
 
 - Batch ready units across lenses when one focused command can run all their tests with the same setup. Aim for about 10 units per batch.
-  - Sharing RED and GREEN saves runner startups while keeping each independent patch in its own commit.
+  - Keep each independent task separate. A shared run saves runner startups for findings that need the same change.
 
 - If a test needs an earlier fix to fail for the intended reason during RED, schedule its unit in a later batch.
 
@@ -44,8 +46,8 @@ The [test-driven-development skill](../../test-driven-development/SKILL.md) runs
 
 - Keep `refactor` and `direct-coder` dispatches on their own routes, with one commit per finding. Give refactor workers the baseline receipt inputs from [`validation-receipts.md`](validation-receipts.md).
 
-- For TDD, dispatch the ordered units through the chain, one layer at a time, with the shared command.
-  - Ask for every finding's status, RED and GREEN SHAs, covering test and evidence path.
+- For TDD, give the task coordinator all its cases together with the shared command. Follow [the task cycle](../../test-driven-development/SKILL.md).
+  - Record each finding's status, covering check, evidence path and GREEN SHA. Include the RED SHA or the independent temporary approval and its pinned HEAD.
 
   - A proved duplicate shares the unit's SHAs and proof.
 

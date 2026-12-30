@@ -6,50 +6,52 @@ user-invocable: false
 
 # Test-Driven Development
 
-Use this TDD/BDD cycle for plan-driven work.
+Give each task one coordinator. Follow [three-step dispatch](references/three-step-dispatch.md) to keep test writing, independent RED verification and implementation separate.
 
 **Load `test-standards` before writing the first test**. It covers titles, mock data, parametrized suites and anti-patterns. Use it to choose integration, unit, e2e or manual tests.
 
-**Bug fixes follow the same discipline.** Start with a RED regression test that reproduces the bug.
-
-Confirm it fails for the right reason, then fix until it goes GREEN. Load `debug-standards` for the full rule.
+**Reproduce bugs before fixing them.** Apply [debug standards](../debug-standards/SKILL.md). Keep a permanent regression test unless the [temporary check exception](#temporary-regression-checks) applies.
 
 ---
 
 ## Green baseline first
 
-Before writing any new test, confirm the existing suite and lint already pass.
+Apply [fast checks](../test-standards/SKILL.md) before the baseline. Confirm the existing suite and lint pass before writing tests.
 
 If you start with a failing suite, you can mistake an existing failure for a regression.
 
-If the existing checks fail, follow `debug-standards` to stash the suspect files and rerun the checks. Isolate that failure before adding your own failing test.
+If the existing checks fail, use [debug standards](../debug-standards/SKILL.md) to isolate the failure without disturbing unrelated edits. Record existing failures before adding your own failing test.
 
 ---
 
-## The cycle: RED → GREEN → REFACTOR, most forcing case first
+## One RED and one GREEN per task
 
-1. **Design integration test titles** and review them with the user before coding.
-   - You can also design tests for pure helpers you already know you need, such as normalizers, parsers and validators.
-   - Design tests for other helpers when you need them. Designing them earlier forces you to choose signatures too soon.
+A task can span several components and contain any number of units. A unit describes a behavior with one or more cases. Keep a separate expected result for each case so one failure cannot hide a missing check.
 
-2. **Start with the case that requires the most real logic.** Starting with trivial cases encourages an implementation that handles only those cases.
+1. **Plan** the integration test titles. Use the approved plan or the caller's authorized automatic review. Otherwise review the titles with the user before coding. Include known helper behavior and regression cases.
 
-3. **RED**. Write the test and run it. Confirm that missing behavior caused the failure. Rule out typos, missing imports and setup errors.
+2. **RED**. Write all planned tests together. Run affected fast checks, including applicable type checks on tests and stubs, before the load check. Type errors never count as RED.
 
-4. **GREEN**. Implement just enough to pass. If you need a helper, write its failing test first (RED), then implement the helper (GREEN).
+   The independent verifier [reviews assertions](../test-standards/SKILL.md), rules out typos, missing imports and setup errors, then confirms each intended mismatch before committing once.
+
+3. **GREEN**. Implement only the required behavior. Repeat applicable fast checks, including production type checks. Verify the same cases together and commit once they all pass.
    - Load `code-standards` before editing production code to check for magic values, premature abstractions and missing constants.
    - Load `code-comment-standards` when adding a comment or docstring.
    - Load `logging-standards` when adding a log statement.
 
-5. **Repeat** for the next case, building on what exists.
+4. **REFACTOR** in a separate commit when cleanup is needed. Load `commit-standards` for the message and commit boundaries, and `code-standards` for the cleanup.
 
-6. **Write the integration test bodies** once the core logic works.
+Keep both commits, all test titles, the raw failure log and the RED and GREEN results for every case.
 
-7. **REFACTOR** in a separate commit. Load `commit-standards` for the message and commit boundaries, and `code-standards` for the cleanup.
+Correct rejected tests before proceeding. Start another RED for newly discovered behavior or a confirmed repair that needs new coverage. Repair implementation failures against the accepted tests in GREEN.
 
-For delegated tests, keep the verifier's RED commit and raw failure log with the GREEN commit. For tests you run yourself, record both commits, both test titles and why the RED run failed.
+---
 
-When assigning RED-GREEN work to subagents, follow the three steps in [`references/three-step-dispatch.md`](references/three-step-dispatch.md).
+## Temporary regression checks
+
+For a bug that needs disproportionate setup to test permanently, follow [temporary regression checks](references/temporary-regression-checks.md). A repeatable check and independent approval replace the test commit. All planned permanent tests remain mandatory.
+
+Keep the same three roles. Require the intended failure before implementation and the identical check passing before commit. If the failure cannot be demonstrated, hold the affected fix.
 
 ---
 

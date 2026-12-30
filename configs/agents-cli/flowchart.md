@@ -397,7 +397,13 @@ It returns `BLOCK` if it cannot complete the check or any addition fails. Otherw
 
 ### Claude stop checks
 
-Claude registers `run-session-stop-checks.py` on Stop, which calls the coverage hook. Codex has a Stop hook for tmux attention. For coverage in Codex, run the same stable command directly from the checkout, `scripts/check-spec-and-plan.py coverage <plan> [<spec>]`, using the harness scripts directory. [Claude registration](settings.json) · [Codex registration](codex/hooks.json) · [Coverage command](scripts/check-spec-and-plan.py)
+Both clients check whether a verified standalone run qualifies for one continuation. Native goals keep control. The tmux hook still signals when Codex needs attention.
+
+[Claude](settings.json) runs the coverage hook through `run-session-stop-checks.py` on Stop. In [Codex](codex/hooks.json), run [the same coverage check](scripts/check-spec-and-plan.py) from `configs/agents-cli`.
+
+```sh
+scripts/check-spec-and-plan.py coverage <plan> [<spec>]
+```
 
 ```mermaid
 flowchart TB
@@ -419,13 +425,42 @@ flowchart TB
     n4 -->|"Runs gates in sequence before the done notification"| n5
     n5 -->|"Checks changed agent definitions at handoff"| n6
     n6 -->|"Validates definitions against the agent contract"| n7
-    n5 -->|"Keeps unfinished implementation work active"| n3
-    n3 -->|"Identifies the unfinished batch step"| n8
+    n5 -->|"Checks for unfinished implementation work"| n3
+    n3 -->|"Reads task and review eligibility"| n8
+    n5 -->|"Rechecks authority before continuing"| n14{{"supervise-execution.py"}}
     n5 -->|"Checks spec and plan coverage at handoff"| n9
     n9 -->|"Invokes coverage with the plan and optional spec"| n10
     n5 -->|"Blocks handoff when a script move left a broken reference"| n11
     n11 -->|"Checks script paths for dangling references"| n12
     n5 -->|"Notifies after gates pass and implementation and background work are idle"| n13
+```
+
+### One continuation for verified work
+
+```mermaid
+flowchart TB
+    n1[/"Claude Stop after the other checks"/]
+    n2[/"Codex Stop"/]
+    n3{{"supervise-execution.py"}}
+    n4{"Approved revision and supervised run?"}
+    n5["Leave unrelated work alone"]
+    n6{"Native goal?"}
+    n7["Leave recovery to the client"]
+    n8{"Verified authority, work and reply channel?"}
+    n9["Explain the hold on this operation"]
+    n10{"Reserved this step and rechecked authority?"}
+    n11["Request one continuation in this session"]
+    n1 --> n3
+    n2 --> n3
+    n3 --> n4
+    n4 -->|"No"| n5
+    n4 -->|"Yes"| n6
+    n6 -->|"Yes"| n7
+    n6 -->|"No"| n8
+    n8 -->|"Unknown or no"| n9
+    n8 -->|"Yes"| n10
+    n10 -->|"No"| n9
+    n10 -->|"Yes"| n11
 ```
 
 ## Review a pull request
@@ -1039,7 +1074,12 @@ flowchart TB
     n8["pr-proof-section"]
     n9["rate-change-risk"]
     n10[["mermaid-fixer"]]
-    n1 -->|"Dispatches opted-in batch PR composition"| n2
+    n1 -->|"Request the checked draft once"| n2
+    n1 -->|"Record intent before the first authorized write"| n3
+    n1 -->|"Check each repeat, including resume"| n11{{"reconcile-publication.py"}}
+    n11 -->|"Publish only the reserved action"| n3
+    n11 -->|"Exact match"| n12["Record the existing PR"]
+    n11 -->|"Conflict or unknown"| n13["Hold this operation"]
     n3 -->|"Dispatches to summarize the compared revisions"| n4
     n3 -->|"Dispatches to draft the description"| n5
     n3 -->|"Dispatches to fit and validate the template"| n6
@@ -1351,7 +1391,7 @@ flowchart TB
     Claude -->|"Prepares and restores context"| Startup["Session start and compaction"]
     Codex -->|"Prepares and restores context"| Startup
     Claude -->|"Runs checks before notifying on stop"| Stop["Claude stop checks"]
-    Claude -->|"Updates attention and handles failed turns"| Tmux["tmux attention and recovery"]
+    Claude -->|"Updates attention and titles"| Tmux["tmux attention and titles"]
     Codex -->|"Updates attention and titles"| Tmux
 ```
 
@@ -1471,7 +1511,41 @@ flowchart TB
     n15 -->|"Prioritizes reloading this workflow if still needed"| n13
 ```
 
-### tmux attention and recovery
+### Reporting interrupted work on open or resume
+
+```mermaid
+flowchart TB
+    n1[/"Claude and Codex open or resume"/]
+    n2{{"report-execution-state.py"}}
+    n3{"Approved revision?"}
+    n4{"Can we verify the matching run?"}
+    n5["Report missing evidence without restarting"]
+    n6{"Delivery of this warning confirmed?"}
+    n7["Show the last verified step, recoveries and outstanding needs"]
+    n8["Leave unrelated work alone"]
+    n9["Suppress only the matching warning"]
+    n10{"Child startup or new chat without a supervised run?"}
+    n11{"Known pause, cancellation or completion?"}
+    n12["Use the known state"]
+    n13{"Unfinished work and matching abnormal exit?"}
+    n14["Identify the confirmed crash"]
+    n15["Keep the cause unconfirmed"]
+    n1 --> n2 --> n3
+    n3 -->|"No"| n8
+    n3 -->|"Yes"| n10
+    n10 -->|"Yes"| n8
+    n10 -->|"No"| n4
+    n4 -->|"No"| n5
+    n4 -->|"Yes"| n11
+    n11 -->|"Yes"| n12 --> n6
+    n11 -->|"No"| n13
+    n13 -->|"Yes"| n14 --> n6
+    n13 -->|"No"| n15 --> n6
+    n6 -->|"No or unknown"| n7
+    n6 -->|"Yes"| n9
+```
+
+### tmux attention and titles
 
 ```mermaid
 flowchart TB
@@ -1487,9 +1561,6 @@ flowchart TB
     n10{{"post-codex-tmux-attention-state.py"}}
     n11[/"Claude Notification"/]
     n12{{"post-tmux-attention-notification.py"}}
-    n13[/"Claude StopFailure"/]
-    n14{{"post-resume-prompt-after-api-error.py"}}
-    n15[/"Claude Stop"/]
     n1 -->|"Prompts the session to name its tmux window"| n2
     n1 -->|"Resets the title compaction counter"| n3
     n4 -->|"Releases window title ownership"| n3
@@ -1499,8 +1570,6 @@ flowchart TB
     n8 -->|"Bumps the title compaction counter"| n3
     n9 -->|"Signals attention or idle state"| n10
     n11 -->|"Signals that user attention is needed"| n12
-    n13 -->|"Schedules a bounded tmux retry for transient API errors"| n14
-    n15 -->|"Clears the consecutive retry counter"| n14
 ```
 
 ### Live state and handoff files have different owners

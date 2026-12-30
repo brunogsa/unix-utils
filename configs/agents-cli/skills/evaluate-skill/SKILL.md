@@ -7,6 +7,8 @@ description: "Run skill evals to diagnose missed triggers, grade outputs, compar
 
 The [flowchart](assets/flowchart.md) is for human readers. Never load it into model context.
 
+Apply [reviewer standards](../reviewer-standards/SKILL.md) to grading. Follow [shared dispatch](../dispatch-and-verify-agent/SKILL.md) to send applicable reviewer and masking instructions in each grader's first message, separate from the prompt and evidence.
+
 ## 1. Choose the test
 
 Identify the target skill, client and question. Ask for missing inputs. With `--auto`, use setup defaults, report an error for missing inputs without defaults and let a fresh AI judge make the remaining decisions.

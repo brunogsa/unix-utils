@@ -28,7 +28,7 @@ Verify the current PR head. Ask [select-review-threads](../../select-review-thre
 Check the returned history for a previous delivery before deciding how to handle a changed conversation.
 Only an unchanged open target can receive a new reply. A changed conversation requires a fresh verdict and judgment.
 
-If the authenticated account's latest comment already matches the exact signed draft, record its URL as delivered. Skip posting it again.
+If the authenticated account's latest comment already matches the exact signed draft, save its [delivery receipt](#delivery-receipt) and skip posting it again.
 
 If the thread's latest comment is a verified signed reply that differs from the draft, hold the target unless [completion verification](auto-completion.md) identified that exact older reply as incomplete.
 
@@ -45,11 +45,15 @@ gh api graphql -f query='
 mutation($tid: ID!, $body: String!) {
   addPullRequestReviewThreadReply(
     input: { pullRequestReviewThreadId: $tid, body: $body }
-  ) { comment { url } }
+  ) { comment { id url } }
 }' -f tid='<thread_id>' -F body=@<exact-body-file>
 ~~~
 
-Record the returned URL before moving to the next reply. If the result is unclear, reread the thread before retrying. Record delivery if the exact body is there.
+## Delivery receipt
+
+Save the reply's GraphQL node `id` and `url` before moving to the next reply. Return both to the watch. Use the reply node's `id` for `reply_id` even when the source comment uses `fullDatabaseId`.
+
+If the result is unclear or either field is missing, reread the thread before retrying. Verify the author, target and exact signed body. Save both fields from the matching reply. Hold an ambiguous match or incomplete receipt without reposting.
 
 Retry a transient failure once, only if the thread remains open and its history and PR head are unchanged. If retrying is unsafe or fails, leave the reply pending.
 

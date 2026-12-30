@@ -7,6 +7,8 @@ description: "Review a branch diff for AGENTS.md or CLAUDE.md compliance and aud
 
 Check whether the branch follows the instructions in effect at the merge base. Review proposed changes to those instructions and write a verdict a reviewer can act on.
 
+Apply [reviewer standards](../reviewer-standards/SKILL.md) to instruction conflicts and their evidence.
+
 ## Usage
 
 `/agents-md-review [--auto] [--base-ref <ref>] [--out-dir <directory>]`

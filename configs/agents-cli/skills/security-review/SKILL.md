@@ -7,6 +7,8 @@ description: "Review changed code for unsafe trust boundaries, missing authoriza
 
 ## 1. Accept or prepare the review inputs
 
+Use [reviewer standards](../reviewer-standards/SKILL.md) when assessing risk and checking mitigations.
+
 If assigned this review, check the supplied context and report path against the [review leg contract](../prepare-review-context/SKILL.md). Report missing or unusable inputs as a failure. Otherwise continue at step 2.
 
 For a standalone review, act as coordinator. Run /prepare-review-context for the scope and report path. Follow its coordinator instructions for shared evidence.

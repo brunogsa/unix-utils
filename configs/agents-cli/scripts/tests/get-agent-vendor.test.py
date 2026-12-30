@@ -1,11 +1,3 @@
-"""Blackbox CLI tests for get-agent-vendor.py.
-
-Usage, from the repo root:
-  ./run-tests.py \
-    configs/agents-cli/scripts/tests/\
-get-agent-vendor.test.py
-"""
-
 import importlib
 import json
 import os

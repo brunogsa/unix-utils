@@ -3,7 +3,7 @@ name: test-standards
 description: "Use when writing or reviewing tests, choosing what to run locally or in CI, or investigating flaky tests and regressions."
 user-invocable: false
 words-budget: 4096
-instructions-budget: 52
+instructions-budget: 55
 ---
 
 # Test standards
@@ -43,7 +43,7 @@ Use `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py` for the 
   - [Why] Integration tests survive internal refactors and exercise the path the caller takes.
 
 - [Instruction] Default to lightweight mocks or fakes for external I/O. Use an emulator or real test service when the behavior depends on details the double cannot reproduce.
-  - [Why] Heavy services slow local runs, consume memory and can interfere with parallel workers. A mock alone cannot verify a provider's behavior.
+  - [Why] Services slow runs, use memory and can disrupt other workers. Mocks cannot verify provider behavior.
 
 - [Instruction] Use `#!/bin/sh` for fake executables that receive prompts or other long arguments. Never use a Python shebang for these stubs.
   - [Why] On macOS, a Python stub received SIGKILL with a 2,000-byte argument. A `/bin/sh` stub accepted the same argument.
@@ -55,8 +55,7 @@ Use `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py` for the 
 - [Instruction] **Before writing tests, list the steps and results you would check by hand.** Automate those checks and any others you perform manually unless the cost is prohibitive.
   - [Why] A person checking a payment would look for the resulting balance. Executing the payment code alone proves little.
 
-- [Instruction] Use manual tests only when automation would cost too much, as with rare UI flows or third-party integrations without a sandbox.
-  - [Why] Maintaining a test environment for a rare case can cost more than checking it by hand.
+  - [Example] Manual testing can be the only affordable option for rare UI flows or third-party integrations without a sandbox.
 
 - [Instruction] Use the shared checklist to find common gaps. Trace the change's own inputs, dependencies and state transitions for additional cases.
   - [Why] A general list cannot anticipate every way a specific workflow can fail.
@@ -124,8 +123,13 @@ Use `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py` for the 
 
   - [Example] For "returns both rows", have the mock return two rows and assert both.
 
-- [Instruction] Check only the behavior the title describes. Use as many assertions as that behavior needs. Give each independent behavior its own test.
-  - [Why] Extra checks slow the suite and can fail for reasons the title never mentions.
+- [Instruction] Give each independent behavior its own test. Keep every assertion needed to prove the behavior in its title. Omit checks that add no evidence.
+  - [Why] A count can miss a wrong item. An unrelated field can fail for reasons the title never mentions.
+
+  - [Example] For "returns only the unpaid invoice", checking both count and identity catches extra invoices and substitution. Checking the internal query builder adds no evidence about the result.
+
+  - [Example] Returning the paid invoice fails the identity check. An equivalent index lookup preserves the result and should still pass.
+
   - [Example] For the initial page load, use one test for the tabs and another for the active tab's table. A failure then identifies which part is missing.
 
   - [Example] Test filtering agreements by ID separately from filtering products by SKU. Give tab badges and brand selector options their own tests.
@@ -194,7 +198,7 @@ describe('school agreements and products', () => {
   - [Why] A saved input lets anyone reproduce a failure after the generator or its local cache changes.
 
 - [Instruction] When the result depends on time, pass a fixed timestamp or clock. For scheduled work, advance fake timers, wait for the work they trigger and restore real timers during cleanup.
-  - [Why] A deadline can pass between runs. A timer can fire before its work finishes, and a fake clock left running can affect the next test.
+  - [Why] Deadlines shift between runs. Timers can fire before work ends. A fake clock can leak into the next test.
 
 ### Collection order
 
@@ -214,7 +218,7 @@ expect(result).toEqual(expect.arrayContaining([
 ## Fixtures and test data
 
 - [Instruction] Use realistic, invented names, emails, IDs and dates in fixtures.
-  - [Why] A name like "Ana Gonçalves" can expose encoding bugs that "x" hides. Realistic values also make local and production output easier to compare.
+  - [Why] "Ana Gonçalves" exposes encoding bugs "x" hides and makes local output easier to compare with production.
 
 - [Instruction] **CRITICAL: Use production enums and constants in assertions, mock factories and fixture defaults.**
   - [Why] A hardcoded value can drift from the one the application uses.
@@ -288,7 +292,7 @@ it('shows the expired badge after the deadline', () => {
 
 ### Regression coverage
 
-- [Instruction] **CRITICAL: Write a failing regression test that reproduces the bug before the fix, and keep it.**
+- [Instruction] **CRITICAL: Reproduce each bug before fixing it. Keep a permanent regression test unless the [TDD temporary check exception](../test-driven-development/SKILL.md) applies.**
   - [Why] The initial failure confirms the reproduction. Keeping the test catches the same bug if it returns.
 
 - [Instruction] Move any existing tests with the code. Adapt them to the new path and preserve their coverage.
@@ -303,6 +307,15 @@ it('shows the expired badge after the deadline', () => {
   - [Example] For a shell script, `~/unix-utils/configs/agents-cli/scripts/capture-script-behavior.py` records each row's stdout, stderr, exit code and fixture state, then replays it against the rewrite.
 
 ## Local runs, CI and quality checks
+
+[DORA's continuous integration guidance](https://dora.dev/capabilities/continuous-integration/) explains why quick feedback matters.
+
+- [Instruction] Run fast deterministic checks after edits before expensive verification. Finish independent checks and report failures together. Pause only unsafe or meaningless checks. Fix blockers and rerun affected checks before resuming.
+  - [Why] A broken import can block a suite while independent checks still reveal other failures.
+
+  - [Example] Verify imports, generated files and shared helpers. Run applicable lint, structural checks, instruction budgets and test collection before starting services or a broad run.
+
+  - [Example] Pyright can catch a test that calls a stub with the wrong arguments or a production function that returns the wrong type.
 
 - [Instruction] Run focused tests locally. Prefer CI or cloud runners for the full suite at PR completion. Get permission before opening a draft PR.
   - [Why] A long run can tie up the machine while you work. Follow project limits and explicit requests for local runs.

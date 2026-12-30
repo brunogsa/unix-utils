@@ -2,6 +2,8 @@
 
 Show one Testable Acceptance Criterion (TAC) per turn. Start with criteria that have no tests. Wait for the reviewer's verdict before showing the next.
 
+Apply [reviewer standards](../../reviewer-standards/SKILL.md) to your assessment. The human reviewer decides each criterion.
+
 This lets the reviewer check each judgment against the test code.
 
 ## Trace the TACs

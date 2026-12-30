@@ -9,6 +9,7 @@ import math
 import time
 from collections import Counter
 from contextlib import nullcontext
+from functools import partial
 from typing import NamedTuple
 
 from quality_metrics import declaration, mutation, mutation_python
@@ -17,6 +18,7 @@ from quality_metrics.executable_code import has_no_executable_code
 from quality_metrics.failures import add_ask_once
 from quality_metrics.mutation_budget import MutationBudget, RankedMutationBudget, expired_budget_split, is_budget_skip, NOT_RUN_LABEL
 from quality_metrics.static_run import CONFIG_NAMES
+from quality_metrics.mutation_reuse import measure_pending
 
 BUDGET_SECONDS = 300
 MUTATION_TIMEOUT_ENABLED = True
@@ -111,7 +113,10 @@ def _run_ranked(setup, touched_by_file, changed_files, order, timing):
     summary = Counter(killed=0, survived=0, not_run_ranges=0)
     failed = False
     for is_python, group in _ranked_groups(changed, changed_files, order):
-        result = _measure_ranked_group(setup, tree, group, is_python, deadline)
+        if opt_out_reason is not None:
+            result = _opted_out(group, opt_out_reason)
+        else:
+            result = _run_ranked_group(setup, tree, group, is_python, deadline)
         for field in ("surviving_mutants", "mutants_not_run", "mutation_estimates"):
             output[field].extend(result.get(field, []))
         output["mutation_order"].extend(_attempted_paths(group, result))
@@ -123,18 +128,26 @@ def _run_ranked(setup, touched_by_file, changed_files, order, timing):
             "mutation_elapsed_seconds": time.monotonic() - started, "mutation_incomplete": failed or bool(output["mutants_not_run"])}
 
 
-def _measure_ranked_group(setup, tree, group, is_python, deadline):
-    opt_out_reason = getattr(setup.coverage_run, "mutation_opt_out_reason", None)
-    if opt_out_reason is not None:
-        return _opted_out(group, opt_out_reason)
-    if time.monotonic() >= deadline:
+def _run_ranked_group(setup, tree, group, is_python, deadline):
+    metrics = getattr(setup.coverage_run, "incremental", None)
+    if not is_python and time.monotonic() >= deadline:
+        return _measure_ranked_group(tree, group, is_python, deadline)
+    tree_for = _as_built if is_python else _with_gitignored_files
+    with tree_for(setup, tree) as run_tree:
+        measure = partial(_measure_ranked_group, run_tree, is_python=is_python, deadline=deadline)
+        return measure_pending(metrics, run_tree, group, is_python, measure)
+
+
+def _measure_ranked_group(tree, group, is_python, deadline):
+    seconds_left = deadline - time.monotonic()
+    if seconds_left <= 0:
         skipped = expired_budget_split(group).skipped
         return {"mutants_not_run": skipped, "mutation_summary": {"not_run_ranges": len(skipped)}}
-    seconds_left = deadline - time.monotonic()
     if is_python:
         return mutation_python.measure_python_mutation(tree, group, deadline, budget=RankedMutationBudget(seconds_left, None))
-    with _with_gitignored_files(setup, tree) as run_tree:
-        return mutation.measure_javascript_mutation(run_tree, group, deadline, budget=MutationBudget(seconds_left, mutation.estimate_javascript_file))
+    return mutation.measure_javascript_mutation(
+        tree, group, deadline, budget=MutationBudget(seconds_left, mutation.estimate_javascript_file),
+    )
 
 
 def _attempted_paths(group, result):

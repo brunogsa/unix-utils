@@ -2,6 +2,8 @@
 
 Read this only when dispatching the judge for one pack of the [top-down A/B eval](top-down-ab-eval.md). Paste the prompt below verbatim, with `<pack>` replaced by the pack's absolute path.
 
+Follow [shared dispatch](../../dispatch-and-verify-agent/SKILL.md). In the first message, paste the applicable [reviewer standards](../../reviewer-standards/SKILL.md) and masking rule as separate instructions alongside the verbatim prompt. Keep them out of the evidence.
+
 ## Prompt
 
 ```text

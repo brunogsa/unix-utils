@@ -19,6 +19,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from python_cli import run_python_cli
+from quality_metrics_support import make_repo
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 SCRIPT = SCRIPTS_DIR / "capture-tdd-evidence.py"
@@ -157,6 +158,52 @@ class TestAppendOnly:
         lines = EVIDENCE.read_text(encoding="utf-8").splitlines()
         assert lines[:2] == ["=== GREEN Mon Nov 16 11:20:49 -03 2026 ===", "exit: 0"]
         assert lines[2].startswith("=== RED ")
+
+
+@pytest.fixture
+def temporary_log(tmp_path):
+    workspace = make_repo(tmp_path, {"orders.py": "total = 13\n"})
+    log = tmp_path / "orders.log"
+
+    def run():
+        return subprocess.run(
+            [sys.executable, SCRIPT, "--label", LABEL, "--kind", "RED", "--temporary",
+             "--reason", "The order export format was retired", "--expect", "wrong total",
+             "--log", log, "--", "echo 'wrong total' >&2; exit 1"],
+            cwd=workspace, umask=0o022, capture_output=True, text=True,
+        )
+
+    return log, run
+
+
+def test_a_new_temporary_log_remains_private_under_umask_022(temporary_log):
+    log, run = temporary_log
+    result = run()
+    assert result.returncode == 1, result.stderr
+    assert log.read_bytes() == b"wrong total\n"
+    assert log.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize("mode", [0o640, 0o604, 0o600], ids=["group", "world", "private"])
+def test_reuses_an_identical_temporary_log_only_when_private(temporary_log, mode):
+    log, run = temporary_log
+    log.write_bytes(b"wrong total\n")
+    log.chmod(mode)
+    result = run()
+    assert result.returncode == (1 if mode == 0o600 else 2), result.stderr
+    assert bool(EVIDENCE.read_bytes()) == (mode == 0o600)
+    assert log.read_bytes() == b"wrong total\n"
+
+
+def test_refuses_a_symlink_even_when_the_temporary_log_matches(temporary_log):
+    log, run = temporary_log
+    target = log.with_suffix(".private")
+    target.write_bytes(b"wrong total\n")
+    target.chmod(0o600)
+    log.symlink_to(target)
+    assert run().returncode == 2
+    assert target.read_bytes() == b"wrong total\n"
+    assert not EVIDENCE.exists() or not EVIDENCE.read_bytes()
 
 
 class TestSharedTmp:

@@ -77,7 +77,7 @@ For a single file, reading and grouping the markers yourself avoids a second rea
    - Record every cluster in the tasklist before investigating or acting on any of them. This preserves the complete plan if work stops mid-run.
 
 4. **Batch order.** Answer every `AI?` across the whole run before executing any `AI!`.
-   - Dispatch a fresh read-only `reviewer` under [the judge rules](references/marker-lifecycle.md) before closing findings in either pass. Include answers without edits.
+   - Use [mandatory verification](references/marker-lifecycle.md) before closing findings in either pass. Include answers without edits and recheck every correction.
 
    - Split mixed clusters across both passes. Finish the questions in every cluster before starting actions.
 

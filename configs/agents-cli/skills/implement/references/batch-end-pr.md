@@ -45,15 +45,15 @@ Pass the same file via `--risk-tier-file` to §8.2's `/quality-gate` and, when o
 
 Only when `pr.wanted: true` (§1.2). Skip this section otherwise.
 
-**When `stack.wanted` is true, open one PR per task** as described in [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md). Apply each requirement below to every PR.
+For `stack.wanted`, follow the [gated stack order](stacked-by-task-batch-end.md). Require [publication clearance for all targets](forced-refactor-split.md#reconcile-final-targets) before dispatch.
 
-**Dispatch `agent(subAgent=pr-creator, title=Open the batch PR)` once.**
+Before drafting or repeating a `pr-creator` dispatch, including resume after a normal Stop, follow [pending publication](failure-and-halt.md#pending-publication). Run [reconcile-publication.py](../scripts/reconcile-publication.py) for this PR from the [original workflow checkout](supervision.md#supervise-a-run), even when its branch has a separate checkout. Reuse checked files for prepared or pending work.
 
-The agent writes the body and creates or updates the PR. The orchestrator never writes the body.
+Dispatch `agent(subAgent=pr-creator, title=Draft the batch PR)` in **draft-only mode** only for `fresh` or a proven first draft before supervision. The coordinator keeps the checked body, final title and check results. Only the coordinator can publish.
 
 - **CRITICAL: Use `pr-creator`, never `core:pr-creator`.** Both appear in the agent list. The generic GitHub agent `core:pr-creator` ignores `create-pr` and all requirements below.
 
-**The branch is already on the remote.** §8.1 pushed it and Finalize re-pushed gate fixes.
+Require §8.4 step 2 to confirm each remote head before publication.
 
 The push runs even when the developer wants no PR.
 
@@ -63,65 +63,27 @@ The push runs even when the developer wants no PR.
 
 ## Dispatch prompt requirements
 
-- **Spell out every requirement below in the dispatch prompt.** Never write just "follow create-pr's conventions".
+Immediately before dispatch, even after compaction, [read the complete prompt requirements](pr-draft-prompt.md). Spell out each one, including the output path, label and base. For approved refreshes, reread the same requirements.
 
-  The agent loads its own conventions. It needs the prompt to supply this batch's output path, PR label and base branch.
+## Publish the checked draft
 
-  - Check `.github/PULL_REQUEST_TEMPLATE.md` and `.github/pull_request_template.md` first. If a template exists, preserve its structure, fill every section with batch details and keep every checkbox.
-  - Follow [create-pr](../../create-pr/SKILL.md) for the body sections and their order. Never copy that list here. A stale copy would override the original.
-    - Omit a section only if it does not apply to this batch. Explain each omission.
+Only the coordinator with a current [publication reservation](failure-and-halt.md#pending-publication) may send. For scheduled drafts also require the [scheduler handoff](scheduling.md#publish-and-reconcile). Immediately recheck permission, gates, repository, remote head SHA and base. Hold on drift or uncertainty.
 
-    - If §1.1 found no spec, copy the appendix's acceptance criteria verbatim from the plan's UTAC and DTAC entries named by the covered tasks.
+Match returned `target` against authorization. Use its `repository`, `head` and `base`. Check frozen files against the validated bytes. Use only returned paths, even on retries.
 
-      The plan always contains those entries. A missing spec never makes them N/A.
+For creates read `title` exactly from the returned `title_file`. Use the frozen `body_file` regardless of suffix or current checkout.
 
-  - Prefix manual deployment prerequisites such as new secrets or Parameter-Store values with `WARNING:`. Use the same prefix for other operational risks requiring human coordination.
-  - Omit references to untracked session docs per [create-pr](../../create-pr/SKILL.md).
-  - **State that the branch is already pushed, so [create-pr](../../create-pr/SKILL.md) skips its push and only creates the draft PR.** Never auto-merge.
+```sh
+gh pr create --draft --repo "github.com/$repository" --head "$head" --base "$base" --title "$title" --body-file "$body_file"
+```
 
-    Command: `gh pr create --draft --title "<title>" --body-file <file> --base <base-branch>`.
+For approved edits verify the returned `number`, head, base and revision. Match the live body exactly against frozen `previous_body_file`. Submit only the new body via [REST](../../gh-cli-usage/SKILL.md).
 
-    - Without this instruction, the agent pushes by default.
+```sh
+gh api --hostname github.com --method PATCH "repos/$repository/pulls/$number" -F "body=@$body_file"
+```
 
-    - **`<base-branch>` is the literal parent PR branch for a dependent PR.**
-
-      Copy `Branch:` verbatim from the parent's PR Breakdown entry. The run stops if the parent's push fails to record it. Give the composer `refs/remotes/origin/<parent-branch>` as its Git base ref.
-
-      - Targeting the base selected during setup would include the parent's commits in this PR's diff until the parent merges.
-
-    - For zero-parent and plain-task runs, pass the unit state's `base.ref` to the composer for Git.
-
-      Use `base.branch_override` verbatim for GitHub. When it is null, apply the automatic-ref rule in [create-pr](../../create-pr/SKILL.md).
-
-    - A diamond PR (2+ parents) targets its **first-listed** parent's branch.
-
-      Explain in the body that GitHub displays one base per PR. Other parents' commits remain in the diff until merged.
-
-    - GitHub retargets this PR after the parent merges and its branch is deleted. Verify and sync per [`stacked-prs.md`](stacked-prs.md).
-
-    - Every PR-label run needs this `--base`, dependent or not.
-
-      Without it, `gh pr create` falls back to `branch.<name>.gh-merge-base` or the repo's default branch, never a parent's branch.
-    - **Branch already has an open PR**. Continue if `gh pr create` reports an existing PR.
-
-      Update that PR's body by number using the REST API below so reruns update their own open PR.
-
-      State in the dispatch prompt that the body update is approved, so [create-pr](../../create-pr/SKILL.md) skips its confirmation.
-    - **Update existing PR bodies with the REST API. Never use `gh pr edit --body-file`.** Follow `gh-cli-usage` for the command and mandatory read-back.
-      - Name the skill in the prompt without pasting the command.
-
-  - On a refresh of an existing PR, update the shared evidence and preserve the completed-review SHA as `create-pr` requires.
-
-  - The same refresh replaces checker output only with a finished CI badge for its execution SHA, per `post-push-changes.md`.
-
-  - Put completed Scout / repo-green fix-loop (§8.3) commits under an **"Unexpected extras"** section in the PR body.
-  - Pass §1.2's ticket ID or "none" ([create-pr](../../create-pr/SKILL.md)). The subagent cannot ask.
-
-  - Pass `<this-PR-label>` explicitly so the subagent selects the correct spec and plan in CWD and opens one PR without asking.
-  - Specify the body file's output path.
-    - For nonempty `pr_label`, use `./pr_<slug>_<this-PR-label-lowercase>.final.md`, as in `pr_multi-pr-implement_pr2.final.md`.
-    - On a plain `<task-ids>` run with `pr_label` set to `""`, use `./pr_<slug>.final.md` per create-pr's single-PR-plan convention.
-    - Send GitHub only `.final.md`. Never push create-pr's intermediate `.ideal.md`.
+Reconcile even on an existing PR or a lost reply. Require read-back of the exact target and content before recording success. Never enable auto-merge.
 
 ## Record the PR for the watch
 
@@ -131,6 +93,6 @@ The single watch covers every PR recorded there per [`watch-after-push.md`](watc
 
 ## On failure
 
-On a missing GitHub client, failed create or failed update, [hold the affected work](failure-and-halt.md#55---hold-affected-work). Record the error and outstanding remote action. Never print a partial package.
+For a missing `gh` or failed create or update, follow [pending publication](failure-and-halt.md#pending-publication). Record the error and outstanding remote action. For other failures, [hold affected work](failure-and-halt.md#55---hold-affected-work). Never print a partial package.
 
 Once this run's last PR has just been created under `Mode: native`, continue to [`batch-end-pr-native-link.md`](batch-end-pr-native-link.md) to register the stack. Skip otherwise.

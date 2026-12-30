@@ -27,4 +27,6 @@ Prepare the isolated checkout on the verified base through [layer branches](stac
 
 After incorporating every open parent, run the [dependency guard](../scripts/check-pr-dependencies-ready.py) for each new child. Pass the validated temporary plan path, PR label and child checkout.
 
+For a code-only dependency awaiting publication, use the [verified scratch copy](failure-and-halt.md#pending-publication) for local ancestry checks. Keep required remote checks pending.
+
 On a conflict, guard failure or uncertain result, preserve the branch, checkout and reservations. Report the path, refs and diagnostic. Reconcile before retrying. Only [batch-end branch recording](batch-end-pr-branch-record.md) writes the plan’s branch field.

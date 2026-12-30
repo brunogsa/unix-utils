@@ -9,7 +9,10 @@ import sys
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-AGENTS_CLI_SCRIPTS = Path(__file__).resolve().parents[4] / "scripts"
+LOCAL_DIR = Path(__file__).resolve().parents[1]
+SCRIPTS = LOCAL_DIR.parent if LOCAL_DIR.parent.name == "scripts" else LOCAL_DIR
+SKILL_DIR = SCRIPTS.parent
+AGENTS_CLI_SCRIPTS = SKILL_DIR.parents[1] / "scripts"
 BUNDLED_PATTERNS = ("*/references/*.md", "*/assets/*.md")
 
 

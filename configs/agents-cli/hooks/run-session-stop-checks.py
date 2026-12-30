@@ -33,13 +33,22 @@ def run_sibling_hook_or_none(name, stdin_bytes, args=(), stdout: int | None = su
         return None
 
 
-def get_first_gate_block_or_none(stdin_bytes):
+def stop_reply(stdin_bytes):
+    notice = None
     for name in STOP_GATES:
         result = run_sibling_hook_or_none(name, stdin_bytes)
         output = result.stdout.decode("utf-8", "replace") if result else ""
         if '"decision"' in output:
             return output.rstrip("\n") + "\n"
-    return None
+        if name == IMPLEMENT_GATE and '"systemMessage"' in output:
+            notice = output
+    args = ["--client", "claude", "--version", "2.1.353"]
+    result = run_sibling_hook_or_none("supervise-execution.py", stdin_bytes, args)
+    if result and result.returncode == 0:
+        output = result.stdout.decode("utf-8", "replace")
+        if json_object_or_none(output):
+            return output
+    return notice
 
 
 def is_implement_mid_flight(stdin_bytes):
@@ -65,7 +74,7 @@ def has_scheduled_watch_pr_resume(payload):
 def will_session_wake_again(stdin_bytes):
     payload = json_object_or_none(stdin_bytes.decode("utf-8", "replace")) or {}
     return (
-        is_implement_mid_flight(stdin_bytes)
+        (payload.get("stop_hook_active") is True and is_implement_mid_flight(stdin_bytes))
         or count_waking_background_tasks(payload) > 0
         or has_scheduled_watch_pr_resume(payload)
     )
@@ -73,10 +82,11 @@ def will_session_wake_again(stdin_bytes):
 
 def main(args, stdin=sys.stdin.buffer):
     stdin_bytes = stdin.read()
-    block = get_first_gate_block_or_none(stdin_bytes)
-    if block is not None:
-        sys.stdout.write(block)
-        return ALLOWED
+    reply = stop_reply(stdin_bytes)
+    if reply:
+        sys.stdout.write(reply)
+        if '"decision"' in reply:
+            return ALLOWED
     if not will_session_wake_again(stdin_bytes):
         run_sibling_hook_or_none(NOTIFY, stdin_bytes, ["done"], stdout=None)
     return ALLOWED

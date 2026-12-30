@@ -6,10 +6,6 @@ JSON payload on stdin. The payload names the session scratchpad
 in scratchpad_dir, the common hook input field Claude Code sends
 from v2.1.257 on:
 https://code.claude.com/docs/en/hooks#common-input-fields
-
-Usage:
-  ./run-tests.py configs/agents-cli/hooks/tests/\
-post-claude-session-notes-reinject.test.py
 """
 
 import importlib.util

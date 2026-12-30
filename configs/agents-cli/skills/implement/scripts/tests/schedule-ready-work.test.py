@@ -14,7 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scheduler_support import (
-    CPU_COUNTS, Delivery, GO, LIFECYCLE, NO_GO, ROOT, SCHEDULER, UNKNOWN,
+    CPU_COUNTS, Delivery, GO, HARNESS_ROOT, LIFECYCLE, NO_GO, SCHEDULER, UNKNOWN,
     approval, assert_held, assert_hold, assert_isolated, checkout_state, child_delivery,
     executable, git, interrupt_checkpoint_write, launch_probe, linux_capacity,
     race, repository, reservations, task_ids, write_hidden_draft,
@@ -646,16 +646,16 @@ def expect_unstarted(delivery, task):
 @pytest.fixture
 def parallel_runner(estimated, tmp_path):
     checkout = Path(estimated.workers[1]["path"])
+    harness = checkout / "configs/agents-cli"
     for relative in (
-        "conftest.py", "run-tests.py", "configs/agents-cli/scripts/git_ignored.py",
-        "configs/agents-cli/lib/machine/machine_capacity.py",
+        "conftest.py", "run-tests.py", "scripts/git_ignored.py", "lib/machine/machine_capacity.py",
     ):
-        destination = checkout / relative
+        destination = harness / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / relative, destination)
-    executable(checkout / "configs/agents-cli/scripts/check-machine-headroom.py",
+        shutil.copy2(HARNESS_ROOT / relative, destination)
+    executable(harness / "scripts/check-machine-headroom.py",
                '#!/bin/sh\necho checked >> "$HOME/runner-checks"\necho HEADROOM=GO\n')
-    (checkout / "test_capacity.py").write_text(
+    (harness / "test_capacity.py").write_text(
         "import os, pathlib, fcntl\n"
         "def test_capacity(worker_id):\n"
         "    home = pathlib.Path.home()\n"
@@ -706,23 +706,25 @@ def verify_overlap(delivery, first, second, independent):
 
 class TestCapacityRepairs:
     @pytest.mark.parametrize("command", [
-        (sys.executable, "-m", "pytest"), ("./run-tests.py",),
+        (sys.executable, "-m", "pytest"), ("./configs/agents-cli/run-tests.py",),
     ], ids=["direct pytest", "checkout runner"])
     def test_hold_cpu_work_when_project_defaults_can_enable_parallel_pytest(self, estimated, parallel_runner, command):
-        (parallel_runner / "pytest.ini").write_text("[pytest]\naddopts = -n auto\n")
-        suite = parallel_runner / "test_serial.py"
+        harness = parallel_runner / "configs/agents-cli"
+        (harness / "pytest.ini").write_text("[pytest]\naddopts = -n auto\n")
+        suite = harness / "test_serial.py"
         suite.write_text(
             "from pathlib import Path\n"
             "def test_serial(worker_id):\n"
             "    (Path.home() / 'worker').write_text(worker_id)\n"
         )
         marker = estimated.home / "worker"
-        serial = (suite.name, "--", "-n0") if command == ("./run-tests.py",) else ("-n0", suite.name)
+        relative = str(suite.relative_to(parallel_runner))
+        serial = (relative, "--", "-n0") if command == ("./configs/agents-cli/run-tests.py",) else ("-n0", relative)
         result = estimated.heavy(1, *command, *serial)
         assert result == {"status": "finished", "exit": 0}, result
         assert marker.read_text() == "master"
         marker.unlink()
-        result = estimated.heavy(1, *command, suite.name)
+        result = estimated.heavy(1, *command, relative)
         assert result["status"] == "held", result
         assert result["exit"] is None
         assert not marker.exists()
@@ -949,14 +951,14 @@ class TestSharedCapacity:
         verify_overlap(delivery, estimate(cpu=2), estimate(cpu=2), estimate(cpu=1))
 
     def test_limit_parallel_pytest_to_the_estimated_worker_count_without_double_charging(self, estimated, parallel_runner):
-        result = estimated.heavy(1, sys.executable, "-m", "pytest", "-q", "-n", "2", "test_capacity.py", kind="xdist")
+        result = estimated.heavy(1, sys.executable, "-m", "pytest", "-q", "-n", "2", "configs/agents-cli/test_capacity.py", kind="xdist")
         assert_one_worker(estimated, result)
 
     @pytest.mark.parametrize("workers", ["2", "auto"])
     def test_run_the_checkouts_test_runner_under_the_resource_estimate_with_one_pytest_claim(
         self, estimated, parallel_runner, workers,
     ):
-        result = estimated.heavy(1, "./run-tests.py", "test_capacity.py", "--", "-n", workers, kind="xdist")
+        result = estimated.heavy(1, "./configs/agents-cli/run-tests.py", "configs/agents-cli/test_capacity.py", "--", "-n", workers, kind="xdist")
         assert_one_worker(estimated, result)
         assert (estimated.home / "runner-checks").read_text() == "checked\n"
 
@@ -992,18 +994,18 @@ def test_recheck_the_recorded_assignment_after_revising_the_estimate(estimated, 
 
 
 @pytest.mark.parametrize(("kind", "runner", "args"), [
-    ("cpu", "./run-tests.py", ["--", "-n", "2"]),
-    ("xdist", "./run-tests.py", []),
-    ("xdist", "./run-tests.py", ["--", "-n", "0"]),
-    ("xdist", "./run-tests.py", ["--", "-n", "2", "-n", "0"]),
-    ("xdist", "./run-tests.py", ["-n", "2"]),
+    ("cpu", "./configs/agents-cli/run-tests.py", ["--", "-n", "2"]),
+    ("xdist", "./configs/agents-cli/run-tests.py", []),
+    ("xdist", "./configs/agents-cli/run-tests.py", ["--", "-n", "0"]),
+    ("xdist", "./configs/agents-cli/run-tests.py", ["--", "-n", "2", "-n", "0"]),
+    ("xdist", "./configs/agents-cli/run-tests.py", ["-n", "2"]),
     ("xdist", "./other/run-tests.py", ["--", "-n", "2"]),
 ], ids=["wrong kind", "serial", "zero", "overridden", "missing separator", "lookalike"])
 def test_refuse_to_start_a_misidentified_parallel_checkout_runner(estimated, parallel_runner, kind, runner, args):
     other = parallel_runner / "other"
     other.mkdir()
     executable(other / "run-tests.py", '#!/bin/sh\ntouch "$HOME/lookalike"\n')
-    result = estimated.heavy(1, runner, "test_capacity.py", *args, kind=kind)
+    result = estimated.heavy(1, runner, "configs/agents-cli/test_capacity.py", *args, kind=kind)
     assert result["status"] == "held", result
     assert result["exit"] is None
     assert not (estimated.home / "runner-checks").exists()
@@ -1032,7 +1034,9 @@ def test_share_cpu_slots_with_xdist_across_repositories_without_reserving_twice_
     delivery.env["FIXTURE_CPUS"] = "1"
     delivery.tick()
     other = repository(delivery.repo.parent / "invoices")
-    shutil.copyfile(ROOT / "conftest.py", other / "conftest.py")
+    shutil.copyfile(HARNESS_ROOT / "conftest.py", other / "conftest.py")
+    (other / "scripts").mkdir()
+    shutil.copyfile(HARNESS_ROOT / "scripts/git_ignored.py", other / "scripts/git_ignored.py")
     probe = other / "test_worker.py"
     probe.write_text(
         "import fcntl, pathlib, pytest\n"

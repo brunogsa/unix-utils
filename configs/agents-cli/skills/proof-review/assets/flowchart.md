@@ -29,7 +29,7 @@ flowchart TD
   n4{"4. Reviewing a GitHub PR?"}:::gate
   n4a{"4a. Pinned CI evidence leaves an eligible gap?"}:::gate
   n4b["4b. Run affected tests with independent fixtures in a separate clone"]:::hook
-  n5["5. Execute each distinct local check once"]:::hook
+  n5["5. Run focused checks first<br/>Reuse eligible proof and run remaining required checks once"]:::hook
   n6{"6. Comparable baseline required?"}:::gate
   n6a["6a. Record one baseline receipt per red check"]:::hook
   n7["7. Finish the shared proof inventory"]:::state
@@ -109,8 +109,8 @@ def proof_review(caller):
             if requires_baseline(inventory, receipts):
                 add_baseline_receipts(inventory, review, receipts)  # 6a ·
     else:
-        # 5 · Execute each distinct local check once
-        receipts = collect_local_receipts(inventory, review)
+        # 5 · Run focused checks first and verify any earlier proof
+        receipts = collect_required_local_proof_once(inventory, review)
         # 6 · Determine whether a comparable baseline is required
         if requires_baseline(inventory, receipts):
             # 6a · Record one baseline receipt per red check

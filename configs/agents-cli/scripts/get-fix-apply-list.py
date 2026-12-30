@@ -37,7 +37,6 @@ import importlib.util
 import re
 import sys
 from collections import Counter
-from datetime import date
 from pathlib import Path
 
 from finding_tags import NEVER_APPLIED_TAGS, VERDICT_SELECTION_MARK
@@ -60,13 +59,6 @@ HEADING_TITLE = re.compile(
 
 JUDGED_FINDING_TAGS = {"metrics", "refactor", "auto-review", "scout"}
 EXCLUDED_TAGS = NEVER_APPLIED_TAGS | {"Done"}
-
-# Verdicts written before QUESTION left the severities still sit
-# in users' CWDs. Their `[QUESTION]` heading stays excluded
-# through this day, ISO-8601 2026-12-25. Delete the exclusion
-# once it passes.
-LEGACY_QUESTION_TAG = "QUESTION"
-LEGACY_QUESTION_LAST_DAY = date(2026, 12, 25)
 
 SITES_FILE_LINE = re.compile(r"^\*\*Sites file\*\*: (?P<path>\S.*)$")
 SKIPPED_ANNOTATION = re.compile(r"^SKIPPED \(")
@@ -117,15 +109,10 @@ def iter_lines_outside_fences(verdict_text):
             yield line
 
 
-def is_in_scope(tags, is_findings_section, today):
+def has_judged_finding_tags(tags):
     if tags & EXCLUDED_TAGS:
         return False
-    is_legacy_question = (
-        LEGACY_QUESTION_TAG in tags and today <= LEGACY_QUESTION_LAST_DAY
-    )
-    if is_legacy_question:
-        return False
-    return is_findings_section and bool(tags & JUDGED_FINDING_TAGS)
+    return bool(tags & JUDGED_FINDING_TAGS)
 
 
 def new_entry(entry_start):
@@ -137,15 +124,7 @@ def new_entry(entry_start):
     }
 
 
-def list_in_scope_entries(verdict_text, today=None):
-    """In-scope entries in file order, each with its number and
-    its unfenced body lines.
-
-    Only judge findings under `## Findings` enter: a raw metrics
-    record reaches the fix step through the finding that cites
-    it, never on its own. `today` defaults to the current date.
-    """
-    today = today or date.today()
+def list_in_scope_entries(verdict_text):
     entries = []
     current_entry = None
     is_findings_section = False
@@ -157,7 +136,7 @@ def list_in_scope_entries(verdict_text, today=None):
                 is_findings_section = bool(FINDINGS_SECTION.match(line))
                 continue
             tags = set(BRACKET_TAG.findall(entry_start["heading"]))
-            if is_in_scope(tags, is_findings_section, today):
+            if is_findings_section and has_judged_finding_tags(tags):
                 current_entry = new_entry(entry_start)
                 entries.append(current_entry)
         elif current_entry:

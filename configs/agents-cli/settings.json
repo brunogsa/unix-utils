@@ -343,14 +343,6 @@
             "command": "python3 ~/.claude/hooks/run-session-stop-checks.py"
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 ~/.claude/hooks/post-resume-prompt-after-api-error.py --reset"
-          }
-        ]
       }
     ],
     "StopFailure": [
@@ -358,12 +350,21 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/post-resume-prompt-after-api-error.py"
+            "command": "python3 ~/.claude/hooks/supervise-execution.py --client claude --version 2.1.353"
           }
         ]
       }
     ],
     "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/report-execution-state.py --client claude --version 2.1.353"
+          }
+        ]
+      },
       {
         "matcher": "startup|clear|resume|fork",
         "hooks": [

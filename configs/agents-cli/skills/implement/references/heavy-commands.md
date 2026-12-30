@@ -6,7 +6,7 @@ Add `"slot": "payments-db"` only for a check that needs exclusive access to that
 
 Keep estimates separate from `tasks` so a revised estimate leaves the assignment intact. Leave the memory floor free after accounting for other reservations. The scheduler checks [host and Linux container limits](../../../lib/machine/machine_capacity.py).
 
-For scheduled unix-utils work, verify the assignment and [run the project tests](../../../../../run-tests.py) through `xdist` with an explicit worker count. The scheduler reserves slots before launch. The runner checks headroom and [pytest verifies and reuses the same slots](../../../../../conftest.py). Standalone runs and older snapshots without estimates let pytest claim its own slots. Set `UNIX_UTILS_AWAY=1` per command only when Bruno explicitly says he is away.
+For scheduled unix-utils work, verify the assignment and [run the project tests](../../../run-tests.py) through `xdist` with an explicit worker count. The scheduler reserves slots before launch. The runner checks headroom and [pytest verifies and reuses the same slots](../../../conftest.py). Standalone runs and older snapshots without estimates let pytest claim its own slots. Set `UNIX_UTILS_AWAY=1` per command only when Bruno explicitly says he is away.
 
 For `heavy`, keep the request’s `prs` with active PRs marked `pending`. Keep all task scopes. For each active ID in the `status` response, copy `prs[label].workers[str(id)]` into `active` once. Verify and refresh only its task tip. Include any other active workers.
 
@@ -15,7 +15,7 @@ The scheduler checks the saved attempt and pause state again before each launch,
 [`heavy` uses the first helper slot](../scripts/heavy_worker.py). Serialize commands sharing that slot and verify vacancy between them. Use `cpu` for ordinary commands. Use `xdist` for the checkout’s test runner or [direct parallel pytest](../scripts/reserved_pytest.py) with the scheduler’s interpreter.
 
 ```sh
-python3 "$scheduler" heavy 1 xdist -- ./run-tests.py tests/example.test.py -- -n 2 < "$snapshot"
+python3 "$scheduler" heavy 1 xdist -- ./configs/agents-cli/run-tests.py configs/agents-cli/tests/example.test.py -- -n 2 < "$snapshot"
 python3 "$scheduler" heavy 1 cpu -- make -j2 < "$snapshot"
 python=$(python3 -c 'import sys; print(sys.executable)')
 "$python" "$scheduler" heavy 1 xdist -- "$python" -m pytest -n 2 tests/test_feature.py < "$snapshot"

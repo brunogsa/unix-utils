@@ -8,11 +8,11 @@ Each review runs in its own worker with fresh context. Sending the same review t
 
 A nested reviewer would use one of four available levels of agent nesting (main, leg, pipeline, lens) to repeat a review.
 
-The skills tell each leg to dispatch a reviewer. `SKILL.md` requires an explicit override in every leg's prompt to prevent that second dispatch.
+The coordinator releases discovery workers and requests independent confirmation from a fresh sibling. This frees a slot even on a full machine.
 
 ## Why applying belongs to `/address-verdicts`
 
-`/address-verdicts` applies fixes to every `review_*.md` on disk, regardless of author. Quality-gate selects findings for it to fix.
+Quality-gate gives `/address-verdicts` an exact selection and review history. The fixer verifies authorized repairs against that history.
 
 Repeating that loop here would create two versions of lens routing, commit rules and annotation format. Readers could lose track of which version produced their report.
 
@@ -24,9 +24,9 @@ This skill sits in `/implement`'s main session for the same reason.
 
 Another subagent would use one of four nesting levels without making a decision.
 
-## Why every missing-planned-test finding applies without triage
+## Why planned tests bypass fix selection
 
-Each names a test the plan declared and the repo lacks, so the human's plan approval already answered whether it is worth doing.
+Plan approval justifies adding a confirmed omission when the caller authorizes that edit.
 
 The unplanned-tests finding lists tests the branch already added. Only human review remains.
 
@@ -36,17 +36,17 @@ The unplanned-tests finding lists tests the branch already added. Only human rev
 
 The script treats a heading without any `LENS_TAGS` tag as test-sdd. Add each new lens to both `LENS_TAGS` and the merge check in `merge-and-verify-verdict.md`.
 
-## Why a fresh judge, not self-triage
+## Why selection follows confirmation
 
-Assembling the merged file can bias the main agent's judgment. A fresh opus reviewer evaluates only the findings and code against the standards. Each Skip quotes the rule for human verification.
+An independent ruling establishes a defect. Triage ranks eligible repairs by risk and records why each was chosen or deferred. A second validity vote could reverse the evidence without explanation.
 
-## Why the fix review never applies
+## Why corrections need focused checks
 
-Applying more fixes after the review would require another review and start a loop. Reporting the results without applying fixes keeps the run to one review.
+An edit can move a defect into a caller. Checking each open ID against the repair and its effects exposes that regression. Keeping [one history](../../dispatch-and-verify-agent/SKILL.md) across application and verification limits repeated attempts and keeps unresolved corrections visible at publication.
 
-## Why report-only applies missing planned tests
+## Why standalone report-only adds missing planned tests
 
-A missing planned test is already approved by the plan, so it needs no judge. Every other finding needs the judge, and report-only runs none.
+The approved plan authorizes these tests. PR review and colleague reviews only report them. All modes confirm findings independently.
 
 ## Why the metrics tooling problems go first
 

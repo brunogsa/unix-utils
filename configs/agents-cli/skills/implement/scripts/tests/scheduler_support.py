@@ -18,7 +18,7 @@ from checkout.reserved_checkout import LIFECYCLE as LIFECYCLE
 linux_capacity = importlib.import_module("linux_capacity")
 
 SCHEDULER = support.SCRIPTS_DIR / "schedule-ready-work.py"
-ROOT = SCHEDULER.parents[5]
+HARNESS_ROOT = SCHEDULER.parents[3]
 GO = "HEADROOM=GO"
 NO_GO = "HEADROOM=NO-GO"
 UNKNOWN = "HEADROOM=UNKNOWN"

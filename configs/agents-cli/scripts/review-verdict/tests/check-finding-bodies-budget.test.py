@@ -15,9 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from finding_bodies_support import (
     EN_SUGGESTION,
+    FIX_SHA,
     IMPORTANT_CAP,
     NON_IMPORTANT_CAP,
     SEVERITY_FAROL,
+    anchor_line,
     assert_passes,
     check_script,
     check_text,
@@ -130,9 +132,12 @@ class TestNumberedHeadingLevel:
         assert_passes(check_text(tmp_path, make_verdict(make_finding(body=body))))
 
 
+FIX_ANCHOR = anchor_line("src/billing/fees.py:43-44", sha=FIX_SHA, label="**Fix anchor**")
+
+
 class TestAddressVerdictsAnnotations:
     @pytest.mark.parametrize("annotation", [
-        "APPLIED (fa169db4) - the rate is divided by 100 before billing.",
+        f"APPLIED ({FIX_SHA[:8]}) - the rate is divided by 100 before billing.\n\n{FIX_ANCHOR}",
         "SKIPPED (the rate is already a fraction upstream)",
     ])
     def test_annotation_line_before_the_tag_is_ignored(self, tmp_path, annotation):
@@ -141,8 +146,8 @@ class TestAddressVerdictsAnnotations:
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
     def test_long_annotation_line_is_not_charged_against_the_budget(self, tmp_path):
-        annotation = "APPLIED (fa169db4) - " + "verified on staging. " * 30
-        body = annotation + "\n\n" + padded_body(NON_IMPORTANT_CAP, "Recommended")
+        annotation = f"APPLIED ({FIX_SHA[:8]}) - " + "verified on staging. " * 30
+        body = "\n\n".join([annotation, FIX_ANCHOR, padded_body(NON_IMPORTANT_CAP, "Recommended")])
         finding = make_finding(prefix="[Done]🟡 [Recommended]", body=body)
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
@@ -228,7 +233,9 @@ class TestTestSddLensExemption:
             tag="Recommended",
             suggestion_label=EN_SUGGESTION if is_suggestion_present else None,
         )
-        return f"### 2. 🟡 [Recommended][auto-review] Fee rate unit\n\n{body}\n"
+        return make_finding(
+            number=2, prefix="🟡 [Recommended][auto-review] Fee rate unit", body=body,
+        )
 
     def test_test_sdd_finding_is_skipped_while_a_same_file_auto_review_finding_is_checked(
         self, tmp_path,

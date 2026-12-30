@@ -8,7 +8,7 @@ Read this in §4 when a leg run fails or never returns, and in §4.1 when N is a
   - Retry only that run, once.
     - Repeating finished legs spends time and tokens on findings already available.
 
-  - When the retry finishes, its file joins the leg's other runs, and §4.1 merges all N.
+  - Start [confirmation](confirmation-pass.md) as soon as a retry succeeds. Preserve its original run number. Count that run once.
 
 - For repeated legs (the four code-review skills, `refactor-check`, `proof-review`), merge only completed runs if the retry also fails. Count only those runs in `found by <m> of <N> runs`.
   - Write the failed leg, its run number and why it failed into `<RUN_DIR>/leg-failures.md`, one line each.
@@ -20,11 +20,13 @@ Read this in §4 when a leg run fails or never returns, and in §4.1 when N is a
   - This also applies at N=1 when a repeated leg's only run and its retry both fail.
     - The leg's checks never ran. Without this finding the verdict would look as if they passed.
 
-  - Keep the findings from every other leg. As long as one leg finished, the failed runs do not fail the whole review.
+  - Keep the other legs' findings. Merge completed runs with successful [confirmation](confirmation-pass.md). Exclude every failed confirmation from the merge.
+
+  - Even a successful merge leaves the review [incomplete](../SKILL.md#41-merge-the-legs-files-into-one-verdict) while required evidence is missing.
 
 ## Merge rules for several runs
 
-When N exceeds 1, use each repeated worker's verdict as a source. Give the merge agent the following rules.
+When N exceeds 1, use each completed run's verdict as a source. Count explicit no-findings verdicts in the denominator. Exclude confirmation attempts and failed runs. Give the merge agent the following rules.
 - Match findings across runs of the same leg by defect. Ignore line and wording differences.
   - One bug reported at two lines is one finding, and two defects at one line stay two.
 

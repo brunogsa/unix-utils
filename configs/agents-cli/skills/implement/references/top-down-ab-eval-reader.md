@@ -1,6 +1,9 @@
 # A/B eval reader prompt
 
 Read this only when dispatching a comprehension reader for one [top-down A/B eval](top-down-ab-eval.md) label. Give the fresh-context agent only Read, Grep and Glob.
+
+Follow [shared dispatch](../../dispatch-and-verify-agent/SKILL.md). Include the applicable reviewer and masking rules as separate instructions alongside the prompt in the first message.
+
 Paste the prompt verbatim. Replace `<copy>` with the label's neutral review copy at `~/ab-eval/review/<fixture>-p<k>/<label>`.
 Replace `<questions>` with the contents of `<pack>/questions.md`. The packer removes every expected answer from that file.
 

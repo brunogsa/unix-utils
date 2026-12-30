@@ -1,6 +1,6 @@
 # Stacked-by-task delivery - one PR per task
 
-Read this only when the developer explicitly requests stacked delivery. It defines the two gates that can override the request, layer order and changes to branch handling.
+Read this only when the developer explicitly requests stacked delivery. It defines the two gates that can override the request, PR order and changes to branch handling.
 
 Once the stack exists, follow [`stacked-prs.md`](stacked-prs.md) for propagation, bottom-up merges, retargeting and native mode.
 
@@ -10,14 +10,14 @@ Both modes use the same Task Breakdown and PR Breakdown. Only the §1.2 choice d
 
 | | What one PR is | What one task is |
 |---|---|---|
-| **Stacked** | one **task** | a layer of the stack |
-| **Not stacked** | one **unit** - a `PR-N` entry, or the whole `<task-ids>` run | a commit inside that PR |
+| **Stacked** | one **task** | a PR in the stack |
+| **Not stacked** | one **unit** - a `PR-N` entry, or the whole `<task-ids>` run | one or more commits inside that PR |
 
 In stacked delivery, each unit forms one stack.
 
 A plan whose PR Breakdown reads `Single PR.` with four tasks delivers **one** stack of four PRs.
 
-A plan with `PR-1` and `PR-2` creates **two** separately registered stacks. Describe the `PR-1 → PR-2` dependency in `PR-2`'s first-layer body.
+A plan with `PR-1` and `PR-2` creates **two** separately registered stacks. Describe the `PR-1 → PR-2` dependency in the first PR body for `PR-2`.
 
 ## §1.2's stacked choice, and the two gates that can overrule it
 
@@ -25,7 +25,7 @@ A plan with `PR-1` and `PR-2` creates **two** separately registered stacks. Desc
 
 Stacking forces sequential execution for the entire unit. The developer must choose that trade-off. See "Stacked mode is strictly sequential" below.
 
-Run both gates immediately after the §1.2 request, **before** composing the follow-up ask-me call. Ask about layer order only after an explicit request passes both gates.
+Run both gates immediately after the §1.2 request, **before** composing the follow-up ask-me call. Ask about PR order only after an explicit request passes both gates.
 
 If either gate rejects stacking, report which one and proceed with ordinary delivery.
 
@@ -40,12 +40,12 @@ If either gate rejects stacking, report which one and proceed with ordinary deli
 
 **Neither gate allows overrides.** Even a `yes` answer requires ordinary delivery after a rejection. Report the downgrade and its cause.
 
-The policy rejects joins because a linear chain would make the joining layer appear to depend on whichever parent came second.
+The policy rejects joins because a linear chain would make the joining PR appear to depend on whichever parent came second.
 Reviewers could not distinguish that apparent dependency from a real one.
 
 Forks and disconnected tasks are not joins and never block.
 
-## The layer order is the user's to set
+## The PR order is the user's to set
 
 Exit 0 prints an order that places dependencies first and chooses the lowest ID when several tasks are eligible. In interactive mode, show the order and let the user reorder tasks.
 Under `--auto`, use a verified supplied order or default to the resolver's order.
@@ -76,7 +76,9 @@ For each later layer, recheck the preceding layer's accepted tip. Use [git-workt
 
 Use a hyphen in `-t<id>`. Git cannot create `<layer-1-branch>/t<id>` because `refs/heads/<layer-1-branch>` already exists as a file.
 
-Reserve the layer's PR checkout and a private task checkout with peak helpers under §1.4. Record both owners, slots, paths, branches and verified tips in `notes.md` by task ID. Record the private checkout in `tasks[]`. Integrate only into that layer's PR branch under §5.1.
+Reserve the layer's PR checkout, private task checkout and peak helper slots together under §1.4. Record both owners, slots, paths, branches and verified tips in the worker roster in `notes.md` by task ID.
+
+Keep `tasks[].branch` set to the layer's PR branch for publication. Set `tasks[].worktree_path` to the private checkout and verify its branch against the roster before dispatch. Integrate only into the layer's PR branch under §5.1.
 
 Reconcile these records, live workers, reservations, bases, tips and drafts on resume. Preserve unrelated branches and checkouts on collision.
 
@@ -84,7 +86,9 @@ Reconcile these records, live workers, reservations, bases, tips and drafts on r
 
 Before §2, count open layers and those awaiting publication on this chain. Declare the next consecutive tasks in confirmed order that fit within four as one batch. If none fit, hold the queue. Keep the complete plan, order, dependencies and verified prerequisites in the run records.
 
-Seed every requested task. Record the admitted IDs and pending queue in `notes.md`. For §2.3 through §8 use only the declared batch as the execution unit, including `tasks[]`, checks and gates. Never shrink it after dispatch.
+Seed every requested task. Record the admitted IDs and pending queue in `notes.md`. For §2.3 through §8 use only the declared batch as the execution unit, including `tasks[]`, checks and gates. Never shrink the batch after dispatch.
+
+Set [`stack.order`](multi-pr-options.md#stack-state) before [enrollment](supervision.md#supervise-a-run). For a labeled stack, verify the private `publication_plan` lists exactly the admitted IDs for that label. Preserve all required parents and their order. Keep the complete source plan intact.
 
 Apply all readiness and launch checks. Dispatch only the next ID in `stack.order` when eligible, even if another ID sorts first. Wait for acceptance before starting the next layer. Never run layers in parallel.
 
@@ -94,6 +98,6 @@ After the user merges a parent, recheck the remaining bases, diffs, checks and r
 
 Run [batch end](stacked-by-task-batch-end.md) from the highest admitted layer's checkout. Publish only admitted layers and reuse verified drafts on resume. Record the unit's final branch only after its last layer.
 
-Every layer's PR joins the run's watched set, so one watch covers the whole stack, per [`watch-after-push.md`](watch-after-push.md).
+Every PR in the stack joins the run's watched set, so one watch covers the whole stack, per [`watch-after-push.md`](watch-after-push.md).
 
 Wait until §8.1 to load the batch-end instructions. Compaction during task execution may discard an earlier read.

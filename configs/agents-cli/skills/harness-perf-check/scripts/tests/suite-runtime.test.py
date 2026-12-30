@@ -173,8 +173,8 @@ def test_perf_check_applies_runtime_verdict_in_user_and_unix_utils_repo_modes(
 ):
     from perf_check import report
 
-    repo = AGENTS_CLI_DIR.parents[1]
-    baselines = CHECK_SCRIPT.parent.parent / "suite-baselines.json"
+    baselines = AGENTS_CLI_DIR / "skills" / "harness-perf-check" / "suite-baselines.json"
+    assert baselines.is_file()
     calls = []
 
     def check_runtime(actual_repo, actual_baselines):
@@ -187,7 +187,7 @@ def test_perf_check_applies_runtime_verdict_in_user_and_unix_utils_repo_modes(
     result = run_python_cli(CHECK_SCRIPT, *args, env={**os.environ, "HOME": str(fake_home)})
 
     assert result.returncode == 1
-    assert calls == [(repo, baselines)]
+    assert calls == [(AGENTS_CLI_DIR, baselines)]
 
 
 def test_perf_check_of_an_unrelated_repo_does_not_run_unix_utils_suite(

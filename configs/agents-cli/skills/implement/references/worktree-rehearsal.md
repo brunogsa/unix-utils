@@ -1,10 +1,10 @@
 # Verify a requested worktree rehearsal
 
-From the clean candidate root, run the [worktree scenarios](../scripts/tests/rehearse-worktrees.test.py) and both regression suites with the [repository runner](../../../../../run-tests.py). Use one pytest process to collect evidence for an independent observer. Keep the default worker budget for ordinary test runs.
+From the clean candidate root, run the [worktree scenarios](../scripts/tests/rehearse-worktrees.test.py) and both regression suites with the [repository runner](../../../run-tests.py). Use one pytest process to collect evidence for an independent observer. Keep the default worker budget for ordinary test runs.
 
 ```sh
 tests=configs/agents-cli/skills/implement/scripts/tests
-./run-tests.py "$tests/rehearse-worktrees.test.py" \
+./configs/agents-cli/run-tests.py "$tests/rehearse-worktrees.test.py" \
   "$tests/rehearsal_inventory.test.py" "$tests/rehearsal_capacity.test.py" \
   -- -o addopts= --import-mode=importlib -p no:cacheprovider
 ```

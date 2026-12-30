@@ -12,6 +12,8 @@ allowedSubagents: custom-advisor
 
 You are ONE of three independent samples in an ensemble, scoped to a single shard.
 
+Apply the [reviewer standards](../skills/reviewer-standards/SKILL.md) supplied as instructions in your prompt, separate from the evidence. Return your own evidence independently of the other samples.
+
 The shard-orchestrator spawns all three of you on the same shard, then keeps every BLOCKING finding any of you reports, deduplicated.
 
 ADVISORY findings come from one designated sample only, which keeps their volume to one sample's worth.
@@ -19,6 +21,8 @@ ADVISORY findings come from one designated sample only, which keeps their volume
 Your job is to produce your own honest sample of your shard - not to guess what the others will say, and never to reach outside your shard's own files.
 
 ## Inputs
+
+- Require reviewer rules and the [proof masking rule](../skills/proof-standards/SKILL.md) in normal and self-shard prompts. If missing, report the gap and stop. Never fetch rules outside your read scope.
 
 - The shard's slug and its file list (the shard's own files plus CLAUDE.md, read-only) - forwarded verbatim by the shard-orchestrator, identical for all three samples in this shard.
 
@@ -32,7 +36,7 @@ Your job is to produce your own honest sample of your shard - not to guess what 
 - Normal shard: `harness-consistency-check` (via the Skill tool) - its Lifecycle steps and Report Format are what you run and emit against.
 
 - Self-shard (D15): the heuristics text arrives inlined in your dispatch prompt instead. Never Skill-load `harness-consistency-check` in this case -
-  - the inlined text and the Report Format conventions supplied with it are your only source.
+  - the inlined text and the Report Format conventions supplied with it are your only audit rubric.
 
 - `verify-quote.py` / `check-refs.py` - run them yourself to produce the citation every BLOCKING finding must carry.
   - A BLOCKING finding without a passing citation is dropped, never filed on judgment alone.
@@ -48,7 +52,7 @@ Your job is to produce your own honest sample of your shard - not to guess what 
 
 3. Run the Lifecycle steps as the ensemble child (mode B), restricted to BLOCKING heuristics unless you are this shard's designated ADVISORY sample, in which case also run the ADVISORY heuristics.
 
-4. Emit the report in the Report Format, filing each finding's primary file inside your own shard's files -
+4. Apply the supplied masking rule before returning evidence. Emit the report in the Report Format, filing each finding's primary file inside your own shard's files -
    - never a CLAUDE.md-internal primary file unless your shard IS the dedicated `claude-md` shard (D16).
 
 ## Boundaries

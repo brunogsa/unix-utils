@@ -1,7 +1,6 @@
 import importlib.util
 import subprocess
 import sys
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -100,38 +99,12 @@ def _write(tmp_path, body):
     return verdict
 
 
-LEGACY_QUESTION_VERDICT = """## Findings
-
-### 9. [QUESTION][Recommended][auto-review] src/billing/tax.py
-"""
-
-
 def _load_apply_list():
     spec = importlib.util.spec_from_file_location("get-fix-apply-list", SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def _entry_numbers(verdict_text, today):
-    module = _load_apply_list()
-    entries = module.list_in_scope_entries(verdict_text, today=today)
-    return [entry["number"] for entry in entries]
-
-
-class TestLegacyQuestionHeading:
-    def test_should_exclude_a_legacy_question_heading_through_the_removal_date(self):
-        numbers = _entry_numbers(LEGACY_QUESTION_VERDICT, date(2026, 12, 25))
-
-        assert numbers == []
-
-    def test_should_stop_silently_excluding_a_legacy_question_heading_the_day_after_the_removal_date(
-        self,
-    ):
-        numbers = _entry_numbers(LEGACY_QUESTION_VERDICT, date(2026, 12, 26))
-
-        assert numbers == ["9"]
 
 
 class TestLegacyHeadingWithoutFarol:

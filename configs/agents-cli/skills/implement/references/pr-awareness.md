@@ -33,8 +33,7 @@ Check the graph first, then the extension. Both must support `native`.
 - Choose `merge` if any PR lists two or more parent PRs under `Dependencies` (legacy `Depends on`). Native stacks require a linear chain.
 - For a linear chain, choose `native` if `gh stack --help` exits 0, confirming the `gh-stack` extension is installed. Otherwise choose `merge`.
 
-**This decision uses the dependencies between PRs.** §1.2's gates in [`stacked-by-task.md`](stacked-by-task.md) separately check the dependencies between tasks within each PR.
-A `Mode: merge` plan can deliver each PR as a linear stack of per-task layers. A native stack can omit per-task layers.
+**Choose the mode from the dependencies between PRs.** [Section 1.2](stacked-by-task.md) checks dependencies between tasks within each PR. A `Mode: merge` plan can deliver a unit as a linear stack of task PRs. Native stacks can keep each unit in one PR.
 
 Write `Mode: <merge|native>` under `## PR Breakdown` in the plan. Edit inline as for `Branch:` and avoid duplicate lines on reruns.
 
@@ -81,4 +80,6 @@ Read [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md) only at §
 
 Scope each unit's gates, diff and delivery report to its own base and commits. Wait for each required parent to complete its tasks and batch end, including every enabled gate. A pushed branch or early PR marker alone cannot release a child.
 
-Hold failed PRs and their descendants. Recheck other authorized work on each completion and capacity change. Never wait for an unrelated PR or merge its branch into the child.
+When access alone blocks publication, follow [pending publication](failure-and-halt.md#pending-publication) for eligible local work. Keep required remote checks in place.
+
+Hold failed PRs and their descendants. Recheck other authorized work on each completion and capacity change. In merge mode, continue independent PRs. Never merge an unrelated branch into the child.

@@ -2,7 +2,7 @@
 name: code-comment-standards
 description: Use before writing, editing, reviewing or formatting source comments, JSDoc or docstrings. Decide what to keep and how to express the rest in code.
 user-invocable: false
-instructions-budget: 15
+instructions-budget: 10
 ---
 
 # Code comment standards
@@ -46,7 +46,7 @@ At batch end, [docs-review](../docs-review/SKILL.md) checks changed comments aga
 - [Instruction] Never suppress a correctness or safety lint rule in a comment. Fix the violation or file a `[Scout][Important]` and report the lint failure.
   - [Why] A suppression hides the defect from everyone who relies on the lint result.
 
-- [Instruction] **CRITICAL: Put history in the commit message body.** Keep PR numbers, "main used to" and refactoring notes such as "previously inline" or "moved here from X" out of source.
+- [Instruction] Put history in the commit message body. Keep PR numbers, "main used to" and refactoring notes such as "previously inline" or "moved here from X" out of source.
   - [Why] The commit records what happened at the time. A source comment can mislead readers after later edits.
 
   - [Example] Kind (ii) permits a dependency constraint such as `// Prisma emits a JSONB cast that prevents the planner from using our partial index.`

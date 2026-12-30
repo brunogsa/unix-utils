@@ -2,6 +2,8 @@
 
 Use the comparison procedure after a blind decision. Use the benchmark procedure when the caller wants patterns across runs. Keep the two outputs separate.
 
+Apply [reviewer standards](../../reviewer-standards/SKILL.md) when checking a completed comparison against the transcripts.
+
 ## Explain a blind decision
 
 Read `comparison_result_path` before inspecting either skill. Check that its winner matches the caller's `winner` of `A` or `B`. If the comparison ended in a tie, report the tie without assigning winning and losing roles. Stop on conflicting results.

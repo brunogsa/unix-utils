@@ -1,9 +1,9 @@
 # Checking a derived Verification command
 
-In `SKILL.md` §4.1, use this check when the plan omits Verification for a task and `tdd-green-coder.md` derives a command from the repository’s declared entry point and cites it.
+For an eligible [temporary regression check](../../test-driven-development/SKILL.md), pass the writer's reproducer, reason and declared inputs to the independent verifier. Require approval before GREEN.
 
-- Check the derived command in the report covers the task.
-  - Treat an incorrect command as a plan gap. Include the corrected command on re-dispatch and write it into the task's plan section.
+For permanent tests with no task command, check the [writer's Load check](../../../agents/tdd-test-writer.md#report-format) before RED.
 
-- Never substitute a full-suite command for a missing task-scoped one.
-  - A full-suite command would consume one of the subagent's two allowed full-suite runs.
+1. Confirm the cited file declares the runner and the command covers every planned case for this task. Never substitute a full-suite run.
+2. If either check fails, correct the plan and re-dispatch the writer with the corrected command and source. Hold RED until both checks pass.
+3. Pass the verified command and source as Verification to both RED and GREEN.

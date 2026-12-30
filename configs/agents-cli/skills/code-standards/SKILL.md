@@ -36,7 +36,7 @@ For dependency checks, see [metrics-review](../metrics-review/SKILL.md). Its lim
 ast-grep scan -c "$HOME/unix-utils/configs/agents-cli/skills/code-standards/sgconfig.yml" -- <edited-files>
 ```
 
-- [Instruction] **CRITICAL: Use intermediate variables when you chain two or more array operations, nest callbacks or wrap unfamiliar APIs. Name each variable for its contents.**
+- [Instruction] Use intermediate variables when you chain two or more array operations, nest callbacks or wrap unfamiliar APIs. Name each variable for its contents.
   - [Why] Reviewers can see what each step produces without tracing the whole chain.
   - [Example] Name the result of `orders.filter(isPaid)` before mapping paid orders to receipts.
 
@@ -73,11 +73,11 @@ const results = await Promise.all(productRequests);
 
 ### Operations and domain terms
 
-- [Instruction] **CRITICAL: Name functions and variables for what the caller gets. Avoid implementation details. Use words a reader new to the change already knows.**
+- [Instruction] Name functions and variables for what the caller gets. Avoid implementation details. Use words a reader new to the change already knows.
   - [Why] How a function works can change even when it returns the same result.
   - [Example] If `getValues(rows)` returns distinct email addresses, call it `extractUniqueEmails(rows)`.
 
-- [Instruction] **CRITICAL: Name the operation precisely. Avoid vague or overloaded verbs such as `resolve`, `handle`, `process` and `manage`.**
+- [Instruction] Name the operation precisely. Avoid vague or overloaded verbs such as `resolve`, `handle`, `process` and `manage`.
   - [Why] If a verb names several operations, readers must open the function to find out which one it performs.
 
 - [Instruction] Rename when a name implies the wrong concept, even when it computes the right value.
@@ -99,7 +99,7 @@ const results = await Promise.all(productRequests);
 - [Instruction] Start boolean names with an affirmative verb such as `is`, `has`, `should` or `can`.
   - [Why] An affirmative prefix tells readers the value is boolean and what `true` means.
 
-- [Instruction] **CRITICAL: Use a named boolean in the `if` statement when a condition has three or more clauses or negates a quantifier over a collection, such as "not all".**
+- [Instruction] Use a named boolean in the `if` statement when a condition has three or more clauses or negates a quantifier over a collection, such as "not all".
   - [Why] A name explains what the condition means without making readers unpack each clause or negation.
 
   - [Example] The first name explains three conditions. The second explains what a failed search means.
@@ -172,7 +172,7 @@ async function saveLine({ client, itemId }: SaveLineInputs) {
   - [Example] If tracing is optional, supply a tracer that does nothing when the caller omits it.
 
 - [Instruction] Split operations that need different inputs so each requires exactly what it uses.
-  - [Why] If a payment client is optional for both preview and payment, callers can request a charge without a way to collect it.
+  - [Why] A preview needs no payment client. A caller requesting a charge without one has no way to collect it.
   - [Example] `previewCharge` needs the order. `charge` also requires a payment client.
 
 ### Performance and cost
@@ -198,7 +198,7 @@ async function saveLine({ client, itemId }: SaveLineInputs) {
 - [Instruction] Keep functions with side effects simpler than pure functions. Limit them to the steps that coordinate those effects.
   - [Why] Each extra branch makes it harder to see which effects already happened when a step fails.
 
-- [Instruction] **CRITICAL: When an external service is hard to replace in tests, pass its client to the function that performs the I/O.**
+- [Instruction] When an external service is hard to replace in tests, pass its client to the function that performs the I/O.
   - [Why] An integration test can run the whole workflow with a fake client and check its rules without calling the service.
 
 ## Function inputs and mutation
@@ -288,7 +288,7 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 
 ## Constants, missing values and empty results
 
-- [Instruction] **CRITICAL: Use an enum for a fixed set of related magic values and a named constant for a standalone value. Include repeated string literals, even compiler-checked ones.**
+- [Instruction] Use an enum for a fixed set of related magic values and a named constant for a standalone value. Include repeated string literals, even compiler-checked ones.
   - [Why] A named constant lets you find and change `10` or `"KIT"` once instead of tracking down every copy.
 
 - [Instruction] Check explicitly for `null` or `undefined` when zero or an empty value is valid.

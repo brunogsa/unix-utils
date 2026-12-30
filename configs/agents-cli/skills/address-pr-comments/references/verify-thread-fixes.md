@@ -1,12 +1,14 @@
-# Review the fixes and draft once
+# Review the fixes and exact replies
 
-Review each batch with selected findings exactly once, even when `selected_reviews` is empty. Record the attempt before dispatch so a resumed run cannot start another review.
+Run mandatory verification even with empty `selected_reviews`. Keep one [shared review](../../dispatch-and-verify-agent/SKILL.md) under [reviewer standards](../../reviewer-standards/SKILL.md) in the run directory or the supplied watch record.
 
-Start one fresh, read-only `reviewer` with Opus high in Claude Code or Astra high in Codex. Choose a different reviewer from the one who handled triage.
+Pin PR, base, trusted sources, selected marks, original IDs, publication rights and checks independently. Measure the current HEAD and exact draft fingerprint together. Validate both on every return. Save a pending round before discovery.
+
+Start a fresh, read-only `reviewer` with Opus high in Claude Code or Astra high in Codex. Choose a different reviewer from the one who handled triage.
 
 Give the reviewer the current HEAD, the diff from the batch base, the commit SHAs and the new verdict.
 
-Include the full thread histories, selected marks, Rules and Sites, focused proof, exact local draft and developer comments.
+Include the full redacted thread histories, selected marks, Rules and Sites, focused proof, exact local draft and developer comments.
 
 Keep the implementing session's internal reasoning private. Ask the reviewer to judge the committed code at HEAD and the exact draft replies independently.
 
@@ -39,19 +41,17 @@ Require `solved` or `not solved` and checkable evidence for every row.
 
 A `not solved` row needs a specific correction. Save expected IDs and results to the scratchpad. Run `check-pr-comment-verification.py` with `--targets <id-array-file> --results <result-array-file>`.
 
-Hold publication for a missing, duplicate, unexpected or malformed row. Never start a second batch review to fill a gap.
+Hold publication for a missing, duplicate, unexpected or malformed row. Resume missing evidence in the same round. Keep rows as discovery evidence. After releasing discovery, independently confirm each new or disputed candidate once under shared dispatch.
 
-## One correction round
+## Recheck repairs and replies
 
-Group `not solved` code issues by fix. Send them back to `address-verdicts` once with `mode: correct`, the exact IDs, expected HEAD, provisional evidence and the reviewer's corrections.
+Follow the saved decision. For permitted `repair` actions, group confirmed blockers by fix. Send [address-verdicts](../../address-verdicts/SKILL.md) `mode: correct`, exact authorized IDs, expected HEAD, provisional proof, corrections and the [shared history](../../../formats/review-history.md).
 
-If only the reply needs correction, revise the local body once. Update the draft if a code correction changes a link or claim.
+Revise only authorized local replies. Refresh any affected links and claims. Preserve every prior body, target, thread snapshot, SHA, ruling and proof. Save the new revision and next pending round before reassessment.
 
-Use focused tests or another direct check to prove the correction meets the requirement. Compare each revised reply with its thread, the final code and the reviewer's reason.
+Run focused checks and any required [suite](opt-in-gates.md). Have a fresh reviewer recheck earlier IDs, repairs, affected Sites and exact drafts against current histories, including claims a correction touched. Repeat row validation and independent confirmation for new or disputed gaps.
 
-Recheck any undisputed requirement or claim the correction touched. Record evidence for the final HEAD and exact final draft bodies.
-
-Hold publication if proof is missing or any gap remains. Never run another batch review after corrections.
+Hold publication until the shared decision passes with current proof and approvals for the final HEAD and exact bodies. Report outstanding work. On restart, reconcile local commits, remote HEAD and delivery receipts before resuming the saved decision.
 
 ## Record verified outcomes before publication
 

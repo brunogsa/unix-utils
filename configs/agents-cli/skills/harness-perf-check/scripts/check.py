@@ -18,7 +18,8 @@ import os
 import sys
 from pathlib import Path
 
-from perf_check import report, runtime
+from perf_check import hook_runtime, report, runtime
+from perf_check.file_listing import SKILL_DIR
 from perf_check.targets import TargetError, resolve_targets
 
 
@@ -28,8 +29,7 @@ def main(arguments):
         return 0
     sys.stdout.reconfigure(errors="surrogateescape")
     home = os.environ.get("HOME", "")
-    skill = Path(__file__).resolve().parents[1]
-    agents_cli = skill.parents[1]
+    agents_cli = SKILL_DIR.parents[1]
     repo = agents_cli.parents[1]
     path_argument = arguments[0] if arguments else ""
     own_repo = Path(path_argument).resolve() in (repo, agents_cli) if path_argument else False
@@ -41,8 +41,12 @@ def main(arguments):
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
     instruction_status = report.run_report(targets)
-    runtime_status = runtime.check_runtime(repo, skill / "suite-baselines.json") if own_repo or not arguments else 0
-    if instruction_status or runtime_status:
+    if own_repo or not arguments:
+        hook_status = hook_runtime.check_hooks(agents_cli)
+        suite_status = runtime.check_runtime(agents_cli, SKILL_DIR / "suite-baselines.json")
+        if hook_status or suite_status:
+            return 1
+    if instruction_status:
         return 1
     print("All budgets met ✓")
     return 0

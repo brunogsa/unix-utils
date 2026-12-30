@@ -38,7 +38,7 @@ The packer refuses a review directory whose `X` or `Y` already exists.
 
 ## Scoring
 
-**Spec coverage and spec loyalty.** Dispatch a fresh-context `reviewer` per pack with only `<pack>/judge` and the [judge prompt](top-down-ab-eval-judge.md).
+**Spec coverage and spec loyalty.** Dispatch a fresh-context `reviewer` per pack with the [judge prompt](top-down-ab-eval-judge.md). Limit evidence to `<pack>/judge`.
 
 Save its reply as `<pack>/scores.md`.
 
@@ -50,13 +50,13 @@ Keep each label's validated verdict file for the recording step below. The decis
 
 **Comprehension.** Dispatch two fresh-context readers per label.
 
-Give each reader only the [reader prompt](top-down-ab-eval-reader.md), that label's neutral copy, and `<pack>/questions.md`.
+Use the [reader prompt](top-down-ab-eval-reader.md). Limit each reader's evidence to that label's neutral copy and `<pack>/questions.md`.
 
 Save each reply as `<pack>/reader-<label>-<n>.md`. Record each reader's total tokens and tool calls from its Agent completion's usage.
 
 Dispatch one fresh-context comprehension judge per pack with the [comprehension judge prompt](top-down-ab-eval-comprehension-judge.md).
 
-Give the judge only the prompt, four reader replies, the full answer key at `~/ab-eval/<fixture>/answer-key.md`, and both labels' `diff.patch`.
+Limit the judge's evidence to four reader replies, the full answer key at `~/ab-eval/<fixture>/answer-key.md` and both labels' `diff.patch`.
 
 Save its reply as `<pack>/comprehension.md`.
 

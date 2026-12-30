@@ -10,8 +10,7 @@ SKILL_DIR = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
-def runner(monkeypatch):
-    monkeypatch.syspath_prepend(str(SKILL_DIR))
+def runner():
     return importlib.import_module("scripts.run_eval")
 
 
@@ -106,8 +105,7 @@ def test_should_require_matching_input_and_final_success(monkeypatch, tmp_path, 
         assert runner.run_single_query("query", "demo", "description", 2) is (result in {"skill", "read"})
 
 
-def test_should_keep_timing_tokens_and_actual_run_counts(tmp_path, monkeypatch):
-    monkeypatch.syspath_prepend(str(SKILL_DIR))
+def test_should_keep_timing_tokens_and_actual_run_counts(tmp_path):
     aggregate = importlib.import_module("scripts.aggregate_benchmark")
     run = tmp_path / "eval-1/with_skill/run-1"
     run.mkdir(parents=True)
