@@ -281,6 +281,43 @@ def test_delta_dispatch_focuses_affected_reviewers_and_requests_confirmation_fro
     assert sorted(dispatch["selected_ids"]) == sorted([PACKAGES, RENAME])
 
 
+UNCHANGED_TESTS = "Only install.sh changed. The test files and test runner are identical."
+
+
+def test_delta_skips_a_previously_passing_specialist_with_documented_unchanged_inputs(tmp_path):
+    record = pending_follow_up()
+    current = record["rounds"][-1]
+    current["focus"]["unchanged_inputs"] = {SECOND_REVIEWER: UNCHANGED_TESTS}
+    dispatch = pending_dispatch(tmp_path, record)
+    assert dispatch["reviewers"] == {REVIEWER: "delta", SECOND_REVIEWER: "skip"}
+
+
+def test_delta_passes_without_another_submission_from_the_skipped_specialist(tmp_path):
+    record = pending_follow_up()
+    current = record["rounds"][-1]
+    current["focus"].update(unchanged_inputs={SECOND_REVIEWER: UNCHANGED_TESTS}, applied_advisories=[])
+    completed = review(2, attempted=(PACKAGES,), closed=(PACKAGES,))
+    current.update(verdict=PASSED, closed=[PACKAGES], checks=completed["checks"], specialists=completed["specialists"])
+    result = decision(tmp_path, record)
+    assert result["result"] == PASSED
+    assert result["pending_work"] == []
+
+
+@pytest.mark.parametrize(("reviewer", "outcome", "affected", "reason"), [
+    pytest.param(SECOND_REVIEWER, PASSED, [REVIEWER], "  ", id="blank-reason"),
+    pytest.param(SECOND_REVIEWER, PASSED, [REVIEWER, SECOND_REVIEWER], UNCHANGED_TESTS, id="affected"),
+    pytest.param(SECOND_REVIEWER, FAILED, [REVIEWER], UNCHANGED_TESTS, id="previous-failure"),
+    pytest.param(REVIEWER, PASSED, [SECOND_REVIEWER], "The harness rules are identical", id="mandatory-harness"),
+])
+def test_delta_rejects_an_ineligible_request_to_skip_a_specialist(tmp_path, reviewer, outcome, affected, reason):
+    record = pending_follow_up()
+    previous, current = record["rounds"]
+    specialists = {item["name"]: item for item in previous["specialists"]}
+    specialists[reviewer]["outcome"] = outcome
+    current["focus"].update(affected_reviewers=affected, unchanged_inputs={reviewer: reason})
+    assert_invalid(run_cli(tmp_path, record), "unchanged_inputs")
+
+
 @pytest.mark.parametrize(("field", "value"), [("scope", "install.sh and setup.py"), ("criteria", ["Verify rollback"])])
 def test_dispatch_rechecks_everything_and_retains_open_findings_when_the_assignment_changes(tmp_path, field, value):
     record = pending_follow_up()

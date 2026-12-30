@@ -9,11 +9,13 @@ cap-harness-minutes-runs: 7
 
 # Quality Gate
 
-§3 runs parallel reviews called legs. §4.1 writes `review_quality-gate_<branch>_<ts>.md` locally, metrics first.
+For `/quality-gate shared-validation` load only [shared validation](references/shared-validation.md) and return its instructions without review or writes.
 
-Pair `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end` marks for each leg, confirmation, consolidation, selection and fix dispatch. Use [distinct labels](references/phase-timing-rationale.md).
+§3 runs parallel legs. §4.1 writes local `review_quality-gate_<branch>_<ts>.md` with metrics first.
 
-Target 30 minutes for §3. Finish all legs. Leave §7 untimed.
+Pair `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end` for legs, confirmation, consolidation, selection and fixes with [distinct labels](references/phase-timing-rationale.md).
+
+Target 30 minutes for §3. Complete every leg. Leave §7 untimed.
 
 ## Render a review stamp
 
@@ -67,7 +69,7 @@ Follow rate-change-risk for trimming and absence. Give every leg the trimmed con
 
 If supplied focus matches no prepared changed path, add `Concern: no changed file matched` to `stamp.md`.
 
-Every required leg starts fresh each round. Review the whole diff first, then follow [repair scope](references/re-review.md#repair-rounds).
+Start all required legs fresh on the whole diff. Follow [repair scope](references/re-review.md#repair-rounds) thereafter.
 
 ### Run count by tier
 
@@ -103,7 +105,7 @@ Share [history](../../formats/review-history.md) in `<RUN_DIR>/review.json`.
 
 Use `automatic` for authorized repairs including standalone planned tests, `single` for one-off reports and read-only PRs.
 
-Pin required legs, checks, criteria and base. Verify against independent inputs and measured revision. Count repeats, confirmation and approvals together.
+Pin legs, checks, criteria and base. Verify inputs and revision independently. Count repeats, confirmation and approvals together. Record [round yield](references/confirmation-pass.md#record-round-yield).
 
 ### Record the reviewed commit
 

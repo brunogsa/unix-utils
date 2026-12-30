@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 import json
 import re
@@ -268,6 +268,25 @@ def _round_records(data, field, record_type, canonical):
     return tuple(records)
 
 
+def _reuse_specialist_passes(*, current: ReviewRound, previous: ReviewRound | None) -> ReviewRound:
+    focus = current.focus
+    if not focus or not focus.unchanged_inputs:
+        return current
+    if previous is None or current.full_review or current.comparison != "delta":
+        raise InvalidHistory("unchanged_inputs requires a delta with unchanged scope and criteria")
+    excluded = set(focus.affected_reviewers)
+    excluded.update(result.name for result in current.specialists)
+    passes = {result.name: result for result in previous.specialists if result.outcome == _Outcome.PASS}
+    reused = []
+    for name in focus.unchanged_inputs:
+        if name.strip().casefold() == "harness-reviewer" or name in excluded:
+            raise InvalidHistory(f"unchanged_inputs cannot skip required or submitted specialist {name}")
+        if name not in passes:
+            raise InvalidHistory(f"unchanged_inputs requires a previous pass for {name}")
+        reused.append(passes[name])
+    return replace(current, specialists=current.specialists + tuple(reused))
+
+
 def _review_round(data, assignment, canonical, *, prior, full_review):
     _require(data, "review_id", assignment.review_id)
     attempted = _known_ids(data, field="attempted", canonical=canonical)
@@ -414,7 +433,8 @@ def _ordered_rounds(data, assignment, canonical):
         if previous and previous.verdict == "pending":
             raise InvalidHistory(f"Round {previous.index} still has a pending verdict")
         coverage = (item.get("scope"), item.get("criteria"))
-        previous = _review_round(item, assignment, canonical, prior=prior, full_review=coverage != previous_coverage)
+        current = _review_round(item, assignment, canonical, prior=prior, full_review=coverage != previous_coverage)
+        previous = _reuse_specialist_passes(current=current, previous=previous)
         previous_coverage = coverage
         prior.update((claim.id, claim) for claim in previous.candidates if claim.ruling)
         rounds.append(previous)

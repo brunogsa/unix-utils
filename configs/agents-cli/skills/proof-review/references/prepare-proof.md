@@ -56,18 +56,21 @@ For each distinct execution required at the reviewed SHA, use [check-once](../SK
 
 For receipt maintenance, see the [atomic writer](../scripts/atomic_write.py) and [runner tests](../scripts/tests/).
 
-Compare failures against the pinned merge base in one reserved detached worktree.
+Share one reserved clean detached checkout and receipt directory per pinned merge base. Run separate [check-once](../SKILL.md) calls for the reviewed SHA and base.
 
-Use the same scope, command and fixture. If the fixture cannot match or the revisions are identical, explain why baseline proof is unavailable.
+Assign distinct external report paths per revision, command and fresh attempt. Keep paths stable for receipt reuse within that attempt. Preserve earlier logs and reports.
 
-Prepare the baseline first. Add `--base-cwd <base-cwd> --base-commit <BASE_SHA>` before the runner's `--`. Only a failed check triggers the baseline run.
-The runner lists the baseline separately. Its exit status still represents the reviewed check.
+Avoid automatic `--base-cwd` comparisons. They can overwrite the reviewed JUnit report and bypass shared base receipts. For each failure without measured comparison evidence, reproduce it with the same focused command on the final SHA and pinned base.
+
+Match behavior, scope, tools, environment and fixtures across revisions. Change only the output destination in the command. If revisions coincide or fixtures differ, report missing proof and leave attribution open.
+
+Compare executed targets and failure lines. Use a full baseline only as a documented last resort when focused comparison cannot establish equivalence.
 
 When a check fails in pinned CI but passes locally, use the CI log to identify the failure.
 
-Run the equivalent command at the merge base once if feasible. Record any mismatch or missing baseline proof. Never guess whether the failure predates the change.
+Use the same focused comparison for the CI failure when feasible. Report missing proof and leave attribution open.
 
-After recording results and confirming all writers stopped, return detached checkouts through `git-worktrees`. Preserve caller checkouts and report any retained path and reason.
+Release detached checkouts through `git-worktrees` only after all consumers finish, evidence is saved and all writers stop. Preserve caller checkouts and report any retained path and reason.
 
 ## GitHub PR
 

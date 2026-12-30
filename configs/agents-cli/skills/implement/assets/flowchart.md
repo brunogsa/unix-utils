@@ -517,7 +517,7 @@ flowchart TD
   n42a{"42a. Does the baseline have all three required fields?"}:::hook
   n42b["42b. Report missing baseline fields and halt"]
   n42c["42c. Coordinator runs missing full commands through check-once and shares original receipts and logs"]
-  n43["43. Step 8.3 · Have repo-green-runner classify the suite against baseline"]:::dispatch
+  n43["43. Step 8.3 · Classify results and independently verify each focused repair handoff before full reruns"]:::dispatch
   n43a{"43a. What verdict did repo-green-runner return?"}
   n43b{"43b. Only inherited failures and explicit quality-gate clearance for this authorized draft?"}
   n43c["43c. Check the run budget and report surviving failures"]:::hook
@@ -549,7 +549,7 @@ flowchart TD
 
 Follow [per-PR gates](../references/batch-end-review.md#gate-each-pr) bottom-up. Pass spec or `none`, plan, scoped task IDs, verified base SHA and risk tier to `/quality-gate`. Use `--report-only` when auto-fix is off. Count reviews separately. Keep unapplied findings in verdicts.
 
-Pass baseline failures, inventory and log path. The runner compares failures with baseline even with complete receipts. Dispatch it serially in the background with its pinned model. Count the lint, test and repair run against the budget.
+Supply baseline signatures, inventory and log path. Dispatch serially in the background with the pinned model. Within step 43 keep pending repairs under hold, independently verify repairs and effects, then refresh full evidence before requesting a verdict. Carry all dispatches and attempts forward.
 
 After repairs or independent classification resume held validation. At Finalize, check approvals and enabled gates for each checkout before setting the phase to `tails`, even if both gates were disabled. Recheck draft scope before every write.
 
@@ -1090,7 +1090,7 @@ def gate_target(unit, target):
         if not all_baseline_fields_present(baseline):                           # 42a ·
             raise HaltRequired(report_missing_baseline_fields())                # 42b ·
         evidence = coordinator_check_once_for_missing_full_commands(head(), validation)  # 42c ·
-        outcome = resume_or_dispatch_repo_green_runner(                         # 43 · Step 8.3
+        outcome = verify_repairs_before_full_reruns_and_get_verdict(                 # 43 · Step 8.3
             baseline, directory_inputs_receipts_and_logs(evidence),
             classify_against_baseline=True, timeout_minutes=30)
         match outcome.verdict:                                                  # 43a ·

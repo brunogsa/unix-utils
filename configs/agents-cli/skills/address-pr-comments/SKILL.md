@@ -125,11 +125,13 @@ If the developer chose the full-repo check, record its baseline before the first
 
 ## Step 7. Draft and check the batch
 
-If the developer chose the full-repo check, run it before drafting replies.
+Collect focused proof per ID. Retain the configured full command in the main session.
 
 Write the exact signed GitHub replies in a local Markdown file using [reply patterns](references/reply-patterns.md).
 
 Follow [batch judgment and repair](references/verify-thread-fixes.md) with a fresh judge independent of triage. Recheck authorized corrections against the final code and exact replies.
+
+After independent verification, run the [optional full checks](references/opt-in-gates.md) once at the verified HEAD. Refresh drafts and repeat independent verification after repairs before rerunning. With row 4 off, use focused proof only.
 
 Finalize only outcomes the recorded evidence supports. Hold the rest.
 

@@ -10,7 +10,15 @@ Bypass stamp shortcuts. Preserve the initial reviewed SHA. Resume [preparation](
 
 Use [shared context](../../prepare-review-context/SKILL.md) to build the [dispatch](../../../formats/review-history.md#dispatch).
 
-Use `delta` for unchanged scope and criteria. Keep every required leg and repeat. Obtain current approvals and explicit ID outcomes even with no diff. Recover missing prior coverage or hold.
+Use `delta` when scope and criteria match. Check selected repairs of every severity and their effects on callers, dependencies and required checks. Require independent closure for each selected ID even with an empty diff. Preserve tier, run counts and review limits.
+
+For each proposed skip, save paired input manifests for the preceding and current revisions. Compare actual source and dependency hashes, criteria, intent, affected callers, fixtures, check inputs and results. Include every requested repeat and verify each original passing report.
+
+In `focus.unchanged_inputs` cite both manifests, the comparison and each original pass by specialist, round, revision and evidence path. A claim alone cannot establish equivalence. Mark every uncertain leg affected. Restore missing records or hold.
+
+Only validated `dispatch.reviewers` mode `skip` permits omission. Preserve the original reports and repeat counts in history. Exclude skipped legs from current submissions, counts and failures.
+
+Launch every other assigned run fresh. Always dispatch assigned `harness-reviewer` for the entire change. Preserve independent confirmation.
 
 Apply [reviewer standards](../../reviewer-standards/SKILL.md) across discovery, confirmation, merge and triage. Exclude new non-Important findings on focused reviews. Carry prior findings in history. Never reselect unchanged items.
 

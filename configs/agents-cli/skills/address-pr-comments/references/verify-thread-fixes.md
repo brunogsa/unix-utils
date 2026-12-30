@@ -12,9 +12,7 @@ Include the full redacted thread histories, selected marks, Rules and Sites, foc
 
 Keep the implementing session's internal reasoning private. Ask the reviewer to judge the committed code at HEAD and the exact draft replies independently.
 
-If the optional [full-repo check](opt-in-gates.md) ran before drafting, use the HEAD it reported. Refresh focused proof if its edits affect a Site or a claim in a reply.
-
-If a code correction follows that check, rerun the same suite on the final SHA without another general repair pass.
+For initial fixes and corrections, require focused proof per ID at the expected HEAD. The caller retains full commands. Review exact drafts and affected behavior before any [optional full validation](opt-in-gates.md).
 
 ## Required result
 
@@ -47,9 +45,17 @@ Hold publication for a missing, duplicate, unexpected or malformed row. Resume m
 
 Follow the saved decision. For permitted `repair` actions, group confirmed blockers by fix. Send [address-verdicts](../../address-verdicts/SKILL.md) `mode: correct`, exact authorized IDs, expected HEAD, provisional proof, corrections and the [shared history](../../../formats/review-history.md).
 
+Supply only focused checks per ID. Require provisional SHAs, measured HEAD and focused proof on return. Hold any mismatch.
+
 Revise only authorized local replies. Refresh any affected links and claims. Preserve every prior body, target, thread snapshot, SHA, ruling and proof. Save the new revision and next pending round before reassessment.
 
-Run focused checks and any required [suite](opt-in-gates.md). Have a fresh reviewer recheck earlier IDs, repairs, affected Sites and exact drafts against current histories, including claims a correction touched. Repeat row validation and independent confirmation for new or disputed gaps.
+Run focused checks first. Have a fresh reviewer recheck earlier IDs, repairs, affected Sites and exact drafts against current histories, including claims a correction touched. Repeat row validation and independent confirmation for new or disputed gaps.
+
+Keep independent verification separate from final approval. After reviewers verify the fixes and drafts, the main session runs [step 7](opt-in-gates.md) once per verified HEAD when row 4 is enabled. Otherwise use focused checks only.
+
+For pending runner repairs refresh focused proof, drafts and affected claims. Repeat independent reassessment before full validation. After later corrections keep general repairs closed. Hold any failure.
+
+Require all mandatory checks and approvals current before recording a final pass.
 
 Hold publication until the shared decision passes with current proof and approvals for the final HEAD and exact bodies. Report outstanding work. On restart, reconcile local commits, remote HEAD and delivery receipts before resuming the saved decision.
 

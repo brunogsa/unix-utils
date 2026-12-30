@@ -32,8 +32,8 @@ instructions-budget: 8
 - [Instruction] As the caller, use [shared dispatch](../dispatch-and-verify-agent/SKILL.md) for fresh independent rulings only on new, materially disputed or changed claims.
   - [Why] A reviewer can repeat an earlier assumption. Acting on a false alarm can break correct behavior.
 
-- [Instruction] As the caller, require every mandatory check and specialist approval for the current revision even with zero findings.
-  - [Why] An empty list can mean a reviewer never finished. Earlier approvals cover an older revision.
+- [Instruction] As the caller, require every current check and specialist approval even with zero findings. Accept earlier passes only for [validated skips](../../formats/review-history.md#dispatch) with verified unchanged inputs.
+  - [Why] An empty list can mean a reviewer never finished. Changed inputs require fresh judgment.
 
 For personal harness changes, use [shared dispatch](../dispatch-and-verify-agent/SKILL.md) to verify coverage through integration.
 

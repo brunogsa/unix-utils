@@ -26,12 +26,12 @@ For a watched fix, recheck its head and selected threads through [select-review-
 If the head, resolution, comment order or comment content changed, hold the affected work for a fresh selection and ruling.
 
 ~~~text
-address-verdicts <absolute review_pr-comments_*.md> #1 #3 --auto [--test-cmd <cmd>]
+address-verdicts <absolute review_pr-comments_*.md> #1 #3 --auto
 ~~~
 
 Pass `pr-comments` context with `mode: apply`, repository and PR, branch, batch base, expected HEAD, verdict path and selected IDs.
 
-Include the origin of each mark, each finding's thread and source IDs, shared Rules and Sites, and the configured test command if known.
+Include each mark's origin, thread and source IDs, shared Rules and Sites. For apply and correct, pass only focused proof plans per ID. Keep configured full commands with the caller, outside §2 and worker dispatch.
 
 In each fix commit, list the covered review comment URLs in an `Addresses:` block and changed places in a `Sites:` block. Leave a blank line after `Addresses:` so commitlint parses the footers.
 

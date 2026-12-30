@@ -1,25 +1,21 @@
 ---
 words-budget: 1024
 ---
-# Full-suite baseline (§1.6)
+# Focused baseline and suite inventory (§1.6)
 
-Load this when §1.2 enables the repo-green gate. That choice enables both pre-flight baseline capture and §8.3's batch-end gate.
+When §1.2 enables repo-green, finish setup (§1.4) and pin each PR's `batch_base_sha` before its first task. Prepare one clean detached [worktree](../../git-worktrees/SKILL.md) with matching dependencies and a shared run directory outside the checkout per base.
 
-Wait for worktree setup (§1.4) to finish. The baseline must measure the checkout with `node_modules` installed.
-
-Capture a baseline at each PR's `batch_base_sha` (§3.2) before dispatching its first task.
-
-On a multi-PR run, refresh all three `baseline.*` keys for each later PR the same way.
-
-Other sessions can commit between PRs. Reusing the first PR's baseline could wrongly blame a later PR for failures those sessions introduced.
+Give every consumer both paths. Refresh all three state keys when the base changes.
 
 ## What to dispatch
 
-Spawn one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green baseline)` with `mode: baseline`. Supply the same repo-wide lint and test commands as §8.3.
+Spawn one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green baseline)` with `mode: baseline`. Supply the planned scope, focused lint and test commands, complete discovery commands and §8.3's full commands for reference.
+
+Start with cheap checks. Use [test impact analysis](https://martinfowler.com/articles/rise-test-impact-analysis.html) to cover affected callers and dependencies. Collect the entire test and lint inventory without executing the full suite. Keep collection diagnostics and distinguish each discovered target from targets actually executed.
 
 Dispatch in the background per §4. Omit the model to use the one specified in the agent file. Set a 30-minute `Monitor` timeout. On expiry call `TaskStop` and follow §5.2.
 
-The runner makes no fixes in `baseline` mode. A fix would erase the failure signatures §8.3 needs for comparison.
+Use [`/quality-gate shared-validation`](../../quality-gate/SKILL.md) for every command. Preserve the base checkout, receipts, logs and inventory for later focused comparisons. The runner makes no baseline edits.
 
 ## Where its report goes
 
@@ -29,9 +25,7 @@ The runner makes no fixes in `baseline` mode. A fix would erase the failure sign
 - Copy **Failure signatures** verbatim into `baseline.failures`. Each signature pairs a file with a test name or lint rule.
   - §8.3 compares final failures against these signatures to identify failures the batch caused.
 
-- Record the runner's **Suite inventory** into `baseline.inventory` as returned.
-  - Include every test file and lint target the commands reported, whether it passed or failed.
-  - §8.3 compares inventories to classify entries added or removed during the batch as unmeasured. Counting them as fixes or regressions would misstate the result.
+- Record the complete **Suite inventory** in `baseline.inventory`. Keep execution status and evidence beside the log. An empty failure list describes only measured targets.
 
 ## When skipped
 

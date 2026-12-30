@@ -96,7 +96,7 @@ Use [git-worktrees](../git-worktrees/SKILL.md) even for one assignment. Reserve 
 
 Resolve every label to task IDs via [`references/pr-awareness.md`](references/pr-awareness.md) before §2.
 
-### 1.6. Full-suite baseline
+### 1.6. Focused baseline and suite inventory
 
 When enabled, follow [baseline capture and result handling](references/full-suite-baseline.md).
 

@@ -130,7 +130,9 @@ Recover missing or corrupt history from trustworthy records. Retain originals an
 
    Count parallel specialists together. After authorized repairs, advance the assignment revision and append the next pending round together. A fresh assessment consumes another index even on unchanged text.
 
-2. Start each required specialist fresh per [dispatch](../../formats/review-history.md#dispatch). Include cumulative round, previous verdict, all attempts, full artifact, delta and current checks within authorized scope.
+2. Start fresh specialists per [dispatch](../../formats/review-history.md#dispatch). Include round, prior verdict, attempts, artifact, delta and checks.
+
+   Honor only validated `skip`. Verify [unchanged inputs](../quality-gate/SKILL.md) for every repeat. Preserve prior passes. Dispatch uncertain cases and assigned harness reviews.
 
    For null `changed_paths`, reconstruct `focus` from pinned evidence before dispatch. Preserve saved submissions. Hold on missing evidence.
 

@@ -48,7 +48,7 @@ List the default first. Recommend it for rows 0, 1, 2, 4 and 6. Explain each cho
 
 - **Green gate.** Show the [full-repo checks](opt-in-gates.md). No keeps only focused checks and mandatory judgment. Yes blocks the push until checks pass and reports existing failures.
 
-  Row 4 needs its own full-repo baseline even if the developer declines row 2. Never repeat step 1c or ask a second baseline question for row 4.
+  Row 4 requires focused checks and a complete inventory before edits, then full lint and tests before pushing. Explain this even if row 2 is declined. Never repeat step 1c or ask another baseline question.
 
 - **Watch CI.** Yes runs `watch-pr` in step 9d with this run's auto-solve setting. No skips it. Default to Yes with `--auto`. Explain that `--in-watch` or no push always skips it.
 

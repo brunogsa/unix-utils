@@ -40,7 +40,7 @@ Read numbered headings, routing tags and previous outcomes per the public [findi
 
 ## 1. Locate the verdict files
 
-For an in-session `pr-comments` handoff from `address-pr-comments`, follow [Apply PR-comment findings](references/pr-comments-handoff.md) before file discovery.
+For in-session `pr-comments` from `address-pr-comments`, follow [PR handoff](references/pr-comments-handoff.md) before discovery.
 
 The caller identifies one verdict, lists the finding IDs and specifies when to return.
 
@@ -224,11 +224,11 @@ After local fixes, call [review-fix-diff](../../internal-skills/review-fix-diff/
 
 ## 6. Close with a report
 
-Use [test standards](../test-standards/SKILL.md) to choose the validation command in §2.
+For every `pr-comments` mode, including finalize, return the [handoff](references/pr-comments-handoff.md) immediately. The caller owns validation and reporting.
 
-After §4.1, validate the §2 test command using [`references/validation-receipts.md`](references/validation-receipts.md).
+Otherwise select §2's command per [test standards](../test-standards/SKILL.md). Validate after §4.1 using [receipts](references/validation-receipts.md).
 
-The quality-gate handoff and stack mode handle their own final validation under [`references/lens-dispatch.md`](references/lens-dispatch.md) and [`references/stack-mode.md`](references/stack-mode.md).
+Quality-gate and stack mode own final validation under [lens dispatch](references/lens-dispatch.md) and [stack mode](references/stack-mode.md).
 
 - Report failures without fixing them. List each failing test and covered commit range under a separate heading.
 - If §2 under `--auto` found no test command, report `full suite: not run (no test command)` as a failure. Never report a clean run.

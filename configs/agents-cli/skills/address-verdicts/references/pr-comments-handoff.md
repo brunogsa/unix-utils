@@ -1,6 +1,6 @@
 # Apply PR-comment findings from a pinned verdict
 
-Use this handoff when `address-pr-comments` calls this skill in the same session with an exact `review_pr-comments_*.md` path, numbered fix IDs and `--auto`. The caller may include a known test command.
+Use this handoff when `address-pr-comments` calls this skill in the same session with an exact `review_pr-comments_*.md` path, numbered fix IDs and `--auto`.
 
 Read the caller's `pr-comments` context for the mode, repository, PR, branch, expected HEAD, selected IDs, origin of each mark, thread and source IDs, rules and sites.
 
@@ -20,6 +20,8 @@ The caller handles preflight, optional reviews and publication. Its fresh LLM ju
 
 ## Apply or correct
 
+- In apply and correct modes, restrict §2 and workers to [focused checks](../../proof-review/SKILL.md) per authorized ID. Hold findings lacking focused proof. Never substitute a full command.
+
 - In apply mode, follow §2 through §4. Group tasks under `[auto-review]`. Use the usual workers for each edit type, including prose and structure-only changes.
 
   Pass the full site list. Related IDs can share a unit if they share a patch and proof. Return evidence for each original finding.
@@ -28,13 +30,13 @@ The caller handles preflight, optional reviews and publication. Its fresh LLM ju
 
 - Give the worker any commit trailer the caller requires before the worker commits. Verify the trailer when accepting the SHA.
 
-- Return each selected ID with its status, applicable SHAs and focused proof. Include final HEAD and the §6 branch validation result. Flag any result without proof.
+- Bypass §6 branch validation in both modes. Return provisional status, SHAs and focused proof per selected ID with the resulting HEAD. Flag missing proof and wait for finalize before §5.
 
-  In both modes, wait for the caller to settle the batch before §5. This keeps provisional outcomes out of the learning queue.
+  The caller owns any authorized final command after independent review of the committed fixes and drafts. Only finalize accepts settled outcomes.
 
 ## Finalize settled fixes
 
-- In finalize mode, accept only requested IDs with the caller's verified judgment, final results and evidence. Check that commits and proof match each finding and still exist at the expected HEAD.
+- In finalize mode, bypass §6. Require the caller's verified judgment, results and evidence for every requested ID. Verify each commit and proof against the expected HEAD.
 
   Annotate settled results once under §5. If a correction was committed, use its final SHA. Keep unresolved IDs marked.
 

@@ -4,7 +4,23 @@
 
 Complete [proof review preparation](../../proof-review/SKILL.md) before dispatching review legs. Give all consumers the final inventory and its receipts, CI evidence, or reasons for missing results. The coordinator runs shared checks.
 
-For [focused checks and delivery](../../proof-review/SKILL.md), share the run directory and exact inputs across consumers. When a required full run already covers a named suite, verify its output before scheduling that suite separately.
+Run cheap checks first. Share one run directory per pinned revision and input set across review, repo-green and delivery. Keep one clean detached checkout and run directory per pinned base. Serialize identical requests through [proof-review](../../proof-review/SKILL.md).
+
+Use separate check-once calls for final and base comparisons. Avoid automatic `--base-cwd`. Give each revision, command and fresh attempt distinct output paths, including JUnit reports. Reuse those paths within the attempt.
+
+Retain prior logs and reports. Share base receipts and keep the detached checkout until all consumers finish.
+
+```sh
+python3 <proof-review-dir>/scripts/run-check-once.py \
+  --run-dir <RUN_DIR> --cwd <checkout-cwd> --commit <HEAD_SHA> \
+  --scope <scope> --environment <environment> -- <exact argv>
+```
+
+For [result reuse](https://bazel.build/remote/caching), verify identical repository, checkout, commit, working directory, command, scope, environment key and inherited environment hash. Check tools, fixtures, dependencies, configuration and the intact log. Preserve failed receipts for diagnosis. Refresh affected checks in a fresh directory on changed or uncertain inputs.
+
+For unix-utils use `./configs/agents-cli/run-tests.py`. For other heavy commands put `python3 ~/unix-utils/configs/agents-cli/scripts/run-with-capacity.py --cpu 1 --memory-mib 512 -- COMMAND...` inside the runner's argv. Adjust estimates to peak demand.
+
+Save discovery and execution reports outside the repository. Where authorized, wrap `pytest --collect-only -q -n 0` in the capacity command from `configs/agents-cli`. Retain complete stdout with every collected ID. For execution use `run-tests.py -- --junitxml=<absolute-report-path>`. Verify each outcome against the manifest.
 
 ## Repair checks
 
@@ -12,7 +28,11 @@ Before handing off repairs or corrections, require [repair check selection](../.
 
 ## Final commit
 
-Run the required full command once on the integrated repairs at the final SHA. Keep focused verification per ID. A corrective commit needs fresh final proof. Grouping repairs never extends receipt validity.
+Keep focused verification per ID. Once otherwise ready, require one successful full run per PR or milestone at the integrated final SHA wherever policy requires it. Share identical final receipts across gates.
+
+Reconcile base and final inventories with execution reports. Hold unexplained losses, including formerly passing tests, skips and missing targets.
+
+After a full failure, preserve evidence and finish focused repairs. Require fresh independent verification of the selected fixes and their effects before the coordinator schedules another full run. Carry forward attempts and review budgets. Each new SHA needs fresh final proof.
 
 For §6, pass `quality-gate-run-dir: <RUN_DIR>` as context in this session. The main agent handles the final `--test-cmd` and named integration proofs accepted from `/address-verdicts`.
 Give workers the exact commands and scopes for any lint or type checks the gate accepts for final validation.
@@ -59,7 +79,7 @@ Only `/quality-gate` can lift a hold for completed nonzero final validation comm
 
 - Use the fresh independent repo-green runner when enabled. Keep the gate held until the caller returns its comparison. Otherwise dispatch a fresh read-only reviewer.
 
-  Have the reviewer compare complete logs and inventories for the pinned PR base and final SHA under identical commands, scope, fixtures and environment. Run missing baseline commands on the pinned base.
+  For each failure outside measured baseline coverage, reproduce the same focused check at the pinned base and final SHA. Compare complete logs under identical commands, scope, fixtures and environment. Run a full baseline only as a documented last resort when focused reproduction cannot establish equivalence.
 
   Require a written match for every failure by target, signature, count and failure lines. Hold any new, worsened or unclassifiable result.
 
