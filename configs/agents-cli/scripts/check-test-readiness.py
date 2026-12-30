@@ -1,12 +1,15 @@
 import argparse
 import ast
+import fcntl
 import json
 import os
+import runpy
 import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -17,14 +20,22 @@ FORMATTER = HARNESS / "tools/doc-format"
 LIFECYCLE = HARNESS / "skills/git-worktrees/scripts/worktree-lifecycle.py"
 REHEARSAL = "skills/implement/scripts/tests/rehearse-worktrees.test.py"
 REHEARSAL_SUPPORT = "skills/implement/scripts/tests/check-worktree-rehearsal.test.py"
-CONFIG_SUITES = ("tests/conftest-dotted-stem.test.py", "scripts/tests/runner-config.test.py")
+CONFIG_SUITES = {
+    "tests/conftest-dotted-stem.test.py": "rootdir",
+    "scripts/tests/runner-config.test.py": "copy_pytest_config",
+}
+CONFIG_FILES = ("conftest.py", "pytest.ini", "lib/machine/machine_capacity.py", "scripts/git_ignored.py")
 METRICS_SUITES = {
-    "scripts/tests/quality-metrics-wire-hard-metrics.test.py",
-    "scripts/tests/quality-metrics-checked-trees.test.py",
-    "scripts/tests/quality-metrics-type-check.test.py",
-    "scripts/tests/quality-metrics-unused-code.test.py",
-    "scripts/tests/quality-metrics-executable-code.test.py",
-    "hooks/tests/check-new-typescript-casts.test.py",
+    "scripts/tests/quality-metrics-wire-hard-metrics.test.py": ("pyright",),
+    "scripts/tests/quality-metrics-checked-trees.test.py": ("tsc",),
+    "scripts/tests/quality-metrics-type-check.test.py": ("pyright", "tsc"),
+    "scripts/tests/quality-metrics-unused-code.test.py": ("eslint",),
+    "scripts/tests/quality-metrics-executable-code.test.py": ("tsc",),
+    "scripts/tests/quality-metrics-dead-code.test.py": ("knip",),
+    "scripts/tests/quality-metrics-type-casts.test.py": ("eslint",),
+    "scripts/tests/quality-metrics-unused-code-gaps.test.py": ("eslint",),
+    "scripts/tests/quality-metrics-mutation.test.py": ("stryker",),
+    "hooks/tests/check-new-typescript-casts.test.py": ("eslint",),
 }
 SCANNER_SUITES = {
     "tools/doc-format/comment-scanners.test.py",
@@ -56,7 +67,7 @@ def require_owned_checkout(owner):
         raise ValueError(f"{CHECKOUT} requires a ready checkout with matching ownership")
 
 
-def metrics_failures():
+def metrics_failures(tools):
     from quality_metrics.node_tools_install import LOCAL_NODE_MODULES
     sys.path.insert(0, str(HARNESS / "hooks/lib"))
     from installed_tool_paths import installed_path
@@ -65,7 +76,7 @@ def metrics_failures():
     failures = []
     if not shutil.which("node"):
         failures.append("node")
-    for name in ("eslint", "knip", "pyright", "stryker", "tsc"):
+    for name in sorted(tools):
         tool = binaries / name
         if not tool.is_file() or not os.access(tool, os.X_OK):
             failures.append(name)
@@ -98,80 +109,110 @@ def installation_allowed(package):
     return True
 
 
+@contextmanager
+def package_lock(package):
+    descriptor = os.open(package, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError(f"Installation already in progress for {package}") from error
+        yield
+    finally:
+        os.close(descriptor)
+
+
 def check_package(package, *, probe, owner):
     failures = probe()
     if not failures:
         return []
     command = [*INSTALL, str(package.relative_to(CHECKOUT))]
+    preserve = f"{package}: {', '.join(failures)}. Preserve existing installs and use a fresh private checkout."
     if not installation_allowed(package):
-        return [f"{package}: {', '.join(failures)}. Preserve existing installs and use a fresh private checkout."]
+        return [preserve]
     if owner:
-        require_owned_checkout(owner)
-        subprocess.run(command, cwd=CHECKOUT, check=True)
+        with package_lock(package):
+            require_owned_checkout(owner)
+            if not installation_allowed(package):
+                return [preserve]
+            subprocess.run(command, cwd=CHECKOUT, check=True)
         failures = probe()
     if failures:
         return [f"{package}: {', '.join(failures)}", shlex.join(command)]
     return []
 
 
-def fixture_paths(source):
-    tree = ast.parse((HARNESS / source).read_text(), filename=source)
-    assignments = {
-        statement.targets[0].id: statement.value
-        for statement in tree.body
-        if isinstance(statement, ast.Assign) and isinstance(statement.targets[0], ast.Name)
-    }
-    if source == REHEARSAL_SUPPORT:
-        return ast.literal_eval(assignments["HELPERS"])
-    for function in tree.body:
-        if isinstance(function, ast.FunctionDef) and function.name in ("rootdir", "copy_pytest_config"):
-            return list(config_files(function, assignments=assignments))
-    raise ValueError(f"{source} requires a pytest fixture copy function")
+def rehearsal_helpers():
+    tree = ast.parse((HARNESS / REHEARSAL_SUPPORT).read_text(), filename=REHEARSAL_SUPPORT)
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign) and getattr(statement.targets[0], "id", "") == "HELPERS":
+            return ast.literal_eval(statement.value)
+    raise ValueError(f"{REHEARSAL_SUPPORT} requires a HELPERS list")
 
 
-def config_files(function, *, assignments):
-    yield "conftest.py"
-    yield "pytest.ini"
-    for node in ast.walk(function):
-        if isinstance(node, ast.Name) and node.id in ("MACHINE_CAPACITY", "GIT_IGNORED_HELPER"):
-            yield ast.literal_eval(assignments[node.id])
-        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Path":
-            yield ast.literal_eval(node.args[0])
+def pytest_interpreter():
+    launcher = shutil.which("pytest")
+    if not launcher:
+        raise ValueError("Fixture checks require pytest on PATH")
+    runner = runpy.run_path(str(HARNESS / "run-tests.py"))
+    return runner["guarded_pytest_entrypoint"](launcher)[:-1]
 
 
-def fixture_failures(suite, *, files, entrypoint, required):
-    missing = [path for path in required if path not in files]
-    if missing:
-        return [f"{suite} must copy {path}" for path in missing]
+def config_failures(suite, *, setup):
+    interpreter = pytest_interpreter()
+    copy_config = """
+import inspect, runpy, sys
+from pathlib import Path
+suite, setup = sys.argv[1:]
+inspect.unwrap(runpy.run_path(suite)[setup])(Path.cwd())
+"""
+    with tempfile.TemporaryDirectory() as folder:
+        command = [*interpreter, "-I", "-B", "-c", copy_config, HARNESS / suite, setup]
+        result = subprocess.run(command, cwd=folder, capture_output=True, text=True)
+        missing = [f"{suite} must copy {path}" for path in CONFIG_FILES if not (Path(folder) / path).is_file()]
+        if result.returncode:
+            return [*missing, f"{suite}: {result.stderr}"]
+        if missing:
+            return missing
+        entrypoint = """
+import runpy, sys
+sys.path[:0] = ['lib', 'scripts']
+runpy.run_path('conftest.py')
+import machine.machine_capacity, git_ignored
+"""
+        return import_failures(suite, folder=folder, entrypoint=entrypoint, interpreter=interpreter)
+
+
+def import_failures(suite, *, folder, entrypoint, interpreter):
+    command = [*interpreter, "-I", "-B", "-c", entrypoint]
+    result = subprocess.run(command, cwd=folder, capture_output=True, text=True)
+    return [f"{suite}: {result.stderr}"] if result.returncode else []
+
+
+def rehearsal_failures():
+    files = rehearsal_helpers()
+    if "lib/machine/headroom.py" not in files:
+        return [f"{REHEARSAL} must copy lib/machine/headroom.py"]
     with tempfile.TemporaryDirectory() as folder:
         for path in set(files):
             source = HARNESS / path
             is_local_file = not Path(path).is_absolute() and source.resolve() == source and source.is_file()
             if not is_local_file:
-                return [f"{suite} requires a regular file within the harness at {path}"]
+                return [f"{REHEARSAL} requires a regular file within the harness at {path}"]
             destination = Path(folder) / path
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, destination)
-        command = [sys.executable, "-I", "-B", "-c", entrypoint]
-        result = subprocess.run(command, cwd=folder, capture_output=True, text=True)
-        return [f"{suite}: {result.stderr}"] if result.returncode else []
+        entrypoint = "import runpy; runpy.run_path('skills/implement/scripts/schedule-ready-work.py')"
+        return import_failures(REHEARSAL, folder=folder, entrypoint=entrypoint, interpreter=[sys.executable])
 
 
 def check_fixtures(suites):
     failures = []
-    for suite in CONFIG_SUITES:
+    for suite, setup in CONFIG_SUITES.items():
         if suite in suites:
-            failures.extend(fixture_failures(
-                suite, files=fixture_paths(suite),
-                entrypoint="import sys; sys.path[:0] = ['lib', 'scripts']; import machine.machine_capacity, git_ignored",
-                required=["lib/machine/machine_capacity.py", "scripts/git_ignored.py"],
-            ))
+            failures.extend(config_failures(suite, setup=setup))
     if REHEARSAL in suites or REHEARSAL_SUPPORT in suites:
-        helpers = fixture_paths(REHEARSAL_SUPPORT)
-        failures.extend(fixture_failures(
-            REHEARSAL, files=helpers, required=["lib/machine/headroom.py"],
-            entrypoint="import runpy; runpy.run_path('skills/implement/scripts/schedule-ready-work.py')",
-        ))
+        failures.extend(rehearsal_failures())
     return failures
 
 
@@ -192,8 +233,9 @@ def main():
     failures = []
     try:
         suites = selected_suites(args.suites)
-        if suites & METRICS_SUITES:
-            failures.extend(check_package(METRICS, probe=metrics_failures, owner=args.prepare_owned))
+        tools = {name for suite in suites for name in METRICS_SUITES.get(suite, ())}
+        if tools:
+            failures.extend(check_package(METRICS, probe=lambda: metrics_failures(tools), owner=args.prepare_owned))
         if suites & SCANNER_SUITES:
             failures.extend(check_package(FORMATTER, probe=scanner_failures, owner=args.prepare_owned))
         failures.extend(check_fixtures(suites))

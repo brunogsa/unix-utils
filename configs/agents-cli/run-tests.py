@@ -14,7 +14,7 @@ from pathlib import Path
 
 POLL_INTERVAL_SECONDS = 0.05
 STOP_GRACE_SECONDS = 2
-EXIT_STATUS_BY_STOP_SIGNAL = {signal.SIGINT: 130, signal.SIGTERM: 143}
+EXIT_STATUS_BY_STOP_SIGNAL: dict[int, int] = {signal.SIGINT: 130, signal.SIGTERM: 143}
 PYTEST_COMMAND = ["pytest", "--continue-on-collection-errors"]
 PYTEST_FLAGS_SEPARATOR = "--"
 PYTEST_XDIST_COUNTS = re.compile(r"^(\d+) workers? \[(\d+) items?\]\s*$", re.MULTILINE)
@@ -328,14 +328,13 @@ def main():
         return refuse_to_run(headroom_gate, gate_stdout)
 
     readiness = Path(repo_root) / "scripts/check-test-readiness.py"
-    if readiness.is_file():
-        command = [sys.executable, "-B", readiness, "--", *named_paths]
-        status, output = run_gate(command, stop_request=stop_request)
-        if stop_request.signum is not None:
-            return stop_request.get_exit_status()
-        if status:
-            write_stdout_bytes(output)
-            return EXIT_STATUS_BY_STOP_SIGNAL.get(-status, 1)
+    command = [sys.executable, "-B", readiness, "--", *named_paths]
+    status, output = run_gate(command, stop_request=stop_request)
+    if stop_request.signum is not None:
+        return stop_request.get_exit_status()
+    if status:
+        write_stdout_bytes(output)
+        return EXIT_STATUS_BY_STOP_SIGNAL.get(-status, 1)
 
     passed, log = run_pytest([*PYTEST_COMMAND, *pytest_flags, *named_paths], stop_request)
     stop_status = stop_request.get_exit_status()
