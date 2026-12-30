@@ -286,17 +286,18 @@ class TestFailureScenarios:
 # The Codex cases below name OpenAI model ids through the same
 # Claude-tier map the agent renderer uses, so a remap there
 # moves the tests with it.
-def _load_codex_model_map():
+def _load_codex_renderer():
     render_script = SCRIPT.resolve().parents[1] / "scripts" / "render-codex-agents.py"
     spec = importlib.util.spec_from_file_location("render_codex_agents", render_script)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load render_codex_agents from {render_script}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.MODEL_MAP
+    return module
 
 
-CODEX_MODEL_MAP = _load_codex_model_map()
+CODEX_RENDERER = _load_codex_renderer()
+CODEX_MODEL_MAP = CODEX_RENDERER.MODEL_MAP
 
 
 @pytest.fixture(params=["claude", "codex"])
@@ -429,6 +430,24 @@ def test_top_level_dispatch_requires_the_filename_to_match_the_declared_role(
     _write_agent(tmp_path, filename, SONNET_ONLY_AGENT)
 
     assert dispatch_role(target) == expected
+
+
+@pytest.mark.parametrize("tool_name", ["spawn_agent", "collaborationspawn_agent"])
+def test_codex_denies_a_generated_role_after_its_shared_file_is_renamed(*, tmp_path, tool_name):
+    _write_agent(tmp_path, "spec-writer", (SCRIPT.parent.parent / "agents/spec-writer.md").read_text())
+    source = tmp_path / ".claude/agents/spec-writer.md"
+    role, rendered = CODEX_RENDERER.render_agent(source)
+    _write_codex_only_agent(tmp_path, role, rendered)
+    request = {"agent_type": "spec-writer"}
+
+    before = _run_codex_guard(request, tmp_path, tool_name=tool_name)
+    assert before.returncode == 0, before.stderr
+    assert _decision(before) == "allow"
+
+    source.rename(source.with_name("old-spec-writer.md"))
+    after = _run_codex_guard(request, tmp_path, tool_name=tool_name)
+    assert after.returncode == 0, after.stderr
+    assert _decision(after) == "deny"
 
 
 @pytest.mark.parametrize("tool_name", ["spawn_agent", "collaborationspawn_agent"])
