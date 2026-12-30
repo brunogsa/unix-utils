@@ -12,9 +12,7 @@ words-budget: 8192
 
 Use [after-deploy resume](references/after-deploy-resume.md) on “merged”, “deployed” or `watch-pr` deployment handoff.
 
-`--auto` uses answers or defaults (§1.2).
-
-Select unique task prefixes (`1, 2`) or PR Breakdown labels (`PR-1, PR-2`).
+Select unique task prefixes (`1, 2`) or PR Breakdown labels (`PR-1, PR-2`). `--auto` uses answers or defaults (§1.2).
 
 `validate-delivery-report <arguments>` runs only `scripts/check-delivery-report.py` with those arguments. Return diagnostics and exit status.
 
@@ -32,7 +30,9 @@ Run §1-2 once, §3-8 per unit (PR label or task list). Only [merge mode](refere
 
 After setup, authorized resume, completions and capacity changes, reconsider PRs and tasks together in plan order. Start even one ready assignment immediately.
 
-- Intersect permissions and prerequisites with [loop state](scripts/implement-loop-state.py) `--eligible-set <state-file>` per unit. For labels with `stack.wanted: false`, dispatch only new assignments from [schedule-ready-work.py](scripts/schedule-ready-work.py) [`coordinate`](references/scheduling.md).
+- Intersect permissions and prerequisites with [loop state](scripts/implement-loop-state.py) `--eligible-set <state-file>` per unit.
+  - For labels with `stack.wanted: false`, dispatch only new assignments from [schedule-ready-work.py](scripts/schedule-ready-work.py) [`coordinate`](references/scheduling.md).
+
 - Have [swarm](../swarm/SKILL.md) check disjoint ownership, paths, callers and outputs against active work. Serialize conflicts. Hold unknowns.
 - Check [headroom](../../scripts/check-machine-headroom.py) during ramp-up, capacity changes, dispatch and immediately before [heavy work](references/scheduling.md#run-heavy-commands).
   - Check client slots, disk and each task’s [resource estimate](../../formats/plan/references/plan-task-details-and-decisions.md#task-fields). Follow the [worker limits](references/scheduling.md).
@@ -481,15 +481,15 @@ After clearance set `phase: "tails"` before step 1 even with both disabled.
 
    Have swarm confirm all workers and subprocesses stopped. Verify local and live remote tips match the accepted commit. Release eligible PR checkouts independently via [git-worktrees](../git-worktrees/SKILL.md). Retain PR branches.
 
-7. Preserve state for [queued layers](references/stacked-by-task-batch-end.md#where-the-branch-gets-recorded). Otherwise only here set `phase: "presented"`, then `trash <state-file>`, never `rm`. With last file also run `trash /tmp/implement_<session_id>.expected` if present. Never resume presented batches.
+7. Preserve state for [queued layers](references/stacked-by-task-batch-end.md#where-the-branch-gets-recorded). Otherwise only here set `phase: "presented"`, then `trash <state-file>`, never `rm`.
+   - With last file also run `trash /tmp/implement_<session_id>.expected` if present. Never resume presented batches.
 
 ## Supporting tools
 
 - Check [task readiness](scripts/check-pr-dependencies-ready.py), [branch selection](scripts/need-git-checkout.py) and [branch names](scripts/get-pr-branch-name.py) before checkout.
 - Use [task ordering](scripts/resolve-task-order.py) for stacks and [loop state](scripts/implement-loop-state.py) to advance or halt execution.
 - At batch end, check the [push route](scripts/get-push-route.py), [plan IDs](scripts/check-plan-id-leaks.py) and [delivery report](scripts/check-delivery-report.py).
-- For feature PRs, see [forced refactors](scripts/split-forced-refactors.py).
-- For maintenance, see [tests](scripts/tests/) and [type checking settings](scripts/pyrightconfig.json).
+- See [forced refactors](scripts/split-forced-refactors.py) for feature PRs and [tests](scripts/tests/) and [type checking settings](scripts/pyrightconfig.json) for maintenance.
 
 ## Historical experiment
 

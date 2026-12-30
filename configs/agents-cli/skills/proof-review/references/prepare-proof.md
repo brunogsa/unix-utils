@@ -40,9 +40,9 @@ On changed inputs, uncertain coverage or missing revision-specific proof, rerun 
 
 ## Local checkout
 
-Use the assigned clean checkout at the pinned SHA. If the review includes uncommitted edits, state that receipts cover only committed files. Never change a caller's checkout to obtain a clean tree.
+Use the assigned clean checkout at the pinned SHA. Leave the caller's checkout untouched. For uncommitted edits, disclose that receipts cover only commits.
 
-For a fresh reviewed checkout or a merge-base comparison, use [git-worktrees](../../git-worktrees/SKILL.md) with delegated slots. Standalone runs reserve the peak simultaneous checkouts together. On queue or refusal, report the missing proof. Never substitute the main checkout.
+Use [git-worktrees](../../git-worktrees/SKILL.md) with delegated slots for fresh checkouts and baseline comparisons. Standalone runs reserve peak capacity together. If queued or refused, report missing proof. Never substitute the main checkout.
 
 Create and inspect clean detached worktrees at the pinned commits in the same repository. Keep logs and receipts outside disposable worktrees.
 
@@ -60,7 +60,7 @@ Compare failures against the pinned merge base in one reserved detached worktree
 
 Use the same scope, command and fixture. If the fixture cannot match or the revisions are identical, explain why baseline proof is unavailable.
 
-For this comparison, prepare the baseline before invoking the runner. Add `--base-cwd <base-cwd> --base-commit <BASE_SHA>` before its `--` separator. It runs the baseline only when the reviewed check fails.
+Prepare the baseline first. Add `--base-cwd <base-cwd> --base-commit <BASE_SHA>` before the runner's `--`. Only a failed check triggers the baseline run.
 The runner lists the baseline separately. Its exit status still represents the reviewed check.
 
 When a check fails in pinned CI but passes locally, use the CI log to identify the failure.
