@@ -137,29 +137,6 @@ class TestHappyPath:
 
 
 class TestCornerCases:
-    def test_should_resolve_the_pin_by_frontmatter_name_when_the_file_stem_differs_from_the_name(self, tmp_path):
-        # Deliberately differing name and stem.
-        _write_agent(
-            tmp_path,
-            "guard-fixture-thing",
-            "---\nname: GuardFixturePin\nmodel: haiku\n---\nbody\n",
-        )
-
-        result = _run_guard({"subagent_type": "GuardFixturePin"}, tmp_path)
-
-        assert _decision(result) == "allow"
-
-    def test_should_resolve_the_pin_by_filename_stem_when_the_frontmatter_name_differs_from_the_stem(self, tmp_path):
-        _write_agent(
-            tmp_path,
-            "guard-fixture-thing",
-            "---\nname: GuardFixturePin\nmodel: haiku\n---\nbody\n",
-        )
-
-        result = _run_guard({"subagent_type": "guard-fixture-thing"}, tmp_path)
-
-        assert _decision(result) == "allow"
-
     def test_should_accept_the_first_entry_of_a_multi_entry_override_declaration_written_as_an_inline_list(self, tmp_path):
         _write_agent(
             tmp_path,
@@ -325,7 +302,7 @@ CODEX_MODEL_MAP = _load_codex_model_map()
 @pytest.fixture(params=["claude", "codex"])
 def review_child(request, tmp_path):
     _write_agent(tmp_path, "reviewer", "---\nname: reviewer\nallowedSubagents: spec-writer\n---\n")
-    _write_agent(tmp_path, "old-spec-writer", "---\nname: spec-writer\nmodel: sonnet\n---\n")
+    _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
     _write_agent(tmp_path, "plan-writer", "---\nname: plan-writer\nmodel: sonnet\n---\n")
 
     def dispatch(role):
@@ -349,6 +326,8 @@ def review_child(request, tmp_path):
 def test_reviewer_may_only_dispatch_the_declared_child_by_its_current_name(review_child, role):
     assert review_child("spec-writer") == "allow"
     assert review_child(role) == "deny"
+
+
 CODEX_TURN_ID = "019a7c3e-5b21-7d40-9f8e-2c6b1a4d8e90"
 
 SONNET_ONLY_AGENT = """---
@@ -406,6 +385,67 @@ def _run_codex_guard_process(tool_input, home, script=SCRIPT, *, caller_agent_ty
         text=True,
         env={**os.environ, "HOME": str(home)},
     )
+
+
+@pytest.fixture(params=["Agent", "spawn_agent", "collaborationspawn_agent"])
+def dispatch_role(*, request, tmp_path):
+    def dispatch(role, *, caller=None, model="sonnet"):
+        if request.param == "Agent":
+            result = _run_guard({"subagent_type": role, "model": model}, tmp_path, caller_agent_type=caller)
+        else:
+            result = _run_codex_guard(
+                {"agent_type": role, "model": CODEX_MODEL_MAP[model]}, tmp_path,
+                caller_agent_type=caller, tool_name=request.param,
+            )
+        assert result.returncode == 0, result.stderr
+        return _decision(result)
+
+    return dispatch
+
+
+@pytest.mark.parametrize("caller, child", [
+    ("session-auditor", "general-purpose"),
+    ("pr-writer", "mermaid-fixer"),
+    ("pr-finalizer", "mermaid-fixer"),
+])
+@pytest.mark.parametrize("expected", ["allow", "deny"])
+def test_audit_and_pr_agents_can_delegate_only_their_assigned_work(*, tmp_path, dispatch_role, caller, child, expected):
+    target = child if expected == "allow" else "spec-writer"
+    for role in (caller, target):
+        _write_agent(tmp_path, role, (SCRIPT.parent.parent / "agents" / f"{role}.md").read_text())
+
+    model = {"general-purpose": "sonnet", "mermaid-fixer": "haiku", "spec-writer": "opus"}[target]
+    assert dispatch_role(target, caller=caller, model=model) == expected
+
+
+@pytest.mark.parametrize("filename, target, expected", [
+    ("spec-writer", "spec-writer", "allow"),
+    ("old-spec-writer", "spec-writer", "deny"),
+    ("old-spec-writer", "old-spec-writer", "deny"),
+])
+def test_top_level_dispatch_requires_the_filename_to_match_the_declared_role(
+    *, tmp_path, dispatch_role, filename, target, expected,
+):
+    _write_agent(tmp_path, filename, SONNET_ONLY_AGENT)
+
+    assert dispatch_role(target) == expected
+
+
+@pytest.mark.parametrize("tool_name", ["spawn_agent", "collaborationspawn_agent"])
+@pytest.mark.parametrize("filename, target, expected", [
+    ("spec-writer", "spec-writer", "allow"),
+    ("old-spec-writer", "spec-writer", "deny"),
+    ("old-spec-writer", "old-spec-writer", "deny"),
+])
+def test_codex_only_dispatch_requires_the_filename_to_match_the_declared_role(
+    *, tmp_path, tool_name, filename, target, expected,
+):
+    _write_codex_only_agent(tmp_path, filename, f'name = "spec-writer"\nmodel = "{CODEX_MODEL_MAP["sonnet"]}"\n')
+
+    result = _run_codex_guard({"agent_type": target, "model": CODEX_MODEL_MAP["sonnet"]}, tmp_path, tool_name=tool_name)
+
+    assert result.returncode == 0, result.stderr
+    assert _decision(result) == expected
 
 
 class TestCodexHappyPath:

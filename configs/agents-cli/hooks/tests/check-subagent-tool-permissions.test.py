@@ -33,6 +33,24 @@ def _run_guard(payload, home):
     return run_python_cli(SCRIPT, stdin=json.dumps(payload), env={**os.environ, "HOME": str(home)})
 
 
+@pytest.mark.parametrize("caller, child", [
+    ("session-auditor", "general-purpose"),
+    ("pr-writer", "mermaid-fixer"),
+    ("pr-finalizer", "mermaid-fixer"),
+])
+@pytest.mark.parametrize("expected", ["allow", "deny"])
+def test_audit_and_pr_agents_can_delegate_only_their_assigned_work(*, tmp_path, caller, child, expected):
+    target = child if expected == "allow" else "spec-writer"
+    _write_agent(tmp_path, caller, (AGENTS_DIR / f"{caller}.md").read_text())
+
+    result = _run_guard(
+        {"tool_name": "Agent", "agent_type": caller, "tool_input": {"subagent_type": target}}, tmp_path,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert _decision(result) == expected
+
+
 def _launch_guard(payload, home):
     return subprocess.run(
         [sys.executable, str(SCRIPT)],
