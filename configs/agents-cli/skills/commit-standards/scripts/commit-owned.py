@@ -146,13 +146,13 @@ def hook_checkout(args, directory, destination):
     info.mkdir(parents=True)
     (info / "alternates").write_bytes(os.fsencode(common / "objects") + b"\n")
     (metadata / "HEAD").write_text(args.parent + "\n")
-    if destination != "HEAD":
-        git("update-ref", destination, args.parent, directory=metadata, worktree=directory)
-        git("symbolic-ref", "HEAD", destination, directory=metadata, worktree=directory)
     shutil.copyfile(common / "config", metadata / "config")
     worktree_config = repository_path("--absolute-git-dir") / "config.worktree"
     if worktree_config.exists():
         shutil.copyfile(worktree_config, metadata / "config.worktree")
+    if destination != "HEAD":
+        git("update-ref", destination, args.parent, directory=metadata, worktree=directory)
+        git("symbolic-ref", "HEAD", destination, directory=metadata, worktree=directory)
     git("read-tree", "--reset", "-u", args.tree, directory=metadata, worktree=directory)
     configure_hooks(common, metadata)
     return metadata
