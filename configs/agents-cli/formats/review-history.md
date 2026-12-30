@@ -4,6 +4,8 @@ One JSON object holds the current `assignment`, an ordered `rounds` list and opt
 
 ## Assignment and rounds
 
+Limits are one round for `single` and four for `automatic`. Older records retain evidence and verified approvals beyond round four without granting extra rounds.
+
 The `assignment` object contains `review_id`, `scope`, `revision`, `base`, `mode` (`single` or `automatic`) and three nonempty lists of names, `criteria`, `reviewers` and `checks`.
 
 Each round records `review_id`, `scope`, `criteria` and `revision` as assessed. The latest round matches the current assignment. The first round and each change of scope or criteria require `comparison` set to `full`. Focused coverage uses `delta`.
@@ -54,7 +56,7 @@ Each round contains the following fields.
 
   Only a pending round can lack a ruling. Each ruling requires `ruling` (`confirmed`, `rejected` or `duplicate`), `reason`, `ruling_id` equal to the exact submitted `id`, `ruling_round` and `ruling_revision` equal to the round's revision.
 
-- The `attempted` list names open IDs with a repair attempt. The `repairs` object maps each attempted ID to its approach.
+- `attempted` lists attempted open IDs. `repairs` maps each to the chosen approach. Copy accepted and reserved approaches exactly.
 
   The `closed` list records verified closures of attempted IDs. The `remaining` list contains every outstanding blocker. The two lists are disjoint.
 
@@ -68,17 +70,19 @@ Each round contains the following fields.
 
 ## Challenges and recoveries
 
-Each entry in a round's `challenges` or `recoveries` list contains a known `id`, `round` and `reason`. Each list permits one entry per defect per round.
+Both `challenges` and `recoveries` allow one entry per defect per round with known `id`, `round` and `reason`.
 
 - Challenges add `prior_diagnosis`, `revised_diagnosis`, `revised_approach`, `decision` (`accepted`, `rejected` or `pending`) and `decision_reason`.
 
 - Recoveries add `status` (`open` or `pending`), a nonnegative integer `attempts` and `evidence`. A pending handoff can change only its status to `open`. Keep the original ID, reason and evidence.
 
-For one investigation after the third stall, bind the open record to the current `revision`. A record without that binding stays on hold. Save each transition against the exact previous record.
+The first stall per ID triggers a challenge. Acceptance binds the next attempt to `revised_approach`.
+
+After the second stall, one independent investigation requires the current `revision` on the open record. Hold unbound records. Save against the exact prior record.
 
 1. Add `investigator` to reserve the investigation.
 
-2. Wait for repair authorization and independent confirmation. Save the new `cause`, `causal_evidence` and `approach` together with `confirmation`, `authorized: true` and `repair_reserved: false`.
+2. Wait for repair authorization and independent confirmation of the cause. Save the new `cause`, `causal_evidence` and `approach` together with `confirmation`, `authorized: true` and `repair_reserved: false`.
 
    Check that the verifier's `confirmation` includes their `name` and matches the record's `revision` and `cause`. Its `evidence` must match `causal_evidence` exactly.
 
@@ -90,4 +94,4 @@ The defect stays open until independent verification closes it on the new revisi
 
 Each entry in `legacy_attempts` has `result: fail` and either a nonblank `signature` or a `review` with a 40-character lowercase hexadecimal `head`, a nonempty `open` ID list and a `resolved` ID list. Each resolution closes a previously open ID on a different head.
 
-The cumulative decision `round` counts legacy attempts plus distinct rounds, including a pending round. Legacy attempts leave the first local `index` at one. Their open IDs and verified closures carry forward.
+Decision `round` counts legacy attempts and distinct rounds, including pending work. The first local `index` stays one. Preserve legacy open IDs and verified closures.

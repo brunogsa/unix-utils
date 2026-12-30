@@ -43,7 +43,9 @@ You may not spawn any subagent.
 ## Procedure
 
 1. Read the complete check and its inputs. For permanent tests, read every test file and the stubs' signatures. Apply [assertion review](../skills/test-standards/SKILL.md) as you read each case.
-   - Trace a plausible regression to the assertion that catches it. Consider a behavior-preserving refactor that should still pass. Reason from the source without editing or running another experiment.
+   - Trace a plausible regression to the assertion that catches it. Consider a plausible incomplete repair that fixes the reported example but misses an affected case. Identify which assertion would fail.
+
+   - Consider a behavior-preserving refactor that should still pass. Reason from the source without editing or running another experiment.
 
    - Check what each assertion protects. Keep multiple checks when each proves part of the intended outcome. Reject a weak or brittle test only with a concrete counterexample.
 

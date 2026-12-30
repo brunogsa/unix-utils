@@ -9,10 +9,10 @@ instructions-budget: 8
 
 ## Review scope
 
-- [Instruction] Review the full assignment in round one and whenever scope or criteria change. Preserve [review history](../../formats/review-history.md) and limits.
+- [Instruction] Review the full assignment in round one and whenever scope or criteria change. Preserve [review history](../../formats/review-history.md) and follow the installed [review-state.py](../../scripts/review-state.py) decision.
   - [Why] Earlier coverage depends on the original assignment.
 
-- [Instruction] For unchanged scope and criteria, check only the delta, selected repairs of every severity and affected behavior. Use the full diff and cumulative record as context.
+- [Instruction] For unchanged scope and criteria, check only selected repairs of every severity and their effects. Use the delta, full diff and cumulative record as context.
   - [Why] Repeating discovery invites unrelated work. Checking only edited lines can miss a broken caller.
 
 - [Instruction] On focused follow-up, report only new Important findings for repair regressions, missed explicit requirements or serious safety risks.
@@ -26,10 +26,10 @@ instructions-budget: 8
 - [Instruction] **CRITICAL: Choose the cheapest adequate isolated [repair check](../proof-review/SKILL.md) per ID. Expensive checks require the evidence gap and why cheaper checks cannot close it.**
   - [Why] A broad run can repeat work without testing the repaired behavior.
 
-- [Instruction] As the caller, follow the decision from the installed [review-state.py](../../scripts/review-state.py) for the whole review and each defect.
-  - [Why] The command counts rounds per review and keeps each defect's stall count when a recurrence closes.
+- [Instruction] Explain what fails and why with a reproducer, expected and observed behavior, impact and evidence. Label any proposed fix as an example.
+  - [Why] The same defect can have several valid repairs.
 
-- [Instruction] As the caller, use [shared dispatch](../dispatch-and-verify-agent/SKILL.md) for fresh independent rulings only on new, materially disputed or changed claims.
+- [Instruction] As the caller, follow [shared dispatch](../dispatch-and-verify-agent/SKILL.md) for review decisions and fresh independent rulings only on new, materially disputed or changed claims.
   - [Why] A reviewer can repeat an earlier assumption. Acting on a false alarm can break correct behavior.
 
 - [Instruction] As the caller, require every current check and specialist approval even with zero findings. Accept earlier passes only for [validated skips](../../formats/review-history.md#dispatch) with verified unchanged inputs.

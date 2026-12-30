@@ -112,23 +112,23 @@ For each consistency shard in either wave, give the orchestrator the rules for m
 
 Keep one JSON record in run state or beside the verdict across handoffs. Start with `{"assignment": {...}, "rounds": []}`. Pin the original request, comparison base and required evidence independently.
 
-Before dispatch and after each result, run the installed [decision command](../../scripts/review-state.py) with absolute input paths. Isolate Python so the reviewed clone cannot supply code.
+Before dispatch and after each result, obey the installed [decision command](../../scripts/review-state.py). Use absolute paths and isolated Python to exclude clone code.
 
 ```sh
 python3 -I ~/unix-utils/configs/agents-cli/scripts/review-state.py "$record" --expected-assignment "$expected_assignment" --actual-revision "$revision"
 ```
 
-Supply the expected assignment object from the intended work and measure the actual artifact revision, including uncommitted changes. The command reads the record and prints a JSON decision on exit zero. Otherwise stop for reconciliation.
+Derive the expected assignment from the request. Measure the actual revision including uncommitted changes. Require exit zero and a JSON decision. Otherwise stop for reconciliation.
 
-Serialize updates per review. Under lock compare saved and previously read versions, validate the proposed replacement and atomically rename it into place. On conflict reload and reconcile. Reuse identical deliveries once. Hold on incompatible evidence or failed writes.
+Under each review lock, compare saved and previously read versions, validate replacements and rename atomically. Reload and reconcile conflicts. Count identical deliveries once. Hold incompatible evidence or failed writes.
 
-Recover missing or corrupt history from trustworthy records. Retain originals and [legacy attempts](../../formats/review-history.md#legacy-attempts) supported by the [validator](../../lib/review/history.py). Preserve rounds spent and open IDs across scope changes or recovery. Repeat full coverage when authorized. Stop if identity, allowance or evidence remains uncertain.
+Restore missing or corrupt history from trusted records. Preserve originals, [legacy attempts](../../formats/review-history.md#legacy-attempts) the [validator](../../lib/review/history.py) supports, rounds spent and open IDs across scope changes and recovery. Repeat authorized full coverage. Stop on uncertain identity, allowance or evidence.
 
 ### Collect evidence
 
 1. Check `can_review` before opening a round. Save a pending round before discovery. Resume unfinished steps under the same index, even at capacity.
 
-   Count parallel specialists together. After authorized repairs, advance the assignment revision and append the next pending round together. A fresh assessment consumes another index even on unchanged text.
+   Count parallel specialists together. After authorized repairs, save the new revision and next pending round together. Reassessment spends another index even on unchanged text.
 
 2. Start fresh specialists per [dispatch](../../formats/review-history.md#dispatch). Include round, prior verdict, attempts, artifact, delta and checks.
 
@@ -138,7 +138,7 @@ Recover missing or corrupt history from trustworthy records. Retain originals an
 
    Require outcomes for assigned open IDs and applied repairs. Hold unexplained edits.
 
-   Discovery returns only candidates and evidence. Reuse valid [proof receipts](../proof-review/SKILL.md). For gaps, ask an authorized collector to run a narrow reproduction when feasible. Record observations, limits and unverified claims.
+   Discovery returns only candidates and evidence. Reuse valid [proof receipts](../proof-review/SKILL.md). Request authorized focused reproductions where feasible. Record observations, limits and unverified claims.
 
 3. Save masked submissions separately and release discovery workers. Match recurrences by evidence. Preserve original IDs and verified aliases.
 
@@ -162,9 +162,9 @@ Recover missing or corrupt history from trustworthy records. Retain originals an
 
 6. Reuse valid specialist approvals. Collect missing approvals for cumulative rulings and current evidence this round. Hold disputes. Verify checks even for empty batches.
 
-Use the [review history format](../../formats/review-history.md#findings-and-repairs) for each update. Retain earlier scope, criteria and disposition evidence. Include legacy attempts when deciding coverage.
+Update [history](../../formats/review-history.md#findings-and-repairs) preserving prior scope, criteria and disposition evidence. Include legacy attempts when deciding coverage.
 
-Link failed checks and output to confirmed causes. Hold unexplained failures. After repairs, rerun failed checks and verify affected behavior before approval.
+Link failures and output to confirmed causes. Hold unexplained failures. Rerun failed checks and verify affected behavior after repairs before approval.
 
 Before any repair rerun, including working-tree corrections, require [proof review](../proof-review/SKILL.md)'s repair check decision. Return structural barriers to isolation as Scouts. Preserve mandatory final validation.
 
@@ -174,23 +174,29 @@ Map specialist BLOCK with confirmed defects to `fail` and missing evidence to `p
 
 Save the completed round and decision before editing. Return only confirmed findings with severity, new evidence or limits, pending IDs, artifact paths and `round`, `result`, `open_ids`, `closed_ids`, `stalls`, `recurrences`, `actions`, `reasons`, `pending_checks`, `pending_work` and `can_review`.
 
-- Resume `pending` in place. Stop on `blocked` and report outstanding work. Accept only `pass` with complete evidence.
+- Resume `pending` in place. Accept only `pass` with complete evidence.
 
-- On `fail`, honor the caller's fix selection and authorization. When `can_review` permits, batch only independently upheld blockers with action `repair` in one fixer call. Without another assessment, stop and report.
+- On `fail` with `can_review`, batch only authorized, selected, independently confirmed blockers marked `repair` in one fixer call.
 
-- For `challenge`, save the reassessment this round and require the accepted approach next. For `recovery`, save the [open handoff](../../formats/review-history.md#challenges-and-recoveries) and continue independent work.
+- For `challenge`, save the reassessment this round. For `recovery`, save the [open handoff](../../formats/review-history.md#challenges-and-recoveries).
+
+- Aim for two automatic rounds. On `blocked` or failure at the [limit](../../formats/review-history.md#assignment-and-rounds), hold the task and dependents. Report remaining defects, attempts and evidence.
+
+  Require explicit user approval to proceed. Never extend or reset limits yourself. Continue independent work.
+
+Before editing, the fixer traces causes through callers and sibling cases, challenges suggestions and weighs viable alternatives when available. Honor developer instructions. Explain each choice briefly with evidence. Save it in `repairs` with the measured revision. Choose before challenge acceptance or repair reservation. Honor that choice exactly.
 
 ### Recover a stalled defect
 
-Use the caller's atomic review writer. If it cannot reserve an action, hold that defect and continue independent work. Only the coordinator that saved a new reservation against unchanged history may dispatch. For stalled defects, verify that the running revision has approval before reserving and again before dispatch.
+Use the caller's atomic review writer. Failed reservations hold only that defect. Continue independent work. Only the coordinator saving a new reservation against unchanged history may dispatch. Verify running revision approval before reservation and again before dispatch.
 
 After an interruption, reread the record. Never reuse a reservation.
 
 1. On `investigate`, reserve a fresh read-only investigator. Keep the specialists who must close the defect independent.
-   - Supply the original ID, revision, attempts, evidence and reason. Require new causal evidence and a different approach.
+   - Supply the original ID, revision, attempts, evidence and reason. Require new causal evidence. Have the fixer choose a different approach.
 
 2. Have a separate read-only reviewer confirm the cause against that evidence. Record the result and check current authorization. Hold missing, stale or disputed evidence.
-3. On `reserve_repair`, confirm a verification round remains. Reserve one repair before sending the approved approach to the fixer.
-4. Check the change in the next round of the same review. Require independent closure and current checks before approval. A failed repair, recurrence or exhausted allowance leaves the defect on hold.
+3. On `reserve_repair`, confirm a verification round remains. Reserve one repair before dispatch. Require the exact reserved approach.
+4. Verify next round in the same review. Require independent closure and current checks before approval. Failed repairs, recurrence or exhausted limits hold the defect.
 
 The [workflow diagram](assets/flowchart.md) is for humans. Never load it during dispatch.
