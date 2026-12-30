@@ -74,11 +74,24 @@ class Trace:
                 self.capacity.append((epoch, dict(zip(fields, map(int, match.groups())))))
 
 
+def codex_output(output):
+    if not isinstance(output, list):
+        return output
+    blocks = []
+    for block in output:
+        match block:
+            case {"type": "input_text", "text": str(text)}:
+                blocks.append({"type": "text", "text": text})
+            case _:
+                blocks.append(block)
+    return blocks
+
+
 def codex_tool(trace, *, epoch, item):
     kind = item.get("type")
     key = item.get("call_id")
     if kind in ("function_call_output", "custom_tool_call_output"):
-        trace.finish(epoch=epoch, key=key, output=item.get("output"))
+        trace.finish(epoch=epoch, key=key, output=codex_output(item.get("output")))
     elif kind in ("function_call", "custom_tool_call"):
         data = item.get("input", {})
         if kind == "function_call":
