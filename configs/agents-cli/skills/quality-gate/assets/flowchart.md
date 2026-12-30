@@ -302,7 +302,7 @@ flowchart TD
 
 [/address-verdicts](../../address-verdicts/SKILL.md) takes `--marked-in <path>` or the exact required planned-test IDs on fallback. Quality-gate uses its verification result and [final commit validation](../references/shared-validation.md#final-commit) to decide whether it can publish.
 
-[Publication](../references/unreviewed-commits-and-refresh.md) requires the developer to start the run directly and confirm publication for an open PR. Their own `--auto` confirms publication in auto-solve mode. Interactive runs ask once.
+[Publication](../references/unreviewed-commits-and-refresh.md) requires a direct developer run and confirmation for an open PR. For [draft-only clearance](../references/shared-validation.md#draft-pr-exception), obtain scoped authority first. Ask once for both writes on eligible interactive runs. Developer `--auto` alone confirms only ordinary auto-solve publication.
 
 Check the local commit, PR state, and the latest review stamp before pushing. Recheck the PR head before refreshing the description and mention any local-only commits in the [report](../SKILL.md#7-close-with-a-report).
 
@@ -312,22 +312,23 @@ flowchart TD
   n31 -->|"Yes"| n31a["31a. /address-verdicts · group proven common causes under the saved decision"]:::skill
   n31 -->|"No"| n31b
   n31a -->|"Per-ID outcomes and independent verification"| n31b[["31b. /proof-review · validate the integrated final commit once"]]:::skill
-  n31b --> n31c{"31c. Review and repairs verified, with passing validation or draft clearance for inherited failures?"}
+  n31b --> n31b1["31b1. For eligible interactive draft exceptions, confirm both writes once before clearance"]:::gate
+  n31b1 --> n31c{"31c. Review and repairs verified, with passing validation or authorized draft clearance for inherited failures?"}
   n31c -->|"Yes"| n32["32. Step 6.2 · Record unreviewed commits in verdict"]:::state
   n31c -->|"No"| n31d["31d. Hold publication and report unresolved work"]
   n31d --> n32
   n33["33. Step 7 · Report timing and outcomes"]
   n32 -->|"Held"| n32c
   n32 -->|"Clear"| n32a{"32a. Direct developer run with an open PR?"}
-  n32a -->|"Ineligible or unattended report-only"| n32c["32c. Report pending publication or a held refresh"]
-  n32a -->|"Interactive"| n32b["32b. Ask to confirm push and description refresh together"]:::gate
+  n32a -->|"Ineligible, read-only or unattended report-only"| n32c["32c. Report pending publication or a held refresh"]
+  n32a -->|"Interactive without prior confirmation"| n32b["32b. Ask to confirm push and description refresh together"]:::gate
   n32b -->|"Declined"| n32c
-  n32b -->|"Confirmed"| n32d{"32d. PR open, local commit unchanged, and stamp still current?"}
-  n32a -->|"Developer auto-solve with --auto"| n32d
+  n32b -->|"Confirmed"| n32d{"32d. PR open, commit and stamp current, scope and required draft status verified?"}
+  n32a -->|"Scoped approval or ordinary developer auto-solve with --auto"| n32d
   n32d -->|"No"| n32c
-  n32d -->|"Yes"| n32e{"32e. Pinned commit pushed and still the PR head?"}
+  n32d -->|"Yes"| n32e{"32e. Pinned commit pushed, PR head matches, scope and required draft status still valid?"}
   n32e -->|"No"| n32c
-  n32e -->|"Yes"| n32f["32f. Refresh description and read it back"]:::state
+  n32e -->|"Yes"| n32f["32f. Refresh the verified PR description and read it back"]:::state
   n32c --> n33
   n32f --> n33
   n33 --> n34(["34. Step 8 · Print completion marker"])
@@ -437,13 +438,16 @@ def quality_gate(args):
     else:
         proof = collect_required_final_results(final_head)  # 31b ·
 
-    publication_blocked |= not final_validation_or_scoped_draft_clearance(proof, final_head)  # 31c ·
+    scope = None
+    if not publication_blocked and eligible_draft_exception_except_authority(proof, final_head):
+        scope = verify_existing_scope_or_confirm_both_writes_once_if_direct_interactive(args, final_head)  # 31b1 ·
+    publication_blocked |= not final_validation_or_scoped_draft_clearance(proof, final_head, scope)  # 31c ·
     if publication_blocked:
         record_publication_held(proof)  # 31d ·
 
     record_unreviewed_commits_in_verdict(reviewed_commit, final_head)  # 32 · Step 6.2
     if not publication_blocked:
-        publish_when_authorized(args, reviewed_commit, final_head)
+        publish_when_authorized(args, reviewed_commit, final_head, scope)
 
     # 33 · Step 7
     print_timing_and_findings_report(run_dir, verdicts, apply_ledger)
@@ -451,18 +455,19 @@ def quality_gate(args):
     print_done_marker()
 
 
-def publish_when_authorized(args, reviewed_commit, final_head):
+def publish_when_authorized(args, reviewed_commit, final_head, scope=None):
     # 32a ·
     pr = find_open_pr_for_direct_developer_run(args)
-    if not pr or (args.auto and args.report_only):
+    if not pr or args.read_only or (args.auto and args.report_only):
         return record_pending_publication()                          # 32c ·
-    if not args.auto and not confirm_push_and_description(pr):       # 32b ·
+    if not scope and not args.auto and not confirm_push_and_description(pr):  # 32b ·
         return record_pending_publication()
-    if not pr_state_scope_commit_and_stamp_still_allow_push(pr, final_head): # 32d ·
+    if not current_pr_commit_stamp_and_required_draft_status_match(pr, final_head, scope):  # 32d ·
         return record_pending_publication()
     if not push_pinned_commit_and_confirm_pr_head(pr, final_head):     # 32e ·
         return record_pending_publication()
-    recheck_scope_before_refresh(pr, final_head)
+    if not live_pr_head_scope_and_required_draft_status_match(pr, final_head, scope):
+        return record_pending_publication()
     refresh_and_read_back_description(pr, reviewed_commit, final_head) # 32f ·
 
 

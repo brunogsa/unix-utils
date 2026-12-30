@@ -48,7 +48,7 @@ Use the main session for the `compare-plan-and-tests` permission prompt and metr
 
 - Require `clear` after verified repairs and final validation, including on resume. Hold publication without approval. Link verdict and missing or failed proof and list local SHAs. Preserve commits.
 
-  For an authorized draft with §8.3 enabled, keep completed full-command failures held for independent classification. Pass the base, final HEAD, operation and original receipts to §8.3. Halt (§5.5) on any other hold.
+  Whenever §8.3 is enabled, continue under hold for classification and repairs after completed full-command failures, even without a PR. Pass the base, final HEAD, operation and original receipts. Halt (§5.5) on other holds.
 
 After clearance, update only §2.2's `Batch-end` reminder. The gate owns per-finding entries.
 

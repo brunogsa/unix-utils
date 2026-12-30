@@ -204,13 +204,13 @@ Set `<FINAL_HEAD>` to validated SHA or `<REVIEWED>` without applied fixes.
 
 Check file ending. Append final `## Unreviewed commits` with `git log --format='%h %s' <REVIEWED>..<FINAL_HEAD>` or `none` in one Edit or apply_patch.
 
-Require [publication clearance](references/fix-review.md) even without edits.
+Require [clearance](references/fix-review.md) even without edits.
 
-Only direct developer runs with open PRs can [confirm publication and refresh descriptions](references/unreviewed-commits-and-refresh.md). Insert pending reasons before the final section. Warn about all unpushed fixes in §7.
+Only direct developer runs with open PRs can [publish](references/unreviewed-commits-and-refresh.md). Insert pending reasons before the final section. Warn about unpushed fixes in §7.
 
 ### Draft PR exception
 
-Use [draft-only clearance](references/shared-validation.md#draft-pr-exception) for independently confirmed inherited failures.
+Before [draft-only clearance](references/shared-validation.md#draft-pr-exception), obtain scoped authority. Reuse one interactive confirmation for both writes.
 
 ## 7. Close with a report
 

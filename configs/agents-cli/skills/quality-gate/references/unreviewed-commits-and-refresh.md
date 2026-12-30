@@ -4,11 +4,13 @@
 
 Refresh the description only when the developer invoked `/quality-gate` directly, confirmed publication and has an open PR for the branch (`gh pr view --json number,body`).
 Invocations through skills such as `/pr-review` or `/implement`'s batch-end step never qualify.
-- When the developer starts an auto-solve run with their own `--auto`, that flag confirms the push and description refresh. Report both in §7.
+- For [draft-only clearance](shared-validation.md#draft-pr-exception), require prior scoped authority for both writes. Reuse the interactive confirmation. Keep read-only runs pending. `--auto` alone cannot authorize this exception.
+
+- Otherwise, when the developer starts an auto-solve run with their own `--auto`, that flag confirms the push and description refresh. Report both in §7.
 
 - When the developer passes `--auto --report-only`, leave the refresh pending. In this combination `--auto` controls prompts.
 
-- Without `--auto`, ask the developer once to confirm the push and the write together, and do neither on a decline.
+- Without `--auto`, use one confirmation for the push and the write together. Ask only if still needed. Do neither on a decline.
   - The description lists unreviewed commits on the PR. Writing it without pushing them would describe a head the PR does not have.
 
 - Leave the refresh pending when another skill passes `--auto`. Only the developer can confirm publication on this command.

@@ -45,7 +45,11 @@ Report each failed requirement. Hold publication on any gap or failure pending t
 
 Only `/quality-gate` can lift a hold for completed nonzero final validation commands. Keep validation failed. Report `Publication gate: clear` for the specified draft operation only when all conditions below hold.
 
-- Verify explicit authority for the exact repository, base, branch and final SHA. Limit clearance to creating a draft PR or updating an open draft, including pushing its reviewed fixes.
+- Verify explicit authority for the exact repository, base, branch and final SHA before clearance. Allow only draft creation or an open draft update including reviewed fixes.
+
+  For an otherwise eligible direct interactive update, [confirm both writes once](unreviewed-commits-and-refresh.md#confirm-publication) before clearance. Name the draft, target, SHA and failures. Reuse that decision. Hold on decline or silence.
+
+  Keep read-only runs read-only. Automatic flags alone cannot authorize this exception. Skill callers supply their own scoped authority and handle their own writes.
 
   Recheck permission, target and draft status before each write and on resume. Hold on drift or uncertainty. Exclude ready-for-review, merge, auto-merge and unrelated publication.
 
