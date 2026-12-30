@@ -62,6 +62,80 @@ def test_codex_breakdown_uses_the_selected_window_and_merges_clipped_descendants
     assert report["total_tokens"] == tokens
 
 
+def goal_update(clock, status, *, thread=SESSION):
+    goal = dict(status=status, threadId=thread, createdAt=1796040000, objective="Check the parser")
+    return row(clock, "event_msg", type="thread_goal_updated", goal=goal)
+
+
+def goal_command(timestamp, status, *, role="user", kind="user.goal"):
+    text = ('<codex_internal_context source="user_goal">\n'
+            f'User set goal status: "{status}".\n'
+            '</codex_internal_context>')
+    message = row("00", "response_item", type="message", role=role,
+                  internal_chat_message_metadata_passthrough={"content_item_kinds": [kind]},
+                  content=[{"type": "input_text", "text": text}])
+    return {**message, "timestamp": timestamp}
+
+
+def test_last_explicit_goal_resume_supersedes_a_legacy_resume(tmp_path):
+    write_rollout(tmp_path / ".codex", SESSION, [
+        row("00", "event_msg", type="task_started", turn_id="main"),
+        goal_update("01", "paused"),
+        goal_update("02", "active"),
+        goal_command("2026-11-30T12:03:59.996Z", "active"),
+        goal_update("04", "active"),
+        goal_update("05", "active"),
+        goal_command("2026-11-30T12:05:59.996Z", "active", kind="user_text"),
+        goal_update("06", "active"),
+        goal_command("2026-11-30T12:06:59.996Z", "active", role="assistant"),
+        goal_update("07", "active"),
+        row("10", "event_msg", type="task_complete", turn_id="main"),
+    ])
+
+    report = breakdown(tmp_path, "codex", "--since", "last-goal-resume")
+
+    assert report["wall_seconds"] == 360
+    assert report["window_start_utc"] == "2026-11-30T12:04:00.000Z"
+    assert report["window_end_utc"] == "2026-11-30T12:10:00.000Z"
+
+
+def test_next_pause_clips_resumed_main_and_worker_activity(tmp_path):
+    home = tmp_path / ".codex"
+    other = "12345678-0000-4000-8000-000000000001"
+    capacity = "CAPACITY machine_offer=6 task_allowance=3 granted_workers=2 lock_wait_ms=0 capacity_wait_ms=1500"
+    write_rollout(home, SESSION, [
+        row("00", "event_msg", type="task_started", turn_id="main"),
+        goal_update("01", "paused"),
+        goal_update("02", "active"),
+        usage("03", turn="main", response_id="resumed"),
+        row("04", "response_item", type="function_call", name="exec_command", call_id="tests",
+            arguments=json.dumps({"cmd": "pytest"})),
+        goal_command("2026-11-30T12:07:59.996Z", "paused"),
+        goal_update("08", "paused"),
+        row("09", "response_item", type="function_call_output", call_id="tests", output=capacity),
+        goal_update("10", "paused", thread=other),
+        goal_update("11", "active", thread=other),
+        usage("12", turn="main", response_id="later"),
+        row("13", "event_msg", type="task_complete", turn_id="main"),
+    ])
+    write_rollout(home, "child", [
+        row("05", "event_msg", type="task_started", turn_id="review"),
+        usage("06", turn="review", response_id="reviewing"),
+        usage("09", turn="review", response_id="after-pause"),
+        row("10", "event_msg", type="task_complete", turn_id="review"),
+    ], parent=SESSION)
+
+    report = breakdown(tmp_path, "codex", "--since", "last-goal-resume")
+
+    assert report["wall_seconds"] == 360
+    assert report["window_start_utc"] == "2026-11-30T12:02:00.000Z"
+    assert report["window_end_utc"] == "2026-11-30T12:08:00.000Z"
+    assert report["overlap_seconds"] == 180
+    assert report["total_tokens"] == 200_000
+    assert report["phase_seconds"]["verification"] == 240
+    assert report["capacity"] is None
+
+
 def test_claude_breakdown_clips_subagents_at_compaction_and_marks_missing_usage(tmp_path):
     _make_session(tmp_path / ".claude/projects", SESSION, [
         _human_record(1000),
