@@ -96,6 +96,9 @@ def test_status_capture_audits_skill_reads_and_reports_the_saved_queue(tmp_path)
     reads = [event["path"] for event in events if event["event"] == "open" and event["mode"] == "r"]
     skills = [root / "skills" / name / "SKILL.md" for name in contract.SKILLS]
     assert reads[:len(skills)] == list(map(str, skills))
+    helpers = {"checkout_inventory.py", "reserved_checkout.py"}
+    checkout_reads = {Path(path) for path in reads if Path(path).name in helpers}
+    assert checkout_reads == {root / "lib" / "checkout" / name for name in helpers}
     for name, path in zip(contract.SKILLS, skills, strict=True):
         assert worker["skills"][name]["sha256"] == sha256(path.read_bytes()).hexdigest()
     coordinator = str(root / contract.COORDINATOR)
