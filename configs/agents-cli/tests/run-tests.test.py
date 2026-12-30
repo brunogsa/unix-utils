@@ -210,6 +210,20 @@ class TestPythonOnly:
         assert gate_call_count(result) == 0
 
 
+@pytest.mark.parametrize("source", ["command", "environment"])
+def test_capacity_review_rejects_disabling_worker_admission_before_launch(tmp_path, shared_stub, monkeypatch, source):
+    sandbox = build_sandbox(tmp_path, shared_stub)
+    (sandbox / "conftest.py").touch()
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("PYTEST_ADDOPTS", "--noconftest" if source == "environment" else "")
+    flags = ("--noconftest", "-n3") if source == "command" else ("-n3",)
+    result = run_runner(sandbox, args=("--", *flags))
+    assert pytest_calls(result) == []
+    assert result.status != 0
+    assert "--noconftest" in result.output
+    assert "Traceback" not in result.output
+
+
 @pytest.mark.parametrize("claims", ["broken", "0:123456"])
 def test_capacity_admission_rejects_invalid_inherited_slots_before_serial_pytest(tmp_path, shared_stub, monkeypatch, claims):
     monkeypatch.setenv("HOME", str(tmp_path))

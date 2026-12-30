@@ -705,6 +705,20 @@ def verify_overlap(delivery, first, second, independent):
 
 
 class TestCapacityRepairs:
+    def test_capacity_review_external_pytest_starts_only_the_one_available_worker(self, delivery):
+        delivery.request["active"] = delivery.start()["started"]
+        checkout = Path(delivery.workers[1]["path"])
+        (checkout / "test_workers.py").write_text(
+            "import os, pathlib\n"
+            "def test_workers():\n"
+            "    (pathlib.Path.home() / 'workers').write_text(os.environ['PYTEST_XDIST_WORKER_COUNT'])\n"
+        )
+        slots = delivery.home / ".unix-utils-pytest-slots"
+        with lease(slots, 0), lease(slots, 1):
+            result = delivery.heavy(1, sys.executable, "-m", "pytest", "-n3", "test_workers.py", kind="xdist")
+        assert result == {"status": "finished", "exit": 0}, result
+        assert (delivery.home / "workers").read_text() == "1"
+
     @pytest.mark.parametrize("command", [
         (sys.executable, "-m", "pytest"), ("./configs/agents-cli/run-tests.py",),
     ], ids=["direct pytest", "checkout runner"])

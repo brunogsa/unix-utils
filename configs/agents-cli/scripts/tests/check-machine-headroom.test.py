@@ -55,7 +55,15 @@ USAGE_LINE = 'HEADROOM=UNKNOWN reason="usage: check-machine-headroom.py [--wait 
 
 
 @pytest.fixture
-def headroom(monkeypatch):
+def headroom(monkeypatch, tmp_path):
+    read_text = Path.read_text
+
+    def read_fixture(path, *args, **kwargs):
+        if path.is_relative_to("/proc/self"):
+            path = tmp_path / path.relative_to("/")
+        return read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_fixture)
     monkeypatch.setattr(os, "cpu_count", lambda: 8)
     monkeypatch.setattr(os, "process_cpu_count", lambda: 8, raising=False)
     monkeypatch.setattr(os, "sched_getaffinity", lambda pid: set(range(8)), raising=False)

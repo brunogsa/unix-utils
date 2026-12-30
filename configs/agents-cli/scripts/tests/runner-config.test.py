@@ -186,6 +186,37 @@ def test_capacity_admission_reports_machine_and_requested_workers_when_suites_ov
     ), result.stderr
 
 
+@pytest.mark.parametrize("workers", [0, 1], ids=["serial", "xdist"])
+def test_capacity_review_nested_command_uses_the_only_slot_held_by_pytest(tmp_path, workers):
+    home = tmp_path
+    checkout = tmp_path / "checkout"
+    prepare_worker_probe(checkout)
+    probe = home / "uv"
+    probe.write_text("#!/bin/sh\necho 'HEADROOM=GO mem_avail_mb=2560 min_mem_avail_mb=2048 machine_offer=1'\n")
+    probe.chmod(0o755)
+    wrapper = HARNESS_ROOT / "scripts/run-with-capacity.py"
+    (checkout / "sample-check.test.py").write_text(
+        "import subprocess, sys\n"
+        "def test_nested_command():\n"
+        f"    subprocess.run([sys.executable, {str(wrapper)!r}, '--cpu', '1', '--memory-mib', '512',\n"
+        "                    '--wait-seconds', '0', '--', sys.executable, '-c', 'print(42)'], check=True)\n"
+    )
+    (home / "sitecustomize.py").write_text(
+        LINUX_FILE_READS + "\nos.cpu_count = os.process_cpu_count = lambda: 3\n"
+        "os.sched_getaffinity = lambda pid: set(range(3))\n"
+    )
+    env = dict(os.environ, HOME=str(home), FIXTURE_LINUX=str(home), PYTHONPATH=str(home),
+               PATH=f"{home}:{os.environ['PATH']}", PYTEST_ADDOPTS="")
+    for name in ("PYTEST_XDIST_WORKER", "PYTEST_XDIST_WORKER_COUNT", "PYTEST_XDIST_TESTRUNUID"):
+        env.pop(name, None)
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-n", str(workers), "sample-check.test.py"],
+        cwd=checkout, env=env, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "1 passed" in result.stdout
+
+
 class TestSharedCapacity:
     @pytest.mark.parametrize(("quota", "placement", "ancestor"), [
         ("400000 100000", "0-10", "max 100000"),
