@@ -100,7 +100,7 @@ class TestCornerCases:
 
         assert _decision(result) == "allow"
 
-    def test_should_allow_any_subagent_type_when_the_calling_agent_declares_no_allowed_subagents_key(self, tmp_path):
+    def test_should_deny_dispatch_when_the_calling_agent_declares_no_allowed_subagents_key(self, tmp_path):
         _write_agent(tmp_path, "guard-fixture-no-allowed-key", "---\nname: Fixture\ndisallowedTools: Edit\n---\nbody\n")
 
         result = _run_guard(
@@ -108,21 +108,27 @@ class TestCornerCases:
             tmp_path,
         )
 
-        assert _decision(result) == "allow"
+        assert _decision(result) == "deny"
 
     def test_should_allow_dispatching_the_agent_tool_when_the_calling_agent_disallows_other_tools_but_not_agent(self, tmp_path):
-        _write_agent(tmp_path, "guard-fixture-permits-agent", "---\nname: Fixture\ndisallowedTools: Edit, NotebookEdit\n---\nbody\n")
+        _write_agent(tmp_path, "guard-fixture-permits-agent", (
+            "---\nname: guard-fixture-permits-agent\ndisallowedTools: Edit, NotebookEdit\nallowedSubagents: Explore\n---\n"
+        ))
 
-        result = _run_guard({"tool_name": "Agent", "agent_type": "guard-fixture-permits-agent"}, tmp_path)
+        result = _run_guard({
+            "tool_name": "Agent", "agent_type": "guard-fixture-permits-agent", "tool_input": {"subagent_type": "Explore"},
+        }, tmp_path)
 
         assert _decision(result) == "allow"
 
-    def test_should_allow_the_dispatch_when_the_calling_agent_type_has_no_agent_file_since_absence_is_not_a_restriction(self, tmp_path):
+    def test_should_deny_the_dispatch_when_the_calling_agent_type_has_no_agent_file(self, tmp_path):
         _write_agent(tmp_path, "guard-fixture-unrelated", AGENT_AND_WORKFLOW_DISALLOWED)
 
-        result = _run_guard({"tool_name": "Agent", "agent_type": "totally-unknown-agent"}, tmp_path)
+        result = _run_guard({
+            "tool_name": "Agent", "agent_type": "totally-unknown-agent", "tool_input": {"subagent_type": "Explore"},
+        }, tmp_path)
 
-        assert _decision(result) == "allow"
+        assert _decision(result) == "deny"
 
     def test_should_allow_the_dispatch_from_the_main_session_where_the_call_carries_no_calling_agent(self, tmp_path):
         result = _run_guard({"tool_name": "Agent"}, tmp_path)

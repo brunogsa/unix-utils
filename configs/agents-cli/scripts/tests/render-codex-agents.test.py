@@ -14,6 +14,7 @@ Usage:
 """
 
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -302,6 +303,29 @@ def test_allows_review_with_the_declared_child_and_a_subset_of_tools(review_disp
 def test_refuses_stale_role_aliases_or_undeclared_children(review_dispatch, field, value):
     client, policies, call = review_dispatch
     assert operations.authorize_operation(client, policies, {**call, field: value}, REQUIRED_LIMITS) == "deny"
+
+
+def test_rejects_a_retired_reviewer_even_when_the_saved_policy_uses_the_same_alias(review_dispatch):
+    client, policies, call = review_dispatch
+    stale = dict(policies[0], role="diff-reviewer")
+    request = {
+        "client": client,
+        "policies": [stale],
+        "call": dict(call, role="diff-reviewer"),
+        "enforceable": sorted(REQUIRED_LIMITS),
+    }
+    result = run_python_cli(
+        HARNESS / "hooks/check-subagent-dispatch-policy.py", "--check-operation", stdin=json.dumps(request),
+    )
+    assert result.returncode == 1, result.stderr
+    assert json.loads(result.stdout) == "deny"
+
+
+def test_refuses_a_retired_child_even_when_the_saved_policy_and_call_agree(review_dispatch):
+    client, policies, call = review_dispatch
+    policy = dict(policies[0], children=["diff-reviewer"])
+    proposed = dict(call, children=["diff-reviewer"])
+    assert operations.authorize_operation(client, [policy], proposed, REQUIRED_LIMITS) == "deny"
 
 
 @pytest.mark.parametrize(("field", "value"), [

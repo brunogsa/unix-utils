@@ -596,6 +596,8 @@ def enabled_advisor_guard(tmp_path):
 
 
 def _run_advisor_dispatch(home, script, tool_name, caller_agent_type):
+    if caller_agent_type == "worker":
+        _write_agent(home, "worker", "---\nname: worker\nallowedSubagents: custom-advisor\n---\n")
     if tool_name == "Agent":
         _write_agent(home, "custom-advisor", "---\nname: custom-advisor\nmodel: opus\n---\n")
         return _run_guard(

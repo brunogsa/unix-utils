@@ -15,6 +15,38 @@ def check_scope(scope):
     return run_python_cli(SCRIPT, "--check-scope", stdin=json.dumps(scope))
 
 
+HARNESS = SCRIPT.parents[1]
+OPERATIONS = HARNESS / "skills/agent-standards/references/operations.md"
+
+
+def test_documented_operation_check_refuses_the_same_call_without_target_enforcement():
+    example = json.loads(OPERATIONS.read_text().split("```json\n")[1].split("```")[0])
+    allowed = run_python_cli(SCRIPT, "--check-operation", stdin=json.dumps(example))
+    assert allowed.returncode == 0, allowed.stderr
+    assert json.loads(allowed.stdout) == "dispatch"
+    example["enforceable"].remove("target")
+    refused = run_python_cli(SCRIPT, "--check-operation", stdin=json.dumps(example))
+    assert refused.returncode == 1, refused.stderr
+    assert json.loads(refused.stdout) == "deny"
+
+
+def test_documented_verification_itemizes_both_clients_and_rejects_the_total_alone():
+    example = json.loads(OPERATIONS.read_text().split("```json\n")[2].split("```")[0])
+    result = run_python_cli(SCRIPT, "--operation-costs", stdin=json.dumps(example))
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {
+        "calls": [
+            {"call_id": "cart", "client": "claude", "role": "reviewer", "operation": "inspect", "usd": 0.125},
+            {"call_id": "billing", "client": "codex", "role": "reviewer", "operation": "inspect", "usd": 0.25},
+        ],
+        "operations_usd": {"inspect": 0.375},
+    }
+    del example["report"]["calls_usd"]
+    rejected = run_python_cli(SCRIPT, "--operation-costs", stdin=json.dumps(example))
+    assert rejected.returncode == 2
+    assert "call" in rejected.stderr
+
+
 @pytest.mark.parametrize("arguments", [
     pytest.param(["--unknown"], id="unknown-option"),
     pytest.param(["--check-scop"], id="abbreviated-scope-option"),

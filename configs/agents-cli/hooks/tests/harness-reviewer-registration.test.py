@@ -27,6 +27,10 @@ def isolated_home(tmp_path):
     checkout_link.symlink_to(CONFIG, target_is_directory=True)
     for name, model in [("harness-reviewer", "opus"), ("spec-writer", "sonnet")]:
         (agents / f"{name}.md").write_text(f"---\nname: {name}\nmodel: {model}\n---\n", encoding="utf-8")
+    (agents / "general-purpose.md").write_text(
+        "---\nname: general-purpose\nallowedSubagents: spec-writer, tdd-green-coder\n---\n"
+    )
+    (agents / "worker.md").write_text("---\nname: worker\nallowedSubagents: harness-reviewer\n---\n")
     return home
 
 
@@ -61,6 +65,80 @@ def dispatch_decision(result):
         return "allow", ""
     decision = json.loads(result.stdout)["hookSpecificOutput"]
     return decision["permissionDecision"], decision.get("permissionDecisionReason", "")
+
+
+@pytest.fixture(params=["Agent", "spawn_agent", "collaborationspawn_agent"])
+def configured_dispatch(isolated_home, request):
+    agents = isolated_home / ".claude/agents"
+    for source in (CONFIG / "agents").glob("*.md"):
+        if not (agents / source.name).exists():
+            (agents / source.name).symlink_to(source)
+    tool = request.param
+    claude = tool == "Agent"
+    config = "settings.json" if claude else "codex/hooks.json"
+    command = CLAUDE_DISPATCH if claude else CODEX_DISPATCH
+    role_field = "subagent_type" if claude else "agent_type"
+
+    def dispatch(role, *, caller=None, model=None):
+        tool_input = {role_field: role}
+        if model:
+            tool_input["model"] = model if claude else MODEL_MAP[model]
+        payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input}
+        if caller:
+            payload["agent_type"] = caller
+        if not claude:
+            payload["turn_id"] = "019a7c3e-5b21-7d40-9f8e-2c6b1a4d8e90"
+            tool_input["fork_turns"] = "none"
+        result = run_registered_guard(config, command, "check-subagent-dispatch-policy.py", payload, isolated_home)
+        return dispatch_decision(result)[0]
+
+    return dispatch
+
+
+@pytest.mark.parametrize("caller", ["spec-reviewer", "unknown-specialist"])
+def test_nested_assignment_requires_explicit_permission_for_the_child(configured_dispatch, caller):
+    assert configured_dispatch("plan-writer", caller="direct-coder") == "deny"
+    assert configured_dispatch("plan-writer", caller=caller) == "deny"
+
+
+@pytest.mark.parametrize("caller,child", [
+    ("pr-creator", "changes-gatherer"),
+    ("pr-creator", "pr-writer"),
+    ("pr-creator", "pr-finalizer"),
+    ("consistency-shard-orchestrator", "consistency-ensemble-child"),
+])
+def test_orchestrators_may_only_start_their_named_specialists(configured_dispatch, caller, child):
+    assert configured_dispatch(child, caller=caller) == "allow"
+    assert configured_dispatch("plan-writer", caller=caller) == "deny"
+
+
+def test_first_assignment_rejects_a_retired_role_even_with_an_explicit_model(configured_dispatch):
+    assert configured_dispatch("reviewer", model="opus") == "allow"
+    assert configured_dispatch("diff-reviewer", model="opus") == "deny"
+
+
+@pytest.mark.parametrize("caller", [None, "general-purpose"], ids=["root", "nested"])
+@pytest.mark.parametrize("tool", ["spawn_agent", "collaborationspawn_agent"])
+def test_codex_assignments_cannot_override_the_declared_effort(isolated_home, caller, tool):
+    agents = isolated_home / ".claude/agents"
+    (agents / "tdd-green-coder.md").symlink_to(CONFIG / "agents/tdd-green-coder.md")
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "turn_id": "019a7c3e-5b21-7d40-9f8e-2c6b1a4d8e90",
+        "tool_name": tool,
+        "tool_input": {"agent_type": "tdd-green-coder", "fork_turns": "none"},
+    }
+    if caller:
+        payload["agent_type"] = caller
+    allowed = run_registered_guard(
+        "codex/hooks.json", CODEX_DISPATCH, "check-subagent-dispatch-policy.py", payload, isolated_home,
+    )
+    assert dispatch_decision(allowed)[0] == "allow"
+    payload["tool_input"]["reasoning_effort"] = "high"
+    result = run_registered_guard(
+        "codex/hooks.json", CODEX_DISPATCH, "check-subagent-dispatch-policy.py", payload, isolated_home,
+    )
+    assert dispatch_decision(result)[0] == "deny"
 
 
 @pytest.mark.parametrize("config_file,tool_name,guard", [
