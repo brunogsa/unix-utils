@@ -107,8 +107,10 @@ def test_should_ignore_item_and_covers_shapes_inside_a_fenced_block(tmp_path, ru
 
 
 def test_should_fail_naming_a_failure_item_that_no_criterion_cites_and_is_not_marked_not_applicable(tmp_path):
+    export_dir = tmp_path / "F1-F2"
+    export_dir.mkdir()
     spec = write_spec(
-        tmp_path,
+        export_dir,
         spec_text(
             corner(EDGE_ITEMS, EDGE_ACS),
             failure("- **F1:** the row cap is exceeded\n- **F2:** the disk is full\n", ac(3, "F1")),
@@ -116,8 +118,9 @@ def test_should_fail_naming_a_failure_item_that_no_criterion_cites_and_is_not_ma
     )
     result = run_checker_cli(spec)
     assert result.returncode == 1
-    assert "F2" in result.stdout
-    assert "F1" not in result.stdout
+    diagnostics = [line.removeprefix(f"{spec}:") for line in result.stdout.splitlines()]
+    assert any(": F2 " in line for line in diagnostics), diagnostics
+    assert all("F1" not in line for line in diagnostics), diagnostics
 
 
 def test_should_fail_an_item_marked_not_applicable_without_a_reason(tmp_path, run_checker):
