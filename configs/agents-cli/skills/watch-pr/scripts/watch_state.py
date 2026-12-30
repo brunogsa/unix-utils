@@ -26,7 +26,7 @@ sys.path.insert(0, str(next(
 ).parents[2] / "lib"))
 
 from quality_metrics.atomic_write import write_text_atomically
-from review.decisions import decide
+from review.decisions import can_update, proposed_decision, round_limit, saved_decision
 from review.history import InvalidHistory, distinct_rounds, parse_json, validate_record
 
 WATCH_KEY_PATTERN = re.compile(r"^[\w.-]+/[\w.-]+#[0-9]+$")
@@ -71,6 +71,8 @@ def write_state(folder, watch_key, state, *, previous=None):
         if saved and "review_progress" in saved:
             _check_watch_update(saved=saved, state=state)
             _check_review_update(saved=saved["review_progress"], progress=progress)
+        elif progress:
+            _check_initial_reviews(progress)
         write_text_atomically(state_path, text, "watch-state-")
         return True if previous is not None else None
     finally:
@@ -141,6 +143,23 @@ def _saved_history(record):
         raise WatchStateError(f"Invalid saved review record: {error}") from error
 
 
+def _check_new_record(record):
+    history = _saved_history(record)
+    if history.rounds_spent > round_limit(history):
+        raise WatchStateError(f"Review {history.assignment.review_id} exceeds its allowance")
+    if not history.rounds or history.rounds[-1].verdict != "pass":
+        return
+    if proposed_decision(history).result != "pass" and saved_decision(history).result == "pass":
+        raise WatchStateError(f"Review {history.assignment.review_id} requires current repair evidence")
+
+
+def _check_initial_reviews(progress):
+    _check_new_record(progress["record"])
+    for field in (COMPLETED_RECORDS, HELD_RECORDS):
+        for record in progress.get(field, []):
+            _check_new_record(record)
+
+
 def _check_review_history(progress):
     active = _saved_history(progress.get("record"))
     review_ids = {active.assignment.review_id}
@@ -161,7 +180,7 @@ def _archived_reviews(progress):
             raise WatchStateError(f"{field} must be an ordered list")
         for record in records:
             history = _saved_history(record)
-            decision = decide(history)
+            decision = saved_decision(history)
             if field == COMPLETED_RECORDS and decision.result != "pass":
                 raise WatchStateError(f"Review {history.assignment.review_id} requires verified approval")
             if field == HELD_RECORDS and not _is_exhausted(history=history, decision=decision):
@@ -198,7 +217,7 @@ def review_decision(state, *, expected_assignment, actual_revision):
         )
     except InvalidHistory as error:
         raise WatchStateError(f"Cannot resume review at {actual_revision}: {error}") from error
-    return decide(history)
+    return saved_decision(history)
 
 
 def _check_watch_update(*, saved, state):
@@ -266,12 +285,17 @@ def _check_assignment_update(*, saved, progress):
         return
     elif completed != [*previous, saved["record"]]:
         raise WatchStateError("A new assignment must retain every approval in order")
-    decision = decide(_saved_history(record))
+    decision = proposed_decision(_saved_history(record))
     if decision.round != 1 or decision.result != "pending":
         raise WatchStateError("A new assignment must start with a pending first round")
 
 
 def _check_record_update(*, saved, record):
+    if record == saved:
+        return
+    if not can_update(_saved_history(saved)):
+        raise WatchStateError("The saved review has spent its allowance")
+    _check_new_record(record)
     expected = dict(saved["assignment"], revision=record["assignment"]["revision"])
     if record["assignment"] != expected:
         raise WatchStateError(f"Cannot replace review {expected['review_id']}")
@@ -303,7 +327,7 @@ def _check_late_evidence(*, saved, previous, updated):
 def _check_receipts(*, history, previous, updated, action):
     if len(updated) < len(previous):
         raise WatchStateError(f"Cannot discard a {action} for {history.assignment.review_id}")
-    decision = decide(history)
+    decision = proposed_decision(history)
     for index, receipt in enumerate(updated):
         if index < len(previous) and receipt == previous[index]:
             continue

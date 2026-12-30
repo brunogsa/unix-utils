@@ -54,12 +54,19 @@ class _Action(str, Enum):
     RESERVE_REPAIR = "reserve_repair"
 
 
-_MAX_ROUNDS = 8
-_CHALLENGE_AT = 2
-_RECOVER_AT = 3
+class _Policy(NamedTuple):
+    challenge_at: int
+    recover_at: int
+    max_rounds: int
+
+
+_CURRENT = _Policy(challenge_at=1, recover_at=2, max_rounds=4)
+_FORMER = _Policy(challenge_at=2, recover_at=3, max_rounds=8)
+_EXHAUSTED = "The review allowance is exhausted"
 
 
 class _Defect(NamedTuple):
+    policy: _Policy
     closed: bool = False
     stalls: int = 0
     recurrences: int = 0
@@ -70,9 +77,9 @@ class _Defect(NamedTuple):
     def action(self, history: History | None = None) -> _Action:
         if self.recovery:
             return self.recovery_action(history)
-        if self.stalls >= _RECOVER_AT:
+        if self.stalls >= self.policy.recover_at:
             return _Action.RECOVERY
-        if self.stalls == _CHALLENGE_AT and not self.accepted_approach:
+        if self.stalls == self.policy.challenge_at and not self.accepted_approach:
             return _Action.CHALLENGE
         return _Action.REPAIR
 
@@ -82,7 +89,7 @@ class _Defect(NamedTuple):
             return None
         is_original = (
             entry.status == "open" and entry.revision == current.revision and entry.round == current.index
-            and entry.attempts == self.stalls == _RECOVER_AT and entry.id in current.attempted
+            and entry.attempts == self.stalls == self.policy.recover_at and entry.id in current.attempted
         )
         return entry if is_original else None
 
@@ -99,7 +106,7 @@ class _Defect(NamedTuple):
         return _Action.RECOVERY
 
     def reassess(self, challenge: Challenge) -> "_Defect":
-        if self.closed or self.stalls != _CHALLENGE_AT:
+        if self.closed or self.stalls != self.policy.challenge_at:
             return self
         has_revision = (
             challenge.decision == "accepted"
@@ -115,7 +122,7 @@ class _Defect(NamedTuple):
 
     def after_repair(self, verified: bool) -> "_Defect":
         if verified:
-            return _Defect(closed=True, stalls=self.stalls if self.recurrences else 0,
+            return _Defect(policy=self.policy, closed=True, stalls=self.stalls if self.recurrences else 0,
                            recurrences=self.recurrences, recovery=self.recovery)
         return self._replace(stalls=self.stalls + 1, accepted_approach=None)
 
@@ -168,13 +175,20 @@ def _review_repairs(*, defects: dict[str, _Defect], current: ReviewRound, histor
     return reasons
 
 
-def _review_findings(defects: dict[str, _Defect], current: ReviewRound, *, round_number: int) -> None:
+def _review_findings(*, defects: dict[str, _Defect], current: ReviewRound,
+                     round_number: int, policy: _Policy) -> list[str]:
+    reasons = []
     for candidate in current.candidates:
         if is_blocker(candidate, round_number=round_number):
-            defects[candidate.id] = defects.get(candidate.id, _Defect()).reopen()
+            defects[candidate.id] = defects.get(candidate.id, _Defect(policy)).reopen()
     for challenge in current.challenges:
-        if challenge.id in defects:
-            defects[challenge.id] = defects[challenge.id].reassess(challenge)
+        defect = defects.get(challenge.id)
+        if defect is None:
+            continue
+        if policy == _FORMER and defect.stalls == _CURRENT.challenge_at:
+            reasons.append(f"{challenge.id} has a first-stall challenge under the current policy")
+        defects[challenge.id] = defect.reassess(challenge)
+    return reasons
 
 
 def independent_investigator(*, name: str, stalled: ReviewRound) -> bool:
@@ -225,11 +239,11 @@ def _confirmed_repair(entry: Recovery, *, history: History) -> bool:
     )
 
 
-def _legacy_defects(history: History) -> dict[str, _Defect]:
-    defects = {key: _Defect() for key in history.unresolved_legacy_ids}
+def _legacy_defects(history: History, *, policy: _Policy) -> dict[str, _Defect]:
+    defects = {key: _Defect(policy) for key in history.unresolved_legacy_ids}
     for key, closures in history.legacy_closures.items():
         returns = closures - 1
-        defect = _Defect(closed=True, stalls=returns, recurrences=returns)
+        defect = _Defect(policy=policy, closed=True, stalls=returns, recurrences=returns)
         defects[key] = defect.reopen() if key in defects else defect
     return defects
 
@@ -253,30 +267,41 @@ def _check_outcomes(*, defects: dict[str, _Defect], current: ReviewRound) -> lis
     return reasons
 
 
-def _replay(history: History) -> tuple[dict[str, _Defect], tuple[str, ...]]:
+def _replay(history: History, *, policy: _Policy) -> tuple[dict[str, _Defect], tuple[str, ...]]:
     reasons = []
-    defects = _legacy_defects(history)
+    defects = _legacy_defects(history, policy=policy)
     legacy_count = len(history.legacy_attempts)
-    for current in history.rounds[:max(0, round_limit(history) - legacy_count)]:
+    for current in history.rounds:
         reasons.extend(_review_repairs(defects=defects, current=current, history=history))
         if current.verdict == "pending":
             break
-        _review_findings(defects, current, round_number=legacy_count + current.index)
+        findings = _review_findings(defects=defects, current=current,
+                                    round_number=legacy_count + current.index, policy=policy)
+        reasons.extend(findings)
         reasons.extend(_check_outcomes(defects=defects, current=current))
     return defects, tuple(reasons)
 
 
-def round_limit(history: History) -> int:
-    return 1 if history.assignment.mode == "single" else _MAX_ROUNDS
+def round_limit(history: History, *, policy: _Policy = _CURRENT) -> int:
+    return 1 if history.assignment.mode == "single" else policy.max_rounds
 
 
-def _outcome(*, history: History, reasons: tuple[str, ...]) -> str:
-    if history.rounds_spent > round_limit(history) or reasons:
+def can_update(history: History) -> bool:
+    limit = round_limit(history)
+    if history.rounds_spent < limit:
+        return True
+    if history.rounds_spent > limit or not history.rounds:
+        return False
+    return history.rounds[-1].verdict == "pending"
+
+
+def _outcome(*, history: History, reasons: tuple[str, ...], limit: int) -> str:
+    if history.rounds_spent > limit or reasons:
         return "blocked"
     if not history.rounds:
-        return "blocked" if history.rounds_spent == round_limit(history) else "pending"
+        return "blocked" if history.rounds_spent == limit else "pending"
     verdict = history.rounds[-1].verdict
-    if history.rounds_spent == _MAX_ROUNDS and verdict == "fail":
+    if history.rounds_spent == limit and verdict == "fail" and history.assignment.mode == "automatic":
         return "blocked"
     return verdict
 
@@ -308,26 +333,27 @@ def _summarize_defects(defects: Mapping[str, _Defect]) -> _DefectSummary:
     )
 
 
-def decide(history: History) -> Decision:
-    defects, reasons = _replay(history)
+def _evaluate(history: History, *, policy: _Policy) -> Decision:
+    defects, reasons = _replay(history, policy=policy)
+    limit = round_limit(history, policy=policy)
     summary = _summarize_defects(defects)
-    result = _outcome(history=history, reasons=reasons)
+    result = _outcome(history=history, reasons=reasons, limit=limit)
     pending_checks, confirmations = _pending_results(history)
     outstanding = pending_checks + confirmations
     if outstanding and result in ("pass", "fail"):
         result = "blocked"
         reasons += (f"Outstanding evidence for {outstanding}",)
-    has_allowance = history.rounds_spent < round_limit(history)
+    has_allowance = history.rounds_spent < limit
     can_review = has_allowance and (not history.rounds or result == "fail")
     actions = {key: defects[key].action(history).value for key in summary.open_ids} if can_review else {}
     reasons += tuple(
         f"{key} requires {action} after {defects[key].stalls} stalls"
         for key, action in actions.items() if action != _Action.REPAIR
     )
-    if history.rounds_spent > round_limit(history):
-        reasons += (f"Review exceeds the {round_limit(history)} round allowance",)
+    if history.rounds_spent > limit:
+        reasons += (f"Review exceeds the {limit} round allowance",)
     elif result == "blocked" and not has_allowance:
-        reasons += ("The review allowance is exhausted",)
+        reasons += (_EXHAUSTED,)
     return Decision(
         round=history.rounds_spent,
         result=result,
@@ -341,3 +367,31 @@ def decide(history: History) -> Decision:
         pending_work=tuple(dict.fromkeys(summary.open_ids + outstanding)),
         can_review=can_review,
     )
+
+
+def proposed_decision(history: History) -> Decision:
+    return _evaluate(history, policy=_CURRENT)
+
+
+def decide(history: History) -> Decision:
+    if history.rounds_spent > round_limit(history):
+        return saved_decision(history)
+    return proposed_decision(history)
+
+
+def saved_decision(history: History) -> Decision:
+    decision = proposed_decision(history)
+    if decision.result != "blocked" or not history.rounds:
+        return decision
+    if history.assignment.mode != "automatic":
+        return decision
+    if decision.round <= round_limit(history) and history.rounds[-1].verdict != "pass":
+        return decision
+    earlier = _evaluate(history, policy=_FORMER)
+    if earlier.result == "pass":
+        return earlier
+    if earlier.round <= round_limit(history) or any(_pending_results(history)):
+        return decision
+    if earlier.result == "fail" or earlier.reasons == (_EXHAUSTED,):
+        return earlier._replace(result="blocked", actions={}, can_review=False, reasons=(_EXHAUSTED,))
+    return decision

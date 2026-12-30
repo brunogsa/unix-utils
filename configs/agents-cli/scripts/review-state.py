@@ -6,7 +6,7 @@ import sys
 from typing import NoReturn, Protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from review.decisions import decide, dispatch
+from review.decisions import dispatch, saved_decision
 from review.history import parse_json, validate_record
 
 
@@ -39,7 +39,7 @@ def main() -> int:
         text = sys.stdin.read() if str(args.record) == "-" else args.record.read_text(encoding="utf-8")
         expected = parse_json(args.expected_assignment.read_text(encoding="utf-8"))
         history = validate_record(parse_json(text), expected_assignment=expected, actual_revision=args.actual_revision)
-        decision = decide(history)
+        decision = saved_decision(history)
     except (OSError, ValueError, RecursionError) as error:
         print(error, file=sys.stderr)
         return 1

@@ -2,7 +2,7 @@ from copy import deepcopy
 from enum import Enum
 from typing import NamedTuple
 
-from review.decisions import _Action, decide, independent_investigator, round_limit
+from review.decisions import _Action, can_update, independent_investigator, proposed_decision, round_limit
 from review.history import History, InvalidHistory, Recovery, require_continuity, same_json
 
 
@@ -29,7 +29,7 @@ def require_valid_delivery(*, task_id: str, history: History) -> None:
         return
     if history.rounds_spent > round_limit(history):
         raise InvalidHistory(f"Task {task_id} exceeds the review allowance")
-    decision = decide(history)
+    decision = proposed_decision(history)
     verdict = history.rounds[-1].verdict
     if verdict == decision.result:
         return
@@ -63,7 +63,7 @@ def return_worker(*, task: dict, update: dict, saved: History | None, dispatch: 
         raise InvalidHistory("Worker return must preserve the saved review")
     if not same_json(saved=previous, proposed=update["previous"]):
         raise InvalidHistory("Worker return requires the current review")
-    available = set(decide(saved).actions.values())
+    available = set(proposed_decision(saved).actions.values())
     if available.isdisjoint((_Action.INVESTIGATE, _Action.RESERVE_REPAIR)):
         raise InvalidHistory("Worker return requires an eligible recovery")
     task["status"] = _TaskStatus.PENDING
@@ -71,7 +71,7 @@ def return_worker(*, task: dict, update: dict, saved: History | None, dispatch: 
 
 
 def _recovery_receipt(*, task_id: str, saved: History, entry: Recovery) -> DispatchReceipt | None:
-    action = decide(saved).actions.get(entry.id)
+    action = proposed_decision(saved).actions.get(entry.id)
     if action == _Action.INVESTIGATE and entry.investigator:
         if not independent_investigator(name=entry.investigator, stalled=saved.rounds[-1]):
             raise InvalidHistory(f"{entry.id} requires an investigator independent of verification")
@@ -125,7 +125,7 @@ def validate_recovery_change(*, task: dict, saved: History | None, proposed: His
     receipt = _recovery_receipt(task_id=task["id"], saved=saved, entry=entry)
     if receipt:
         _require_only_claim(previous=task["review_history"], proposed=record, saved=saved, change=entry, action=receipt.action)
-    elif decide(proposed).actions.get(entry.id) != _Action.RESERVE_REPAIR:
+    elif proposed_decision(proposed).actions.get(entry.id) != _Action.RESERVE_REPAIR:
         raise InvalidHistory(f"{entry.id} requires a saved investigation and independent confirmation")
     else:
         _require_saved_investigation(saved=saved, entry=entry)
@@ -137,10 +137,13 @@ def validate_update(*, task: dict, saved: History | None, history: History, upda
     proposed = update["review_history"]
     if same_json(saved=previous, proposed=proposed):
         return None
+    require_valid_delivery(task_id=task["id"], history=history)
     if not same_json(saved=previous, proposed=update["previous"]):
         raise InvalidHistory(f"Review for task {task['id']} changed since the last read")
     if saved is not None:
-        require_continuity(previous=previous, history=proposed, saved=saved, proposed=history)
+        if not can_update(saved):
+            raise InvalidHistory(f"Task {task['id']} has spent its review allowance")
+        require_continuity(previous=task["review_history"], history=proposed, saved=saved, proposed=history)
     require_saved_reservations(saved=saved, proposed=history)
     receipt = validate_recovery_change(task=task, saved=saved, proposed=history, record=proposed)
     return ReviewSave(receipt)

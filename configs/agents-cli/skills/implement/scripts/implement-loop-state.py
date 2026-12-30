@@ -14,7 +14,7 @@ AGENTS_CLI = next(folder for folder in SCRIPT.parents if folder.name == "scripts
 sys.path[:0] = [str(SCRIPT.parent), str(AGENTS_CLI / "scripts"), str(AGENTS_CLI / "lib")]
 import _review_reservations as reservations
 from quality_metrics.atomic_write import write_text_atomically
-from review.decisions import Decision, decide
+from review.decisions import Decision, saved_decision
 from review.history import History, InvalidHistory, parse_json, validate_record
 
 # Tunable constants.
@@ -343,7 +343,7 @@ def next_review_action(history: History, decision: Decision) -> str:
 
 
 def review_verdict(history: History) -> TaskVerdict:
-    decision = decide(history)
+    decision = saved_decision(history)
     reason = ", ".join(decision.reasons) or f"review round {decision.round} returned {decision.result}"
     if decision.result == "pending" and history.rounds:
         return TaskVerdict("pending", f"awaiting {', '.join(decision.pending_work)}")
@@ -598,7 +598,6 @@ def apply_review(*, state: dict, update: dict) -> reservations.ReviewSave | None
     reviews = [a for a in state["attempts"] if a["task"] == task_id and "review" in a]
     legacy = [a for a in reviews if isinstance(a["review"], dict) and "head" in a["review"]]
     history = task_history({**task, "review_history": proposed}, legacy)
-    reservations.require_valid_delivery(task_id=task_id, history=history)
     deliveries = reviews[len(legacy):]
     saved = saved_deliveries(task=task, legacy=legacy, deliveries=deliveries)
     if reservations.WORKER_RETURNED in update:
