@@ -106,6 +106,17 @@ def repository_path(*options):
     return Path(os.fsdecode(git("rev-parse", "--path-format=absolute", *options).rstrip(b"\n")))
 
 
+def verify_repository_hooks(*, hooks, isolated):
+    for hook in hooks.glob("*"):
+        if not hook.is_file() or not os.access(hook, os.X_OK):
+            continue
+        reviewed = isolated / hook.name
+        if not reviewed.is_file() or not os.access(reviewed, os.X_OK):
+            raise ValueError(f"The reviewed tree lacks the executable hook {hook.name}.")
+        if reviewed.read_bytes() != hook.read_bytes():
+            raise ValueError(f"The reviewed hook {hook.name} differs from the active hook.")
+
+
 def configure_hooks(common, metadata):
     hooks = repository_path("--git-path", "hooks")
     if hooks == common / "hooks":
@@ -114,9 +125,7 @@ def configure_hooks(common, metadata):
         hooks = metadata / "hooks"
     elif hooks.is_relative_to(Path.cwd()):
         isolated = metadata.parent / hooks.relative_to(Path.cwd())
-        for hook in hooks.glob("*"):
-            if os.access(hook, os.X_OK) and not os.access(isolated / hook.name, os.X_OK):
-                raise ValueError(f"The reviewed tree lacks the executable hook {hook.name}.")
+        verify_repository_hooks(hooks=hooks, isolated=isolated)
         hooks = isolated
     git("config", "--file", metadata / "config", "core.hooksPath", str(hooks))
 
