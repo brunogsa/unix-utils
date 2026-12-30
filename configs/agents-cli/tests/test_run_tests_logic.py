@@ -172,7 +172,10 @@ def test_main_reports_the_gate_and_suite_outcomes(
         assert len(calls) == 1
     else:
         assert outcome.result_line in output.out.splitlines()
-        assert calls[1:] == [["pytest", "--continue-on-collection-errors", "-x", "suites/test_invoice.py"]]
+        assert calls[1:] == [[
+            "pytest", "--continue-on-collection-errors", "--durations=5", "--durations-min=4",
+            "-x", "suites/test_invoice.py",
+        ]]
     if outcome.pytest_status:
         assert output.out == (
             "FAIL  pytest\n\n===== pytest =====\nsandbox pytest log\n\n"

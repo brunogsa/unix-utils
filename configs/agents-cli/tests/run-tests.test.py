@@ -85,12 +85,13 @@ class RunResult:
 
 
 GO_GATE = FakeTool(output=GO_LINE, expected_args=GATE_ARGS)
-PYTEST_FLAG = "--continue-on-collection-errors"
-PASSING_PYTEST = FakeTool(expected_args=f"{PYTEST_FLAG}*")
+PYTEST_FLAGS = ("--continue-on-collection-errors", "--durations=5", "--durations-min=4")
+PYTEST_DEFAULTS = " ".join(PYTEST_FLAGS)
+PASSING_PYTEST = FakeTool(expected_args=f"{PYTEST_DEFAULTS}*")
 FAILING_PYTEST = FakeTool(
     exit_code=1,
     output="AssertionError: sandbox regression fixture",
-    expected_args=f"{PYTEST_FLAG}*",
+    expected_args=f"{PYTEST_DEFAULTS}*",
 )
 
 
@@ -200,7 +201,7 @@ class TestPythonOnly:
     def test_default_run_leaves_bash_and_node_suites_unrun(self, legacy_suites):
         result = run_runner(legacy_suites)
         assert result_lines(result) == ["PASS  pytest"]
-        assert pytest_calls(result) == [PYTEST_FLAG]
+        assert pytest_calls(result) == [PYTEST_DEFAULTS]
 
     @pytest.mark.parametrize("relative_path", [LEGACY_BASH_SUITE, LEGACY_NODE_SUITE])
     def test_named_non_python_file_is_refused(self, legacy_suites, relative_path):
@@ -237,6 +238,83 @@ def worker_sandbox(tmp_path, shared_stub, independent_machine, monkeypatch):
     return sandbox
 
 
+@pytest.fixture
+def timed_invoices(worker_sandbox):
+    (worker_sandbox / "scripts/git_ignored.py").symlink_to(REPO_ROOT / "scripts/git_ignored.py")
+    (worker_sandbox / "bin/git").symlink_to(shutil.which("git"))
+    (worker_sandbox / "pytest.ini").write_text("[pytest]\nnorecursedirs = lib\n")
+    with (worker_sandbox / "conftest.py").open("a") as hooks:
+        hooks.write("""
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    durations = {
+        "test_total": {"setup": 4, "call": 3.999},
+        "test_tax": {"setup": 6, "call": 5, "teardown": 9},
+        "test_discount": {"call": 7, "teardown": 8},
+    }
+    report.duration = durations[item.name].get(report.when, 0)
+    return report
+""")
+    (worker_sandbox / "test_invoice.py").write_text("""
+def test_total():
+    assert 15 + 5 == 20
+
+def test_tax():
+    assert 20 * 0.1 == 2
+
+def test_discount():
+    assert 20 - 5 == 15
+""")
+    return worker_sandbox
+
+
+def reported_phases(result):
+    return re.findall(r"(\d+\.\d+)s\s+(setup|call|teardown)\s+(\S+)", result.output)
+
+
+def assert_slow_phase_advice(result):
+    advice = result.output.lower()
+    assert "optimiz" in advice and "setup" in advice
+    assert "simplif" in advice
+    assert "preserv" in advice and "coverage" in advice
+
+
+class TestSlowPhases:
+    def test_successful_full_run_reports_only_the_five_slowest_phases_and_suggests_preserving_coverage(
+        self, timed_invoices,
+    ):
+        result = run_runner(timed_invoices)
+        assert result.status == 0, result.output
+        assert "pytest: 3 passed, 0 failed, 0 skipped, 0 errors" in result.output
+        assert reported_phases(result) == [
+            ("9.00", "teardown", "test_invoice.py::test_tax"),
+            ("8.00", "teardown", "test_invoice.py::test_discount"),
+            ("7.00", "call", "test_invoice.py::test_discount"),
+            ("6.00", "setup", "test_invoice.py::test_tax"),
+            ("5.00", "call", "test_invoice.py::test_tax"),
+        ]
+        assert_slow_phase_advice(result)
+
+    def test_successful_focused_run_reports_four_seconds_and_omits_faster_phases(self, timed_invoices):
+        result = run_runner(timed_invoices, args=("test_invoice.py", "--", "-k", "test_total"))
+        assert result.status == 0, result.output
+        assert "pytest: 1 passed, 0 failed, 0 skipped, 0 errors" in result.output
+        assert reported_phases(result) == [("4.00", "setup", "test_invoice.py::test_total")]
+        assert_slow_phase_advice(result)
+
+    def test_failed_run_keeps_failure_details_and_advises_on_slow_phases(self, timed_invoices):
+        (timed_invoices / "test_invoice.py").write_text("def test_tax():\n    assert 2 == 3\n")
+        result = run_runner(timed_invoices, args=("test_invoice.py",))
+        assert result.status == 1, result.output
+        assert "pytest failed: test_invoice.py::test_tax" in result.output
+        assert "pytest: 0 passed, 1 failed, 0 skipped, 0 errors" in result.output
+        assert "assert 2 == 3" in result.output
+        assert ("5.00", "call", "test_invoice.py::test_tax") in reported_phases(result)
+        assert_slow_phase_advice(result)
+
+
 def test_capacity_round_three_reports_the_worker_grant_for_an_ordinary_run(worker_sandbox):
     result = run_runner(worker_sandbox, args=("test_invoice.py", "--", "-n1"))
     assert result.status == 0, result.output
@@ -257,7 +335,7 @@ def test_capacity_round_three_rejects_combined_overrides_before_workers_start(
     worker_sandbox, monkeypatch, source, flags,
 ):
     if flags[-1].endswith(" --"):
-        for path in (PYTEST_FLAG, *flags):
+        for path in (*PYTEST_FLAGS, *flags):
             (worker_sandbox / path).mkdir()
     if source == "environment":
         monkeypatch.setenv("PYTEST_ADDOPTS", shlex.join(flags))
@@ -347,7 +425,7 @@ class TestHeadroomGate:
             assert gate_call_count(result) == 1
 
         def test_should_run_pytest(self, result):
-            assert pytest_calls(result) == [PYTEST_FLAG]
+            assert pytest_calls(result) == [PYTEST_DEFAULTS]
 
         def test_should_report_the_passing_suite(self, result):
             assert "PASS  pytest" in result.output
@@ -659,7 +737,7 @@ class TestPathArguments:
         @pytest.fixture(scope="class")
         @classmethod
         def result(cls, tmp_path_factory, shared_stub):
-            both_files = f"{PYTEST_FLAG} {FIRST_PYTHON_FILE} {SECOND_PYTHON_FILE}"
+            both_files = f"{PYTEST_DEFAULTS} {FIRST_PYTHON_FILE} {SECOND_PYTHON_FILE}"
             root = tmp_path_factory.mktemp("sandbox")
             sandbox = build_sandbox(
                 root, shared_stub, pytest_tool=FakeTool(expected_args=both_files)
@@ -689,7 +767,7 @@ class TestPathArguments:
 
         def test_should_pass_the_flags_after_the_double_dash_to_the_pytest_entry(self, result):
             assert result.status == 0
-            assert pytest_calls(result) == [f"{PYTEST_FLAG} -x -k slow {FIRST_PYTHON_FILE}"]
+            assert pytest_calls(result) == [f"{PYTEST_DEFAULTS} -x -k slow {FIRST_PYTHON_FILE}"]
 
     class TestPytestFlagsOnAFullRun:
         @pytest.fixture(scope="class")
@@ -700,7 +778,7 @@ class TestPathArguments:
 
         def test_should_pass_the_flags_to_pytest_without_named_files(self, result):
             assert result.status == 0
-            assert pytest_calls(result) == [f"{PYTEST_FLAG} -x"]
+            assert pytest_calls(result) == [f"{PYTEST_DEFAULTS} -x"]
 
     class TestHeadroomGateRefuses:
         def test_should_exit_two_without_running_the_named_suite(self, tmp_path_factory, shared_stub):
@@ -857,7 +935,7 @@ class TestStopOnSignal:
             block_fifo = root / "pytest.fifo"
             os.mkfifo(block_fifo)
             pytest_tool = FakeTool(
-                expected_args=PYTEST_FLAG,
+                expected_args=PYTEST_DEFAULTS,
                 block_on_fifo=str(block_fifo),
                 ignore_signal="INT",
                 term_marker=str(root / "pytest-received-term"),
@@ -894,7 +972,7 @@ class TestStopOnSignal:
             block_fifo = root / "pytest.fifo"
             os.mkfifo(block_fifo)
             pytest_tool = FakeTool(
-                expected_args=PYTEST_FLAG,
+                expected_args=PYTEST_DEFAULTS,
                 block_on_fifo=str(block_fifo),
                 ignore_signal="TERM" if ignores_term else "",
                 term_marker="" if ignores_term else str(root / "pytest-received-term"),
@@ -989,7 +1067,7 @@ class TestStopOnSignal:
             root = tmp_path_factory.mktemp("sandbox")
             block_fifo = root / "release.fifo"
             os.mkfifo(block_fifo)
-            pytest_tool = FakeTool(expected_args=PYTEST_FLAG, block_on_fifo=str(block_fifo))
+            pytest_tool = FakeTool(expected_args=PYTEST_DEFAULTS, block_on_fifo=str(block_fifo))
             sandbox = build_sandbox(root, shared_stub, pytest_tool=pytest_tool)
 
             # Held open by the test, so the release line lands
