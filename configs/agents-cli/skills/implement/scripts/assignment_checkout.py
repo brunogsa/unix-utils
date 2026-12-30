@@ -5,8 +5,8 @@ from pathlib import Path
 
 from delivery_plan import Hold, git
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 from checkout.checkout_inventory import verify_update
 from checkout.reserved_checkout import LIFECYCLE
 
