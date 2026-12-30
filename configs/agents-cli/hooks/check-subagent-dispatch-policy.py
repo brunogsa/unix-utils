@@ -108,11 +108,17 @@ def parse_agent_frontmatter(path):
 
 def load_agent_pins():
     pins = {}
+    mismatched_roles = set()
     for md_file in AGENTS_DIR.glob("*.md"):
         fields = parse_agent_frontmatter(md_file)
-        if fields.get("name") == md_file.stem:
+        name = fields.get("name")
+        if name == md_file.stem:
             pins[md_file.stem] = fields
-    return pins
+        else:
+            mismatched_roles.add(md_file.stem)
+            if name:
+                mismatched_roles.add(name)
+    return pins, mismatched_roles.difference(pins)
 
 
 def load_codex_only_pins():
@@ -210,10 +216,11 @@ def read_claude_dispatch(tool_input):
         # read one from. Checked before the pins load, since
         # "fork" never resolves.
         return None
+    pins, _ = load_agent_pins()
     return build_dispatch(
         subagent_type,
         tool_input.get("model") or None,
-        load_agent_pins().get(subagent_type),
+        pins.get(subagent_type),
         claude_model_families,
         CLAUDE_TIER_HINT,
     )
@@ -229,10 +236,11 @@ def read_codex_dispatch(tool_input):
         return None
     model_map = load_module("render_codex_agents", CODEX_AGENT_RENDERER_PATH).MODEL_MAP
     families_of = codex_model_family_reader(model_map)
+    pins, _ = load_agent_pins()
     dispatch = build_dispatch(
         agent_type,
         tool_input.get("model") or None,
-        load_agent_pins().get(agent_type),
+        pins.get(agent_type),
         families_of,
         f"{model_map['haiku']} = mechanical transforms, "
         f"{model_map['sonnet']} = compose under conventions, "
@@ -357,7 +365,9 @@ def find_role_denial(payload):
         denial = find_advisor_denial(caller if is_codex_spawn else None)
         if denial:
             return denial
-    pins = load_agent_pins()
+    pins, stale_roles = load_agent_pins()
+    if target in stale_roles:
+        return f"Choose a role whose filename matches its declaration instead of {target!r}."
     denial = child_denial(caller=caller, target=target, pins=pins, codex=is_codex_spawn)
     if denial:
         return denial
