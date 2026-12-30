@@ -40,7 +40,9 @@ def home(tmp_path):
 
 @pytest.fixture
 def source(home):
-    checkout = re.search(r"~/([^/]+)/configs/agents-cli/", link_steps()).group(1)
+    match = re.search(r"~/([^/]+)/configs/agents-cli/", link_steps())
+    assert match is not None, "Expected a checkout path under ~/<checkout>/configs/agents-cli/ in install.sh"
+    checkout = match.group(1)
     root = home / checkout / "configs/agents-cli"
     for directory in ("scripts", "codex", "agents", ".generated/codex-agents", *SOURCES):
         (root / directory).mkdir(parents=True)
