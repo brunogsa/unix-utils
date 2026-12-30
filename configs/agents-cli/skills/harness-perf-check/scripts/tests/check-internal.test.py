@@ -190,9 +190,15 @@ def test_review_choices_remain_reachable_through_each_caller_and_quality_gate(en
         assert "selected_reviews" in documents[-1].read_text()
         for key in review_keys:
             assert f"`{key}`" in body
-        diagram = (root / "assets/flowchart.md").read_text()
-        assert "/review-fix-diff" not in diagram
     assert helper in linked_documents(AGENTS_CLI_DIR / "flowchart.md")
+
+
+@pytest.mark.parametrize("caller", CALLERS)
+def test_address_diagrams_link_to_the_internal_helper_without_invoking_a_command(caller):
+    diagram = AGENTS_CLI_DIR / "skills" / caller / "assets/flowchart.md"
+    commands = re.findall(r"(?<![\w./~-])[/$]review-fix-diff(?![\w/-])", diagram.read_text())
+    assert commands == []
+    assert AGENTS_CLI_DIR / HELPER in linked_documents(diagram)
 
 
 @pytest.mark.parametrize("words,exit_code", [(2048, 0), (2049, 1)])
