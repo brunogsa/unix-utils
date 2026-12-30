@@ -172,7 +172,10 @@ def test_main_reports_the_gate_and_suite_outcomes(
         assert len(calls) == 1
     else:
         assert outcome.result_line in output.out.splitlines()
-        assert calls[1:] == [["pytest", "--continue-on-collection-errors", "-x", "suites/test_invoice.py"]]
+        assert calls[1:] == [[
+            "pytest", "--continue-on-collection-errors", "--durations=5", "--durations-min=4",
+            "-x", "suites/test_invoice.py",
+        ]]
     if outcome.pytest_status:
         assert output.out == (
             "FAIL  pytest\n\n===== pytest =====\nsandbox pytest log\n\n"
@@ -392,6 +395,58 @@ def test_failed_report_publishes_final_counts_and_ids_to_redirected_stdout(runne
         b"pytest error: tests/test_missing.py\n"
         b"\n0 passed, 1 failed\n"
     )
+
+
+class TestNestedDurations:
+    def test_passing_run_reports_only_its_own_slow_phase_after_nested_output(self, runner, capsys):
+        log = (
+            "==================================== PASSES ====================================\n"
+            "______________________________ test_outer ______________________________\n"
+            "----------------------------- Captured stdout call -----------------------------\n"
+            "============================= slowest 5 durations ==============================\n"
+            "9.00s call     test_inner.py::test_nested\n"
+            "============================== 1 passed in 9.01s ===============================\n"
+            "============================= slowest 5 durations ==============================\n"
+            "6.00s call     test_outer.py::test_outer\n"
+            "\n(2 durations < 4s hidden.)\n"
+            "============================== 1 passed in 6.01s ===============================\n"
+        )
+
+        runner.report_pytest(True, log.encode())
+
+        output = capsys.readouterr().out
+        assert "9.00s" not in output
+        assert "test_inner.py::test_nested" not in output
+        assert "6.00s call     test_outer.py::test_outer" in output
+        assert "Slow test warning:" in output
+        assert "preserving coverage" in output
+        assert "pytest: 1 passed, 0 failed, 0 skipped, 0 errors" in output
+        assert output.endswith("1 passed, 0 failed\n")
+
+    def test_fast_failing_run_replays_nested_output_without_slow_test_advice(self, runner, capsysbinary):
+        log = (
+            b"=================================== FAILURES ===================================\n"
+            b"______________________________ test_outer ______________________________\n"
+            b"E       assert 2 == 3\n"
+            b"----------------------------- Captured stdout call -----------------------------\n"
+            b"============================= slowest 5 durations ==============================\n"
+            b"9.00s call     test_inner.py::test_nested\n"
+            b"============================== 1 passed in 9.01s ===============================\n"
+            b"============================= slowest 5 durations ==============================\n"
+            b"\n(3 durations < 4s hidden.)\n"
+            b"=========================== short test summary info ============================\n"
+            b"FAILED test_outer.py::test_outer - assert 2 == 3\n"
+            b"============================== 1 failed in 0.04s ===============================\n"
+        )
+
+        runner.report_pytest(False, log)
+
+        assert capsysbinary.readouterr().out == (
+            b"FAIL  pytest\n\n===== pytest =====\n"
+            + log
+            + b"\npytest: 0 passed, 1 failed, 0 skipped, 0 errors\n"
+            b"pytest failed: test_outer.py::test_outer\n\n0 passed, 1 failed\n"
+        )
 
 
 def test_passed_report_shows_skips_without_printing_the_raw_log(runner, capsys):
