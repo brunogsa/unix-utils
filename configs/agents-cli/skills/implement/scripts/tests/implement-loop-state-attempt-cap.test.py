@@ -1789,6 +1789,37 @@ def test_a_new_approval_after_two_ordinary_repairs_needs_reassessment(tmp_path):
     assert_no_claim(path, previous=previous, proposed=approved)
 
 
+def saved_write_fix_with_duplicate_order():
+    history = approval_after_two_ordinary_repairs()
+    third = history["rounds"][-1]
+    discover_order_defect(third, INDEPENDENT, "Retry creates a duplicate order")
+    third["verdict"] = "fail"
+    third["specialists"][0].update(outcome="fail", evidence="Both writes survived but retry duplicated the order")
+    return history
+
+
+def test_a_saved_write_fix_allows_the_final_review_to_close_the_duplicate_order_after_restart(tmp_path):
+    previous = saved_write_fix_with_duplicate_order()
+    approved = review_history(4)
+    approved["rounds"][:3] = previous["rounds"]
+    final = approved["rounds"][-1]
+    final.update(
+        verdict="pass", attempted=[INDEPENDENT], repairs={INDEPENDENT: "Enforce unique order IDs"},
+        closed=[INDEPENDENT], remaining=[],
+    )
+    final["specialists"][0].update(outcome="pass", evidence="Both writes survived and retry preserved a single order")
+    path = saved_run(tmp_path, approved, previous=previous)
+    finish_round(path, previous, approved)
+    assert report(path)["action"] == "reconcile-task"
+
+
+def test_a_new_write_fix_that_leaves_duplicate_orders_open_needs_reassessment(tmp_path):
+    proposed = saved_write_fix_with_duplicate_order()
+    previous = review_history(2)
+    path = saved_run(tmp_path, proposed, previous=previous)
+    assert_no_claim(path, previous=previous, proposed=proposed)
+
+
 def test_a_verified_approval_after_the_former_recovery_sequence_survives_restart(tmp_path):
     reserved = recovery_stages().reserved
     approved = delayed_approval(5)

@@ -143,6 +143,40 @@ def test_allows_a_fourth_document_review_and_refuses_a_fifth_despite_intervening
         assert_held(result)
 
 
+def pending_timeout_review_after_saved_retry_fix(tmp_path):
+    context = save_review(tmp_path, PLAN, 4)
+    saved = Path(context["record"])
+    record = json.loads(saved.read_text())
+    _, second, third, final = record["rounds"]
+    second.update(attempted=[FINDING], repairs={FINDING: "Stop retries after three failures"})
+    timeout = "missing-invoice-timeout"
+    third.update(attempted=[FINDING], repairs={FINDING: "Share the retry counter across workers"},
+                 closed=[FINDING], remaining=[timeout])
+    third["specialists"][0]["evidence"] = "Retries stop after three failures but each request can hang"
+    third["candidates"] = [{
+        "id": timeout, "aliases": [], "category": "regression", "evidence": "A request can wait forever",
+        "ruling": "confirmed", "reason": "The retry loop has no request timeout",
+        "ruling_id": timeout, "ruling_round": 3, "ruling_revision": third["revision"],
+    }]
+    final.update(attempted=[timeout], repairs={timeout: "Limit each request to five seconds"}, remaining=[timeout])
+    saved.write_text(json.dumps(record))
+    return context
+
+
+def test_cli_resumes_the_last_review_after_a_saved_retry_limit_fix_left_a_timeout_open(tmp_path):
+    context = pending_timeout_review_after_saved_retry_fix(tmp_path)
+    decision = codex_decision(context)
+    assert decision["result"] == "pending"
+    assert decision["closed_ids"] == [FINDING]
+    assert decision["open_ids"] == ["missing-invoice-timeout"]
+    assert PLAN in decision["pending_work"]
+
+
+def test_hook_dispatches_the_last_reviewer_after_a_saved_retry_limit_fix_left_a_timeout_open(tmp_path):
+    context = pending_timeout_review_after_saved_retry_fix(tmp_path)
+    assert_allowed(dispatch(tmp_path, PLAN, prompt_for(context)))
+
+
 @pytest.mark.parametrize("reviewer", [SPEC, PLAN])
 @pytest.mark.parametrize("mode,index,limit", [("single", 2, 1), ("automatic", 5, 4)])
 def test_explains_which_document_review_exceeded_its_limit_and_how_to_preserve_open_work(

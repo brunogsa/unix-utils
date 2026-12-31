@@ -23,7 +23,7 @@ SCRIPTS = SCRIPT.parent if SCRIPT.parent.name == "scripts" else SCRIPT.parent.pa
 if SCRIPTS.parts[-5:] != ("configs", "agents-cli", "skills", "watch-pr", "scripts"):
     raise ImportError(f"Unexpected watch scripts directory: {SCRIPTS}")
 sys.path.insert(0, str(SCRIPTS.parents[2] / "lib"))
-from review.tests.test_decisions import PACKAGES, review
+from review.tests.test_decisions import MERGE, PACKAGES, review
 from review.tests.test_history import assignment, challenge, recovery
 
 
@@ -1081,6 +1081,109 @@ def test_a_corrupt_retry_count_blocks_both_save_and_reload(tmp_path, *, count):
 
 EXHAUSTED_HEAD = f"{4:040x}"
 INDEPENDENT = dict(NEXT_ASSIGNMENT, revision=EXHAUSTED_HEAD)
+
+
+def watch_with_verified_package_fix(*, reassessed=False):
+    state = watch_after_stalls(2)
+    _, second, third = state["review_progress"]["record"]["rounds"]
+    if not reassessed:
+        second["challenges"].clear()
+    third.update(closed=[PACKAGES], remaining=[MERGE])
+    third["candidates"] = review(3, discovered=(MERGE,))["candidates"]
+    third["candidates"][0].update(category="regression", ruling_id=MERGE, ruling_revision=third["revision"], ruling_round=3)
+    third["specialists"][0]["evidence"] = "Packages installed, interrupted merge lost the previous head"
+    return state
+
+
+def resume_package_fix(folder, *, state):
+    path = watch_state.get_state_path(folder, WATCH_KEY)
+    path.write_text(json.dumps(state), encoding="utf-8")
+    return watch_state.read_state(folder, WATCH_KEY)
+
+
+def test_restart_keeps_the_verified_package_fix_and_leaves_one_review_for_the_merge_regression(tmp_path):
+    resume_package_fix(tmp_path, state=watch_with_verified_package_fix())
+    decision = saved_decision(tmp_path, index=3)
+    assert decision.closed_ids == (PACKAGES,)
+    assert decision.open_ids == (MERGE,)
+    assert decision.actions == {MERGE: "repair"}
+    assert decision.round == 3
+    assert decision.can_review
+
+
+def test_a_merge_repair_that_stalled_during_a_saved_package_fix_needs_reassessment(tmp_path):
+    state = watch_with_verified_package_fix()
+    _, second, third = state["review_progress"]["record"]["rounds"]
+    second["candidates"] = third["candidates"]
+    third["candidates"] = []
+    second["candidates"][0].update(ruling_revision=second["revision"], ruling_round=2)
+    second["remaining"].append(MERGE)
+    third["attempted"].append(MERGE)
+    third["repairs"][MERGE] = "Persist the previous head before merging"
+    resume_package_fix(tmp_path, state=state)
+    decision = saved_decision(tmp_path, index=3)
+    assert decision.actions == {MERGE: "challenge"}
+    assert decision.closed_ids == (PACKAGES,)
+
+
+@pytest.mark.parametrize("prior", ["first write", "after first stall"])
+def test_a_new_package_fix_with_a_merge_regression_still_needs_reassessment(tmp_path, *, prior):
+    saved = None
+    if prior == "after first stall":
+        saved = watch_after_stalls(1)
+        watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    rejection = None
+    try:
+        watch_state.write_state(tmp_path, WATCH_KEY, watch_with_verified_package_fix())
+    except watch_state.WatchStateError as error:
+        rejection = str(error)
+    assert rejection, "Watch accepted a new package fix without reassessing the stalled repair"
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == saved
+
+
+def test_a_reassessed_package_fix_can_be_saved_with_a_merge_regression(tmp_path):
+    state = watch_with_verified_package_fix(reassessed=True)
+    save_and_assert_accepted(tmp_path, state=state)
+    decision = saved_decision(tmp_path, index=3)
+    assert decision.closed_ids == (PACKAGES,)
+    assert decision.actions == {MERGE: "repair"}
+
+
+def review_merge_after_saved_fix(*, folder, verified):
+    resumed = resume_package_fix(folder, state=watch_with_verified_package_fix())
+    record = resumed["review_progress"]["record"]
+    final = review(4, attempted=(MERGE,), closed=(MERGE,) if verified else (), remaining=() if verified else (MERGE,))
+    final.update(scope=record["assignment"]["scope"], criteria=record["assignment"]["criteria"])
+    record["assignment"]["revision"] = final["revision"]
+    record["rounds"].append(final)
+    save_and_assert_accepted(folder, state=resumed)
+    return watch_state.read_state(folder, WATCH_KEY)
+
+
+def test_the_last_review_can_verify_the_merge_fix_after_a_saved_package_fix(tmp_path):
+    review_merge_after_saved_fix(folder=tmp_path, verified=True)
+    decision = saved_decision(tmp_path, index=4)
+    assert decision.result == "pass"
+    assert set(decision.closed_ids) == {PACKAGES, MERGE}
+    assert decision.open_ids == ()
+    assert not decision.can_review
+
+
+def test_the_last_failed_merge_review_keeps_the_saved_package_fix_closed_at_the_limit(tmp_path):
+    review_merge_after_saved_fix(folder=tmp_path, verified=False)
+    decision = saved_decision(tmp_path, index=4)
+    assert decision.result == "blocked"
+    assert decision.open_ids == (MERGE,)
+    assert decision.closed_ids == (PACKAGES,)
+    assert not decision.can_review
+
+
+def test_an_unresolved_merge_after_a_saved_package_fix_allows_an_independent_comment_at_the_limit(tmp_path):
+    held = review_merge_after_saved_fix(folder=tmp_path, verified=False)
+    save_and_assert_accepted(tmp_path, state=assign_after_hold(held))
+    resumed = watch_state.read_state(tmp_path, WATCH_KEY)
+    assert resumed["review_progress"]["held_records"] == [held["review_progress"]["record"]]
+    assert resumed["review_progress"]["record"]["assignment"] == INDEPENDENT
 
 
 def assign_after_hold(state, *, expected=INDEPENDENT):
