@@ -30,7 +30,10 @@ METRICS_SUITES = {
     "scripts/tests/quality-metrics-checked-trees.test.py": ("tsc",),
     "scripts/tests/quality-metrics-type-check.test.py": ("pyright", "tsc"),
     "scripts/tests/quality-metrics-unused-code.test.py": ("eslint",),
-    "scripts/tests/quality-metrics-executable-code.test.py": ("tsc",),
+    "scripts/tests/quality-metrics-executable-code.test.py": ("typescript",),
+    "scripts/tests/quality-metrics-coverage-no-executable-code.test.py": ("typescript",),
+    "scripts/tests/quality-metrics-mutation-run.test.py": ("typescript",),
+    "scripts/tests/quality-metrics-jest-related-specs.test.py": ("typescript",),
     "scripts/tests/quality-metrics-dead-code.test.py": ("knip",),
     "scripts/tests/quality-metrics-type-casts.test.py": ("eslint",),
     "scripts/tests/quality-metrics-unused-code-gaps.test.py": ("eslint",),
@@ -67,17 +70,32 @@ def require_owned_checkout(owner):
         raise ValueError(f"{CHECKOUT} requires a ready checkout with matching ownership")
 
 
+def has_typescript_parser(modules):
+    from quality_metrics.executable_code import JS_TS_SYNTAX_PROBE
+
+    if not (modules / "typescript").is_dir():
+        return False
+    with tempfile.TemporaryDirectory() as folder:
+        sample = Path(folder) / "probe.ts"
+        sample.write_text("interface Probe {}")
+        command = ["node", "-e", JS_TS_SYNTAX_PROBE, "--", modules.parent / "package.json", sample]
+        result = subprocess.run(command, capture_output=True, text=True)
+        return result.returncode == 0 and result.stdout.strip() == '[{"kind":"InterfaceDeclaration"}]'
+
+
 def metrics_failures(tools):
     from quality_metrics.node_tools_install import LOCAL_NODE_MODULES
     sys.path.insert(0, str(HARNESS / "hooks/lib"))
     from installed_tool_paths import installed_path
 
-    binaries = installed_path(LOCAL_NODE_MODULES) / ".bin"
+    modules = installed_path(LOCAL_NODE_MODULES)
     failures = []
     if not shutil.which("node"):
         failures.append("node")
-    for name in sorted(tools):
-        tool = binaries / name
+    elif "typescript" in tools and not has_typescript_parser(modules):
+        failures.append(f"TypeScript parser unavailable in {modules}")
+    for name in sorted(tools - {"typescript"}):
+        tool = modules / ".bin" / name
         if not tool.is_file() or not os.access(tool, os.X_OK):
             failures.append(name)
     return failures
