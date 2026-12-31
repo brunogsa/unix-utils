@@ -195,6 +195,7 @@ def _is_exhausted(*, history, decision):
     return (
         current.verdict == "fail"
         and not checks
+        and all(check.outcome == "pass" for check in current.checks)
         and not reviewers
         and decision.result == "blocked"
         and decision.open_ids
