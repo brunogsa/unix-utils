@@ -1,6 +1,5 @@
 import importlib.util
 import json
-import os
 import subprocess
 from bisect import bisect_left
 from pathlib import Path
@@ -59,7 +58,7 @@ function scanComments(ts, text) {
 }
 
 const { file, text } = JSON.parse(readFileSync(0, 'utf8'));
-const ts = loadScanner(process.argv[1]) || loadScanner(resolve(file));
+const ts = loadScanner(process.argv[1]) || loadScanner(process.argv[2]) || loadScanner(resolve(file));
 process.stdout.write(JSON.stringify(ts ? scanComments(ts, text) : null));
 """
 
@@ -75,14 +74,6 @@ def _load_installed_tool_paths():
 
 def installed_node_modules():
     return _load_installed_tool_paths().installed_path(NODE_MODULES)
-
-
-def _scanner_env():
-    env = dict(os.environ)
-    node_modules = installed_node_modules()
-    if node_modules.is_dir():
-        env["NODE_PATH"] = os.pathsep.join(filter(None, [str(node_modules), env.get("NODE_PATH")]))
-    return env
 
 
 class TypeScriptScannerError(Exception):
@@ -125,14 +116,14 @@ def _decode_ranges(text: str, response: str, file: str | Path) -> list[CommentRa
 
 
 def scan_typescript_comments(text: str, file: str | Path) -> list[CommentRange]:
+    manifest = installed_node_modules().parent / "package.json"
     try:
         result = subprocess.run(
-            ["node", "--input-type=commonjs", "--eval", TYPESCRIPT_SCANNER, str(SCANNER_MODULE)],
+            ["node", "--input-type=commonjs", "--eval", TYPESCRIPT_SCANNER, str(manifest), str(SCANNER_MODULE)],
             input=json.dumps({"file": str(file), "text": text}),
             encoding="utf-8",
             capture_output=True,
             check=False,
-            env=_scanner_env(),
         )
     except OSError as error:
         raise TypeScriptScannerError(f"cannot start the TypeScript scanner for {file}: {error}") from error

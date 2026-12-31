@@ -45,13 +45,13 @@ npm ci --ignore-scripts --prefix configs/agents-cli/scripts/quality_metrics/node
 npm ci --ignore-scripts --prefix configs/agents-cli/tools/doc-format
 ```
 
-For a newly created, trusted, private disposable worktree, follow [git-worktrees](configs/agents-cli/skills/git-worktrees/SKILL.md). Immediately after lifecycle `inspect` succeeds, run this command from that worktree's root with its reservation values.
+For a trusted disposable worktree, skip the in-place npm commands above. Follow [git-worktrees](configs/agents-cli/skills/git-worktrees/SKILL.md). Immediately after lifecycle `inspect` succeeds, run this command from the worktree's root with its reservation values.
 
 ```bash
 python3 configs/agents-cli/scripts/check-test-readiness.py --prepare-owned RUN ITEM SLOT
 ```
 
-Rerun the read-only check before [testing](#testing).
+The command installs missing tools under `~/.agents-cli-node-tools`. Reruns reuse completed installs for the same worktree and locked inputs. If an interruption leaves a partial install, use a fresh worktree. Rerun the read-only check before [testing](#testing).
 
 ### Repository layout
 

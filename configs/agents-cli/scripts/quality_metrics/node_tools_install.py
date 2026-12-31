@@ -17,5 +17,6 @@ def _load_installed_tool_paths():
 
 
 LOCAL_NODE_MODULES = SCRIPTS_DIR / "quality_metrics" / "node_tools" / "node_modules"
-NODE_TOOLS = _load_installed_tool_paths().installed_path(LOCAL_NODE_MODULES).parent
+tool_paths = _load_installed_tool_paths()
+NODE_TOOLS = tool_paths.installed_path(LOCAL_NODE_MODULES).parent
 NODE_TOOLS_BIN = NODE_TOOLS / "node_modules" / ".bin"

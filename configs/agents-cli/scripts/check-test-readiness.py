@@ -52,7 +52,7 @@ INSTALL = ("npm", "ci", "--ignore-scripts", "--prefix")
 def parse_arguments():
     parser = argparse.ArgumentParser(description="Check suite prerequisites before running pytest.")
     parser.add_argument("--prepare-owned", nargs=3, metavar=("RUN", "ITEM", "SLOT"),
-                        help="Install absent packages in a trusted disposable checkout after lifecycle inspection.")
+                        help="Prepare missing tools outside a trusted disposable checkout after lifecycle inspection.")
     parser.add_argument("suites", nargs="*", help="Suite files relative to configs/agents-cli. Defaults to all.")
     return parser.parse_args()
 
@@ -67,8 +67,12 @@ def require_owned_checkout(owner):
     expected = {"run": run, "item": item, "slot": slot, "path": str(CHECKOUT), "status": "ready"}
     if not isinstance(record, dict) or record.get("disposable") is not True:
         raise ValueError(f"{CHECKOUT} requires disposable ownership")
-    if any(record.get(key) != value for key, value in expected.items()) or not record.get("identity"):
+    info = CHECKOUT.lstat()
+    identity = record.get("identity")
+    if not isinstance(identity, dict) or any(record.get(key) != value for key, value in expected.items()):
         raise ValueError(f"{CHECKOUT} requires a ready checkout with matching ownership")
+    if identity.get("device") != info.st_dev or identity.get("inode") != info.st_ino:
+        raise ValueError(f"{CHECKOUT} must match the inspected device and inode")
 
 
 def has_typescript_parser(modules):
@@ -85,11 +89,9 @@ def has_typescript_parser(modules):
 
 
 def metrics_failures(tools):
-    from quality_metrics.node_tools_install import LOCAL_NODE_MODULES
-    sys.path.insert(0, str(HARNESS / "hooks/lib"))
-    from installed_tool_paths import installed_path
+    from quality_metrics.node_tools_install import LOCAL_NODE_MODULES, tool_paths
 
-    modules = installed_path(LOCAL_NODE_MODULES)
+    modules = tool_paths.installed_path(LOCAL_NODE_MODULES)
     failures = []
     if not shutil.which("node"):
         failures.append("node")
@@ -110,7 +112,7 @@ def scanner_failures():
     if (modules / "typescript").is_dir():
         sample = "// probe"
         try:
-            if typescript.scan_typescript_comments(sample, modules.parent / "probe.ts") == [(0, len(sample))]:
+            if typescript.scan_typescript_comments(sample, CHECKOUT / "probe.ts") == [(0, len(sample))]:
                 return []
         except typescript.TypeScriptScannerError as error:
             return [f"TypeScript scanner failed in {modules}: {error}"]
@@ -141,11 +143,25 @@ def package_lock(package):
         os.close(descriptor)
 
 
+def install_private_tools(package):
+    from quality_metrics.node_tools_install import tool_paths
+
+    prefix, inputs = tool_paths.private_install(package)
+    prefix.parent.mkdir(mode=0o700, exist_ok=True)
+    tool_paths.require_private_directory(prefix.parent)
+    prefix.mkdir(mode=0o700)
+    tool_paths.require_private_directory(prefix)
+    for name, contents in inputs.items():
+        with (prefix / name).open("xb") as destination:
+            destination.write(contents)
+    subprocess.run([*INSTALL, str(prefix)], cwd=prefix, check=True)
+    (prefix / ".ready").touch(exist_ok=False)
+
+
 def check_package(package, *, probe, owner):
     failures = probe()
     if not failures:
         return []
-    command = [*INSTALL, str(package.relative_to(CHECKOUT))]
     preserve = f"{package}: {', '.join(failures)}. Preserve existing installs and use a fresh private checkout."
     if not installation_allowed(package):
         return [preserve]
@@ -154,11 +170,14 @@ def check_package(package, *, probe, owner):
             require_owned_checkout(owner)
             if not installation_allowed(package):
                 return [preserve]
-            subprocess.run(command, cwd=CHECKOUT, check=True)
-        failures = probe()
-    if failures:
-        return [f"{package}: {', '.join(failures)}", shlex.join(command)]
-    return []
+            if not probe():
+                return []
+            install_private_tools(package)
+            return [f"{package}: {failure}" for failure in probe()]
+    if (CHECKOUT / ".git").is_file():
+        return [preserve]
+    command = [*INSTALL, str(package.relative_to(CHECKOUT))]
+    return [f"{package}: {', '.join(failures)}", shlex.join(command)]
 
 
 def rehearsal_helpers():
