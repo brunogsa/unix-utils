@@ -21,9 +21,7 @@ def external_pytest(*, command, estimate):
     if "--" in options:
         options = options[:options.index("--")]
     workers = parallel_count(options)
-    if not workers:
-        return workers, command
-    maximum = worker_limit(options=options, reserved=estimate.cpu)
+    maximum = worker_limit(options=options, reserved=estimate.cpu) if workers else 0
     runner = Path(__file__).with_name("reserved_pytest.py")
     return workers, [sys.executable, str(runner), str(maximum), *command[3:]]
 
