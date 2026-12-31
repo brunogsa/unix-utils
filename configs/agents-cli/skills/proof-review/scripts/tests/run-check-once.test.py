@@ -299,22 +299,24 @@ class TestManagedWorkerEstimates:
         assert_worker_request(checkout, result, command, requested=requested, limit=2)
 
     @staticmethod
-    @pytest.mark.parametrize("addopts, options, requested, limit", [
-        pytest.param("", ["-oaddopts=-n0", "-qoaddopts=-qn8", "--import-mode=importlib"], 8, 2, id="attached"),
-        pytest.param("", ["-oaddopts=-n0", "-qo", "addopts=-n8"], 8, 2, id="separate"),
-        pytest.param("", ["-oaddopts=-n0", "-qo=addopts=-n8"], 8, 2, id="equals"),
-        pytest.param("", ["-oaddopts=-n0", "-qoaddopts=-qn8 --maxprocesses=1"], 8, 1, id="lower-limit"),
-        pytest.param("-oaddopts=-n0 -qoaddopts=-qn8", [], 8, 2, id="environment"),
-        pytest.param("-oaddopts=-n8", ["-vqo", "addopts=-n0"], 0, 2, id="cli-overrides-environment"),
-        pytest.param("", ["-oaddopts=-n0", "-doaddopts=-qn8", "--import-mode=importlib"], 0, 2, id="do-serial"),
-        pytest.param("", ["-oaddopts=-qn8 --maxprocesses=1", "-doaddopts=-n0", "--import-mode=importlib"], 8, 1, id="do-lower"),
-        pytest.param("", ["-xoaddopts=-n0", "-fo", "addopts=-n8"], 0, 2, id="fo-separate"),
-        pytest.param("-loaddopts=-n8 -dqoaddopts=-n0", [], 8, 2, id="dqo-environment"),
-        pytest.param("", ["-oaddopts=-n0", "-qdoaddopts=-n8"], 0, 2, id="qdo"),
+    @pytest.mark.parametrize("pytest_options, expected_workers", [
+        pytest.param(("", ["-oaddopts=-n0", "-qoaddopts=-qn8", "--import-mode=importlib"]), (8, 2), id="attached"),
+        pytest.param(("", ["-oaddopts=-n0", "-qo", "addopts=-n8"]), (8, 2), id="separate"),
+        pytest.param(("", ["-oaddopts=-n0", "-qo=addopts=-n8"]), (8, 2), id="equals"),
+        pytest.param(("", ["-oaddopts=-n0", "-qoaddopts=-qn8 --maxprocesses=1"]), (8, 1), id="lower-limit"),
+        pytest.param(("-oaddopts=-n0 -qoaddopts=-qn8", []), (8, 2), id="environment"),
+        pytest.param(("-oaddopts=-n8", ["-vqo", "addopts=-n0"]), (0, 2), id="cli-overrides-environment"),
+        pytest.param(("", ["-oaddopts=-n0", "-doaddopts=-qn8", "--import-mode=importlib"]), (0, 2), id="do-serial"),
+        pytest.param(("", ["-oaddopts=-qn8 --maxprocesses=1", "-doaddopts=-n0", "--import-mode=importlib"]), (8, 1), id="do-lower"),
+        pytest.param(("", ["-xoaddopts=-n0", "-fo", "addopts=-n8"]), (0, 2), id="fo-separate"),
+        pytest.param(("-loaddopts=-n8 -dqoaddopts=-n0", []), (8, 2), id="dqo-environment"),
+        pytest.param(("", ["-oaddopts=-n0", "-qdoaddopts=-n8"]), (0, 2), id="qdo"),
     ])
     def test_records_the_last_grouped_addopts_worker_request_and_enforces_the_lower_limit(
-        checkout, checkout_runner, completed_plan, addopts, options, requested, limit,
+        checkout, checkout_runner, completed_plan, pytest_options, expected_workers,
     ):
+        addopts, options = pytest_options
+        requested, limit = expected_workers
         command = [*checkout_runner, *options]
         args = managed_request(checkout, command, completed_plan)
         result = run(args, env=dict(os.environ, PYTEST_ADDOPTS=addopts))
