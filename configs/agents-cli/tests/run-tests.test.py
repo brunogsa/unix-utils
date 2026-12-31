@@ -1012,3 +1012,137 @@ class TestStopOnSignal:
 
         def test_should_finish_the_run_as_if_no_signal_arrived(self, result):
             assert result.status == 0
+
+
+def reported_cases(result):
+    return sorted(re.findall(r"^pytest case: (.+)$", result.output, re.MULTILINE))
+
+
+def test_exact_node_runs_only_the_passing_case_beside_a_failure(worker_sandbox):
+    (worker_sandbox / "test_orders.py").write_text(
+        "def test_pass(): pass\n"
+        "def test_fail(): assert False\n"
+    )
+    selected = "test_orders.py::test_pass"
+    result = run_runner(worker_sandbox, args=(selected, "--", "-n0"))
+    assert result.status == 0, result.output
+    assert reported_cases(result) == [selected]
+    assert "pytest: 1 passed" in result.output
+
+
+def test_exact_node_reports_the_selected_assertion_failure(worker_sandbox):
+    (worker_sandbox / "test_orders.py").write_text("def test_total(): assert 2 == 3\n")
+    selected = "test_orders.py::test_total"
+    result = run_runner(worker_sandbox, args=(selected, "--", "-n0"))
+    assert result.status == 1, result.output
+    assert reported_cases(result) == [selected]
+    assert "assert 2 == 3" in result.output
+
+
+def test_exact_node_worker_reports_class_method_and_preserves_parameter_id(worker_sandbox):
+    (worker_sandbox / "test_orders.py").write_text(
+        "import pytest\n"
+        "class TestOrders:\n"
+        "    def test_total(self): pass\n"
+        "@pytest.mark.parametrize('amount', [1, 2], ids=['a/../b::usd', 'eur'])\n"
+        "def test_amount(amount): assert amount == 1\n"
+    )
+    method = "test_orders.py::TestOrders::test_total"
+    parameter = "test_orders.py::test_amount[a/../b::usd]"
+    result = run_runner(worker_sandbox, args=(f"./{method}", parameter, "--", "-n1"))
+    assert result.status == 0, result.output
+    assert reported_cases(result) == [method, parameter]
+    assert "pytest: 2 passed" in result.output
+
+
+def test_exact_node_rejects_empty_selector_before_running_the_file(worker_sandbox):
+    result = run_runner(worker_sandbox, args=("test_invoice.py::", "--", "-n0"))
+    assert result.status == 4, result.output
+    assert not (worker_sandbox / "executed").exists()
+
+
+@pytest.mark.parametrize(
+    "selectors, flags",
+    [
+        pytest.param(("test_missing",), (), id="nonexistent"),
+        pytest.param(("test_skipped",), (), id="skipped"),
+        pytest.param(("test_invoice",), ("-k", "other"), id="deselected"),
+        pytest.param(("test_invoice", "test_invoice"), (), id="duplicate"),
+    ],
+)
+def test_exact_node_rejects_incomplete_or_duplicate_selection(worker_sandbox, selectors, flags):
+    (worker_sandbox / "test_invoice.py").write_text(
+        "import pytest\n"
+        "def test_invoice(): pass\n"
+        "@pytest.mark.skip(reason='pending')\n"
+        "def test_skipped(): pass\n"
+    )
+    nodes = [f"test_invoice.py::{selector}" for selector in selectors]
+    result = run_runner(worker_sandbox, args=(*nodes, "--", "-n0", *flags))
+    assert result.status == 4, result.output
+
+
+@pytest.mark.parametrize(
+    "change, expected",
+    [
+        pytest.param("items[0] = sibling", ["test_other"], id="wrong-same-count"),
+        pytest.param("items.append(sibling)", ["test_other", "test_selected"], id="extra"),
+    ],
+)
+def test_exact_node_rejects_an_unrequested_passing_case(worker_sandbox, change, expected):
+    with (worker_sandbox / "conftest.py").open("a") as conftest:
+        conftest.write(
+            "\ndef pytest_collection_modifyitems(items):\n"
+            "    sibling = pytest.Function.from_parent(items[0].parent, name='test_other')\n"
+            f"    {change}\n"
+        )
+    (worker_sandbox / "test_orders.py").write_text(
+        "def test_selected(): pass\n"
+        "def test_other(): pass\n"
+    )
+    result = run_runner(worker_sandbox, args=("test_orders.py::test_selected", "--", "-n0"))
+    assert result.status == 4, result.output
+    assert reported_cases(result) == [f"test_orders.py::{name}" for name in expected]
+
+
+@pytest.fixture
+def invoice_subtests(worker_sandbox):
+    (worker_sandbox / "test_totals.py").write_text(
+        "import unittest\n"
+        "class TestTotals(unittest.TestCase):\n"
+        "    def test_positive(self):\n"
+        "        for total in (1, 2, 3):\n"
+        "            with self.subTest(total=total):\n"
+        "                self.assertGreater(total, 0)\n"
+        "    def test_even(self):\n"
+        "        for total in (2, 3, 4):\n"
+        "            with self.subTest(total=total):\n"
+        "                self.assertEqual(total % 2, 0, 'expected an even total')\n"
+        "    def test_pending(self):\n"
+        "        with self.subTest(total=1):\n"
+        "            self.assertGreater(1, 0)\n"
+        "        self.skipTest('pending')\n"
+    )
+    return worker_sandbox
+
+
+def test_exact_node_subtests_pass(invoice_subtests):
+    selected = "test_totals.py::TestTotals::test_positive"
+    result = run_runner(invoice_subtests, args=(selected, "--", "-n0"))
+    assert result.status == 0, result.output
+    assert reported_cases(result) == [selected]
+
+
+def test_exact_node_subtests_fail(invoice_subtests):
+    selected = "test_totals.py::TestTotals::test_even"
+    result = run_runner(invoice_subtests, args=(selected, "--", "-n1"))
+    assert result.status == 1, result.output
+    assert reported_cases(result) == [selected]
+    assert "expected an even total" in result.output
+
+
+def test_exact_node_subtests_skipped_parent(invoice_subtests):
+    selected = "test_totals.py::TestTotals::test_pending"
+    result = run_runner(invoice_subtests, args=(selected, "--", "-n0"))
+    assert result.status == 4, result.output
+    assert reported_cases(result) == [], result.output

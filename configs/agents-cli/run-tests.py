@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import json
 import os
 import re
 import shlex
@@ -14,9 +15,11 @@ from pathlib import Path
 
 POLL_INTERVAL_SECONDS = 0.05
 STOP_GRACE_SECONDS = 2
-EXIT_STATUS_BY_STOP_SIGNAL = {signal.SIGINT: 130, signal.SIGTERM: 143}
+EXIT_STATUS_BY_STOP_SIGNAL: dict[int, int] = {signal.SIGINT: 130, signal.SIGTERM: 143}
 PYTEST_COMMAND = ["pytest", "--continue-on-collection-errors"]
 PYTEST_FLAGS_SEPARATOR = "--"
+NODE_SEPARATOR = "::"
+SELECTION_ERROR = 4
 PYTEST_XDIST_COUNTS = re.compile(r"^(\d+) workers? \[(\d+) items?\]\s*$", re.MULTILINE)
 
 PYTEST_SUMMARY_LINE = re.compile(
@@ -148,7 +151,7 @@ def guarded_pytest_entrypoint(executable):
     return [*interpreter, str(entrypoint)]
 
 
-def launch_pytest(command, log):
+def launch_pytest(command, log, *, case_fd=None):
     for option in pytest_admission_options(command):
         if option.partition("=")[0] in ("--noconftest", "--confcutdir"):
             raise ValueError(f"{option} can disable pytest worker admission")
@@ -160,7 +163,10 @@ def launch_pytest(command, log):
     try:
         with ExitStack() as leases:
             descriptors = worker_descriptors()
-            if os.path.isfile("conftest.py"):
+            if case_fd is not None:
+                descriptors = (*descriptors, case_fd)
+                command = [executable, "--case-report-fd", str(case_fd), *command[1:]]
+            if case_fd is not None or os.path.isfile("conftest.py"):
                 command = [*guarded_pytest_entrypoint(launcher), *command[1:]]
             elif not descriptors and needs_serial_slot(command):
                 descriptors = reserve_serial(leases)
@@ -216,12 +222,12 @@ def wait_for_pytest(process, stop_request):
             process.wait()
 
 
-def run_pytest(command, stop_request):
+def run_pytest(command, stop_request, *, case_fd=None):
     if stop_request.signum is not None:
         return False, b""
     with tempfile.TemporaryFile() as log:
         try:
-            process = launch_pytest(command, log)
+            process = launch_pytest(command, log, case_fd=case_fd)
         except (ValueError, OSError) as error:
             print(f"Capacity held. {error}", file=sys.stderr)
             return False, b""
@@ -230,6 +236,35 @@ def run_pytest(command, stop_request):
             return False, b""
         log.seek(0)
         return passed, log.read()
+
+
+def get_requested_nodes(*, named_paths, selectors):
+    if not any(selectors):
+        return []
+    nodes = [path + selector for path, selector in zip(named_paths, selectors)]
+    for node, selector in zip(nodes, selectors):
+        if not selector.removeprefix(NODE_SEPARATOR).strip() or selector.endswith(NODE_SEPARATOR):
+            raise ValueError(f"Expected an exact pytest node ID for {node}")
+    if len(set(nodes)) != len(nodes):
+        raise ValueError("Each pytest node ID must be requested once")
+    return nodes
+
+
+def run_named_tests(*, command, stop_request, requested):
+    if not requested:
+        passed, log = run_pytest(command, stop_request)
+        return int(not passed), log
+    with tempfile.TemporaryFile() as cases:
+        passed, log = run_pytest(command, stop_request, case_fd=cases.fileno())
+        cases.seek(0)
+        reports = json.loads(cases.read() or b"[]")
+    executed = [node for node, ran in reports if ran]
+    for node in executed:
+        print(f"pytest case: {node}", flush=True)
+    if sorted(executed) != sorted(requested) or len(reports) != len(executed):
+        print("Expected each requested pytest case to run exactly once.", file=sys.stderr)
+        return SELECTION_ERROR, log
+    return int(not passed), log
 
 
 def get_unusable_path_reason(path):
@@ -306,10 +341,17 @@ def main():
     stop_request.install()
 
     repo_root = os.path.dirname(os.path.abspath(__file__))
-    given_paths, pytest_flags = split_pytest_flags(sys.argv[1:])
+    targets, pytest_flags = split_pytest_flags(sys.argv[1:])
+    given_paths = [target.partition(NODE_SEPARATOR)[0] for target in targets]
+    selectors = [target[len(path):] for target, path in zip(targets, given_paths)]
     if report_unusable_paths(given_paths):
-        return 1
+        return SELECTION_ERROR if any(selectors) else 1
     named_paths = [os.path.relpath(path, repo_root) for path in given_paths]
+    try:
+        requested = get_requested_nodes(named_paths=named_paths, selectors=selectors)
+    except ValueError as error:
+        print(f"run-tests.py: {error}", file=sys.stderr)
+        return SELECTION_ERROR
     os.chdir(repo_root)
 
     headroom_gate = os.path.join(repo_root, HEADROOM_GATE_RELATIVE_PATH)
@@ -322,15 +364,16 @@ def main():
     if gate_status != 0:
         return refuse_to_run(headroom_gate, gate_stdout)
 
-    passed, log = run_pytest([*PYTEST_COMMAND, *pytest_flags, *named_paths], stop_request)
+    command = [*PYTEST_COMMAND, *pytest_flags, *(requested or named_paths)]
+    status, log = run_named_tests(command=command, stop_request=stop_request, requested=requested)
     stop_status = stop_request.get_exit_status()
     if stop_status is not None:
         return stop_status
-    report_pytest(passed, log)
+    report_pytest(status == 0, log)
     stop_status = stop_request.get_exit_status()
     if stop_status is not None:
         return stop_status
-    return 0 if passed else 1
+    return status
 
 
 if __name__ == "__main__":
