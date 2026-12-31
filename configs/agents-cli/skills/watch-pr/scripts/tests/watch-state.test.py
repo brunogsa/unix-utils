@@ -1201,6 +1201,68 @@ def exhausted_watch():
     return saved
 
 
+def former_package_reassessment(*, verified=True):
+    state = watch_with_verified_package_fix()
+    record = state["review_progress"]["record"]
+    third = record["rounds"][-1]
+    accepted = dict(challenge("accepted"), round=3)
+    third.update(closed=[], remaining=[PACKAGES, MERGE], challenges=[accepted])
+    third["specialists"][0]["evidence"] = "Reproduced package omission and interrupted merge"
+    third["repairs"][PACKAGES] = "Provision missing dependencies before restart"
+    final = review(4, attempted=(PACKAGES,), closed=(PACKAGES,) if verified else (),
+                   remaining=(MERGE,) if verified else (PACKAGES, MERGE))
+    final["repairs"][PACKAGES] = accepted["revised_approach"]
+    final.update(scope=record["assignment"]["scope"], criteria=record["assignment"]["criteria"])
+    record["rounds"].append(final)
+    record["assignment"]["revision"] = final["revision"]
+    return state
+
+
+@pytest.mark.parametrize("verified", [True, False], ids=["package fix verified", "third stall"])
+def test_an_independent_comment_can_start_after_the_former_second_stall_reassessment_at_the_limit(tmp_path, *, verified):
+    state = former_package_reassessment(verified=verified)
+    saved = resume_package_fix(tmp_path, state=state)
+    save_and_assert_accepted(tmp_path, state=assign_after_hold(saved))
+    resumed = watch_state.read_state(tmp_path, WATCH_KEY)
+    decision = watch_state.review_decision(resumed, expected_assignment=INDEPENDENT, actual_revision=EXHAUSTED_HEAD)
+    assert decision.result == "pending"
+    assert decision.round == 1
+    assert resumed["review_progress"]["held_records"] == [saved["review_progress"]["record"]]
+
+
+@pytest.mark.parametrize("verified", [True, False], ids=["package fix verified", "third stall"])
+def test_the_former_reassessment_keeps_the_four_review_limit_and_only_unresolved_defects(tmp_path, *, verified):
+    resume_package_fix(tmp_path, state=former_package_reassessment(verified=verified))
+    decision = saved_decision(tmp_path, index=4)
+    assert decision.open_ids == ((MERGE,) if verified else (PACKAGES, MERGE))
+    assert decision.closed_ids == ((PACKAGES,) if verified else ())
+    assert decision.stalls == {PACKAGES: 0 if verified else 3, MERGE: 0}
+    assert decision.result == "blocked"
+    assert decision.round == 4
+    assert not decision.can_review
+    assert decision.actions == {}
+
+
+def test_a_new_review_cannot_wait_for_two_package_stalls_before_reassessment(tmp_path):
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, former_package_reassessment())
+    assert watch_state.read_state(tmp_path, WATCH_KEY) is None
+
+
+@pytest.mark.parametrize("problem", ["missing reassessment", "different repair", "missing final check"])
+def test_an_unsupported_package_fix_cannot_be_held_to_start_an_independent_comment(tmp_path, *, problem):
+    state = former_package_reassessment()
+    _, _, third, final = state["review_progress"]["record"]["rounds"]
+    if problem == "missing reassessment":
+        third["challenges"].clear()
+    elif problem == "different repair":
+        final["repairs"][PACKAGES] = "Retry the original package installation"
+    else:
+        final["checks"].clear()
+    resumed = resume_package_fix(tmp_path, state=state)
+    assert_update_refused(folder=tmp_path, saved=resumed, proposed=assign_after_hold(resumed))
+
+
 @pytest.mark.parametrize("spent", [4, 5, 7])
 @pytest.mark.parametrize("verdict", ["fail", "pass"])
 def test_exhausted_review_cannot_append_a_failure_or_approval_after_restart(tmp_path, spent, verdict):
