@@ -369,6 +369,55 @@ print(casts["eslint_cast_lines"]("const x = value as number", sample))
     assert scan.stdout.strip() == "[(0, 10)]", scan.stderr
 
 
+@pytest.mark.parametrize("package,missing", [
+    pytest.param(METRICS, ".bin/pyright", id="metrics"),
+    pytest.param(FORMATTER, "typescript", id="scanner"),
+])
+def test_prepared_package_wins_over_an_incomplete_shared_install(checkout, tmp_path, monkeypatch, package, missing):
+    path, slot, cleanup = detached_checkout(checkout, tmp_path, monkeypatch)
+    root = path / "configs/agents-cli"
+    shared = tmp_path / "project/configs/agents-cli"
+    provide_packages(shared / METRICS / "node_modules", shared / FORMATTER / "node_modules")
+    provide_packages(tmp_path / "packages/node_tools", tmp_path / "packages/doc-format")
+    modules = shared / package / "node_modules"
+    absent = modules / missing
+    absent.rename(tmp_path / absent.name)
+    (modules / "notes.txt").write_text("keep")
+
+    def shared_files():
+        return {file: file.read_bytes() for file in shared.rglob("node_modules/**/*") if file.is_file()}
+
+    original = shared_files()
+    suites = (METRICS_SUITE, SCANNER_SUITE)
+    prepare = (*PREPARE[:-1], slot, *suites)
+    first = check(root, *prepare)
+    ready = check(root, *suites)
+    retry = check(root, *prepare)
+    results = (first, ready, retry)
+    assert [result.returncode for result in results] == [0, 0, 0], [result.stdout for result in results]
+    if package == METRICS:
+        script = """
+import sys
+sys.path.insert(0, "scripts")
+from quality_metrics.node_tools_install import NODE_TOOLS_BIN
+print(NODE_TOOLS_BIN / "pyright")
+"""
+        binary = subprocess.run([sys.executable, "-B", "-c", script], cwd=root, capture_output=True, text=True)
+        assert binary.returncode == 0, binary.stderr
+        tool = Path(binary.stdout.strip())
+        assert tool.is_file(), tool
+        assert subprocess.run([tool], cwd=root).returncode == 0
+    else:
+        scan = scan_external_file(root, tmp_path)
+        assert scan.stdout.strip() == "[(0, 10)]", scan.stderr
+
+    assert len((tmp_path / "calls").read_text().splitlines()) == 1
+    assert shared_files() == original
+    assert not absent.exists()
+    assert not list(path.rglob("node_modules"))
+    assert cleanup()["status"] == "released"
+
+
 @pytest.mark.parametrize("kind", ["missing", "symlink"])
 def test_owned_checkout_refuses_installation_without_a_regular_local_shrinkwrap(checkout, tmp_path, kind):
     owned_checkout(checkout)
