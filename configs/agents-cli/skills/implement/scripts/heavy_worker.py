@@ -10,7 +10,7 @@ from delivery_checkpoint import pause_checkpoint, read_records, run_directory
 from delivery_plan import Hold, git, read_plan, ready_base
 from heavy_capacity import task_estimate
 from machine.headroom import NoCpuCapacity, probe_headroom
-from machine.managed_pytest import checkout_runner, limited_runner, parallel_count, worker_request
+from machine.managed_pytest import checkout_runner, limited_runner, parallel_count, python_target, worker_request
 from machine.machine_capacity import WaitTimes, slot_environment, try_lock, worker_limit
 from machine.resource_admission import claim_resources
 from worker_recovery import held_changes, worker_attempt
@@ -29,12 +29,15 @@ def external_pytest(*, command, estimate):
 
 
 def pytest_invocation(*, command, path, estimate):
-    direct = command[:3] == [sys.executable, "-m", "pytest"]
+    _, module = python_target(command)
+    direct = module in ("pytest", "pytest.__main__") or Path(command[0]).name in ("pytest", "py.test")
     if not direct and not checkout_runner(command=command, path=path):
         return None, command
     if estimate is None:
         raise Hold("Scheduled pytest requires a task resource estimate")
     if direct:
+        if command[:3] != [sys.executable, "-m", "pytest"]:
+            raise Hold(f"Use {sys.executable} -m pytest for scheduled pytest")
         workers, launched = external_pytest(command=command, estimate=estimate)
     else:
         launched, workers = limited_runner(

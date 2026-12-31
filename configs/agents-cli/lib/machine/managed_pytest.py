@@ -11,24 +11,39 @@ from .resource_admission import resource_estimate
 RUNNER = Path("configs/agents-cli/run-tests.py")
 
 
-def script_index(command):
+def python_operand(*, option, arguments):
+    if option == "--check-hash-based-pycs":
+        flag = option
+    else:
+        operand = re.match(r"-[^-WXmc]*([WXmc])(.*)", option, re.DOTALL)
+        if not operand:
+            return None, None
+        flag, value = operand.groups()
+        if value:
+            return flag, value
+    _, value = next(arguments, (None, ""))
+    return flag, value
+
+
+def python_target(command):
     if command[0] != sys.executable and not re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)?)?", Path(command[0]).name):
-        return 0
+        return 0, None
     arguments = enumerate(command[1:], start=1)
     for index, option in arguments:
         if option == "--":
-            return index + 1
-        if option in ("-W", "-X", "--check-hash-based-pycs"):
-            next(arguments, None)
-        elif not option.startswith("-"):
-            return index
-        elif option.startswith(("-m", "-c")):
+            return index + 1, None
+        if option == "-" or not option.startswith("-"):
+            return index, None
+        flag, value = python_operand(option=option, arguments=arguments)
+        if flag == "c":
             break
-    return len(command)
+        if flag == "m":
+            return len(command), value
+    return len(command), None
 
 
 def checkout_runner(*, command, path):
-    index = script_index(command)
+    index, _ = python_target(command)
     if index == len(command):
         return False
     candidate = path / command[index]
@@ -70,7 +85,8 @@ def task_cpu(snapshot, task):
 
 
 def pytest_flags(*, command, require_separator):
-    first = script_index(command) + 1
+    index, _ = python_target(command)
+    first = index + 1
     if "--" not in command[first:]:
         if require_separator:
             raise ValueError("Specify pytest worker options after the runner's -- separator")

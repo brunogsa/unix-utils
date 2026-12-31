@@ -195,7 +195,7 @@ def pytest_configure(config):
 
 
 def managed_worker_limit(config):
-    maximum = config.option.maxprocesses
+    maximum = config.getoption("maxprocesses", None)
     if os.environ.pop("UNIX_UTILS_MANAGED_PYTEST", None) != "1" or maximum is None:
         return maximum
     capacity = import_module("machine.machine_capacity")
