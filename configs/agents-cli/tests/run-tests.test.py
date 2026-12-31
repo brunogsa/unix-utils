@@ -1103,3 +1103,46 @@ def test_exact_node_rejects_an_unrequested_passing_case(worker_sandbox, change, 
     result = run_runner(worker_sandbox, args=("test_orders.py::test_selected", "--", "-n0"))
     assert result.status == 4, result.output
     assert reported_cases(result) == [f"test_orders.py::{name}" for name in expected]
+
+
+@pytest.fixture
+def invoice_subtests(worker_sandbox):
+    (worker_sandbox / "test_totals.py").write_text(
+        "import unittest\n"
+        "class TestTotals(unittest.TestCase):\n"
+        "    def test_positive(self):\n"
+        "        for total in (1, 2, 3):\n"
+        "            with self.subTest(total=total):\n"
+        "                self.assertGreater(total, 0)\n"
+        "    def test_even(self):\n"
+        "        for total in (2, 3, 4):\n"
+        "            with self.subTest(total=total):\n"
+        "                self.assertEqual(total % 2, 0, 'expected an even total')\n"
+        "    def test_pending(self):\n"
+        "        with self.subTest(total=1):\n"
+        "            self.assertGreater(1, 0)\n"
+        "        self.skipTest('pending')\n"
+    )
+    return worker_sandbox
+
+
+def test_exact_node_subtests_pass(invoice_subtests):
+    selected = "test_totals.py::TestTotals::test_positive"
+    result = run_runner(invoice_subtests, args=(selected, "--", "-n0"))
+    assert result.status == 0, result.output
+    assert reported_cases(result) == [selected]
+
+
+def test_exact_node_subtests_fail(invoice_subtests):
+    selected = "test_totals.py::TestTotals::test_even"
+    result = run_runner(invoice_subtests, args=(selected, "--", "-n1"))
+    assert result.status == 1, result.output
+    assert reported_cases(result) == [selected]
+    assert "expected an even total" in result.output
+
+
+def test_exact_node_subtests_skipped_parent(invoice_subtests):
+    selected = "test_totals.py::TestTotals::test_pending"
+    result = run_runner(invoice_subtests, args=(selected, "--", "-n0"))
+    assert result.status == 4, result.output
+    assert reported_cases(result) == [], result.output
