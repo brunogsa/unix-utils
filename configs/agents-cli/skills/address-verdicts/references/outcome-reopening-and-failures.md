@@ -1,6 +1,6 @@
 # Outcome reopening and failures
 
-Use the [verdict outcome rules](../SKILL.md#verdict-selection-and-reopening) to reopen a finding. Send the [learning record](../../../formats/learning-record.md) to [record-learning](../../record-learning/SKILL.md).
+Use the [verdict outcome rules](../SKILL.md#verdict-selection-and-reopening) to reopen a finding. Send the [learning record](../../../formats/learning-record.md) to [record-learning](../../../internal-skills/record-learning/SKILL.md).
 
 Preserve IDs, decisions, outcomes and attempts on [resume](fix-verification.md#resume-pending-fixes). Reconcile pending evidence before retrying an edit. A new mark changes selection only within the caller's authority.
 

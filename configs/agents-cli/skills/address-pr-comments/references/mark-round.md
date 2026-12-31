@@ -33,4 +33,4 @@ Read marks only from the fresh verdict, outside quoted GitHub history. Leave unm
 Settle marked questions from the thread and cited code before edits.
 If a manual `AI:` or `AI?:` decision needs independent judgment, give a fresh read-only `reviewer` the same verdict and context. Record its answer.
 
-Resolve answer-only, declined and deferred findings through the read-only `resolve` operation of [record-learning](../../record-learning/SKILL.md). Pass through the developer's exact requested treatment when they specify how to answer or decline.
+Resolve answer-only, declined and deferred findings through the read-only `resolve` operation of [record-learning](../../../internal-skills/record-learning/SKILL.md). Pass through the developer's exact requested treatment when they specify how to answer or decline.

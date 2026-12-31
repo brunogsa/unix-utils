@@ -806,13 +806,13 @@ flowchart TB
 
 ### Pending marks become verified edits and learning receipts
 
-The [marker parser](skills/parse-ai-markers/SKILL.md) reads [AI markers](formats/ai-marker.md). Only an explicit removal request authorizes deletion.
+The [marker parser](internal-skills/parse-ai-markers/SKILL.md) reads [AI markers](formats/ai-marker.md). Only an explicit removal request authorizes deletion.
 
 The [pending marker workflow](skills/address-ai-comments/references/pending-review.md) uses the original staged body and comment ID to separate human annotations from instructions already present in the review.
 
 The persistent local learning store keeps `draft-feedback/<digest>.json` before the GitHub write. Completed records go to dated `YYYY-MM-DD.jsonl` files under `skills/improve-from-user/learning-store/`. The record includes the PR, review and comment identity, reviewed commit, original finding, exact human words, and intended result.
 
-Completion is a separate, verified outcome and allows the learning reader to retrieve the resolution. A retry reconciles the stored preimage and intended result with the live draft. [Outcome contract](skills/record-learning/SKILL.md)
+Completion is a separate, verified outcome and allows the learning reader to retrieve the resolution. A retry reconciles the stored preimage and intended result with the live draft. [Outcome contract](internal-skills/record-learning/SKILL.md)
 
 ```mermaid
 flowchart TB
@@ -1097,7 +1097,7 @@ flowchart TB
 
 ### Human approval turns stored feedback into harness changes
 
-Session feedback and review outcomes feed `improve-from-user`. Review capture can refresh the available evidence first. The workflow proposes changes to the rules that own the behavior and applies changes the human approves. [Learning workflow](skills/improve-from-user/SKILL.md) · [Learning recorder](skills/record-learning/SKILL.md)
+A correction applies to the current task. When the user requests a learning review, `improve-from-user` reads session feedback or stored outcomes. The workflow proposes changes to the rules that own the behavior and applies changes the human approves. [Learning workflow](skills/improve-from-user/SKILL.md) · [Learning recorder](internal-skills/record-learning/SKILL.md)
 
 ```mermaid
 flowchart TB
@@ -1109,7 +1109,8 @@ flowchart TB
     changes[("Harness rules and skill Markdown")]
     human -->|"Supplies corrections and workflow feedback"| transcript
     record -->|"Writes finding outcomes and syncs completed reviews"| store
-    learn -->|"Reads captured human feedback and verified outcomes"| store
+    human -->|"Requests a learning review"| learn
+    learn -->|"Reads captured human feedback and verified outcomes for a batch"| store
     learn -->|"Reads feedback from the selected session"| transcript
     human -->|"Reviews proposals and approves specific changes"| learn
     learn -->|"Edits the owning rules after approval"| changes

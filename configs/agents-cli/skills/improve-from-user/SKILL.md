@@ -7,7 +7,7 @@ description: "Apply a user correction, rejection or hand edit across related out
 
 Infer the rule behind each user correction. Apply it to every matching case in this task and later responses so the user needn't repeat it.
 
-Stop unless the user requested a learning review. Corrections alone never authorize permanent instruction changes.
+Stop before reading session history unless the user requests a learning review. Corrections alone never authorize permanent instruction changes.
 
 Review current session transcripts for feedback worth adding to AGENTS.md or skills.
 

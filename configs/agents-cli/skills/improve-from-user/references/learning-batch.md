@@ -18,7 +18,7 @@ Map `/improve-from-user <PR>` to `read_window(..., pr=...)`. For `last <n> weeks
 
 ### Process the lessons in order
 
-1. Run [record-learning](../../record-learning/SKILL.md)'s `sync-reviews`. Report incomplete sources.
+1. Run [record-learning](../../../internal-skills/record-learning/SKILL.md)'s `sync-reviews`. Report incomplete sources.
    - Then call `learning_recovery.attach_branch_prs(folder)` from `scripts/learning_recovery.py` to link lessons to later PRs.
 
 2. List with `learning_window.read_window(folder, pr=..., weeks=..., transcripts=[...], transcript_items=[...])` from `scripts/learning_window.py`.

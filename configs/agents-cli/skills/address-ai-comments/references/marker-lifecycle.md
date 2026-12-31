@@ -2,9 +2,9 @@
 
 Before creating a finding, search earlier `review_address-ai-comments_<branch-slug>_*` files by marker path and text. Reuse matches under the [held finding rules](judge-and-auto.md#held-findings). Never create a second finding or reapply a settled outcome.
 
-Create one finding per new file marker from [parse-ai-markers](../../parse-ai-markers/SKILL.md).
+Create one finding per new file marker from [parse-ai-markers](../../../internal-skills/parse-ai-markers/SKILL.md).
 
-Pass the parsed mark, provenance, evidence and ruling to [record-learning](../../record-learning/SKILL.md)'s read-only `resolve` operation. Require a durable record of its outcome before stripping the marker.
+Pass the parsed mark, provenance, evidence and ruling to [record-learning](../../../internal-skills/record-learning/SKILL.md)'s read-only `resolve` operation. Require a durable record of its outcome before stripping the marker.
 
 ## Get a ruling on every finding before removing its marker
 

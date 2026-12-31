@@ -6,7 +6,7 @@ user-invocable: false
 
 # Record learning
 
-Choose the operation by its inputs. Each prepares or writes records for the learning store that `improve-from-user` and `usage-audit` read.
+Run only the operation the caller requests. Resolve or record individual corrections without reading session history.
 
 ## Resolve a parsed mark
 
@@ -45,7 +45,7 @@ Learning batches can read the human's captured words while the edit awaits verif
 
 ## Sync completed reviews
 
-With `sync-reviews`, run `python3 ~/unix-utils/configs/agents-cli/lib/review/scripts/capture-review-measures.py`.
+For an explicit `sync-reviews` request, run `python3 ~/unix-utils/configs/agents-cli/lib/review/scripts/capture-review-measures.py`.
 
 The script resumes from saved positions. It updates counts, source references, run data and learning stores using configured repositories, GitHub and local transcripts.
 

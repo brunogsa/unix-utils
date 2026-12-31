@@ -16,7 +16,7 @@ Create one parent task per cluster in the tasklist. Add a sub-step for each mark
 
 Include the finding ID, mark, decision, thread ID, source IDs and final commit or reply status. Save the full Rule and Sites in the run state.
 Record unmarked findings using the
-[shared rules for unselected findings](../../record-learning/SKILL.md).
+[shared rules for unselected findings](../../../internal-skills/record-learning/SKILL.md).
 
 ## Address-verdicts handoff
 

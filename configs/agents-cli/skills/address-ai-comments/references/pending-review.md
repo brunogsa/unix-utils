@@ -8,13 +8,13 @@
 
    Record the reviewed commit even if the PR branch advances.
 
-2. Recover outstanding captures through [record-learning](../../record-learning/SKILL.md). Compare the saved source and target requests with the current draft.
+2. Recover outstanding captures through [record-learning](../../../internal-skills/record-learning/SKILL.md). Compare the saved source and target requests with the current draft.
 
    Complete a record once you verify both intended results. Find the first unverified operation in the saved order. Resume it only if the current body matches its saved original and the ruling in step 5 covers the operation.
 
    Preserve changed human text and prepare a fresh decision from the live draft.
 
-3. Scan the review summary, inline findings and draft replies. For a staged finding, pass the original and current bodies to [parse-ai-markers](../../parse-ai-markers/SKILL.md).
+3. Scan the review summary, inline findings and draft replies. For a staged finding, pass the original and current bodies to [parse-ai-markers](../../../internal-skills/parse-ai-markers/SKILL.md).
 
    For a reply in the authenticated reviewer's pending draft, verify the author, review ID, comment ID and thread parent. If no staged body exists, parse human-authored text against an empty original.
 
@@ -24,7 +24,7 @@
 
 ## Resolve and verify on GitHub
 
-4. Use the read-only `resolve` operation of [record-learning](../../record-learning/SKILL.md). Answer questions against the pinned evidence. Put supported answers and dispositions in the draft in submit-ready PT-BR.
+4. Use the read-only `resolve` operation of [record-learning](../../../internal-skills/record-learning/SKILL.md). Answer questions against the pinned evidence. Put supported answers and dispositions in the draft in submit-ready PT-BR.
 
    For each `AI?`, remove the marker and preserve the question wording. Add a standalone answer with visible **Pergunta** and **Resposta** labels in the source body.
 

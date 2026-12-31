@@ -19,7 +19,7 @@ Read every `review_quality-gate_*.md` in the current working directory, includin
 
   - To select such a finding, name it in an explicit list. This works only on the current branch.
 
-- Use [parse-ai-markers](../../parse-ai-markers/SKILL.md) on verdict headings outside code fences because a finding may quote a heading. Include notes, questions and reopened findings under [marked selection](marked-selection.md).
+- Use [parse-ai-markers](../../../internal-skills/parse-ai-markers/SKILL.md) on verdict headings outside code fences because a finding may quote a heading. Include notes, questions and reopened findings under [marked selection](marked-selection.md).
 
 - If no file has a marked finding, stop and tell the user to tag a heading `### N. [AI!][...]` first.
 - If the developer marked two files for the same branch, process both.

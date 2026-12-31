@@ -25,15 +25,17 @@ Show the [shared judge notice](../../internal-skills/review-fix-diff/SKILL.md). 
 
 Use the supplied target. If missing, ask for files, folders or a PR URL. With `--auto`, stop on a missing target without asking.
 
+Stay within that target. Only a separate request for a [learning review](../improve-from-user/SKILL.md) authorizes a session history scan.
+
 A PR URL selects [pending review markers](references/pending-review.md). Return after that workflow. Draft edits have no local fix diff, so skip the optional review questions.
 
 ## Local marker semantics
 
 Use the [AI marker format](../../formats/ai-marker.md). Carry out instructions unless they remain ambiguous. Answer questions in the finding and keep answers out of the code file.
 
-Invoke [parse-ai-markers](../parse-ai-markers/SKILL.md) on the human annotations. Each mark becomes a finding.
+Invoke [parse-ai-markers](../../internal-skills/parse-ai-markers/SKILL.md) on the human annotations. Create a finding for each valid mark.
 
-Follow the local [marker lifecycle](references/marker-lifecycle.md) for commits and marker removal. Use [record-learning](../record-learning/SKILL.md) for durable records.
+Follow the local [marker lifecycle](references/marker-lifecycle.md) for commits and marker removal. Use [record-learning](../../internal-skills/record-learning/SKILL.md) for durable records.
 
 Ignore `TODO` and `XXX` comments even when they sit next to an `AI?` or `AI!` marker. They follow a separate convention.
 
@@ -67,8 +69,7 @@ For a single file, reading and grouping the markers yourself avoids a second rea
    - Read every hit, including those beyond the default read window. For a single-file target, read the entire file.
 
 3. **Create one tasklist task per cluster.** Keep all markers for the same theme in one task.
-   - Keep the work in this session. Skip `/improve-from-user` during this step.
-   - The outcome record saves the feedback for a later `/improve-from-user` batch.
+   - Keep the work in this session. The outcome record saves the feedback for a later learning review.
 
    - Report parser errors and findings awaiting a decision. Send the recorder only statuses it accepts. If a fix fails, keep its marker so the next run can recover it.
 

@@ -61,7 +61,7 @@ Hold publication until the shared decision passes with current proof and approva
 
 ## Record verified outcomes before publication
 
-Use `mode: finalize` on the same verdict with the verified fix IDs, their final SHAs and proof. Save answer-only outcomes and learning records with [record-learning](../../record-learning/SKILL.md).
+Use `mode: finalize` on the same verdict with the verified fix IDs, their final SHAs and proof. Save answer-only outcomes and learning records with [record-learning](../../../internal-skills/record-learning/SKILL.md).
 
 For each human mark, include the verbatim annotation, original finding and full answer when present. Include the canonical PR URL.
 

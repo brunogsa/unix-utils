@@ -16,7 +16,7 @@ Use the [AI marker format](../../formats/ai-marker.md) to interpret standalone a
 
 In local files, look for human annotations in comments. In verdicts, look outside quoted history. Use the source format to exclude examples, quoted code and closed findings.
 
-Run `python3 scripts/parse_markers.py` with JSON on stdin. Line numbers refer to the supplied text.
+Run `python3 ~/unix-utils/configs/agents-cli/internal-skills/parse-ai-markers/scripts/parse_markers.py` with JSON on stdin. Line numbers refer to the supplied text.
 
 For files, use `source: "file"` and put the identified comments in `text` (for example, `# AI? why`, `// AI! revise`, or an annotation with the comment prefix removed).
 

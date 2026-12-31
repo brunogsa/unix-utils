@@ -8,7 +8,7 @@ The script appends to the gitignored learning queue. Use the [learning record fo
 
 Use the applying skill’s name for `written_by` and the original review skill’s name for an AI `raised_by`. For Codex, read `session_id` from the rollout’s `session_meta`.
 
-Only [address-pr-comments](../../address-pr-comments/SKILL.md) supplies `proof_key`. Leave `learning_outcome` to [improve-from-user](../../improve-from-user/SKILL.md), which skips decided lessons.
+Only [address-pr-comments](../../../skills/address-pr-comments/SKILL.md) supplies `proof_key`. Leave `learning_outcome` to [improve-from-user](../../../skills/improve-from-user/SKILL.md), which skips decided lessons.
 
 For [rejected values](../../../formats/learning-record.md#rejected-values), the script names the field on stderr and exits 2 without appending anything.
 

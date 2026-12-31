@@ -63,6 +63,6 @@ For a single workflow, use the [optional reading rules](../SKILL.md#optional-rea
 
 ## Example
 
-The [marker format](../../../formats/ai-marker.md) defines the syntax. The [parser](../../parse-ai-markers/SKILL.md) extracts markers. [Addressing comments](../../address-ai-comments/SKILL.md) owns when to answer questions and apply changes.
+The [marker format](../../../formats/ai-marker.md) defines the syntax. The [parser](../../../internal-skills/parse-ai-markers/SKILL.md) extracts markers. [Addressing comments](../../address-ai-comments/SKILL.md) owns when to answer questions and apply changes.
 
 A rule about what evidence qualifies belongs in [proof standards](../../proof-standards/SKILL.md). The [delivery report format](../../../formats/delivery-report.md) defines where the score goes. The workflow collects evidence and writes the report.

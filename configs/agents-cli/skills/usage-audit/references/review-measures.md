@@ -21,7 +21,7 @@ $S/claude-usage-report.py --review-measures [--change-date YYYY-MM-DD] > <scratc
 
 - Supply a UTC date with `--change-date` to see each skill's rates and percentiles before and after the change.
 
-- Run the report once. Before it reads the saved data, it calls the `sync-reviews` operation of [record-learning](../../record-learning/SKILL.md).
+- Run the report once. Before it reads the saved data, it calls the `sync-reviews` operation of [record-learning](../../../internal-skills/record-learning/SKILL.md).
 
   - If the report prints and exits with a nonzero status, it could not read a source. The message at the top lists the PRs it couldn't read.
 

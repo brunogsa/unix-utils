@@ -80,7 +80,7 @@ For a severity floor, exclude reports with unranked severities. Rank heading tag
 
 ### Verdict selection and reopening
 
-Use the [AI marker format](../../formats/ai-marker.md) for syntax and [record-learning](../record-learning/SKILL.md) to resolve decisions before writing.
+Use the [AI marker format](../../formats/ai-marker.md) for syntax and [record-learning](../../internal-skills/record-learning/SKILL.md) to resolve decisions before writing.
 
 If a fix or the judge fails, follow [outcome reopening and failures](references/outcome-reopening-and-failures.md).
 
@@ -202,11 +202,11 @@ Wait for §4.1 before recording any outcome.
   - `SKIPPED (<reason>)` explains the skip. Exclude it until the human adds a new `AI!:` or `AI:` mark.
   - `INVALID (<why>)` explains the agent's rejection. Put evidence directly below. Exclude it like `SKIPPED` to prevent duplicates.
 
-Parse verdict marks with [parse-ai-markers](../parse-ai-markers/SKILL.md).
+Parse verdict marks with [parse-ai-markers](../../internal-skills/parse-ai-markers/SKILL.md).
 
-Use the read-only `resolve` operation of [record-learning](../record-learning/SKILL.md) to determine the outcome and decider. Finalize under the [verdict selection rules](#verdict-selection-and-reopening).
+Use the read-only `resolve` operation of [record-learning](../../internal-skills/record-learning/SKILL.md) to determine the outcome and decider. Finalize under the [verdict selection rules](#verdict-selection-and-reopening).
 
-Submit the [learning record](../../formats/learning-record.md) to [record-learning](../record-learning/SKILL.md). If the append fails, follow [the retry rules](references/outcome-reopening-and-failures.md).
+Submit the [learning record](../../formats/learning-record.md) to [record-learning](../../internal-skills/record-learning/SKILL.md). If the append fails, follow [the retry rules](references/outcome-reopening-and-failures.md).
 
 **Selection marks and `[Done]` share a slot.**
 
@@ -246,7 +246,7 @@ For merged findings, use `quality-gate#N [<lens>] (<file>:<lines>) - ...`. Inclu
   - If the judge errors, stalls or returns an unreadable ruling, list a judge failure here. Keep the mark and create no record.
   - Follow Runs that produce no outcome in `references/outcome-reopening-and-failures.md`.
 
-Report fix verification status and corrective commits. Send unselected findings and selection mode to [record-learning](../record-learning/SKILL.md). Include new scouts' TaskList IDs.
+Report fix verification status and corrective commits. Send unselected findings and selection mode to [record-learning](../../internal-skills/record-learning/SKILL.md). Include new scouts' TaskList IDs.
 
 In marked mode, also report one line per tree branch and stopped subtree, per [`references/stack-mode.md`](references/stack-mode.md).
 
