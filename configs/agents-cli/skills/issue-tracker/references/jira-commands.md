@@ -1,10 +1,4 @@
----
-name: jira-cli
-description: "Create, query, update, link, and transition Jira issues via the Atlassian REST API. USE for any Jira task: creating issues, linking tickets, JQL searches, status transitions, fetching context for code reviews."
-user-invocable: false
----
-
-# Jira CLI
+# Jira commands
 
 Use `~/unix-utils/configs/agents-cli/scripts/jira/jira.py` for all Jira API operations.
 
@@ -17,13 +11,7 @@ Run each operation as a `jira.py` subcommand. No shell setup script is required.
 ~/unix-utils/configs/agents-cli/scripts/jira/jira.py --help
 ```
 
-Set these environment variables before running a subcommand.
-
-```bash
-export JIRA_URL='https://yourcompany.atlassian.net'
-export JIRA_EMAIL='your.email@company.com'
-export JIRA_API_TOKEN='your-api-token'
-```
+The CLI reads `JIRA_URL`, `JIRA_EMAIL` and `JIRA_API_TOKEN` from the environment. Follow the [Jira access check](jira.md#check-access) before each operation.
 
 If a required argument is missing, the subcommand prints usage instructions to stderr and exits with code 1. An unknown or missing subcommand exits with code 2.
 
@@ -35,7 +23,7 @@ If a required argument is missing, the subcommand prints usage instructions to s
 
 ## Subcommands
 
-### Authentication & Common
+### Authentication and error handling
 
 - `jira.py jira-validate-env` validates the required environment variables.
 
@@ -47,7 +35,7 @@ If a required argument is missing, the subcommand prints usage instructions to s
 
 - `jira.py query-jira "<JQL>" [maxResults] [fields]` searches issues via JQL.
 
-### Issue CRUD
+### Issue operations
 
 - `jira.py get-jira-issue <key> [fields]` gets an issue by key.
 
@@ -76,11 +64,11 @@ If a required argument is missing, the subcommand prints usage instructions to s
 
 - `jira.py transition-jira-issue <key> <transition-id>` moves the issue to a new status.
 
-### Review Context
+### Review context
 
 - `jira.py fetch-jira-review-context <jira-url|issue-key>` fetches the issue summary, description and immediate parent as Markdown.
 
-### Markdown -> ADF (Jira REST API v3 rich-text)
+### Markdown to ADF for Jira REST API v3
 
 Jira REST API v3 expects ADF JSON for `description` and other rich-text fields. Convert Markdown before submitting it.
 
@@ -92,7 +80,7 @@ Jira REST API v3 expects ADF JSON for `description` and other rich-text fields. 
 
 Pass `extra-fields-json` as a JSON object. The command merges it into the request body so you can set labels, parent or duedate alongside the description.
 
-## Link Types
+## Link types
 
 - `"Blocks"` means the source blocks the target.
 
@@ -102,6 +90,8 @@ Pass `extra-fields-json` as a JSON object. The command merges it into the reques
 
 ## Examples
 
+Run write examples only with approval for the corresponding changes.
+
 ```bash
 jira=~/unix-utils/configs/agents-cli/scripts/jira/jira.py
 
@@ -110,10 +100,8 @@ jira=~/unix-utils/configs/agents-cli/scripts/jira/jira.py
 "$jira" bulk-link-jira-issues "Parent-Child" PROJ-100 PROJ-101 PROJ-102 PROJ-103
 "$jira" get-jira-links PROJ-101
 
-# Create from a markdown description file:
 "$jira" create-jira-issue-from-md PROJ Task "Foo task" task-desc.md \
   '{"parent":{"key":"PROJ-100"},"labels":["team-a"],"duedate":"2026-07-06"}'
 
-# Update an existing issue's description:
 "$jira" update-jira-issue-from-md PROJ-123 task-desc-v2.md
 ```

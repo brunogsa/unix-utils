@@ -144,6 +144,14 @@ def check_readers(*documents):
     )
 
 
+def test_reports_zero_broken_refs_against_the_real_jira_commands_file():
+    commands = AGENTS_CLI_DIR / "skills/issue-tracker/references/jira-commands.md"
+
+    result = check_readers(commands)
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+
+
 def test_a_second_reader_keeps_the_helper_reachable_until_the_last_direct_link_is_removed(shared_reader):
     first = shared_reader / "skills/read/SKILL.md"
     second = write(shared_reader, "skills/second/SKILL.md", first.read_text())

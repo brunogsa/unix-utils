@@ -11,7 +11,6 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKER = SCRIPTS / "check-refs.py"
 sys.path.insert(0, str(SCRIPTS.parents[2] / "scripts" / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
-JIRA_SKILL = SCRIPTS.parents[1] / "jira-cli" / "SKILL.md"
 EM_DASH_HEADING = (
     "# Target\n## Counting conventions \u2014 markers for deterministic"
     " measurement\nBody.\n"
@@ -383,8 +382,3 @@ class TestArguments:
         usage = run_checker_process("--help").stdout.decode("utf-8")
 
         assert_result(run_checker_process(), 1, "", f"ERROR: no files given\n{usage}")
-
-
-def test_reports_zero_broken_refs_against_the_real_jira_cli_skill_file(
-        run_checker_process):
-    assert_result(run_checker_process(str(JIRA_SKILL)), 0, "")

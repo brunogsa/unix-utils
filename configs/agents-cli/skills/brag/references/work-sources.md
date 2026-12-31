@@ -6,7 +6,7 @@ Every source is **read-only**. Never post, react, comment, change status, share 
 
 ## Shared rules for every source
 
-- First check access with ToolSearch for MCP tools, `gh auth status` for GitHub and `jira-validate-env` for Jira. If none work, return "unavailable: <reason>" and stop.
+- First check access with ToolSearch for MCP tools, `gh auth status` for GitHub and the [issue-tracker skill](../../issue-tracker/SKILL.md)'s Check access operation with tracker `jira`. If none work, return "unavailable: <reason>" and stop.
   - Slack and Linear tools load on demand, so the main session cannot verify availability for you.
 
 - Use inclusive `YYYY-MM-DD` dates. For "after" and "before" filters, use the start date and the day after the end date.

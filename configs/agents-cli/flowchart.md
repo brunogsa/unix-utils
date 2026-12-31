@@ -1425,7 +1425,7 @@ flowchart TB
     n9["record-learning"]
     n10["audit-session"]
     n11["scratchpad"]
-    n12["personal-cli-discovery"]
+    n12["personal-environment"]
     n1 -->|"Persist unfinished tasks before restarting"| n2
     n1 -->|"Restore retained tasks in the new session"| n3
     n1 -->|"Reuse tasklist and scratchpad rules"| n4
@@ -1444,7 +1444,7 @@ flowchart TB
 ```mermaid
 flowchart TB
     n1["set-issue-priority"]
-    n2["jira-cli"]
+    n2["issue-tracker"]
     n3["brag"]
     n4["slack-standards"]
     n1 -->|"Read and update Jira issues"| n2

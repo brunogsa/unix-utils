@@ -1,14 +1,14 @@
 # Jira adapter
 
-Use the [jira-cli skill](../../jira-cli/SKILL.md) and its documented subcommands. Never call its scripts by path from here.
+Use the [Jira commands](jira-commands.md) for the operations below. Follow the caller's write approvals even when using a command directly.
 
-## Before any call
+## Check access
 
-Run `jira-validate-env` first to confirm the required environment variables are set.
+Before any call, run `jira-validate-env` to confirm the required environment variables are set. If validation fails, stop and report only the missing variable names. Never print or save credential values.
 
 ## Operation mapping
 
-| Operation | jira-cli subcommand |
+| Operation | Jira subcommand |
 |---|---|
 | Read issue | `get-jira-issue <key> [fields]`, or `fetch-jira-review-context <url or key>` for summary, description and parent as Markdown |
 | List or search | `query-jira "<JQL>" [maxResults] [fields]` |
@@ -18,13 +18,9 @@ Run `jira-validate-env` first to confirm the required environment variables are 
 | Comment | convert the Markdown with `md-to-adf`, then `jira-api-request POST /rest/api/3/issue/<key>/comment '{"body": <adf>}'` ([API doc](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/#api-rest-api-3-issue-issueidorkey-comment-post)) |
 | Verify | `get-jira-issue <key>` again after the write |
 
-## Check access
-
-If `jira-validate-env` exits with a non-zero code, report the jira-cli skill's required variables as missing (`JIRA_URL, JIRA_EMAIL, JIRA_API_TOKEN`).
-
 ## Taxonomy, milestones, links and containers
 
-| Operation | jira-cli call | Official doc |
+| Operation | Jira call | Official doc |
 |---|---|---|
 | Read taxonomy: teams | Jira has no built-in team field for issues. Return `unsupported` | none |
 | Read taxonomy: projects | `jira-api-request GET '/rest/api/3/project/search?startAt=<n>'`, paging until `isLast` | [projects](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-projects/) |
@@ -44,7 +40,7 @@ If `jira-validate-env` exits with a non-zero code, report the jira-cli skill's r
 
 - Updating `labels` replaces the field, so read the existing labels first and send them back with the change.
 
-- Rich-text fields need Atlassian Document Format (ADF). The jira-cli skill converts Markdown to ADF through its `-from-md` subcommands and `md-to-adf`.
+- Rich-text fields need Atlassian Document Format (ADF). Use the `-from-md` subcommands or `md-to-adf` to convert Markdown to ADF.
 
 - Change status through a transition. List transitions and choose the ID that leads to the desired status. A field update cannot change status.
 

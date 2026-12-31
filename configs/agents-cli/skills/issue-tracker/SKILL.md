@@ -1,6 +1,6 @@
 ---
 name: issue-tracker
-description: Read, create, update, comment on or link issues in a named tracker (Linear, Jira, GitHub). Use for issue or ticket requests, pasted issue URLs, listing projects, milestones or labels, blocked-by links, project descriptions, or GitHub Projects v2.
+description: Read, create, update, comment on or link issues in Linear, Jira or GitHub. Use for tickets, issue URLs, JQL searches, Jira transitions and review context, projects, milestones, labels, blocked-by links, project descriptions or GitHub Projects v2.
 ---
 
 # Issue tracker
@@ -32,10 +32,11 @@ When the tracker is not named, ask the user. Under `--auto`, stop with an error 
 | Update container description | tracker, container id, Markdown body | the re-read description | replaces the whole description |
 | Verify | tracker, issue or container id, expected values | match or the differing fields | none |
 
-A container groups issues in a Linear initiative or project, a Jira project or epic, or a GitHub repo or Projects v2 project.
-A milestone is a Linear project milestone, a Jira fix version or a GitHub milestone.
+A container groups issues in a Linear initiative or project, a Jira project or epic, or a GitHub repo or Projects v2 project. A milestone is a Linear project milestone, a Jira fix version or a GitHub milestone.
 
 If the adapter says the tracker lacks a feature, return `unsupported` without writing anything. The caller must skip that step, report it and never invent a substitute.
+
+Apply only changes the user authorized. Skip any update the user declines.
 
 Verify every write by reading the result again, including relations and container descriptions. Trust that read because even a successful write can return stale values.
 

@@ -1,7 +1,7 @@
 ---
 name: set-issue-priority
 description: "Triage or reprioritize Jira and Linear issues for Integrations, including debt, support, toil and bugs. Use for issue keys, URLs, 'prioriza', 'triar' or 'refina esses débitos'. Sets priority, comments in PT-BR and labels where available."
-compatibility: Needs the issue-tracker skill, plus the jira-cli skill for Jira or the Linear MCP plugin (mcp__plugin_linear_linear__*) for Linear.
+compatibility: Needs the issue-tracker skill and, for Linear, the Linear MCP plugin (mcp__plugin_linear_linear__*).
 ---
 
 # Set issue priority

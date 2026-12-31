@@ -1,12 +1,14 @@
 ---
 name: personal-environment
-description: "Use for Claude Code or Codex tool equivalents, client fallbacks, nested sessions, worktrees, hooks, symlinks, scripts and edits to global AGENTS.md, skills or workstation configuration under unix-utils and its companion repos."
+description: "Use for 'use my script', personal or unknown commands, shell utilities, Claude Code or Codex tool equivalents, fallbacks, nested sessions, worktrees, hooks, symlinks, scripts and edits to global AGENTS.md, skills or workstation configs."
 user-invocable: false
 ---
 
 # Personal Environment
 
-Bruno's workstation setup and the rules for editing its configuration.
+## Find a personal command
+
+When Bruno asks for his script, utility or function, a command name is unfamiliar or you need a shell utility, [look up the command](references/personal-commands.md) before writing a new script.
 
 ## Client tools
 
