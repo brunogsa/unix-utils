@@ -11,7 +11,7 @@ Follow the numbered steps in `SKILL.md` during execution. Match the node IDs bel
 
 ## Glossary
 
-- **Answered exchange** is an open thread with a final signed reply from your account as its latest comment. [Eligibility rules](../references/thread-selection.md)
+- **Answered exchange** is an open thread with a final signed reply from your account as its latest comment. [Eligibility rules](../SKILL.md#thread-eligibility)
 
 - A fresh LLM judge performs mandatory **batch review** and focused follow-ups of the addressed findings, committed fixes and exact replies.
 

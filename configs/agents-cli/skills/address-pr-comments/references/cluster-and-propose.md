@@ -22,7 +22,7 @@ Record unmarked findings using the
 
 Invoke `address-verdicts` in-session. Use the absolute fresh verdict path and exact numbered fix IDs. Skip an empty fix selection.
 
-For a watched fix, recheck its head and selected threads using [thread selection](thread-selection.md) immediately before dispatch.
+For a watched fix, recheck its head and selected threads using [thread selection](../SKILL.md#recheck-a-thread) immediately before dispatch.
 If the head, resolution, comment order or comment content changed, hold the affected work for a fresh selection and ruling.
 
 ~~~text

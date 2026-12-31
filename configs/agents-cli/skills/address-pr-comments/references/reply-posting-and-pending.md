@@ -24,7 +24,7 @@ In a watch, check every commit the run created for `Generated-By: watch-pr` befo
 
 ## Before each reply
 
-Verify the current PR head. Use [thread selection](thread-selection.md) to check the target against the saved snapshot.
+Verify the current PR head. Use [thread selection](../SKILL.md#recheck-a-thread) to check the target against the saved snapshot.
 Check the returned history for a previous delivery before deciding how to handle a changed conversation.
 Only an unchanged open target can receive a new reply. A changed conversation requires a fresh verdict and judgment.
 
@@ -34,7 +34,7 @@ If the thread's latest comment is a verified signed reply that differs from the 
 
 Treat a comment containing only a footer as ordinary thread history. In either case, run the existing freshness and publication checks before replying.
 
-Use the [signature rules](thread-selection.md) and saved delivery results to distinguish an existing delivery from a newer conversation.
+Use the [signature rules](../SKILL.md#identify-signed-replies) and saved delivery results to distinguish an existing delivery from a newer conversation.
 
 If the latest signed reply awaits the author's decision, leave it outstanding until the conversation changes or the thread is resolved.
 
