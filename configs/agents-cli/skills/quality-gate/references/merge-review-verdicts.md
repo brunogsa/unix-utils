@@ -67,7 +67,7 @@ Findings duplicate each other when they describe the same defect on overlapping 
 
 - Keep the higher severity (`Important` > `Recommended` > `Nit`).
 
-- Use [shared ownership](../../prepare-review-context/SKILL.md) to select the owner's tag and keep one four-part body. Preserve distinct evidence for the same defect.
+- Use [shared ownership](../../../internal-skills/prepare-review-context/SKILL.md) to select the owner's tag and keep one four-part body. Preserve distinct evidence for the same defect.
 
 - Tag it `auto-review` when some input behaves differently after the fix, so it needs a RED test from the [TDD chain](../../test-driven-development/SKILL.md).
 

@@ -9,9 +9,9 @@ description: "Review changed documentation, comments, and logs for accuracy and 
 
 Apply [reviewer standards](../reviewer-standards/SKILL.md) when checking claims against the reviewed revision.
 
-If assigned this review, check the supplied context and report path against the [review leg contract](../prepare-review-context/SKILL.md). Report missing or unusable inputs as a failure. Otherwise continue at step 2.
+If assigned this review, check the supplied context and report path against the [review leg contract](../../internal-skills/prepare-review-context/SKILL.md). Report missing or unusable inputs as a failure. Otherwise continue at step 2.
 
-For a standalone review, act as coordinator. Run /prepare-review-context for the scope and report path. Follow its coordinator instructions for shared evidence.
+For a standalone review, act as coordinator. Use [prepare-review-context](../../internal-skills/prepare-review-context/SKILL.md) for the scope and report path. Follow its coordinator instructions for shared evidence.
 
 Give the prepared inputs and path to one reviewer with a fresh context. Return the reviewer's validated result or failure and stop.
 
@@ -28,7 +28,7 @@ For each comment you keep, read the formatting check results for its file. Inclu
 
 Group those results into one Recommended finding that cites the changed lines. If a replacement would extend beyond the lines you may edit, describe the change in words.
 
-The coordinator uses [shared preparation](../prepare-review-context/SKILL.md) to get the formatting results. The reviewer bases formatting findings on the supplied results and records what went unchecked if the checker was unavailable.
+The coordinator uses [shared preparation](../../internal-skills/prepare-review-context/SKILL.md) to get the formatting results. The reviewer bases formatting findings on the supplied results and records what went unchecked if the checker was unavailable.
 
 Load /logging-standards for changed logs. Check that logs and error messages tell readers which operation ran, what they can act on and which cause the code confirmed.
 

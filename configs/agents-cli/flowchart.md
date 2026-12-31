@@ -469,7 +469,7 @@ flowchart TB
 
 The review context directory belongs to the run. `prepare-review-context` publishes `context.json` after writing the pinned diff and changed-path inputs. The JSON records the repository, base, start and reviewed commit, and artifact paths.
 
-Reviewers receive the directory path and read it after publication. `quality-gate` places leg outputs under the run directory and assembles a `review_quality-gate_<branch>_<timestamp>.md` in the checkout. Standalone callers can supply a different verdict path. [Context contract](skills/prepare-review-context/SKILL.md) · [Quality gate](skills/quality-gate/SKILL.md)
+Reviewers receive the directory path and read it after publication. `quality-gate` places leg outputs under the run directory and assembles a `review_quality-gate_<branch>_<timestamp>.md` in the checkout. Standalone callers can supply a different verdict path. [Context contract](internal-skills/prepare-review-context/SKILL.md) · [Quality gate](skills/quality-gate/SKILL.md)
 
 ```mermaid
 flowchart TB
@@ -502,7 +502,7 @@ flowchart TB
 
 ### PR review prepares intent and stages the checked findings
 
-`collect-review-intent` receives the caller's manifest and a fresh intent directory. It writes `pr.md`, `parent-<n>.md`, `ticket-<KEY>.md` and source receipts there. Review passes can reuse this directory without refetching. [Intent collection](skills/collect-review-intent/SKILL.md)
+`collect-review-intent` receives the caller's manifest and a fresh intent directory. It writes `pr.md`, `parent-<n>.md`, `ticket-<KEY>.md` and source receipts there. Review passes can reuse this directory without refetching. [Intent collection](internal-skills/collect-review-intent/SKILL.md)
 
 ```mermaid
 flowchart TB

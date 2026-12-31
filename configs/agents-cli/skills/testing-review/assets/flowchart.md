@@ -19,13 +19,13 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Flowchart
 
-See [review preparation](../../prepare-review-context/SKILL.md) and [report writing](../../write-review-report/SKILL.md).
+See [review preparation](../../../internal-skills/prepare-review-context/SKILL.md) and [report writing](../../write-review-report/SKILL.md).
 
 ```mermaid
 flowchart TD
   n1(["1. Request testing review or assertion evidence"]):::start
   n2{"2. Step 1 · Request type?"}:::gate
-  n2a["2a. Run /prepare-review-context and coordinate shared evidence"]:::skill
+  n2a["2a. Use prepare-review-context and coordinate shared evidence"]:::skill
   n2b{"2b. Changed test files present in the snapshot?"}:::gate
   n2b1["2b1. Dispatch worker once for assertion-lens.txt · inherited model and effort · background · serial"]:::dispatch
   n2c{"2c. Evidence only?"}:::gate

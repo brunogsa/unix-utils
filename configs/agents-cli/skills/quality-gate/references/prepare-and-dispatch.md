@@ -4,7 +4,7 @@
 
 Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. Add `Prepared CI evidence: <ci-evidence.json>` or its absence reason to proof.
 
-1. Pin the repository root, merge base, reviewed SHA, and comparison start. Run [prepare-review-context](../../prepare-review-context/SKILL.md) to write the context.
+1. Pin the repository root, merge base, reviewed SHA, and comparison start. Run [prepare-review-context](../../../internal-skills/prepare-review-context/SKILL.md) to write the context.
 
    For repairs, compare against the prior revision. For separate incremental reviews, use the last valid stamp and `--exclude-through <base-tip>`.
 
@@ -53,7 +53,7 @@ Require the GitHub adapter’s `Prepared PR snapshot: <snapshot.json>` for PRs. 
 
 6. Request [assertion evidence](../../testing-review/SKILL.md) once per code diff. Share success or failure across testing runs and retries.
 
-Prepare [comment formatting](../../prepare-review-context/SKILL.md) once. Include concerns with worker inputs.
+Prepare [comment formatting](../../../internal-skills/prepare-review-context/SKILL.md) once. Include concerns with worker inputs.
 
 Give PR correctness reviewers the [PR rules](../SKILL.md#4-plan-and-pr-rules-for-correctness-review). Pin paths and run numbers before dispatch.
 

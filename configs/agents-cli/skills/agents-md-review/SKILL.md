@@ -19,9 +19,9 @@ Quality-gate supplies prepared inputs and an explicit verdict path. For a standa
 
 ## 1. Accept or prepare the review context
 
-Use the [shared leg contract](../prepare-review-context/SKILL.md) for the inputs each review needs.
+Use the [shared leg contract](../../internal-skills/prepare-review-context/SKILL.md) for the inputs each review needs.
 
-For standalone reviews, follow [quality-gate base validation](../prepare-review-context/SKILL.md). Pin HEAD as the commit under review. Run [prepare-review-context](../prepare-review-context/SKILL.md) to compare it with the merge base.
+For standalone reviews, follow [quality-gate base validation](../../internal-skills/prepare-review-context/SKILL.md). Pin HEAD as the commit under review. Run [prepare-review-context](../../internal-skills/prepare-review-context/SKILL.md) to compare it with the merge base.
 
 Use the two fixed commit IDs, `diff.patch`, `changed-paths.txt` (including renames) and `base-rules.md` (the rules for each path).
 
