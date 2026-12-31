@@ -1,18 +1,5 @@
 # Jira commands
 
-Use `~/unix-utils/configs/agents-cli/scripts/jira/jira.py` for all Jira API operations.
-
-## Setup
-
-Run each operation as a `jira.py` subcommand. No shell setup script is required.
-
-```bash
-~/unix-utils/configs/agents-cli/scripts/jira/jira.py <subcommand> [arguments...]
-~/unix-utils/configs/agents-cli/scripts/jira/jira.py --help
-```
-
-The CLI reads `JIRA_URL`, `JIRA_EMAIL` and `JIRA_API_TOKEN` from the environment. Follow the [Jira access check](jira.md#check-access) before each operation.
-
 If a required argument is missing, the subcommand prints usage instructions to stderr and exits with code 1. An unknown or missing subcommand exits with code 2.
 
 ## Scripts

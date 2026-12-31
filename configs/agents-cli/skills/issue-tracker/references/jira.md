@@ -1,12 +1,21 @@
 # Jira adapter
 
-Use the [Jira commands](jira-commands.md) for the operations below. Follow the caller's write approvals even when using a command directly.
+Follow the caller's write approvals even when using a command directly. Skip any change the user declines.
 
 ## Check access
 
-Before any call, run `jira-validate-env` to confirm the required environment variables are set. If validation fails, stop and report only the missing variable names. Never print or save credential values.
+Before each operation, run `~/unix-utils/configs/agents-cli/scripts/jira/jira.py jira-validate-env` to check that the environment defines `JIRA_URL`, `JIRA_EMAIL` and `JIRA_API_TOKEN`. If validation fails, stop and report only the missing variable names. Never print or save credential values.
+
+Use the same executable for every Jira API call. It needs no shell setup script.
+
+```bash
+~/unix-utils/configs/agents-cli/scripts/jira/jira.py <subcommand> [arguments...]
+~/unix-utils/configs/agents-cli/scripts/jira/jira.py --help
+```
 
 ## Operation mapping
+
+Open the [Jira command reference](jira-commands.md) for operations or arguments missing below, error handling or examples.
 
 | Operation | Jira subcommand |
 |---|---|
