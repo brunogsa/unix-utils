@@ -1327,15 +1327,60 @@ def incomplete_final_review(request):
     return state
 
 
+@pytest.fixture(params=["ordinary repair", "former reassessment"])
+def final_package_attempt(request):
+    if request.param == "former reassessment":
+        return former_package_reassessment(verified=False)
+    state = exhausted_watch()
+    final = state["review_progress"]["record"]["rounds"][-1]
+    final.update(attempted=[PACKAGES], repairs={PACKAGES: "Install dependencies at restart"})
+    return state
+
+
+def record_failed_package_check(entry):
+    entry["checks"][0].update(outcome="fail", finding_ids=[PACKAGES], evidence="Reproduced package omission")
+
+
+def test_an_explained_failed_final_check_prevents_switching_comments(tmp_path, final_package_attempt):
+    record_failed_package_check(final_package_attempt["review_progress"]["record"]["rounds"][-1])
+    snapshot = resume_package_fix(tmp_path, state=final_package_attempt)
+    assert_versioned_hold_refused(tmp_path, snapshot=snapshot)
+
+
+def test_restart_rejects_a_held_review_with_an_explained_failed_final_check(tmp_path, final_package_attempt):
+    record_failed_package_check(final_package_attempt["review_progress"]["record"]["rounds"][-1])
+    assert_held_restart_refused(tmp_path, state=final_package_attempt)
+
+
+def test_passing_final_checks_allow_a_new_comment_after_an_explained_failure(tmp_path, final_package_attempt):
+    record_failed_package_check(final_package_attempt["review_progress"]["record"]["rounds"][0])
+    snapshot = resume_package_fix(tmp_path, state=final_package_attempt)
+    proposed = assign_after_hold(snapshot)
+    assert watch_state.write_state(tmp_path, WATCH_KEY, proposed, previous=snapshot)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == proposed
+
+
+@pytest.mark.parametrize("stalls,action", [(0, "repair"), (1, "challenge")])
+def test_an_explained_failed_package_check_allows_repair_or_reassessment(tmp_path, *, stalls, action):
+    state = watch_after_stalls(stalls)
+    record_failed_package_check(state["review_progress"]["record"]["rounds"][-1])
+    save_and_assert_accepted(tmp_path, state=state)
+    assert saved_decision(tmp_path, index=stalls + 1).actions == {PACKAGES: action}
+
+
 def test_a_versioned_hold_preserves_the_active_review_when_round_four_is_incomplete(tmp_path, incomplete_final_review):
     watch_state.write_state(tmp_path, WATCH_KEY, incomplete_final_review)
     snapshot = watch_state.read_state(tmp_path, WATCH_KEY)
-    path = watch_state.get_state_path(tmp_path, WATCH_KEY)
+    assert_versioned_hold_refused(tmp_path, snapshot=snapshot)
+
+
+def assert_versioned_hold_refused(folder, *, snapshot):
+    path = watch_state.get_state_path(folder, WATCH_KEY)
     original = path.read_bytes()
     proposed = assign_after_hold(snapshot)
     rejection = None
     try:
-        watch_state.write_state(tmp_path, WATCH_KEY, proposed, previous=snapshot)
+        watch_state.write_state(folder, WATCH_KEY, proposed, previous=snapshot)
     except watch_state.WatchStateError as error:
         rejection = error
     assert path.read_bytes() == original
@@ -1343,13 +1388,17 @@ def test_a_versioned_hold_preserves_the_active_review_when_round_four_is_incompl
 
 
 def test_restart_rejects_a_held_review_with_an_incomplete_fourth_round(tmp_path, incomplete_final_review):
-    held = assign_after_hold(incomplete_final_review)
-    path = watch_state.get_state_path(tmp_path, WATCH_KEY)
+    assert_held_restart_refused(tmp_path, state=incomplete_final_review)
+
+
+def assert_held_restart_refused(folder, *, state):
+    held = assign_after_hold(state)
+    path = watch_state.get_state_path(folder, WATCH_KEY)
     path.write_text(json.dumps(held), encoding="utf-8")
     resumed = None
     rejection = None
     try:
-        resumed = watch_state.read_state(tmp_path, WATCH_KEY)
+        resumed = watch_state.read_state(folder, WATCH_KEY)
     except watch_state.WatchStateError as error:
         rejection = error
     assert resumed != held
