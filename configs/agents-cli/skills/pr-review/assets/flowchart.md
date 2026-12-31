@@ -81,7 +81,7 @@ flowchart TD
   write -->|"No"| done(["14. Print results and available review ID"])
   write -->|"Yes"| current{"11. Live snapshot still matches under lock?"}:::gate
   current -->|"No"| stopped(["15. Report blocker and retain local artifacts"])
-  current -->|"Yes"| publish[["12. /pending-pr-review stages and verifies findings"]]:::skill
+  current -->|"Yes"| publish[["12. The pending-pr-review helper stages and verifies findings"]]:::skill
   publish --> passed{"13. Pending readback verified?"}:::gate
   passed -->|"No"| stopped
   passed -->|"Yes"| done

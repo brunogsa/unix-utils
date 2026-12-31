@@ -40,7 +40,7 @@
 
 - Append `Reviewed commit: <full SHA>` and `gerado por IA, revisado pelo usuário` as separate paragraphs.
 
-- Before saving the payload, run [the GitHub body check](../../gh-cli-usage/SKILL.md) on each exact comment with both paragraphs appended and on the review summary.
+- Before saving the payload, run [the GitHub body check](../../../skills/gh-cli-usage/SKILL.md) on each exact comment with both paragraphs appended and on the review summary.
 
 - When appending to a summary, preserve existing sections byte for byte. Compare the revised summary with the live original.
 

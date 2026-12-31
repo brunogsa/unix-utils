@@ -57,7 +57,7 @@ If no source explains the business need, ask the author why the change matters a
 
 - Post each `intent/broken-refs.md` entry at its own `Anchor:` line. Use the entry's heading, PT-BR body and footer.
 
-- If there are no commentable lines, [pending-pr-review](../../pending-pr-review/SKILL.md) adds these findings to the review summary.
+- If there are no commentable lines, [pending-pr-review](../../../internal-skills/pending-pr-review/SKILL.md) adds these findings to the review summary.
 
 ## Re-run
 

@@ -16,10 +16,10 @@ Use a fence longer than any fence inside the reply so you can extract it byte-fo
 
 Include `Trace: <KIND> - re: <source-comment-url>` for applied, skipped or invalid outcomes. Cite the source the reply addresses and list all covered source IDs in the section metadata.
 
-Put the [reply status marker](../../select-review-threads/SKILL.md) on its own line immediately before the signature.
+Put the [reply status marker](thread-selection.md) on its own line immediately before the signature.
 
 Mark a substantive answer, verified fix confirmation or evidence-backed decline as final. Mark a question that requires the author's decision as awaiting a decision.
 
-End every reply the skill posts with the exact signature from [eligibility](../../select-review-threads/SKILL.md) for this client and mode.
+End every reply the skill posts with the exact signature from [eligibility](thread-selection.md) for this client and mode.
 
 The signature identifies the skill as the sender even when the developer supplied the wording. The main session posts the final local text after the checks.

@@ -874,7 +874,7 @@ flowchart TB
 
 ### Review markers feed local edits, draft changes and durable learning
 
-`select-review-threads` saves the full paginated GraphQL response in `gql.json` and writes `eligible.json` with filtered, ordered histories. `address-pr-comments` reads the selection from the same run directory. A changed PR head requires a fresh selection. [Thread selection](skills/select-review-threads/SKILL.md)
+`address-pr-comments` saves the full paginated GraphQL response in `gql.json` and writes `eligible.json` with filtered, ordered histories. A changed PR head requires a fresh selection. [Thread selection](skills/address-pr-comments/SKILL.md)
 
 ```mermaid
 flowchart TB
@@ -884,7 +884,6 @@ flowchart TB
     n4["record-learning"]
     n5["review-fix-diff"]
     n6["address-pr-comments"]
-    n7["select-review-threads"]
     n8["prepare-review-context"]
     n9["address-verdicts"]
     n10["gh-cli-usage"]
@@ -898,7 +897,6 @@ flowchart TB
     n1 -->|"Read or edit only the pending review"| n3
     n1 -->|"Save human feedback before editing the draft"| n4
     n1 -->|"Run only the selected reviews of local changes"| n5
-    n6 -->|"Select eligible threads with their full history"| n7
     n6 -->|"Pin the comparison before judging findings"| n8
     n6 -->|"Read the marks that choose the fixes"| n2
     n6 -->|"Save findings and their outcomes for learning"| n4
@@ -914,8 +912,7 @@ flowchart TB
     n3 -->|"Validate the finding structure before staging"| n13
     n9 -->|"Updates selected task work"| n14
     n9 -->|"Routes discoveries to session tasks"| n15
-    n16 -->|"Passes snapshot and trust inputs for eligibility"| n7
-    n6 -->|"Reuses selected histories and provenance for the pinned head"| n7
+    n16 -->|"Passes snapshot and trust inputs for eligibility"| n6
     n6 -->|"Resolves marker decisions without writing"| n4
     n1 -->|"Resolves marker decisions without writing"| n4
 ```
@@ -931,7 +928,6 @@ flowchart TB
     n5["refactor-check"]
     n6[("Review reports")]
     n7["watch-pr"]
-    n8["select-review-threads"]
     n9["address-pr-comments"]
     n10["commit-standards"]
     n11["address-verdicts"]
@@ -942,13 +938,12 @@ flowchart TB
     n1 -->|"If selected, check coverage and assertions"| n4
     n1 -->|"If selected, find ways to simplify the code"| n5
     n1 -->|"Read the selected reviewers' reports and merge duplicate findings"| n6
-    n7 -->|"Identify eligible threads while polling a PR"| n8
-    n7 -->|"Hand off eligible threads for auto-solve"| n9
+    n7 -->|"Request trusted thread selection and fixes"| n9
     n7 -->|"Push check fixes with the prescribed Git route"| n10
     n11 -->|"Read findings the user selects for a separate fix run"| n6
     n9 -->|"Resume monitoring after the last push when requested"| n7
     n7 -->|"Pass the verified deployment run to the after-deploy workflow"| n12
-    n8 -->|"Recognize the staged review signature"| n13
+    n9 -->|"Recognize the staged review signature"| n13
 ```
 
 ### Outcome records preserve developer intent for later learning

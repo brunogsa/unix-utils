@@ -87,12 +87,12 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  n4c1["4c1. Read the authenticated user's draft with /pending-pr-review"]:::skill
+  n4c1["4c1. Read the authenticated user's draft with the pending-pr-review helper"]:::skill
   n4c1 --> n4c2["4c2. Match staged originals, recover pending records and prepare precise operations"]
   n4c2 --> n4c3["4c3. Review each exact plan with reviewer · agent-pinned · serial · foreground"]:::dispatch
   n4c3 -->|"Independently confirmed, authorized repair"| n4c2
   n4c3 -->|"Pass or hold"| n4c4["4c4. Hold unsupported operations and capture each plan with /record-learning"]:::skill
-  n4c4 -->|"Capture succeeded"| n4c5["4c5. Apply supported edits in safe order through /pending-pr-review"]:::skill
+  n4c4 -->|"Capture succeeded"| n4c5["4c5. Apply supported edits in safe order through the pending-pr-review helper"]:::skill
   n4c5 -->|"Concurrent change"| n4c2
   n4c5 -->|"Readback verified"| n4c6["4c6. Complete verified outcomes and report remaining markers without submitting"]:::state
   n4c4 -->|"Capture failed"| n4c7(["4c7. Stop before writing"])

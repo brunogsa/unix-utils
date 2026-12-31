@@ -1,6 +1,6 @@
 # Verify automatic thread completion
 
-Call [select-review-threads](../../select-review-threads/SKILL.md) with a fresh snapshot of the current PR head and the original filters. In a watch, use only trusted threads.
+Repeat [thread selection](thread-selection.md) with a fresh snapshot of the current PR head and the original filters. In a watch, use only trusted threads.
 
 Recheck the PR head and base after fetching. If either changed, the result is stale.
 

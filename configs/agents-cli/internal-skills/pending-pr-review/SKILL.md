@@ -1,6 +1,6 @@
 ---
 name: pending-pr-review
-description: "Stage PR findings or read, revise and remove findings in the authenticated user's pending GitHub review. Writes only the selected draft findings and returns verified receipts."
+description: "For pr-review, stage findings in the authenticated user's pending GitHub review. For address-ai-comments, read, revise or remove draft findings. Return verified receipts for writes."
 user-invocable: false
 ---
 

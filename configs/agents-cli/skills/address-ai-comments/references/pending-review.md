@@ -2,7 +2,7 @@
 
 ## Find and validate the sources
 
-1. Locate the PR's verified snapshot and staged receipts. Call [pending-pr-review](../../pending-pr-review/SKILL.md) to read the authenticated reviewer's pending draft.
+1. Locate the PR's verified snapshot and staged receipts. Call [pending-pr-review](../../../internal-skills/pending-pr-review/SKILL.md) to read the authenticated reviewer's pending draft.
 
    Match the PR, reviewed commit and review ID. Use the staged body for each exact finding ID or unambiguous summary boundary.
 

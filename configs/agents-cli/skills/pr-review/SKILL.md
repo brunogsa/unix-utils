@@ -70,7 +70,7 @@ This lookup is read-only. Return before preparing the review, running the gate o
 
 - Write comments in Brazilian Portuguese and stamp each with the verdict's reviewed commit.
 
-- Invoke [pending-pr-review](../pending-pr-review/SKILL.md) to stage the prepared findings and return verified receipts.
+- Invoke [pending-pr-review](../../internal-skills/pending-pr-review/SKILL.md) to stage the prepared findings and return verified receipts.
 
 - Update each finding's posting receipt in the verdict only after reading the result back from GitHub.
 

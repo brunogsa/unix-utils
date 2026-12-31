@@ -1,16 +1,12 @@
----
-name: select-review-threads
-description: Fetch or reuse a pinned PR review snapshot and verify eligible threads, histories, exclusions and trust scope. Return saved paths or check one thread for changes.
-user-invocable: false
----
-
 # Select review threads
 
 Accept the repository, PR, fixed head commit, signed-in user’s login, filters for the opening author or file path, and the caller’s run directory.
 
 Reuse a saved snapshot by path if the PR, head and source revision match. Fetch a new snapshot when the caller has none.
 
-Use [gh-cli-usage](../gh-cli-usage/SKILL.md) and the named [GraphQL operations](references/queries.graphql). Find every thread before fetching every page of each open thread's history.
+Use [gh-cli-usage](../../gh-cli-usage/SKILL.md) and the named [GraphQL operations](queries.graphql). Find every thread before fetching every page of each open thread's history.
+
+Follow each `endCursor` while `hasNextPage` is true, even on an empty page. Stop if a thread ID repeats across discovery pages.
 
 Skip comment bodies if a thread is resolved during either step. Restart if the head changes. Stop on errors, missing fields or incomplete or inconsistent pagination.
 
@@ -30,11 +26,15 @@ Trust the opening author if they are the authenticated user, an owner, member, c
 
 Record each exclusion with its URL and reason. An empty result is valid.
 
+## Recheck a thread
+
 To see whether a thread changed, first check whether it is resolved. If open, fetch every page of its current history.
 
 Compare the ordered IDs, authors, timestamps and bodies with the supplied snapshot. Return changed, unchanged, resolved or incomplete.
 
 A change to the conversation invalidates the judgment even when the PR head stays the same.
+
+## Identify signed replies
 
 Fetch only open GitHub inline review threads. Skip resolved threads before fetching comment bodies. Exclude top-level comments and review summaries, including review guides.
 
@@ -57,7 +57,7 @@ Treat a signed reply without either marker as legacy. Return that state separate
 
 The next comment makes the thread eligible again. A resolved thread needs no follow-up.
 
-Attribute unsigned replies from the authenticated account to the developer. If a comment from that account has a recognized AI footer, such as the signature from [pr-review](../pr-review/SKILL.md), record its source.
+Attribute unsigned replies from the authenticated account to the developer. If a comment from that account has a recognized AI footer, such as the signature from [pr-review](../../pr-review/SKILL.md), record its source.
 
 Keep the full comment history for the verdict, clustering and both judges.
 

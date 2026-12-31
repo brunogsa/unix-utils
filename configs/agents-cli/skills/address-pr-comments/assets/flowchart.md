@@ -11,7 +11,7 @@ Follow the numbered steps in `SKILL.md` during execution. Match the node IDs bel
 
 ## Glossary
 
-- **Answered exchange** is an open thread with a final signed reply from your account as its latest comment. [Eligibility rules](../../select-review-threads/SKILL.md)
+- **Answered exchange** is an open thread with a final signed reply from your account as its latest comment. [Eligibility rules](../references/thread-selection.md)
 
 - A fresh LLM judge performs mandatory **batch review** and focused follow-ups of the addressed findings, committed fixes and exact replies.
 
@@ -77,8 +77,8 @@ flowchart TD
   n2f["2f. Ask about watching CI if applicable. Save answers including selected_reviews"]:::state
   n3{"3. Invocation and checkout checks pass?"}
   n4{"4. Called by a watch?"}
-  n4a["4a. Run /select-review-threads for trusted threads at the watch head"]:::skill
-  n4b["4b. Run /select-review-threads for all eligible threads"]:::skill
+  n4a["4a. Select trusted threads at the watch head"]
+  n4b["4b. Select all eligible threads"]
   n5{"5. Complete and valid for this scope?"}
   n5a(["5a. Report a failed check or stale selection"])
   n6(["6. Continue with verified histories"])
