@@ -28,7 +28,9 @@ Record whether the developer or AI judge made each decision. If only the author 
 
 ## Both modes
 
-Read marks only from the fresh verdict, outside quoted GitHub history. Leave unmarked findings visible without acting or replying. Warn about invalid marks according to the shared grammar.
+Parse the fresh verdict with [parse-ai-markers](../../../internal-skills/parse-ai-markers/SKILL.md). Ignore marks in quoted GitHub history. Warn about each invalid mark and its location.
+
+Leave unmarked findings visible without acting or replying.
 
 Settle marked questions from the thread and cited code before edits.
 If a manual `AI:` or `AI?:` decision needs independent judgment, give a fresh read-only `reviewer` the same verdict and context. Record its answer.
