@@ -9,6 +9,8 @@ from .resource_admission import resource_estimate
 
 
 RUNNER = Path("configs/agents-cli/run-tests.py")
+PYTEST_CORE_FLAGS = "qvsxlVh"
+XDIST_FLAGS = "df"
 
 
 def python_operand(*, option, arguments):
@@ -55,9 +57,9 @@ def checkout_runner(*, command, path):
     return True
 
 
-def runner_options(options):
+def worker_options(options):
     for option in options:
-        yield re.sub(r"^-[qvsxlVhdf]+(?=[no])", "-", option)
+        yield re.sub(rf"^-[{PYTEST_CORE_FLAGS}{XDIST_FLAGS}]+(?=n)", "-", option)
 
 
 def parallel_count(options, *, default=None):
@@ -103,9 +105,10 @@ def pytest_flags(*, command, require_separator):
 
 def overridden_defaults(options):
     admission = runpy.run_path(str(Path(__file__).resolve().parents[2] / RUNNER.name))
-    arguments = runner_options(options)
+    arguments = iter(options)
     addopts = ""
-    for option in arguments:
+    for argument in arguments:
+        option = re.sub(rf"^-[{PYTEST_CORE_FLAGS}]+(?=o)", "-", argument)
         override = admission["ini_override"](option, arguments=arguments)
         if override.startswith("addopts="):
             addopts = override.partition("=")[2]
@@ -116,7 +119,7 @@ def limited_runner(*, command, estimated, addopts, default=None):
     command, start, end = pytest_flags(command=command, require_separator=default is None)
     options = [*shlex.split(addopts), *command[start:end]]
     effective = [*overridden_defaults(options), *options]
-    requested = parallel_count(runner_options(effective if default else command[start:end]), default=default)
+    requested = parallel_count(worker_options(effective if default else command[start:end]), default=default)
     limit = worker_limit(options=effective, reserved=estimated)
     launched = [*command[:end], f"--maxprocesses={limit}", *command[end:]]
     return launched, requested
