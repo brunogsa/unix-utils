@@ -10,71 +10,39 @@ from delivery_checkpoint import pause_checkpoint, read_records, run_directory
 from delivery_plan import Hold, git, read_plan, ready_base
 from heavy_capacity import task_estimate
 from machine.headroom import NoCpuCapacity, probe_headroom
+from machine.managed_pytest import checkout_runner, limited_runner, parallel_count, worker_limit, worker_request
 from machine.machine_capacity import WaitTimes, slot_environment, try_lock, worker_budget
 from machine.resource_admission import claim_resources
 from worker_recovery import held_changes, worker_attempt
 
 
-def parallel_count(options):
-    options = iter(options)
-    count = ""
-    for arg in options:
-        if arg in ("-n", "--numprocesses"):
-            count = next(options, "")
-        elif arg.startswith("--numprocesses="):
-            count = arg.partition("=")[2]
-        elif arg.startswith("-n"):
-            count = arg[2:]
-    if count in ("logical", "auto"):
-        return count
-    if count.isdecimal():
-        return int(count)
-    raise Hold("Specify -n0 for serial pytest or an explicit xdist worker count")
-
-
-def worker_limit(*, options, reserved):
-    options = iter(options)
-    for arg in options:
-        if arg == "--maxprocesses":
-            limit = next(options, "")
-        elif arg.startswith("--maxprocesses="):
-            limit = arg.partition("=")[2]
-        else:
-            continue
-        maximum = int(limit)
-        if maximum <= 0:
-            raise Hold("Expected a positive pytest worker limit")
-        reserved = min(reserved, maximum)
-    return reserved
-
-
-def pytest_options_start(*, command, path):
-    if command[:3] == [sys.executable, "-m", "pytest"]:
-        return 3
-    root = Path(__file__).resolve().parents[5]
-    relative = (Path(__file__).resolve().parents[3] / "run-tests.py").relative_to(root)
-    runner = relative if (root / relative).is_file() else Path("run-tests.py")
-    if command[0] in (f"./{runner}", str(path / runner)):
-        if "--" not in command:
-            raise Hold("Specify pytest worker options after the runner's -- separator")
-        return command.index("--") + 1
-    return None
-
-
-def pytest_invocation(*, command, path, estimate):
-    start = pytest_options_start(command=command, path=path)
-    if start is None:
-        return None, command
-    options = command[start:]
+def external_pytest(*, command, estimate):
+    options = command[3:]
     if "--" in options:
         options = options[:options.index("--")]
     workers = parallel_count(options)
-    if workers:
-        maximum = worker_limit(options=options, reserved=estimate.cpu if estimate else worker_budget())
-        if command[0] == sys.executable:
-            runner = Path(__file__).with_name("reserved_pytest.py")
-            command = [sys.executable, str(runner), str(maximum), *command[start:]]
-    return workers, command
+    if not workers:
+        return workers, command
+    reserved = estimate.cpu if estimate else worker_budget()
+    maximum = worker_limit(options=options, reserved=reserved)
+    runner = Path(__file__).with_name("reserved_pytest.py")
+    return workers, [sys.executable, str(runner), str(maximum), *command[3:]]
+
+
+def pytest_invocation(*, command, path, estimate):
+    if command[:3] == [sys.executable, "-m", "pytest"]:
+        return external_pytest(command=command, estimate=estimate)
+    if not checkout_runner(command=command, path=path):
+        return None, command
+    if estimate is None:
+        raise Hold("The checkout runner requires a task resource estimate")
+    if "--" not in command:
+        raise Hold("Specify pytest worker options after the runner's -- separator")
+    launched, workers = limited_runner(
+        command=command, estimated=estimate.cpu, addopts=os.environ.get("PYTEST_ADDOPTS", ""),
+    )
+    print(worker_request(requested=workers, estimated=estimate.cpu), file=sys.stderr, flush=True)
+    return workers, launched
 
 
 def requested_assignment(request, task):
