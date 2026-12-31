@@ -153,10 +153,9 @@ Send document, spec, plan, Markdown prompt, `SKILL.md`, agent file, comment, ren
 
 **Never write a test for prose.** If a `test-sdd` finding proposes one, record `SKIPPED (tests prose)` under [test standards](../test-standards/SKILL.md).
 
-**Include `[AI!: <message>]` or `[AI! <message>]` verbatim in the dispatch.** Use [marker provenance](references/marked-selection.md#ai-marker-provenance) for attribution.
+Send `[AI!: <message>]` or `[AI! <message>]` verbatim with [attribution](references/marked-selection.md#ai-marker-provenance). Developer instructions override suggestions. Generated marks select outcomes. Fixers [choose repairs](../dispatch-and-verify-agent/SKILL.md) before edits.
 
-- The message overrides the suggested fix.
-- Its required edit determines the agent.
+- Route by required edit.
 
 - For a quality-gate required-test fallback, follow the [caller exception](references/auto-selection.md#required-planned-tests).
 

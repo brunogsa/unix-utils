@@ -60,4 +60,4 @@ Read only. Never spawn an agent. Return the verdict without editing files, chang
 
 Return **PASS** or **BLOCK** with the reviewed scope and supporting paths, lines and check results. Block for an unmet requirement, an unresolved defect or missing evidence needed to decide.
 
-For each finding, state what fails, where, which source owns the decision and the smallest correction. List any checks you could not verify. Include any additional judgments the caller explicitly assigned.
+For each finding, explain what fails and why. Cite the location and governing requirement. Give a reproducer, expected and observed behavior and impact. Label any suggested correction as an example. List unverified checks and additional judgments the caller assigned.

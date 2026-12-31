@@ -18,7 +18,7 @@ Follow [reviewer standards](../../reviewer-standards/SKILL.md) throughout. Save 
 
 After the initial batches, include answers, skips and invalid decisions even without edits. For each ID supply the verdict path and heading, original request, mark, evidence, branch, HEAD, committed diff and proof.
 
-Have a fresh read-only `reviewer` check each result against the request. Require one evidenced `sufficient` or `insufficient` assessment per ID. Ask for the smallest correction for each gap.
+Have a fresh read-only `reviewer` check each result against the request. Require one evidenced `sufficient` or `insufficient` assessment per ID. Ask which behavior still fails and why.
 
 Release discovery before independent confirmation of new or disputed defects. Reuse matching rulings once. Selection alone cannot prove a fix. Hold missing, malformed, conflicting or stale results.
 

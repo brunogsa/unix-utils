@@ -22,13 +22,13 @@ Run `~/unix-utils/configs/agents-cli/scripts/get-fix-apply-list.py --candidates 
 
 Send a fresh read-only `reviewer` the merged path, unmarked candidates, separate inherited IDs, existing decisions, run ledger, risk tier, reviewed SHA and pinned `<BASE_REF>` for triage.
 
-- Choose fixes among upheld findings. Preserve rulings. Hold disputes for reconciliation.
+- Select upheld findings for repair. Preserve rulings. Hold disputes for reconciliation.
 
   Load `code-standards`, `test-standards` or the applicable lens rules. Apply the [patch limits](fix-selection.md) across both pools, including eligible `[scout]` findings.
 
 - Return one decision and reason per ID. Supply a patch key, kind and supporting evidence for each selection.
 
-  For ordinary candidates propose [AI marks](../../../formats/ai-marker.md) with instructions for fixes and notes explaining deferrals. Record inherited decisions only in the ledger. Never auto-mark `[Pre-Existing]` headings.
+  For ordinary candidates propose [AI marks](../../../formats/ai-marker.md) naming the required outcome or explaining deferral. Leave implementation to the fixer. Record inherited decisions only in the ledger. Never auto-mark `[Pre-Existing]` headings.
 
 - Return new Scouts separately with severity, location, impact and handling. Follow [task standards](../../task-standards/SKILL.md).
 

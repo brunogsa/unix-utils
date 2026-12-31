@@ -70,7 +70,6 @@ def stalled_reviews() -> list[dict]:
     return [
         review(1, discovered=(PACKAGES,), remaining=(PACKAGES,)),
         review(2, attempted=(PACKAGES,), remaining=(PACKAGES,)),
-        review(3, attempted=(PACKAGES,), remaining=(PACKAGES,)),
     ]
 
 
@@ -91,6 +90,8 @@ def test_only_verified_complete_repairs_close_and_reset_a_defect():
     initial = review(1, discovered=(MERGE, PACKAGES), remaining=(MERGE, PACKAGES))
     partial = review(2, attempted=(PACKAGES,), remaining=(MERGE, PACKAGES))
     complete = review(3, attempted=(PACKAGES,), closed=(PACKAGES,), remaining=(MERGE,))
+    partial["challenges"] = [dict(challenge(ACCEPTED), id=PACKAGES)]
+    complete["repairs"][PACKAGES] = challenge(ACCEPTED)["revised_approach"]
     decision = replay([initial, partial, complete])
     assert set(decision.closed_ids) == {PACKAGES}
     assert set(decision.open_ids) == {MERGE}
@@ -107,17 +108,20 @@ def test_omitting_an_unattempted_defect_cannot_earn_approval():
 
 
 def test_a_returning_defect_keeps_its_identity_and_recurrence_stalls_after_reclosure():
-    initial, partial, _ = stalled_reviews()
+    initial = review(1, discovered=(PACKAGES,), remaining=(PACKAGES,))
     initial["candidates"][0]["aliases"] = [BATCH]
-    complete = review(3, attempted=(PACKAGES,), closed=(PACKAGES,), discovered=(MERGE,), remaining=(MERGE,))
-    returns = review(4, attempted=(MERGE,), closed=(MERGE,), discovered=(PACKAGES,), remaining=(BATCH,))
+    complete = review(2, attempted=(PACKAGES,), closed=(PACKAGES,), discovered=(MERGE,), remaining=(MERGE,))
+    returns = review(3, attempted=(MERGE,), closed=(MERGE,), discovered=(PACKAGES,), remaining=(BATCH,))
     returns["candidates"][0].update(id=BATCH, category="regression")
-    repaired = review(5, attempted=(BATCH,), closed=(BATCH,))
-    rounds = [initial, partial, complete, returns]
+    repaired = review(4, attempted=(BATCH,), closed=(BATCH,))
+    rounds = [initial, complete, returns]
     reopened = replay(rounds)
     assert set(reopened.open_ids) == {PACKAGES}
     assert reopened.stalls.get(PACKAGES) == 1
     assert reopened.recurrences.get(PACKAGES) == 1
+    assert reopened.actions == {PACKAGES: CHALLENGE}
+    returns["challenges"] = [dict(challenge(ACCEPTED), round=3, id=BATCH)]
+    repaired["repairs"][BATCH] = challenge(ACCEPTED)["revised_approach"]
     resolved = replay([*rounds, repaired])
     assert set(resolved.closed_ids) == {MERGE, PACKAGES}
     assert resolved.stalls.get(PACKAGES) == 1
@@ -126,7 +130,10 @@ def test_a_returning_defect_keeps_its_identity_and_recurrence_stalls_after_reclo
 
 
 def test_a_failed_repair_on_unchanged_content_counts_once_per_fresh_review():
-    initial, first, second = stalled_reviews()
+    initial, first = stalled_reviews()
+    first["challenges"] = [dict(challenge(ACCEPTED), id=PACKAGES)]
+    second = review(3, attempted=(PACKAGES,), remaining=(PACKAGES,))
+    second["repairs"][PACKAGES] = challenge(ACCEPTED)["revised_approach"]
     second["revision"] = first["revision"]
     for result in second["specialists"] + second["checks"]:
         result["revision"] = first["revision"]
@@ -138,22 +145,22 @@ def test_a_failed_repair_on_unchanged_content_counts_once_per_fresh_review():
     assert fresh.round == 3
 
 
-def test_one_stall_allows_another_repair_and_two_require_a_new_diagnosis():
+def test_one_stall_requires_a_new_diagnosis_before_the_next_repair():
     rounds = stalled_reviews()
-    assert replay(rounds[:2]).actions == {PACKAGES: REPAIR}
+    assert replay(rounds[:1]).actions == {PACKAGES: REPAIR}
     assert replay(rounds).actions == {PACKAGES: CHALLENGE}
 
 
 @pytest.mark.parametrize("decision", ["rejected", PENDING])
-def test_an_unaccepted_reassessment_blocks_a_third_repair(decision: str):
+def test_an_unaccepted_reassessment_blocks_a_second_repair(decision: str):
     rounds = stalled_reviews()
-    rounds[-1]["challenges"] = [dict(challenge(decision), round=3, id=PACKAGES)]
+    rounds[-1]["challenges"] = [dict(challenge(decision), round=2, id=PACKAGES)]
     assert replay(rounds).actions == {PACKAGES: CHALLENGE}
 
 
-def test_an_unapproved_third_repair_cannot_clear_the_challenge_by_claiming_success():
+def test_an_unapproved_second_repair_cannot_clear_the_challenge_by_claiming_success():
     rounds = stalled_reviews()
-    rounds.append(review(4, attempted=(PACKAGES,), closed=(PACKAGES,)))
+    rounds.append(review(3, attempted=(PACKAGES,), closed=(PACKAGES,)))
     decision = replay(rounds)
     assert set(decision.open_ids) == {PACKAGES}
     assert decision.result != PASSED
@@ -161,23 +168,22 @@ def test_an_unapproved_third_repair_cannot_clear_the_challenge_by_claiming_succe
     assert decision.reasons
 
 
-def test_accepting_a_changed_diagnosis_and_approach_only_permits_that_defects_third_repair():
+def test_accepting_a_changed_diagnosis_and_approach_only_permits_that_defects_second_repair():
     rounds = [review(1, discovered=(MERGE, PACKAGES), remaining=(MERGE, PACKAGES))]
-    for index in (2, 3):
-        rounds.append(review(index, attempted=(MERGE, PACKAGES), remaining=(MERGE, PACKAGES)))
-    rounds[-1]["challenges"] = [dict(challenge(ACCEPTED), round=3, id=PACKAGES)]
+    rounds.append(review(2, attempted=(MERGE, PACKAGES), remaining=(MERGE, PACKAGES)))
+    rounds[-1]["challenges"] = [dict(challenge(ACCEPTED), round=2, id=PACKAGES)]
     decision = replay(rounds)
     assert decision.actions == {PACKAGES: REPAIR, MERGE: CHALLENGE}
-    assert decision.stalls == {PACKAGES: 2, MERGE: 2}
-    successful = review(4, attempted=(PACKAGES,), closed=(PACKAGES,), remaining=(MERGE,))
+    assert decision.stalls == {PACKAGES: 1, MERGE: 1}
+    successful = review(3, attempted=(PACKAGES,), closed=(PACKAGES,), remaining=(MERGE,))
     successful["repairs"][PACKAGES] = challenge(ACCEPTED)["revised_approach"]
     assert set(replay([*rounds, successful]).closed_ids) == {PACKAGES}
 
 
 def test_the_original_repair_cannot_close_a_defect_after_accepting_a_new_approach():
     rounds = stalled_reviews()
-    rounds[-1]["challenges"] = [dict(challenge(ACCEPTED), round=3, id=PACKAGES)]
-    rounds.append(review(4, attempted=(PACKAGES,), closed=(PACKAGES,)))
+    rounds[-1]["challenges"] = [dict(challenge(ACCEPTED), round=2, id=PACKAGES)]
+    rounds.append(review(3, attempted=(PACKAGES,), closed=(PACKAGES,)))
     decision = replay(rounds)
     assert decision.result == BLOCKED
     assert decision.open_ids == (PACKAGES,)
@@ -188,27 +194,27 @@ def test_the_original_repair_cannot_close_a_defect_after_accepting_a_new_approac
 @pytest.mark.parametrize("unchanged", ["revised_diagnosis", "revised_approach"])
 def test_an_accepted_label_cannot_substitute_for_a_changed_diagnosis_and_approach(unchanged: str):
     rounds = stalled_reviews()
-    entry = dict(challenge(ACCEPTED), round=3, id=PACKAGES)
+    entry = dict(challenge(ACCEPTED), round=2, id=PACKAGES)
     entry[unchanged] = entry["prior_diagnosis"] if unchanged == "revised_diagnosis" else REPAIRS[PACKAGES]
     rounds[-1]["challenges"] = [entry]
     assert replay(rounds).actions == {PACKAGES: CHALLENGE}
 
 
-def test_the_third_stall_routes_only_that_defect_to_recovery_and_preserves_it_on_resume():
+def test_the_second_stall_routes_only_that_defect_to_recovery_and_preserves_it_on_resume():
     rounds = stalled_reviews()
-    rounds[-1]["challenges"] = [dict(challenge(ACCEPTED), round=3, id=PACKAGES)]
-    third = review(4, attempted=(PACKAGES,), remaining=(PACKAGES, MERGE), discovered=(MERGE,))
-    third["repairs"][PACKAGES] = challenge(ACCEPTED)["revised_approach"]
-    rounds.append(third)
+    rounds[-1]["challenges"] = [dict(challenge(ACCEPTED), round=2, id=PACKAGES)]
+    second = review(3, attempted=(PACKAGES,), remaining=(PACKAGES, MERGE), discovered=(MERGE,))
+    second["repairs"][PACKAGES] = challenge(ACCEPTED)["revised_approach"]
+    rounds.append(second)
     decision = replay(rounds)
     assert decision.actions == {PACKAGES: RECOVERY, MERGE: REPAIR}
-    assert decision.stalls == {PACKAGES: 3, MERGE: 0}
-    third["recoveries"] = [dict(recovery("open"), round=4, attempts=3, id=PACKAGES)]
-    independent = review(5, attempted=(MERGE,), closed=(MERGE,), remaining=(PACKAGES,))
+    assert decision.stalls == {PACKAGES: 2, MERGE: 0}
+    second["recoveries"] = [dict(recovery("open"), round=3, attempts=2, id=PACKAGES)]
+    independent = review(4, attempted=(MERGE,), closed=(MERGE,), remaining=(PACKAGES,))
     resumed = replay([*rounds, independent])
-    assert resumed.actions.get(PACKAGES) == RECOVERY
+    assert resumed.actions == {}
     assert set(resumed.open_ids) == {PACKAGES}
-    assert resumed.result != PASSED
+    assert resumed.result == BLOCKED
 
 
 def test_parallel_reviews_and_their_confirmations_count_once():
@@ -225,17 +231,17 @@ def test_parallel_reviews_and_their_confirmations_count_once():
     assert decision.can_review
 
 
-def test_review_eight_is_allowed_after_seven_but_progress_never_allows_a_ninth():
+def test_review_four_is_allowed_after_three_but_progress_never_allows_a_fifth():
     rounds = [review(1, discovered=(PACKAGES, MERGE), remaining=(PACKAGES, MERGE))]
-    for index in range(2, 8):
+    for index in range(2, 4):
         rounds.append(review(index, remaining=(PACKAGES, MERGE)))
-    seventh = replay(rounds)
-    assert seventh.round == 7
-    assert seventh.can_review
-    assert seventh.actions.get(MERGE) == REPAIR
-    eighth = review(8, attempted=(MERGE,), closed=(MERGE,), remaining=(PACKAGES,))
-    terminal = replay([*rounds, eighth])
-    assert terminal.round == 8
+    third = replay(rounds)
+    assert third.round == 3
+    assert third.can_review
+    assert third.actions.get(MERGE) == REPAIR
+    fourth = review(4, attempted=(MERGE,), closed=(MERGE,), remaining=(PACKAGES,))
+    terminal = replay([*rounds, fourth])
+    assert terminal.round == 4
     assert not terminal.can_review
     assert set(terminal.open_ids) == {PACKAGES}
     assert terminal.actions.get(PACKAGES) != REPAIR
@@ -243,20 +249,21 @@ def test_review_eight_is_allowed_after_seven_but_progress_never_allows_a_ninth()
     assert terminal.result == BLOCKED
     assert terminal.reasons
     assert terminal.pending_work == (PACKAGES,)
-    ninth = review(9, attempted=(PACKAGES,), closed=(PACKAGES,))
-    assert replay([*rounds, eighth, ninth]).result == BLOCKED
-    over_budget = replay([*rounds, eighth, ninth])
-    assert over_budget.reasons
+    fifth = review(5, remaining=(PACKAGES,))
+    fifth.update(verdict=PENDING, specialists=[], checks=[])
+    over_budget = replay([*rounds, fourth, fifth])
+    assert over_budget.result == BLOCKED and over_budget.reasons
     assert over_budget.open_ids == (PACKAGES,)
     assert not over_budget.can_review
     assert over_budget.actions == {}
 
 
-def test_a_clean_eighth_review_can_pass():
+@pytest.mark.parametrize("index", range(4, 9))
+def test_a_verified_approval_survives_restart_even_under_the_previous_allowance(index):
     rounds = [review(1, discovered=(PACKAGES,), remaining=(PACKAGES,))]
-    for index in range(2, 8):
-        rounds.append(review(index, remaining=(PACKAGES,)))
-    rounds.append(review(8, attempted=(PACKAGES,), closed=(PACKAGES,)))
+    for prior in range(2, index):
+        rounds.append(review(prior, remaining=(PACKAGES,)))
+    rounds.append(review(index, attempted=(PACKAGES,), closed=(PACKAGES,)))
     decision = replay(rounds)
     assert decision.result == PASSED
     assert not decision.can_review

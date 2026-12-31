@@ -43,7 +43,7 @@ The orchestrator enforces holds. Record required reruns on the original unit, wh
 
 ### Review decisions
 
-Check the saved decision against the loop verdict. Missing evidence or authority blocks claims on the task and dependents. Continue independent work.
+Check the saved decision against the loop verdict. Missing evidence or authority blocks claims on the task and dependents. Continue independent work. Follow [shared dispatch](../../dispatch-and-verify-agent/SKILL.md) at the [round limit](../../../formats/review-history.md#assignment-and-rounds). Keep the exhausted history through human clearance.
 
 - Resume only unfinished `pending` work at the same index. Missing verdicts, disputed claims, incomplete confirmation, checks or specialist approval keep the task open.
 
@@ -63,7 +63,7 @@ After reassessment or handoff, replay the task's saved decision without spending
 
 On review `retry`, require `fail` with `can_review` and current evidence. Dispatch only independently confirmed blockers marked `repair` and authorized by §4. Batch them even when other IDs remain held. Hold retries without eligible repairs.
 
-Within each authorized repair batch, fix and verify shared tooling before dependent repairs. Hold only repairs that need a blocked prerequisite. Repeat the affected [fast checks](../../test-standards/SKILL.md) after each relevant edit.
+Have workers [choose and justify repairs](../../dispatch-and-verify-agent/SKILL.md) before editing. Within each authorized repair batch, fix and verify shared tooling before dependent repairs. Hold only repairs that need a blocked prerequisite. Repeat the affected [fast checks](../../test-standards/SKILL.md) after each relevant edit.
 
 Run [focused checks](../../proof-review/SKILL.md) first. Send full diff, history, current results and [repair scope](../../reviewer-standards/SKILL.md). Require verified closures, passing checks, fresh full-task harness PASS and `pass` for §5.4.
 

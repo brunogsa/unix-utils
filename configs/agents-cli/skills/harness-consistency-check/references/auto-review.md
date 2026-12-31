@@ -14,7 +14,7 @@ After confirmation, use [shared dispatch](../../dispatch-and-verify-agent/SKILL.
 
 Hold missing, duplicate or invalid decisions. Record subjective and false claims as SKIP. Keep advisory findings unchanged.
 
-Main verifies text, scope and compatibility for authorized repairs. Apply identical replacements once. Skip stale or unauthorized edits and both sides of conflicts.
+Main acts as [fixer](../../dispatch-and-verify-agent/SKILL.md). Treat proposed replacements as examples. Verify text, scope and compatibility for each chosen repair. Apply identical replacements once. Skip stale or unauthorized edits and both sides of conflicts.
 
 Keep skipped blockers open. Save challenges and recovery before continuing independent work. Explain each decision by round.
 

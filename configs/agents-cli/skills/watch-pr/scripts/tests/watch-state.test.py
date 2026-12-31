@@ -23,7 +23,7 @@ SCRIPTS = SCRIPT.parent if SCRIPT.parent.name == "scripts" else SCRIPT.parent.pa
 if SCRIPTS.parts[-5:] != ("configs", "agents-cli", "skills", "watch-pr", "scripts"):
     raise ImportError(f"Unexpected watch scripts directory: {SCRIPTS}")
 sys.path.insert(0, str(SCRIPTS.parents[2] / "lib"))
-from review.tests.test_decisions import PACKAGES, review
+from review.tests.test_decisions import MERGE, PACKAGES, review
 from review.tests.test_history import assignment, challenge, recovery
 
 
@@ -587,7 +587,7 @@ def approval_without_check():
 @pytest.mark.parametrize("record, result", [
     pytest.param(thread_review(verified=False), "pending", id="pending correction"),
     pytest.param(failed_review(2), "fail", id="failed correction"),
-    pytest.param(failed_review(8), "blocked", id="round limit reached"),
+    pytest.param(failed_review(4), "blocked", id="round limit reached"),
     pytest.param(approval_without_check(), "blocked", id="passing verdict missing a check"),
 ])
 def test_only_a_verified_approval_can_give_way_to_another_assignment(tmp_path, record, result):
@@ -731,15 +731,15 @@ def watch_after_stalls(count):
         failed = review(index, attempted=(PACKAGES,), remaining=(PACKAGES,))
         failed.update(scope=expected["scope"], criteria=expected["criteria"])
         rounds.append(failed)
-    if count == 3:
-        rounds[2]["challenges"] = [dict(challenge("accepted"), round=3)]
-        rounds[3]["repairs"][PACKAGES] = challenge("accepted")["revised_approach"]
+    if count == 2:
+        rounds[1]["challenges"] = [dict(challenge("accepted"), round=2)]
+        rounds[2]["repairs"][PACKAGES] = challenge("accepted")["revised_approach"]
     return state
 
 
 @pytest.mark.parametrize("approve", [False, True], ids=["reservation", "reservation-and-approval"])
 def test_watch_rejects_a_fabricated_repair_reservation_and_preserves_the_failed_review(tmp_path, approve):
-    saved = watch_after_stalls(3)
+    saved = watch_after_stalls(2)
     watch_state.write_state(tmp_path, WATCH_KEY, saved)
     proposed = deepcopy(saved)
     record = proposed["review_progress"]["record"]
@@ -748,12 +748,12 @@ def test_watch_rejects_a_fabricated_repair_reservation_and_preserves_the_failed_
     trace = "The child process opens only the public index"
     approach = "Propagate the package index to the install subprocess"
     stalled["recoveries"] = [dict(
-        recovery("open"), round=4, attempts=3, revision=stalled["revision"], investigator="install-tracer",
+        recovery("open"), round=3, attempts=2, revision=stalled["revision"], investigator="install-tracer",
         cause=cause, causal_evidence=trace, approach=approach, authorized=True, repair_reserved=True,
         confirmation=dict(name="index-auditor", revision=stalled["revision"], cause=cause, evidence=trace),
     )]
     if approve:
-        closed = review(5, attempted=(PACKAGES,), closed=(PACKAGES,))
+        closed = review(4, attempted=(PACKAGES,), closed=(PACKAGES,))
         closed.update(scope=stalled["scope"], criteria=stalled["criteria"])
         closed["repairs"][PACKAGES] = approach
         record["rounds"].append(closed)
@@ -765,12 +765,12 @@ def test_watch_rejects_a_fabricated_repair_reservation_and_preserves_the_failed_
         rejection = str(error)
     assert rejection, "Watch accepted a reservation without a saved investigation"
     assert watch_state.read_state(tmp_path, WATCH_KEY) == saved
-    assert saved_decision(tmp_path, index=4).open_ids == (PACKAGES,)
+    assert saved_decision(tmp_path, index=3).open_ids == (PACKAGES,)
 
 
 @pytest.mark.parametrize("stalls, field, receipt, expected_actions", [
-    pytest.param(2, "challenges", dict(challenge("accepted"), round=3), ("challenge", "repair"), id="reassessment"),
-    pytest.param(3, "recoveries", dict(recovery("open"), round=4, attempts=3), ("recovery", "recovery"), id="recovery"),
+    pytest.param(1, "challenges", dict(challenge("accepted"), round=2), ("challenge", "repair"), id="reassessment"),
+    pytest.param(2, "recoveries", dict(recovery("open"), round=3, attempts=2), ("recovery", "recovery"), id="recovery"),
 ])
 def test_late_evidence_preserves_the_failed_round_and_attempts(tmp_path, stalls, field, receipt, expected_actions):
     before, after = expected_actions
@@ -794,12 +794,12 @@ def test_late_evidence_preserves_the_failed_round_and_attempts(tmp_path, stalls,
     ("checks", {"evidence": "Unrelated test output"}),
 ])
 def test_late_delivery_cannot_rewrite_previous_decisions_or_checks(tmp_path, field, change):
-    saved = watch_after_stalls(3)
-    saved["review_progress"]["record"]["rounds"][-1]["recoveries"] = [dict(recovery("open"), round=4, attempts=3)]
+    saved = watch_after_stalls(2)
+    saved["review_progress"]["record"]["rounds"][-1]["recoveries"] = [dict(recovery("open"), round=3, attempts=2)]
     watch_state.write_state(tmp_path, WATCH_KEY, saved)
     competing = watch_state.read_state(tmp_path, WATCH_KEY)
     rounds = competing["review_progress"]["record"]["rounds"]
-    current = rounds[2] if field == "challenges" else rounds[-1]
+    current = rounds[1] if field == "challenges" else rounds[-1]
     current[field][0].update(change)
     with pytest.raises(watch_state.WatchStateError):
         watch_state.write_state(tmp_path, WATCH_KEY, competing)
@@ -837,8 +837,8 @@ def test_a_retry_reset_requires_a_later_poll_and_preserved_push_history(tmp_path
     assert watch_state.read_state(tmp_path, WATCH_KEY) == failed
 
 
-def test_a_new_window_cannot_discard_the_pending_review_after_two_stalls(tmp_path):
-    failed = watch_after_stalls(2)
+def test_a_new_window_cannot_discard_the_pending_review_after_one_stall(tmp_path):
+    failed = watch_after_stalls(1)
     watch_state.write_state(tmp_path, WATCH_KEY, failed)
     restart = watch_state.start_new_watch(watch_state.read_state(tmp_path, WATCH_KEY), NEW_WINDOW_START)
     fresh = dict(assignment(FIX_HEAD), review_id="install-5")
@@ -846,7 +846,7 @@ def test_a_new_window_cannot_discard_the_pending_review_after_two_stalls(tmp_pat
     with pytest.raises(watch_state.WatchStateError):
         watch_state.write_state(tmp_path, WATCH_KEY, restart)
     assert watch_state.read_state(tmp_path, WATCH_KEY) == failed
-    assert saved_decision(tmp_path, index=3).actions == {PACKAGES: "challenge"}
+    assert saved_decision(tmp_path, index=2).actions == {PACKAGES: "challenge"}
 
 
 def test_a_pending_round_cannot_lose_its_saved_ruling(tmp_path):
@@ -890,11 +890,11 @@ def test_recording_a_ruling_can_complete_a_pending_check(tmp_path):
 
 def pending_receipt(field):
     if field == "challenges":
-        state = watch_after_stalls(2)
-        receipt = dict(challenge("pending"), round=3, decision_reason="Waiting for a second trace")
+        state = watch_after_stalls(1)
+        receipt = dict(challenge("pending"), round=2, decision_reason="Waiting for a second trace")
     else:
-        state = watch_after_stalls(3)
-        receipt = dict(recovery("pending"), round=4, attempts=3)
+        state = watch_after_stalls(2)
+        receipt = dict(recovery("pending"), round=3, attempts=2)
     state["review_progress"]["record"]["rounds"][-1][field] = [receipt]
     return state
 
@@ -935,17 +935,17 @@ def test_opening_recovery_must_preserve_the_accepted_challenge_and_failed_repair
     rounds[-1]["recoveries"][0]["status"] = "open"
     rounds[-2]["challenges"][0]["decision_reason"] = "Different trace"
     assert_update_refused(folder=tmp_path, saved=saved, proposed=proposed)
-    rounds[-2]["challenges"][0] = dict(challenge("accepted"), round=3)
+    rounds[-2]["challenges"][0] = dict(challenge("accepted"), round=2)
     rounds[-1]["repairs"][PACKAGES] = "Another approach"
     assert_update_refused(folder=tmp_path, saved=saved, proposed=proposed)
 
 
 @pytest.mark.parametrize("field, change", [
     ("challenges", {"id": COMPILER}),
-    ("challenges", {"round": 2}),
+    ("challenges", {"round": 1}),
     ("challenges", {"reason": "A different failure"}),
     ("challenges", {"prior_diagnosis": "Different starting point"}),
-    ("recoveries", {"attempts": 2}),
+    ("recoveries", {"attempts": 1}),
     ("recoveries", {"evidence": "A different trace"}),
     ("recoveries", {"reason": "A different failure"}),
 ])
@@ -1079,8 +1079,111 @@ def test_a_corrupt_retry_count_blocks_both_save_and_reload(tmp_path, *, count):
         watch_state.read_state(tmp_path, WATCH_KEY)
 
 
-EXHAUSTED_HEAD = f"{8:040x}"
+EXHAUSTED_HEAD = f"{4:040x}"
 INDEPENDENT = dict(NEXT_ASSIGNMENT, revision=EXHAUSTED_HEAD)
+
+
+def watch_with_verified_package_fix(*, reassessed=False):
+    state = watch_after_stalls(2)
+    _, second, third = state["review_progress"]["record"]["rounds"]
+    if not reassessed:
+        second["challenges"].clear()
+    third.update(closed=[PACKAGES], remaining=[MERGE])
+    third["candidates"] = review(3, discovered=(MERGE,))["candidates"]
+    third["candidates"][0].update(category="regression", ruling_id=MERGE, ruling_revision=third["revision"], ruling_round=3)
+    third["specialists"][0]["evidence"] = "Packages installed, interrupted merge lost the previous head"
+    return state
+
+
+def resume_package_fix(folder, *, state):
+    path = watch_state.get_state_path(folder, WATCH_KEY)
+    path.write_text(json.dumps(state), encoding="utf-8")
+    return watch_state.read_state(folder, WATCH_KEY)
+
+
+def test_restart_keeps_the_verified_package_fix_and_leaves_one_review_for_the_merge_regression(tmp_path):
+    resume_package_fix(tmp_path, state=watch_with_verified_package_fix())
+    decision = saved_decision(tmp_path, index=3)
+    assert decision.closed_ids == (PACKAGES,)
+    assert decision.open_ids == (MERGE,)
+    assert decision.actions == {MERGE: "repair"}
+    assert decision.round == 3
+    assert decision.can_review
+
+
+def test_a_merge_repair_that_stalled_during_a_saved_package_fix_needs_reassessment(tmp_path):
+    state = watch_with_verified_package_fix()
+    _, second, third = state["review_progress"]["record"]["rounds"]
+    second["candidates"] = third["candidates"]
+    third["candidates"] = []
+    second["candidates"][0].update(ruling_revision=second["revision"], ruling_round=2)
+    second["remaining"].append(MERGE)
+    third["attempted"].append(MERGE)
+    third["repairs"][MERGE] = "Persist the previous head before merging"
+    resume_package_fix(tmp_path, state=state)
+    decision = saved_decision(tmp_path, index=3)
+    assert decision.actions == {MERGE: "challenge"}
+    assert decision.closed_ids == (PACKAGES,)
+
+
+@pytest.mark.parametrize("prior", ["first write", "after first stall"])
+def test_a_new_package_fix_with_a_merge_regression_still_needs_reassessment(tmp_path, *, prior):
+    saved = None
+    if prior == "after first stall":
+        saved = watch_after_stalls(1)
+        watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    rejection = None
+    try:
+        watch_state.write_state(tmp_path, WATCH_KEY, watch_with_verified_package_fix())
+    except watch_state.WatchStateError as error:
+        rejection = str(error)
+    assert rejection, "Watch accepted a new package fix without reassessing the stalled repair"
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == saved
+
+
+def test_a_reassessed_package_fix_can_be_saved_with_a_merge_regression(tmp_path):
+    state = watch_with_verified_package_fix(reassessed=True)
+    save_and_assert_accepted(tmp_path, state=state)
+    decision = saved_decision(tmp_path, index=3)
+    assert decision.closed_ids == (PACKAGES,)
+    assert decision.actions == {MERGE: "repair"}
+
+
+def review_merge_after_saved_fix(*, folder, verified):
+    resumed = resume_package_fix(folder, state=watch_with_verified_package_fix())
+    record = resumed["review_progress"]["record"]
+    final = review(4, attempted=(MERGE,), closed=(MERGE,) if verified else (), remaining=() if verified else (MERGE,))
+    final.update(scope=record["assignment"]["scope"], criteria=record["assignment"]["criteria"])
+    record["assignment"]["revision"] = final["revision"]
+    record["rounds"].append(final)
+    save_and_assert_accepted(folder, state=resumed)
+    return watch_state.read_state(folder, WATCH_KEY)
+
+
+def test_the_last_review_can_verify_the_merge_fix_after_a_saved_package_fix(tmp_path):
+    review_merge_after_saved_fix(folder=tmp_path, verified=True)
+    decision = saved_decision(tmp_path, index=4)
+    assert decision.result == "pass"
+    assert set(decision.closed_ids) == {PACKAGES, MERGE}
+    assert decision.open_ids == ()
+    assert not decision.can_review
+
+
+def test_the_last_failed_merge_review_keeps_the_saved_package_fix_closed_at_the_limit(tmp_path):
+    review_merge_after_saved_fix(folder=tmp_path, verified=False)
+    decision = saved_decision(tmp_path, index=4)
+    assert decision.result == "blocked"
+    assert decision.open_ids == (MERGE,)
+    assert decision.closed_ids == (PACKAGES,)
+    assert not decision.can_review
+
+
+def test_an_unresolved_merge_after_a_saved_package_fix_allows_an_independent_comment_at_the_limit(tmp_path):
+    held = review_merge_after_saved_fix(folder=tmp_path, verified=False)
+    save_and_assert_accepted(tmp_path, state=assign_after_hold(held))
+    resumed = watch_state.read_state(tmp_path, WATCH_KEY)
+    assert resumed["review_progress"]["held_records"] == [held["review_progress"]["record"]]
+    assert resumed["review_progress"]["record"]["assignment"] == INDEPENDENT
 
 
 def assign_after_hold(state, *, expected=INDEPENDENT):
@@ -1094,8 +1197,104 @@ def assign_after_hold(state, *, expected=INDEPENDENT):
 
 def exhausted_watch():
     saved = watch_with_thread_fix(verified=False)
-    saved["review_progress"]["record"] = failed_review(8)
+    saved["review_progress"]["record"] = failed_review(4)
     return saved
+
+
+def former_package_reassessment(*, verified=True):
+    state = watch_with_verified_package_fix()
+    record = state["review_progress"]["record"]
+    third = record["rounds"][-1]
+    accepted = dict(challenge("accepted"), round=3)
+    third.update(closed=[], remaining=[PACKAGES, MERGE], challenges=[accepted])
+    third["specialists"][0]["evidence"] = "Reproduced package omission and interrupted merge"
+    third["repairs"][PACKAGES] = "Provision missing dependencies before restart"
+    final = review(4, attempted=(PACKAGES,), closed=(PACKAGES,) if verified else (),
+                   remaining=(MERGE,) if verified else (PACKAGES, MERGE))
+    final["repairs"][PACKAGES] = accepted["revised_approach"]
+    final.update(scope=record["assignment"]["scope"], criteria=record["assignment"]["criteria"])
+    record["rounds"].append(final)
+    record["assignment"]["revision"] = final["revision"]
+    return state
+
+
+@pytest.mark.parametrize("verified", [True, False], ids=["package fix verified", "third stall"])
+def test_an_independent_comment_can_start_after_the_former_second_stall_reassessment_at_the_limit(tmp_path, *, verified):
+    state = former_package_reassessment(verified=verified)
+    saved = resume_package_fix(tmp_path, state=state)
+    save_and_assert_accepted(tmp_path, state=assign_after_hold(saved))
+    resumed = watch_state.read_state(tmp_path, WATCH_KEY)
+    decision = watch_state.review_decision(resumed, expected_assignment=INDEPENDENT, actual_revision=EXHAUSTED_HEAD)
+    assert decision.result == "pending"
+    assert decision.round == 1
+    assert resumed["review_progress"]["held_records"] == [saved["review_progress"]["record"]]
+
+
+@pytest.mark.parametrize("verified", [True, False], ids=["package fix verified", "third stall"])
+def test_the_former_reassessment_keeps_the_four_review_limit_and_only_unresolved_defects(tmp_path, *, verified):
+    resume_package_fix(tmp_path, state=former_package_reassessment(verified=verified))
+    decision = saved_decision(tmp_path, index=4)
+    assert decision.open_ids == ((MERGE,) if verified else (PACKAGES, MERGE))
+    assert decision.closed_ids == ((PACKAGES,) if verified else ())
+    assert decision.stalls == {PACKAGES: 0 if verified else 3, MERGE: 0}
+    assert decision.result == "blocked"
+    assert decision.round == 4
+    assert not decision.can_review
+    assert decision.actions == {}
+
+
+def test_a_new_review_cannot_wait_for_two_package_stalls_before_reassessment(tmp_path):
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, WATCH_KEY, former_package_reassessment())
+    assert watch_state.read_state(tmp_path, WATCH_KEY) is None
+
+
+@pytest.mark.parametrize("problem", ["missing reassessment", "different repair", "missing final check"])
+def test_an_unsupported_package_fix_cannot_be_held_to_start_an_independent_comment(tmp_path, *, problem):
+    state = former_package_reassessment()
+    _, _, third, final = state["review_progress"]["record"]["rounds"]
+    if problem == "missing reassessment":
+        third["challenges"].clear()
+    elif problem == "different repair":
+        final["repairs"][PACKAGES] = "Retry the original package installation"
+    else:
+        final["checks"].clear()
+    resumed = resume_package_fix(tmp_path, state=state)
+    assert_update_refused(folder=tmp_path, saved=resumed, proposed=assign_after_hold(resumed))
+
+
+@pytest.mark.parametrize("spent", [4, 5, 7])
+@pytest.mark.parametrize("verdict", ["fail", "pass"])
+def test_exhausted_review_cannot_append_a_failure_or_approval_after_restart(tmp_path, spent, verdict):
+    saved = watch_with_thread_fix(verified=False)
+    saved["review_progress"]["record"] = failed_review(spent)
+    path = watch_state.get_state_path(tmp_path, WATCH_KEY)
+    path.write_text(json.dumps(saved), encoding="utf-8")
+    resumed = watch_state.read_state(tmp_path, WATCH_KEY)
+    proposed = deepcopy(resumed)
+    record = failed_review(spent + 1)
+    if verdict == "pass":
+        final = review(spent + 1, attempted=(PACKAGES,), closed=(PACKAGES,))
+        final.update(scope=record["assignment"]["scope"], criteria=record["assignment"]["criteria"])
+        record["rounds"][-1] = final
+    proposed["review_progress"]["record"] = record
+    assert_update_refused(folder=tmp_path, saved=resumed, proposed=proposed)
+
+
+@pytest.mark.parametrize("index", [5, 6, 7, 8])
+def test_a_saved_verified_approval_survives_restart_after_the_allowance_changes(tmp_path, index):
+    saved = watch_with_thread_fix(verified=True)
+    record = failed_review(index)
+    final = review(index, attempted=(PACKAGES,), closed=(PACKAGES,))
+    final.update(scope=record["assignment"]["scope"], criteria=record["assignment"]["criteria"])
+    record["rounds"][-1] = final
+    saved["review_progress"]["record"] = record
+    path = watch_state.get_state_path(tmp_path, WATCH_KEY)
+    path.write_text(json.dumps(saved), encoding="utf-8")
+    assert saved_decision(tmp_path, index=index).result == "pass"
+    restart = watch_state.start_new_watch(watch_state.read_state(tmp_path, WATCH_KEY), NEW_WINDOW_START)
+    save_and_assert_accepted(tmp_path, state=restart)
+    assert watch_state.read_state(tmp_path, WATCH_KEY)["review_progress"]["record"] == record
 
 
 @pytest.fixture(params=[
@@ -1128,29 +1327,78 @@ def incomplete_final_review(request):
     return state
 
 
-def test_a_versioned_hold_preserves_the_active_review_when_round_eight_is_incomplete(tmp_path, incomplete_final_review):
+@pytest.fixture(params=["ordinary repair", "former reassessment"])
+def final_package_attempt(request):
+    if request.param == "former reassessment":
+        return former_package_reassessment(verified=False)
+    state = exhausted_watch()
+    final = state["review_progress"]["record"]["rounds"][-1]
+    final.update(attempted=[PACKAGES], repairs={PACKAGES: "Install dependencies at restart"})
+    return state
+
+
+def record_failed_package_check(entry):
+    entry["checks"][0].update(outcome="fail", finding_ids=[PACKAGES], evidence="Reproduced package omission")
+
+
+def test_an_explained_failed_final_check_prevents_switching_comments(tmp_path, final_package_attempt):
+    record_failed_package_check(final_package_attempt["review_progress"]["record"]["rounds"][-1])
+    snapshot = resume_package_fix(tmp_path, state=final_package_attempt)
+    assert_versioned_hold_refused(tmp_path, snapshot=snapshot)
+
+
+def test_restart_rejects_a_held_review_with_an_explained_failed_final_check(tmp_path, final_package_attempt):
+    record_failed_package_check(final_package_attempt["review_progress"]["record"]["rounds"][-1])
+    assert_held_restart_refused(tmp_path, state=final_package_attempt)
+
+
+def test_passing_final_checks_allow_a_new_comment_after_an_explained_failure(tmp_path, final_package_attempt):
+    record_failed_package_check(final_package_attempt["review_progress"]["record"]["rounds"][0])
+    snapshot = resume_package_fix(tmp_path, state=final_package_attempt)
+    proposed = assign_after_hold(snapshot)
+    assert watch_state.write_state(tmp_path, WATCH_KEY, proposed, previous=snapshot)
+    assert watch_state.read_state(tmp_path, WATCH_KEY) == proposed
+
+
+@pytest.mark.parametrize("stalls,action", [(0, "repair"), (1, "challenge")])
+def test_an_explained_failed_package_check_allows_repair_or_reassessment(tmp_path, *, stalls, action):
+    state = watch_after_stalls(stalls)
+    record_failed_package_check(state["review_progress"]["record"]["rounds"][-1])
+    save_and_assert_accepted(tmp_path, state=state)
+    assert saved_decision(tmp_path, index=stalls + 1).actions == {PACKAGES: action}
+
+
+def test_a_versioned_hold_preserves_the_active_review_when_round_four_is_incomplete(tmp_path, incomplete_final_review):
     watch_state.write_state(tmp_path, WATCH_KEY, incomplete_final_review)
     snapshot = watch_state.read_state(tmp_path, WATCH_KEY)
-    path = watch_state.get_state_path(tmp_path, WATCH_KEY)
+    assert_versioned_hold_refused(tmp_path, snapshot=snapshot)
+
+
+def assert_versioned_hold_refused(folder, *, snapshot):
+    path = watch_state.get_state_path(folder, WATCH_KEY)
     original = path.read_bytes()
     proposed = assign_after_hold(snapshot)
     rejection = None
     try:
-        watch_state.write_state(tmp_path, WATCH_KEY, proposed, previous=snapshot)
+        watch_state.write_state(folder, WATCH_KEY, proposed, previous=snapshot)
     except watch_state.WatchStateError as error:
         rejection = error
     assert path.read_bytes() == original
     assert type(rejection) is watch_state.WatchStateError
 
 
-def test_restart_rejects_a_held_review_with_an_incomplete_eighth_round(tmp_path, incomplete_final_review):
-    held = assign_after_hold(incomplete_final_review)
-    path = watch_state.get_state_path(tmp_path, WATCH_KEY)
+def test_restart_rejects_a_held_review_with_an_incomplete_fourth_round(tmp_path, incomplete_final_review):
+    assert_held_restart_refused(tmp_path, state=incomplete_final_review)
+
+
+def assert_held_restart_refused(folder, *, state):
+    held = assign_after_hold(state)
+    path = watch_state.get_state_path(folder, WATCH_KEY)
     path.write_text(json.dumps(held), encoding="utf-8")
     resumed = None
     rejection = None
     try:
-        resumed = watch_state.read_state(tmp_path, WATCH_KEY)
+        resumed = watch_state.read_state(folder, WATCH_KEY)
     except watch_state.WatchStateError as error:
         rejection = error
     assert resumed != held
@@ -1160,7 +1408,7 @@ def test_restart_rejects_a_held_review_with_an_incomplete_eighth_round(tmp_path,
 def test_an_independent_comment_can_start_after_exhaustion_without_approving_the_blocked_fix(tmp_path):
     exhausted = exhausted_watch()
     watch_state.write_state(tmp_path, WATCH_KEY, exhausted)
-    blocked = saved_decision(tmp_path, index=8)
+    blocked = saved_decision(tmp_path, index=4)
     assert blocked.result == "blocked"
     assert blocked.open_ids == (PACKAGES,)
     assert not blocked.can_review
@@ -1183,7 +1431,7 @@ def test_an_independent_comment_can_start_after_exhaustion_without_approving_the
 
 @pytest.mark.parametrize("record", [
     pytest.param(thread_review(verified=False), id="pending correction"),
-    pytest.param(failed_review(7), id="one more round available"),
+    pytest.param(failed_review(3), id="one more round available"),
     pytest.param(approval_without_check(), id="incomplete approval"),
     pytest.param(thread_review(verified=True), id="verified approval"),
 ])
@@ -1224,8 +1472,10 @@ def test_a_hold_cannot_restore_watch_allowances_or_replace_evidence(tmp_path):
 
 
 def test_later_polls_cannot_drop_or_edit_the_held_review(tmp_path):
-    saved = assign_after_hold(exhausted_watch())
-    watch_state.write_state(tmp_path, WATCH_KEY, saved)
+    previous = watch_with_thread_fix(verified=False)
+    previous["review_progress"]["record"] = failed_review(8)
+    saved = assign_after_hold(previous, expected=dict(INDEPENDENT, revision=f"{8:040x}"))
+    watch_state.get_state_path(tmp_path, WATCH_KEY).write_text(json.dumps(saved), encoding="utf-8")
     lost = deepcopy(saved)
     del lost["review_progress"]["held_records"]
     assert_update_refused(folder=tmp_path, saved=saved, proposed=lost)
@@ -1248,9 +1498,9 @@ def test_a_reload_cannot_give_a_held_assignment_another_allowance(tmp_path, *, e
 
 
 @pytest.mark.parametrize("history", [
-    pytest.param([failed_review(7)], id="still reviewable"),
+    pytest.param([failed_review(3)], id="still reviewable"),
     pytest.param([thread_review(verified=True)], id="approval"),
-    pytest.param([failed_review(8)] * 2, id="duplicate held assignment"),
+    pytest.param([failed_review(4)] * 2, id="duplicate held assignment"),
     pytest.param(None, id="invalid list"),
 ])
 def test_corrupt_held_reviews_block_reload_and_direct_decisions(tmp_path, *, history):

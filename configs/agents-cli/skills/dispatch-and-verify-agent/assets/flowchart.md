@@ -33,9 +33,9 @@ flowchart TD
   n2c -->|"Yes"| n2e["2e. Select a fresh harness-reviewer for the complete change"]
   n2e --> n3
   n2 -->|"Yes"| n3["3. Apply /proof-standards masking before storage or dispatch<br/>Load /reviewer-standards and pin assignment and revision"]:::skill
-  n3 --> n4["4. Validate saved work with review-state.py"]:::hook
+  n3 --> n4["4. Replay saved approvals read-only with review-state.py from file or stdin"]:::hook
   n4 -->|"Invalid or uncertain"| n4a["4a. Stop for reconciliation"]
-  n4 -->|"New assignment or pending"| n5["5. Save or resume pending round under lock"]:::state
+  n4 -->|"New assignment or pending"| n5["5. Under lock, check trusted history and current limits before saving or resuming"]:::state
   n5 --> n6["6. Collect evidence"]
   n4 -->|"Finished round"| n7["7. Act on saved decision"]
   n6 --> n7
@@ -86,12 +86,12 @@ flowchart TD
   n2 --> n2a["2a. Reuse valid receipts or seek authorized reproduction<br/>Record observations, limits and gaps"]
   n2a --> n3["3. Save masked submissions separately from rulings and confirm worker release"]:::state
   n3 --> n4{"4. Outstanding IDs after matching claims, severity and other pinned inputs?"}:::gate
-  n4 -->|"Yes"| n4a["4a. Fresh sibling reviewer · agent-pinned · serial · foreground<br/>Separate rules from per-ID excerpts"]:::dispatch
+  n4 -->|"Yes"| n4a["4a. Fresh sibling reviewer · agent-pinned · serial · foreground<br/>Judge defect and severity only"]:::dispatch
   n4a --> n4b["4b. Release judge and check one supported ruling per ID on claim and severity"]
   n4b -->|"Incomplete or disputed"| n4b1["4b1. Hold for evidence or independent resolution before merge"]:::state
   n4b -->|"Complete"| n5{"5. Missing specialist sign-off?"}:::gate
   n4 -->|"No"| n5
-  n5 -->|"Yes"| n5a["5a. Fresh specialist · agent-pinned · serial · foreground<br/>Use full diff as context on follow-up"]:::dispatch
+  n5 -->|"Yes"| n5a["5a. Fresh specialist · agent-pinned · serial · foreground<br/>Recheck repairs and effects within unchanged scope"]:::dispatch
   n5a --> n6["6. Link failed checks to confirmed findings<br/>Save current results with review-state.py"]:::state
   n5 -->|"No"| n6
   n6 --> n7["7. Send only confirmed findings, severity, evidence or limits, pending IDs, paths and decision fields"]
@@ -107,26 +107,27 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  n1["1. Read saved review-state.py decision"]:::start --> n2{"2. Result?"}:::gate
+  n1["1. Read review-state.py decision<br/>Aim for two automatic rounds, maximum four"]:::start --> n2{"2. Result?"}:::gate
   n2 -->|"Pass"| n2a["2a. Carry approval through integration for unchanged scope, patch and valid evidence"]
   n2a -->|"Coverage gap"| n2a1["2a1. Rerun invalidated checks and review uncovered changes, including conflict resolutions"]
-  n2 -->|"Blocked or report only"| n2b["2b. Report reasons and outstanding work"]
+  n2 -->|"Other block or single review"| n2b["2b. Report gaps and resolve only within existing authority"]
   n2 -->|"Pending"| n2c["2c. Resume missing evidence in place"]
+  n2 -->|"Automatic failure at round four or beyond"| n2d["2d. Report defects, attempts and evidence<br/>Hold task and dependents for user approval<br/>Continue independent work"]:::state
   n2 -->|"Fail"| n3{"3. Can review again?"}:::gate
   n3 -->|"No"| n2b
   n3 -->|"Yes"| n4{"4. Action per open ID?"}:::gate
-  n4 -->|"Challenge"| n4a["4a. Save reassessment and rerun review-state.py before repair"]:::state
-  n4 -->|"Recovery"| n4b["4b. Record handoff and continue independent work"]:::state
+  n4 -->|"Challenge after first stall"| n4a["4a. Save revised diagnosis and fixer's choice, then replay before repair"]:::state
+  n4 -->|"Recovery after second stall"| n4b["4b. Record handoff and continue independent work"]:::state
   n4 -->|"Investigate"| n4h{"4h. Prior worker finished and authorized investigation claimed?"}:::gate
   n4h -->|"Yes, revision still approved"| n4d["4d. Send a fresh read-only investigator"]:::dispatch
   n4h -->|"No or unknown"| n4b
-  n4d --> n4e["4e. Verify the new cause independently, save authorization and replay"]:::state
+  n4d --> n4e["4e. Confirm cause independently, save fixer's new authorized choice and replay"]:::state
   n4e --> n4
   n4 -->|"Reserve repair"| n4f{"4f. Won the final repair reservation and rechecked approval?"}:::gate
   n4f -->|"Yes"| n4c
   n4f -->|"No"| n4b
-  n4 -->|"Repair"| n4c["4c. Batch authorized repairs with the assigned fixer · agent-pinned · serial · foreground"]:::dispatch
-  n4c --> n4c1["4c1. Pin updated revision and return to assignment validation"]
+  n4 -->|"Repair"| n4c["4c. Fixer justifies repairs, honors accepted or reserved choices · agent-pinned · serial · foreground"]:::dispatch
+  n4c -->|"Save choices with measured revision and validate assignment"| n1
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
@@ -152,11 +153,11 @@ if not review_requested():  # 2
     select_fresh_harness_reviewer_for_complete_change(outputs)  # 2e
 apply_proof_masking_before_storage_and_dispatch()  # 3
 load_reviewer_standards_and_pin_assignment()  # 3
-decision = validate_history_with_review_state()  # 4
+decision = replay_saved_history_read_only_from_file_or_stdin()  # 4
 if invalid_or_uncertain(decision):
     return reconcile_before_action()  # 4a
 if decision.result == "pending":
-    save_or_resume_pending_round_under_lock()  # 5
+    check_trusted_history_and_current_limits_under_lock_then_save_or_resume()  # 5
     decision = collect_evidence()  # 6
 return act_on_saved_decision(decision)  # 7
 
@@ -193,42 +194,46 @@ def collect_evidence():
     save_masked_submissions_separately_and_confirm_release(workers)  # 3
     ids = preview_dispatch().judge_ids
     if outstanding_after_matching_claim_severity_and_pinned_inputs(ids):  # 4
-        batch = dispatch_fresh_sibling_reviewer(instructions=applicable_rules, evidence=pinned_excerpts_by_id(ids))  # 4a
+        batch = dispatch_fresh_sibling_reviewer_for_defects_and_severity(instructions=applicable_rules, evidence=pinned_excerpts_by_id(ids))  # 4a
         if not release_judge_and_verify_one_claim_and_severity_ruling_per_id(batch):  # 4b
             return hold_for_proof_or_independent_resolution_before_merge()  # 4b1
     if missing_sign_off():  # 5
-        request_sign_off_with_full_diff_as_context_for_focused_follow_ups()  # 5a
+        request_sign_off_on_selected_repairs_and_effects_for_unchanged_scope_with_full_diff_as_context()  # 5a
     decision = save_checks_with_confirmed_findings()  # 6
     findings = confirmed_only_with_severity_and_new_evidence_or_limits()  # 7
     send_to_owner(findings, pending_ids, artifact_paths, required_fields(decision))  # 7
     return decision
 
 def act_on_saved_decision(decision):
-    read_saved_decision(decision)  # 1
+    read_saved_decision_targeting_two_automatic_rounds(decision)  # 1
     match decision.result:  # 2
         case "pass":
             if same_scope_patch_and_valid_evidence_at_integration():
                 return carry_approval_forward()  # 2a
             return rerun_invalidated_checks_and_review_uncovered_changes()  # 2a1
+        case "blocked" if automatic_failure_at_four_or_more(decision):
+            report_defects_attempts_and_evidence()  # 2d
+            hold_task_and_dependents_until_explicit_user_approval()  # 2d
+            return continue_independent_work()  # 2d
         case "blocked":
-            return report_remaining_work()  # 2b
+            return report_and_resolve_gaps_within_authority()  # 2b
         case "pending":
             return resume_same_round()  # 2c
     if report_only() or not decision.can_review:  # 3
-        return report_remaining_work()  # 2b
+        return report_and_resolve_gaps_within_authority()  # 2b
     for defect, action in decision.actions.items():  # 4
         if action == "challenge":
-            record_reassessment_and_replay(defect)  # 4a
+            save_first_stall_diagnosis_and_fixer_choice_then_replay(defect)  # 4a
         if action == "recovery":
-            save_open_handoff(defect)  # 4b
+            save_second_stall_handoff_and_continue_independent_work(defect)  # 4b
         if action in {"investigate", "reserve_repair"} and not worker_returned_and_approved(defect):  # 4h
             continue
         if action == "investigate" and claim_investigation(defect) and approval_current():
             evidence = investigate_independently(defect)  # 4d
-            action = confirm_cause_check_authority_and_replay(defect, evidence)  # 4e
+            action = confirm_cause_save_authorized_fixer_choice_and_replay(defect, evidence)  # 4e
         if action == "reserve_repair" and claim_final_repair(defect) and approval_current():  # 4f
             include_final_repair(defect)
     if authorized_repairs():
-        send_selected_repairs_together()  # 4c
-        return pin_revision_and_validate_assignment()  # 4c1
+        fixer_justifies_choices_and_applies_batch_honoring_accepted_or_reserved_approaches()  # 4c
+        return save_choices_pin_revision_and_validate_assignment()  # 4c
 ```

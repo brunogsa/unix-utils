@@ -161,7 +161,7 @@ def test_holds_a_review_when_two_rulings_conflict_for_the_same_candidate(tmp_pat
 
 
 def test_binds_a_ruling_to_the_submitted_alias_before_reusing_the_original_identity(tmp_path):
-    record = record_for(*stalled_reviews()[:2])
+    record = record_for(*stalled_reviews())
     initial, current = record["rounds"]
     initial["candidates"][0]["aliases"] = [RENAMED]
     submitted = dict(candidate(RENAMED), ruling_id=RENAMED, ruling_round=2, ruling_revision=current["revision"])
@@ -470,7 +470,7 @@ def test_closes_interrupted_integration_and_charges_one_dependency_stall_while_o
     assert result["result"] == "fail"
     assert set(result["open_ids"]) == {PACKAGES, ENVIRONMENT, TEST_FILE}
     assert result["stalls"] == {MERGE: 0, PACKAGES: 1, ENVIRONMENT: 0, TEST_FILE: 0}
-    assert result["actions"] == {PACKAGES: "repair", ENVIRONMENT: "repair", TEST_FILE: "repair"}
+    assert result["actions"] == {PACKAGES: "challenge", ENVIRONMENT: "repair", TEST_FILE: "repair"}
 
 
 @pytest.mark.parametrize(("rejected", "accepted"), [(ENVIRONMENT, TEST_FILE), (TEST_FILE, ENVIRONMENT)])
@@ -482,20 +482,20 @@ def test_keeps_the_same_dependency_stall_when_either_new_candidate_is_rejected(t
     current["remaining"].remove(rejected)
     result = decision(tmp_path, record)
     assert result["stalls"] == {MERGE: 0, PACKAGES: 1, accepted: 0}
-    assert result["actions"] == {PACKAGES: "repair", accepted: "repair"}
+    assert result["actions"] == {PACKAGES: "challenge", accepted: "repair"}
     assert result["closed_ids"] == [MERGE]
 
 
-def test_accepts_a_complete_clean_eighth_round_and_reports_outstanding_work_on_a_blocked_eighth(tmp_path):
+def test_accepts_a_complete_clean_fourth_round_and_reports_outstanding_work_on_a_blocked_fourth(tmp_path):
     rounds = [review(1, discovered=(PACKAGES,), remaining=(PACKAGES,))]
-    rounds.extend(review(index, remaining=(PACKAGES,)) for index in range(2, 8))
-    clean = decision(tmp_path, record_for(*rounds, review(8, attempted=(PACKAGES,), closed=(PACKAGES,))))
+    rounds.extend(review(index, remaining=(PACKAGES,)) for index in range(2, 4))
+    clean = decision(tmp_path, record_for(*rounds, review(4, attempted=(PACKAGES,), closed=(PACKAGES,))))
     assert clean["result"] == "pass"
-    assert clean["round"] == 8
+    assert clean["round"] == 4
     assert not clean["can_review"]
-    blocked = decision(tmp_path, record_for(*rounds, review(8, remaining=(PACKAGES,))))
+    blocked = decision(tmp_path, record_for(*rounds, review(4, remaining=(PACKAGES,))))
     assert blocked["result"] == "blocked"
-    assert blocked["round"] == 8
+    assert blocked["round"] == 4
     assert blocked["pending_work"] == [PACKAGES]
     assert blocked["reasons"]
     assert not blocked["can_review"]
@@ -516,8 +516,8 @@ def test_returns_the_same_reasons_counts_and_pending_actions_on_identical_redeli
     record = record_for(*stalled_reviews())
     original = decision(tmp_path, record)
     assert original["actions"] == {PACKAGES: "challenge"}
-    assert original["round"] == 3
-    assert original["stalls"] == {PACKAGES: 2}
+    assert original["round"] == 2
+    assert original["stalls"] == {PACKAGES: 1}
     assert original["pending_work"] == [PACKAGES]
     assert original["reasons"]
     record["rounds"].append(record["rounds"][-1])
@@ -592,15 +592,15 @@ def test_an_earlier_defect_requires_an_explicit_outcome_even_when_another_repair
 @pytest.mark.parametrize("handoff", ["challenge", "recovery"])
 def test_a_handoff_cannot_erase_a_missing_earlier_check(tmp_path, handoff):
     rounds = stalled_reviews()
-    rounds[-1]["challenges"] = [dict(challenge("accepted"), round=3, id=PACKAGES)]
+    rounds[-1]["challenges"] = [dict(challenge("accepted"), round=2, id=PACKAGES)]
     if handoff == "recovery":
-        current = review(4, attempted=(PACKAGES,), remaining=(PACKAGES,))
+        current = review(3, attempted=(PACKAGES,), remaining=(PACKAGES,))
         current["repairs"][PACKAGES] = challenge("accepted")["revised_approach"]
-        current["recoveries"] = [dict(recovery("open"), round=4, attempts=3, id=PACKAGES)]
+        current["recoveries"] = [dict(recovery("open"), round=3, attempts=2, id=PACKAGES)]
         rounds.append(current)
     record = record_for(*rounds)
     assert decision(tmp_path, record)["actions"] == {PACKAGES: "repair" if handoff == "challenge" else "recovery"}
-    rounds[1]["checks"] = []
+    rounds[0]["checks"] = []
     assert_invalid(run_cli(tmp_path, record), "checks")
 
 
@@ -677,22 +677,22 @@ CAUSAL_EVIDENCE = "Tracing the child process shows the package index disappears 
 FINAL_APPROACH = "Forward the selected package index to the installation subprocess"
 
 
-def third_stall(index: int = 4) -> list[dict]:
+def second_stall(index: int = 3) -> list[dict]:
     rounds = stalled_reviews()
     rounds[0]["candidates"][0]["aliases"] = [RENAMED]
-    reassessment = dict(challenge(ACCEPTED), round=3, id=PACKAGES)
+    reassessment = dict(challenge(ACCEPTED), round=2, id=PACKAGES)
     rounds[-1]["challenges"] = [reassessment]
-    rounds.extend(review(number, remaining=(PACKAGES,)) for number in range(4, index))
+    rounds.extend(review(number, remaining=(PACKAGES,)) for number in range(3, index))
     stalled = review(index, attempted=(PACKAGES,), remaining=(PACKAGES,))
     stalled["repairs"][PACKAGES] = reassessment["revised_approach"]
     stalled["recoveries"] = [dict(
-        recovery("open"), id=PACKAGES, attempts=3, round=index, revision=stalled["revision"],
+        recovery("open"), id=PACKAGES, attempts=2, round=index, revision=stalled["revision"],
     )]
     return [*rounds, stalled]
 
 
-def confirmed_recovery(index: int = 4) -> list[dict]:
-    rounds = third_stall(index)
+def confirmed_recovery(index: int = 3) -> list[dict]:
+    rounds = second_stall(index)
     current = rounds[-1]
     current["recoveries"][0].update(
         investigator=INVESTIGATOR, cause=CAUSE, causal_evidence=CAUSAL_EVIDENCE, approach=FINAL_APPROACH,
@@ -705,7 +705,7 @@ def confirmed_recovery(index: int = 4) -> list[dict]:
 def test_admits_the_revision_bound_stages_of_one_recovery_while_preserving_its_original_evidence(tmp_path):
     from review.history import InvalidHistory, validate_record
 
-    rounds = third_stall()
+    rounds = second_stall()
     original = rounds[-1]["recoveries"][0]
     claimed = dict(original, investigator=INVESTIGATOR)
     confirmed = confirmed_recovery()[-1]["recoveries"][0]
@@ -742,7 +742,7 @@ def test_keeps_the_required_verifier_independent_of_the_investigation(tmp_path, 
     entry["confirmation"]["name"] = "index-auditor"
     entry["investigator"] = identity
     entry["repair_reserved"] = True
-    assert_refused(run_cli(tmp_path, record_for(*rounds, verified_repair(5))), PACKAGES)
+    assert_refused(run_cli(tmp_path, record_for(*rounds, verified_repair(4))), PACKAGES)
     entry["repair_reserved"] = False
     assert decision(tmp_path, record_for(*rounds))["actions"] == {PACKAGES: RECOVERY}
 
@@ -754,14 +754,14 @@ def test_rejects_recycled_findings_diagnoses_and_repairs_across_defect_aliases(t
     entry["id"] = RENAMED
     original = {
         "causal_evidence": rounds[0]["candidates"][0]["evidence"],
-        "cause": rounds[2]["challenges"][0]["revised_diagnosis"],
+        "cause": rounds[1]["challenges"][0]["revised_diagnosis"],
         "approach": rounds[1]["repairs"][PACKAGES],
     }
     entry[field] = f"  {original[field]}  "
     entry["confirmation"].update(cause=entry["cause"], evidence=entry["causal_evidence"])
     assert decision(tmp_path, record_for(*rounds))["actions"] == {PACKAGES: RECOVERY}
     entry["repair_reserved"] = True
-    verification = verified_repair(5)
+    verification = verified_repair(4)
     verification["repairs"][PACKAGES] = entry["approach"]
     assert_refused(run_cli(tmp_path, record_for(*rounds, verification)), PACKAGES)
 
@@ -769,7 +769,7 @@ def test_rejects_recycled_findings_diagnoses_and_repairs_across_defect_aliases(t
 def test_preserves_the_claim_and_prior_evidence_as_the_same_recovery_advances_to_reservation():
     from review.history import InvalidHistory, require_continuity, validate_record
 
-    previous = record_for(*third_stall())
+    previous = record_for(*second_stall())
     expected = previous["assignment"]
     claimed = deepcopy(previous)
     claimed["rounds"][-1]["recoveries"][0]["investigator"] = INVESTIGATOR
@@ -797,24 +797,24 @@ def test_preserves_the_claim_and_prior_evidence_as_the_same_recovery_advances_to
 
 
 def test_reserves_one_investigation_per_original_defect_across_aliases_and_resume(tmp_path):
-    rounds = third_stall()
+    rounds = second_stall()
     handoff = rounds[-1]["recoveries"][0]
     handoff["id"] = RENAMED
     record = record_for(*rounds)
     available = decision(tmp_path, record)
     assert available["actions"] == {PACKAGES: INVESTIGATE}
-    assert available["stalls"] == {PACKAGES: 3}
+    assert available["stalls"] == {PACKAGES: 2}
     handoff["investigator"] = INVESTIGATOR
     claimed = decision(tmp_path, record)
     assert claimed["actions"] == {PACKAGES: RECOVERY}
     record["rounds"].append(rounds[-1])
     assert decision(tmp_path, record, stdin=True) == claimed
-    resumed = review(5, remaining=(RENAMED,))
-    assert decision(tmp_path, record_for(*rounds, resumed))["actions"] == {PACKAGES: RECOVERY}
+    resumed = review(4, remaining=(RENAMED,))
+    assert decision(tmp_path, record_for(*rounds, resumed))["actions"] == {}
 
 
 def test_an_ambiguous_handoff_stays_on_hold_until_a_new_original_record_proves_eligibility(tmp_path):
-    rounds = third_stall()
+    rounds = second_stall()
     handoff = rounds[-1]["recoveries"][0]
     revision = handoff.pop("revision")
     assert decision(tmp_path, record_for(*rounds))["actions"] == {PACKAGES: RECOVERY}
@@ -824,13 +824,13 @@ def test_an_ambiguous_handoff_stays_on_hold_until_a_new_original_record_proves_e
     assert decision(tmp_path, record_for(*rounds))["actions"] == {PACKAGES: RECOVERY}
 
 
-def test_only_a_third_stall_after_the_accepted_challenge_permits_an_investigation(tmp_path):
-    rounds = third_stall()
+def test_only_a_second_stall_after_the_accepted_challenge_permits_an_investigation(tmp_path):
+    rounds = second_stall()
     assert decision(tmp_path, record_for(*rounds))["actions"] == {PACKAGES: INVESTIGATE}
-    rounds[2]["challenges"] = []
+    rounds[1]["challenges"] = []
     assert_refused(run_cli(tmp_path, record_for(*rounds)), PACKAGES)
     early = stalled_reviews()
-    early[-1]["recoveries"] = [dict(recovery("open"), id=PACKAGES, round=3, attempts=3, revision=early[-1]["revision"])]
+    early[-1]["recoveries"] = [dict(recovery("open"), id=PACKAGES, round=2, attempts=1, revision=early[-1]["revision"])]
     assert decision(tmp_path, record_for(*early))["actions"] == {PACKAGES: RECOVERY}
 
 
@@ -839,27 +839,27 @@ def test_replaying_the_same_recovery_under_an_alias_cannot_renew_a_spent_reserva
     original = rounds[-1]["recoveries"][0]
     assert decision(tmp_path, record_for(*rounds))["actions"] == {PACKAGES: RESERVE_REPAIR}
     original["repair_reserved"] = True
-    replayed = review(5, remaining=(RENAMED,))
+    replayed = review(4, remaining=(RENAMED,))
     replayed["recoveries"] = [dict(
-        original, id=RENAMED, round=5, revision=replayed["revision"], repair_reserved=False,
+        original, id=RENAMED, round=4, revision=replayed["revision"], repair_reserved=False,
         confirmation=dict(original["confirmation"], revision=replayed["revision"]),
     )]
     result = decision(tmp_path, record_for(*rounds, replayed))
     assert result["open_ids"] == [PACKAGES]
-    assert result["actions"].get(PACKAGES) in (None, RECOVERY)
-    assert_refused(run_cli(tmp_path, record_for(*rounds, replayed, verified_repair(6))), PACKAGES)
+    assert result["actions"] == {}
+    assert decision(tmp_path, record_for(*rounds, replayed, verified_repair(5)))["result"] == BLOCKED
 
 
 def test_unrelated_work_preserves_a_stalled_defect_but_cannot_move_the_reserved_repair_to_a_later_round(tmp_path):
     rounds = confirmed_recovery()
     rounds[-1]["recoveries"][0]["repair_reserved"] = True
-    assert decision(tmp_path, record_for(*rounds, verified_repair(5)))["result"] == PASSED
-    unrelated = review(5, discovered=(MERGE,), remaining=(MERGE, PACKAGES))
+    assert decision(tmp_path, record_for(*rounds, verified_repair(4)))["result"] == PASSED
+    unrelated = review(4, discovered=(MERGE,), remaining=(MERGE, PACKAGES))
     saved = decision(tmp_path, record_for(*rounds, unrelated))
-    assert saved["actions"] == {MERGE: REPAIR, PACKAGES: RECOVERY}
-    late = review(6, attempted=(MERGE, PACKAGES), closed=(MERGE, PACKAGES))
+    assert saved["actions"] == {}
+    late = review(5, attempted=(MERGE, PACKAGES), closed=(MERGE, PACKAGES))
     late["repairs"][PACKAGES] = FINAL_APPROACH
-    assert_refused(run_cli(tmp_path, record_for(*rounds, unrelated, late)), PACKAGES)
+    assert decision(tmp_path, record_for(*rounds, unrelated, late))["result"] == BLOCKED
 
 
 def test_permits_one_authorized_repair_with_new_evidence_and_a_remaining_round(tmp_path):
@@ -867,14 +867,14 @@ def test_permits_one_authorized_repair_with_new_evidence_and_a_remaining_round(t
     handoff = rounds[-1]["recoveries"][0]
     record = record_for(*rounds)
     assert decision(tmp_path, record)["actions"] == {PACKAGES: RESERVE_REPAIR}
-    assert_refused(run_cli(tmp_path, record_for(*rounds, verified_repair(5))), PACKAGES)
+    assert_refused(run_cli(tmp_path, record_for(*rounds, verified_repair(4))), PACKAGES)
     handoff["repair_reserved"] = True
     reserved = decision(tmp_path, record)
     assert reserved["actions"] == {PACKAGES: RECOVERY}
     assert reserved["open_ids"] == [PACKAGES]
     assert reserved["result"] == FAILED
     assert decision(tmp_path, record, stdin=True) == reserved
-    verified = decision(tmp_path, record_for(*rounds, verified_repair(5)))
+    verified = decision(tmp_path, record_for(*rounds, verified_repair(4)))
     assert verified["result"] == PASSED
     assert verified["closed_ids"] == [PACKAGES]
 
@@ -921,7 +921,7 @@ def test_holds_missing_evidence_without_another_investigation_or_repair(tmp_path
     held = decision(tmp_path, record_for(*rounds))
     assert held["open_ids"] == [PACKAGES]
     assert held["actions"] == {PACKAGES: RECOVERY}
-    assert_refused(run_cli(tmp_path, record_for(*rounds, verified_repair(5))), PACKAGES)
+    assert_refused(run_cli(tmp_path, record_for(*rounds, verified_repair(4))), PACKAGES)
 
 
 def test_holds_missing_evidence_failed_repairs_and_recurrence_without_a_second_investigation(tmp_path):
@@ -931,27 +931,28 @@ def test_holds_missing_evidence_failed_repairs_and_recurrence_without_a_second_i
     confirmation = handoff.pop("confirmation")
     assert decision(tmp_path, record_for(*rounds))["actions"] == {PACKAGES: RECOVERY}
     handoff.update(confirmation=confirmation, repair_reserved=True)
-    failed = review(5, attempted=(PACKAGES,), remaining=(PACKAGES,))
+    failed = review(4, attempted=(PACKAGES,), remaining=(PACKAGES,))
     failed["repairs"][PACKAGES] = FINAL_APPROACH
-    repeated = review(6, discovered=(PACKAGES,), remaining=(RENAMED,))
+    repeated = review(5, discovered=(PACKAGES,), remaining=(RENAMED,))
     repeated["candidates"][0].update(id=RENAMED, category="regression")
-    repeated["recoveries"] = [dict(recovery("open"), round=6, id=RENAMED, attempts=3, revision=repeated["revision"])]
+    repeated["recoveries"] = [dict(recovery("open"), round=5, id=RENAMED, attempts=2, revision=repeated["revision"])]
     resumed = decision(tmp_path, record_for(*rounds, failed, repeated))
     assert resumed["open_ids"] == [PACKAGES]
-    assert resumed["actions"] == {PACKAGES: RECOVERY}
-    assert_refused(run_cli(tmp_path, record_for(*rounds, failed, repeated, verified_repair(7))), PACKAGES)
+    assert resumed["actions"] == {}
+    assert decision(tmp_path, record_for(*rounds, failed, repeated, verified_repair(6)))["result"] == BLOCKED
 
 
 def test_holds_a_failed_repair_without_a_second_investigation_or_another_repair(tmp_path):
     rounds = confirmed_recovery()
     rounds[-1]["recoveries"][0]["repair_reserved"] = True
-    failed = review(5, attempted=(PACKAGES,), remaining=(PACKAGES,))
+    failed = review(4, attempted=(PACKAGES,), remaining=(PACKAGES,))
     failed["repairs"][PACKAGES] = FINAL_APPROACH
     rounds.append(failed)
     held = decision(tmp_path, record_for(*rounds))
-    assert held["actions"] == {PACKAGES: RECOVERY}
+    assert held["result"] == BLOCKED
+    assert held["actions"] == {}
     assert held["open_ids"] == [PACKAGES]
-    assert_refused(run_cli(tmp_path, record_for(*rounds, verified_repair(6))), PACKAGES)
+    assert decision(tmp_path, record_for(*rounds, verified_repair(5)))["result"] == BLOCKED
 
 
 @pytest.mark.parametrize("problem", [
@@ -960,7 +961,7 @@ def test_holds_a_failed_repair_without_a_second_investigation_or_another_repair(
 def test_requires_a_changed_revision_the_authorized_approach_and_complete_verification(tmp_path, problem):
     rounds = confirmed_recovery()
     rounds[-1]["recoveries"][0]["repair_reserved"] = True
-    current = verified_repair(5)
+    current = verified_repair(4)
     assert decision(tmp_path, record_for(*rounds, current))["result"] == PASSED
     if problem == "same-revision":
         current["revision"] = current["prior_revision"]
@@ -986,34 +987,34 @@ def test_requires_a_changed_revision_the_authorized_approach_and_complete_verifi
 def test_holds_a_recurrence_under_an_alias_without_a_second_investigation(tmp_path):
     rounds = confirmed_recovery()
     rounds[-1]["recoveries"][0]["repair_reserved"] = True
-    partial = review(5, attempted=(PACKAGES,), closed=(PACKAGES,), discovered=(MERGE,), remaining=(MERGE,))
+    partial = review(4, attempted=(PACKAGES,), closed=(PACKAGES,), discovered=(MERGE,), remaining=(MERGE,))
     partial["repairs"][PACKAGES] = FINAL_APPROACH
-    returned = review(6, attempted=(MERGE,), closed=(MERGE,), discovered=(PACKAGES,), remaining=(RENAMED,))
+    returned = review(5, attempted=(MERGE,), closed=(MERGE,), discovered=(PACKAGES,), remaining=(RENAMED,))
     returned["candidates"][0].update(id=RENAMED, category="regression")
     resumed = decision(tmp_path, record_for(*rounds, partial, returned))
     assert resumed["recurrences"][PACKAGES] == 1
     assert resumed["open_ids"] == [PACKAGES]
-    assert resumed["actions"] == {PACKAGES: RECOVERY}
+    assert resumed["actions"] == {}
 
 
-def test_allows_a_verified_clean_eighth_verdict_and_forbids_a_ninth_review(tmp_path):
-    rounds = confirmed_recovery(7)
+def test_allows_a_verified_clean_fourth_verdict_and_forbids_a_fifth_review(tmp_path):
+    rounds = confirmed_recovery(3)
     rounds[-1]["recoveries"][0]["repair_reserved"] = True
-    clean = decision(tmp_path, record_for(*rounds, verified_repair(8)))
+    clean = decision(tmp_path, record_for(*rounds, verified_repair(4)))
     assert clean["result"] == PASSED
-    assert clean["round"] == 8
+    assert clean["round"] == 4
     assert not clean["can_review"]
-    failed = review(8, attempted=(PACKAGES,), remaining=(PACKAGES,))
+    failed = review(4, attempted=(PACKAGES,), remaining=(PACKAGES,))
     failed["repairs"][PACKAGES] = FINAL_APPROACH
     exhausted = decision(tmp_path, record_for(*rounds, failed))
     assert exhausted["result"] == BLOCKED
-    assert exhausted["round"] == 8
+    assert exhausted["round"] == 4
     assert exhausted["open_ids"] == [PACKAGES]
     assert not exhausted["can_review"]
     assert exhausted["actions"] == {}
-    ninth = decision(tmp_path, record_for(*rounds, failed, verified_repair(9)))
-    assert ninth["result"] == BLOCKED
-    assert ninth["open_ids"] == [PACKAGES]
+    fifth = decision(tmp_path, record_for(*rounds, failed, verified_repair(5)))
+    assert fifth["result"] == BLOCKED
+    assert fifth["open_ids"] == [PACKAGES]
 
 
 def test_keeps_a_single_review_closed_and_rejects_a_repair_with_no_verification_round(tmp_path):
@@ -1024,9 +1025,9 @@ def test_keeps_a_single_review_closed_and_rejects_a_repair_with_no_verification_
     assert not ended["can_review"]
     assert ended["actions"] == {}
     assert ended["open_ids"] == [PACKAGES]
-    available = decision(tmp_path, record_for(*confirmed_recovery(7)))
+    available = decision(tmp_path, record_for(*confirmed_recovery(3)))
     assert available["actions"] == {PACKAGES: RESERVE_REPAIR}
-    exhausted = decision(tmp_path, record_for(*confirmed_recovery(8)))
+    exhausted = decision(tmp_path, record_for(*confirmed_recovery(4)))
     assert exhausted["result"] == BLOCKED
     assert not exhausted["can_review"]
     assert exhausted["actions"] == {}
@@ -1035,33 +1036,29 @@ def test_keeps_a_single_review_closed_and_rejects_a_repair_with_no_verification_
 
 def test_legacy_failures_consume_the_same_verification_allowance_when_review_resumes(tmp_path):
     record = record_for(*confirmed_recovery())
-    record["legacy_attempts"] = [{"result": FAILED, "signature": f"install-attempt-{index}"} for index in range(3)]
     available = decision(tmp_path, record)
-    assert available["round"] == 7
+    assert available["round"] == 3
     assert available["actions"] == {PACKAGES: RESERVE_REPAIR}
-    record["legacy_attempts"].append({"result": FAILED, "signature": "install-attempt-3"})
+    record["legacy_attempts"] = [{"result": FAILED, "signature": "install-attempt-1"}]
     exhausted = decision(tmp_path, record)
-    assert exhausted["round"] == 8
+    assert exhausted["round"] == 4
     assert exhausted["result"] == BLOCKED
     assert exhausted["actions"] == {}
     assert not exhausted["can_review"]
 
 
-def test_a_second_return_requires_a_different_approach_from_the_last_verified_repair(tmp_path):
+def test_a_first_return_requires_a_different_approach_from_the_last_verified_repair(tmp_path):
     initial = review(1, discovered=(PACKAGES, MERGE), remaining=(PACKAGES, MERGE))
     first = review(2, attempted=(PACKAGES,), closed=(PACKAGES,), remaining=(MERGE,))
     returned = review(3, discovered=(PACKAGES,), remaining=(MERGE, PACKAGES))
-    second = review(4, attempted=(PACKAGES,), closed=(PACKAGES,), remaining=(MERGE,))
-    again = review(5, discovered=(PACKAGES,), remaining=(MERGE, PACKAGES))
-    for current in (returned, again):
-        current["candidates"][0]["category"] = "regression"
-    reassessment = dict(challenge("accepted"), id=PACKAGES, round=5)
-    again["challenges"] = [reassessment]
-    record = record_for(initial, first, returned, second, again)
+    returned["candidates"][0]["category"] = "regression"
+    reassessment = dict(challenge("accepted"), id=PACKAGES, round=3)
+    returned["challenges"] = [reassessment]
+    record = record_for(initial, first, returned)
     permitted = decision(tmp_path, record)
     assert permitted["actions"] == {PACKAGES: "repair", MERGE: "repair"}
-    assert permitted["stalls"][PACKAGES] == permitted["recurrences"][PACKAGES] == 2
-    reassessment["revised_approach"] = second["repairs"][PACKAGES]
+    assert permitted["stalls"][PACKAGES] == permitted["recurrences"][PACKAGES] == 1
+    reassessment["revised_approach"] = first["repairs"][PACKAGES]
     assert decision(tmp_path, record)["actions"] == {PACKAGES: "challenge", MERGE: "repair"}
 
 
@@ -1091,7 +1088,7 @@ def test_a_failed_check_can_cite_a_confirmed_unrelated_blocker_on_first_review(t
         rounds.append(following)
     result = decision(tmp_path, record_for(*rounds))
     assert result["round"] == len(rounds)
-    assert result["actions"] == {ENVIRONMENT: "repair"}
+    assert result["actions"] == {ENVIRONMENT: "challenge" if repeat else "repair"}
     assert result["stalls"] == {ENVIRONMENT: int(repeat)}
 
 
@@ -1143,7 +1140,7 @@ def test_a_verified_legacy_closure_counts_once_when_the_same_defect_returns(tmp_
     assert result["closed_ids"] == []
     assert result["recurrences"] == {MERGE: 0, PACKAGES: 1}
     assert result["stalls"] == {MERGE: 0, PACKAGES: 1}
-    assert result["actions"] == {MERGE: "repair", PACKAGES: "repair"}
+    assert result["actions"] == {MERGE: "repair", PACKAGES: "challenge"}
 
 
 @pytest.mark.parametrize("index,category", [(1, "suggestoin"), (2, "safety ")])

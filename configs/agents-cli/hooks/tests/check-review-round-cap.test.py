@@ -117,7 +117,7 @@ def assert_allowed(result):
 
 @pytest.mark.parametrize("reviewer", [SPEC, PLAN])
 @pytest.mark.parametrize("index", range(1, 10))
-def test_allows_a_third_document_review_and_refuses_a_ninth_despite_intervening_messages(tmp_path, reviewer, index):
+def test_allows_a_fourth_document_review_and_refuses_a_fifth_despite_intervening_messages(tmp_path, reviewer, index):
     context = save_review(tmp_path, reviewer, index)
     prompt = prompt_for(context)
     prior = {"type": "assistant", "message": {"content": [{
@@ -134,7 +134,7 @@ def test_allows_a_third_document_review_and_refuses_a_ninth_despite_intervening_
 
     assert decision["round"] == index
     assert not decision["can_review"]
-    if index <= 8:
+    if index <= 4:
         assert decision["result"] == "pending"
         assert reviewer in decision["pending_work"]
         assert_allowed(result)
@@ -143,8 +143,42 @@ def test_allows_a_third_document_review_and_refuses_a_ninth_despite_intervening_
         assert_held(result)
 
 
+def pending_timeout_review_after_saved_retry_fix(tmp_path):
+    context = save_review(tmp_path, PLAN, 4)
+    saved = Path(context["record"])
+    record = json.loads(saved.read_text())
+    _, second, third, final = record["rounds"]
+    second.update(attempted=[FINDING], repairs={FINDING: "Stop retries after three failures"})
+    timeout = "missing-invoice-timeout"
+    third.update(attempted=[FINDING], repairs={FINDING: "Share the retry counter across workers"},
+                 closed=[FINDING], remaining=[timeout])
+    third["specialists"][0]["evidence"] = "Retries stop after three failures but each request can hang"
+    third["candidates"] = [{
+        "id": timeout, "aliases": [], "category": "regression", "evidence": "A request can wait forever",
+        "ruling": "confirmed", "reason": "The retry loop has no request timeout",
+        "ruling_id": timeout, "ruling_round": 3, "ruling_revision": third["revision"],
+    }]
+    final.update(attempted=[timeout], repairs={timeout: "Limit each request to five seconds"}, remaining=[timeout])
+    saved.write_text(json.dumps(record))
+    return context
+
+
+def test_cli_resumes_the_last_review_after_a_saved_retry_limit_fix_left_a_timeout_open(tmp_path):
+    context = pending_timeout_review_after_saved_retry_fix(tmp_path)
+    decision = codex_decision(context)
+    assert decision["result"] == "pending"
+    assert decision["closed_ids"] == [FINDING]
+    assert decision["open_ids"] == ["missing-invoice-timeout"]
+    assert PLAN in decision["pending_work"]
+
+
+def test_hook_dispatches_the_last_reviewer_after_a_saved_retry_limit_fix_left_a_timeout_open(tmp_path):
+    context = pending_timeout_review_after_saved_retry_fix(tmp_path)
+    assert_allowed(dispatch(tmp_path, PLAN, prompt_for(context)))
+
+
 @pytest.mark.parametrize("reviewer", [SPEC, PLAN])
-@pytest.mark.parametrize("mode,index,limit", [("single", 2, 1), ("automatic", 9, 8)])
+@pytest.mark.parametrize("mode,index,limit", [("single", 2, 1), ("automatic", 5, 4)])
 def test_explains_which_document_review_exceeded_its_limit_and_how_to_preserve_open_work(
     tmp_path, reviewer, mode, index, limit,
 ):
@@ -174,9 +208,9 @@ def test_explains_which_document_review_exceeded_its_limit_and_how_to_preserve_o
 
 @pytest.mark.parametrize("case", ["wrong-round", "wrong-review", "missing-record", "invalid-record", "other-target"])
 def test_withholds_document_and_limit_details_when_an_excess_round_cannot_be_verified(tmp_path, case):
-    context = save_review(tmp_path, SPEC, 9)
+    context = save_review(tmp_path, SPEC, 5)
     if case == "wrong-round":
-        context["round"] = 8
+        context["round"] = 4
     elif case == "wrong-review":
         context["review_id"] = "refund"
     elif case == "missing-record":
@@ -194,10 +228,10 @@ def test_withholds_document_and_limit_details_when_an_excess_round_cannot_be_ver
     assert tmp_path.name not in output
     assert Path(context["document"]).name not in output
     assert "private billing evidence" not in output
-    assert not re.search(r"\b[89]\b", output)
+    assert not re.search(r"\b[45]\b", output)
 
 
-@pytest.mark.parametrize("index,expected", [(8, "pending"), (9, "blocked")])
+@pytest.mark.parametrize("index,expected", [(4, "pending"), (5, "blocked")])
 @pytest.mark.parametrize("transcript", [None, "restart.jsonl", "compact.jsonl", "unreadable"])
 def test_uses_the_saved_review_when_the_session_transcript_is_missing_compacted_or_unreadable(
     tmp_path, index, expected, transcript,
@@ -220,7 +254,7 @@ def test_uses_the_saved_review_when_the_session_transcript_is_missing_compacted_
 
 @pytest.mark.parametrize("transcript", [None, "restart.jsonl", "compact.jsonl", "unreadable"])
 def test_keeps_spent_rounds_across_restarts_compaction_and_path_aliases(tmp_path, transcript):
-    context = save_review(tmp_path, PLAN, 9)
+    context = save_review(tmp_path, PLAN, 5)
     alias = tmp_path / "plan_renamed.md"
     alias.symlink_to(context["document"])
     context["document"] = str(alias)
@@ -488,7 +522,7 @@ def test_leaves_other_tools_to_their_own_dispatch_rules(tmp_path, tool):
 
 @pytest.mark.parametrize("tool", ["spawn_agent", "collaborationspawn_agent"])
 def test_allows_codex_spawns_when_claude_would_deny_the_same_document_review(tmp_path, tool):
-    context = save_review(tmp_path, SPEC, 9)
+    context = save_review(tmp_path, SPEC, 5)
     prompt = prompt_for(context)
     payload = {
         "session_id": "01a22cac-a022-7872-a417-a5f1d687878f",
@@ -505,7 +539,7 @@ def test_allows_codex_spawns_when_claude_would_deny_the_same_document_review(tmp
 
 
 def test_allows_a_shell_command_reading_a_document_that_cannot_receive_another_review(tmp_path):
-    context = save_review(tmp_path, SPEC, 9)
+    context = save_review(tmp_path, SPEC, 5)
     payload = {
         "session_id": "97dcab3e-d1e4-48f0-aa8c-d067f343b7b1",
         "cwd": str(tmp_path),
