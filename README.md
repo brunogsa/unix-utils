@@ -10,7 +10,7 @@ Personal workstation setup and configuration.
 
 - [Testing](AGENTS.md#testing)
 
-- [Harness diary, backlog and reading list](docs/harness/README.md)
+- [Harness reading list](configs/agents-cli/READING-LIST.md)
 
 ## Companion repos
 

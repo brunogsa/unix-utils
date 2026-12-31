@@ -75,7 +75,7 @@ Paths in this table start at [`configs/agents-cli/`](configs/agents-cli/). Chang
 
 Use the [skill taxonomy](configs/agents-cli/skills/skill-standards/references/skill-taxonomy.md) when creating or reorganizing skills or deciding what to share.
 
-Edit the [harness diary and backlog](docs/harness/README.md) only at Bruno's request or with his prior approval.
+Edit the harness backlog in `configs/agents-cli/BACKLOG.md` or the [reading list](configs/agents-cli/READING-LIST.md) only at Bruno's request or with his prior approval.
 
 ## Editing configuration
 
