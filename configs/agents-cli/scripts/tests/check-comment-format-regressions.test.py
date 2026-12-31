@@ -20,16 +20,6 @@ import pytest
 
 SCRIPT = Path(__file__).parent.parent / "check-comment-format-regressions.py"
 
-# unix-utils repo root: this test file's own checkout,
-# four levels above scripts/tests/.
-REPO_ROOT = Path(__file__).resolve().parents[4]
-
-TYPESCRIPT = (
-    REPO_ROOT
-    / "configs/agents-cli/tools/doc-format"
-    / "node_modules/typescript"
-)
-
 # A comment line wider than the checker's 64-char WIDTH
 # limit, so any file carrying it violates for one reason.
 OVERWIDE_COMMENT = (
@@ -186,11 +176,6 @@ def test_tracked_file_deleted_from_the_worktree_is_skipped(repo):
     assert result.returncode == 0
 
 
-@pytest.mark.skipif(
-    not TYPESCRIPT.is_dir(),
-    reason="check-comment-format.py needs typescript for .js/.ts files; "
-    "run install.sh to bootstrap it",
-)
 def test_this_repo_passes_its_own_comment_format_gate():
     """The gate run for real, over this repo's own checkout."""
     result = subprocess.run(
