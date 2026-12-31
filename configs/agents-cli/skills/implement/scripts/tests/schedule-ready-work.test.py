@@ -965,6 +965,19 @@ class TestManagedLaunchLimits:
         assert not (estimated.home / "foreign-launch").exists()
 
 
+class TestPythonLaunchBoundaries:
+    @pytest.mark.parametrize("options", [["-B", "-m", "pytest"], ["-Bmpytest"]], ids=["separate", "attached"])
+    def test_holds_serial_pytest_without_an_estimate(self, estimated, options):
+        del estimated.request["estimates"]
+        suite = Path(estimated.workers[1]["path"]) / "test_payments.py"
+        suite.write_text("from pathlib import Path\ndef test_payments():\n    (Path.home() / 'started').touch()\n")
+        result = estimated.heavy(1, sys.executable, *options, "-n0", suite.name, kind="cpu")
+
+        assert result["status"] == "held", result
+        assert result["exit"] is None
+        assert not (estimated.home / "started").exists()
+
+
 class TestManagedWorkerEstimates:
     def test_hold_the_checkout_runner_before_launch_when_task_estimates_are_absent(self, estimated, parallel_runner):
         del estimated.request["estimates"]

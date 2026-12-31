@@ -210,6 +210,35 @@ class TestManagedLaunchLimits:
         assert not (checkout / "invocations").exists()
 
 
+class TestPythonLaunchBoundaries:
+    @pytest.fixture(params=[("-B", "-IW", "ignore"), ("-IX", "dev")], ids=["warnings", "dev"])
+    def launcher(self, request):
+        return [sys.executable, *request.param]
+
+    def test_refuses_the_checkout_runner_without_an_estimate(self, checkout, checkout_runner, launcher):
+        result = run(request(checkout, command=[*launcher, *checkout_runner, "-n8"]))
+
+        assert result.returncode == 125, result.stderr
+        assert not (checkout / "invocations").exists()
+
+    def test_limits_the_checkout_runner_to_the_pr_estimate(self, checkout, checkout_runner, completed_plan, launcher):
+        command = [*launcher, *checkout_runner, "-n8"]
+        result = run(managed_request(checkout, command, completed_plan))
+
+        assert result.returncode == 0, result.stderr
+        assert runner_calls(checkout) == [[*checkout_runner[1:], "-n8", "--maxprocesses=2"]]
+
+    def test_refuses_a_foreign_runner_without_a_snapshot(self, checkout, checkout_runner, launcher):
+        foreign = checkout.parent / "other" / checkout_runner[0]
+        foreign.parent.mkdir(parents=True)
+        shutil.copy2(checkout / checkout_runner[0], foreign)
+        command = [*launcher, str(foreign), *checkout_runner[1:], "-n8"]
+        result = run(request(checkout, command=command))
+
+        assert result.returncode == 125, result.stderr
+        assert not (checkout / "invocations").exists()
+
+
 class TestManagedWorkerEstimates:
     @pytest.mark.parametrize("prefix", [[], [sys.executable]], ids=["direct", "python"])
     def test_refuses_the_checkout_runner_without_an_estimate(self, checkout, checkout_runner, prefix):
