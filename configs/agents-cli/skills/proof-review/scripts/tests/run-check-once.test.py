@@ -153,6 +153,63 @@ def runner_calls(checkout):
     return [json.loads(line) for line in (checkout / "invocations").read_text().splitlines()]
 
 
+class TestManagedLaunchLimits:
+    @pytest.fixture
+    def installed_runner(self, checkout, child_process_env):
+        harness = checkout / "configs/agents-cli"
+        for relative in (
+            "run-tests.py", "conftest.py", "scripts/git_ignored.py",
+            "lib/machine/admitted_pytest.py", "lib/machine/machine_capacity.py",
+        ):
+            target = harness / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(RUNNER.parents[3] / relative, target)
+        gate = harness / "scripts/check-machine-headroom.py"
+        gate.write_text("#!/bin/sh\necho HEADROOM=GO\n")
+        gate.chmod(0o755)
+        (harness / "test_payments.py").write_text(
+            "import os, pathlib\n"
+            "def test_payments():\n"
+            "    (pathlib.Path.home() / 'workers').write_text(os.environ['PYTEST_XDIST_WORKER_COUNT'])\n"
+        )
+        return child_process_env({"HOME": str(checkout.parent), "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}"})
+
+    @pytest.mark.parametrize("source", ["override", "project"])
+    def test_keeps_the_lower_pytest_worker_limit(self, checkout, completed_plan, source, installed_runner):
+        options = ["-o", "addopts=--maxprocesses=1"]
+        if source == "project":
+            (checkout / "configs/agents-cli/pytest.ini").write_text("[pytest]\naddopts = --maxprocesses=1\n")
+            options = []
+        command = ["./configs/agents-cli/run-tests.py", "configs/agents-cli/test_payments.py", "--", *options, "-n8"]
+        result = run(managed_request(checkout, command, completed_plan), env=installed_runner)
+
+        assert result.returncode == 0, result.stderr
+        assert (checkout.parent / "workers").read_text() == "1"
+
+    def test_refuses_combined_python_flags_without_an_estimate(self, checkout, checkout_runner):
+        command = [sys.executable, "-IB", *checkout_runner, "-n8"]
+        result = run(request(checkout, command=command))
+
+        assert result.returncode == 125, result.stderr
+        assert not (checkout / "invocations").exists()
+
+    def test_applies_the_worker_limit_after_the_runner_separator(self, checkout, checkout_runner, completed_plan):
+        command = [sys.executable, "--", *checkout_runner, "-n8"]
+        result = run(managed_request(checkout, command, completed_plan))
+
+        assert result.returncode == 0, result.stderr
+        assert runner_calls(checkout) == [[*checkout_runner[1:], "-n8", "--maxprocesses=2"]]
+
+    def test_refuses_a_runner_from_another_checkout(self, checkout, checkout_runner, completed_plan):
+        foreign = checkout.parent / "other" / checkout_runner[0]
+        foreign.parent.mkdir(parents=True)
+        shutil.copy2(checkout / checkout_runner[0], foreign)
+        result = run(managed_request(checkout, [str(foreign), *checkout_runner[1:], "-n8"], completed_plan))
+
+        assert result.returncode == 125, result.stderr
+        assert not (checkout / "invocations").exists()
+
+
 class TestManagedWorkerEstimates:
     @pytest.mark.parametrize("prefix", [[], [sys.executable]], ids=["direct", "python"])
     def test_refuses_the_checkout_runner_without_an_estimate(self, checkout, checkout_runner, prefix):

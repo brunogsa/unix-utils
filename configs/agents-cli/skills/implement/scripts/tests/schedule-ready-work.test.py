@@ -902,6 +902,69 @@ def test_keep_worker_reservations_after_launcher_exit_until_make_finishes(estima
     assert launch_probe(estimated, 2) == ("finished", True)
 
 
+class TestManagedLaunchLimits:
+    @pytest.fixture
+    def direct_suite(self, estimated):
+        suite = Path(estimated.workers[1]["path"]) / "test_payments.py"
+        suite.write_text(
+            "from pathlib import Path\n"
+            "def test_payments():\n"
+            "    (Path.home() / 'started').touch()\n"
+        )
+        return suite.name
+
+    @pytest.mark.parametrize("kind, workers", [("cpu", "0"), ("xdist", "2")], ids=["serial", "parallel"])
+    def test_holds_direct_pytest_without_an_estimate(self, estimated, direct_suite, kind, workers):
+        del estimated.request["estimates"]
+        result = estimated.heavy(1, sys.executable, "-m", "pytest", f"-n{workers}", direct_suite, kind=kind)
+
+        assert result["status"] == "held", result
+        assert result["exit"] is None
+        assert not (estimated.home / "started").exists()
+
+    @pytest.mark.parametrize("kind, workers", [("cpu", "0"), ("xdist", "2")], ids=["serial", "parallel"])
+    def test_reports_requested_and_estimated_workers_for_direct_pytest(self, estimated, direct_suite, kind, workers):
+        command = [sys.executable, "-m", "pytest", f"-n{workers}", direct_suite]
+        result = subprocess.run(
+            [sys.executable, SCHEDULER, "heavy", "1", kind, "--", *command],
+            cwd=estimated.repo, env=estimated.env, input=json.dumps(estimated.request),
+            capture_output=True, text=True, timeout=30,
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout) == {"status": "finished", "exit": 0}, result.stderr
+        assert (estimated.home / "started").exists()
+        assert f"requested_workers={workers}" in result.stderr.split()
+        assert "estimated_workers=1" in result.stderr.split()
+
+    @pytest.mark.parametrize("source", ["override", "project"])
+    def test_keeps_the_lower_pytest_worker_limit(self, estimated, parallel_runner, source):
+        estimated.request["estimates"]["1"] = estimate(cpu=2)
+        harness = parallel_runner / "configs/agents-cli"
+        options = ["-o", "addopts=--maxprocesses=1"]
+        if source == "project":
+            (harness / "pytest.ini").write_text("[pytest]\naddopts = --maxprocesses=1\n")
+            options = []
+        result = estimated.heavy(
+            1, "./configs/agents-cli/run-tests.py", "configs/agents-cli/test_capacity.py", "--", *options, "-n8",
+            kind="xdist",
+        )
+
+        assert result == {"status": "finished", "exit": 0}, result
+        assert (estimated.home / "allocation").read_text().split()[1] == "1"
+
+    @pytest.mark.parametrize("kind, workers", [("cpu", "-n0"), ("xdist", "-n2")], ids=["cpu", "xdist"])
+    def test_holds_a_runner_from_another_checkout(self, estimated, kind, workers):
+        runner = estimated.repo / "configs/agents-cli/run-tests.py"
+        runner.parent.mkdir(parents=True)
+        executable(runner, '#!/bin/sh\ntouch "$HOME/foreign-launch"\n')
+        result = estimated.heavy(1, str(runner), "test_payments.py", "--", workers, kind=kind)
+
+        assert result["status"] == "held", result
+        assert result["exit"] is None
+        assert not (estimated.home / "foreign-launch").exists()
+
+
 class TestManagedWorkerEstimates:
     def test_hold_the_checkout_runner_before_launch_when_task_estimates_are_absent(self, estimated, parallel_runner):
         del estimated.request["estimates"]
