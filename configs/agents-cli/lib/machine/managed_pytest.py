@@ -57,8 +57,7 @@ def checkout_runner(*, command, path):
 
 def runner_options(options):
     for option in options:
-        workers = re.fullmatch(r"-[qvsxlVhdf]+n(.*)", option)
-        yield "-n" + workers[1] if workers else option
+        yield re.sub(r"^-[qvsxlVhdf]+(?=[no])", "-", option)
 
 
 def parallel_count(options, *, default=None):
@@ -104,7 +103,7 @@ def pytest_flags(*, command, require_separator):
 
 def overridden_defaults(options):
     admission = runpy.run_path(str(Path(__file__).resolve().parents[2] / RUNNER.name))
-    arguments = iter(options)
+    arguments = runner_options(options)
     addopts = ""
     for option in arguments:
         override = admission["ini_override"](option, arguments=arguments)
