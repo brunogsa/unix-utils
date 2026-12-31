@@ -14,12 +14,12 @@ from typing import NamedTuple
 from atomic_write import write_text_atomically
 from repair_check import choose_repair
 
-HARNESS = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(HARNESS / "lib"))
-sys.path.insert(0, str(HARNESS / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from machine.managed_pytest import checkout_runner, limited_runner, task_cpu, worker_request
 
 
+HARNESS = Path(__file__).resolve().parents[3]
 UNAVAILABLE = 125
 
 
