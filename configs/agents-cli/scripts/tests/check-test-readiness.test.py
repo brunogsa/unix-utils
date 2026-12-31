@@ -334,20 +334,25 @@ class TestReadinessRepairs:
         provide_packages(tmp_path / "packages/node_tools", tmp_path / "packages/doc-format")
         monkeypatch.setenv("HOLD_FIRST", "1")
         command = [sys.executable, checkout / CHECK, *PREPARE, METRICS_SUITE]
+
+        def run_second_preparation():
+            with subprocess.Popen(command, cwd=checkout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as second:
+                try:
+                    second.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    pass
+                finally:
+                    (tmp_path / "release").touch()
+                    second_output, _ = second.communicate(timeout=10)
+            return second_output
+
         with subprocess.Popen(command, cwd=checkout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as first:
             try:
                 deadline = time.monotonic() + 10
                 while not (tmp_path / "installing").exists():
                     assert first.poll() is None and time.monotonic() < deadline, "npm never started"
                     time.sleep(0.02)
-                with subprocess.Popen(command, cwd=checkout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as second:
-                    try:
-                        second.wait(timeout=3)
-                    except subprocess.TimeoutExpired:
-                        pass
-                    finally:
-                        (tmp_path / "release").touch()
-                        second_output, _ = second.communicate(timeout=10)
+                second_output = run_second_preparation()
                 assert len((tmp_path / "calls").read_text().splitlines()) == 1, second_output
             finally:
                 (tmp_path / "release").touch()
@@ -375,12 +380,13 @@ modules = Path({str(modules)!r})
         assert not (tmp_path / "calls").exists(), result.stdout
         assert result.returncode != 0
 
+    @staticmethod
     @pytest.mark.parametrize("suite,original,replacement,missing", [
         ("tests/conftest-dotted-stem.test.py", '("conftest.py", "pytest.ini",', '("pytest.ini",', "conftest.py"),
         ("scripts/tests/runner-config.test.py", '(helper, Path("lib/machine/machine_capacity.py"))',
          '(Path("lib/machine/machine_capacity.py"),)', "scripts/git_ignored.py"),
     ])
-    def test_only_files_actually_copied_into_isolated_fixtures_count(self, checkout, suite, original, replacement, missing):
+    def test_only_files_actually_copied_into_isolated_fixtures_count(checkout, suite, original, replacement, missing):
         source = checkout / suite
         text = source.read_text()
         assert original in text
