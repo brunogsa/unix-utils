@@ -17,13 +17,13 @@ The diagram and pseudo-code show the same workflow. Pseudo-code comments use the
 
 ## Flowchart
 
-The [prepare-review-context flowchart](../../prepare-review-context/SKILL.md) shows how to prepare the shared comparison.
+The [prepare-review-context flowchart](../../../internal-skills/prepare-review-context/SKILL.md) shows how to prepare the shared comparison.
 
 ```mermaid
 flowchart TD
   n1(["1. Start an instruction review"]):::start
   n2{"2. Step 1 · Did the caller supply prepared context?"}:::gate
-  n2a["2a. Pin revisions and run /prepare-review-context to prepare the comparison"]:::skill
+  n2a["2a. Pin revisions and use prepare-review-context to prepare the comparison"]:::skill
   n3{"3. Is the context complete and for this comparison?"}:::gate
   n3a(["3a. Report preparation failure and stop"])
   n4["4. Step 2 · Check the diff against applicable base rules"]
@@ -66,7 +66,7 @@ Each function describes an action the orchestrator takes. You cannot run this ps
 def review_instructions(prepared_context, standalone):
     # 2. Step 1 · Check for caller-supplied context.
     if prepared_context is None:
-        # 2a. Pin the revisions and run /prepare-review-context.
+        # 2a. Pin the revisions and use prepare-review-context.
         prepared_context = prepare_with_review_common(resolve_revisions())
 
     # 3. Confirm the prepared comparison matches the requested scope.

@@ -29,12 +29,14 @@ lines-budget: off
 
 ### Pin and review
 
+Use [collect-review-intent](../../../internal-skills/collect-review-intent/SKILL.md) once for the pinned snapshot.
+
 ~~~mermaid
 flowchart TD
   start(["1. Review a GitHub pull request"]):::start
   pin["2. Read metadata and pin the clone and full patch"]
   pinned{"3. PR open and snapshot pinned?"}:::gate
-  restore["4. Verify local scratchpad history and collect intent and CI"]:::changed
+  restore["4. Verify local scratchpad history, use collect-review-intent and collect CI"]:::changed
   valid{"4a. Prior identity and revision verified or first run?"}:::gate
   resume["4b. Resume pending work in place or keep the prior result and holds"]:::state
   fresh["4c. Save a fresh ID and session path for one assessment with prior evidence"]:::state

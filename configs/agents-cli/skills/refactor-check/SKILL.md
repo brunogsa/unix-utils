@@ -19,7 +19,7 @@ Standalone reviews cover unpushed commits and staged, unstaged, and untracked fi
 
 Use TDD's local cleanup for changes still in progress. Run this check mid-task only to prevent obvious widespread duplication or inconsistent naming from spreading.
 
-When a review coordinator calls this skill, it supplies the [prepared inputs and output path](../prepare-review-context/SKILL.md). Start at step 2 and use the supplied diff, comparison scope, rules, and available measurements.
+When a review coordinator calls this skill, it supplies the [prepared inputs and output path](../../internal-skills/prepare-review-context/SKILL.md). Start at step 2 and use the supplied diff, comparison scope, rules, and available measurements.
 
 The coordinator handles retries and validates the output. When different parts of the repository follow different conventions, tell the coordinator so it can route the Scout for follow-up.
 

@@ -46,7 +46,7 @@ Use [testing-review](../testing-review/SKILL.md) to check which behaviors the te
 
 For a standalone review, search the working tree, including untracked tests. For a prepared review, search the entire tree at the supplied commit. Both count tests that predate the change.
 
-When `/quality-gate` calls this skill, the coordinator supplies the [prepared inputs and output path](../prepare-review-context/SKILL.md) and the selected plan and task IDs.
+When `/quality-gate` calls this skill, the coordinator supplies the [prepared inputs and output path](../../internal-skills/prepare-review-context/SKILL.md) and the selected plan and task IDs.
 
 It also supplies the result or error from checking the whole branch for unplanned tests.
 
@@ -102,7 +102,7 @@ Spawn a single `agent(subAgent=test-reviewer, title=Planned-test presence check)
 
 The session requesting the review often wrote the tests. [The dispatch rules](../dispatch-and-verify-agent/SKILL.md) require a fresh context to guard against that bias.
 
-Use the [shared report-only contract](../prepare-review-context/SKILL.md) for the dispatch.
+Use the [shared report-only contract](../../internal-skills/prepare-review-context/SKILL.md) for the dispatch.
 
 Include the resolved plan path, task-ids with status markers, base ref, `$VERDICT_PATH`, absolute path to §5's matching procedure and §6's report schema in the prompt.
 

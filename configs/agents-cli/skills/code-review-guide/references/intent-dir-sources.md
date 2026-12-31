@@ -8,7 +8,7 @@ Read the `.md` files in one intent directory for the business goal. Skip `broken
 
 ## No dir passed
 
-Pass the PR metadata and parent PRs in the stack to [collect-review-intent](../../collect-review-intent/SKILL.md) and ask for the intent directory.
+Pass the PR metadata and parent PRs in the stack to [collect-review-intent](../../../internal-skills/collect-review-intent/SKILL.md) and ask for the intent directory.
 
 If only some sources load, keep the ones you received. If the request fails, report the error and the working directory.
 

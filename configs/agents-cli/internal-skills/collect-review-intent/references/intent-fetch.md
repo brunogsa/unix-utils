@@ -9,7 +9,7 @@ Run the first pass in a fresh intent directory. Otherwise, files from earlier ru
 Run the second pass only if the caller found no stated need in the first pass. It fetches project or epic details for the saved tickets.
 
 ```bash
-~/unix-utils/configs/agents-cli/skills/collect-review-intent/scripts/fetch-issue-context.py \
+~/unix-utils/configs/agents-cli/internal-skills/collect-review-intent/scripts/fetch-issue-context.py \
   --intent-dir "$work_dir/intent" --follow-ups-only
 ```
 
