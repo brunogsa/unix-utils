@@ -257,6 +257,38 @@ def test_runner_reports_missing_metrics_before_launching_pytest(checkout, tmp_pa
     assert not (checkout / "started").exists()
 
 
+class TestParserReadiness:
+    @pytest.mark.parametrize("name", [
+        "coverage-no-executable-code", "mutation-run", "jest-related-specs", "executable-code",
+    ])
+    def test_focused_parser_suites_require_a_working_typescript_parser(self, checkout, name):
+        suite = f"scripts/tests/quality-metrics-{name}.test.py"
+        shutil.copy2(HARNESS / suite, checkout / suite)
+        modules = checkout / METRICS / "node_modules"
+        compiler = modules / ".bin/tsc"
+        compiler.parent.mkdir(parents=True)
+        executable(compiler, "#!/bin/sh\nexit 0\n")
+        parser = modules / "typescript/index.js"
+        parser.parent.mkdir()
+        parser.write_text("exports.ScriptTarget = { Latest: 99 }; exports.createSourceFile = () => undefined;")
+
+        broken = check(checkout, suite)
+        assert broken.returncode != 0, broken.stdout
+        assert "TypeScript" in broken.stdout
+        assert METRICS in broken.stdout
+        assert all(tool not in broken.stdout for tool in EXECUTABLES), broken.stdout
+
+        compiler.unlink()
+        parser.write_text("""
+exports.ScriptTarget = { Latest: 99 };
+exports.SyntaxKind = { 265: 'InterfaceDeclaration' };
+exports.isExportDeclaration = () => false;
+exports.createSourceFile = () => ({ parseDiagnostics: [], statements: [{ kind: 265 }] });
+""")
+        ready = check(checkout, suite)
+        assert ready.returncode == 0, ready.stdout
+
+
 class TestReadinessRepairs:
     @pytest.mark.parametrize("name,required", [
         ("dead-code", ("knip",)),
