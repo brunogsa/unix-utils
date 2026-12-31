@@ -9,7 +9,7 @@ import sys
 from lib.hook_vendor_adapter import DECISION_DENY, hook_call_of, read_payload_or_empty
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from review.decisions import decide, round_limit
+from review.decisions import round_limit, saved_decision
 from review.history import parse_json, validate_record
 
 CLAUDE_AGENT_TOOL = "Agent"
@@ -79,7 +79,7 @@ def document_history(context, document):
 
 def round_denial(*, history, reviewer, requested_round):
     denial = "Dispatch only an outstanding reviewer in the authorized pending round."
-    decision = decide(history)
+    decision = saved_decision(history)
     if decision.round != requested_round or not history.rounds:
         return denial
     current = history.rounds[-1]

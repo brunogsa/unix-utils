@@ -143,13 +143,12 @@ def _saved_history(record):
         raise WatchStateError(f"Invalid saved review record: {error}") from error
 
 
-def _check_new_record(record):
+def _check_new_record(record, *, saved=None):
     history = _saved_history(record)
     if history.rounds_spent > round_limit(history):
         raise WatchStateError(f"Review {history.assignment.review_id} exceeds its allowance")
-    if not history.rounds or history.rounds[-1].verdict != "pass":
-        return
-    if proposed_decision(history).result != "pass" and saved_decision(history).result == "pass":
+    decision = proposed_decision(history, saved=saved)
+    if decision.result == "blocked" and decision != saved_decision(history):
         raise WatchStateError(f"Review {history.assignment.review_id} requires current repair evidence")
 
 
@@ -293,9 +292,10 @@ def _check_assignment_update(*, saved, progress):
 def _check_record_update(*, saved, record):
     if record == saved:
         return
-    if not can_update(_saved_history(saved)):
+    previous_history = _saved_history(saved)
+    if not can_update(previous_history):
         raise WatchStateError("The saved review has spent its allowance")
-    _check_new_record(record)
+    _check_new_record(record, saved=previous_history)
     expected = dict(saved["assignment"], revision=record["assignment"]["revision"])
     if record["assignment"] != expected:
         raise WatchStateError(f"Cannot replace review {expected['review_id']}")
@@ -327,7 +327,7 @@ def _check_late_evidence(*, saved, previous, updated):
 def _check_receipts(*, history, previous, updated, action):
     if len(updated) < len(previous):
         raise WatchStateError(f"Cannot discard a {action} for {history.assignment.review_id}")
-    decision = proposed_decision(history)
+    decision = saved_decision(history)
     for index, receipt in enumerate(updated):
         if index < len(previous) and receipt == previous[index]:
             continue

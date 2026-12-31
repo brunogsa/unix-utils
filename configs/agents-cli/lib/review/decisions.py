@@ -159,7 +159,21 @@ def _repair_objection(*, defect: _Defect, key: str, current: ReviewRound, histor
     return None
 
 
-def _review_repairs(*, defects: dict[str, _Defect], current: ReviewRound, history: History) -> list[str]:
+def _saved_closures(saved: History | None) -> set[tuple[int, str]]:
+    if saved is None or saved.assignment.mode != "automatic":
+        return set()
+    challenged: set[str] = set()
+    closures = set()
+    for current in saved.rounds:
+        if current.verdict != "fail" or any(current.outstanding_results(saved.assignment)):
+            break
+        closures.update((current.index, key) for key in current.closed if key not in challenged)
+        challenged.update(entry.id for entry in current.challenges)
+    return closures
+
+
+def _review_repairs(*, defects: dict[str, _Defect], current: ReviewRound, history: History,
+                    saved_closures: set[tuple[int, str]]) -> list[str]:
     reasons = []
     for key in current.attempted:
         defect = defects.get(key)
@@ -167,7 +181,8 @@ def _review_repairs(*, defects: dict[str, _Defect], current: ReviewRound, histor
             reasons.append(f"{key} requires an open defect before repair")
             continue
         objection = _repair_objection(defect=defect, key=key, current=current, history=history)
-        if objection:
+        was_verified = (current.index, key) in saved_closures and defect.action() == _Action.CHALLENGE
+        if objection and not was_verified:
             reasons.append(objection)
             continue
         if current.verdict != "pending":
@@ -267,12 +282,13 @@ def _check_outcomes(*, defects: dict[str, _Defect], current: ReviewRound) -> lis
     return reasons
 
 
-def _replay(history: History, *, policy: _Policy) -> tuple[dict[str, _Defect], tuple[str, ...]]:
+def _replay(history: History, *, policy: _Policy, saved: History | None) -> tuple[dict[str, _Defect], tuple[str, ...]]:
     reasons = []
     defects = _legacy_defects(history, policy=policy)
     legacy_count = len(history.legacy_attempts)
+    saved_closures = _saved_closures(saved)
     for current in history.rounds:
-        reasons.extend(_review_repairs(defects=defects, current=current, history=history))
+        reasons.extend(_review_repairs(defects=defects, current=current, history=history, saved_closures=saved_closures))
         if current.verdict == "pending":
             break
         findings = _review_findings(defects=defects, current=current,
@@ -333,8 +349,8 @@ def _summarize_defects(defects: Mapping[str, _Defect]) -> _DefectSummary:
     )
 
 
-def _evaluate(history: History, *, policy: _Policy) -> Decision:
-    defects, reasons = _replay(history, policy=policy)
+def _evaluate(history: History, *, policy: _Policy, saved: History | None = None) -> Decision:
+    defects, reasons = _replay(history, policy=policy, saved=saved)
     limit = round_limit(history, policy=policy)
     summary = _summarize_defects(defects)
     result = _outcome(history=history, reasons=reasons, limit=limit)
@@ -369,8 +385,8 @@ def _evaluate(history: History, *, policy: _Policy) -> Decision:
     )
 
 
-def proposed_decision(history: History) -> Decision:
-    return _evaluate(history, policy=_CURRENT)
+def proposed_decision(history: History, *, saved: History | None = None) -> Decision:
+    return _evaluate(history, policy=_CURRENT, saved=saved)
 
 
 def decide(history: History) -> Decision:
@@ -380,7 +396,7 @@ def decide(history: History) -> Decision:
 
 
 def saved_decision(history: History) -> Decision:
-    decision = proposed_decision(history)
+    decision = proposed_decision(history, saved=history)
     if decision.result != "blocked" or not history.rounds:
         return decision
     if history.assignment.mode != "automatic":
