@@ -1,8 +1,8 @@
 # Run heavy commands
 
-Use the [current scheduler and snapshot](scheduling.md) for each launch. Run cheap checks first. Use the [task estimate](../../../formats/plan/references/plan-task-details-and-decisions.md#task-fields) for the next heavy command. In `estimates`, key each entry by task number and use positive whole numbers for CPU workers and memory in MiB. Estimate older tasks from similar work.
+Use the [current scheduler](scheduling.md) for each launch. Run cheap checks first. Copy the [task estimate](../../../formats/plan/references/plan-task-details-and-decisions.md#task-fields) for the next heavy command into the [worker snapshot](../../../formats/worker-estimates.md). Estimate older tasks from similar work.
 
-Keep estimates separate from `tasks` so a revised estimate leaves the assignment intact. Add `"slot": "payments-db"` only for exclusive access to that database. Use one [slot name](../scripts/heavy_capacity.py) across the repository's worktrees. Even full unix-utils suites can overlap when resources permit.
+Use one [slot name](../scripts/heavy_capacity.py) across the repository's worktrees when a command requires exclusive access. Even full unix-utils suites can overlap when resources permit.
 
 ## Check capacity
 
@@ -24,7 +24,11 @@ The user-wide decision lock is nonblocking. Probe, wait and launch outside it. R
 
 ## Launch scheduled commands
 
-For scheduled unix-utils tests, verify the assignment and pass an explicit worker count to xdist. Count descendants once. [Pytest reuses the scheduler's slots](../../../conftest.py) within the task allowance.
+For scheduled unix-utils tests, verify the assignment and use its own checkout runner. Include the task's estimate for both the runner and direct pytest, even for serial execution. Pass an explicit worker count after the runner's `--` or directly to pytest. Use `-n0` with `cpu` for serial execution.
+
+[Pytest reuses the scheduler's slots](../../../conftest.py) within the task allowance. A smaller configured worker limit wins.
+
+Compare `requested_workers` and `estimated_workers` with the runner's `CAPACITY` line for grants and waits. Once the tasks finish, keep their estimates for [shared checks](../../proof-review/SKILL.md).
 
 For `heavy`, keep the request’s `prs` with active PRs marked `pending`. Keep all task scopes. For each active ID in the `status` response, copy `prs[label].workers[str(id)]` into `active` once. Verify and refresh only its task tip. Include any other active workers.
 
@@ -41,7 +45,7 @@ python=$(python3 -c 'import sys; print(sys.executable)')
 
 Check `status: finished` and the child's `exit`. Command output goes to stderr. On `held`, report the reason and queue only the unstarted command.
 
-If the task outgrows its estimate, pause at the next safe checkpoint. Keep the worktree and edits, release idle resources and record the revised estimate in the tasklist. Refresh the snapshot and retry with the same assignment when capacity allows. Check the previous result before retrying any interrupted command.
+If the task outgrows its estimate, pause at the next safe checkpoint. Keep the worktree and edits, release idle resources and revise the task estimate in the tasklist and snapshot. Check the previous result before retrying with the same assignment when capacity allows.
 
 For `heavy` only, optional `attempts` allows 1 to 20 tries. Use positive `retry_seconds` up to 60 and `timeout_seconds` up to 120 for the headroom probe. Recheck readiness when capacity changes.
 

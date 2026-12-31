@@ -94,6 +94,250 @@ def repair_request(checkout, *flags, **fields):
     return args
 
 
+@pytest.fixture
+def checkout_runner(checkout):
+    runner = checkout / "configs/agents-cli/run-tests.py"
+    runner.parent.mkdir(parents=True)
+    runner.write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, sys\n"
+        "with open('invocations', 'a') as output:\n"
+        "    print(json.dumps(sys.argv[1:]), file=output)\n"
+    )
+    runner.chmod(0o755)
+    return ["./configs/agents-cli/run-tests.py", "test_payments.py", "--"]
+
+
+@pytest.fixture
+def completed_plan(checkout):
+    plan = checkout.parent / "plan_payments.md"
+    plan.write_text("""## Task Breakdown
+
+### 8. [Done] Validate payments
+
+**Depends on**: none
+
+### 9. [Done] Publish payments
+
+**Depends on**: none
+
+### 10. [Done] Export invoices
+
+**Depends on**: none
+
+## PR Breakdown
+
+Mode: merge
+
+7. **PR-7** - Payments. Tasks: 8, 9. Depends on: none.
+8. **PR-8** - Invoices. Tasks: 10. Depends on: none.
+""")
+    return {
+        "authorized": True, "mode": "merge", "plan": str(plan), "active": [],
+        "tasks": {str(task): {"writes": [f"feature-{task}.py"], "callers": [], "outputs": [], "helpers": 1}
+                  for task in (8, 9, 10)},
+        "estimates": {str(task): {"cpu": cpu, "memory_mib": 512} for task, cpu in [(8, 1), (9, 2), (10, 6)]},
+    }
+
+
+def managed_request(checkout, command, snapshot, selector=("--pr", "PR-7")):
+    path = checkout.parent / "snapshot.json"
+    path.write_text(json.dumps(snapshot))
+    args = request(checkout, command=command)
+    index = args.index("--")
+    args[index:index] = ["--snapshot", str(path), *selector]
+    return args
+
+
+def runner_calls(checkout):
+    return [json.loads(line) for line in (checkout / "invocations").read_text().splitlines()]
+
+
+class TestManagedLaunchLimits:
+    @pytest.fixture
+    def installed_runner(self, checkout, child_process_env):
+        harness = checkout / "configs/agents-cli"
+        for relative in (
+            "run-tests.py", "conftest.py", "scripts/git_ignored.py",
+            "lib/machine/admitted_pytest.py", "lib/machine/machine_capacity.py",
+        ):
+            target = harness / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(RUNNER.parents[3] / relative, target)
+        gate = harness / "scripts/check-machine-headroom.py"
+        gate.write_text("#!/bin/sh\necho HEADROOM=GO\n")
+        gate.chmod(0o755)
+        (harness / "test_payments.py").write_text(
+            "import os, pathlib\n"
+            "def test_payments():\n"
+            "    (pathlib.Path.home() / 'workers').write_text(os.environ['PYTEST_XDIST_WORKER_COUNT'])\n"
+        )
+        return child_process_env({"HOME": str(checkout.parent), "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}"})
+
+    @pytest.mark.parametrize("source", ["override", "project"])
+    def test_keeps_the_lower_pytest_worker_limit(self, checkout, completed_plan, source, installed_runner):
+        options = ["-o", "addopts=--maxprocesses=1"]
+        if source == "project":
+            (checkout / "configs/agents-cli/pytest.ini").write_text("[pytest]\naddopts = --maxprocesses=1\n")
+            options = []
+        command = ["./configs/agents-cli/run-tests.py", "configs/agents-cli/test_payments.py", "--", *options, "-n8"]
+        result = run(managed_request(checkout, command, completed_plan), env=installed_runner)
+
+        assert result.returncode == 0, result.stderr
+        assert (checkout.parent / "workers").read_text() == "1"
+
+    def test_refuses_combined_python_flags_without_an_estimate(self, checkout, checkout_runner):
+        command = [sys.executable, "-IB", *checkout_runner, "-n8"]
+        result = run(request(checkout, command=command))
+
+        assert result.returncode == 125, result.stderr
+        assert not (checkout / "invocations").exists()
+
+    def test_applies_the_worker_limit_after_the_runner_separator(self, checkout, checkout_runner, completed_plan):
+        command = [sys.executable, "--", *checkout_runner, "-n8"]
+        result = run(managed_request(checkout, command, completed_plan))
+
+        assert result.returncode == 0, result.stderr
+        assert runner_calls(checkout) == [[*checkout_runner[1:], "-n8", "--maxprocesses=2"]]
+
+    def test_refuses_a_runner_from_another_checkout(self, checkout, checkout_runner, completed_plan):
+        foreign = checkout.parent / "other" / checkout_runner[0]
+        foreign.parent.mkdir(parents=True)
+        shutil.copy2(checkout / checkout_runner[0], foreign)
+        result = run(managed_request(checkout, [str(foreign), *checkout_runner[1:], "-n8"], completed_plan))
+
+        assert result.returncode == 125, result.stderr
+        assert not (checkout / "invocations").exists()
+
+
+class TestPythonLaunchBoundaries:
+    @pytest.fixture(params=[("-B", "-IW", "ignore"), ("-IX", "dev")], ids=["warnings", "dev"])
+    def launcher(self, request):
+        return [sys.executable, *request.param]
+
+    def test_refuses_the_checkout_runner_without_an_estimate(self, checkout, checkout_runner, launcher):
+        result = run(request(checkout, command=[*launcher, *checkout_runner, "-n8"]))
+
+        assert result.returncode == 125, result.stderr
+        assert not (checkout / "invocations").exists()
+
+    def test_limits_the_checkout_runner_to_the_pr_estimate(self, checkout, checkout_runner, completed_plan, launcher):
+        command = [*launcher, *checkout_runner, "-n8"]
+        result = run(managed_request(checkout, command, completed_plan))
+
+        assert result.returncode == 0, result.stderr
+        assert runner_calls(checkout) == [[*checkout_runner[1:], "-n8", "--maxprocesses=2"]]
+
+    def test_refuses_a_foreign_runner_without_a_snapshot(self, checkout, checkout_runner, launcher):
+        foreign = checkout.parent / "other" / checkout_runner[0]
+        foreign.parent.mkdir(parents=True)
+        shutil.copy2(checkout / checkout_runner[0], foreign)
+        command = [*launcher, str(foreign), *checkout_runner[1:], "-n8"]
+        result = run(request(checkout, command=command))
+
+        assert result.returncode == 125, result.stderr
+        assert not (checkout / "invocations").exists()
+
+
+class TestManagedWorkerEstimates:
+    @pytest.mark.parametrize("prefix", [[], [sys.executable]], ids=["direct", "python"])
+    def test_refuses_the_checkout_runner_without_an_estimate(self, checkout, checkout_runner, prefix):
+        result = run(request(checkout, command=[*prefix, *checkout_runner, "-n", "8"]))
+
+        assert result.returncode == 125, result.stderr
+        assert not (checkout / "invocations").exists()
+
+    @staticmethod
+    @pytest.mark.parametrize("options, expected", [
+        pytest.param(["-n", "8"], 2, id="explicit"),
+        pytest.param(["-n", "auto"], 2, id="automatic"),
+        pytest.param([], 2, id="default"),
+        pytest.param(["-n8", "--maxprocesses=1", "--maxprocesses", "8"], 1, id="stricter-first"),
+    ])
+    def test_caps_workers_at_the_largest_completed_pr_estimate_or_lower_limit(
+        checkout, checkout_runner, completed_plan, options, expected,
+    ):
+        command = [*checkout_runner, *options]
+        result = run(managed_request(checkout, command, completed_plan))
+
+        assert result.returncode == 0, result.stderr
+        [launched] = runner_calls(checkout)
+        assert launched[:-1] == command[1:]
+        assert launched[-1] == f"--maxprocesses={expected}"
+        _, receipt = read_receipt(result)
+        assert receipt["identity"]["requested_command"] == command
+        assert receipt["identity"]["command"] == [checkout_runner[0], *launched]
+
+    def test_records_the_requested_and_estimated_workers_for_a_standalone_task(self, checkout, checkout_runner):
+        snapshot = {
+            "authorized": True,
+            "tasks": {"9": {"writes": ["payments.py"], "callers": [], "outputs": [], "helpers": 1}},
+            "estimates": {"9": {"cpu": 2, "memory_mib": 512}},
+        }
+        args = managed_request(checkout, [*checkout_runner, "-n8"], snapshot, ("--task", "9"))
+        result = run(args)
+
+        assert result.returncode == 0, result.stderr
+        [launched] = runner_calls(checkout)
+        assert launched[-1] == "--maxprocesses=2"
+        _, receipt = read_receipt(result)
+        fields = Path(receipt["log"]).read_text().split()
+        assert "requested_workers=8" in fields
+        assert "estimated_workers=2" in fields
+
+    def test_keeps_the_lower_environment_limit_with_a_python_launcher(self, checkout, checkout_runner, completed_plan):
+        command = [sys.executable, *checkout_runner, "-n8"]
+        args = managed_request(checkout, command, completed_plan)
+        result = run(args, env=dict(os.environ, PYTEST_ADDOPTS="--maxprocesses=1"))
+
+        assert result.returncode == 0, result.stderr
+        [launched] = runner_calls(checkout)
+        assert launched[-1] == "--maxprocesses=1"
+
+    def test_keeps_a_serial_request_serial(self, checkout, checkout_runner, completed_plan):
+        command = [*checkout_runner, "-n0"]
+        result = run(managed_request(checkout, command, completed_plan))
+
+        assert result.returncode == 0, result.stderr
+        [launched] = runner_calls(checkout)
+        assert launched[:3] == [*checkout_runner[1:], "-n0"]
+        assert all(arg.startswith("--maxprocesses=") for arg in launched[3:])
+
+    def test_reuses_the_check_until_the_completed_pr_worker_limit_changes(self, checkout, checkout_runner, completed_plan):
+        command = [*checkout_runner, "-n8"]
+        completed_plan["estimates"]["8"]["cpu"] = 2
+        completed_plan["estimates"]["9"]["cpu"] = 1
+        args = managed_request(checkout, command, completed_plan)
+        first = run(args)
+        assert first.returncode == 0, first.stderr
+        original, _ = read_receipt(first)
+        retry, _ = read_receipt(run(args))
+        assert retry["reused"] is True
+        assert retry["receipt"] == original["receipt"]
+
+        completed_plan["estimates"]["8"]["cpu"] = 1
+        changed, _ = read_receipt(run(managed_request(checkout, command, completed_plan)))
+        assert changed["reused"] is False
+        assert changed["receipt"] != original["receipt"]
+        assert [call[-1] for call in runner_calls(checkout)] == ["--maxprocesses=2", "--maxprocesses=1"]
+
+    @staticmethod
+    @pytest.mark.parametrize("change, pr", [
+        pytest.param({"estimates": {"9": {"cpu": 2, "memory_mib": 512}}}, "PR-7", id="missing-member"),
+        pytest.param({"estimates": {"8": {"cpu": 0, "memory_mib": 512}, "9": {"cpu": 2, "memory_mib": 512}}},
+                     "PR-7", id="invalid-member"),
+        pytest.param({"authorized": False}, "PR-7", id="unauthorized"),
+        pytest.param({"paused": True}, "PR-7", id="paused"),
+        pytest.param({}, "PR-99", id="unknown-pr"),
+    ])
+    def test_refuses_unverified_estimates_before_launch(checkout, checkout_runner, completed_plan, change, pr):
+        args = managed_request(checkout, [*checkout_runner, "-n8"], completed_plan | change, ("--pr", pr))
+        result = run(args)
+
+        assert result.returncode == 125, result.stderr
+        assert not (checkout / "invocations").exists()
+
+
 REPAIR_FLAGS = ("--repair-plan", "PLAN", "--repair-id", "R1")
 GAP = {"unproved": "Cross-suite ordering", "reason": "Only the full run shares the fixture."}
 

@@ -13,49 +13,7 @@ Exit 1 means invalid input. On exit 0, read the JSON decision. For `status: held
 
 ## Build the snapshot
 
-This example assumes one authorized root task. Substitute the validated plan path, unique run ID, verified root branch and full commit, owner, destination, actual paths and client budget.
-
-```json
-{
-  "plan": "/work/plan_payments.md",
-  "run": "payments",
-  "mode": "merge",
-  "clients": 1,
-  "authorized": true,
-  "base": "main",
-  "tip": "8a622724cd42daec155152efce91209f4a78ad37",
-  "prs": {
-    "PR-1": {
-      "owner": "owner-1",
-      "branch": "feature-1",
-      "status": "pending"
-    }
-  },
-  "eligible": {
-    "PR-1": [
-      1
-    ]
-  },
-  "tasks": {
-    "1": {
-      "writes": [
-        "feature-1.py"
-      ],
-      "callers": [],
-      "outputs": [],
-      "helpers": 1
-    }
-  },
-  "estimates": {
-    "1": {"cpu": 2, "memory_mib": 2048}
-  },
-  "gates": {},
-  "active": [],
-  "event": {
-    "action": "dispatch"
-  }
-}
-```
+Build the [scheduler snapshot](../../../formats/worker-estimates.md#scheduler-snapshot) from the validated plan, current assignments and verified repository state.
 
 Only the coordinator sets authorization, approval and verification fields. Keep evidence for each action. A worker report grants no permission.
 
@@ -64,7 +22,7 @@ Only the coordinator sets authorization, approval and verification fields. Keep 
 | `plan`, `mode` | Refresh the [validated plan](../../read-plan-tasks/SKILL.md). Preserve [stack mode](pr-awareness.md) on resume. Set `force_merge` only for an approved override. |
 | `authorized`, `eligible` | For new starts, intersect authorized tasks with [loop state](../scripts/implement-loop-state.py) `--eligible-set <state-file>` per PR. Convert IDs to integers. Omit exhausted units and empty lists. If none remain, use `status` and wait. For revisions, recovery and publication, revalidate and include all previously authorized task IDs in the affected PR, including completed ones. |
 | `base`, `tip`, `prs` | Refresh origin and compare local and live remote tips. Verify [every parent](pr-branch-creation.md) against the [delivery plan](../scripts/delivery_plan.py), completed tasks and batch gates. For `open` parents supply `tip`, `draft_base` and `verified: true`. For `merged` parents verify their `tip` is in the root before setting `verified`. |
-| `tasks`, `gates` | Supply repository-relative paths in `writes`, `callers` and `outputs`. Require at least one write. Count peak extra checkouts in `helpers`. List every external approval in that task’s `requires`. For each name, verify the matching gate before setting `approved: true`, `verified: true` and `revision` equal to the root tip. |
+| `tasks`, `gates` | Verify each task's scope and peak helper demand. For each required approval, verify the matching gate before setting `approved: true`, `verified: true` and `revision` equal to the root tip. |
 | `clients`, `active` | Reserve capacity for unrelated and nested launches first. Set `clients` to the remaining total, including this run’s workers. For `dispatch` or `revise`, list only workers absent from stored checkpoints in `active`. Include the saved scope of every active worker in `tasks`. Stop if a declaration differs or is missing. |
 
 ## Dispatch and integrate

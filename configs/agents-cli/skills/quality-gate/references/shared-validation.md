@@ -4,7 +4,7 @@
 
 Run cheap checks first. Claim shared CPU for every authorized heavy command. In check-once, supply this argv after `--`.
 
-- For unix-utils tests, `./configs/agents-cli/run-tests.py` claims capacity itself.
+- For unix-utils tests, `./configs/agents-cli/run-tests.py` claims capacity itself. Follow [check-once](../../proof-review/SKILL.md) for the snapshot and worker limits.
 
 - Otherwise use `python3 ~/unix-utils/configs/agents-cli/scripts/run-with-capacity.py --cpu 1 --memory-mib 512 -- COMMAND...`. Size both estimates for peak demand including children.
 
@@ -23,7 +23,8 @@ Share base receipts. Retain logs and reports. Keep the checkout until all consum
 ```sh
 python3 <proof-review-dir>/scripts/run-check-once.py \
   --run-dir <RUN_DIR> --cwd <checkout-cwd> --commit <HEAD_SHA> \
-  --scope <scope> --environment <environment> -- <exact argv>
+  --scope <scope> --environment <environment> --snapshot "$snapshot" --pr PR-7 \
+  -- ./configs/agents-cli/run-tests.py -- --junitxml="$report"
 ```
 
 For [reuse](https://bazel.build/remote/caching), verify identical repository, checkout, commit, working directory, command, scope, environment key and inherited environment hash. Check tools, fixtures, dependencies, configuration and log integrity. Preserve failed receipts. Rerun affected checks in a fresh directory for changed or uncertain inputs.
