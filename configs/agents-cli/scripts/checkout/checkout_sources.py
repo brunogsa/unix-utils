@@ -1,1 +1,0 @@
-../../lib/checkout/checkout_sources.py

@@ -1,1 +1,0 @@
-check-shell-secret-paths.py

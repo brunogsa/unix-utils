@@ -1,1 +1,0 @@
-../../../scripts/finding_tags.py

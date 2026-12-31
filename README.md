@@ -1,17 +1,13 @@
 # unix-utils
 
-Personal workstation setup and configuration.
+Personal workstation setup and configuration for macOS and Linux.
 
-- [Setup and repository layout](AGENTS.md#setup-and-repository-layout)
+- [Setup](AGENTS.md#setup)
 
-- [Supported platforms and agents](AGENTS.md#supported-platforms-and-agents)
+- [Repository layout](AGENTS.md#repository-layout)
 
-- [Configuration changes](AGENTS.md#editing-configuration)
+- [Editing configuration](AGENTS.md#editing-configuration)
 
-- [Testing](AGENTS.md#testing)
+## Part of
 
-- [Harness reading list](configs/agents-cli/READING-LIST.md)
-
-## Companion repos
-
-[oh-my-zsh](https://github.com/brunogsa/oh-my-zsh) · [tmux](https://github.com/brunogsa/tmux) · [neovim](https://github.com/brunogsa/neovim) · [ghostty](https://github.com/brunogsa/ghostty)
+Six-repo tooling stack: **unix-utils** | [oh-my-zsh](https://github.com/brunogsa/oh-my-zsh) | [tmux](https://github.com/brunogsa/tmux) | [neovim](https://github.com/brunogsa/neovim) | [ghostty](https://github.com/brunogsa/ghostty) | [ai-harness](https://github.com/brunogsa/ai-harness)

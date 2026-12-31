@@ -1,3 +1,0 @@
-{
-  "extraPaths": ["../hooks/lib", "./.pytest-site-packages", "../tests/support", "./plan_tasks", "../lib", "../tools/doc-format"]
-}

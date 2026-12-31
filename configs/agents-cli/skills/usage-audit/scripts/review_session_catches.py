@@ -1,1 +1,0 @@
-../../../lib/review/scripts/review_session_catches.py

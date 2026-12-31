@@ -1,1 +1,0 @@
-render-codex-tmux-compaction-count.py

@@ -1,1 +1,0 @@
-post-nested-session-vendor-question.py

@@ -1,1 +1,0 @@
-../../../lib/review/scripts/capture-review-measures.py

@@ -1,3 +1,0 @@
-{
-  "extraPaths": ["../../../lib", "../../../scripts", "../../../scripts/.pytest-site-packages", "../../../tests/support", "../../../scripts/tests"]
-}

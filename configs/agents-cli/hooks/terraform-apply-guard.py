@@ -1,1 +1,0 @@
-check-production-terraform-apply.py

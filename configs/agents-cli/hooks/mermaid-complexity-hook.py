@@ -1,1 +1,0 @@
-check-edited-mermaid-diagrams.py

@@ -1,1 +1,0 @@
-../../../lib/review/scripts/session_transcripts.py

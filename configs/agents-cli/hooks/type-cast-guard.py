@@ -1,1 +1,0 @@
-check-new-typescript-casts.py

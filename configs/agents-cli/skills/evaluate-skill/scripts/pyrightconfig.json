@@ -1,7 +1,0 @@
-{
-  "extraPaths": [
-    "..",
-    "../../../scripts",
-    "../../../scripts/.pytest-site-packages"
-  ]
-}

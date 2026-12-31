@@ -1,1 +1,0 @@
-check-subagent-scratchpad-writes.py

@@ -1,1 +1,0 @@
-../../../lib/review/scripts/review_comment_catches.py

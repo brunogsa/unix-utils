@@ -1,1 +1,0 @@
-../../../lib/review/scripts/comment_classifier.py

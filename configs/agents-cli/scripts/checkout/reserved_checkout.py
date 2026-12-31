@@ -1,1 +1,0 @@
-../../lib/checkout/reserved_checkout.py

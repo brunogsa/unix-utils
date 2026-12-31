@@ -1,1 +1,0 @@
-check-subagent-tool-permissions.py

@@ -22,7 +22,7 @@ echo "Detected OS: $OS"
 #
 # NOTE: never run `git config --global` after this - it rewrites
 # via lock+rename and replaces the symlink with a regular file,
-# detaching it from the repo (same caveat as settings.json).
+# detaching it from the repo.
 ln -sf ~/unix-utils/configs/git/.gitconfig ~/.gitconfig
 
 install_core_utilities() {
@@ -45,17 +45,6 @@ if [[ "$OS" == "macos" ]]; then
 elif [[ "$OS" == "linux" ]]; then
     sudo apt-get install -y git meld tree htop ripgrep kazam tldr
     sudo apt-get install -y fd-find jq datamash shellcheck libnotify-bin
-fi
-
-# Sound cues for the Claude Code tmux notification hook
-# (done/notification tones).
-# macOS needs nothing -- afplay and /System/Library/Sounds are
-# built in.
-if [[ "$OS" == "linux" ]]; then
-    # sound-theme-freedesktop ->
-    # /usr/share/sounds/freedesktop/*.oga; pulseaudio-utils ->
-    # paplay
-    sudo apt-get install -y sound-theme-freedesktop pulseaudio-utils
 fi
 }
 install_core_utilities
@@ -206,13 +195,6 @@ if [[ "$OS" == "macos" ]]; then
     brew install shellcheck luacheck lua-language-server
     brew install pipx
     brew install deno
-    brew install uv
-
-    # go: the quality metrics' Go dead-code check (deadcode)
-    # and Go coverage tools need it
-    brew install go
-
-    brew install shfmt
 elif [[ "$OS" == "linux" ]]; then
     # Already installed shellcheck in core utilities above
 
@@ -238,56 +220,6 @@ elif [[ "$OS" == "linux" ]]; then
     sudo apt-get install -y pipx
     pipx ensurepath
 
-    # uv (official installer; no apt package)
-    curl -LsSf https://astral.sh/uv/install.sh | sh
-
-    # go: the quality metrics' Go dead-code check (deadcode)
-    # and Go coverage tools need it. Pinned tarball from
-    # go.dev, since apt's golang lags.
-    GO_VERSION="1.27.4"
-    if command -v go &> /dev/null && [[ "$(go version)" == *"go${GO_VERSION} "* ]]; then
-        echo "go ${GO_VERSION} already installed, skipping"
-    else
-        # SHA-256 pins, checked before sudo replaces Go.
-        # Source: https://go.dev/dl/?mode=json&include=all
-        case "$(uname -m)" in
-            aarch64|arm64)
-                GO_ARCH="arm64"
-                GO_SHA256="3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92" ;;
-            *)
-                GO_ARCH="amd64"
-                GO_SHA256="7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840" ;;
-        esac
-
-        # A private dir, so no other user can swap the tarball
-        # between the checksum and the root-owned extract.
-        GO_TMP_DIR="$(mktemp -d)"
-        GO_TARBALL="$GO_TMP_DIR/go.tar.gz"
-        if wget "https://go.dev/dl/go${GO_VERSION}.linux-${GO_ARCH}.tar.gz" -O "$GO_TARBALL" \
-            && echo "${GO_SHA256}  ${GO_TARBALL}" | sha256sum -c -; then
-            sudo rm -rf /usr/local/go
-            sudo tar -xzf "$GO_TARBALL" -C /usr/local
-        else
-            echo "go ${GO_VERSION}: download or checksum failed, /usr/local/go left unchanged" >&2
-        fi
-        rm -rf "$GO_TMP_DIR"
-    fi
-    export PATH="/usr/local/go/bin:$PATH"
-
-    grep -q '/usr/local/go/bin' ~/.zshrc || echo "export PATH=\"/usr/local/go/bin:\$PATH\"" >> ~/.zshrc
-
-    # The Git guard needs Zsh parsing, which older Ubuntu
-    # shfmt packages lack.
-    if ! printf 'true\n' | shfmt --to-json -ln=zsh >/dev/null 2>&1; then
-        SHFMT_TEMP_DIR="$(mktemp -d)" || exit 1
-        if ! GOBIN="$SHFMT_TEMP_DIR" go install mvdan.cc/sh/v3/cmd/shfmt@v3.14.1 \
-            || ! sudo install -m 0755 "$SHFMT_TEMP_DIR/shfmt" /usr/local/bin/shfmt; then
-            rm -r "$SHFMT_TEMP_DIR"
-            exit 1
-        fi
-        rm -r "$SHFMT_TEMP_DIR"
-    fi
-
     # deno
     curl -fsSL https://deno.land/install.sh | sh
 
@@ -298,17 +230,11 @@ elif [[ "$OS" == "linux" ]]; then
     # shellcheck disable=SC2016
     grep -q 'DENO_INSTALL/bin' ~/.zshrc || echo 'export PATH="$DENO_INSTALL/bin:$PATH"' >> ~/.zshrc
 fi
-
-if ! printf 'true\n' | shfmt --to-json -ln=zsh >/dev/null 2>&1; then
-    echo 'Install shfmt with Zsh JSON support and make it available on PATH.' >&2
-    exit 1
-fi
 }
 install_development_tools
 
-install_node_and_agent_clis() {
-# Node 22: dependency-cruiser 18.7.2 needs Node ^22, ^24, >=26.
-# Skipped when Node on PATH is already 22 or newer.
+install_node_tools() {
+# Node 22 or newer. Skipped when Node on PATH already meets it.
 if ! command -v node &> /dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]; then
     if [[ "$OS" == "macos" ]]; then
         brew install node@22
@@ -322,258 +248,14 @@ fi
 
 # Node packages
 npm install -g json-schema-generator
-curl -fsSL https://claude.ai/install.sh | bash
 
-# Codex CLI via npm, not the Homebrew cask:
-# npm works on macOS and Linux alike
-npm install -g @openai/codex
-
-if command -v codex >/dev/null 2>&1; then
-    if ! codex mcp get linear >/dev/null 2>&1; then
-        codex mcp add linear --url https://mcp.linear.app/mcp ||
-            echo "[MANUAL] Complete Linear authorization with: codex mcp login linear" >&2
-    fi
-
-    # The Slack plugin uses the managed app connection.
-    codex plugin add slack@openai-curated-remote ||
-        echo "[MANUAL] Install the Slack plugin with: codex plugin add slack@openai-curated-remote" >&2
-fi
-}
-install_node_and_agent_clis
-
-# Undo the OpenCode and Gemini CLI setup an earlier install.sh
-# left behind.
-python3 ~/unix-utils/configs/agents-cli/scripts/run-legacy-cli-cleanup.py
-
-# Codex side: render the agent TOMLs first, since
-# ~/.codex/agents links to the rendered folder; the link
-# script asks for sudo only when an /etc/codex link is
-# missing or wrong
-python3 ~/unix-utils/configs/agents-cli/scripts/render-codex-agents.py
-python3 ~/unix-utils/configs/agents-cli/scripts/run-codex-link-install.py \
-  --home "$HOME" --repo ~/unix-utils --check-claude-resources || exit 1
-npm install -g trash-cli
+# beautiful-mermaid: oh-my-zsh's render-ascii-mermaid command
 npm install -g beautiful-mermaid
-npm install -g @ast-grep/cli@0.38.2
 
-# c8: JavaScript and TypeScript coverage as lcov
-npm install -g c8
-
-# jscpd: duplicated code and duplicated tests
-npm install -g jscpd@5.4.3
-
-# dependency-cruiser: JavaScript and TypeScript import cycles
-# and layer imports
-npm install -g dependency-cruiser@18.7.2
-
-# typescript: dependency-cruiser needs one in its supported
-# range, and 7.x is outside it
-npm install -g typescript@6.0.3
-
-# Go tools, only where go exists: gcov2lcov (Go coverage as
-# lcov), go-arch-lint (Go layer imports against the layer
-# map) and deadcode (cross-file dead code for the quality
-# metrics).
-#
-# GOBIN installs to ~/.local/bin; ~/go/bin is on no PATH.
-if command -v go &> /dev/null; then
-    mkdir -p "$HOME/.local/bin"
-    GOBIN="$HOME/.local/bin" go install github.com/jandelgado/gcov2lcov@latest
-    GOBIN="$HOME/.local/bin" go install github.com/fe3dback/go-arch-lint@v1.19.1
-    GOBIN="$HOME/.local/bin" go install golang.org/x/tools/cmd/deadcode@v0.52.0
-fi
-
-# mmdc - renders mermaid; used by compile-mermaid, the
-# mermaid-diagrams skill, and md-to-html
+# mmdc - renders mermaid; used by oh-my-zsh's compile-mermaid
+# and md-to-html
 npm install -g @mermaid-js/mermaid-cli
-
-# ccusage - independent reader of the same ~/.claude
-# transcripts.
-#
-# The usage-audit skill cross-checks every snapshot's TOKEN
-# counts against it, which is how a repeat of the 2026-07-27
-# double-counting bug gets caught instead of quietly inflating
-# the series.
-#
-# Only its tokens are used: its bundled price table lags
-# Anthropic's by whole models, so `ccusage --offline` once
-# priced a ~$130 day at $0.92. npm, not brew - brew is
-# macOS-only and this repo's cross-platform rule is a MUST.
-npm install -g ccusage
-
-# The Python comment checker calls the TypeScript JavaScript
-# scanner API, which the TypeScript 7 native port omits.
-#
-# Installed beside the script instead of globally, so the `tsc`
-# on PATH stays whichever version the user wants for their own
-# work.
-npm install --prefix ~/unix-utils/configs/agents-cli/tools/doc-format
-
-# The quality metrics' pyright, eslint, knip and Stryker are
-# pinned beside the harness, so the copies on PATH stay
-# whichever versions the user wants for their own work.
-npm install --prefix ~/unix-utils/configs/agents-cli/scripts/quality_metrics/node_tools
-
-# AI setup: Claude Code configuration
-npm install -g ccstatusline
-npm install -g ccburn
-
-install_python_tools() {
-# Python CLI tools (pipx)
-
-# lizard: touched-function metrics (not Bash). The version
-# floor is the one this repo's cognitive-complexity run uses.
-pipx install 'lizard>=1.26.0'
-command -v ruff >/dev/null || pipx install ruff
-
-# import-linter: Python dependency direction. The line patterns
-# of the dependency check read its output, so a release that
-# rewords it is adopted by bumping this pin. The check lives in
-# configs/agents-cli/scripts/quality_metrics/
-pipx install import-linter==2.16
-
-# shellmetrics: Bash function complexity. No releases
-# exist, so the script is pinned to one commit.
-mkdir -p ~/.local/bin
-curl -fsSL https://raw.githubusercontent.com/shellspec/shellmetrics/b3bfff2af6880443112cdbf2ea449440b30ab9b0/shellmetrics -o ~/.local/bin/shellmetrics
-chmod +x ~/.local/bin/shellmetrics
-
-# git-hunk: non-interactive, content-hashed hunk staging for
-# agent-driven commit splitting (scriptable alternative to
-# interactive `git add -p`; pipx is installed above).
-if pipx list --short 2>/dev/null | grep -q '^git-hunk '; then
-    echo "git-hunk already installed, skipping"
-else
-    pipx install git-hunk
-fi
-
-# pytest - the test runner for every .py script in
-# configs/agents-cli, per pytest.ini's discovery config.
-if pipx list --short 2>/dev/null | grep -q '^pytest '; then
-    echo "pytest already installed, skipping"
-else
-    pipx install pytest
-fi
-
-# pytest's pipx venv has no system site-packages, so the
-# quality-metrics tests cannot import the --user PyYAML below.
-# Injected unconditionally on both OSes: pip is a no-op when
-# it is already present.
-pipx inject pytest pyyaml
-pipx inject pytest 'markdown-it-py>=3,<5'
-
-pipx inject pytest pytest-xdist
-
-pytest_site_packages_matches=(
-    "$(pipx environment --value PIPX_LOCAL_VENVS)"/pytest/lib/python*/site-packages
-)
-pytest_site_packages="${pytest_site_packages_matches[${#pytest_site_packages_matches[@]}-1]}"
-
-if [[ -d "$pytest_site_packages" ]]; then
-    ln -sfn "$pytest_site_packages" ~/unix-utils/configs/agents-cli/scripts/.pytest-site-packages
-else
-    echo "WARNING: Pyright cannot find pytest in pipx" >&2
-fi
-
-# Runs unconditionally on macOS and Linux, never skipped on an
-# importable `yaml`: the quality-metrics loader needs it, and
-# pip is a no-op when it is already satisfied.
-if python3 -m pip install --user pyyaml &> /dev/null \
-    || python3 -m pip install --user --break-system-packages pyyaml; then
-    echo "PyYAML installed to user site-packages"
-else
-    echo "WARNING: PyYAML install failed. Check the Python environment before running quality metrics." >&2
-fi
-
-if python3 -m pip install --user 'markdown-it-py>=3,<5' &> /dev/null \
-    || python3 -m pip install --user --break-system-packages 'markdown-it-py>=3,<5'; then
-    echo "markdown-it-py installed to user site-packages"
-else
-    echo "WARNING: markdown-it-py install failed; check-resource-links.py will fail to import markdown_it" >&2
-fi
 }
-install_python_tools
+install_node_tools
 
-mkdir -p ~/.claude
-for resource in formats internal-skills; do
-    source_dir="$HOME/unix-utils/configs/agents-cli/$resource"
-    destination="$HOME/.claude/$resource"
-    if [ ! -d "$source_dir" ]; then
-        echo "Missing resource directory $source_dir" >&2
-        exit 1
-    fi
-    if [ -L "$destination" ] && [ "$destination" -ef "$source_dir" ]; then
-        continue
-    fi
-    if [ -e "$destination" ] || [ -L "$destination" ]; then
-        echo "Unmanaged resource $destination" >&2
-        exit 1
-    fi
-    ln -s "$source_dir" "$HOME/.claude/" || exit 1
-done
-
-# commands/ has no matching `ln -sf` below by design: it was
-# migrated into skills/ (see git log), so this only cleans up
-# leftover dirs from machines set up before that migration.
-rm -fr ~/.claude/commands ~/.claude/skills ~/.claude/scripts ~/.claude/agents
-
-ln -sf ~/unix-utils/configs/agents-cli/AGENTS.md ~/.claude/CLAUDE.md
-ln -sf ~/unix-utils/configs/agents-cli/skills ~/.claude/
-
-# This directory-level symlink covers statusline-tier.py
-# (the ccstatusline Custom Command widget script) too.
-#
-# No separate ln -sf line is needed for it specifically.
-ln -sf ~/unix-utils/configs/agents-cli/scripts ~/.claude/
-ln -sf ~/unix-utils/configs/agents-cli/agents ~/.claude/
-ln -sf ~/unix-utils/configs/agents-cli/settings.json ~/.claude/
-
-ln -sf ~/unix-utils/configs/agents-cli/pyrightconfig.json ~/.claude/pyrightconfig.json
-
-# ccstatusline's own config, rendered via statusLine.command.
-#
-# No env-var override exists for its settings path
-# (see ccstatusline's getConfigPath()), so it must live
-# at this exact default location.
-mkdir -p ~/.config/ccstatusline
-ln -sf ~/unix-utils/configs/agents-cli/ccstatusline/settings.json ~/.config/ccstatusline/settings.json
-
-# Claude MCP configuration (optional, requires API keys)
-if [ -n "$ANTHROPIC_API_KEY" ]; then
-    cat <<EOF > ~/.claude/config.json
-{
-  "api_key": "$ANTHROPIC_API_KEY",
-  "api_host": "https://api.anthropic.com",
-  "api_version": "2023-06-01"
-}
-EOF
-fi
-
-claude plugin marketplace add boostvolt/claude-code-lsps
-claude plugin install code-simplifier@claude-plugins-official
-claude plugin install typescript-lsp@claude-plugins-official
-claude plugin install lua-lsp@claude-plugins-official
-claude plugin install gopls-lsp@claude-plugins-official
-claude plugin install bash-language-server@claude-code-lsps
-claude plugin install terraform-ls@claude-code-lsps
-claude plugin install security-guidance@claude-plugins-official
-claude plugin install skill-creator@claude-plugins-official
-claude plugin install pyright-lsp@claude-plugins-official
-claude plugin install clangd-lsp@claude-plugins-official
-claude plugin install frontend-design@claude-plugins-official
-claude plugin install linear@claude-plugins-official
-
-# Private repo, so this needs the machine's SSH key already
-# authorized on GitHub.
-claude plugin marketplace add git@github.com:OlaIsaac/arco-ai-plugins.git
-claude plugin install core@arco-ai-plugins
-claude plugin install audit@arco-ai-plugins
-claude plugin install sdd@arco-ai-plugins
-claude plugin install sdk@arco-ai-plugins
-echo "[MANUAL] Run :Lazy sync in neovim to install claudecode.nvim"
-
-rm -fr ~/.claude/hooks
-ln -sf ~/unix-utils/configs/agents-cli/hooks ~/.claude/
-
-(cd ~/unix-utils && python3 -I configs/agents-cli/scripts/run-fast-checks.py --install) || exit 1
 echo "Installation complete for $OS!"

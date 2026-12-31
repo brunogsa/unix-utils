@@ -1,1 +1,0 @@
-../../../lib/review/scripts/github_reader.py
