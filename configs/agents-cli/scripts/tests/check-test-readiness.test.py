@@ -87,7 +87,7 @@ def checkout(tmp_path, monkeypatch):
         "scripts", "scripts/plan_tasks", "scripts/quality_metrics", "tools/doc-format/comment_format",
         "skills/implement/scripts", "lib/machine", "lib/checkout",
     ):
-        files.extend(path.relative_to(HARNESS) for path in (HARNESS / folder).glob("*.py"))
+        files.extend(str(path.relative_to(HARNESS)) for path in (HARNESS / folder).glob("*.py"))
     for name in files:
         target = private / name
         target.parent.mkdir(parents=True, exist_ok=True)
