@@ -900,6 +900,17 @@ def test_keep_worker_reservations_after_launcher_exit_until_make_finishes(estima
     assert launch_probe(estimated, 2) == ("finished", True)
 
 
+class TestManagedWorkerEstimates:
+    def test_hold_the_checkout_runner_before_launch_when_task_estimates_are_absent(self, estimated, parallel_runner):
+        del estimated.request["estimates"]
+        runner = parallel_runner / "configs/agents-cli/run-tests.py"
+        result = estimated.heavy(1, str(runner), "configs/agents-cli/test_capacity.py", "--", "-n1", kind="xdist")
+
+        assert result["status"] == "held", result
+        assert result["exit"] is None
+        assert not (estimated.home / "runner-checks").exists()
+
+
 class TestSharedCapacity:
     def test_hold_a_command_when_fewer_cpu_slots_than_requested_are_available(self, estimated):
         estimated.request["estimates"]["1"] = estimate(cpu=2)
