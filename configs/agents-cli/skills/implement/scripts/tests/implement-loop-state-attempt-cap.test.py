@@ -1808,7 +1808,7 @@ def test_a_saved_write_fix_allows_the_final_review_to_close_the_duplicate_order_
         closed=[INDEPENDENT], remaining=[],
     )
     final["specialists"][0].update(outcome="pass", evidence="Both writes survived and retry preserved a single order")
-    path = saved_run(tmp_path, approved, previous=previous)
+    path = saved_run(tmp_path, approved, previous=previous, status="in_progress")
     finish_round(path, previous, approved)
     assert report(path)["action"] == "reconcile-task"
 
