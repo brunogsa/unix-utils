@@ -401,12 +401,12 @@ def saved_decision(history: History) -> Decision:
         return decision
     if history.assignment.mode != "automatic":
         return decision
-    if decision.round <= round_limit(history) and history.rounds[-1].verdict != "pass":
+    if decision.round < round_limit(history) and history.rounds[-1].verdict != "pass":
         return decision
     earlier = _evaluate(history, policy=_FORMER)
     if earlier.result == "pass":
         return earlier
-    if earlier.round <= round_limit(history) or any(_pending_results(history)):
+    if earlier.round < round_limit(history) or any(_pending_results(history)):
         return decision
     if earlier.result == "fail" or earlier.reasons == (_EXHAUSTED,):
         return earlier._replace(result="blocked", actions={}, can_review=False, reasons=(_EXHAUSTED,))
