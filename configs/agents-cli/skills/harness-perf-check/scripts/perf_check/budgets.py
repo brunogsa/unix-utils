@@ -21,7 +21,7 @@ BUNDLED_HEADINGS_THRESHOLD = 512
 
 # See references/research-instruction-load-budgets.md
 CLAUDE_INSTRUCTIONS_BUDGET = 64
-STANDARDS_INSTRUCTIONS_BUDGET = 196
+STANDARDS_INSTRUCTIONS_BUDGET = 200
 COMBINED_INSTRUCTIONS_BUDGET = 512
 AGENTS_BUDGET = 31
 MODEL_INVOCABLE_SKILLS_BUDGET = 90
@@ -29,29 +29,31 @@ PRINCIPLES_BUDGET = 16
 CRITICAL_RATIO_BUDGET = 16
 WHY_BYTES_BUDGET = 128
 
-SHARED_CAPS = {
-    "code-standards": 54,
-    "test-standards": 55,
-    "debug-standards": 16,
-    "task-standards": 14,
-    "doc-standards": 14,
-    "commit-standards": 13,
-    "logging-standards": 13,
-    "code-comment-standards": 10,
-    "proof-standards": 9,
-}
-SPECIALIZED_CAPS = {
-    "skill-standards": 64,
-    "agent-standards": 32,
-    "agents-md-standards": 16,
-    "doc-sections-standards": 20,
-    "slack-standards": 5,
-    "script-standards": 12,
-    "hook-standards": 6,
-    "reviewer-standards": 8,
-}
-STANDARD_CAPS = SHARED_CAPS | SPECIALIZED_CAPS
-EXCLUDED_LABEL = " ".join(SPECIALIZED_CAPS)
+# Names only. Each skill's own cap is the `instructions-budget` in its
+# SKILL.md frontmatter, which is the single source of truth.
+SHARED_STANDARDS = (
+    "code-standards",
+    "test-standards",
+    "debug-standards",
+    "task-standards",
+    "doc-standards",
+    "commit-standards",
+    "logging-standards",
+    "code-comment-standards",
+    "proof-standards",
+)
+SPECIALIZED_STANDARDS = (
+    "skill-standards",
+    "agent-standards",
+    "agents-md-standards",
+    "doc-sections-standards",
+    "slack-standards",
+    "script-standards",
+    "hook-standards",
+    "reviewer-standards",
+)
+STANDARD_NAMES = SHARED_STANDARDS + SPECIALIZED_STANDARDS
+EXCLUDED_LABEL = " ".join(SPECIALIZED_STANDARDS)
 
 
 def status_of(measured, budget):

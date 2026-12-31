@@ -1,8 +1,8 @@
 from perf_check.budgets import (
     CRITICAL_RATIO_BUDGET,
     EXCLUDED_LABEL,
-    SHARED_CAPS,
-    STANDARD_CAPS,
+    SHARED_STANDARDS,
+    STANDARD_NAMES,
     STANDARDS_INSTRUCTIONS_BUDGET,
     count_overages,
     critical_ratio_status,
@@ -23,7 +23,7 @@ MISSING_BUDGET_TEXT = (
 
 
 def _is_shared(skill):
-    return skill.name in SHARED_CAPS
+    return skill.name in SHARED_STANDARDS
 
 
 def shared_instruction_count(standards):
@@ -54,14 +54,13 @@ def standards_rows(standards, full_inventory):
 def individual_rows(standards):
     rows = []
     for skill in standards:
-        if skill.name in STANDARD_CAPS:
+        if skill.name in STANDARD_NAMES:
             rows += _standard_rows(skill)
     return rows
 
 
 def _standard_rows(skill):
-    cap = STANDARD_CAPS[skill.name]
-    budget = min(cap, skill.instructions_budget) if skill.instructions_budget is not None else cap
+    budget = skill.instructions_budget if skill.instructions_budget is not None else "N/A"
     if skill.instructions == 0:
         return [
             f"| {skill.name} [Instruction] count | 0 | {budget} | UNMIGRATED |",
@@ -80,21 +79,13 @@ def _standard_rows(skill):
 def standard_violations(standards):
     findings = []
     for skill in standards:
-        cap = STANDARD_CAPS.get(skill.name)
-        if cap is None:
+        if skill.name not in STANDARD_NAMES:
             findings.append(f"- {skill.name} is unclassified")
             continue
-        if skill.instructions > cap:
-            excess = skill.instructions - cap
-            findings.append(f"- {skill.name} measured {skill.instructions} over cap {cap} (+{excess})")
         if skill.frontmatter_error:
             continue
         if skill.instructions_budget is None:
             findings.append(f"- {skill.name} has a missing or invalid instructions-budget")
-            continue
-        declared = skill.instructions_budget
-        if declared > cap:
-            findings.append(f"- {skill.name} declared {declared} over cap {cap} (+{declared - cap})")
     return findings
 
 

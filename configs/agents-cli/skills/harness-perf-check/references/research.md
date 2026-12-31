@@ -39,7 +39,7 @@ Open the file for the budget you need. Each covers a separate group of limits.
 | Skill description chars | 250 | Claude Code 2.1.86 `/skills` listing cap |
 | Skill name chars | 64 | Anthropic frontmatter validation hard cap |
 | Global instructions | 64 | Count marked rules once. |
-| Common standards | 196 | Apply this limit independently to marked rules and declared budgets. |
+| Common standards | 200 | Apply this limit independently to marked rules and declared budgets. |
 | Canonical roles | 31 | Count originals across both clients. |
 | Discoverable skills | 90 | Include up to 16 authored principles. |
 | Instruction Load | 512 | Sum the four counts using measured rules. Each component must also pass. |

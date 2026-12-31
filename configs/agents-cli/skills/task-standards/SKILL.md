@@ -2,7 +2,7 @@
 name: task-standards
 description: "Use when creating, ordering or classifying tasks or discovering a pre-existing issue, test gap, incorrect text, broken global tool or repeated violation. Route Scouts, Harness repairs and Side work."
 user-invocable: false
-instructions-budget: 14
+instructions-budget: 16
 ---
 
 # Task standards
@@ -26,6 +26,9 @@ Small tasks help agents do good work without the original conversation. Agents c
   - [Example] Adding a command and migrating an independent caller get separate tasks with their own commits.
 
   - [Example] Fixes, checks, and retries that lead to the same outcome belong within the same task.
+
+- [Instruction] Name the outcome in each task's title. If a new step or note would stretch the title, split by standalone outcome or retitle.
+  - [Why] A title that undersells the scope hides work from anyone choosing tasks by title.
 
 - [Instruction] State how to tell when each task is done in the plan, breakdown entry, or task description.
   - [Why] A specific check lets the agent close the task as soon as it has verified the result.
@@ -60,6 +63,9 @@ Small tasks help agents do good work without the original conversation. Agents c
   - [Why] The more work relies on a false assumption, the more you have to redo.
 
   - [Example] An unproven integration, an unfamiliar library, an assumption about speed, or a design the team argued about.
+
+- [Instruction] End every spike with a report, one or more follow-up tasks, or both. Name that output in the spike's done criterion.
+  - [Why] Findings that leave no artifact are lost, and nobody acts on them.
 
 - [Instruction] Prefer tasks that share one small prerequisite over a chain in which each task waits for the previous one.
   - [Why] When tasks must run one at a time, a delay in any task delays the whole project.

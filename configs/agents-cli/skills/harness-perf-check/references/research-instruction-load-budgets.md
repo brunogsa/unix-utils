@@ -17,18 +17,18 @@ The project uses temporary caps for components and standards above target. The u
 | Count | Temporary cap | Original target |
 |---|---:|---:|
 | Global marked instructions | 64 | 32 |
-| Common marked instructions | 196 | 128 |
+| Common marked instructions | 200 | 128 |
 | Canonical roles | 31 | 16 |
 | Discoverable skills | 90 | 64 |
 | Instruction Load | 512 | 256 |
 
-The four temporary component caps add up to 381. The original targets total 240. Each component must pass independently.
+The four temporary component caps add up to 385. The original targets total 240. Each component must pass independently.
 
 For example, 32 roles fail even when the total stays below 512.
 
 The audit checks declared common budgets separately against the same common limit. Only measured rules enter Instruction Load.
 
-The [classification table](../SKILL.md#counting-rules-and-entries) lists each standard's cap and target.
+The [classification table](../SKILL.md#counting-rules-and-entries) lists which standards count toward the common total. Each standard's own cap is its `instructions-budget` frontmatter.
 
 ### What IFScale measured
 

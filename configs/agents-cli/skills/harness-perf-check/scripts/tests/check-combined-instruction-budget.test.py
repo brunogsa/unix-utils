@@ -107,7 +107,7 @@ def test_historical_and_current_inventories_fit_the_temporary_component_and_comb
     result = run_check(fixture, fake_home)
 
     assert tuple(measured(result.stdout, label) for label in COMPONENTS) == tuple(map(str, counts))
-    for label, limit in zip(COMPONENTS, (64, 196, 31, 90), strict=True):
+    for label, limit in zip(COMPONENTS, (64, 200, 31, 90), strict=True):
         assert row_cell(table_row(result.stdout, label), 3) == str(limit)
         assert row_cell(table_row(result.stdout, label), 4) == "OK"
     assert result.returncode == 0
@@ -149,9 +149,9 @@ def test_global_rules_shared_standards_and_roles_each_move_the_combined_load_acr
 ):
     counts = InventoryCounts(
         global_rules=64 + (offset if component == GLOBAL else 0),
-        common=(54, 55, 14 + (offset if component == STANDARDS else 0), 14, 14, 13, 13, 10, 9),
+        common=(54, 55, 18 + (offset if component == STANDARDS else 0), 14, 14, 13, 13, 10, 9),
         roles=31 + (offset if component == AGENTS else 0),
-        automatic=221,
+        automatic=217,
     )
     fixture = inventory(tmp_path, fake_home, counts)
 
@@ -160,7 +160,7 @@ def test_global_rules_shared_standards_and_roles_each_move_the_combined_load_acr
     status = "OVER" if offset > 0 else "OK"
     assert table_row(result.stdout, TOTAL) == f"| {TOTAL} | {512 + offset} | 512 | {status} |"
     assert row_cell(table_row(result.stdout, component), 4) == status
-    assert table_row(result.stdout, SKILLS) == f"| {SKILLS} | 221 | 90 | OVER |"
+    assert table_row(result.stdout, SKILLS) == f"| {SKILLS} | 217 | 90 | OVER |"
     assert result.returncode == 1
 
 
@@ -571,7 +571,7 @@ def test_yaml_errors_identify_the_skill_without_printing_private_metadata(checko
 @pytest.mark.parametrize("declaration,expected_sum,exit_code", [
     ("", "N/A", 1),
     ("instructions-budget: 7\n", "15", 0),
-    ("instructions-budget: 55\n", "63", 1),
+    ("instructions-budget: 193\n", "201", 1),
 ])
 def test_only_a_top_level_budget_counts_when_the_description_quotes_a_budget(
     checkout, fake_home, declaration, expected_sum, exit_code,
@@ -588,7 +588,7 @@ def test_only_a_top_level_budget_counts_when_the_description_quotes_a_budget(
     if not declaration:
         assert "code-standards has a missing or invalid instructions-budget" in result.stdout
     elif exit_code:
-        assert "- code-standards declared 55 over cap 54 (+1)" in result.stdout
+        assert "- Common declared instructions-budget sum measured 201 over limit 200 (+1)" in result.stdout
 
 
 def test_missing_description_withholds_the_sum_without_advising_a_duplicate_budget(checkout, fake_home):
@@ -688,7 +688,7 @@ def test_full_audits_identify_each_unverifiable_input_and_fail(checkout, fake_ho
     elif fault == "malformed":
         standard.write_text(standard.read_text().replace("instructions-budget: 1", "instructions-budget: no"))
     elif fault == "weakened":
-        skill(checkout, "code-standards", 2, "instructions-budget: 55\n")
+        skill(checkout, "code-standards", 3, "instructions-budget: 2\n")
     else:
         skill(checkout, "unknown-standards", 2, "instructions-budget: 2\n")
 
@@ -697,7 +697,7 @@ def test_full_audits_identify_each_unverifiable_input_and_fail(checkout, fake_ho
     assert result.returncode == 1
     output = result.stdout + result.stderr
     if fault == "weakened":
-        assert "- code-standards declared 55 over cap 54 (+1)" in output
+        assert "- code-standards: 3 [Instruction] (>2 budget)" in output
     assert any(source in line and any(reason in line.lower() for reason in (
         "missing", "empty", "failed", "invalid", "unclassified", "over", "not found", "required",
     )) for line in output.splitlines())

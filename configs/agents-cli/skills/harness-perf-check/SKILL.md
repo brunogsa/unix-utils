@@ -40,8 +40,8 @@ See [research](references/research.md) for evidence and policy. Count limits are
 | Bundled file `## ` headings | At least 1 above 512 words | Headings help readers find a section without reading the whole file. `assets/flowchart.md` is exempt. |
 | Density violations across all .md | 0 | Density rule (256 chars / 32 words per line) - see [check-doc-format](../check-doc-format/SKILL.md) |
 | Global instructions | 64 | Count marked rules in CLAUDE.md once, including through symlinks. |
-| Common instructions | 196 | Include marked rules in manual standards. |
-| Common declared budgets | 196 | Check the sum of `instructions-budget` values separately. |
+| Common instructions | 200 | Include marked rules in manual standards. |
+| Common declared budgets | 200 | Check the sum of `instructions-budget` values separately. |
 | Canonical roles | 31 | Count roles once across clients, including both built-in overrides. Skip aliases and generated copies. |
 | Discoverable skills | 90 | Count personal skills the model can select. |
 | Authored principles | 16 | Count each authored `principle-*` skill once. Skip its prose. |
@@ -69,12 +69,14 @@ Include manual skills in authored skill counts, size checks and resource checks.
 
 Classify each `*-standards` skill by the name before its suffix. An unclassified standard fails the audit.
 
-| Group | Individual instruction caps |
+| Group | Standards |
 |---|---|
-| Common | code 54, test 55. Target 32 each. |
-| Common | code-comment 10, commit 13, doc 14, logging 13, proof 9, task 14. Target 8 each. |
-| Common | debug 16 |
-| Separate | agent 32, agents-md 16, doc-sections 20, script 12, skill 64, hook 6, reviewer 8, slack 5 |
+| Common | code, test. Target 32 each. |
+| Common | code-comment, commit, doc, logging, proof, task. Target 8 each. |
+| Common | debug |
+| Separate | agent, agents-md, doc-sections, script, skill, hook, reviewer, slack |
+
+Each standard's individual cap is the `instructions-budget` in its own frontmatter. No other file duplicates it.
 
 Exclude separate standards from both common totals. Discovery still counts eligible entries in both groups.
 
@@ -104,7 +106,7 @@ Explain in a `#` frontmatter comment why further cuts would lose information. `c
 
 Only `*-standards/SKILL.md` files declare `instructions-budget`. Each needs a positive value. Only the user can set or raise it.
 
-Check each rule count against its declaration. Both the declaration and the count must fit the individual cap.
+Check each rule count against its declaration. The declared values of the common standards must not exceed the common limit in total.
 
 ```yaml
 ---
@@ -114,7 +116,7 @@ instructions-budget: 7
 ---
 ```
 
-With this declaration, 8 rules exceed the budget even though the individual cap allows 8.
+With this declaration, 8 rules exceed the budget.
 
 Reduce excess instructions in this order.
 

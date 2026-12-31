@@ -28,6 +28,8 @@ Use one blank line between fields. Only the header and description are required.
 
 - Start the description immediately after the label and space. Preserve every line without adding indentation.
 
+- Never rewrite the ```` ```text ```` fence under `**Source notes**:` in a description, even when merging entries. It holds verbatim source notes. Copy it byte for byte.
+
 - End each entry with one blank line, including the final entry. Removing this separator restores the description byte for byte.
 
 - Each appended batch starts at 1, so local IDs can repeat until cleanup. After cleanup they increase from 1 in file order.

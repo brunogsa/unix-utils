@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from perf_check.budgets import STANDARD_CAPS
+from perf_check.budgets import STANDARD_NAMES
 from perf_check.file_listing import AGENTS_CLI_SCRIPTS, agent_files, skill_dirs
 
 
@@ -83,7 +83,7 @@ def require_inventory(targets):
     if missing_roles:
         raise TargetError("missing required agents: " + ", ".join(sorted(missing_roles)))
     entries = set(map(Path, skill_dirs(targets.skills_dir)))
-    entries.update(Path(targets.skills_dir) / name for name in STANDARD_CAPS)
+    entries.update(Path(targets.skills_dir) / name for name in STANDARD_NAMES)
     missing = sorted(str(entry / "SKILL.md") for entry in entries if not (entry / "SKILL.md").is_file())
     if missing:
         raise TargetError("missing required skill files: " + ", ".join(missing))

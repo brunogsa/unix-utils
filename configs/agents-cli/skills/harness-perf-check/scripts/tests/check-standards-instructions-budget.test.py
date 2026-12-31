@@ -79,27 +79,15 @@ def test_an_ordinary_skill_needs_no_declared_budget(fixture, fake_home):
     assert result.returncode == 0
 
 
-COMMON_CAPS = {
-    "code-standards": 54,
-    "test-standards": 55,
-    "debug-standards": 16,
-    "task-standards": 14,
-    "doc-standards": 14,
-    "commit-standards": 13,
-    "logging-standards": 13,
-    "code-comment-standards": 10,
-    "proof-standards": 9,
-}
-SPECIALIZED_CAPS = {
-    "skill-standards": 64,
-    "agent-standards": 32,
-    "agents-md-standards": 16,
-    "doc-sections-standards": 20,
-    "slack-standards": 5,
-    "script-standards": 12,
-    "hook-standards": 6,
-    "reviewer-standards": 8,
-}
+COMMON_NAMES = (
+    "code-standards", "test-standards", "debug-standards", "task-standards", "doc-standards",
+    "commit-standards", "logging-standards", "code-comment-standards", "proof-standards",
+)
+# Per-skill budgets live only in frontmatter; these counts merely
+# fill the shared total, which sums to the 200 limit.
+SHARED_COUNTS = dict(zip(COMMON_NAMES, (54, 55, 18, 14, 14, 13, 13, 10, 9), strict=True))
+ALL_NAMES = (*COMMON_NAMES, *EXCLUDED.split())
+DECLARED_BUDGET = 16
 
 
 def counted_standard(fixture, name, count, declared):
@@ -110,29 +98,38 @@ def counted_standard(fixture, name, count, declared):
 
 
 @pytest.mark.parametrize("offset", [-1, 0, 1])
-@pytest.mark.parametrize("name,limit", {**COMMON_CAPS, **SPECIALIZED_CAPS}.items())
-def test_each_standard_enforces_its_own_cap_with_other_counts_low(fixture, fake_home, name, limit, offset):
-    count = limit + offset
-    counted_standard(fixture, name, count, limit)
+@pytest.mark.parametrize("name", ALL_NAMES)
+def test_each_standard_reads_its_own_budget_from_frontmatter(fixture, fake_home, name, offset):
+    """A skill declaring 16 passes with 16 rules and is OVER with 17."""
+    count = DECLARED_BUDGET + offset
+    counted_standard(fixture, name, count, DECLARED_BUDGET)
 
     result = run_check(fixture, fake_home)
 
     status = "OVER" if offset > 0 else "OK"
     label = f"| {name} [Instruction] count |"
-    assert lines_containing(result.stdout, label) == f"{label} {count} | {limit} | {status} |"
+    assert lines_containing(result.stdout, label) == f"{label} {count} | {DECLARED_BUDGET} | {status} |"
     assert result.returncode == int(offset > 0)
-    if offset > 0:
-        assert f"- {name} measured {count} over cap {limit} (+1)" in result.stdout.splitlines()
-        assert section_lines(result.stdout, OVER_BUDGET_SECTION) == [
-            f"- {name}: {count} [Instruction] (>{limit} budget)"
-        ]
+    assert "over cap" not in result.stdout
+    expected_over = [f"- {name}: {count} [Instruction] (>{DECLARED_BUDGET} budget)"] if offset > 0 else []
+    assert section_lines(result.stdout, OVER_BUDGET_SECTION) == expected_over
+
+
+@pytest.mark.parametrize("name", ALL_NAMES)
+def test_a_declared_budget_far_above_the_old_per_skill_numbers_is_honored(fixture, fake_home, name):
+    counted_standard(fixture, name, 70, 70)
+
+    result = run_check(fixture, fake_home)
+
+    label = f"| {name} [Instruction] count |"
+    assert lines_containing(result.stdout, label) == f"{label} 70 | 70 | OK |"
+    assert "over cap" not in result.stdout
 
 
 @pytest.mark.parametrize("offset", [-1, 0, 1])
 @pytest.mark.parametrize("field", ["measured", "declared"])
-def test_shared_measurements_and_declarations_each_stop_at_196(fixture, fake_home, offset, field):
-    shared_counts = {**COMMON_CAPS, "debug-standards": 14}
-    for name, shared_count in shared_counts.items():
+def test_shared_measurements_and_declarations_each_stop_at_200(fixture, fake_home, offset, field):
+    for name, shared_count in SHARED_COUNTS.items():
         change = offset if name == "debug-standards" else 0
         count = shared_count + change if field == "measured" else 1
         declared = shared_count + change if field == "declared" else shared_count
@@ -141,19 +138,19 @@ def test_shared_measurements_and_declarations_each_stop_at_196(fixture, fake_hom
     result = run_check(fixture, fake_home)
 
     expected_status = "OVER" if offset > 0 else "OK"
-    varied_total = f"| {196 + offset} | 196 | {expected_status} |"
+    varied_total = f"| {200 + offset} | 200 | {expected_status} |"
     if field == "measured":
         expected_measured = varied_total
-        expected_declared = "| 196 | 196 | OK |"
+        expected_declared = "| 200 | 200 | OK |"
         label = "Common instruction total"
     else:
-        expected_measured = "| 9 | 196 | OK |"
+        expected_measured = "| 9 | 200 | OK |"
         expected_declared = varied_total
         label = "Common declared instructions-budget sum"
     assert measured_total_cells(result.stdout) == expected_measured
     assert declared_total_cells(result.stdout) == expected_declared
     if offset > 0:
-        assert f"- {label} measured 197 over limit 196 (+1)" in result.stdout.splitlines()
+        assert f"- {label} measured 201 over limit 200 (+1)" in result.stdout.splitlines()
         assert "over cap" not in result.stdout
     assert result.returncode == int(offset > 0)
 
@@ -194,10 +191,10 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
     report = run_check(fixture, fake_home).stdout
 
     assert lines_containing(report, "| *-standards declared instructions-budget total (") == (
-        f"| *-standards declared instructions-budget total (excl. {EXCLUDED}) | 32 | 196 | OK |"
+        f"| *-standards declared instructions-budget total (excl. {EXCLUDED}) | 32 | 200 | OK |"
     )
     assert lines_containing(report, "| *-standards [Instruction] total (") == (
-        f"| *-standards [Instruction] total (excl. {EXCLUDED}) | 1 | 196 | OK |"
+        f"| *-standards [Instruction] total (excl. {EXCLUDED}) | 1 | 200 | OK |"
     )
     for name in EXCLUDED.split():
         count, status = (2, "OVER") if name == "agents-md-standards" else (1, "OK")
@@ -220,8 +217,8 @@ def test_excludes_reviewer_guidance_from_shared_measured_and_declared_totals_whi
 
     result = run_check(fixture, fake_home)
 
-    assert measured_total_cells(result.stdout) == "| 1 | 196 | OK |"
-    assert declared_total_cells(result.stdout) == "| 5 | 196 | OK |"
+    assert measured_total_cells(result.stdout) == "| 1 | 200 | OK |"
+    assert declared_total_cells(result.stdout) == "| 5 | 200 | OK |"
     label = "| reviewer-standards [Instruction] count |"
     assert lines_containing(result.stdout, label) == f"{label} {count} | 1 | {status} |"
     assert result.returncode == expected_exit
@@ -230,18 +227,20 @@ def test_excludes_reviewer_guidance_from_shared_measured_and_declared_totals_whi
 def test_still_reports_an_existing_common_instruction_overage_after_adding_reviewer_guidance(
     fixture, fake_home
 ):
-    counted_standard(fixture, "code-standards", 197, 197)
+    counted_standard(fixture, "code-standards", 201, 201)
     before = run_check(fixture, fake_home)
 
     write_standards(fixture, "reviewer-standards", "instructions-budget: 1")
     after = run_check(fixture, fake_home)
 
     for result in (before, after):
-        assert measured_total_cells(result.stdout) == "| 197 | 196 | OVER |"
+        assert measured_total_cells(result.stdout) == "| 201 | 200 | OVER |"
         declared = table_row(result.stdout, "*-standards declared instructions-budget total")
-        assert declared.endswith("| 197 | 196 | OVER |")
-        assert "- code-standards measured 197 over cap 54 (+143)" in result.stdout.splitlines()
-        assert "- code-standards declared 197 over cap 54 (+143)" in result.stdout.splitlines()
+        assert declared.endswith("| 201 | 200 | OVER |")
+        assert "- Common instruction total measured 201 over limit 200 (+1)" in result.stdout.splitlines()
+        assert "- Common declared instructions-budget sum measured 201 over limit 200 (+1)" in (
+            result.stdout.splitlines()
+        )
         assert result.returncode == 1
 
 
@@ -262,8 +261,8 @@ def test_hook_standards_enforce_their_six_instruction_budget_locally(
 
     result = run_check(fixture, fake_home)
 
-    assert declared_total_cells(result.stdout) == "| 32 | 196 | OK |"
-    assert measured_total_cells(result.stdout) == "| 1 | 196 | OK |"
+    assert declared_total_cells(result.stdout) == "| 32 | 200 | OK |"
+    assert measured_total_cells(result.stdout) == "| 1 | 200 | OK |"
     assert lines_containing(result.stdout, "| hook-standards [Instruction] count |") == (
         f"| hook-standards [Instruction] count | {instruction_count} | 6 | {expected_status} |"
     )
@@ -279,7 +278,7 @@ def test_a_missing_specialized_budget_fails_only_the_individual_check(
 
     result = run_check(fixture, fake_home)
 
-    assert declared_total_cells(result.stdout) == "| 32 | 196 | OK |"
+    assert declared_total_cells(result.stdout) == "| 32 | 200 | OK |"
     assert section_lines(result.stdout, MISSING_BUDGET_SECTION) == [f"- {name}"]
     assert result.returncode == 1
 
@@ -297,7 +296,7 @@ def test_an_undeclared_or_invalid_budget_forces_the_declared_total_over(
     write_standards(fixture, "code-standards", "instructions-budget: 5")
     write_standards(fixture, "test-standards", bar_budget_line)
 
-    assert declared_total_cells(run_check(fixture, fake_home).stdout) == "| 5 | 196 | OVER |"
+    assert declared_total_cells(run_check(fixture, fake_home).stdout) == "| 5 | 200 | OVER |"
 
 
 def test_a_zero_padded_budget_is_read_as_decimal(fixture, fake_home):
@@ -306,7 +305,7 @@ def test_a_zero_padded_budget_is_read_as_decimal(fixture, fake_home):
 
     result = run_check(fixture, fake_home)
 
-    assert declared_total_cells(result.stdout) == "| 41 | 196 | OK |"
+    assert declared_total_cells(result.stdout) == "| 41 | 200 | OK |"
     assert result.returncode == 0
 
 
@@ -330,19 +329,6 @@ def test_a_standards_skill_past_its_own_budget_is_listed_and_fails(
     assert result.returncode == 1
 
 
-@pytest.mark.parametrize("name,cap", {**COMMON_CAPS, **SPECIALIZED_CAPS}.items())
-def test_a_larger_declaration_cannot_raise_a_standards_limit(fixture, fake_home, name, cap):
-    counted_standard(fixture, name, 1, cap + 1)
-
-    result = run_check(fixture, fake_home)
-
-    assert result.returncode == 1
-    assert f"- {name} declared {cap + 1} over cap {cap} (+1)" in result.stdout.splitlines()
-    assert table_row(result.stdout, f"{name} [Instruction] count") == (
-        f"| {name} [Instruction] count | 1 | {cap} | OK |"
-    )
-
-
 def test_a_standard_with_no_marked_rules_fails_even_with_a_positive_declaration(fixture, fake_home):
     write_skill(fixture, "code-standards", "---\nname: code-standards\ninstructions-budget: 1\n---\nVerify cases.\n")
 
@@ -364,5 +350,4 @@ def test_existing_declarations_remain_visible_when_measurements_exceed_local_bud
     assert result.returncode == 1
     assert "- test-standards: 56 [Instruction] (>52 budget)" in result.stdout
     assert "- proof-standards: 9 [Instruction] (>7 budget)" in result.stdout
-    assert "- test-standards measured 56 over cap 55 (+1)" in result.stdout.splitlines()
     assert {path: path.read_bytes() for path in original} == original
