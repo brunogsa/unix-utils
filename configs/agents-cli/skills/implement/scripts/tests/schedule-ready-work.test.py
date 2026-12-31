@@ -955,9 +955,20 @@ class TestManagedLaunchLimits:
         assert result["exit"] is None
         assert not (estimated.home / "started").exists()
 
-    @pytest.mark.parametrize("kind, workers", [("cpu", "0"), ("xdist", "2")], ids=["serial", "parallel"])
-    def test_reports_requested_and_estimated_workers_for_direct_pytest(self, estimated, direct_suite, kind, workers):
-        command = [sys.executable, "-m", "pytest", f"-n{workers}", direct_suite]
+    @staticmethod
+    @pytest.mark.parametrize("kind, options, workers", [
+        pytest.param("cpu", ["-n0"], "0", id="serial"),
+        pytest.param("xdist", ["-n2"], "2", id="parallel"),
+        pytest.param("xdist", ["-n1", "-qn8"], "8", id="grouped-attached-raises-request"),
+        pytest.param("xdist", ["-n1", "-qn", "8"], "8", id="grouped-separate-raises-request"),
+        pytest.param("xdist", ["-n8", "-qn1"], "1", id="grouped-lowers-request"),
+        pytest.param("cpu", ["-n1", "-qn0"], "0", id="grouped-disables-workers"),
+        pytest.param("xdist", ["-qn8"], "8", id="grouped-only"),
+    ])
+    def test_reports_requested_and_estimated_workers_for_direct_pytest(
+        estimated, direct_suite, kind, options, workers,
+    ):
+        command = [sys.executable, "-m", "pytest", *options, direct_suite]
         result = subprocess.run(
             [sys.executable, SCHEDULER, "heavy", "1", kind, "--", *command],
             cwd=estimated.repo, env=estimated.env, input=json.dumps(estimated.request),
