@@ -45,6 +45,7 @@ APPROVAL = "approved-revision"
 VERSIONS = {Client.CLAUDE: "2.1.353", Client.CODEX: "0.180.0"}
 REGISTRATIONS = {Client.CLAUDE: "settings.json", Client.CODEX: "codex/hooks.json"}
 PUBLISH = runpy.run_path(str(ROOT / "skills/implement/scripts/tests/reconcile-publication.test.py"))
+github_reader = PUBLISH["github_reader"]
 
 
 def save(path, value):
@@ -183,8 +184,9 @@ def delivery_text(session, message):
     return message or seeded
 
 
-def coordinator(home, client):
-    PUBLISH["route"](home)
+@pytest.fixture
+def coordinator(home, client, github_reader):
+    PUBLISH["route"](home, github_reader)
     workspace = home / "orders"
     git(workspace, "branch", PUBLISH["HEAD"])
     owner = Owner(client, str(workspace), PUBLISH["SESSION"], "desktop-2", "orders-run")
@@ -217,8 +219,7 @@ def assert_private_report(pub, session, source):
         assert "pending" not in response.get(VISIBLE, "").lower()
 
 
-def publication_pair(home, client, labels):
-    pub = coordinator(home, client)
+def publication_pair(pub, labels):
     plan = PUBLISH["plan_for"](pub) if labels else None
     if labels:
         pub.label(1, tasks=[pub.workflow["tasks"][0] | {"id": "1"}])
@@ -241,8 +242,10 @@ def publication_pair(home, client, labels):
 
 @pytest.mark.parametrize("source", [OPEN, RESUME])
 @pytest.mark.parametrize("labels", [False, True], ids=["plain", "multiple-prs"])
-def test_reports_pending_and_verified_coordinator_work_on_return_without_granting_recovery(home, client, source, labels):
-    pub, finished, pending = publication_pair(home, client, labels)
+def test_reports_pending_and_verified_coordinator_work_on_return_without_granting_recovery(
+    coordinator, client, source, labels,
+):
+    pub, finished, pending = publication_pair(coordinator, labels)
     verified = coordinator_session(pub, finished)
     waiting = coordinator_session(pub, pending)
     before = waiting.store.read()
@@ -288,8 +291,8 @@ def damage(request):
 
 
 @pytest.fixture
-def publications(home, client):
-    pub, finished, pending = publication_pair(home, client, labels=True)
+def publications(coordinator):
+    pub, finished, pending = publication_pair(coordinator, labels=True)
     verified = coordinator_session(pub, finished)
     waiting = coordinator_session(pub, pending)
     message = warning(waiting, OPEN)
@@ -358,8 +361,8 @@ def test_a_damaged_pull_request_leaves_its_verified_sibling_visible_on_return(pu
     assert before[0].step in report and str(verified.evidence) in report
 
 
-def test_opening_and_resuming_a_matching_chat_warns_when_the_publication_binding_is_missing(home, client):
-    pub, finished, pending = publication_pair(home, client, labels=False)
+def test_opening_and_resuming_a_matching_chat_warns_when_the_publication_binding_is_missing(coordinator):
+    pub, finished, pending = publication_pair(coordinator, labels=False)
     waiting = coordinator_session(pub, pending)
     verified = coordinator_session(pub, finished)
     binding, = waiting.store.root.glob("binding-*.record")
