@@ -26,7 +26,7 @@ The [test-driven-development skill](../../test-driven-development/SKILL.md) runs
 
 - For a **`scout` entry** (a `[scout]` merged finding), choose the agent by what the fix changes.
   - A behavior change → the TDD chain.
-  - For a test-only fix (failing, flaky or skipped test), use the TDD chain. The failing test serves as RED.
+  - For test-only repairs (failing, flaky or skipped), use TDD. Assign existing failures to the independent verifier. A skip alone cannot prove RED.
   - A structure-only change → `refactor`.
   - A document, prose, config or comment change → `direct-coder`.
 
@@ -46,7 +46,7 @@ The [test-driven-development skill](../../test-driven-development/SKILL.md) runs
 
 - Keep `refactor` and `direct-coder` dispatches on their own routes, with one commit per finding. Give refactor workers the baseline receipt inputs from [`validation-receipts.md`](validation-receipts.md).
 
-- For TDD, give the task coordinator all its cases together with the shared command. Follow [the task cycle](../../test-driven-development/SKILL.md).
+- Give the TDD coordinator every case and the shared runner. Follow [TDD case selection](../../test-driven-development/SKILL.md) when deriving each specialist's command.
   - Record each finding's status, covering check, evidence path and GREEN SHA. Include the RED SHA or the independent temporary approval and its pinned HEAD.
 
   - A proved duplicate shares the unit's SHAs and proof.

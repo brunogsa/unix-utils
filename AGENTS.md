@@ -109,10 +109,11 @@ From a trusted unix-utils checkout, run `python3 -I configs/agents-cli/scripts/r
 
 Before review, run `python3 -I ~/unix-utils/configs/agents-cli/scripts/run-fast-checks.py --review BASE HEAD` with the two commits under review. It reruns every applicable check, including any that timed out or skipped the hook. Incomplete results block review.
 
-Find affected suites by searching for the changed script or entrypoint. Check [pytest.ini](configs/agents-cli/pytest.ini) for filename patterns. Pass suite files to the [runner](configs/agents-cli/run-tests.py). It rejects directories.
+Find affected suites by searching for the changed script or entrypoint. Check [pytest.ini](configs/agents-cli/pytest.ini) for filename patterns. Pass the [runner](configs/agents-cli/run-tests.py) either suite files or quoted exact pytest node IDs. It rejects directories.
 
 ```bash
 ./configs/agents-cli/run-tests.py <suite-file-path> [<suite-file-path>...]
+./configs/agents-cli/run-tests.py 'path.py::TestClass::test_name[case-id]'
 ```
 
 - Reserve a full `./configs/agents-cli/run-tests.py` run for batch completion or shared test infrastructure changes. Follow the global limits for slow commands.
@@ -124,6 +125,8 @@ Find affected suites by searching for the changed script or entrypoint. Check [p
   For N available logical CPUs above two, the default limit is `min(floor(0.75 × N), N − 2)`. Away mode allows `N − 2` workers. Both modes leave two CPUs free and check headroom. Full suites can overlap when capacity allows.
 
 - Exit 1 means failure. Exit 2 means the headroom check refused the run. Check machine load before retrying.
+
+- Exit 4 means a node selection error. Check the reported `pytest case:` lines against the requested IDs.
 
 ## Git workflow
 

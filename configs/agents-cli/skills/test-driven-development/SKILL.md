@@ -16,11 +16,31 @@ Give each task one coordinator. Follow [three-step dispatch](references/three-st
 
 ## Green baseline first
 
-Apply [fast checks](../test-standards/SKILL.md) before the baseline. Confirm the existing suite and lint pass before writing tests.
+The coordinator applies [fast checks](../test-standards/SKILL.md) and confirms the existing test and lint results before dispatch. Reuse a verified baseline for the same revision and scope. Keep suite runs with the caller.
 
 If you start with a failing suite, you can mistake an existing failure for a regression.
 
 If the existing checks fail, use [debug standards](../debug-standards/SKILL.md) to isolate the failure without disturbing unrelated edits. Record existing failures before adding your own failing test.
+
+---
+
+## Select exact cases
+
+For permanent tests, keep the repository's declared runner and prerequisites. Narrow Verification even when the caller names a whole file, directory or suite. Map each planned case to its exact runnable test ID, including the parameter value.
+
+- The writer loads only the cases it added. Mark every assigned existing case as existing and leave it for the verifier. With no additions, omit the load run.
+
+- The independent verifier runs exactly the full RED assignment, including existing failures. Keep neighboring tests out of both runs.
+
+- GREEN reruns every accepted RED case. Identify any related tests selected for potential side effects separately. Keep full runs and agreed final checks with the caller.
+
+Use the runner's exact selectors. For `./configs/agents-cli/run-tests.py`, pass only pytest leaf IDs as targets, one per case. Quote parameterized IDs, for example `./configs/agents-cli/run-tests.py 'path.py::test_name[param]'`. Inside a single-quoted capture argument use `'./configs/agents-cli/run-tests.py "path.py::test_name[param]"'`.
+
+Compare the requested IDs with the cases that ran. This runner prints `pytest case: <nodeid>` relative to `configs/agents-cli`. Check each result separately. Totals alone cannot identify a case. Other projects use their own exact selectors and per-case output.
+
+Report `blocked` if you cannot safely select or identify each case. Missing, skipped, duplicate, unexpected or mismatched IDs invalidate the run. Report the affected IDs and the reason.
+
+For an eligible [temporary check](#temporary-regression-checks), match the exact command, inputs and assertion at every handoff in place of runner IDs. Require independent approval of the intended failure and fresh proof of the same behavior passing.
 
 ---
 
@@ -34,7 +54,7 @@ A task can span several components and contain any number of units. A unit descr
 
    The independent verifier [reviews assertions](../test-standards/SKILL.md), rules out typos, missing imports and setup errors, then confirms each intended mismatch before committing once.
 
-3. **GREEN**. Implement only the required behavior. Repeat applicable fast checks, including production type checks. Verify the same cases together and commit once they all pass.
+3. **GREEN**. Implement only the required behavior. Repeat applicable fast checks, including production type checks. Capture passing evidence for the [accepted cases](#select-exact-cases) on the final implementation before committing.
    - Load `code-standards` before editing production code to check for magic values, premature abstractions and missing constants.
    - Load `code-comment-standards` when adding a comment or docstring.
    - Load `logging-standards` when adding a log statement.

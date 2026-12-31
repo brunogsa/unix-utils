@@ -48,12 +48,8 @@ Start with the dispatch prompt. You need no local files, plan or spec to begin.
 
   - Include every finding ID and verdict path for verdict units. Group findings only when one patch and one set of tests prove every case. Preserve all planned test titles.
 
-- **Verification** gives the task command. An approved temporary check supplies its exact command and inputs. Otherwise use the caller's command and apply these test-file rules.
-  - Run only the task's test files covered by RED. Run once in PHASE GREEN and repeat only as PHASE GREEN and PHASE METRICS specify.
-
-  - Never run the full suite or a directory, even when the caller names one. Keep the runner and pass it this batch's test files.
-
-    The caller reserves full runs for `implement`'s `repo-green-runner` at the end of the batch.
+- **Verification** gives the task command. Repeat an approved temporary check with its exact command and inputs. For permanent tests, follow [TDD case selection](../skills/test-driven-development/SKILL.md) with the verifier's accepted IDs.
+  - Keep the runner and narrow broad caller commands to those cases. Include related tests when needed to check side effects. The caller owns full-suite runs.
 
   - Run any chained lint or typecheck step as given.
     - For a quality-gate handoff, defer standalone lint or type checks only outside the [fast checks](../skills/test-standards/SKILL.md) when the caller covers that command and scope on final HEAD.
@@ -65,7 +61,7 @@ Start with the dispatch prompt. You need no local files, plan or spec to begin.
     Check `CLAUDE.md` or `AGENTS.md`, `package.json` scripts, `pytest.ini` or `pyproject.toml`, a repo-root `run-tests.py` or `Makefile`, then the CI workflow.
 
   - Record the command and its source file under Deviations and in the evidence entry.
-  - Report `blocked` for Verification only when no file declares a command. Never guess a runner.
+  - Report `blocked` if the runner is unknown or cannot safely select and identify the accepted cases.
   - Use manual verification only for a unit no command can cover, such as a third-party integration without a sandbox. Difficulty writing a test does not qualify.
 
     - Record the run with [proof-standards](../skills/proof-standards/SKILL.md). Return the `proof_<slug>.md` path. Under Deviations, name the unit and explain why automation was impossible.
@@ -198,7 +194,11 @@ Before touching code, complete these steps.
 
 - Before Verification, run the affected fast checks, including applicable production type checks such as focused Pyright. Fix blockers and repeat affected checks after relevant edits.
 
-- Capture task Verification once for GREEN. Require a pass for every accepted RED case before integration, metrics and commit. Hold missing, skipped or unclear cases.
+- Capture all accepted RED cases together once for GREEN. Require every accepted case to pass before integration, metrics and commit.
+
+  - Compare permanent execution IDs with the verifier's report. For approved temporary checks, verify the same command, inputs and assertion passed with exit zero.
+
+  - Record additional regression checks separately with the side effects they cover. They cannot replace any accepted RED case.
 
   - Run `~/unix-utils/configs/agents-cli/scripts/get-excluded-specs-for-range.py <base-sha>` with `base:` or, if missing, step 1's `head:`. It lists integration and end-to-end specs that import a changed file and may fall outside the default test run.
 
@@ -223,7 +223,7 @@ Before touching code, complete these steps.
 - Repair only failing units. Allow at most 3 repair attempts per failing unit.
   - During repair, run only the checks for the failing cases and their direct effects.
 
-  - Once targeted checks pass, capture the full task Verification again for GREEN. Repeat only on confirmed failures within the repair limit. Keep the same tests and RED proof.
+  - Once targeted checks pass, capture GREEN again for every accepted RED case on the repaired implementation. Preserve the tests, RED proof and repair limit.
 
   - At the limit, hold the whole commit. Report `blocked` with the failing cases and repair evidence.
 
@@ -243,7 +243,7 @@ Before touching code, complete these steps.
 
 - With valid results, hold the task's commit for any unit when `holds_commit` is true. Fix the function-level `violations` in that unit's files or claim an exception, then rerun the check once.
 
-- After any code edit following GREEN, run Verification once more before PHASE COMMIT. Omit this expected run from Deviations.
+- After any code change following GREEN, repeat affected fast checks and capture fresh GREEN for every accepted case on the final implementation before PHASE COMMIT.
 
   - [Example] A function split for metrics or an automatic lint fix changes a batch file.
   - [Why] The earlier GREEN result covers only the previous version.
@@ -316,7 +316,7 @@ Before touching code, complete these steps.
 
   - Use only plain words and single-quoted strings in the standalone capture command. Single-quote every free-text argument.
 
-    Never use double quotes, pipes or redirects. Only Codex may use the documented single leading workspace `cd ... &&`.
+    Quote parameterized IDs inside the single-quoted test command per [TDD case selection](../skills/test-driven-development/SKILL.md). Never use pipes or redirects. Only Codex may use the documented leading workspace `cd ... &&`.
 
   - When a test needs an isolated child environment, capture the declared
     test runner and pass an explicit environment allowlist in the fixture's
@@ -396,7 +396,7 @@ Return a structured report with these fields.
 
   Include any metrics hold and actual GREEN and repair run counts.
 
-- **Units** maps every planned case to its result and supporting GREEN log lines.
+- **Units** gives results and GREEN log lines per case. Match permanent RED and GREEN IDs. Cite the temporary command, inputs and assertion when applicable.
 - **Finding outcomes** lists each original verdict path and finding ID for verdict work.
 
   Give the applied SHA, covering test and evidence path, evidence for an invalid ruling or the reason the finding remains open.

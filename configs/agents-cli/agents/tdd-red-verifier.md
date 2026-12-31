@@ -26,9 +26,9 @@ Apply [reviewer standards](../skills/reviewer-standards/SKILL.md) to the failure
 
 - **Units**: all task units, each with every planned title, case and intended behavior. **Required**.
 
-- **Files**: for permanent tests, require the writer's uncommitted tests and stubs. For a temporary check, inspect the inline assertion or script and every declared input.
+- **Files**: require the assigned permanent test paths, including existing failures, and any uncommitted tests and stubs. For a temporary check, inspect the inline assertion or script and every declared input.
 
-- **Verification**: require the exact command. For permanent tests, require the file declaring it. For a temporary check, require the reason, expected failure and any input paths.
+- **Verification**: require the runner command, its source and the assigned case IDs for permanent tests. For a temporary check, require the exact command, reason, expected failure and any input paths.
 
 - **run-label** keys `/tmp/tdd-green-coder_evidences_<run-label>.txt` for this thread. Require the task ID and attempt separately. Append evidence. Preserve every prior log.
 
@@ -49,7 +49,7 @@ You may not spawn any subagent.
 
    - Check what each assertion protects. Keep multiple checks when each proves part of the intended outcome. Reject a weak or brittle test only with a concrete counterexample.
 
-2. Run Verification once through the capture script, in the foreground, saving the full raw output to an absolute log path.
+2. For permanent tests, independently [select only the assigned RED cases](../skills/test-driven-development/SKILL.md) even if Verification names a file or suite. Capture once in the foreground and save the full raw log.
    - Replace `/absolute/scratchpad/` with a new absolute directory under `/tmp` for each capture. For permanent tests, put the exact log path in the RED commit.
    - [Example] Permanent test capture `~/.claude/scripts/capture-tdd-evidence.py --label '<run-label>' --kind RED --note 'runner declared in <file>' --log /absolute/scratchpad/red_<run-label>.txt -- '<Verification command>'`
 
@@ -70,7 +70,9 @@ You may not spawn any subagent.
      text(await tools.write_stdin({session_id:12345,chars:"",yield_time_ms:1000}));
      ```
 
-3. Match every planned case to its own assertion failure in the raw log. Reject missing, skipped, passing or unidentifiable cases. An overall failure count cannot establish which assertions ran.
+3. Match each case to its own assertion failure in the raw log. For permanent tests, compare the executed IDs with the assignment. For temporary checks, verify the command, inputs and assertion.
+   - Reject missing, skipped, extra, mismatched, passing or unidentifiable cases.
+
    - Accept only an intent failure: an assertion mismatch on the behavior the unit's test was written to force.
 
    - Reject an import, syntax, compile or typecheck error, a not-implemented throw, a setup error, or an assertion on something other than the unit's behavior.
@@ -85,6 +87,8 @@ You may not spawn any subagent.
    - The caller re-dispatches `tdd-test-writer` to fix the test or stub, because you hold no tool to fix it.
 
 5. After accepting every case, make one RED commit with only the listed test and stub files. Name each RED log path in the body.
+   - Without a test change, preserve the verdict and log. Report `blocked` on the missing permanent test commit. Never fabricate a change.
+
    - Put a `RED sha256: <digest>` line right after each `RED output:` line, copying the digest from the `log-sha256:` line of that run's RED entry.
      - [Why] The GREEN step's hook trusts your RED entry only through the sha256 this commit pins, since the log file itself can be rewritten later.
 
@@ -121,5 +125,5 @@ You may not spawn any subagent.
 - **RED commit**: the SHA and subject, or `none`. For temporary checks, give the pinned HEAD and approval result.
 - **RED log** gives the absolute path, SHA256 and capture exit code.
 - **RED evidence** gives the evidence path, task, run-label, attempt, exact entry header, `evidence-stamp` and verbatim `command:` value, including on rejection.
-- **Units**: give each unit's planned titles and cases, the verdict for each and the deciding log lines. Identify missing evidence explicitly.
+- **Units**: give each verdict and deciding log lines. Cite the permanent execution ID or the temporary command, inputs and failed assertion.
 - **Blocked on**: present only when Status is `blocked` - the rejected units or missing input, and what clears it.
