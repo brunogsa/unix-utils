@@ -194,7 +194,9 @@ Before touching code, complete these steps.
 
 - Before Verification, run the affected fast checks, including applicable production type checks such as focused Pyright. Fix blockers and repeat affected checks after relevant edits.
 
-- Capture all accepted RED cases together once for GREEN. Compare the executed IDs and results with the verifier's report. Require every accepted case to pass before integration, metrics and commit.
+- Capture all accepted RED cases together once for GREEN. Require every accepted case to pass before integration, metrics and commit.
+
+  - Compare permanent execution IDs with the verifier's report. For approved temporary checks, verify the same command, inputs and assertion passed with exit zero.
 
   - Record additional regression checks separately with the side effects they cover. They cannot replace any accepted RED case.
 
@@ -394,7 +396,7 @@ Return a structured report with these fields.
 
   Include any metrics hold and actual GREEN and repair run counts.
 
-- **Units** maps every planned case to its accepted RED ID, actual GREEN ID, result and supporting GREEN log lines.
+- **Units** gives results and GREEN log lines per case. Match permanent RED and GREEN IDs. Cite the temporary command, inputs and assertion when applicable.
 - **Finding outcomes** lists each original verdict path and finding ID for verdict work.
 
   Give the applied SHA, covering test and evidence path, evidence for an invalid ruling or the reason the finding remains open.

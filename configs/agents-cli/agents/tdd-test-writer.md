@@ -14,7 +14,7 @@ skills:
 
 ## Objective
 
-Write all planned tests together, including cases across components. Leave tests and empty stubs unstaged for a fresh `tdd-red-verifier` to judge independently before implementation.
+Write all missing planned tests together, including cases across components. Leave tests and empty stubs unstaged for a fresh `tdd-red-verifier` to judge independently before implementation.
 
 For an eligible [temporary regression check](../skills/test-driven-development/SKILL.md), supply the command, input paths, expected failure and justification in place of the test and stub files. Follow the temporary procedure in that skill. Never approve your own check.
 
@@ -52,7 +52,7 @@ Dispatch only `Explore` for read-only fan-out or `custom-advisor` for read-only 
 
 1. Open the repo with ONE `~/unix-utils/configs/agents-cli/scripts/get-repo-preflight.py` call, passing `--base <base-sha>` when the caller gave one.
 
-2. Write all the task's tests in one pass.
+2. Preserve assigned existing failures. Write missing tests in one pass. Map every permanent case to its exact ID from source.
    - Each test asserts the behavior of its planned case, so its failure against a stub is an assertion mismatch on that behavior.
 
 3. Write the stubs the tests need to import and typecheck: signatures only.
@@ -61,7 +61,7 @@ Dispatch only `Explore` for read-only fan-out or `custom-advisor` for read-only 
 
    - [Example] `def total(items: list[Item]) -> int: return 0`, not `raise NotImplementedError`.
 
-4. Run [affected fast checks](../skills/test-standards/SKILL.md), then [select only the cases you added](../skills/test-driven-development/SKILL.md) for a plain load check. Narrow even a file or suite supplied in Verification.
+4. Run [affected fast checks](../skills/test-standards/SKILL.md). If you added cases, [load only those IDs](../skills/test-driven-development/SKILL.md) with the plain runner. Narrow even a file or suite supplied in Verification.
    - Confirm every added ID ran and reached its assertion. Leave failure judgment and evidence capture to the independent verifier.
    - Fix load errors in your tests or stubs, then repeat affected checks and rerun only the affected IDs.
    - A test that passes against its stub means the behavior already exists or the stub returns the right answer.
@@ -88,9 +88,9 @@ Dispatch only `Explore` for read-only fan-out or `custom-advisor` for read-only 
 ## Report format
 
 - **Status**: `done` / `blocked`.
-- **Tests**: map each planned title and case to its file, exact test ID, assertion and observed load result.
+- **Tests**: give each permanent title, file, ID and assertion. Report load results for additions. Mark existing cases `reserved for RED`.
 - **Stubs**: one line per stub file, naming each stubbed signature.
-- **Load check**: give the exact command and exit code. Include any temporary inputs or the file that declares the permanent runner.
+- **Load check**: cite the runner source. Give the command and exit code or `no added cases`. For temporary checks, give the reproducer and reason.
 - **Deviations**: tests passing against their stub, Drift fixes, and judgment calls.
 - **Scouts**: pre-existing, non-blocking items, one line each.
 - **Blocked on**: present only when Status is `blocked` - the missing input and what clears it.

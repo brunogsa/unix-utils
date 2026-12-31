@@ -16,7 +16,7 @@ Read Units, Verification, and Files from the task's `### N.` entry under the app
   - Remove repo-wide and full-suite commands such as `test:agentic` and `yarn lint` before dispatch. A subagent verifies only its own change.
   - The §8.3 gate checks removed requirements when enabled. Otherwise, list them in §8.4's package.
   - If none remain, omit Verification only for the writer. [Check the derived command and source](derived-verification.md).
-  - Follow [TDD case selection](../../test-driven-development/SKILL.md) for permanent tests. Give RED and GREEN the verified command, source and case IDs.
+  - Follow [TDD case selection](../../test-driven-development/SKILL.md) for permanent tests. Give RED all assigned IDs and GREEN all accepted IDs with the verified command and source.
 
 - **Optional**:
   - `files:` - the task's **Files (logical order)** list as the **starting set** - touch more when needed, per §4.3.

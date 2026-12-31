@@ -26,7 +26,7 @@ The [test-driven-development skill](../../test-driven-development/SKILL.md) runs
 
 - For a **`scout` entry** (a `[scout]` merged finding), choose the agent by what the fix changes.
   - A behavior change → the TDD chain.
-  - For a test-only fix (failing, flaky or skipped test), use the TDD chain. The failing test serves as RED.
+  - For test-only repairs (failing, flaky or skipped), use TDD. Assign existing failures to the independent verifier. A skip alone cannot prove RED.
   - A structure-only change → `refactor`.
   - A document, prose, config or comment change → `direct-coder`.
 
