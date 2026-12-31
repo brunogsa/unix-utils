@@ -306,6 +306,11 @@ class TestManagedWorkerEstimates:
         pytest.param("", ["-oaddopts=-n0", "-qoaddopts=-qn8 --maxprocesses=1"], 8, 1, id="lower-limit"),
         pytest.param("-oaddopts=-n0 -qoaddopts=-qn8", [], 8, 2, id="environment"),
         pytest.param("-oaddopts=-n8", ["-vqo", "addopts=-n0"], 0, 2, id="cli-overrides-environment"),
+        pytest.param("", ["-oaddopts=-n0", "-doaddopts=-qn8", "--import-mode=importlib"], 0, 2, id="do-serial"),
+        pytest.param("", ["-oaddopts=-qn8 --maxprocesses=1", "-doaddopts=-n0", "--import-mode=importlib"], 8, 1, id="do-lower"),
+        pytest.param("", ["-xoaddopts=-n0", "-fo", "addopts=-n8"], 0, 2, id="fo-separate"),
+        pytest.param("-loaddopts=-n8 -dqoaddopts=-n0", [], 8, 2, id="dqo-environment"),
+        pytest.param("", ["-oaddopts=-n0", "-qdoaddopts=-n8"], 0, 2, id="qdo"),
     ])
     def test_records_the_last_grouped_addopts_worker_request_and_enforces_the_lower_limit(
         checkout, checkout_runner, completed_plan, addopts, options, requested, limit,
