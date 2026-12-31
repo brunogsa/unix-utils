@@ -61,11 +61,6 @@ class MarkdownProse:
             self.fence = delimiter[1]
             self.is_quoted_paragraph = False
             return True
-        quoted_element = HTML_QUOTE.search(line)
-        if quoted_element or "<!--" in line:
-            end = f"</{quoted_element[1].lower()}>" if quoted_element else "-->"
-            self.html_end = "" if end in line.lower() else end
-            return True
         return False
 
     def accepts(self, line):
@@ -73,6 +68,11 @@ class MarkdownProse:
             return False
         if line.lstrip().startswith(">"):
             self.is_quoted_paragraph = True
+            return False
+        quoted_element = HTML_QUOTE.search(line)
+        if quoted_element or "<!--" in line:
+            end = f"</{quoted_element[1].lower()}>" if quoted_element else "-->"
+            self.html_end = "" if end in line.lower() else end
             return False
         if not line.strip() or re.match(r"^ {0,3}#{1,6}(?:\s|$)", line):
             self.is_quoted_paragraph = False
