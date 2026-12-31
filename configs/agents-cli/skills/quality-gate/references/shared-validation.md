@@ -2,9 +2,9 @@
 
 ## Heavy commands
 
-Run cheap checks first. Claim shared CPU for every authorized heavy command. In check-once, supply this argv after `--`.
+Run cheap checks first. Pass each authorized heavy command after check-once’s `--`.
 
-- For unix-utils tests, `./configs/agents-cli/run-tests.py` claims capacity itself. Follow [check-once](../../proof-review/SKILL.md) for the snapshot and worker limits.
+- For unix-utils, `./configs/agents-cli/run-tests.py` reserves CPU. Follow [snapshot and worker limits](../../proof-review/SKILL.md).
 
 - Otherwise use `python3 ~/unix-utils/configs/agents-cli/scripts/run-with-capacity.py --cpu 1 --memory-mib 512 -- COMMAND...`. Size both estimates for peak demand including children.
 
