@@ -77,6 +77,9 @@ def installed_path(path):
     path = Path(path)
     if path.exists():
         return path
+    prepared = _prepared_modules(path.parent)
+    if prepared is not None:
+        return prepared
     roots = _checkout_roots(_nearest_existing_folder(path.resolve()))
     if roots:
         worktree_root, main_root = roots
@@ -84,4 +87,4 @@ def installed_path(path):
             main_copy = main_root / path.resolve().relative_to(worktree_root)
             if main_copy.exists():
                 return main_copy
-    return _prepared_modules(path.parent) or path
+    return path
