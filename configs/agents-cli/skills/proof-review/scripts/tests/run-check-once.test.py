@@ -161,6 +161,7 @@ class TestManagedWorkerEstimates:
         assert result.returncode == 125, result.stderr
         assert not (checkout / "invocations").exists()
 
+    @staticmethod
     @pytest.mark.parametrize("options, expected", [
         pytest.param(["-n", "8"], 2, id="explicit"),
         pytest.param(["-n", "auto"], 2, id="automatic"),
@@ -168,7 +169,7 @@ class TestManagedWorkerEstimates:
         pytest.param(["-n8", "--maxprocesses=1", "--maxprocesses", "8"], 1, id="stricter-first"),
     ])
     def test_caps_workers_at_the_largest_completed_pr_estimate_or_lower_limit(
-        self, checkout, checkout_runner, completed_plan, options, expected,
+        checkout, checkout_runner, completed_plan, options, expected,
     ):
         command = [*checkout_runner, *options]
         result = run(managed_request(checkout, command, completed_plan))
@@ -234,6 +235,7 @@ class TestManagedWorkerEstimates:
         assert changed["receipt"] != original["receipt"]
         assert [call[-1] for call in runner_calls(checkout)] == ["--maxprocesses=2", "--maxprocesses=1"]
 
+    @staticmethod
     @pytest.mark.parametrize("change, pr", [
         pytest.param({"estimates": {"9": {"cpu": 2, "memory_mib": 512}}}, "PR-7", id="missing-member"),
         pytest.param({"estimates": {"8": {"cpu": 0, "memory_mib": 512}, "9": {"cpu": 2, "memory_mib": 512}}},
@@ -242,7 +244,7 @@ class TestManagedWorkerEstimates:
         pytest.param({"paused": True}, "PR-7", id="paused"),
         pytest.param({}, "PR-99", id="unknown-pr"),
     ])
-    def test_refuses_unverified_estimates_before_launch(self, checkout, checkout_runner, completed_plan, change, pr):
+    def test_refuses_unverified_estimates_before_launch(checkout, checkout_runner, completed_plan, change, pr):
         args = managed_request(checkout, [*checkout_runner, "-n8"], completed_plan | change, ("--pr", pr))
         result = run(args)
 
