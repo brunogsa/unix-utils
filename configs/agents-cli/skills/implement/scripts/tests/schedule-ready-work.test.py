@@ -902,6 +902,37 @@ def test_keep_worker_reservations_after_launcher_exit_until_make_finishes(estima
     assert launch_probe(estimated, 2) == ("finished", True)
 
 
+class TestDirectPytestSerialAdmission:
+    @pytest.mark.parametrize("override", [
+        pytest.param(["-qn8"], id="attached-count"),
+        pytest.param(["-qn", "8"], id="separate-count"),
+    ])
+    def test_refuses_clustered_parallel_override_before_serial_work_starts_workers(self, estimated, override):
+        estimated.request["estimates"]["1"] = estimate(cpu=2)
+        checkout = Path(estimated.workers[1]["path"])
+        marker = checkout / "transports"
+        (checkout / "conftest.py").write_text(
+            "from pathlib import Path\n"
+            "import pytest\n"
+            "def pytest_configure(config):\n"
+            "    Path('transports').write_text(str(len(config.option.tx)))\n"
+            "    pytest.exit('Stopped before worker startup', returncode=0)\n"
+        )
+        (checkout / "test_orders.py").write_text("def test_orders():\n    pass\n")
+        command = [sys.executable, "-m", "pytest", "-n0", *override, "test_orders.py"]
+        result = subprocess.run(
+            [sys.executable, SCHEDULER, "heavy", "1", "cpu", "--", *command],
+            cwd=estimated.repo, env=estimated.env, input=json.dumps(estimated.request),
+            capture_output=True, text=True, timeout=30,
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout) == {"status": "finished", "exit": pytest.ExitCode.USAGE_ERROR}, result.stderr
+        assert not marker.exists(), marker.read_text()
+        assert "serial" in result.stderr.lower()
+        assert "xdist" in result.stderr.lower()
+
+
 class TestManagedLaunchLimits:
     @pytest.fixture
     def direct_suite(self, estimated):
