@@ -161,7 +161,7 @@ def guarded_pytest_entrypoint(executable):
     return [*interpreter, str(entrypoint)]
 
 
-def launch_pytest(command, log, *, case_fd=None):
+def launch_pytest(command, log, *, report=None):
     for option in pytest_admission_options(command):
         if option.partition("=")[0] in ("--noconftest", "--confcutdir"):
             raise ValueError(f"{option} can disable pytest worker admission")
@@ -173,10 +173,11 @@ def launch_pytest(command, log, *, case_fd=None):
     try:
         with ExitStack() as leases:
             descriptors = worker_descriptors()
-            if case_fd is not None:
-                descriptors = (*descriptors, case_fd)
-                command = [executable, "--case-report-fd", str(case_fd), *command[1:]]
-            if case_fd is not None or os.path.isfile("conftest.py"):
+            if report is not None:
+                option, descriptor = report
+                descriptors = (*descriptors, descriptor)
+                command = [executable, option, str(descriptor), *command[1:]]
+            if report is not None or os.path.isfile("conftest.py"):
                 command = [*guarded_pytest_entrypoint(launcher), *command[1:]]
             elif not descriptors and needs_serial_slot(command):
                 descriptors = reserve_serial(leases)
@@ -232,12 +233,12 @@ def wait_for_pytest(process, stop_request):
             process.wait()
 
 
-def run_pytest(command, stop_request, *, case_fd=None):
+def run_pytest(command, stop_request, *, report=None):
     if stop_request.signum is not None:
         return False, b""
     with tempfile.TemporaryFile() as log:
         try:
-            process = launch_pytest(command, log, case_fd=case_fd)
+            process = launch_pytest(command, log, report=report)
         except (ValueError, OSError) as error:
             print(f"Capacity held. {error}", file=sys.stderr)
             return False, b""
@@ -261,20 +262,30 @@ def get_requested_nodes(*, named_paths, selectors):
 
 
 def run_named_tests(*, command, stop_request, requested):
-    if not requested:
+    if not requested and not os.path.isfile("conftest.py"):
         passed, log = run_pytest(command, stop_request)
-        return int(not passed), log
+        return int(not passed), log, None
+    option = "--case-report-fd" if requested else "--phase-report-fd"
     with tempfile.TemporaryFile() as cases:
-        passed, log = run_pytest(command, stop_request, case_fd=cases.fileno())
+        passed, log = run_pytest(command, stop_request, report=(option, cases.fileno()))
         cases.seek(0)
-        reports = json.loads(cases.read() or b"[]")
+        result = json.loads(cases.read() or b"{}")
+    phases = "".join(
+        f"{duration:.2f}s {when:<8} {node}\n" for duration, when, node in result.get("slow_phases", [])
+    )
+    if requested and not exact_cases_ran(requested=requested, reports=result.get("cases", [])):
+        return SELECTION_ERROR, log, phases
+    return int(not passed), log, phases
+
+
+def exact_cases_ran(*, requested, reports):
     executed = [node for node, ran in reports if ran]
     for node in executed:
         print(f"pytest case: {node}", flush=True)
     if sorted(executed) != sorted(requested) or len(reports) != len(executed):
         print("Expected each requested pytest case to run exactly once.", file=sys.stderr)
-        return SELECTION_ERROR, log
-    return int(not passed), log
+        return False
+    return True
 
 
 def get_unusable_path_reason(path):
@@ -302,7 +313,15 @@ def split_pytest_flags(args):
     return args[:separator], args[separator + 1:]
 
 
-def report_pytest(passed, log):
+def slow_phases_from_log(text):
+    tables = PYTEST_SLOW_PHASES.findall(text)
+    if not tables:
+        return ""
+    rows = tables[-1].splitlines(keepends=True)
+    return "".join(row for row in rows[:5] if float(row.partition("s")[0]) >= 4)
+
+
+def report_pytest(passed, log, *, phases=None):
     if passed:
         for line in log.splitlines():
             if line.startswith(b"CAPACITY "):
@@ -314,10 +333,11 @@ def report_pytest(passed, log):
     print(flush=True)
     text = log.decode(errors="replace")
     print("\n".join(get_pytest_report_lines(text)), flush=True)
-    duration_reports = PYTEST_SLOW_PHASES.findall(text)
-    if duration_reports and duration_reports[-1]:
+    if phases is None:
+        phases = slow_phases_from_log(text)
+    if phases:
         if passed:
-            print(duration_reports[-1], end="")
+            print(phases, end="")
         print("Slow test warning: optimize setup or simplify slow tests while preserving coverage.", flush=True)
     print("\n1 passed, 0 failed" if passed else "\n0 passed, 1 failed", flush=True)
 
@@ -390,11 +410,11 @@ def main():
         return EXIT_STATUS_BY_STOP_SIGNAL.get(-status, 1)
 
     command = [*PYTEST_COMMAND, *pytest_flags, *(requested or named_paths)]
-    status, log = run_named_tests(command=command, stop_request=stop_request, requested=requested)
+    status, log, phases = run_named_tests(command=command, stop_request=stop_request, requested=requested)
     stop_status = stop_request.get_exit_status()
     if stop_status is not None:
         return stop_status
-    report_pytest(status == 0, log)
+    report_pytest(status == 0, log, phases=phases)
     stop_status = stop_request.get_exit_status()
     if stop_status is not None:
         return stop_status

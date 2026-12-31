@@ -16,23 +16,29 @@ class Guard:
 
 
 class CaseReports:
-    def __init__(self):
+    def __init__(self, *, exact):
+        self.exact = exact
         self.reports = []
+        self.slow_phases = []
 
     def pytest_runtest_logreport(self, report):
         is_subtest = isinstance(report, getattr(pytest, "SubtestReport", ()))
         if is_subtest and not report.skipped:
             return
-        if report.when == "call" or not report.passed:
+        if report.duration >= 4:
+            self.slow_phases.append((report.duration, report.when, report.nodeid))
+            self.slow_phases.sort(key=lambda phase: phase[0], reverse=True)
+            del self.slow_phases[5:]
+        if self.exact and (report.when == "call" or not report.passed):
             self.reports.append((report.nodeid, report.when == "call" and not report.skipped))
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] != ["--case-report-fd"]:
+    if len(sys.argv) < 2 or sys.argv[1] not in ("--case-report-fd", "--phase-report-fd"):
         raise SystemExit(pytest.main(plugins=[Guard()]))
-    cases = CaseReports()
+    cases = CaseReports(exact=sys.argv[1] == "--case-report-fd")
     with os.fdopen(int(sys.argv[2]), "w") as output:
         os.set_inheritable(output.fileno(), False)
         status = pytest.main(args=sys.argv[3:], plugins=[Guard(), cases])
-        json.dump(cases.reports, output)
+        json.dump({"cases": cases.reports, "slow_phases": cases.slow_phases}, output)
     raise SystemExit(status)

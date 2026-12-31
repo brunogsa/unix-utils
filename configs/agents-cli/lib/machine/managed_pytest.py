@@ -55,6 +55,12 @@ def checkout_runner(*, command, path):
     return True
 
 
+def runner_options(options):
+    for option in options:
+        workers = re.fullmatch(r"-[qvsxlVhdf]+n(.*)", option)
+        yield "-n" + workers[1] if workers else option
+
+
 def parallel_count(options, *, default=None):
     options = iter(options)
     count = None
@@ -111,7 +117,7 @@ def limited_runner(*, command, estimated, addopts, default=None):
     command, start, end = pytest_flags(command=command, require_separator=default is None)
     options = [*shlex.split(addopts), *command[start:end]]
     effective = [*overridden_defaults(options), *options]
-    requested = parallel_count(effective if default else command[start:end], default=default)
+    requested = parallel_count(runner_options(effective if default else command[start:end]), default=default)
     limit = worker_limit(options=effective, reserved=estimated)
     launched = [*command[:end], f"--maxprocesses={limit}", *command[end:]]
     return launched, requested
