@@ -88,6 +88,26 @@ def test_should_report_an_empty_instruction_in_a_source_comment():
     assert result == {"markers": [], "errors": [{"line": 1, "verbatim": "// AI!"}]}
 
 
+def test_should_keep_reply_question_after_quoted_html():
+    verdict = "### 1. [auto-review] Intro\n> Use the plain element here.\n\n### 2. [AI?: Why?] [auto-review] Next"
+    expected = {
+        "markers": [
+            {
+                "line": 4,
+                "verbatim": "[AI?: Why?]",
+                "kind": "question",
+                "message": "Why?",
+                "authored_by": "developer",
+                "severity": None,
+            }
+        ],
+        "errors": [],
+    }
+
+    assert parser["annotations"]("verdict", verdict) == expected
+    assert parser["annotations"]("verdict", verdict.replace("plain", "<code>")) == expected
+
+
 def test_should_stop_reading_finding_notes_at_a_top_level_heading():
     text = "### 1. [AI!: revise] Finding\n# Supporting notes\nAI?: example\n"
 
