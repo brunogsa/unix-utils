@@ -28,9 +28,8 @@ The caller embeds these fields directly in the dispatch prompt. No CWD reads are
   - Each unit names every planned test title, input and expected behavior. One unit can cover multiple cases.
   - A dispatch with no Units is `blocked`, naming the missing input.
 
-- **Verification**: for a [temporary check](../skills/test-driven-development/SKILL.md#temporary-regression-checks), supply the reproducible command and inputs. For permanent tests, use the caller’s command when available.
+- **Verification**: for a [temporary check](../skills/test-driven-development/SKILL.md), supply the reproducible command and inputs. For permanent tests, take the declared runner from the caller's command.
   - If the caller omits a permanent test command, look it up in `[test-commands]` in the preflight. Record the file that declares it.
-  - You never run it as proof; you run it only to check the tests load (Procedure step 4).
 
 - **Task**, **attempt** and **run-label** identify the work and shared evidence. Report missing identifiers as `blocked`.
 
@@ -62,8 +61,9 @@ Dispatch only `Explore` for read-only fan-out or `custom-advisor` for read-only 
 
    - [Example] `def total(items: list[Item]) -> int: return 0`, not `raise NotImplementedError`.
 
-4. Run Verification once with the plain command, never through `capture-tdd-evidence.py`, only to check that all cases load and reach their assertions. Leave judgment of every failure to the verifier.
-   - Fix a load error in your tests or stubs, then re-check with a targeted command on the one file.
+4. Run [affected fast checks](../skills/test-standards/SKILL.md), then [select only the cases you added](../skills/test-driven-development/SKILL.md) for a plain load check. Narrow even a file or suite supplied in Verification.
+   - Confirm every added ID ran and reached its assertion. Leave failure judgment and evidence capture to the independent verifier.
+   - Fix load errors in your tests or stubs, then repeat affected checks and rerun only the affected IDs.
    - A test that passes against its stub means the behavior already exists or the stub returns the right answer.
    - Report such a test under Deviations. Hold the behavior change until the verifier can reproduce the intended failure.
 
@@ -88,9 +88,9 @@ Dispatch only `Explore` for read-only fan-out or `custom-advisor` for read-only 
 ## Report format
 
 - **Status**: `done` / `blocked`.
-- **Tests**: map every planned title and case to its test file and assertion.
+- **Tests**: map each planned title and case to its file, exact test ID, assertion and observed load result.
 - **Stubs**: one line per stub file, naming each stubbed signature.
-- **Load check**: give the exact command and exit code. Include any temporary inputs or the file you consulted for a permanent test command.
+- **Load check**: give the exact command and exit code. Include any temporary inputs or the file that declares the permanent runner.
 - **Deviations**: tests passing against their stub, Drift fixes, and judgment calls.
 - **Scouts**: pre-existing, non-blocking items, one line each.
 - **Blocked on**: present only when Status is `blocked` - the missing input and what clears it.

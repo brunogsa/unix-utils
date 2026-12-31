@@ -115,7 +115,7 @@ Without a blank line, the prose checker reads the outcome as a continuation of t
 
 ## Why the full test run happens once, at the end of §6
 
-Coders verify only the test files their batch touched. Skipping the full suite could hide a regression in another test.
+The [TDD cycle](../../test-driven-development/SKILL.md) checks individual cases. A regression outside the batch can still escape those checks.
 
 One run after the last batch covers the combined changes. Quality-gate handles that run when it also verifies integration suites on final HEAD.
 

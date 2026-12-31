@@ -14,21 +14,25 @@ Use each specialist's pinned model and effort. Override a model only when the ca
 
 For an eligible [temporary check](temporary-regression-checks.md), the writer supplies the reproducer, the verifier approves its failure and the coder repeats it. Substitute the approval and original HEAD for the RED commit in each handoff and resume check below.
 
-Give all three specialists the same task ID, attempt, `run-label` and `Context`/`Units`/`Verification`/`Optional` block. Include all planned cases across components. Preserve each case's title, input and expected result.
+Keep the task ID, attempt, `run-label`, Context, Units and Optional fields together across roles. Include all planned cases across components. Preserve each case's title, input and expected result. Refine Verification with the writer's exact selection before RED.
 
 Choose a globally unique label after checking both the checklist and evidence paths are unused. Use a fresh absolute log path per capture. Reuse the label except during [rejected RED recovery](#rejected-red-recovery).
 
-1. Dispatch **`tdd-test-writer`** to write all tests and empty stubs together. It applies [fast checks](../../test-standards/SKILL.md) before the load check, leaves files unstaged and reports the paths and load check.
+1. Dispatch **`tdd-test-writer`** to write all tests and empty stubs together. It applies [fast checks](../../test-standards/SKILL.md), [loads the new cases](../SKILL.md#select-exact-cases) and leaves files unstaged.
 
-2. Start **`tdd-red-verifier`** fresh with those paths. It [reviews assertions](../../test-standards/SKILL.md), runs Verification and matches each failure to the raw log. It commits tests and stubs together only if every case qualifies.
+   Check the reported paths, runner source, exact command and executed IDs against the assignment. Carry the verified selection forward even when the plan supplied a broader command.
 
-3. Give **`tdd-green-coder`** the verified `red-commit:` and `red-log:`. It implements the task, repeats fast checks, proves those cases pass and checks integration and metrics before one GREEN commit. Respect caller-owned commits.
+2. Start **`tdd-red-verifier`** fresh with the paths and assigned IDs. It [reviews assertions](../../test-standards/SKILL.md), independently captures RED and commits tests and stubs together only if every case qualifies.
+
+3. Give **`tdd-green-coder`** the accepted IDs, verified `red-commit:` and `red-log:`. It implements the task, repeats fast checks and proves each accepted case passes.
+
+   Check integration and metrics before one GREEN commit. Respect caller-owned commits.
 
 ## Check reports and resume
 
 After each step, report the task, checkout, HEAD, coordinator and specialist IDs, attempt, label, commit SHAs and proof paths to the root. Keep the [RED report](../../../agents/tdd-red-verifier.md#report-format) and GREEN report with the checklist. Pin each evidence path, entry header, stamp, exact command, raw log path and digest.
 
-Check the commit history, checkout and reports against the task's cases and evidence. Verify that RED pins the reported log digest and that GREEN follows that RED and covers every accepted case.
+Check the commit history, checkout and reports against the task's cases and evidence. Verify that RED pins the reported log digest and that fresh GREEN follows that RED. Compare the reported execution IDs at each handoff against the [case selection](../SKILL.md#select-exact-cases).
 
 Only the independent verifier judges why a test failed. The coordinator must never open the raw RED log. The root, including in serial fallback, may read the verifier-confirmed entry and mask its output for the delivery record.
 
