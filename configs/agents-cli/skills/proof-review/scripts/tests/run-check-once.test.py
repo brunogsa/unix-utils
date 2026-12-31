@@ -159,6 +159,7 @@ class TestManagedLaunchLimits:
         harness = checkout / "configs/agents-cli"
         for relative in (
             "run-tests.py", "conftest.py", "scripts/git_ignored.py",
+            "scripts/check-test-readiness.py",
             "lib/machine/admitted_pytest.py", "lib/machine/machine_capacity.py",
         ):
             target = harness / relative
