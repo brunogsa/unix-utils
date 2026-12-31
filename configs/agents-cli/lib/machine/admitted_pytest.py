@@ -20,6 +20,9 @@ class CaseReports:
         self.reports = []
 
     def pytest_runtest_logreport(self, report):
+        is_subtest = isinstance(report, getattr(pytest, "SubtestReport", ()))
+        if is_subtest and not report.skipped:
+            return
         if report.when == "call" or not report.passed:
             self.reports.append((report.nodeid, report.when == "call" and not report.skipped))
 
