@@ -5,6 +5,7 @@ import fcntl
 import hashlib
 import json
 import os
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +13,11 @@ from typing import NamedTuple
 
 from atomic_write import write_text_atomically
 from repair_check import choose_repair
+
+HARNESS = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(HARNESS / "lib"))
+sys.path.insert(0, str(HARNESS / "scripts"))
+from machine.managed_pytest import checkout_runner, limited_runner, task_cpu, worker_request
 
 
 UNAVAILABLE = 125
@@ -59,11 +65,57 @@ def saved_result(receipt_path, log, identity):
     return receipt
 
 
-def run_checker(command, cwd, revision, environment, log):
+def pr_tasks(plan, pr):
+    if not isinstance(plan, str):
+        raise ValueError(f"{pr} requires a plan path")
+    parser = runpy.run_path(str(HARNESS / "scripts/plan_tasks/parse-pr-breakdown.py"))
+    try:
+        entries = parser["read_pr_entries"](plan)
+    except parser["PlanSectionError"] as error:
+        raise ValueError(error.message or "Missing PR breakdown") from error
+    matches = [entry for entry in entries if entry.label == pr]
+    if len(matches) != 1:
+        raise ValueError(f"Expected exactly one entry for {pr}")
+    return [task.strip() for task in parser["read_task_list"](matches[0].tasks).split(",")]
+
+
+def estimated_workers(args):
+    if not args.snapshot or not (args.task or args.pr):
+        raise ValueError("The checkout runner requires --snapshot and either --task or --pr")
+    snapshot = json.loads(args.snapshot.read_text())
+    if not isinstance(snapshot, dict) or snapshot.get("authorized") is not True or snapshot.get("paused"):
+        raise ValueError("Worker estimates require an authorized, unpaused snapshot")
+    tasks = pr_tasks(snapshot.get("plan"), args.pr) if args.pr else [args.task]
+    return max(task_cpu(snapshot, task) for task in tasks)
+
+
+def checker_identity(*, args, command, environment, cwd):
+    if not checkout_runner(command=command, path=cwd):
+        if args.snapshot or args.task or args.pr:
+            raise ValueError("Use the checkout test runner directly or via Python with --snapshot")
+        return {"command": command}
+    estimated = estimated_workers(args)
+    launched, requested = limited_runner(
+        command=command, estimated=estimated, addopts=environment.get("PYTEST_ADDOPTS", ""), default="default",
+    )
+    return {
+        "command": launched, "requested_command": command,
+        "estimated_workers": estimated, "requested_workers": requested,
+        "pr": args.pr, "task": args.task,
+    }
+
+
+def run_checker(identity, revision, environment, log):
+    cwd = identity["cwd"]
     with log.open("xb") as output:
+        if "estimated_workers" in identity:
+            fields = worker_request(requested=identity["requested_workers"], estimated=identity["estimated_workers"])
+            output.write(f"{fields}\n".encode())
+            output.flush()
+            environment = {**environment, "UNIX_UTILS_MANAGED_PYTEST": "1"}
         try:
             result = subprocess.run(
-                command, cwd=cwd, env=environment, stdin=subprocess.DEVNULL,
+                identity["command"], cwd=cwd, env=environment, stdin=subprocess.DEVNULL,
                 stdout=output, stderr=subprocess.STDOUT, check=False,
             )
         except OSError as error:
@@ -86,7 +138,7 @@ def get_receipt(args, command, environment, *, checkout, expected_repository=Non
         "scope": args.scope,
         "environment": args.environment,
         "environment_hash": fingerprint(environment),
-        "command": command,
+        **checker_identity(args=args, command=command, environment=environment, cwd=cwd),
     }
     store = args.run_dir.resolve() / "checks"
     store.mkdir(parents=True, exist_ok=True)
@@ -102,7 +154,7 @@ def get_receipt(args, command, environment, *, checkout, expected_repository=Non
             return receipt_path, saved_result(receipt_path, log, identity), True
         if log.exists():
             raise ValueError(f"Check stopped before publishing its receipt. Log is at {log}")
-        exit_code, problem = run_checker(command, cwd, commit, environment, log)
+        exit_code, problem = run_checker(identity, commit, environment, log)
         receipt = {
             "identity": identity, "exit_code": exit_code,
             "log": str(log), "problem": problem,
@@ -164,6 +216,10 @@ def main():
     parser.add_argument("--base-commit", help="Full baseline SHA. Run there only if the reviewed check fails")
     parser.add_argument("--repair-plan", type=Path, help="Reviewed repair plan for this commit")
     parser.add_argument("--repair-id", help="Original finding ID paired with --repair-plan")
+    parser.add_argument("--snapshot", type=Path, help="Authorized task estimates for the checkout test runner")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--task", help="Task number for a standalone check")
+    selection.add_argument("--pr", help="PR label in the snapshot plan")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command

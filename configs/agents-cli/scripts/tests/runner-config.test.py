@@ -260,6 +260,16 @@ def test_nested_command(worker_id):
     assert {path.name for path in checkout.glob("gw?-?")} == {"gw0-1", "gw1-1"}
 
 
+class TestPythonLaunchBoundaries:
+    def test_standalone_serial_pytest_runs_without_xdist(self, tmp_path):
+        copy_pytest_config(tmp_path)
+        (tmp_path / "sample-check.test.py").write_text(FIXTURE_PY_BODY)
+        result = run_fixture_pytest(tmp_path, "-p", "no:xdist", "-o", "addopts=--import-mode=importlib")
+
+        assert result.returncode == 0, result.stderr
+        assert "1 passed" in result.stdout
+
+
 class TestSharedCapacity:
     @pytest.mark.parametrize(("quota", "placement", "ancestor"), [
         ("400000 100000", "0-10", "max 100000"),

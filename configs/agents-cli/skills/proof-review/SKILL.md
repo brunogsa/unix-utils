@@ -63,9 +63,22 @@ python3 <proof-review-dir>/scripts/run-check-once.py \
   --scope <scope> --environment <environment> -- <exact argv>
 ```
 
+For unix-utils tests, pass the [worker snapshot](../../formats/worker-estimates.md) before the checker separator. Use the runner in the checkout under review, directly or through Python. Keep the same selection for baseline, final and repair checks.
+
+```sh
+python3 <proof-review-dir>/scripts/run-check-once.py \
+  --run-dir "$run" --cwd "$checkout" --commit "$revision" \
+  --scope unit --environment local --snapshot "$snapshot" --pr PR-7 \
+  -- ./configs/agents-cli/run-tests.py configs/agents-cli/tests/example.test.py -- -n auto
+```
+
+For a standalone check, use `--snapshot "$snapshot" --task 9`. For a PR, use `--pr` even after its tasks finish. A lower pytest worker limit wins.
+
+Compare `requested_workers` and `estimated_workers` with the actual `CAPACITY` grant and wait times in the log. Revise the task estimate in the snapshot before retrying if the work outgrows it.
+
 The runner requires clean tracked files at the requested HEAD. It writes a JSON receipt and full log under `<RUN_DIR>/checks/`, even for failures.
 
-It reuses a receipt only when the repository, working directory, commit, arguments, scope, environment key and inherited environment hash match.
+Reuse requires matching repository, working directory, commit, requested and launched arguments, worker estimate, scope, environment key and inherited environment hash.
 
 Read the receipt and log. Return the status, check exit code, receipt and log paths, and whether the runner reused the receipt. Explain any missing evidence.
 

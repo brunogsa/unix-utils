@@ -10,6 +10,22 @@ from pathlib import Path
 from uuid import uuid4
 
 
+def worker_limit(*, options, reserved):
+    options = iter(options)
+    for arg in options:
+        if arg == "--maxprocesses":
+            limit = next(options, "")
+        elif arg.startswith("--maxprocesses="):
+            limit = arg.partition("=")[2]
+        else:
+            continue
+        maximum = int(limit)
+        if maximum <= 0:
+            raise ValueError("Expected a positive pytest worker limit")
+        reserved = min(reserved, maximum)
+    return reserved
+
+
 def inherited_slots(claims):
     directory = Path.home() / ".unix-utils-pytest-slots"
     slots = {}
