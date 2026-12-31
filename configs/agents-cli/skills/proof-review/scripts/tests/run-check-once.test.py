@@ -153,6 +153,21 @@ def runner_calls(checkout):
     return [json.loads(line) for line in (checkout / "invocations").read_text().splitlines()]
 
 
+def assert_worker_request(checkout, result, command, *, requested, limit):
+    assert result.returncode == 0, result.stderr
+    _, receipt = read_receipt(result)
+    identity = receipt["identity"]
+    assert identity["requested_command"] == command
+    assert identity["requested_workers"] == requested
+    assert identity["estimated_workers"] == 2
+    fields = Path(receipt["log"]).read_text().split()
+    assert f"requested_workers={requested}" in fields
+    assert "estimated_workers=2" in fields
+    launched = [*command, f"--maxprocesses={limit}"]
+    assert runner_calls(checkout) == [launched[1:]]
+    assert identity["command"] == launched
+
+
 class TestManagedLaunchLimits:
     @pytest.fixture
     def installed_runner(self, checkout, child_process_env):
@@ -281,17 +296,25 @@ class TestManagedWorkerEstimates:
         command = [*checkout_runner, *options]
         result = run(managed_request(checkout, command, completed_plan))
 
-        assert result.returncode == 0, result.stderr
-        assert runner_calls(checkout) == [[*command[1:], "--maxprocesses=2"]]
-        _, receipt = read_receipt(result)
-        identity = receipt["identity"]
-        assert identity["requested_command"] == command
-        assert identity["command"] == [*command, "--maxprocesses=2"]
-        assert identity["requested_workers"] == requested
-        assert identity["estimated_workers"] == 2
-        fields = Path(receipt["log"]).read_text().split()
-        assert f"requested_workers={requested}" in fields
-        assert "estimated_workers=2" in fields
+        assert_worker_request(checkout, result, command, requested=requested, limit=2)
+
+    @staticmethod
+    @pytest.mark.parametrize("addopts, options, requested, limit", [
+        pytest.param("", ["-oaddopts=-n0", "-qoaddopts=-qn8", "--import-mode=importlib"], 8, 2, id="attached"),
+        pytest.param("", ["-oaddopts=-n0", "-qo", "addopts=-n8"], 8, 2, id="separate"),
+        pytest.param("", ["-oaddopts=-n0", "-qo=addopts=-n8"], 8, 2, id="equals"),
+        pytest.param("", ["-oaddopts=-n0", "-qoaddopts=-qn8 --maxprocesses=1"], 8, 1, id="lower-limit"),
+        pytest.param("-oaddopts=-n0 -qoaddopts=-qn8", [], 8, 2, id="environment"),
+        pytest.param("-oaddopts=-n8", ["-vqo", "addopts=-n0"], 0, 2, id="cli-overrides-environment"),
+    ])
+    def test_records_the_last_grouped_addopts_worker_request_and_enforces_the_lower_limit(
+        checkout, checkout_runner, completed_plan, addopts, options, requested, limit,
+    ):
+        command = [*checkout_runner, *options]
+        args = managed_request(checkout, command, completed_plan)
+        result = run(args, env=dict(os.environ, PYTEST_ADDOPTS=addopts))
+
+        assert_worker_request(checkout, result, command, requested=requested, limit=limit)
 
     def test_records_the_requested_and_estimated_workers_for_a_standalone_task(self, checkout, checkout_runner):
         snapshot = {
