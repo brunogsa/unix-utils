@@ -269,6 +269,30 @@ class TestManagedWorkerEstimates:
         assert receipt["identity"]["requested_command"] == command
         assert receipt["identity"]["command"] == [checkout_runner[0], *launched]
 
+    @staticmethod
+    @pytest.mark.parametrize("options, requested", [
+        pytest.param(["-n0", "-qn8"], 8, id="attached-count"),
+        pytest.param(["-n0", "-qn", "8"], 8, id="separate-count"),
+        pytest.param(["-n8", "-qn0"], 0, id="serial-last"),
+    ])
+    def test_records_the_last_grouped_worker_request_and_caps_the_launch_at_the_pr_estimate(
+        checkout, checkout_runner, completed_plan, options, requested,
+    ):
+        command = [*checkout_runner, *options]
+        result = run(managed_request(checkout, command, completed_plan))
+
+        assert result.returncode == 0, result.stderr
+        assert runner_calls(checkout) == [[*command[1:], "--maxprocesses=2"]]
+        _, receipt = read_receipt(result)
+        identity = receipt["identity"]
+        assert identity["requested_command"] == command
+        assert identity["command"] == [*command, "--maxprocesses=2"]
+        assert identity["requested_workers"] == requested
+        assert identity["estimated_workers"] == 2
+        fields = Path(receipt["log"]).read_text().split()
+        assert f"requested_workers={requested}" in fields
+        assert "estimated_workers=2" in fields
+
     def test_records_the_requested_and_estimated_workers_for_a_standalone_task(self, checkout, checkout_runner):
         snapshot = {
             "authorized": True,

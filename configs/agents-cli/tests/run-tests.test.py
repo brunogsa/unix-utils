@@ -254,6 +254,7 @@ def pytest_runtest_makereport(item, call):
     report = yield
     durations = {
         "test_total": {"setup": 4, "call": 3.999},
+        "test_subtotal": {"call": 3.999},
         "test_tax": {"setup": 6, "call": 5, "teardown": 9},
         "test_discount": {"call": 7, "teardown": 8},
     }
@@ -285,6 +286,37 @@ def assert_slow_phase_advice(result):
 
 
 class TestSlowPhases:
+    def test_requesting_all_durations_still_reports_only_the_five_slowest_eligible_phases(self, timed_invoices):
+        result = run_runner(timed_invoices, args=("--", "--durations=0", "--durations-min=0"))
+        assert result.status == 0, result.output
+        assert reported_phases(result) == [
+            ("9.00", "teardown", "test_invoice.py::test_tax"),
+            ("8.00", "teardown", "test_invoice.py::test_discount"),
+            ("7.00", "call", "test_invoice.py::test_discount"),
+            ("6.00", "setup", "test_invoice.py::test_tax"),
+            ("5.00", "call", "test_invoice.py::test_tax"),
+        ]
+        assert_slow_phase_advice(result)
+
+    @staticmethod
+    @pytest.mark.parametrize("assertion, expected_status", [
+        pytest.param("assert 15 + 5 == 20", 0, id="passing"),
+        pytest.param("assert 15 + 5 == 21", 1, id="failing"),
+    ])
+    def test_requesting_all_durations_keeps_fast_failure_details_without_warning_for_rounded_times(
+        timed_invoices, assertion, expected_status,
+    ):
+        (timed_invoices / "test_invoice.py").write_text(f"def test_subtotal():\n    {assertion}\n")
+        result = run_runner(timed_invoices, args=("test_invoice.py", "--", "--durations=0", "--durations-min=0"))
+
+        assert result.status == expected_status, result.output
+        if expected_status:
+            assert assertion in result.output
+            assert ("4.00", "call", "test_invoice.py::test_subtotal") in reported_phases(result)
+        else:
+            assert reported_phases(result) == []
+        assert "Slow test warning" not in result.output
+
     def test_successful_full_run_reports_only_the_five_slowest_phases_and_suggests_preserving_coverage(
         self, timed_invoices,
     ):

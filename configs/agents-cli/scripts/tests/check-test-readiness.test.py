@@ -193,6 +193,22 @@ def test_owned_checkout_installs_missing_locked_packages_once_and_reuses_them(ch
         assert {"ci", "--ignore-scripts"} <= set(line.split())
 
 
+@pytest.mark.parametrize("kind", ["missing", "symlink"])
+def test_owned_checkout_refuses_installation_without_a_regular_local_shrinkwrap(checkout, tmp_path, kind):
+    owned_checkout(checkout)
+    provide_packages(tmp_path / "packages/node_tools", tmp_path / "packages/doc-format")
+    shrinkwrap = checkout / METRICS / "npm-shrinkwrap.json"
+    target = shrinkwrap.rename(tmp_path / "npm-shrinkwrap.json")
+    if kind == "symlink":
+        shrinkwrap.symlink_to(target)
+
+    result = check(checkout, *PREPARE, METRICS_SUITE)
+
+    assert not (tmp_path / "calls").exists()
+    assert result.returncode != 0, result.stdout
+    assert str(checkout / METRICS) in result.stdout
+
+
 def test_successful_installer_still_requires_working_tools(checkout, tmp_path, monkeypatch):
     owned_checkout(checkout)
     monkeypatch.setenv("EMPTY_INSTALL", "1")
