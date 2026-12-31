@@ -243,6 +243,25 @@ def test_shared_installation_is_reused_without_local_writes(checkout, tmp_path):
         assert not (checkout / package / "node_modules").exists()
 
 
+def test_comment_regression_gate_requires_local_or_shared_scanner(checkout, tmp_path):
+    suite = "scripts/tests/check-comment-format-regressions.test.py"
+    shutil.copy2(HARNESS / suite, checkout / suite)
+    missing = check(checkout, suite)
+    assert missing.returncode != 0, missing.stdout
+    assert "TypeScript" in missing.stdout
+    assert FORMATTER in missing.stdout
+    assert METRICS not in missing.stdout
+    assert all(tool not in missing.stdout for tool in EXECUTABLES), missing.stdout
+
+    shared = tmp_path / "configs/agents-cli"
+    provide_packages(shared / METRICS / "node_modules", shared / FORMATTER / "node_modules")
+    executable(tmp_path / "git", f"#!/bin/sh\necho '{checkout.parents[1]}'\necho '{tmp_path}/.git'\n")
+    ready = check(checkout, suite)
+    assert ready.returncode == 0, ready.stdout
+    assert not (tmp_path / "calls").exists()
+    assert not (checkout / FORMATTER / "node_modules").exists()
+
+
 def run_with_pytest_marker(checkout, tmp_path):
     executable(checkout / "scripts/check-machine-headroom.py", "#!/bin/sh\necho HEADROOM=GO\n")
     executable(tmp_path / "pytest", "#!/usr/bin/env python3\n")
