@@ -708,6 +708,8 @@ def verify_overlap(delivery, first, second, independent):
 class TestCapacityRepairs:
     def test_capacity_review_external_pytest_starts_only_the_one_available_worker(self, delivery):
         delivery.request["active"] = delivery.start()["started"]
+        delivery.request["estimates"] = {"1": estimate()}
+        delivery.headroom(f"{GO} mem_avail_mb=4096 min_mem_avail_mb=2048")
         checkout = Path(delivery.workers[1]["path"])
         (checkout / "test_workers.py").write_text(
             "import os, pathlib\n"
@@ -1140,6 +1142,8 @@ def test_run_a_named_environment_in_another_repository_during_an_active_check(es
 def test_share_cpu_slots_with_xdist_across_repositories_without_reserving_twice_for_a_test_worker(delivery):
     delivery.env["FIXTURE_CPUS"] = "3"
     delivery.tick()
+    delivery.request["estimates"] = {"1": estimate(), "2": estimate()}
+    delivery.headroom(f"{GO} mem_avail_mb=4096 min_mem_avail_mb=2048")
     other = repository(delivery.repo.parent / "invoices")
     shutil.copyfile(HARNESS_ROOT / "conftest.py", other / "conftest.py")
     (other / "scripts").mkdir()
