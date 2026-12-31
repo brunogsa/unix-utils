@@ -112,6 +112,7 @@ def run_checker(identity, revision, environment, log):
             fields = worker_request(requested=identity["requested_workers"], estimated=identity["estimated_workers"])
             output.write(f"{fields}\n".encode())
             output.flush()
+            environment = {**environment, "UNIX_UTILS_MANAGED_PYTEST": "1"}
         try:
             result = subprocess.run(
                 identity["command"], cwd=cwd, env=environment, stdin=subprocess.DEVNULL,

@@ -1,23 +1,43 @@
 import re
+import runpy
 import shlex
 import sys
 from pathlib import Path
 
+from .machine_capacity import worker_limit
 from .resource_admission import resource_estimate
 
 
 RUNNER = Path("configs/agents-cli/run-tests.py")
 
 
+def script_index(command):
+    if command[0] != sys.executable and not re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)?)?", Path(command[0]).name):
+        return 0
+    arguments = enumerate(command[1:], start=1)
+    for index, option in arguments:
+        if option == "--":
+            return index + 1
+        if option in ("-W", "-X", "--check-hash-based-pycs"):
+            next(arguments, None)
+        elif not option.startswith("-"):
+            return index
+        elif option.startswith(("-m", "-c")):
+            break
+    return len(command)
+
+
 def checkout_runner(*, command, path):
-    executable = Path(command[0])
-    if command[0] == sys.executable or re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)?)?", executable.name):
-        arguments = iter(command[1:])
-        script = next(arguments, "")
-        while script in ("-I", "-B", "-s", "-S", "-E", "-u", "--"):
-            script = next(arguments, "")
-        executable = Path(script)
-    return (path / executable).resolve().parts[-3:] == RUNNER.parts
+    index = script_index(command)
+    if index == len(command):
+        return False
+    candidate = path / command[index]
+    script = candidate.resolve()
+    if candidate.parts[-3:] != RUNNER.parts and script.parts[-3:] != RUNNER.parts:
+        return False
+    if script != path.resolve() / RUNNER:
+        raise ValueError(f"Run {RUNNER} from the assigned checkout at {path}")
+    return True
 
 
 def parallel_count(options, *, default=None):
@@ -39,22 +59,6 @@ def parallel_count(options, *, default=None):
     raise ValueError("Specify -n0 for serial pytest or an explicit xdist worker count")
 
 
-def worker_limit(*, options, reserved):
-    options = iter(options)
-    for arg in options:
-        if arg == "--maxprocesses":
-            limit = next(options, "")
-        elif arg.startswith("--maxprocesses="):
-            limit = arg.partition("=")[2]
-        else:
-            continue
-        maximum = int(limit)
-        if maximum <= 0:
-            raise ValueError("Expected a positive pytest worker limit")
-        reserved = min(reserved, maximum)
-    return reserved
-
-
 def task_cpu(snapshot, task):
     tasks = snapshot.get("tasks")
     estimates = snapshot.get("estimates")
@@ -65,14 +69,34 @@ def task_cpu(snapshot, task):
     return resource_estimate(estimates[task]).cpu
 
 
-def limited_runner(*, command, estimated, addopts, default=None):
-    if "--" not in command:
+def pytest_flags(*, command, require_separator):
+    first = script_index(command) + 1
+    if "--" not in command[first:]:
+        if require_separator:
+            raise ValueError("Specify pytest worker options after the runner's -- separator")
         command = [*command, "--"]
-    start = command.index("--") + 1
+    start = command.index("--", first) + 1
     end = command.index("--", start) if "--" in command[start:] else len(command)
+    return command, start, end
+
+
+def overridden_defaults(options):
+    admission = runpy.run_path(str(Path(__file__).resolve().parents[2] / RUNNER.name))
+    arguments = iter(options)
+    addopts = ""
+    for option in arguments:
+        override = admission["ini_override"](option, arguments=arguments)
+        if override.startswith("addopts="):
+            addopts = override.partition("=")[2]
+    return shlex.split(addopts)
+
+
+def limited_runner(*, command, estimated, addopts, default=None):
+    command, start, end = pytest_flags(command=command, require_separator=default is None)
     options = [*shlex.split(addopts), *command[start:end]]
-    requested = parallel_count(options if default else command[start:end], default=default)
-    limit = worker_limit(options=options, reserved=estimated)
+    effective = [*overridden_defaults(options), *options]
+    requested = parallel_count(effective if default else command[start:end], default=default)
+    limit = worker_limit(options=effective, reserved=estimated)
     launched = [*command[:end], f"--maxprocesses={limit}", *command[end:]]
     return launched, requested
 

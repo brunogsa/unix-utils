@@ -10,8 +10,8 @@ from delivery_checkpoint import pause_checkpoint, read_records, run_directory
 from delivery_plan import Hold, git, read_plan, ready_base
 from heavy_capacity import task_estimate
 from machine.headroom import NoCpuCapacity, probe_headroom
-from machine.managed_pytest import checkout_runner, limited_runner, parallel_count, worker_limit, worker_request
-from machine.machine_capacity import WaitTimes, slot_environment, try_lock, worker_budget
+from machine.managed_pytest import checkout_runner, limited_runner, parallel_count, worker_request
+from machine.machine_capacity import WaitTimes, slot_environment, try_lock, worker_limit
 from machine.resource_admission import claim_resources
 from worker_recovery import held_changes, worker_attempt
 
@@ -23,24 +23,23 @@ def external_pytest(*, command, estimate):
     workers = parallel_count(options)
     if not workers:
         return workers, command
-    reserved = estimate.cpu if estimate else worker_budget()
-    maximum = worker_limit(options=options, reserved=reserved)
+    maximum = worker_limit(options=options, reserved=estimate.cpu)
     runner = Path(__file__).with_name("reserved_pytest.py")
     return workers, [sys.executable, str(runner), str(maximum), *command[3:]]
 
 
 def pytest_invocation(*, command, path, estimate):
-    if command[:3] == [sys.executable, "-m", "pytest"]:
-        return external_pytest(command=command, estimate=estimate)
-    if not checkout_runner(command=command, path=path):
+    direct = command[:3] == [sys.executable, "-m", "pytest"]
+    if not direct and not checkout_runner(command=command, path=path):
         return None, command
     if estimate is None:
-        raise Hold("The checkout runner requires a task resource estimate")
-    if "--" not in command:
-        raise Hold("Specify pytest worker options after the runner's -- separator")
-    launched, workers = limited_runner(
-        command=command, estimated=estimate.cpu, addopts=os.environ.get("PYTEST_ADDOPTS", ""),
-    )
+        raise Hold("Scheduled pytest requires a task resource estimate")
+    if direct:
+        workers, launched = external_pytest(command=command, estimate=estimate)
+    else:
+        launched, workers = limited_runner(
+            command=command, estimated=estimate.cpu, addopts=os.environ.get("PYTEST_ADDOPTS", ""),
+        )
     print(worker_request(requested=workers, estimated=estimate.cpu), file=sys.stderr, flush=True)
     return workers, launched
 
@@ -108,6 +107,8 @@ def start_worker(*, request, task, invocation, leases, waits):
         estimate=estimate, verdict=verdict, leases=leases, workers=workers, waits=waits,
     )
     environment = worker_environment(worker)
+    if workers is not None:
+        environment["UNIX_UTILS_MANAGED_PYTEST"] = "1"
     environment.update(slot_environment(claims))
     directory = run_directory(request["run"])
     coordinator = try_lock(directory / "coordinator.lock")

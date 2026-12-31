@@ -1,8 +1,8 @@
 # Run heavy commands
 
-Use the [current scheduler and snapshot](scheduling.md) for each launch. Run cheap checks first. Use the [task estimate](../../../formats/plan/references/plan-task-details-and-decisions.md#task-fields) for the next heavy command. In `estimates`, key each entry by task number and use positive whole numbers for CPU workers and memory in MiB. Estimate older tasks from similar work.
+Use the [current scheduler](scheduling.md) for each launch. Run cheap checks first. Copy the [task estimate](../../../formats/plan/references/plan-task-details-and-decisions.md#task-fields) for the next heavy command into the [worker snapshot](../../../formats/worker-estimates.md). Estimate older tasks from similar work.
 
-Keep estimates separate from `tasks` so a revised estimate leaves the assignment intact. Add `"slot": "payments-db"` only for exclusive access to that database. Use one [slot name](../scripts/heavy_capacity.py) across the repository's worktrees. Even full unix-utils suites can overlap when resources permit.
+Use one [slot name](../scripts/heavy_capacity.py) across the repository's worktrees when a command requires exclusive access. Even full unix-utils suites can overlap when resources permit.
 
 ## Check capacity
 
@@ -24,7 +24,9 @@ The user-wide decision lock is nonblocking. Probe, wait and launch outside it. R
 
 ## Launch scheduled commands
 
-For scheduled unix-utils tests, verify the assignment and include the task's estimate. Pass an explicit worker count to xdist. [Pytest reuses the scheduler's slots](../../../conftest.py) within the task allowance.
+For scheduled unix-utils tests, verify the assignment and use its own checkout runner. Include the task's estimate for both the runner and direct pytest, even for serial execution. Pass an explicit worker count after the runner's `--` or directly to pytest. Use `-n0` with `cpu` for serial execution.
+
+[Pytest reuses the scheduler's slots](../../../conftest.py) within the task allowance. A smaller configured worker limit wins.
 
 Compare `requested_workers` and `estimated_workers` with the runner's `CAPACITY` line for grants and waits. Once the tasks finish, keep their estimates for [shared checks](../../proof-review/SKILL.md).
 

@@ -194,6 +194,14 @@ def pytest_configure(config):
             environment.setenv(name, worker[name])
 
 
+def managed_worker_limit(config):
+    maximum = config.option.maxprocesses
+    if os.environ.pop("UNIX_UTILS_MANAGED_PYTEST", None) != "1" or maximum is None:
+        return maximum
+    capacity = import_module("machine.machine_capacity")
+    return capacity.worker_limit(options=config.getini("addopts"), reserved=maximum)
+
+
 @pytest.hookimpl(wrapper=True, tryfirst=True)
 def pytest_cmdline_main(config):
     if hasattr(config, "workerinput"):
@@ -210,7 +218,8 @@ def pytest_cmdline_main(config):
     if budget <= 0:
         raise pytest.UsageError("Two logical CPUs must stay free")
     parallel = requested and not config.option.usepdb
-    count = requested_workers(requested=requested, maximum=config.option.maxprocesses, budget=budget) if parallel else 1
+    maximum = managed_worker_limit(config)
+    count = requested_workers(requested=requested, maximum=maximum, budget=budget) if parallel else 1
     with ExitStack() as locks, pytest.MonkeyPatch.context() as environment:
         granted, variables = reserve_workers(count=count, budget=budget, locks=locks)
         for name, value in variables.items():

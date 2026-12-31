@@ -63,7 +63,7 @@ python3 <proof-review-dir>/scripts/run-check-once.py \
   --scope <scope> --environment <environment> -- <exact argv>
 ```
 
-For unix-utils tests, pass the authorized, unpaused snapshot before the checker separator. Use the same selection for baseline, final and repair checks. After tasks finish, use the PR label and keep the plan path in `plan`.
+For unix-utils tests, pass the [worker snapshot](../../formats/worker-estimates.md) before the checker separator. Use the runner in the checkout under review, directly or through Python. Keep the same selection for baseline, final and repair checks.
 
 ```sh
 python3 <proof-review-dir>/scripts/run-check-once.py \
@@ -72,15 +72,7 @@ python3 <proof-review-dir>/scripts/run-check-once.py \
   -- ./configs/agents-cli/run-tests.py configs/agents-cli/tests/example.test.py -- -n auto
 ```
 
-The runner caps workers at the largest CPU estimate among that PR's tasks. A lower pytest limit wins. For a standalone check, use `--snapshot "$snapshot" --task 9` with a snapshot like this.
-
-```json
-{
-  "authorized": true,
-  "tasks": {"9": {"writes": ["payments.py"], "callers": [], "outputs": [], "helpers": 1}},
-  "estimates": {"9": {"cpu": 2, "memory_mib": 512}}
-}
-```
+For a standalone check, use `--snapshot "$snapshot" --task 9`. For a PR, use `--pr` even after its tasks finish. A lower pytest worker limit wins.
 
 Compare `requested_workers` and `estimated_workers` with the actual `CAPACITY` grant and wait times in the log. Revise the task estimate in the snapshot before retrying if the work outgrows it.
 
