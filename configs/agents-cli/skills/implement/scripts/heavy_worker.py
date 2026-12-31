@@ -10,23 +10,30 @@ from delivery_checkpoint import pause_checkpoint, read_records, run_directory
 from delivery_plan import Hold, git, read_plan, ready_base
 from heavy_capacity import task_estimate
 from machine.headroom import NoCpuCapacity, probe_headroom
-from machine.managed_pytest import checkout_runner, limited_runner, parallel_count, python_target, worker_request
+from machine.managed_pytest import (
+    checkout_runner, limited_runner, parallel_count, python_target, worker_options, worker_request,
+)
 from machine.machine_capacity import WaitTimes, slot_environment, try_lock, worker_limit
 from machine.resource_admission import claim_resources
 from worker_recovery import held_changes, worker_attempt
 
 
-def external_pytest(*, command, estimate):
-    options = command[3:]
+def external_pytest(*, invocation, estimate):
+    arguments = invocation.argv[3:]
+    options = arguments
     if "--" in options:
         options = options[:options.index("--")]
-    workers = parallel_count(options)
+    requested = parallel_count(worker_options(options))
+    workers = requested
+    if invocation.kind == "cpu" and parallel_count(options, default=requested) == 0:
+        workers = 0
     maximum = worker_limit(options=options, reserved=estimate.cpu) if workers else 0
     runner = Path(__file__).with_name("reserved_pytest.py")
-    return workers, [sys.executable, str(runner), str(maximum), *command[3:]]
+    return requested, workers, [sys.executable, str(runner), str(maximum), *arguments]
 
 
-def pytest_invocation(*, command, path, estimate):
+def pytest_invocation(*, invocation, path, estimate):
+    command = invocation.argv
     _, module = python_target(command)
     direct = module in ("pytest", "pytest.__main__") or Path(command[0]).name in ("pytest", "py.test")
     if not direct and not checkout_runner(command=command, path=path):
@@ -36,12 +43,13 @@ def pytest_invocation(*, command, path, estimate):
     if direct:
         if command[:3] != [sys.executable, "-m", "pytest"]:
             raise Hold(f"Use {sys.executable} -m pytest for scheduled pytest")
-        workers, launched = external_pytest(command=command, estimate=estimate)
+        requested, workers, launched = external_pytest(invocation=invocation, estimate=estimate)
     else:
         launched, workers = limited_runner(
             command=command, estimated=estimate.cpu, addopts=os.environ.get("PYTEST_ADDOPTS", ""),
         )
-    print(worker_request(requested=workers, estimated=estimate.cpu), file=sys.stderr, flush=True)
+        requested = workers
+    print(worker_request(requested=requested, estimated=estimate.cpu), file=sys.stderr, flush=True)
     return workers, launched
 
 
@@ -100,7 +108,7 @@ def start_worker(*, request, task, invocation, leases, waits):
     worker = requested_assignment(request, task)
     estimate = task_estimate(request, task)
     path = verified_directory(worker)
-    workers, command = pytest_invocation(command=invocation.argv, path=path, estimate=estimate)
+    workers, command = pytest_invocation(invocation=invocation, path=path, estimate=estimate)
     if invocation.kind != ("xdist" if workers else "cpu"):
         raise Hold("Worker kind must match the CPU or parallel pytest invocation")
     verdict = probe_headroom(request.get("timeout_seconds", 30))
