@@ -41,6 +41,7 @@ METRICS_SUITES = {
     "hooks/tests/check-new-typescript-casts.test.py": ("eslint",),
 }
 SCANNER_SUITES = {
+    "scripts/tests/check-comment-format-regressions.test.py",
     "tools/doc-format/comment-scanners.test.py",
     "tools/doc-format/tests/check-comment-format-dialects.test.py",
     "tools/doc-format/tests/check-comment-format.test.py",
